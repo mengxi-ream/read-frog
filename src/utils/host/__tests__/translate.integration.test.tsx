@@ -1779,6 +1779,33 @@ describe("translate", () => {
         expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
       })
     })
+    describe("inline-block cards", () => {
+      it("bilingual mode: should put each translation inside its own card", async () => {
+        // The card grid on typora.io
+        render(
+          <div data-testid="test-node">
+            {["first", "second"].map((card) => (
+              <div key={card} style={{ display: "inline-block" }}>
+                <div>{MOCK_ORIGINAL_TEXT}</div>
+                <div>{MOCK_ORIGINAL_TEXT}</div>
+              </div>
+            ))}
+          </div>,
+        )
+        const node = screen.getByTestId("test-node")
+        await removeOrShowPageTranslation("bilingual", true)
+
+        expect(node.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)).toHaveLength(4)
+        for (const card of node.children) {
+          for (const line of card.children) {
+            expect(expectTranslationWrapper(line, "bilingual")).toBe(line.lastChild)
+          }
+        }
+
+        await removeOrShowPageTranslation("bilingual", true)
+        expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
+      })
+    })
     describe("text node and inline HTML nodes", () => {
       it("bilingual mode: should insert wrapper after the last inline node", async () => {
         render(

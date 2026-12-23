@@ -101,7 +101,7 @@ export function isShallowInlineHTMLElement(
     return true
   }
 
-  return isInlineDisplay(style.display)
+  return isInlineDisplay(style.display) && !isInlineBlockContainer(element, style, config)
 }
 
 // Note: !(inline node) != block node because of `notranslate` class and all cases not in the if else block
@@ -129,10 +129,64 @@ export function isShallowBlockHTMLElement(
     return false
   }
 
-  return !isInlineDisplay(style.display)
+  return !isInlineDisplay(style.display) || isInlineBlockContainer(element, style, config)
 }
 
 const LETTER_RE = /\p{L}/u
+
+const HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6"
+
+/**
+ * Whether an inline-block element holds paragraphs of its own, such as a card
+ * in a grid (typora.io) or a list in a multi-column section
+ * (wiki.archlinux.org), and so is a block node. Read as inline, all the cards
+ * in the row join one paragraph, and its translation lands after the last one.
+ *
+ * Beside its parent's own text, or in a heading, it stays inline: stacked
+ * blocks there are the lines or the rotating words of one sentence.
+ */
+function isInlineBlockContainer(
+  element: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+  config?: Config,
+): boolean {
+  return (
+    computedStyle.display === "inline-block" &&
+    hasStackedText(element, config) &&
+    !hasSiblingProse(element) &&
+    element.closest(HEADING_SELECTOR) === null
+  )
+}
+
+/** Whether a block inside the element has text, and there is more text above or below it. */
+function hasStackedText(element: HTMLElement, config?: Config): boolean {
+  let textCount = 0
+  let firstBlock: HTMLElement | null = null
+
+  for (const child of element.childNodes) {
+    if (!LETTER_RE.test(child.textContent ?? "")) continue
+
+    if (isTextNode(child)) {
+      textCount += 1
+    } else if (isHTMLElement(child) && !isTranslatedWrapperNode(child)) {
+      if (config !== undefined && isDontWalkIntoAndDontTranslateAsChildElement(child, config)) {
+        continue
+      }
+      const { display, float, position } = window.getComputedStyle(child)
+      // A float or a positioned element (a tooltip, a corner badge) computes to
+      // a block display too, but does not push the text around it to a new line.
+      if (float === "left" || float === "right") continue
+      if (position === "absolute" || position === "fixed") continue
+
+      textCount += 1
+      if (!isInlineDisplay(display)) firstBlock ??= child
+    }
+
+    if (firstBlock !== null && textCount > 1) return true
+  }
+
+  return firstBlock !== null && hasStackedText(firstBlock, config)
+}
 
 /**
  * Whether the element's tag (`forceBlockTags`) makes it a block node whatever
