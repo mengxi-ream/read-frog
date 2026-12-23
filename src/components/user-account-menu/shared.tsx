@@ -201,20 +201,33 @@ function useAccountPlanQuery(userId: string | undefined) {
   )
 }
 
+export type AccountAudience = Plan | "guest"
+
+/**
+ * Who is reading: `undefined` while the session or billing is still loading,
+ * `null` when there is no telling — the session or billing lookup failed. Unlike
+ * `useResolvedAccountPlan`, a guest and a failed lookup differ here, so a paid
+ * account whose lookup failed is never taken for a guest.
+ */
+export function useAccountAudience(): AccountAudience | null | undefined {
+  const { data, isPending, error } = authClient.useSession()
+  const userId = data?.user?.id
+  const planQuery = useAccountPlanQuery(userId)
+
+  if (isPending) return undefined
+  if (userId === undefined) return error ? null : "guest"
+  if (planQuery.isPending) return undefined
+  return planQuery.data?.plan ?? null
+}
+
 /**
  * The plan for decisions that must not act on a guess: `undefined` while the
  * session or billing is still loading, `null` once it is settled that there is
  * no plan to go on — a guest, or a failed lookup.
  */
 export function useResolvedAccountPlan(): Plan | null | undefined {
-  const { data, isPending } = authClient.useSession()
-  const userId = data?.user?.id
-  const planQuery = useAccountPlanQuery(userId)
-
-  if (isPending) return undefined
-  if (userId === undefined) return null
-  if (planQuery.isPending) return undefined
-  return planQuery.data?.plan ?? null
+  const audience = useAccountAudience()
+  return audience === "guest" ? null : audience
 }
 
 /**
