@@ -1909,6 +1909,9 @@ options:
       title: Giọng nói
       selectPlaceholder: Chọn giọng nói
       noVoicesFound: Không tìm thấy giọng nói
+      preview: Nghe thử $1
+      stopPreview: Dừng nghe thử $1
+      previewFailed: Không phát được $1. Thử lại
       readFrog:
         title: Dùng giọng Read Frog
         description: Khi bật, văn bản được đọc bằng dịch vụ giọng nói của Read Frog. Khi tắt, dùng dịch vụ của Microsoft Edge.
