@@ -1909,6 +1909,9 @@ options:
       title: Ses
       selectPlaceholder: Bir ses seçin
       noVoicesFound: Ses bulunamadı
+      preview: "$1 sesini dinle"
+      stopPreview: "$1 sesini durdur"
+      previewFailed: "$1 sesi çalınamadı. Tekrar dene"
       readFrog:
         title: Read Frog sesini kullan
         description: Açıkken metni Read Frog, kapalıyken Microsoft Edge sesli okuma hizmeti okur.

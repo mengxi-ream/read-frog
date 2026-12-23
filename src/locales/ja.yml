@@ -1909,6 +1909,9 @@ options:
       title: ボイス
       selectPlaceholder: ボイスを選択
       noVoicesFound: ボイスが見つかりません
+      preview: "$1 を試聴"
+      stopPreview: "$1 の試聴を停止"
+      previewFailed: "$1 を再生できませんでした。もう一度試す"
       readFrog:
         title: Read Frog の音声を使う
         description: オンのときは Read Frog、オフのときは Microsoft Edge の音声サービスで読み上げます。

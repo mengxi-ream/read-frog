@@ -1914,6 +1914,9 @@ options:
       title: Voz
       selectPlaceholder: Selecciona una voz
       noVoicesFound: No se encontraron voces
+      preview: Escuchar $1
+      stopPreview: Detener $1
+      previewFailed: No se pudo reproducir $1. Reintentar
       readFrog:
         title: Usar la voz de Read Frog
         description: Si está activado, la lectura en voz alta usa el servicio de voz de Read Frog. Si está desactivado, usa el de Microsoft Edge.

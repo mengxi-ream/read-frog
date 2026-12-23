@@ -1919,6 +1919,9 @@ options:
       title: 語音
       selectPlaceholder: 請選擇一個語音
       noVoicesFound: 找不到語音
+      preview: 試聽 $1
+      stopPreview: 停止試聽 $1
+      previewFailed: 無法播放 $1，請重試
       readFrog:
         title: 使用 Read Frog 語音
         description: 開啟後使用 Read Frog 的語音服務朗讀，關閉後使用 Microsoft Edge 的語音服務。
