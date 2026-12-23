@@ -476,8 +476,11 @@ export function isBlockTransNode(node: TransNode): boolean {
 type NaturalTransNodeKind = "block" | "inline" | "none"
 
 // Traversal labels are the effective node classification after site-rule
-// overrides. Keep the pre-override classification separately so translation
+// overrides. Keep how the element is laid out separately, so translation
 // wrapper layout never reads a Node-only override as a Style instruction.
+// Without an override it matches the label, with one exception: an inline-block
+// card with no forced block (a heading, a list) in it is a block node, but
+// "inline" here, because it sits in a line with its neighbors.
 // WeakMap avoids exposing another marker attribute to host-page CSS and
 // mutation observers. Marker-only fallback covers retry/tests whose labels
 // predate this module state (for example, an extension reload on a live tab).
