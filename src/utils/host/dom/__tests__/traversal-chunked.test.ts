@@ -189,7 +189,11 @@ describe("walkAndLabelElementChunked parity", () => {
       onBlockedElement: (element) => reported.push(element),
     })
 
-    expect(result).toEqual({ forceBlock: false, isInlineNode: false })
+    expect(result).toEqual({
+      forceBlock: false,
+      isInlineNode: false,
+      isInlineBlockCard: false,
+    })
     expect(reported).toEqual([host])
     expect(host.hasAttribute("data-read-frog-walked")).toBe(false)
 
