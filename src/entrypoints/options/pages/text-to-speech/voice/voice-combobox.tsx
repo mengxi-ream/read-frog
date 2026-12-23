@@ -1,4 +1,5 @@
 import type { TTSVoice, TTSVoiceGroup, TTSVoiceItem } from "@/types/config/tts"
+import { useRef } from "react"
 import { Badge } from "@/components/ui/base-ui/badge"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -19,7 +20,7 @@ import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/b
 import { EDGE_TTS_VOICE_GROUPS, getEdgeTTSVoiceItem } from "@/types/config/tts"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
-import { VoicePreviewButton, VoicePreviewProvider } from "./voice-preview"
+import { isVoicePreviewButton, VoicePreviewButton, VoicePreviewProvider } from "./voice-preview"
 
 function getTTSVoiceGenderBadgeClass(gender: TTSVoiceItem["gender"]): string | undefined {
   if (gender.startsWith("Male")) {
@@ -50,6 +51,8 @@ function filterTTSVoiceItem(item: TTSVoiceItem, query: string): boolean {
 }
 
 function TTSVoiceComboboxItem({ item }: { item: TTSVoiceItem }) {
+  const pressBeganOnPreviewRef = useRef(false)
+
   return (
     <ComboboxItem
       key={item.voice}
@@ -58,6 +61,14 @@ function TTSVoiceComboboxItem({ item }: { item: TTSVoiceItem }) {
       aria-label={`${item.voice}, ${item.type}, ${item.gender}`}
       // The span is the check of the selected voice, moved over for the button.
       className="overflow-hidden py-1.5 pr-1.5 *:[span]:right-10"
+      onPointerDown={(event) => {
+        pressBeganOnPreviewRef.current = isVoicePreviewButton(event.target)
+      }}
+      onClick={(event) => {
+        // Sliding off the preview button before release cancels its press, but the browser then
+        // clicks the row. Enter in the search box clicks it too, with no press: detail is 0.
+        if (event.detail > 0 && pressBeganOnPreviewRef.current) event.preventBaseUIHandler()
+      }}
       render={(props, { highlighted }) => (
         <div {...props}>
           {props.children}

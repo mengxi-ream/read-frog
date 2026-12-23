@@ -95,6 +95,11 @@ const PREVIEW_BUTTON_CLASS = cn(
   "hover:bg-background dark:hover:bg-background",
 )
 
+/** Whether `target` is a preview button or inside one. */
+export function isVoicePreviewButton(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-voice-preview]") !== null
+}
+
 /**
  * Plays the voice of the row it sits in. The list keeps focus in its search box and clicks the
  * highlighted row on Enter, so nothing pressed here may reach the row. Tab goes from the search
@@ -112,7 +117,7 @@ export function VoicePreviewButton({
 
   // Arrow keys on a focused button move the highlight; focus goes with it to the next voice.
   useEffect(() => {
-    if (highlighted && document.activeElement?.matches("[data-voice-preview]")) {
+    if (highlighted && isVoicePreviewButton(document.activeElement)) {
       buttonRef.current?.focus({ preventScroll: true })
     }
   }, [highlighted])

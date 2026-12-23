@@ -85,6 +85,34 @@ describe("previewing a voice in the voice list", () => {
     expect(screen.getByRole("listbox")).toBeInTheDocument()
   })
 
+  // The browser clicks the row then: it is what the press and the release have in common.
+  it("chooses nothing when a press on the button is released on the rest of its row", async () => {
+    await openList()
+
+    fireEvent.pointerDown(previewButton("en-US-EmmaNeural"))
+    fireEvent.click(row("en-US-EmmaNeural"), { detail: 1 })
+
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(speech.play).not.toHaveBeenCalled()
+    expect(screen.getByRole("listbox")).toBeInTheDocument()
+  })
+
+  it("still chooses a voice with a click or Enter after a cancelled press on its button", async () => {
+    await openList()
+
+    // Released outside the row, so no click follows.
+    fireEvent.pointerDown(previewButton("en-US-AvaNeural"))
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" })
+    expect(onValueChange).toHaveBeenLastCalledWith("en-US-AvaNeural")
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Fallback voice" }))
+    await screen.findByRole("listbox")
+    fireEvent.pointerDown(previewButton("en-US-EmmaNeural"))
+    fireEvent.pointerDown(row("en-US-EmmaNeural"))
+    fireEvent.click(row("en-US-EmmaNeural"), { detail: 1 })
+    expect(onValueChange).toHaveBeenLastCalledWith("en-US-EmmaNeural")
+  })
+
   it("keeps Enter pressed on the button from choosing the highlighted voice", async () => {
     await openList()
 
