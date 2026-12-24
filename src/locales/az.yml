@@ -1892,6 +1892,7 @@ options:
   chat:
     title: "Söhbət"
     description: "Yan paneldəki süni intellekt söhbəti."
+    demoImageAlt: "Video açıq olan səhifə və yanındakı yan paneldə videonun mətnini oxuyub onu üç bənddə xülasə edən süni intellekt"
     tools:
       title: "Alət icazələri"
       description: "Süni intellekt hər aləti işlətməzdən əvvəl səndən soruşsun, ya yox. Qeydləri dəyişən və ya silən alətlər standart olaraq hər dəfə soruşur."

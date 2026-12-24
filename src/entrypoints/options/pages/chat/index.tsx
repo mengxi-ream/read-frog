@@ -11,6 +11,7 @@ import { sendMessage } from "@/utils/message"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
+import { ChatPreview } from "./chat-preview"
 
 export const CHAT_TOOLS_SECTION_ID = "chat-tools"
 
@@ -75,6 +76,7 @@ export function ChatPage() {
       description={i18n.t("options.chat.description")}
       innerClassName="flex flex-col gap-10"
     >
+      <ChatPreview />
       <ConfigSection id={CHAT_TOOLS_SECTION_ID} title={i18n.t("options.chat.tools.title")}>
         <p className="-mt-2 text-[13px] leading-[18px] text-pretty text-muted-foreground">
           {i18n.t("options.chat.tools.description")}

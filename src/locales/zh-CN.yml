@@ -1897,6 +1897,7 @@ options:
   chat:
     title: "对话"
     description: "侧边栏里的 AI 对话。"
+    demoImageAlt: "网页上放着一个视频，旁边侧边栏里的 AI 读了字幕，把视频总结成三点"
     tools:
       title: "工具权限"
       description: "AI 用每个工具前要不要先问你。会修改或删除笔记的工具默认每次都问。"

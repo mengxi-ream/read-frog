@@ -1887,6 +1887,7 @@ options:
   chat:
     title: "채팅"
     description: "사이드 패널의 AI 채팅입니다."
+    demoImageAlt: "동영상을 연 페이지 옆 사이드 패널에서 AI가 자막을 읽고 내용을 세 가지로 요약한 모습"
     tools:
       title: "도구 권한"
       description: "AI가 각 도구를 쓰기 전에 먼저 물어볼지 정합니다. 노트를 수정하거나 삭제하는 도구는 기본적으로 매번 묻습니다."
