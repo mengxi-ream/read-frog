@@ -3,16 +3,45 @@ import type { ConnectedAppId } from "@/types/config/connected-apps"
 import type { ConnectedAppError, ConnectedAppSaveSuccess } from "@/utils/connected-apps/types"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { formatUiList, i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
+import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
 
 // What the reader sees after a save to Anki or Maimemo. Nothing is queued: a
 // save that failed says so at once, and offers what can be done now. The
 // popover keeps its result meanwhile.
 
 export interface ConnectedAppToastActions {
-  retry: () => void
-  saveToNotebase: () => void
+  /** Left out, as with `saveToNotebase`, by who asks the reader to try again in another way. */
+  retry?: () => void
+  saveToNotebase?: () => void
   /** Opens the setting the error is about. */
   openSettings: () => void
+}
+
+/** Opens the action's "Save to" tab at the app's card. */
+export function openConnectedAppActionSettings(app: ConnectedAppId, actionId: string) {
+  void sendMessage("openOptionsPage", {
+    route: buildCustomActionOptionsRoute(actionId, { tab: "save", card: app }),
+  })
+}
+
+/** Opens the setting a failed save is about. */
+export function openConnectedAppErrorSettings(
+  app: ConnectedAppId,
+  { reason }: ConnectedAppError,
+  actionId: string,
+  isConnected: boolean,
+) {
+  // A note type, its fields and a notepad are the action's own setting; a
+  // key, the address or the connection is the app's.
+  const aboutAction =
+    isConnected &&
+    (reason === "model_missing" ||
+      reason === "model_field_missing" ||
+      reason === "first_field_unmapped" ||
+      reason === "notepad_missing")
+  if (aboutAction) openConnectedAppActionSettings(app, actionId)
+  else void sendMessage("openOptionsPage", { route: buildConnectedAppRoute(app) })
 }
 
 export function getConnectedAppName(app: ConnectedAppId): string {
@@ -194,24 +223,23 @@ function errorButtons(
   error: ConnectedAppError,
   actions: ConnectedAppToastActions,
 ): ToastButton[] {
-  const retry = { label: i18n.t("connectedApps.toast.retry"), onClick: actions.retry }
-  const settings = {
-    label: i18n.t("connectedApps.toast.goSettings"),
-    onClick: actions.openSettings,
-  }
-  const notebase = {
-    label: i18n.t("connectedApps.toast.saveToNotebaseInstead"),
-    onClick: actions.saveToNotebase,
-  }
+  const button = (label: string, onClick: (() => void) | undefined): ToastButton[] =>
+    onClick ? [{ label, onClick }] : []
+  const retry = button(i18n.t("connectedApps.toast.retry"), actions.retry)
+  const settings = button(i18n.t("connectedApps.toast.goSettings"), actions.openSettings)
+  const notebase = button(
+    i18n.t("connectedApps.toast.saveToNotebaseInstead"),
+    actions.saveToNotebase,
+  )
   if (error.kind === "unavailable") {
     // An Anki that doesn't answer at all may be at another address or port
     // than the settings have.
     const mayBeAddress =
       app === "anki" && (error.reason === "not_running" || error.reason === "http_error")
-    return mayBeAddress ? [retry, settings, notebase] : [retry, notebase]
+    return mayBeAddress ? [...retry, ...settings, ...notebase] : [...retry, ...notebase]
   }
-  if (error.kind === "needs_setup") return [settings, notebase]
-  return [notebase]
+  if (error.kind === "needs_setup") return [...settings, ...notebase]
+  return notebase
 }
 
 /** A toast whose buttons each close it first. */
