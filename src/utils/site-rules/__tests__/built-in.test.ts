@@ -206,8 +206,9 @@ describe("built-in site rules", () => {
       forceBlockNodeSelectors: { rules: 49, selectorStrings: 77 },
       forceBlockStyleSelectors: { rules: 48, selectorStrings: 76 },
       forceInlineStyleSelectors: { rules: 26, selectorStrings: 45 },
-      // The arxiv and ar5iv rules keep a table header broken over lines in one paragraph.
-      forceInlineNodeSelectors: { rules: 2, selectorStrings: 2 },
+      // The arxiv and ar5iv rules keep a table header broken over lines in one paragraph,
+      // and the gimp rule the product name in the front page banner.
+      forceInlineNodeSelectors: { rules: 3, selectorStrings: 3 },
     })
   })
 

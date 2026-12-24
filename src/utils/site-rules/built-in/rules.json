@@ -1333,6 +1333,18 @@
     "injectedCss": ".feature-box { height: auto !important; min-height: 200px; }"
   },
   {
+    "id": "gimp",
+    "description": "The front page banner is an inline-block with the product name broken over two lines and the download links under it. As a card, each line is translated on its own and the banner no longer fits beside the logo. Keep it inline",
+    "matches": "www.gimp.org",
+    "forceInlineNodeSelectors": [".introInfo"]
+  },
+  {
+    "id": "gutenberg",
+    "description": "The front page shows three lines of each book title, which hides a translation inside it. A title with no translation in it keeps the limit",
+    "matches": "www.gutenberg.org",
+    "injectedCss": ".library .h5:has(.read-frog-translated-content-wrapper) { -webkit-line-clamp: unset !important; }"
+  },
+  {
     "id": "startme",
     "matches": "start.me",
     "includeSelectors": [
