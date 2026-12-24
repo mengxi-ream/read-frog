@@ -177,6 +177,20 @@ describe("the words annotated on the page", () => {
     )
   })
 
+  it("give a passage a page of readfrog.app marked whole and once, however long", () => {
+    const passage = `These men believed in journalism as a calling${", and wrote".repeat(20)}.`
+    const items = [{ text: passage, sentence: "" }]
+    const context = contextOf(
+      userMessage([
+        { type: "text", text: "What did I mark?" },
+        { type: "data-highlights", data: { items } },
+      ]),
+    )
+    expect(context).toBe(`<highlights>\n<highlight>${passage}</highlight>\n</highlights>`)
+    // Kept as sent: the background reads a message's highlights again.
+    expect(toChatHighlights({ items })).toEqual({ items })
+  })
+
   it("say how many were left out for room", () => {
     const context = contextOf(
       userMessage([

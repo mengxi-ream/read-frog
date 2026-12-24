@@ -1,7 +1,10 @@
 import type { ReactNode } from "react"
-import type { SelectionSession } from "../selection-toolbar/atoms"
-import type { AnalyticsSurface } from "@/types/analytics"
-import type { AnnotateFailure, AnnotationController } from "@/utils/annotate"
+import type {
+  SelectionSession,
+  SelectionToolbarTranslateRequestSlice,
+} from "../selection-toolbar/atoms"
+import type { AnalyticsFailureReason, AnalyticsSurface, SurfaceByFeature } from "@/types/analytics"
+import type { AnnotateFailure, AnnotationController, AnnotationRecord } from "@/utils/annotate"
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai"
 import {
   createContext,
@@ -47,6 +50,7 @@ import { useSelectionShortcuts } from "../selection-toolbar/use-selection-shortc
 import { toLiveRange } from "../utils"
 import { annotationModeAtom } from "./atoms"
 import { useAnnotationModeShortcut } from "./use-mode-shortcut"
+import { usePageMarks } from "./use-page-marks"
 
 export type AnnotateSurface = Extract<
   AnalyticsSurface,
@@ -89,6 +93,33 @@ function warn(key: WarningKey) {
 }
 
 const EMPTY: never[] = []
+
+/** What a meaning is loaded for, and what to do when none comes. */
+export interface GlossRequest {
+  /** The annotated text as the page or the selection gave it. */
+  text: string
+  /** The paragraph(s) it is in. */
+  paragraphs: readonly string[]
+  surface: SurfaceByFeature["word_annotation"]
+  /** With no error where the provider answered nothing. Not called once the annotation is gone. */
+  onFailed: (error?: unknown) => void
+}
+
+/** Resolves with null where none came. */
+export type LoadGloss = (record: AnnotationRecord, request: GlossRequest) => Promise<string | null>
+
+function usageOf(
+  surface: SurfaceByFeature["word_annotation"],
+  preparedText: string,
+  { provider, language }: SelectionToolbarTranslateRequestSlice,
+) {
+  return {
+    ...createFeatureUsageContext(ANALYTICS_FEATURE.WORD_ANNOTATION, surface),
+    ...classifyResolvedProvider(provider),
+    char_count: preparedText.length,
+    target_language: language.targetCode,
+  }
+}
 
 // One controller for the page, and the one way to annotate on it: from the
 // toolbar's pen, its key, or annotation mode. The meaning comes from the same
@@ -134,12 +165,6 @@ function useAnnotationController(): AnnotationContextValue {
     }
   }, [getController])
 
-  // The side panel's Chat asks for them, to send with a message.
-  useEffect(
-    () => onMessage("getPageHighlights", () => readPageHighlights(getController().registry)),
-    [getController],
-  )
-
   const subscribe = useCallback(
     (listener: () => void) => getController().registry.subscribe(listener),
     [getController],
@@ -181,6 +206,51 @@ function useAnnotationController(): AnnotationContextValue {
       setModeState(!mode)
       if (!mode) setIsSelectionToolbarOpen(false)
     },
+  )
+
+  const loadGloss: LoadGloss = useCallback(
+    async (record, { text, paragraphs, surface, onFailed }) => {
+      const { registry } = getController()
+      const translateRequest = store.get(selectionToolbarTranslateRequestAtom)
+      const preparedText = prepareTranslationText(text)
+      const usage = usageOf(surface, preparedText, translateRequest)
+      const failed = (failure_reason: AnalyticsFailureReason, error?: unknown) => {
+        onFailed(error)
+        void trackFeatureUsed({ ...usage, outcome: "failure", failure_reason })
+        return null
+      }
+      try {
+        const { output } = await translateSelection({
+          preparedText,
+          provider: translateRequest.provider!,
+          translateRequest,
+          selectionContext: toSelectionPromptContext(paragraphs, text),
+          registerAbortController: (abort) => {
+            inFlight.current.set(record.id, abort)
+          },
+        }).finally(() => inFlight.current.delete(record.id))
+        if (!registry.get(record.id)) return null
+        const gloss = output.trim()
+        if (gloss === "") return failed("invalid_output")
+        void trackFeatureUsed({ ...usage, outcome: "success" })
+        return gloss
+      } catch (error) {
+        return isAbortError(error) ? null : failed(classifyFailureReason(error), error)
+      }
+    },
+    [getController, store],
+  )
+
+  const pageMarks = usePageMarks(getController, loadGloss)
+
+  // The side panel's Chat asks for them, to send with a message.
+  useEffect(
+    () =>
+      onMessage("getPageHighlights", () => [
+        ...readPageHighlights(getController().registry),
+        ...(pageMarks.current?.highlights() ?? []),
+      ]),
+    [getController, pageMarks],
   )
 
   const annotate = useCallback(
@@ -229,68 +299,27 @@ function useAnnotationController(): AnnotationContextValue {
       if (selection && selection.rangeCount > 0) selection.collapseToEnd()
 
       const { record } = result
-      const preparedText = prepareTranslationText(snapshot.text)
-      const analyticsContext = createFeatureUsageContext(ANALYTICS_FEATURE.WORD_ANNOTATION, surface)
-      const providerAnalytics = classifyResolvedProvider(translateRequest.provider)
-      const observed = {
-        char_count: preparedText.length,
-        target_language: translateRequest.language.targetCode,
-      }
-
       if (!record.glossFits) {
         // The block cannot make room between its lines: the mark stands alone.
         controller.setGloss(record.id, "")
         toastManager.add({ type: "info", title: i18n.t("annotation.markOnly") })
         void trackFeatureUsed({
-          ...analyticsContext,
-          ...providerAnalytics,
-          ...observed,
+          ...usageOf(surface, prepareTranslationText(snapshot.text), translateRequest),
           outcome: "success",
         })
         return true
       }
 
-      const provider = translateRequest.provider!
-      void translateSelection({
-        preparedText,
-        provider,
-        translateRequest,
-        selectionContext: toSelectionPromptContext(
-          session.contextSnapshot.paragraphs,
-          snapshot.text,
-        ),
-        registerAbortController: (abort) => {
-          inFlight.current.set(record.id, abort)
-        },
-      })
-        .then(({ output }) => {
-          inFlight.current.delete(record.id)
-          if (!controller.registry.get(record.id)) return
-          const gloss = output.trim()
-          if (gloss === "") {
-            controller.remove(record.id)
+      void loadGloss(record, {
+        text: snapshot.text,
+        paragraphs: session.contextSnapshot.paragraphs,
+        surface,
+        onFailed: (error) => {
+          controller.remove(record.id)
+          if (error === undefined) {
             warn("annotation.failed")
-            void trackFeatureUsed({
-              ...analyticsContext,
-              ...providerAnalytics,
-              ...observed,
-              outcome: "failure",
-              failure_reason: "invalid_output",
-            })
             return
           }
-          controller.setGloss(record.id, gloss)
-          void trackFeatureUsed({
-            ...analyticsContext,
-            ...providerAnalytics,
-            ...observed,
-            outcome: "success",
-          })
-        })
-        .catch((error: unknown) => {
-          inFlight.current.delete(record.id)
-          if (isAbortError(error)) return
-          controller.remove(record.id)
           // A guest is asked to log in and a spent pool to upgrade; either can switch
           // selection translation, whose provider annotation runs on, to machine
           // translation, and the word is annotated again.
@@ -310,17 +339,13 @@ function useAnnotationController(): AnnotationContextValue {
               ...(message ? { description: message } : {}),
             })
           })
-          void trackFeatureUsed({
-            ...analyticsContext,
-            ...providerAnalytics,
-            ...observed,
-            outcome: "failure",
-            failure_reason: classifyFailureReason(error),
-          })
-        })
+        },
+      }).then((gloss) => {
+        if (gloss !== null) controller.setGloss(record.id, gloss)
+      })
       return true
     },
-    [getController, store],
+    [getController, loadGloss, store],
   )
 
   // The key annotates like the pen; with nothing selected it lets the page

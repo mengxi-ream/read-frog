@@ -6,4 +6,5 @@ export {
   peekAnnotationController,
 } from "./controller"
 export { readPageHighlights } from "./page-highlights"
+export { PageMarks } from "./page-marks"
 export type { AnnotationRecord, AnnotationStatus } from "./types"

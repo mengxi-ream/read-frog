@@ -156,7 +156,10 @@ function HighlightsChip({
         <ul className={LIST_CLASS_NAME}>
           {highlights.map((highlight) => (
             <li key={highlight.id} className={LIST_ROW_CLASS_NAME}>
-              <span className="min-w-0 flex-1 truncate" title={highlight.sentence}>
+              <span
+                className="min-w-0 flex-1 truncate"
+                title={highlight.sentence || highlight.text}
+              >
                 <span className="font-medium">{highlight.text}</span>
                 {highlight.shown && (
                   <span className="text-muted-foreground"> · {highlight.shown}</span>

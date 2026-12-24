@@ -86,12 +86,18 @@ const HIGHLIGHT_CLOSE = /<\s*\/\s*(highlights?)\s*>/gi
 
 function highlightsBlock({ items, omitted }: ChatHighlightsContext): string {
   const lines = items.map(({ text, shown, sentence }) => {
-    // JSON strings, as the page's title is given.
-    const attributes = [`text=${JSON.stringify(oneLine(text, MAX_ANNOTATION_TEXT_LENGTH))}`]
+    // JSON strings, as the page's title is given. A passage has no sentence around it: it is
+    // given whole, in the sentence's place.
+    const attributes = sentence
+      ? [` text=${JSON.stringify(oneLine(text, MAX_ANNOTATION_TEXT_LENGTH))}`]
+      : []
     if (shown)
-      attributes.push(`shown=${JSON.stringify(oneLine(shown, MAX_ANNOTATION_TEXT_LENGTH))}`)
-    const inner = oneLine(sentence, CHAT_SELECTION_MAX_CHARS).replace(HIGHLIGHT_CLOSE, "<\\/$1>")
-    return `<highlight ${attributes.join(" ")}>${inner}</highlight>`
+      attributes.push(` shown=${JSON.stringify(oneLine(shown, MAX_ANNOTATION_TEXT_LENGTH))}`)
+    const inner = oneLine(sentence || text, CHAT_SELECTION_MAX_CHARS).replace(
+      HIGHLIGHT_CLOSE,
+      "<\\/$1>",
+    )
+    return `<highlight${attributes.join("")}>${inner}</highlight>`
   })
   if (omitted) lines.push(`[${omitted} more not included: the message had no room for them]`)
   return `<highlights>\n${lines.join("\n")}\n</highlights>`

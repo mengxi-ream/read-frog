@@ -8,29 +8,33 @@ import { getBlockText } from "./text-offsets"
  * characters: a whole sentence nearly always, and not a whole paragraph where
  * the page has no full stops.
  */
-const SENTENCE_SIDE_MAX = 160
+export const SENTENCE_SIDE_MAX = 160
 
 /** The language the block is written in, as the page says; none where it says nothing. */
-function langOf(block: Element): string | undefined {
+export function langOf(block: Element): string | undefined {
   return block.closest("[lang]")?.getAttribute("lang")?.trim() || undefined
 }
 
 /**
- * The page's annotations as the side panel's Chat takes them, in the order
+ * The reader's annotations as the side panel's Chat takes them, in the order
  * they were made: the text as it was marked, the meaning shown under it once
- * it came, and the sentence it is in.
+ * it came, and the sentence it is in. The marks a page handed over are not
+ * among them, drawn or not (`PageMarks.highlights`).
  */
 export function readPageHighlights(registry: AnnotationRegistry): PageHighlight[] {
-  return registry.all().map((record) => ({
-    id: record.id,
-    text: record.surface,
-    ...(record.gloss && { shown: record.gloss }),
-    sentence: sentenceWith(
-      getBlockText(record.block),
-      record.start,
-      record.end,
-      langOf(record.block),
-      SENTENCE_SIDE_MAX,
-    ),
-  }))
+  return registry
+    .all()
+    .filter((record) => record.sourceId === "manual")
+    .map((record) => ({
+      id: record.id,
+      text: record.surface,
+      ...(record.gloss && { shown: record.gloss }),
+      sentence: sentenceWith(
+        getBlockText(record.block),
+        record.start,
+        record.end,
+        langOf(record.block),
+        SENTENCE_SIDE_MAX,
+      ),
+    }))
 }
