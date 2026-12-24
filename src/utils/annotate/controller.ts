@@ -187,8 +187,12 @@ export class AnnotationController {
     return record
   }
 
-  setGloss(id: string, gloss: string) {
-    const record = this.registry.update(id, { status: "ready", gloss })
+  /** Null while the gloss is on its way, as when it is asked for again. */
+  setGloss(id: string, gloss: string | null) {
+    const record = this.registry.update(id, {
+      status: gloss === null ? "loading" : "ready",
+      gloss,
+    })
     if (record) this.layer.set(record)
   }
 

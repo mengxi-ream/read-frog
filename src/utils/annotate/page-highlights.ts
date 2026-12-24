@@ -1,6 +1,6 @@
 import type { AnnotationRegistry } from "./registry"
 import type { PageHighlight } from "@/utils/chat/types"
-import { sentenceWith } from "@/utils/difficult-words/sentence"
+import { sentenceAround, sentenceWith } from "@/utils/difficult-words/sentence"
 import { getBlockText } from "./text-offsets"
 
 /**
@@ -13,6 +13,23 @@ export const SENTENCE_SIDE_MAX = 160
 /** The language the block is written in, as the page says; none where it says nothing. */
 export function langOf(block: Element): string | undefined {
   return block.closest("[lang]")?.getAttribute("lang")?.trim() || undefined
+}
+
+/** Marked text with what is around it: what a meaning is looked up for. */
+export interface MarkedText {
+  text: string
+  paragraph: string
+  /** The rest of its sentence, on each side. */
+  sentence: { before: string; after: string }
+}
+
+export function readMarkedText(block: Element, start: number, end: number): MarkedText {
+  const paragraph = getBlockText(block)
+  return {
+    text: paragraph.slice(start, end),
+    paragraph,
+    sentence: sentenceAround(paragraph, start, end, langOf(block), SENTENCE_SIDE_MAX),
+  }
 }
 
 /**

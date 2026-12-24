@@ -4,7 +4,8 @@ import type {
   SelectionToolbarTranslateRequestSlice,
 } from "../selection-toolbar/atoms"
 import type { AnalyticsFailureReason, AnalyticsSurface, SurfaceByFeature } from "@/types/analytics"
-import type { AnnotateFailure, AnnotationController, AnnotationRecord } from "@/utils/annotate"
+import type { AnnotateFailure, AnnotationController } from "@/utils/annotate"
+import type { SentenceAround } from "@/utils/host/translate/word-in-sentence"
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai"
 import {
   createContext,
@@ -25,6 +26,7 @@ import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import {
   disposeAnnotationController,
   getAnnotationController,
+  readMarkedText,
   readPageHighlights,
 } from "@/utils/annotate"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -35,6 +37,7 @@ import {
 } from "@/utils/constants/selection"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
+import { putWordInSentence, takeWordFromSentence } from "@/utils/host/translate/word-in-sentence"
 import { i18n } from "@/utils/i18n"
 import { onMessage } from "@/utils/message"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
@@ -100,13 +103,20 @@ export interface GlossRequest {
   text: string
   /** The paragraph(s) it is in. */
   paragraphs: readonly string[]
+  /** What of its sentence stands around it. */
+  sentence: SentenceAround
   surface: SurfaceByFeature["word_annotation"]
-  /** With no error where the provider answered nothing. Not called once the annotation is gone. */
+  /** Aborted once the meaning is not wanted any more. */
+  signal?: AbortSignal
+  /** With no error where the provider answered nothing. Not called once aborted. */
   onFailed: (error?: unknown) => void
 }
 
 /** Resolves with null where none came. */
-export type LoadGloss = (record: AnnotationRecord, request: GlossRequest) => Promise<string | null>
+export type LoadGloss = (request: GlossRequest) => Promise<string | null>
+
+/** The machine translators given a word in its sentence, which they were tried with. */
+const READS_SENTENCES: ReadonlySet<string> = new Set(["google-translate", "microsoft-translate"])
 
 function usageOf(
   surface: SurfaceByFeature["word_annotation"],
@@ -209,10 +219,14 @@ function useAnnotationController(): AnnotationContextValue {
   )
 
   const loadGloss: LoadGloss = useCallback(
-    async (record, { text, paragraphs, surface, onFailed }) => {
-      const { registry } = getController()
+    async ({ text, paragraphs, sentence, surface, signal, onFailed }) => {
       const translateRequest = store.get(selectionToolbarTranslateRequestAtom)
+      const provider = translateRequest.provider!
       const preparedText = prepareTranslationText(text)
+      const inSentence =
+        provider.kind === "local" && READS_SENTENCES.has(provider.config.provider)
+          ? putWordInSentence(preparedText, sentence)
+          : null
       const usage = usageOf(surface, preparedText, translateRequest)
       const failed = (failure_reason: AnalyticsFailureReason, error?: unknown) => {
         onFailed(error)
@@ -221,16 +235,16 @@ function useAnnotationController(): AnnotationContextValue {
       }
       try {
         const { output } = await translateSelection({
-          preparedText,
-          provider: translateRequest.provider!,
+          preparedText: inSentence ?? preparedText,
+          provider,
           translateRequest,
-          selectionContext: toSelectionPromptContext(paragraphs, text),
+          selectionContext: toSelectionPromptContext(paragraphs, text, sentence),
           registerAbortController: (abort) => {
-            inFlight.current.set(record.id, abort)
+            signal?.addEventListener("abort", () => abort.abort(), { once: true })
           },
-        }).finally(() => inFlight.current.delete(record.id))
-        if (!registry.get(record.id)) return null
-        const gloss = output.trim()
+        })
+        if (signal?.aborted) return null
+        const gloss = (inSentence === null ? output : takeWordFromSentence(output)).trim()
         if (gloss === "") return failed("invalid_output")
         void trackFeatureUsed({ ...usage, outcome: "success" })
         return gloss
@@ -238,7 +252,7 @@ function useAnnotationController(): AnnotationContextValue {
         return isAbortError(error) ? null : failed(classifyFailureReason(error), error)
       }
     },
-    [getController, store],
+    [store],
   )
 
   const pageMarks = usePageMarks(getController, loadGloss)
@@ -310,10 +324,14 @@ function useAnnotationController(): AnnotationContextValue {
         return true
       }
 
-      void loadGloss(record, {
+      const abort = new AbortController()
+      inFlight.current.set(record.id, abort)
+      void loadGloss({
         text: snapshot.text,
         paragraphs: session.contextSnapshot.paragraphs,
+        sentence: readMarkedText(record.block, record.start, record.end).sentence,
         surface,
+        signal: abort.signal,
         onFailed: (error) => {
           controller.remove(record.id)
           if (error === undefined) {
@@ -341,6 +359,7 @@ function useAnnotationController(): AnnotationContextValue {
           })
         },
       }).then((gloss) => {
+        inFlight.current.delete(record.id)
         if (gloss !== null) controller.setGloss(record.id, gloss)
       })
       return true

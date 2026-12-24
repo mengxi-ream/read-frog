@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PageMark } from "@read-frog/definitions"
-import type { AnnotationRecord } from "../types"
+import type { PageMarksOptions } from "../page-marks"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AnnotationController } from "../controller"
 import { readPageHighlights } from "../page-highlights"
@@ -33,20 +33,21 @@ function renderArticle() {
 }
 
 const word = (at: string, index: number) => `[data-text="${at}"] [data-word="${index}"]`
-const mark = (
-  id: string,
-  [at, from, to = from]: [string, number, number?],
-  meaning?: string | null,
-): PageMark => ({
+/** Given to Chat only. */
+const mark = (id: string, [at, from, to = from]: [string, number, number?]): PageMark => ({
   id,
   start: word(at, from),
   end: word(at, to),
-  ...(meaning !== undefined && { highlight: { meaning } }),
+})
+const drawnMark = (...args: Parameters<typeof mark>): PageMark => ({
+  ...mark(...args),
+  highlight: true,
 })
 
 let controller: AnnotationController
 let pageMarks: PageMarks
-const loadMeaning = vi.fn<(record: AnnotationRecord) => Promise<string | null>>()
+const loadMeaning = vi.fn<PageMarksOptions["loadMeaning"]>()
+const onMeaning = vi.fn<(id: string, meaning: string | null) => void>()
 const onTakenAway = vi.fn<(id: string) => void>()
 
 /** Every annotation on the page: whose it is, its text, and the meaning under it. */
@@ -65,10 +66,11 @@ function annotateAsReader(selector: string) {
 beforeEach(() => {
   Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
   renderArticle()
-  loadMeaning.mockReset().mockResolvedValue("loaded")
+  loadMeaning.mockReset().mockImplementation(async ({ text }) => `(${text})`)
+  onMeaning.mockReset()
   onTakenAway.mockReset()
   controller = new AnnotationController({ removeLabel: "Remove" })
-  pageMarks = new PageMarks(controller, { loadMeaning, onTakenAway })
+  pageMarks = new PageMarks(controller, { loadMeaning, onMeaning, onTakenAway })
 })
 
 afterEach(() => {
@@ -79,43 +81,42 @@ afterEach(() => {
 })
 
 describe("the marks a page handed over", () => {
-  it("shows the page's meaning as it is, and loads only one the page has none for", async () => {
-    pageMarks.set([
-      mark("a", ["p0", 6], "挡不住的"),
-      mark("b", ["p0", 1], null),
-      mark("c", ["p1", 0, 1]),
-    ])
-    expect(loadMeaning).toHaveBeenCalledOnce()
+  it("are drawn where the page wants them drawn, each with its meaning, which the page is told", async () => {
+    pageMarks.set([drawnMark("a", ["p0", 6]), mark("b", ["p1", 0, 1])])
+    expect(drawn()).toEqual([["page", "inexorable", null]])
     await settle()
-    expect(drawn()).toEqual([
-      ["page", "inexorable", "挡不住的"],
-      ["page", "decline", "loaded"],
-    ])
+    expect(drawn()).toEqual([["page", "inexorable", "(inexorable)"]])
+    expect(loadMeaning).toHaveBeenCalledExactlyOnceWith(
+      {
+        text: "inexorable",
+        paragraph: ARTICLE[0],
+        sentence: { before: "The decline of arts coverage was ", after: "." },
+      },
+      expect.any(Function),
+    )
+    expect(onMeaning).toHaveBeenCalledExactlyOnceWith("a", "(inexorable)")
   })
 
   it("keeps what is the same, and changes, adds and removes the rest", async () => {
-    pageMarks.set([
-      mark("a", ["p0", 6], "挡不住的"),
-      mark("b", ["p0", 1], null),
-      mark("c", ["p0", 3], "艺术"),
-    ])
+    pageMarks.set([drawnMark("a", ["p0", 6]), drawnMark("b", ["p0", 1]), drawnMark("c", ["p0", 3])])
     await settle()
     const [first, second] = controller.registry.all()
+    loadMeaning.mockClear()
 
     pageMarks.set([
-      mark("d", ["p1", 1], "评论家"),
-      mark("b", ["p0", 1], null),
-      mark("a", ["p0", 6], "挡不住的"),
-      mark("c", ["p0", 3, 4], "艺术报道"),
+      drawnMark("d", ["p1", 1]),
+      drawnMark("b", ["p0", 1]),
+      drawnMark("a", ["p0", 6]),
+      drawnMark("c", ["p0", 3, 4]),
     ])
     await settle()
 
     expect(controller.registry.get(first!.id)).toBe(first)
     expect(controller.registry.get(second!.id)).toBe(second)
-    expect(loadMeaning).toHaveBeenCalledOnce()
+    expect(loadMeaning.mock.calls.map(([{ text }]) => text)).toEqual(["critics", "arts coverage"])
     expect(drawn().slice(2)).toEqual([
-      ["page", "critics", "评论家"],
-      ["page", "arts coverage", "艺术报道"],
+      ["page", "critics", "(critics)"],
+      ["page", "arts coverage", "(arts coverage)"],
     ])
 
     pageMarks.set([])
@@ -123,24 +124,26 @@ describe("the marks a page handed over", () => {
     expect(onTakenAway).not.toHaveBeenCalled()
   })
 
-  it("leaves a selector that finds nothing, or isn't one, out of the rest", () => {
+  it("leaves a selector that finds nothing, or isn't one, out of the rest", async () => {
     pageMarks.set([
-      { id: "a", start: "[[", end: "[[", highlight: { meaning: "x" } },
-      mark("b", ["p9", 0], "x"),
-      mark("c", ["p0", 6], "挡不住的"),
+      { id: "a", start: "[[", end: "[[", highlight: true },
+      drawnMark("b", ["p9", 0]),
+      drawnMark("c", ["p0", 6]),
     ])
-    expect(drawn()).toEqual([["page", "inexorable", "挡不住的"]])
+    await settle()
+    expect(drawn()).toEqual([["page", "inexorable", "(inexorable)"]])
   })
 
   it("tells the page of a highlight the reader took away, and does not bring it back", async () => {
-    pageMarks.set([mark("a", ["p0", 6], "挡不住的")])
+    pageMarks.set([drawnMark("a", ["p0", 6])])
+    await settle()
     layer.pressRemove(controller.registry.all()[0]!.id)
     expect(onTakenAway).toHaveBeenCalledExactlyOnceWith("a")
 
     // Sent before the page heard of it.
-    pageMarks.set([mark("a", ["p0", 6], "挡不住的"), mark("b", ["p0", 1], "下降")])
+    pageMarks.set([drawnMark("a", ["p0", 6]), drawnMark("b", ["p0", 1])])
     await settle()
-    expect(drawn()).toEqual([["page", "decline", "下降"]])
+    expect(drawn()).toEqual([["page", "decline", "(decline)"]])
     expect(pageMarks.highlights().map(({ text }) => text)).toEqual(["decline"])
   })
 
@@ -148,20 +151,21 @@ describe("the marks a page handed over", () => {
     const own = annotateAsReader(word("p0", 6))
     controller.setGloss(own, "reader's")
 
-    pageMarks.set([mark("a", ["p0", 6], "挡不住的")])
+    pageMarks.set([drawnMark("a", ["p0", 5, 6])])
+    await settle()
     expect(drawn()).toEqual([["manual", "inexorable", "reader's"]])
-    pageMarks.set([])
-    pageMarks.set([mark("a", ["p0", 5, 6], "挡不住的")])
-    expect(drawn()).toEqual([["manual", "inexorable", "reader's"]])
+    // The page lists the meaning all the same.
+    expect(onMeaning).toHaveBeenCalledExactlyOnceWith("a", "(was inexorable)")
 
     layer.pressRemove(own)
     await settle()
-    expect(drawn()).toEqual([["page", "was inexorable", "挡不住的"]])
+    expect(drawn()).toEqual([["page", "was inexorable", "(was inexorable)"]])
     expect(onTakenAway).not.toHaveBeenCalled()
+    expect(loadMeaning).toHaveBeenCalledOnce()
   })
 
   it("gives way to an annotation the reader makes over it, and asks for no meaning again", async () => {
-    pageMarks.set([mark("a", ["p0", 6], null)])
+    pageMarks.set([drawnMark("a", ["p0", 6])])
     await settle()
     const own = annotateAsReader(word("p0", 6))
     await settle()
@@ -170,58 +174,112 @@ describe("the marks a page handed over", () => {
 
     controller.remove(own)
     await settle()
-    expect(drawn()).toEqual([["page", "inexorable", "loaded"]])
+    expect(drawn()).toEqual([["page", "inexorable", "(inexorable)"]])
     expect(loadMeaning).toHaveBeenCalledOnce()
   })
 
   it("draws one of two marks that overlap, and the other once that is gone", async () => {
-    const phrase = mark("a", ["p0", 3, 4], "艺术报道")
-    const inside = mark("b", ["p0", 4], "报道")
+    const phrase = drawnMark("a", ["p0", 3, 4])
+    const inside = drawnMark("b", ["p0", 4])
     pageMarks.set([phrase, inside])
     await settle()
-    expect(drawn()).toEqual([["page", "arts coverage", "艺术报道"]])
+    expect(drawn()).toEqual([["page", "arts coverage", "(arts coverage)"]])
+    expect(onMeaning).toHaveBeenCalledWith("b", "(coverage)")
 
     pageMarks.set([inside])
-    expect(drawn()).toEqual([["page", "coverage", "报道"]])
+    expect(drawn()).toEqual([["page", "coverage", "(coverage)"]])
   })
 
   it("draws a mark again once its text is back, as after a translation shown in its place", async () => {
-    pageMarks.set([mark("a", ["p0", 6], "挡不住的")])
+    pageMarks.set([drawnMark("a", ["p0", 6])])
+    await settle()
     document.body.innerHTML = "<p>译文</p>"
     await settle()
     expect(drawn()).toEqual([])
 
     renderArticle()
     await settle()
-    expect(drawn()).toEqual([["page", "inexorable", "挡不住的"]])
+    expect(drawn()).toEqual([["page", "inexorable", "(inexorable)"]])
     expect(onTakenAway).not.toHaveBeenCalled()
+    expect(loadMeaning).toHaveBeenCalledOnce()
+  })
+})
+
+describe("the meanings", () => {
+  it("are asked for once, however often the page sends its marks while one is on its way", async () => {
+    let answer = (_meaning: string | null) => {}
+    loadMeaning.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    pageMarks.set([drawnMark("a", ["p0", 6])])
+    pageMarks.set([drawnMark("a", ["p0", 6]), mark("b", ["p0", 1])])
+    pageMarks.set([drawnMark("a", ["p0", 6])])
+    answer("挡不住的")
+    await settle()
+    pageMarks.set([drawnMark("a", ["p0", 6]), mark("b", ["p0", 1])])
+
+    expect(loadMeaning).toHaveBeenCalledOnce()
+    expect(onMeaning).toHaveBeenCalledExactlyOnceWith("a", "挡不住的")
   })
 
-  it("keeps the line under a word no meaning came for", async () => {
-    loadMeaning.mockResolvedValue(null)
-    pageMarks.set([mark("a", ["p0", 6], null)])
+  it("are not told to the page for a mark that went meanwhile, which is not wanted any more", async () => {
+    let isWanted = () => true
+    let answer = (_meaning: string | null) => {}
+    loadMeaning.mockImplementation(async (_marked, wanted) => {
+      isWanted = wanted
+      return await new Promise((resolve) => (answer = resolve))
+    })
+    pageMarks.set([drawnMark("a", ["p0", 6])])
+    expect(isWanted()).toBe(true)
+    pageMarks.set([])
+    expect(isWanted()).toBe(false)
+    answer("挡不住的")
     await settle()
-    expect(drawn()).toEqual([["page", "inexorable", ""]])
+    expect(onMeaning).not.toHaveBeenCalled()
+  })
+
+  it("that didn't come leave the line, are said to be missing, and come with a retry of only those", async () => {
+    loadMeaning.mockImplementation(async ({ text }) => (text === "decline" ? "下降" : null))
+    pageMarks.set([drawnMark("a", ["p0", 6]), drawnMark("b", ["p0", 1])])
+    await settle()
+    expect(drawn()).toEqual([
+      ["page", "inexorable", ""],
+      ["page", "decline", "下降"],
+    ])
+    expect(onMeaning.mock.calls).toEqual([
+      ["a", null],
+      ["b", "下降"],
+    ])
+
+    loadMeaning.mockReset().mockResolvedValue("挡不住的")
+    onMeaning.mockReset()
+    pageMarks.set([drawnMark("a", ["p0", 6]), drawnMark("b", ["p0", 1])])
+    expect(loadMeaning).not.toHaveBeenCalled()
+
+    pageMarks.retryMeanings()
+    expect(drawn()[0]).toEqual(["page", "inexorable", null])
+    await settle()
+    expect(drawn()[0]).toEqual(["page", "inexorable", "挡不住的"])
+    expect(onMeaning.mock.calls).toEqual([["a", "挡不住的"]])
   })
 })
 
 describe("the marks for Chat", () => {
-  it("has them drawn or not, each text once, and none the reader annotated too", () => {
+  it("has them drawn or not, each text once, and none the reader annotated too", async () => {
     const own = annotateAsReader(word("p0", 1))
     controller.setGloss(own, "reader's")
     pageMarks.set([
-      mark("own", ["p0", 1], "下降"),
+      drawnMark("own", ["p0", 1]),
       mark("key", ["p0", 6]),
-      mark("word", ["p0", 6], "挡不住的"),
+      drawnMark("word", ["p0", 6]),
       mark("undrawn", ["p1", 1]),
     ])
+    await settle()
 
     expect(readPageHighlights(controller.registry).map(({ text }) => text)).toEqual(["decline"])
     expect(pageMarks.highlights()).toEqual([
       {
         id: "page:key",
         text: "inexorable",
-        shown: "挡不住的",
+        shown: "(inexorable)",
         sentence: "The decline of arts coverage was inexorable.",
       },
       { id: "page:undrawn", text: "critics", sentence: "Few critics wrote." },

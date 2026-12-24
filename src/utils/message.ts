@@ -329,6 +329,10 @@ interface ProtocolMap {
     glossaryTerms?: MatchedTerm[]
     glossaryRevision?: number
   }) => Promise<string>
+  // The translation cache for what is not translated through `enqueueTranslateRequest`,
+  // by a key the asker makes.
+  getCachedTranslation: (data: { hash: string }) => Promise<string | null>
+  cacheTranslation: (data: { hash: string; translation: string }) => Promise<void>
   // A machine translation of one line, shown until the AI one arrives; its own
   // queue, so a pause on the AI provider's does not hold it.
   translateSubtitleWithMachine: (data: {

@@ -22,7 +22,7 @@ const log = createLogger("guide.content/page-tools")
 
 const IS_THERE: Record<PageToolsFeature, (config: Config) => boolean> = {
   difficultWords: (config) => isFeatureOn(config, "difficultWords") && supportsHighlightApi(),
-  marks: (config) => isFeatureOn(config, "selectionToolbar.annotation"),
+  marks: () => true,
   chat: isSidePanelEnabled,
 }
 

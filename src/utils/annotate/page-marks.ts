@@ -1,11 +1,10 @@
 import type { PageMark } from "@read-frog/definitions"
 import type { AnnotationController } from "./controller"
-import type { AnnotationRecord } from "./types"
+import type { MarkedText } from "./page-highlights"
 import type { PageHighlight } from "@/utils/chat/types"
 import { MAX_ANNOTATION_TEXT_LENGTH } from "@/utils/constants/selection"
-import { sentenceAround } from "@/utils/difficult-words/sentence"
-import { langOf, SENTENCE_SIDE_MAX } from "./page-highlights"
-import { findAnnotationBlock, getBlockText, rangeToOffsets } from "./text-offsets"
+import { readMarkedText } from "./page-highlights"
+import { findAnnotationBlock, rangeToOffsets } from "./text-offsets"
 
 interface Entry {
   mark: PageMark
@@ -13,15 +12,27 @@ interface Entry {
   recordId: string | null
   /** The reader took its highlight away. It stays away until the page lets go of the mark. */
   takenAway: boolean
-  /** Under the text: the page's own, or the one loaded for it. Null while there is none. */
-  meaning: string | null
+  /** Undefined until it was looked up, null where that found none. */
+  meaning: string | null | undefined
+  isOnItsWay: boolean
 }
 
 export interface PageMarksOptions {
-  /** The meaning of an annotation the page has none for; null where none came. */
-  loadMeaning: (record: AnnotationRecord) => Promise<string | null>
+  /** The meaning of marked text; null where none came. `isWanted` is false once its mark is gone. */
+  loadMeaning: (marked: MarkedText, isWanted: () => boolean) => Promise<string | null>
+  /** What a mark means is known now, or that it can't be had. */
+  onMeaning: (id: string, meaning: string | null) => void
   /** The reader took the mark's highlight away with its button. */
   onTakenAway: (id: string) => void
+}
+
+/** A mark's text as it is on the page now. */
+interface Place {
+  range: Range
+  block: Element
+  start: number
+  end: number
+  marked: MarkedText
 }
 
 const WORD_CHARACTER = /[\p{L}\p{N}]/u
@@ -35,39 +46,44 @@ function find(selector: string): Element | null {
   }
 }
 
-function rangeOf({ start, end }: PageMark): Range | null {
-  const first = find(start)
-  const last = start === end ? first : find(end)
-  if (!first || !last) return null
+/** Null where the text is not on the page, as while a translation shows in its place. */
+function findPlace(mark: PageMark): Place | null {
+  const first = find(mark.start)
+  const last = mark.start === mark.end ? first : find(mark.end)
+  const firstBlock = first && findAnnotationBlock(first)
+  if (!last || !firstBlock) return null
   const range = document.createRange()
   range.selectNodeContents(first)
   range.setEnd(last, last.childNodes.length)
-  return range
+  // Over more than one paragraph, no block holds it all. An element does: the range starts and
+  // ends in one.
+  const block = firstBlock.contains(last) ? firstBlock : (range.commonAncestorContainer as Element)
+  const offsets = rangeToOffsets(block, range)
+  if (!offsets) return null
+  const marked = readMarkedText(block, offsets.start, offsets.end)
+  return marked.text.trim() === "" ? null : { range, block, ...offsets, marked }
 }
 
-function isSameHighlight(a: PageMark, b: PageMark): boolean {
-  return (
-    a.start === b.start &&
-    a.end === b.end &&
-    a.highlight !== undefined &&
-    a.highlight.meaning === b.highlight?.meaning
-  )
+function isSameMark(a: PageMark, b: PageMark): boolean {
+  return a.start === b.start && a.end === b.end && !a.highlight === !b.highlight
 }
 
 /**
  * The marks a page of readfrog.app handed over (`pageMarks` in
  * @read-frog/definitions): draws those it wants as highlights among the
- * reader's own annotations, and has the text of them all for Chat.
+ * reader's own annotations, looks up what they mean, and has the text of them
+ * all for Chat.
  *
  * Two meanings cannot share one gap between the lines, and the reader's own
  * annotation wins: over one, a mark is not drawn, and it is once the reader's
- * is gone, as the page has stopped drawing it.
+ * is gone, as the page has stopped drawing it. The page lists the meanings
+ * itself, so they are looked up whether the mark is drawn or not.
  */
 export class PageMarks {
   private entries: Entry[] = []
-  private drawQueued = false
+  private updateQueued = false
   /** Watches for the text of a mark that is not on the page, to draw it then. */
-  private readonly arrivals = new MutationObserver(() => this.draw())
+  private readonly arrivals = new MutationObserver(() => this.update())
   private readonly unsubscribe: Array<() => void>
 
   constructor(
@@ -85,22 +101,27 @@ export class PageMarks {
     const before = new Map(this.entries.map((entry) => [entry.mark.id, entry]))
     this.entries = marks.map((mark) => {
       const entry = before.get(mark.id)
-      if (entry && isSameHighlight(entry.mark, mark)) {
+      if (entry && isSameMark(entry.mark, mark)) {
         before.delete(mark.id)
         return entry
       }
-      return {
-        mark,
-        recordId: null,
-        takenAway: false,
-        meaning: mark.highlight?.meaning ?? null,
-      }
+      return { mark, recordId: null, takenAway: false, meaning: undefined, isOnItsWay: false }
     })
     // Before the new ones are drawn: one may stand where one of these did.
     for (const { recordId } of before.values()) {
       if (recordId) this.controller.remove(recordId)
     }
-    this.draw()
+    this.update()
+  }
+
+  /** Looks up again what no meaning came for. */
+  retryMeanings() {
+    for (const entry of this.entries) {
+      if (entry.meaning !== null) continue
+      entry.meaning = undefined
+      if (entry.recordId) this.controller.setGloss(entry.recordId, null)
+    }
+    this.update()
   }
 
   dispose() {
@@ -127,38 +148,19 @@ export class PageMarks {
     return [...byPlace.values()]
   }
 
-  private highlightOf(mark: PageMark, meaning: string | null): PageHighlight | null {
-    const range = rangeOf(mark)
-    const firstBlock = range && findAnnotationBlock(range.startContainer)
-    if (!firstBlock) return null
-    // Over more than one paragraph, no block holds it all. An element does: `rangeOf` starts
-    // and ends in one.
-    const block = firstBlock.contains(range.endContainer)
-      ? firstBlock
-      : (range.commonAncestorContainer as Element)
-    const offsets = rangeToOffsets(block, range)
-    if (!offsets) return null
-
+  private highlightOf(mark: PageMark, meaning: string | null | undefined): PageHighlight | null {
+    const place = findPlace(mark)
+    if (!place) return null
     const isReadersOwn = this.controller.registry
-      .recordsIn(block)
+      .recordsIn(place.block)
       .some(
         (record) =>
-          record.sourceId === "manual" &&
-          record.start === offsets.start &&
-          record.end === offsets.end,
+          record.sourceId === "manual" && record.start === place.start && record.end === place.end,
       )
     if (isReadersOwn) return null
 
-    const blockText = getBlockText(block)
-    const text = blockText.slice(offsets.start, offsets.end).replace(/\s+/gu, " ").trim()
-    if (text === "") return null
-    const { before, after } = sentenceAround(
-      blockText,
-      offsets.start,
-      offsets.end,
-      langOf(firstBlock),
-      SENTENCE_SIDE_MAX,
-    )
+    const { before, after } = place.marked.sentence
+    const text = place.marked.text.replace(/\s+/gu, " ").trim()
     const isPassage =
       text.length > MAX_ANNOTATION_TEXT_LENGTH || !WORD_CHARACTER.test(before + after)
     return {
@@ -169,19 +171,24 @@ export class PageMarks {
     }
   }
 
-  private draw() {
+  /** Draws and looks up what is not yet, as far as the text is there. */
+  private update() {
     let isTextMissing = false
     for (const entry of this.entries) {
-      if (!this.isToDraw(entry)) continue
-      const range = rangeOf(entry.mark)
-      if (!range) {
+      const isToDraw = this.isToDraw(entry)
+      const isToLookUp =
+        entry.mark.highlight === true && entry.meaning === undefined && !entry.isOnItsWay
+      if (!isToDraw && !isToLookUp) continue
+      const place = findPlace(entry.mark)
+      if (!place) {
         isTextMissing = true
         continue
       }
-      const record = this.controller.annotateForPage(range, entry.meaning)
-      if (!record) continue
-      entry.recordId = record.id
-      if (record.status === "loading") void this.load(entry, record)
+      if (isToDraw) {
+        const gloss = entry.meaning === null ? "" : (entry.meaning ?? null)
+        entry.recordId = this.controller.annotateForPage(place.range, gloss)?.id ?? null
+      }
+      if (isToLookUp) void this.lookUp(entry, place.marked)
     }
     // It comes back when a translation shown in its place is taken off, and the page, which
     // knows of neither, sends nothing then.
@@ -190,15 +197,19 @@ export class PageMarks {
   }
 
   private isToDraw({ mark, recordId, takenAway }: Entry): boolean {
-    return mark.highlight !== undefined && recordId === null && !takenAway
+    return mark.highlight === true && recordId === null && !takenAway
   }
 
-  private async load(entry: Entry, record: AnnotationRecord) {
-    const meaning = await this.options.loadMeaning(record)
-    // Kept, so that the mark drawn again asks for nothing.
+  private async lookUp(entry: Entry, marked: MarkedText) {
+    const isWanted = () => this.entries.includes(entry)
+    entry.isOnItsWay = true
+    const meaning = await this.options.loadMeaning(marked, isWanted)
+    entry.isOnItsWay = false
+    if (!isWanted()) return
     entry.meaning = meaning
     // With none, the line alone goes on showing what the reader marked.
-    this.controller.setGloss(record.id, meaning ?? "")
+    if (entry.recordId) this.controller.setGloss(entry.recordId, meaning ?? "")
+    this.options.onMeaning(entry.mark.id, meaning)
   }
 
   private onReaderRemoval(recordId: string) {
@@ -218,11 +229,11 @@ export class PageMarks {
     for (const entry of this.entries) {
       if (entry.recordId && !this.controller.registry.get(entry.recordId)) entry.recordId = null
     }
-    if (this.drawQueued || !this.entries.some((entry) => this.isToDraw(entry))) return
-    this.drawQueued = true
+    if (this.updateQueued || !this.entries.some((entry) => this.isToDraw(entry))) return
+    this.updateQueued = true
     queueMicrotask(() => {
-      this.drawQueued = false
-      this.draw()
+      this.updateQueued = false
+      this.update()
     })
   }
 }
