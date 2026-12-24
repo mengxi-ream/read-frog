@@ -121,10 +121,7 @@ export class SegmentationPipeline {
     }
 
     try {
-      const segmented = await aiSegmentBlock(chunk, this.providerRef, {
-        language: this.getSourceLanguage(),
-        recut: this.recut,
-      })
+      const segmented = await aiSegmentBlock(chunk, this.providerRef, { recut: this.recut })
       // Session may have been torn down while the AI call was in flight.
       if (this.stopped) {
         chunk.forEach((f) => this.segmentedRawStarts.delete(f.start))
@@ -167,9 +164,11 @@ export class SegmentationPipeline {
 
   private findNextChunk(currentTimeMs: number): SubtitlesFragment[] {
     const searchStart = Math.max(0, currentTimeMs - 10_000)
-    const firstUnprocessed = this.rawFragments.find(
-      (f) => f.start >= searchStart && !this.segmentedRawStarts.has(f.start),
+    const isUnprocessed = (f: SubtitlesFragment) => !this.segmentedRawStarts.has(f.start)
+    const firstIndex = this.rawFragments.findIndex(
+      (f) => f.start >= searchStart && isUnprocessed(f),
     )
+    const firstUnprocessed = this.rawFragments[firstIndex]
     if (!firstUnprocessed) return []
 
     // Only segment chunks within the look-ahead window ahead of the current
@@ -185,14 +184,19 @@ export class SegmentationPipeline {
     if (firstUnprocessed.start > currentTimeMs + lookAheadMs) return []
 
     const windowEnd = firstUnprocessed.start + lookAheadMs
-    const chunk = this.rawFragments.filter(
-      (f) =>
-        f.start >= firstUnprocessed.start &&
-        f.start < windowEnd &&
-        !this.segmentedRawStarts.has(f.start),
-    )
-    const next = this.rawFragments.find((f) => f.start > chunk.at(-1)!.start)
-    const runsOn = next !== undefined && !this.segmentedRawStarts.has(next.start)
+    // One unbroken run: `replaceProcessedChunk` drops every cue between a chunk's two ends, so one
+    // that reached past fragments already segmented would take their cues with it for good.
+    let end = firstIndex + 1
+    while (
+      end < this.rawFragments.length &&
+      this.rawFragments[end]!.start < windowEnd &&
+      isUnprocessed(this.rawFragments[end]!)
+    ) {
+      end++
+    }
+    const chunk = this.rawFragments.slice(firstIndex, end)
+    const next = this.rawFragments[end]
+    const runsOn = next !== undefined && isUnprocessed(next)
     return runsOn ? endChunkAtSentence(chunk) : chunk
   }
 }

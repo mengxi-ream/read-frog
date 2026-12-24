@@ -1,7 +1,5 @@
 import type { SubtitlesFragment } from "../types"
-
-// Stricter than SENTENCE_END_PATTERN, which also takes a comma.
-const FULL_STOP_PATTERN = /[.?!…。．？！؟۔।॥።][\p{Pe}\p{Pf}"']*$/u
+import { FULL_STOP_PATTERN } from "./punctuation"
 
 /**
  * A chunk with more fragments after it, ended where a sentence ends: the model sees one chunk at a

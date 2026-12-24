@@ -150,8 +150,7 @@ export function retimeCuesFromFragments(
   return retimed
 }
 
-export interface AiSegmentationSource {
-  language: string
+export interface AiSegmentationOptions {
   /**
    * The fragments are cues to recut (`SubtitlesFetcher.isRecutByAi`). The model is given their
    * words, as their cuts are what it has to undo, and only its cuts are taken from its answer
@@ -173,7 +172,7 @@ export interface AiSegmentationSource {
 export async function aiSegmentBlock(
   fragments: SubtitlesFragment[],
   providerRef: PromptableProviderRef,
-  { language, recut = false }: AiSegmentationSource,
+  { recut = false }: AiSegmentationOptions = {},
 ): Promise<SubtitlesFragment[]> {
   const cleanedFragments = cleanFragmentsForAi(fragments)
   if (cleanedFragments.length === 0) {
@@ -181,16 +180,16 @@ export async function aiSegmentBlock(
   }
 
   return segmentFragments(
-    recut ? splitCuesIntoWords(cleanedFragments, language) : cleanedFragments,
+    recut ? splitCuesIntoWords(cleanedFragments) : cleanedFragments,
     providerRef,
-    { language, recut },
+    recut,
   )
 }
 
 async function segmentFragments(
   fragments: SubtitlesFragment[],
   providerRef: PromptableProviderRef,
-  source: AiSegmentationSource,
+  recut: boolean,
 ): Promise<SubtitlesFragment[]> {
   const jsonContent = formatFragmentsToJson(cleanFragmentsForAi(fragments))
 
@@ -205,8 +204,8 @@ async function segmentFragments(
     }
     const firstHalf = endChunkAtSentence(fragments.slice(0, Math.floor(fragments.length / 2)))
     const [head, tail] = await Promise.all([
-      segmentFragments(firstHalf, providerRef, source),
-      segmentFragments(fragments.slice(firstHalf.length), providerRef, source),
+      segmentFragments(firstHalf, providerRef, recut),
+      segmentFragments(fragments.slice(firstHalf.length), providerRef, recut),
     ])
     return [...head, ...tail]
   }
@@ -214,7 +213,7 @@ async function segmentFragments(
   const segmentedVtt = await sendMessage("aiSegmentSubtitles", {
     jsonContent,
     providerRef,
-    recut: source.recut,
+    recut,
   })
 
   const segmentedFragments = parseSimplifiedVttToFragments(segmentedVtt)
@@ -223,14 +222,14 @@ async function segmentFragments(
     throw new Error("AI segmentation returned empty result")
   }
 
-  if (source.recut) {
-    const recutCues = cutWordsLikeCues(fragments, segmentedFragments, source.language)
+  if (recut) {
+    const recutCues = cutWordsLikeCues(fragments, segmentedFragments)
     if (!recutCues) {
       throw new Error("AI segmentation returned other words than it was given")
     }
     return recutCues
   }
 
-  const cues = limitCueLength(segmentedFragments, fragments, source.language)
+  const cues = limitCueLength(segmentedFragments, fragments)
   return retimeCuesFromFragments(cues, fragments) ?? cues
 }

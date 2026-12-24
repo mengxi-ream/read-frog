@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest"
 import { cutWordsLikeCues, splitCuesIntoWords } from "../recut"
 
 /** What the cues become when the model answers with these lines. */
-function recut(cues: SubtitlesFragment[], answer: string[], language = "en") {
+function recut(cues: SubtitlesFragment[], answer: string[]) {
   return cutWordsLikeCues(
-    splitCuesIntoWords(cues, language),
+    splitCuesIntoWords(cues),
     answer.map((text) => ({ text, start: 0, end: 1 })),
-    language,
   )
 }
+
+/** Cues of 4 s each, one after another. */
+const lines = (cueTexts: string[]) =>
+  cueTexts.map((text, index) => ({ text, start: index * 4_000, end: (index + 1) * 4_000 }))
 
 const texts = (cues: SubtitlesFragment[] | null) => cues?.map((cue) => cue.text)
 
@@ -104,20 +107,32 @@ describe("cutWordsLikeCues", () => {
     ).toBeNull()
   })
 
-  it("joins Chinese without spaces", () => {
-    const cues = [
-      { text: "很多人在学习外语的时候总是觉得自己的", start: 0, end: 3_000 },
-      { text: "听力跟不上。其实原因很简单。", start: 3_000, end: 6_000 },
-    ]
+  it.each([
+    [
+      "Chinese",
+      ["很多人在学习外语的时候总是觉得自己的", "听力跟不上。其实原因很简单。"],
+      ["很多人在学习外语的时候总是觉得自己的听力跟不上。", "其实原因很简单。"],
+    ],
+    [
+      "Japanese",
+      ["毎日少しずつ聞いていると、だんだん話の流れが", "わかるようになってくるはずです。"],
+      ["毎日少しずつ聞いていると、だんだん話の流れがわかるようになってくるはずです。"],
+    ],
+    [
+      "Chinese with Latin words",
+      ["这个网站是用 React", "Native 做的。"],
+      ["这个网站是用 React Native 做的。"],
+    ],
+  ])("puts a space only where the script has one: %s", (_name, cues, answer) => {
+    expect(texts(recut(lines(cues), answer))).toEqual(answer)
+  })
 
-    expect(
-      texts(
-        recut(
-          cues,
-          ["很多人在学习外语的时候总是觉得自己的听力跟不上。", "其实原因很简单。"],
-          "zh-CN",
-        ),
-      ),
-    ).toEqual(["很多人在学习外语的时候总是觉得自己的听力跟不上。", "其实原因很简单。"])
+  it.each([
+    ["Hindi", ["यह पहला वाक्य है।", "यह दूसरा वाक्य है।"]],
+    ["Burmese", ["ဒါက ပထမ စာကြောင်း ဖြစ်တယ်။", "ဒါက ဒုတိယ စာကြောင်း ဖြစ်တယ်။"]],
+    // Thai has no mark for the end of a sentence: only the model can tell.
+    ["Thai", ["วันนี้อากาศดีมาก", "เราจะไปเดินเล่นที่สวน"]],
+  ])("keeps apart the sentences the model kept apart: %s", (_name, sentences) => {
+    expect(texts(recut(lines(sentences), sentences))).toEqual(sentences)
   })
 })

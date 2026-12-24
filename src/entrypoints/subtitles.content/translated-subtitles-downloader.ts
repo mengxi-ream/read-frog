@@ -293,14 +293,11 @@ export class TranslatedSubtitlesDownloader {
     providerRef: PromptableProviderRef,
     operationId: number,
   ): Promise<SubtitlesFragment[]> {
-    const segmentationSource = {
-      language: this.fetcher.getSourceLanguage(),
-      recut: this.fetcher.isRecutByAi?.() ?? false,
-    }
+    const options = { recut: this.fetcher.isRecutByAi?.() ?? false }
     let segmented: SubtitlesFragment[]
 
     try {
-      segmented = await aiSegmentBlock(chunk, providerRef, segmentationSource)
+      segmented = await aiSegmentBlock(chunk, providerRef, options)
       this.assertActive(operationId)
     } catch {
       return this.applyRules(chunk)
@@ -320,7 +317,7 @@ export class TranslatedSubtitlesDownloader {
         let retrySegmented: SubtitlesFragment[]
 
         try {
-          retrySegmented = await aiSegmentBlock(retryChunk, providerRef, segmentationSource)
+          retrySegmented = await aiSegmentBlock(retryChunk, providerRef, options)
           this.assertActive(operationId)
         } catch {
           return this.applyRules(chunk)

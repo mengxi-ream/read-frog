@@ -1,9 +1,21 @@
 import type { SubtitlesFragment } from "../types"
+import {
+  LONGEST_CUE_CHARS_CJK,
+  LONGEST_CUE_CHARS_THAI,
+  LONGEST_CUE_WORDS,
+} from "@/utils/constants/subtitles"
 import { splitIntoWords } from "@/utils/subtitles/segment-words"
-import { getLongestCueLength, getTextLength, isCJKLanguage } from "@/utils/subtitles/utils"
+import { getTextLength } from "@/utils/subtitles/utils"
 import { normalizeForAlignment } from "./alignment"
+import { CLAUSE_END_PATTERN } from "./punctuation"
 
-const CLAUSE_END_PATTERN = /[,.?!;:…，。、？！；：،؛؟۔][\p{Pe}\p{Pf}"']*$/u
+// Each run takes in the punctuation and spaces that follow its characters.
+const CJK_RUN_PATTERN =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}][\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{P}\s]*/gu
+const THAI_RUN_PATTERN =
+  /[\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}][\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}\p{P}\s]*/gu
+/** Thai and Lao mark no end of a clause or sentence, so nothing in the text tells one. */
+const UNMARKED_SCRIPT_PATTERN = /[\p{scx=Thai}\p{scx=Lao}]$/u
 const NON_LETTER_PATTERN = /[^\p{L}']/gu
 /** A cut this close to either end of a cue leaves a stub, so it is made only if no other can be. */
 const MIN_PART_RATIO = 0.25
@@ -31,6 +43,7 @@ const CUT_INSIDE_CLAUSE = 2
 /** How badly a line reads cut between two words: 0 after a clause, up to 3 inside a phrase. */
 function cutCost(before: string, after: string): number {
   if (CLAUSE_END_PATTERN.test(before.trimEnd())) return 0
+  if (UNMARKED_SCRIPT_PATTERN.test(before.trimEnd())) return 1
   const bareWord = (word: string) =>
     word.toLowerCase().replaceAll("’", "'").replace(NON_LETTER_PATTERN, "")
   if (LEANING_WORDS.has(bareWord(before))) return 3
@@ -71,19 +84,32 @@ function findCut(words: string[], placeCost: PlaceCost): number | null {
 }
 
 /**
+ * Whether a cue is longer than one may be. Told from the letters, each script using up its share
+ * of its own limit: AI subtitles come without a language, and a line can mix scripts.
+ */
+function isTooLong(text: string): boolean {
+  let used = 0
+  const words = [
+    { pattern: CJK_RUN_PATTERN, longest: LONGEST_CUE_CHARS_CJK },
+    { pattern: THAI_RUN_PATTERN, longest: LONGEST_CUE_CHARS_THAI },
+  ].reduce(
+    (rest, { pattern, longest }) =>
+      rest.replace(pattern, (run) => {
+        used += run.length / longest
+        return " "
+      }),
+    text.trim(),
+  )
+  return used + getTextLength(words, false) / LONGEST_CUE_WORDS > 1
+}
+
+/**
  * The words in as many lines as it takes for none to be longer than a cue may be. A line with no
  * place left to cut stays long.
  */
-export function splitIntoLines(
-  words: string[],
-  language: string,
-  placeCost: PlaceCost = () => 0,
-): string[][] {
-  const isCJK = isCJKLanguage(language)
-  const longest = getLongestCueLength(isCJK)
-
+export function splitIntoLines(words: string[], placeCost: PlaceCost = () => 0): string[][] {
   const split = (line: string[], offset: number): string[][] => {
-    if (getTextLength(line.join("").trim(), isCJK) <= longest) return [line]
+    if (!isTooLong(line.join(""))) return [line]
     const cut = findCut(line, (index) => placeCost(offset + index))
     if (cut === null) return [line]
     return [...split(line.slice(0, cut), offset), ...split(line.slice(cut), offset + cut)]
@@ -102,7 +128,6 @@ export function splitIntoLines(
 export function limitCueLength(
   cues: SubtitlesFragment[],
   fragments: SubtitlesFragment[],
-  language: string,
 ): SubtitlesFragment[] {
   const fragmentTexts = fragments.map((fragment) => normalizeForAlignment(fragment.text))
   const cueTexts = cues.map((cue) => normalizeForAlignment(cue.text))
@@ -116,7 +141,7 @@ export function limitCueLength(
 
   let cueStart = 0
   return cues.flatMap((cue, index) => {
-    const words = splitIntoWords(cue.text, language)
+    const words = splitIntoWords(cue.text)
     const positions: number[] = []
     let position = cueStart
     for (const word of words) {
@@ -125,7 +150,7 @@ export function limitCueLength(
     }
     cueStart += cueTexts[index]!.length
 
-    const lines = splitIntoLines(words, language, (before) =>
+    const lines = splitIntoLines(words, (before) =>
       !spellOutFragments || fragmentEnds.has(positions[before]!) ? 0 : Number.POSITIVE_INFINITY,
     )
     if (lines.length === 1) return [cue]

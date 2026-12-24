@@ -15,11 +15,7 @@ describe("limitCueLength", () => {
     const spoken =
       "we spent most of the first winter repairing the roof of the old barn and by the time spring came around there was nothing left in the budget for seeds"
     const fragments = wordFragments(spoken)
-    const cues = limitCueLength(
-      [{ text: `W${spoken.slice(1)}.`, start: 0, end: 9_000 }],
-      fragments,
-      "en",
-    )
+    const cues = limitCueLength([{ text: `W${spoken.slice(1)}.`, start: 0, end: 9_000 }], fragments)
 
     expect(cues.map((cue) => cue.text)).toEqual([
       "We spent most of the first winter repairing the roof of the old barn",
@@ -36,11 +32,7 @@ describe("limitCueLength", () => {
   it("keeps cutting until no cue is too long, also without punctuation or known words", () => {
     const spoken = Array.from({ length: 100 }, (_, index) => `ord${index}`).join(" ")
 
-    const cues = limitCueLength(
-      [{ text: spoken, start: 0, end: 30_000 }],
-      wordFragments(spoken),
-      "sv",
-    )
+    const cues = limitCueLength([{ text: spoken, start: 0, end: 30_000 }], wordFragments(spoken))
 
     expect(cues.map((cue) => cue.text).join(" ")).toBe(spoken)
     expect(Math.max(...cues.map((cue) => getTextLength(cue.text, false)))).toBeLessThanOrEqual(24)
@@ -51,7 +43,7 @@ describe("limitCueLength", () => {
       "ちょっと向こうの柱をやって、あとは雑魚を縛ったら、そのまま奥まで進んでもらって、最後に全員で集まりましょう。"
     const cue = { text, start: 0, end: 3_000 }
 
-    expect(limitCueLength([cue], [cue], "ja")).toEqual([cue])
+    expect(limitCueLength([cue], [cue])).toEqual([cue])
   })
 
   it("shares out a long cue's own time when the model changed the words", () => {
@@ -64,7 +56,6 @@ describe("limitCueLength", () => {
         },
       ],
       wordFragments("we spent the winter on the roof"),
-      "en",
     )
 
     expect(cues.map((cue) => cue.text)).toEqual([
@@ -74,5 +65,35 @@ describe("limitCueLength", () => {
     expect(cues[0]!.start).toBe(1_000)
     expect(cues[0]!.end).toBe(cues[1]!.start)
     expect(cues[1]!.end).toBe(9_000)
+  })
+
+  it.each([
+    [
+      "Chinese, by characters",
+      "很多人在学习外语的时候总是觉得自己的听力跟不上所以每天都要坚持花一点时间去听真正的对话哪怕一开始只能听懂三成也没有关系",
+      46,
+    ],
+    [
+      "Korean, by characters with the spaces",
+      "많은 사람들이 외국어를 배울 때 듣기가 어렵다고 느끼기 때문에 매일 조금씩 시간을 내서 실제 대화를 들어 보는 것이 정말 중요하다고 생각합니다",
+      46,
+    ],
+    [
+      "Thai, by characters of a narrower script",
+      "หลายคนรู้สึกว่าการฟังภาษาต่างประเทศเป็นเรื่องยากดังนั้นเราควรใช้เวลาฟังบทสนทนาจริงทุกวันแม้ว่าในตอนแรกจะเข้าใจเพียงเล็กน้อยก็ไม่เป็นไรเพราะเราจะค่อยค่อยดีขึ้น",
+      122,
+    ],
+  ])("tells the limit from the script: %s", (_name, text, longest) => {
+    const cues = limitCueLength([{ text, start: 0, end: 20_000 }], wordFragments("other words"))
+
+    expect(text.length).toBeGreaterThan(longest)
+    expect(cues.length).toBeGreaterThan(1)
+    expect(Math.max(...cues.map((cue) => cue.text.length))).toBeLessThanOrEqual(longest)
+  })
+
+  it("does not hold an English line to the Chinese limit for a Chinese word in it", () => {
+    const text = "the word 你好 is what you say to greet somebody you have just met in the street"
+
+    expect(limitCueLength([{ text, start: 0, end: 6_000 }], [])).toHaveLength(1)
   })
 })

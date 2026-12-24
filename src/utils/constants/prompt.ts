@@ -1,5 +1,6 @@
 import {
   LONGEST_CUE_CHARS_CJK,
+  LONGEST_CUE_CHARS_THAI,
   LONGEST_CUE_WORDS,
   MAX_CHARS_CJK,
   MAX_WORDS,
@@ -345,12 +346,12 @@ CORRECT (the first over-long fragment stays unchanged; the brief "2" joins the n
 `
 
 function buildSubtitlesSegmentationSystemPrompt({
-  maxWords,
-  maxCharacters,
+  lengthLimit,
+  shortLengthLimit,
   longFragmentExample = "",
 }: {
-  maxWords: number
-  maxCharacters: number
+  lengthLimit: string
+  shortLengthLimit: string
   longFragmentExample?: string
 }): string {
   return `You are a subtitle segmentation expert. Convert word-level subtitle fragments into sentence-based VTT format.
@@ -374,7 +375,7 @@ Hello world.
 This is a sentence.
 
 ## Rules (in priority order — an earlier rule always wins over a later one)
-1. **Length limit** - A cue may hold at most ${maxWords} words, or at most ${maxCharacters} characters for Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese. This limit beats every rule below it:
+1. **Length limit** - A cue may hold at most ${lengthLimit}. This limit beats every rule below it:
    - Never merge fragments into a cue that would exceed the limit, even if that leaves a clause incomplete.
    - If one complete sentence exceeds the limit, split it at the most natural clause boundary (a comma, a conjunction, a pause) so both halves stay as balanced as possible.
    - If a single input fragment already exceeds the limit on its own, output it unchanged as its own cue with its own "s" and "e". Do not attach any other fragment to it — you cannot split inside a fragment because it has no inner timestamps.
@@ -420,22 +421,22 @@ Explanation:
 - "I thought the story was about him" → first word "I" has s:136160, last word "him" has e:138160 → 136160 --> 138160
 
 ${longFragmentExample}## Final check before you answer
-- No cue is longer than ${maxWords} words or ${maxCharacters} characters, except a single input fragment that was already over the limit, or a cue that had to absorb a fragment shorter than ${MIN_STANDALONE_CUE_DURATION_MS} ms.
+- No cue is longer than ${shortLengthLimit}, except a single input fragment that was already over the limit, or a cue that had to absorb a fragment shorter than ${MIN_STANDALONE_CUE_DURATION_MS} ms.
 - No cue lasts less than ${MIN_STANDALONE_CUE_DURATION_MS} ms, unless a silence longer than ${PAUSE_TIMEOUT_MS} ms on both sides left it alone.
 - No cue spans a silence longer than ${PAUSE_TIMEOUT_MS} ms between two of its fragments.
 - Every start time is the "s" of that cue's first fragment and every end time is the "e" of its last fragment. Never use the next cue's start as an end time.`
 }
 
 export const DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT = buildSubtitlesSegmentationSystemPrompt({
-  maxWords: MAX_WORDS,
-  maxCharacters: MAX_CHARS_CJK,
+  lengthLimit: `${MAX_WORDS} words, or at most ${MAX_CHARS_CJK} characters for Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese`,
+  shortLengthLimit: `${MAX_WORDS} words or ${MAX_CHARS_CJK} characters`,
   longFragmentExample: LONG_FRAGMENT_EXAMPLE,
 })
 
 /** For AI subtitles, whose cues already hold up to the captions' limit. */
 export const RECUT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT = buildSubtitlesSegmentationSystemPrompt({
-  maxWords: LONGEST_CUE_WORDS,
-  maxCharacters: LONGEST_CUE_CHARS_CJK,
+  lengthLimit: `${LONGEST_CUE_WORDS} words, or at most ${LONGEST_CUE_CHARS_CJK} characters for Chinese, Japanese and Korean, or at most ${LONGEST_CUE_CHARS_THAI} characters for Thai, Lao, Khmer and Burmese`,
+  shortLengthLimit: `${LONGEST_CUE_WORDS} words or ${LONGEST_CUE_CHARS_CJK} characters (${LONGEST_CUE_CHARS_THAI} for Thai, Lao, Khmer and Burmese)`,
 })
 
 export const DEFAULT_SUBTITLES_SEGMENTATION_PROMPT = `Re-segment these subtitles:

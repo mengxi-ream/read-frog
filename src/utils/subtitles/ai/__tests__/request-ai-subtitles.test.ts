@@ -77,7 +77,7 @@ describe("requestAiSubtitles", () => {
     })
   })
 
-  it("gives whole milliseconds, which AI segmentation reads back from a model", async () => {
+  it("gives whole milliseconds, so recut lines do not overlap the cue after them", async () => {
     create.mockResolvedValue({ id: "job-1", status: "completed", detectedLanguage: "en" })
     getSubtitles.mockResolvedValue({
       id: "job-1",

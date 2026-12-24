@@ -155,7 +155,7 @@ describe("subtitles translator", () => {
     await translateSubtitles(fragments, { ...videoContext, aiSegmentation: true })
 
     const [unset, off, on] = enqueueRequests().map((request) => request.hash)
-    // What was cached before the switch was in the key was cached with it off.
+    // The key it always had, so that what is already cached is still found with the switch off.
     expect(off).toBe(unset)
     expect(on).not.toBe(off)
   })

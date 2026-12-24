@@ -1,9 +1,4 @@
-import {
-  LONGEST_CUE_CHARS_CJK,
-  LONGEST_CUE_WORDS,
-  MAX_CHARS_CJK,
-  MAX_WORDS,
-} from "@/utils/constants/subtitles"
+import { MAX_CHARS_CJK, MAX_WORDS } from "@/utils/constants/subtitles"
 
 const WHITESPACE_PATTERN = /\s+/
 
@@ -42,8 +37,4 @@ export function getMaxLength(isCJK: boolean): number {
     return MAX_CHARS_CJK
   }
   return MAX_WORDS
-}
-
-export function getLongestCueLength(isCJK: boolean): number {
-  return isCJK ? LONGEST_CUE_CHARS_CJK : LONGEST_CUE_WORDS
 }

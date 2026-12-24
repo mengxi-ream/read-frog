@@ -171,7 +171,8 @@ export async function requestAiSubtitles(
   const segments: SubtitlesFragment[] = subtitles.segments.map(
     (segment: { start: number; end: number; text: string }) => ({
       text: segment.text,
-      // Whole milliseconds: AI segmentation gives these to a model to copy.
+      // Whole milliseconds, as recut lines have: a line that ended a fraction after the next cue
+      // starts would overlap it, and be dropped when that cue's chunk is segmented.
       start: Math.round(segment.start * MS_PER_SECOND),
       end: Math.round(segment.end * MS_PER_SECOND),
     }),

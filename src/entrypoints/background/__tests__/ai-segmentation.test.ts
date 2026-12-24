@@ -109,8 +109,13 @@ describe("runAiSegmentSubtitles result validation", () => {
     generateTextForProviderRefMock.mockResolvedValue(parseableVtt)
     const { runAiSegmentSubtitles } = await import("../ai-segmentation")
 
-    await runAiSegmentSubtitles({ jsonContent, providerRef })
-    await runAiSegmentSubtitles({ jsonContent, providerRef, recut: true })
+    const words = JSON.stringify([
+      { s: 1000, e: 1500, t: "hello" },
+      { s: 1500, e: 2000, t: "world" },
+    ])
+
+    await runAiSegmentSubtitles({ jsonContent: words, providerRef })
+    await runAiSegmentSubtitles({ jsonContent: words, providerRef, recut: true })
 
     const [captions, recut] = generateTextForProviderRefMock.mock.calls.map(
       ([payload]) => payload.instructions[0],
@@ -119,6 +124,17 @@ describe("runAiSegmentSubtitles result validation", () => {
     expect(recut).toContain("at most 24 words")
     const [captionsKey, recutKey] = cachePutMock.mock.calls.map(([entry]) => entry.key)
     expect(recutKey).not.toBe(captionsKey)
+  })
+
+  it("does not cache a recut in other words, which the page refuses", async () => {
+    generateTextForProviderRefMock.mockResolvedValue("WEBVTT\n\n1000 --> 2000\n你好，世界。")
+    const { runAiSegmentSubtitles } = await import("../ai-segmentation")
+
+    await expect(runAiSegmentSubtitles({ jsonContent, providerRef, recut: true })).rejects.toThrow(
+      /other words/,
+    )
+
+    expect(cachePutMock).not.toHaveBeenCalled()
   })
 
   it("leaves out a cue count it cannot read, and segments all the same", async () => {

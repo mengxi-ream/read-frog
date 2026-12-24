@@ -43,10 +43,10 @@ describe("segmentWords with the ISO 639-3 codes the subtitles track reports", ()
 
 describe("splitIntoWords", () => {
   it.each([
-    ["He said (twice): no, thanks.", "en", ["He ", "said ", "(twice): ", "no, ", "thanks."]],
-    ["他说「你好」，然后走了。", "zh", ["他", "说", "「你好」，", "然后", "走了。"]],
-  ])("keeps punctuation with its word: %s", (text, locale, expected) => {
-    const pieces = splitIntoWords(text, locale)
+    ["He said (twice): no, thanks.", ["He ", "said ", "(twice): ", "no, ", "thanks."]],
+    ["他说「你好」，然后走了。", ["他", "说", "「你好」，", "然后", "走了。"]],
+  ])("keeps punctuation with its word: %s", (text, expected) => {
+    const pieces = splitIntoWords(text)
 
     expect(pieces.join("")).toBe(text)
     expect(pieces).toEqual(expected)

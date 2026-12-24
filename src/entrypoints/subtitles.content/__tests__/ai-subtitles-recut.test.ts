@@ -109,7 +109,8 @@ describe("AI subtitles with AI segmentation", () => {
     vi.clearAllMocks()
     vi.stubGlobal("document", { title: "Test video" })
     mocks.aiSegmentation = true
-    mocks.requestAiSubtitles.mockResolvedValue({ segments: SERVER_CUES, detectedLanguage: "en" })
+    // The server names no language for a transcript, which arrives as "".
+    mocks.requestAiSubtitles.mockResolvedValue({ segments: SERVER_CUES, detectedLanguage: "" })
     mocks.translateSubtitles.mockImplementation(async (cues: SubtitlesFragment[]) =>
       cues.map((cue) => ({ ...cue, translation: `zh:${cue.text}` })),
     )
@@ -122,6 +123,26 @@ describe("AI subtitles with AI segmentation", () => {
     const { cues, videoContext } = await exportedCues()
     expect(cues).toEqual(RECUT_CUES)
     expect(videoContext.aiSegmentation).toBe(true)
+  })
+
+  it("joins and limits Chinese lines without being told the language", async () => {
+    const head = "很多人在学习外语的时候总是觉得自己的听力跟不上，所以每天都要坚持"
+    const tail = "花一点时间去听真正的对话，哪怕一开始只能听懂三成也没有关系。"
+    mocks.requestAiSubtitles.mockResolvedValue({
+      segments: [
+        { text: head, start: 106_000, end: 112_000 },
+        { text: tail, start: 112_000, end: 118_000 },
+      ],
+      detectedLanguage: "",
+    })
+    modelAnswers([{ text: head + tail, start: 106_000, end: 118_000 }])
+
+    const cues = await playedCues()
+
+    expect(cues.map((cue) => cue.text)).toEqual([
+      "很多人在学习外语的时候总是觉得自己的听力跟不上，",
+      "所以每天都要坚持花一点时间去听真正的对话，哪怕一开始只能听懂三成也没有关系。",
+    ])
   })
 
   it("keeps the server's cues in both when the model fails", async () => {

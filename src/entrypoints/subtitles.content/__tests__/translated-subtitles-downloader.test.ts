@@ -442,7 +442,7 @@ describe("translatedSubtitlesDownloader", () => {
 
     await createDownloader(source, false).downloader.download()
 
-    const captions = { language: "en", recut: false }
+    const captions = { recut: false }
     expect(mocks.aiSegmentBlock).toHaveBeenCalledTimes(3)
     expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(1, source, expect.any(Object), captions)
     expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(

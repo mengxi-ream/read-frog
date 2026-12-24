@@ -9,6 +9,7 @@ import {
   getProviderCacheIdentity,
 } from "@/utils/providers/provider-ref"
 import { parseSimplifiedVttToFragments } from "@/utils/subtitles/processor/ai-segmentation"
+import { isInSameWords } from "@/utils/subtitles/processor/recut"
 import { generateTextForProviderRef } from "./background-stream"
 
 const log = createLogger("background/ai-segmentation")
@@ -117,8 +118,21 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
     // Parse-check before caching: a cached result that yields no cues would be
     // served on every later attempt for this chunk, pinning the failure until
     // the provider's cache identity changes.
-    if (parseSimplifiedVttToFragments(result).length === 0) {
+    const cues = parseSimplifiedVttToFragments(result)
+    if (cues.length === 0) {
       throw new Error("AI segmentation returned an unparseable result")
+    }
+    // The page refuses such an answer for a recut, so caching it would pin that failure too.
+    if (recut) {
+      const words: { t: string }[] = JSON.parse(jsonContent)
+      if (
+        !isInSameWords(
+          words.map((word) => word.t),
+          cues,
+        )
+      ) {
+        throw new Error("AI segmentation returned other words than it was given")
+      }
     }
 
     await db.aiSegmentationCache.put({

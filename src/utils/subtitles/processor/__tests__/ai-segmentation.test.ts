@@ -16,7 +16,6 @@ const HOSTED_REF = {
   reasoning: null,
 }
 const LOCAL_REF = { kind: "local" as const, config: { id: "openai-default" } as never }
-const ENGLISH = { language: "en" }
 
 /** `chars` characters of text per fragment, one second apart. */
 function makeFragments(count: number, chars: number): SubtitlesFragment[] {
@@ -46,7 +45,7 @@ describe("aiSegmentBlock oversize handling", () => {
 
     // Comfortably past the 28000-char hosted prompt bound.
     const fragments = makeFragments(40, 2000)
-    const result = await aiSegmentBlock(fragments, HOSTED_REF, ENGLISH)
+    const result = await aiSegmentBlock(fragments, HOSTED_REF)
 
     expect(mocks.sendMessage.mock.calls.length).toBeGreaterThan(1)
     for (const [, data] of mocks.sendMessage.mock.calls) {
@@ -60,7 +59,7 @@ describe("aiSegmentBlock oversize handling", () => {
   it("sends an in-budget hosted request as a single call", async () => {
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    await aiSegmentBlock(makeFragments(5, 50), HOSTED_REF, ENGLISH)
+    await aiSegmentBlock(makeFragments(5, 50), HOSTED_REF)
 
     expect(mocks.sendMessage).toHaveBeenCalledTimes(1)
   })
@@ -68,7 +67,7 @@ describe("aiSegmentBlock oversize handling", () => {
   it("never splits a local provider, which has no prompt cap", async () => {
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    await aiSegmentBlock(makeFragments(40, 2000), LOCAL_REF, ENGLISH)
+    await aiSegmentBlock(makeFragments(40, 2000), LOCAL_REF)
 
     expect(mocks.sendMessage).toHaveBeenCalledTimes(1)
   })
@@ -76,7 +75,7 @@ describe("aiSegmentBlock oversize handling", () => {
   it("throws rather than truncating when one fragment alone exceeds the cap", async () => {
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    await expect(aiSegmentBlock(makeFragments(1, 40000), HOSTED_REF, ENGLISH)).rejects.toThrow(
+    await expect(aiSegmentBlock(makeFragments(1, 40000), HOSTED_REF)).rejects.toThrow(
       /exceeds the hosted segmentation limit/,
     )
   })
@@ -101,7 +100,7 @@ describe("aiSegmentBlock cue timing", () => {
     )
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    const cues = await aiSegmentBlock(fragments, LOCAL_REF, ENGLISH)
+    const cues = await aiSegmentBlock(fragments, LOCAL_REF)
 
     expect(cues).toEqual([
       { text: "We asked the engineers.", start: 1000, end: 2400 },
@@ -115,7 +114,7 @@ describe("aiSegmentBlock cue timing", () => {
     )
     const { aiSegmentBlock } = await import("../ai-segmentation")
 
-    const cues = await aiSegmentBlock(fragments, LOCAL_REF, ENGLISH)
+    const cues = await aiSegmentBlock(fragments, LOCAL_REF)
 
     expect(cues.map(({ start, end }) => [start, end])).toEqual([
       [1000, 2400],
