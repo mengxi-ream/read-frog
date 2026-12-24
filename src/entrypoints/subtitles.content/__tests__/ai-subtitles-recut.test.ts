@@ -1,10 +1,12 @@
+import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { AiSubtitlesFetcher } from "@/utils/subtitles/fetchers/ai"
-import { SegmentationPipeline } from "../segmentation-pipeline"
+import { sourceTrackAtom, subtitlesStore } from "../atoms"
 import { TranslatedSubtitlesDownloader } from "../translated-subtitles-downloader"
+import { UniversalVideoAdapter } from "../universal-adapter"
 
 const mocks = vi.hoisted(() => ({
   aiSegmentation: true,
@@ -26,7 +28,11 @@ vi.mock("@/utils/config/storage", () => ({
 }))
 vi.mock("@/utils/subtitles/processor/translator", () => ({
   buildSubtitlesSummaryContextHash: () => undefined,
+  fetchSubtitlesSummary: async () => null,
+  getSubtitlesPassLimits: () => ({ maxItemsPerBatch: 5, maxCharactersPerBatch: Infinity }),
+  resolveSubtitlesProvider: async () => ({ status: "ok", ref: PROVIDER_REF }),
   resolveSubtitlesProviderRef: async () => PROVIDER_REF,
+  shouldUseMachinePlaceholder: () => false,
   translateSubtitles: mocks.translateSubtitles,
 }))
 vi.mock("@/utils/subtitles/srt", () => ({ downloadSubtitlesAsSrt: mocks.downloadSubtitlesAsSrt }))
@@ -68,37 +74,67 @@ async function createFetcher() {
   return fetcher
 }
 
-async function playedCues(): Promise<SubtitlesFragment[]> {
-  const fetcher = await createFetcher()
-  const cues = await fetcher.fetch()
-  const pipeline = new SegmentationPipeline({
-    baselineFragments: cues,
-    rawFragments: cues,
-    getVideoElement: () => ({ currentTime: 106 }) as HTMLVideoElement,
-    getSourceLanguage: () => fetcher.getSourceLanguage(),
-    providerRef: PROVIDER_REF,
-    preSegmented: fetcher.isPreSegmented(),
-    recut: fetcher.isRecutByAi(),
+const PLATFORM_CONFIG = {
+  platform: "youtube" as const,
+  selectors: {
+    video: "video",
+    playerContainer: ".player",
+    controlsBar: ".controls",
+    nativeSubtitles: ".native",
+  },
+  events: {},
+  getVideoId: () => "video",
+}
+
+/** Subtitles started in the player as the reader starts them, at the cue in question. */
+function createPlayer(fetcher: SubtitlesFetcher) {
+  const adapter = new UniversalVideoAdapter({
+    config: PLATFORM_CONFIG,
+    fetchers: { native: () => fetcher },
   })
-  pipeline.start()
-  await vi.waitFor(() => expect(pipeline.isRunning).toBe(false))
-  return pipeline.processedFragments
+  const video = Object.assign(new EventTarget(), { currentTime: 106 })
+  ;(adapter as any).player.subtitlesScheduler = {
+    getState: () => "idle",
+    getVideoElement: () => video,
+    isActive: () => true,
+    reconcileTranslatedCuesAfterRecut: () => {},
+    reset: () => {},
+    setState: () => {},
+    supplementSubtitles: () => {},
+  }
+  const { session, starter } = adapter as any
+
+  return {
+    /** The cues on the player, and what they are translated under. */
+    async play() {
+      mocks.translateSubtitles.mockClear()
+      await expect(starter.startTranslation()).resolves.toBe(true)
+      await vi.waitFor(() => {
+        expect(session.segmentationPipeline?.isRunning ?? false).toBe(false)
+        video.dispatchEvent(new Event("timeupdate"))
+        expect(mocks.translateSubtitles).toHaveBeenCalled()
+      })
+      return {
+        cues: subtitlesStore.get(sourceTrackAtom),
+        videoContext: mocks.translateSubtitles.mock.calls[0]![1],
+      }
+    },
+    stop: () => session.clearRuntimeSession(),
+  }
+}
+
+async function playedCues() {
+  const player = createPlayer(await createFetcher())
+  const played = await player.play()
+  player.stop()
+  mocks.translateSubtitles.mockClear()
+  return played
 }
 
 /** The cues as they go to be translated, and what they are translated under. */
 async function exportedCues() {
   const fetcher = await createFetcher()
-  await new TranslatedSubtitlesDownloader(() => fetcher, {
-    platform: "youtube",
-    selectors: {
-      video: "video",
-      playerContainer: ".player",
-      controlsBar: ".controls",
-      nativeSubtitles: ".native",
-    },
-    events: {},
-    getVideoId: () => "video",
-  }).download()
+  await new TranslatedSubtitlesDownloader(() => fetcher, PLATFORM_CONFIG).download()
   expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledOnce()
   const [cues, videoContext] = mocks.translateSubtitles.mock.calls[0]!
   return { cues, videoContext }
@@ -107,7 +143,10 @@ async function exportedCues() {
 describe("AI subtitles with AI segmentation", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubGlobal("document", { title: "Test video" })
+    vi.stubGlobal(
+      "document",
+      Object.assign(new EventTarget(), { title: "Test video", querySelector: () => null }),
+    )
     mocks.aiSegmentation = true
     // The server names no language for a transcript, which arrives as "".
     mocks.requestAiSubtitles.mockResolvedValue({ segments: SERVER_CUES, detectedLanguage: "" })
@@ -119,10 +158,10 @@ describe("AI subtitles with AI segmentation", () => {
   it("makes one sentence of one the server cut in two, in playback and in the export", async () => {
     modelAnswers(RECUT_CUES)
 
-    expect(await playedCues()).toEqual(RECUT_CUES)
-    const { cues, videoContext } = await exportedCues()
-    expect(cues).toEqual(RECUT_CUES)
-    expect(videoContext.aiSegmentation).toBe(true)
+    for (const { cues, videoContext } of [await playedCues(), await exportedCues()]) {
+      expect(cues).toEqual(RECUT_CUES)
+      expect(videoContext.aiSegmentation).toBe(true)
+    }
   })
 
   it("joins and limits Chinese lines without being told the language", async () => {
@@ -137,7 +176,7 @@ describe("AI subtitles with AI segmentation", () => {
     })
     modelAnswers([{ text: head + tail, start: 106_000, end: 118_000 }])
 
-    const cues = await playedCues()
+    const { cues } = await playedCues()
 
     expect(cues.map((cue) => cue.text)).toEqual([
       "很多人在学习外语的时候总是觉得自己的听力跟不上，",
@@ -148,17 +187,31 @@ describe("AI subtitles with AI segmentation", () => {
   it("keeps the server's cues in both when the model fails", async () => {
     mocks.sendMessage.mockRejectedValue(new Error("model down"))
 
-    expect(await playedCues()).toEqual(SERVER_CUES)
+    expect((await playedCues()).cues).toEqual(SERVER_CUES)
     expect((await exportedCues()).cues).toEqual(SERVER_CUES)
   })
 
-  it("exports the server's cues without asking a model when the switch is off", async () => {
+  it("keeps the server's cues without asking a model when the switch is off", async () => {
     mocks.aiSegmentation = false
 
-    const { cues, videoContext } = await exportedCues()
-
-    expect(cues).toEqual(SERVER_CUES)
-    expect(videoContext.aiSegmentation).toBe(false)
+    for (const { cues, videoContext } of [await playedCues(), await exportedCues()]) {
+      expect(cues).toEqual(SERVER_CUES)
+      expect(videoContext.aiSegmentation).toBe(false)
+    }
     expect(mocks.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it("follows the switch the next time subtitles are started", async () => {
+    modelAnswers(RECUT_CUES)
+    const player = createPlayer(await createFetcher())
+
+    mocks.aiSegmentation = false
+    expect((await player.play()).cues).toEqual(SERVER_CUES)
+    mocks.aiSegmentation = true
+    expect((await player.play()).cues).toEqual(RECUT_CUES)
+    mocks.aiSegmentation = false
+    expect((await player.play()).cues).toEqual(SERVER_CUES)
+
+    player.stop()
   })
 })

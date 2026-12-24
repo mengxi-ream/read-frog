@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { getTextLength } from "@/utils/subtitles/utils"
 import { retimeCuesFromFragments } from "../ai-segmentation"
-import { limitCueLength } from "../cue-length"
+import { isCutInsideClause, limitCueLength, splitIntoLines } from "../cue-length"
 
 /** One fragment per word, 300 ms each, as word-level captions come. */
 function wordFragments(text: string) {
@@ -44,6 +44,23 @@ describe("limitCueLength", () => {
     const cue = { text, start: 0, end: 3_000 }
 
     expect(limitCueLength([cue], [cue])).toEqual([cue])
+  })
+
+  it("leaves the mark that opens or closes a long caption on its line", () => {
+    const text = `>> ${Array.from({ length: 27 }, (_, index) => `ord${index}`).join(" ")} ♪`
+    const fragments = [
+      { text: "Good evening.", start: 1_000, end: 3_000 },
+      { text, start: 8_000, end: 16_000 },
+      { text: "Thank you.", start: 21_000, end: 22_000 },
+    ]
+    // Each cue where the last one ended, as models time them.
+    const cues = [
+      { text: "Good evening.", start: 1_000, end: 3_000 },
+      { text, start: 3_000, end: 16_000 },
+      { text: "Thank you.", start: 16_000, end: 17_000 },
+    ]
+
+    expect(retimeCuesFromFragments(limitCueLength(cues, fragments), fragments)).toEqual(fragments)
   })
 
   it("shares out a long cue's own time when the model changed the words", () => {
@@ -95,5 +112,42 @@ describe("limitCueLength", () => {
     const text = "the word 你好 is what you say to greet somebody you have just met in the street"
 
     expect(limitCueLength([{ text, start: 0, end: 6_000 }], [])).toHaveLength(1)
+  })
+})
+
+describe("splitIntoLines", () => {
+  it.each([
+    [
+      "He spent a long time last night explaining to everybody in the room the policies of the U.S. government on trade and farming and on fishing rights too",
+      "U.S. government",
+    ],
+    [
+      "The nurse who was working on that floor for most of the night told us that Dr. Smith had already gone home to sleep for a few hours",
+      "Dr. Smith",
+    ],
+    [
+      "She had been reading aloud to the children every evening that whole winter from a book by J. K. Rowling before the lights went out again",
+      "J. K. Rowling",
+    ],
+  ])("does not take an abbreviation for the end of a clause: %s", (text, phrase) => {
+    const lines = splitIntoLines(text.split(/(?<= )/)).map((line) => line.join(""))
+
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.filter((line) => line.includes(phrase))).toHaveLength(1)
+  })
+})
+
+describe("isCutInsideClause", () => {
+  it.each([
+    ["Armenian", "է։ ", "Սա"],
+    ["Ethiopic", "ነው፧ ", "ይህ"],
+    ["Hindi", "है। ", "यह"],
+    ["Tibetan", "ཡིན།", "འདི"],
+    ["a closing quote", "done.” ", "Then"],
+    ["a plain no", "no. ", "Then"],
+    ["the word I", "I. ", "Then"],
+    ["one Korean syllable", "네. ", "그럼"],
+  ])("lets a line end after a sentence: %s", (_name, before, after) => {
+    expect(isCutInsideClause(before, after)).toBe(false)
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { segmentWords, splitIntoWords } from "../segment-words"
 
 function words(text: string, locale?: string) {
@@ -50,5 +50,37 @@ describe("splitIntoWords", () => {
 
     expect(pieces.join("")).toBe(text)
     expect(pieces).toEqual(expected)
+  })
+
+  it.each([
+    ["Thai", "ดูYouTubeแล้ว2รอบ", "ดู YouTube แล้ว 2 รอบ"],
+    ["Lao", "ເບິ່ງYouTubeແລ້ວ", "ເບິ່ງ YouTube ແລ້ວ"],
+    ["Khmer", "មើលYouTubeហើយ", "មើល YouTube ហើយ"],
+    ["Burmese", "ကြည့်YouTubeပြီ", "ကြည့် YouTube ပြီ"],
+  ])("makes the same words of %s with and without spaces around English", (_name, text, spaced) => {
+    const pieces = splitIntoWords(text)
+
+    expect(pieces).toContain("YouTube")
+    expect(splitIntoWords(spaced).map((piece) => piece.trim())).toEqual(pieces)
+  })
+
+  describe("in Firefox, which calls the last word before a space or a mark no word", () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it("still splits it from the word before", () => {
+      const text = "他说「你好」，然后走了。"
+      const expected = splitIntoWords(text)
+      const segments = Array.from(
+        new Intl.Segmenter(undefined, { granularity: "word" }).segment(text),
+        (segment) => ({ ...segment, isWordLike: false }),
+      )
+      vi.spyOn(Intl.Segmenter.prototype, "segment").mockReturnValue(
+        segments as unknown as Intl.Segments,
+      )
+
+      expect(splitIntoWords(text)).toEqual(expected)
+    })
   })
 })

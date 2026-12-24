@@ -30,8 +30,13 @@ export function segmentWords(text: string, locale?: string): WordToken[] {
 }
 
 const RUN_PATTERN = /\S+\s*/g
-const UNSPACED_SCRIPTS =
-  "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}\\p{scx=Thai}\\p{scx=Lao}\\p{scx=Khmer}\\p{scx=Myanmar}"
+const SOUTHEAST_ASIAN_SCRIPTS = "\\p{scx=Thai}\\p{scx=Lao}\\p{scx=Khmer}\\p{scx=Myanmar}"
+const UNSPACED_SCRIPTS = `\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}${SOUTHEAST_ASIAN_SCRIPTS}`
+/** `Intl.Segmenter` takes an English word or a number as one with letters of these it touches. */
+const SCRIPT_STRETCH_PATTERN = new RegExp(
+  `[${SOUTHEAST_ASIAN_SCRIPTS}]+|[^${SOUTHEAST_ASIAN_SCRIPTS}]+`,
+  "gu",
+)
 const UNSPACED_PATTERN = new RegExp(`[${UNSPACED_SCRIPTS}]`, "u")
 const STARTS_UNSPACED_PATTERN = new RegExp(`^[${UNSPACED_SCRIPTS}]`, "u")
 const ENDS_UNSPACED_PATTERN = new RegExp(`[${UNSPACED_SCRIPTS}]$`, "u")
@@ -47,16 +52,18 @@ export function splitIntoWords(text: string): string[] {
     if (!UNSPACED_PATTERN.test(run)) return [run]
 
     const words: string[] = []
-    for (const token of segmentWords(run)) {
+    const stretches = run.match(SCRIPT_STRETCH_PATTERN) ?? []
+    for (const { text: token } of stretches.flatMap((stretch) => segmentWords(stretch))) {
       const previous = words.at(-1)
+      // Not `isWord`: Firefox does not call the last word before a space or a mark one.
       const joinsPrevious =
         previous !== undefined &&
         (!LETTER_OR_NUMBER_PATTERN.test(previous) ||
-          (!token.isWord && !OPENING_PUNCTUATION_PATTERN.test(token.text)))
+          (!LETTER_OR_NUMBER_PATTERN.test(token) && !OPENING_PUNCTUATION_PATTERN.test(token)))
       if (joinsPrevious) {
-        words[words.length - 1] = previous + token.text
+        words[words.length - 1] = previous + token
       } else {
-        words.push(token.text)
+        words.push(token)
       }
     }
     return words

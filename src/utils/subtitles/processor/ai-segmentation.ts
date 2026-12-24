@@ -202,7 +202,8 @@ async function segmentFragments(
     if (fragments.length < 2) {
       throw new Error("A single subtitle fragment exceeds the hosted segmentation limit")
     }
-    const firstHalf = endChunkAtSentence(fragments.slice(0, Math.floor(fragments.length / 2)))
+    const half = Math.floor(fragments.length / 2)
+    const firstHalf = endChunkAtSentence(fragments.slice(0, half), fragments[half]!)
     const [head, tail] = await Promise.all([
       segmentFragments(firstHalf, providerRef, recut),
       segmentFragments(fragments.slice(firstHalf.length), providerRef, recut),

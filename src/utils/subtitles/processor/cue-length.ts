@@ -7,7 +7,7 @@ import {
 import { splitIntoWords } from "@/utils/subtitles/segment-words"
 import { getTextLength } from "@/utils/subtitles/utils"
 import { normalizeForAlignment } from "./alignment"
-import { CLAUSE_END_PATTERN } from "./punctuation"
+import { endsClause } from "./punctuation"
 
 // Each run takes in the punctuation and spaces that follow its characters.
 const CJK_RUN_PATTERN =
@@ -34,7 +34,8 @@ const LEANING_WORDS = toWordSet(
     "may might must not very more most and but or so because although though if unless until " +
     "while when where which who whose that since whether whereas " +
     "i'm you're we're they're it's he's she's that's i've you've we've they've " +
-    "don't doesn't didn't isn't aren't wasn't weren't can't couldn't won't wouldn't shouldn't",
+    "don't doesn't didn't isn't aren't wasn't weren't can't couldn't won't wouldn't shouldn't " +
+    "mr mrs ms dr prof st mt vs fig approx",
 )
 
 /** From this cost on, a cut falls inside a clause. */
@@ -42,7 +43,7 @@ const CUT_INSIDE_CLAUSE = 2
 
 /** How badly a line reads cut between two words: 0 after a clause, up to 3 inside a phrase. */
 function cutCost(before: string, after: string): number {
-  if (CLAUSE_END_PATTERN.test(before.trimEnd())) return 0
+  if (endsClause(before)) return 0
   if (UNMARKED_SCRIPT_PATTERN.test(before.trimEnd())) return 1
   const bareWord = (word: string) =>
     word.toLowerCase().replaceAll("’", "'").replace(NON_LETTER_PATTERN, "")
@@ -60,12 +61,18 @@ type PlaceCost = (index: number) => number
 /** Where to cut the words in two, or null when there is no place to. */
 function findCut(words: string[], placeCost: PlaceCost): number | null {
   const total = words.reduce((length, word) => length + word.length, 0)
+  // A mark makes no line of its own: `retimeCuesFromFragments` cannot tell when it is said, and
+  // then leaves the whole chunk with the model's times.
+  const isSpoken = (word: string) => normalizeForAlignment(word) !== ""
+  const firstSpoken = words.findIndex(isSpoken)
+  const lastSpoken = words.findLastIndex(isSpoken)
   let best: number | null = null
   let bestCost = Number.POSITIVE_INFINITY
   let before = 0
 
   for (let index = 1; index < words.length; index++) {
     before += words[index - 1]!.length
+    if (index <= firstSpoken || index > lastSpoken) continue
     const leavesStub = Math.min(before, total - before) < total * MIN_PART_RATIO
     // At most 0.5, so it only settles which of two equally good cuts is nearer the middle.
     const offCenter = Math.abs(before / total - 0.5)

@@ -197,6 +197,6 @@ export class SegmentationPipeline {
     const chunk = this.rawFragments.slice(firstIndex, end)
     const next = this.rawFragments[end]
     const runsOn = next !== undefined && isUnprocessed(next)
-    return runsOn ? endChunkAtSentence(chunk) : chunk
+    return runsOn ? endChunkAtSentence(chunk, next) : chunk
   }
 }

@@ -374,7 +374,8 @@ export class TranslatedSubtitlesDownloader {
       }
 
       const rest = subtitles.slice(index, end)
-      const chunk = end < subtitles.length ? endChunkAtSentence(rest) : rest
+      const next = subtitles[end]
+      const chunk = next ? endChunkAtSentence(rest, next) : rest
       chunks.push(chunk)
       index += chunk.length
     }

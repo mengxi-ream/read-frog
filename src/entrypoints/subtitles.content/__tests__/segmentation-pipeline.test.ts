@@ -168,6 +168,43 @@ describe("segmentation pipeline", () => {
     expect(holes).toEqual([])
   })
 
+  it.each([
+    ["ordinary captions", false],
+    ["AI subtitles", true],
+  ])("keeps both of two %s that share a start or overlap", async (_name, recut) => {
+    // Whether a sentence ends at 0:48 or at 0:51, the first chunk's last one is half of a pair.
+    const cues = Array.from({ length: 40 }, (_, i) => ({
+      text: `line ${i} goes on`,
+      start: i * 3_000,
+      end: (i + 1) * 3_000,
+    }))
+    cues.splice(
+      16,
+      2,
+      { text: "First says yes.", start: 48_000, end: 49_500 },
+      { text: "second says meanwhile", start: 48_000, end: 50_800 },
+      { text: "Third says no.", start: 51_000, end: 53_500 },
+      { text: "fourth says anyway", start: 53_000, end: 54_000 },
+    )
+    const { aiSegmentBlock } = await import("@/utils/subtitles/processor/ai-segmentation")
+    vi.mocked(aiSegmentBlock).mockImplementation(async (chunk) => chunk)
+    const pipeline = new SegmentationPipeline({
+      baselineFragments: cues,
+      rawFragments: cues,
+      getVideoElement: () => ({ currentTime: 0 }) as HTMLVideoElement,
+      getSourceLanguage: () => "en",
+      providerRef: LOCAL_REF,
+      preSegmented: recut,
+      recut,
+    })
+
+    await (pipeline as any).runLoop()
+
+    vi.mocked(aiSegmentBlock).mockRejectedValue(new Error("ai failed"))
+    const shown = pipeline.processedFragments.map((cue) => cue.text).join(" ")
+    expect(cues.filter((cue) => !shown.includes(cue.text))).toEqual([])
+  })
+
   it("notifies onChunkSegmented after replacing a processed chunk", async () => {
     const rawFragments = [
       { text: "hello", start: 0, end: 500 },

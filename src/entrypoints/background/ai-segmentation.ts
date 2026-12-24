@@ -21,7 +21,7 @@ const THINK_TAG_RE = /<\/think>([\s\S]*)/
 interface AiSegmentSubtitlesData {
   jsonContent: string
   providerRef: PromptableProviderRef
-  /** The fragments are the words of cues to recut (see `AiSegmentationSource`). */
+  /** The fragments are the words of cues to recut (see `AiSegmentationOptions`). */
   recut?: boolean
 }
 
