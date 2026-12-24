@@ -9,6 +9,7 @@ import type { SelectionSession } from "../selection-toolbar/atoms"
 import type { CustomActionRequest } from "@/components/custom-action/atoms"
 import type { SaveToNotebaseOutcome } from "@/components/custom-action/use-save-to-notebase"
 import type { SelectionPopoverPosition } from "@/components/ui/selection-popover"
+import type { DifficultWordsLevelDismissMethod } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type {
   DifficultWordsFrameCommand,
@@ -33,6 +34,7 @@ import { VOCAB_WORD_MAX_LENGTH } from "@read-frog/api-contract"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { createSelectionToolbarPrecheckError } from "@/components/ui/selection-popover/inline-error"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
+import { trackDifficultWordsLevelEvent } from "@/utils/analytics"
 import { resolveDifficultWordLookupAction } from "@/utils/custom-actions"
 import { DocumentLayer } from "@/utils/difficult-words/layer"
 import { uuidv7 } from "@/utils/difficult-words/uuid"
@@ -430,6 +432,10 @@ export class DifficultWordsSession {
       toastManager.add({ type: "error", title: i18n.t("difficultWords.level.saveFailed") })
       throw error
     }
+    void trackDifficultWordsLevelEvent({
+      event: "difficult_words_level_picked",
+      properties: { lang },
+    })
     // Every page judges the language again with it, this one included.
     void sendMessage("broadcastDifficultWordsLevel", { lang, v: profile.v })
     if (this.disposed) return
@@ -449,9 +455,23 @@ export class DifficultWordsSession {
   }
 
   dismissLevel = () => {
+    this.noteLevelDismissed("close")
     const lang = this.view.levelLang
     if (lang) this.dismissedLevels.add(lang)
     this.askNextLevel()
+  }
+
+  /**
+   * The reader is closing the picker, if one is up. Marking switched off is told here and not
+   * by `dispose`, which also runs as the page goes or the server refuses the account.
+   */
+  noteLevelDismissed(method: DifficultWordsLevelDismissMethod) {
+    const lang = this.view.levelLang
+    if (!lang) return
+    void trackDifficultWordsLevelEvent({
+      event: "difficult_words_level_dismissed",
+      properties: { lang, method },
+    })
   }
 
   /**
@@ -956,7 +976,14 @@ export class DifficultWordsSession {
 
   /** Asks the next language waiting, or closes the picker. */
   private askNextLevel() {
-    this.setView({ levelLang: this.levelQueue.shift() ?? null })
+    const lang = this.levelQueue.shift() ?? null
+    this.setView({ levelLang: lang })
+    if (lang) {
+      void trackDifficultWordsLevelEvent({
+        event: "difficult_words_level_shown",
+        properties: { lang },
+      })
+    }
     this.updateSpotCheckWaiting()
   }
 
