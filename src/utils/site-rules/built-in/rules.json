@@ -2060,8 +2060,10 @@
       "[data-test-id*=subject]",
       "[data-test-id*=content] > span",
       ".zd-comment",
-      ".title"
-    ]
+      ".title",
+      "[data-test-id=omni-log-item-message]"
+    ],
+    "forceBlockNodeSelectors.add": ["[data-test-id*=content] > span"]
   },
   {
     "id": "migadu",

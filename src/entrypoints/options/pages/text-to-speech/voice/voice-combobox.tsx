@@ -1,4 +1,5 @@
 import type { TTSVoice, TTSVoiceGroup, TTSVoiceItem } from "@/types/config/tts"
+import { useRef } from "react"
 import { Badge } from "@/components/ui/base-ui/badge"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -19,6 +20,7 @@ import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/b
 import { EDGE_TTS_VOICE_GROUPS, getEdgeTTSVoiceItem } from "@/types/config/tts"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { isVoicePreviewButton, VoicePreviewButton, VoicePreviewProvider } from "./voice-preview"
 
 function getTTSVoiceGenderBadgeClass(gender: TTSVoiceItem["gender"]): string | undefined {
   if (gender.startsWith("Male")) {
@@ -49,8 +51,31 @@ function filterTTSVoiceItem(item: TTSVoiceItem, query: string): boolean {
 }
 
 function TTSVoiceComboboxItem({ item }: { item: TTSVoiceItem }) {
+  const pressBeganOnPreviewRef = useRef(false)
+
   return (
-    <ComboboxItem key={item.voice} value={item} className="overflow-hidden py-1.5">
+    <ComboboxItem
+      key={item.voice}
+      value={item}
+      // Without the preview button's name in it, which the row's text would add.
+      aria-label={`${item.voice}, ${item.type}, ${item.gender}`}
+      // The span is the check of the selected voice, moved over for the button.
+      className="overflow-hidden py-1.5 pr-1.5 *:[span]:right-10"
+      onPointerDown={(event) => {
+        pressBeganOnPreviewRef.current = isVoicePreviewButton(event.target)
+      }}
+      onClick={(event) => {
+        // Sliding off the preview button before release cancels its press, but the browser then
+        // clicks the row. Enter in the search box clicks it too, with no press: detail is 0.
+        if (event.detail > 0 && pressBeganOnPreviewRef.current) event.preventBaseUIHandler()
+      }}
+      render={(props, { highlighted }) => (
+        <div {...props}>
+          {props.children}
+          <VoicePreviewButton voice={item.voice} highlighted={highlighted} />
+        </div>
+      )}
+    >
       {/* Capped by the row it sits in, not by the anchor: the list can now be wider than the
           trigger, and a name should use every pixel of it before it truncates. */}
       <Item size="sm" className="w-full max-w-full min-w-0 flex-nowrap gap-2 overflow-hidden p-0">
@@ -148,11 +173,13 @@ export function TTSVoiceCombobox({
       {/* Follows the trigger, but never below 18rem — a short name like en-US-AmberNeural would
           otherwise anchor the list too narrow to read the long names under it. */}
       <ComboboxContent className="max-h-80 !min-w-[max(var(--anchor-width),18rem)]" align="end">
-        <ComboboxInput showTrigger={false} placeholder={placeholder} />
-        <ComboboxList>
-          {(group: TTSVoiceGroup) => <TTSVoiceComboboxGroup key={group.language} group={group} />}
-        </ComboboxList>
-        <ComboboxEmpty>{i18n.t("options.tts.voice.noVoicesFound")}</ComboboxEmpty>
+        <VoicePreviewProvider>
+          <ComboboxInput showTrigger={false} placeholder={placeholder} />
+          <ComboboxList>
+            {(group: TTSVoiceGroup) => <TTSVoiceComboboxGroup key={group.language} group={group} />}
+          </ComboboxList>
+          <ComboboxEmpty>{i18n.t("options.tts.voice.noVoicesFound")}</ComboboxEmpty>
+        </VoicePreviewProvider>
       </ComboboxContent>
     </Combobox>
   )

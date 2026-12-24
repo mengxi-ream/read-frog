@@ -220,6 +220,28 @@ describe("buildNoteSuggestionPrompts", () => {
     expect(outputFields).not.toContain("w".repeat(301))
   })
 
+  it("sends a selection that holds tokens as it is, in a field description too (Featurebase #4434)", () => {
+    const selection = "Use {{webTitle}} and {{webContent}} in a prompt"
+    const { systemPrompt, prompt } = buildNoteSuggestionPrompts({
+      ...input,
+      selection,
+      action: createAction({
+        outputSchema: [
+          { id: "f1", name: "Term", type: "string", description: "From {{selection}}" },
+        ],
+      }),
+    })
+    const outputFields = prompt.slice(
+      prompt.indexOf("## Selected Action Output Fields"),
+      prompt.indexOf("## Source Context"),
+    )
+
+    expect(systemPrompt).toContain(`System selection=${selection};`)
+    expect(prompt).toContain(`Prompt selection=${selection};`)
+    expect(outputFields).toContain(`From ${selection}`)
+    expect(outputFields).not.toContain(input.webContent)
+  })
+
   it("caps both action prompts while retaining the complete fixed contract", () => {
     const { systemPrompt, prompt } = buildNoteSuggestionPrompts({
       ...input,

@@ -1,4 +1,5 @@
 import type { LatestBlogPost } from "@read-frog/definitions"
+import type { AccountAudience } from "@/components/user-account-menu/shared"
 import type { UiLanguage } from "@/types/config/config"
 import {
   bilibiliVideoUrlSchema,
@@ -33,9 +34,13 @@ const BLOG_LOCALE_BY_PRIMARY_LANGUAGE: Partial<Record<string, BlogLocale>> = {
 export type { LatestBlogPost } from "@read-frog/definitions"
 
 /**
- * Saves the last viewed blog date to Chrome storage
+ * Saves the last viewed blog date to Chrome storage, but never moves it back: the
+ * newest post for a reader can be an older one once their plan changes, and
+ * saving its date would make the posts they saw since look new again.
  */
 export async function saveLastViewedBlogDate(date: Date): Promise<void> {
+  const lastViewedDate = await getLastViewedBlogDate()
+  if (lastViewedDate && lastViewedDate >= date) return
   await storage.setItem(`local:${LAST_VIEWED_BLOG_DATE_KEY}`, date.toISOString())
 }
 
@@ -123,12 +128,14 @@ export function getBlogLocaleFromUILanguage(uiLanguage: UiLanguage): BlogLocale 
  * @param apiUrl - The URL of the blog API endpoint (default: production URL)
  * @param locale - The locale to fetch the latest post for (default: 'en')
  * @param extensionVersion - The current extension version to filter compatible posts
+ * @param audience - Who is reading; left out when unknown, and the website then answers only
+ *   with posts meant for everyone
  * @param useCache - Whether to use cache (default: true)
  * @returns Promise resolving to the latest blog post metadata, or null if no posts found
  *
  * @example
  * ```ts
- * const latestPost = await getLatestBlogDate('http://localhost:8888/api/blog/latest', 'en', '1.10.0')
+ * const latestPost = await getLatestBlogDate('http://localhost:8888/api/blog/latest', 'en', '1.10.0', 'free')
  * console.log(latestPost)
  * // {
  * //   date: Date,
@@ -142,13 +149,14 @@ export function getBlogLocaleFromUILanguage(uiLanguage: UiLanguage): BlogLocale 
  * // }
  *
  * // Without cache
- * const freshPost = await getLatestBlogDate('http://localhost:8888/api/blog/latest', 'en', '1.10.0', false)
+ * const freshPost = await getLatestBlogDate('http://localhost:8888/api/blog/latest', 'en', '1.10.0', 'free', false)
  * ```
  */
 export async function getLatestBlogDate(
   apiUrl: string = "https://readfrog.app/api/blog/latest",
   locale: string = "en",
   extensionVersion?: string,
+  audience?: AccountAudience,
   useCache: boolean = true,
 ): Promise<LatestBlogPost | null> {
   try {
@@ -156,6 +164,9 @@ export async function getLatestBlogDate(
     url.searchParams.set("locale", locale)
     if (extensionVersion) {
       url.searchParams.set("extensionVersion", extensionVersion)
+    }
+    if (audience) {
+      url.searchParams.set("audience", audience)
     }
 
     const response = await sendMessage("backgroundFetch", {

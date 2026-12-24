@@ -1919,6 +1919,9 @@ options:
       title: 语音
       selectPlaceholder: 请选择一个声音
       noVoicesFound: 未找到语音
+      preview: 试听 $1
+      stopPreview: 停止试听 $1
+      previewFailed: 无法播放 $1，请重试
       readFrog:
         title: 使用 Read Frog 语音
         description: 开启后使用 Read Frog 的语音服务朗读，关闭后使用 Microsoft Edge 的语音服务。

@@ -17,29 +17,51 @@ export interface PromptTokenReplacement {
   part?: "context" | "content"
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
 /**
- * `template` with each token replaced in turn, as a chain of `replaceAll` calls
- * replaces them, and how many of the characters put in are context and content.
+ * `template` with its tokens replaced in one pass, and how many of the
+ * characters put in are context and content.
+ *
+ * One pass over the template only: a value goes in as it is and is never read
+ * for tokens. The values are a page's text, its title, a selection, and a
+ * paragraph about prompt variables holds `{{webTitle}}` as text. A chain of
+ * `replaceAll` calls, which this was, put the paragraph in and then replaced the
+ * page's title and text into it (Featurebase #4434). A replacer function also
+ * keeps `$$`, `$&` and the like in a value as they are, which a replacement
+ * string reads as patterns. When two replacements name one token, the first
+ * one's value goes in.
  */
 export function replacePromptTokens(
   template: string,
   replacements: readonly PromptTokenReplacement[],
 ): PromptPartChars & { text: string } {
-  let text = template
+  const byToken = new Map<string, PromptTokenReplacement>()
+  for (const replacement of replacements) {
+    if (replacement.token !== "" && !byToken.has(replacement.token)) {
+      byToken.set(replacement.token, replacement)
+    }
+  }
+  if (byToken.size === 0) return { text: template, contextChars: 0, contentChars: 0 }
+
+  // Longest first, so a token that begins another cannot match inside it.
+  const pattern = new RegExp(
+    [...byToken.keys()]
+      .toSorted((a, b) => b.length - a.length)
+      .map(escapeRegExp)
+      .join("|"),
+    "g",
+  )
   let contextChars = 0
   let contentChars = 0
-  for (const { token, value, part } of replacements) {
-    const replaced = text.replaceAll(token, value)
-    if (part) {
-      // Measured rather than taken from `value`: `replaceAll` reads `$$`, `$&`
-      // and the like in a replacement string, so page text holding them goes in
-      // changed.
-      const inserted = replaced.length - text.length + (text.split(token).length - 1) * token.length
-      if (part === "context") contextChars += inserted
-      else contentChars += inserted
-    }
-    text = replaced
-  }
+  const text = template.replace(pattern, (token) => {
+    const { value, part } = byToken.get(token)!
+    if (part === "context") contextChars += value.length
+    else if (part === "content") contentChars += value.length
+    return value
+  })
   return { text, contextChars, contentChars }
 }
 

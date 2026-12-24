@@ -1909,6 +1909,9 @@ options:
       title: Голос
       selectPlaceholder: Выберите голос
       noVoicesFound: Голоса не найдены
+      preview: Прослушать $1
+      stopPreview: Остановить $1
+      previewFailed: Не удалось воспроизвести $1. Повторить
       readFrog:
         title: Использовать голос Read Frog
         description: Если настройка включена, текст озвучивает служба Read Frog, а если выключена — служба Microsoft Edge.
