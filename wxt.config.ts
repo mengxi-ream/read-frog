@@ -1,9 +1,10 @@
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 import process from "node:process"
 import ViteYaml from "@modyfi/vite-plugin-yaml"
 import { defineConfig } from "wxt"
 import { z } from "zod"
-import { escapeNoncharactersPlugin } from "./scripts/escape-noncharacters"
+import { escapeNoncharactersPlugin, holdsNoncharacter } from "./scripts/escape-noncharacters"
 import {
   createExtensionClientEnvSchema,
   isLocalPackagesEnabled,
@@ -14,6 +15,10 @@ import {
 const WXT_API_KEY_PATTERN = /^WXT_.*API_KEY/
 // entrypoints/content-runtime, the ES module behind every page's content scripts
 const CONTENT_RUNTIME_NAME = "content-runtime"
+// Entrypoints whose files run in a page. Chrome refuses to inject a file with a
+// Unicode noncharacter in it (see escape-noncharacters); only the content
+// runtime's, which are imported, could have one.
+const IN_PAGE_ENTRYPOINT_TYPES = new Set(["content-script", "unlisted-script"])
 const ALLOWED_BUNDLED_API_KEYS = new Set(["WXT_POSTHOG_API_KEY"])
 const useLocalPackages = isLocalPackagesEnabled(process.env)
 const shouldSkipEnvValidation = process.env.WXT_SKIP_ENV_VALIDATION === "true"
@@ -128,8 +133,24 @@ export default defineConfig({
     "zip:start": () => {
       if (useLocalPackages) throw new Error("Do not zip a build made with local packages")
     },
+    // On the files themselves, as it is the bundler that decides how a character is written:
+    // a new version of it left Chat unable to read any page (1.71.0), with every test passing.
+    "build:done": async (wxt, output) => {
+      for (const { entrypoints, chunks } of output.steps) {
+        if (![entrypoints].flat().some(({ type }) => IN_PAGE_ENTRYPOINT_TYPES.has(type))) continue
+        for (const { fileName } of chunks) {
+          if (!/\.(?:js|css)$/.test(fileName)) continue
+          if (holdsNoncharacter(await readFile(path.join(wxt.config.outDir, fileName), "utf8"))) {
+            throw new Error(`${fileName} holds a Unicode noncharacter, so Chrome will not load it`)
+          }
+        }
+      }
+    },
     "vite:build:extendConfig": (entrypoints, viteConfig) => {
       const entrypoint = entrypoints.length === 1 ? entrypoints[0] : undefined
+      if (entrypoint && IN_PAGE_ENTRYPOINT_TYPES.has(entrypoint.type)) {
+        viteConfig.plugins = [...(viteConfig.plugins ?? []), escapeNoncharactersPlugin()]
+      }
       if (entrypoint?.type === "unlisted-script" && entrypoint.name === CONTENT_RUNTIME_NAME) {
         // WXT builds every script as one IIFE. The content runtime is imported
         // as an ES module instead, so it can leave code (such as the locales
@@ -149,10 +170,6 @@ export default defineConfig({
         return
       }
       if (entrypoint?.type !== "content-script") return
-
-      // Chrome loads a content script file only if it holds no Unicode
-      // noncharacter, which Temml's lexer has (see escape-noncharacters).
-      viteConfig.plugins = [...(viteConfig.plugins ?? []), escapeNoncharactersPlugin()]
 
       const output = viteConfig.build?.rollupOptions?.output
       if (!output) return
