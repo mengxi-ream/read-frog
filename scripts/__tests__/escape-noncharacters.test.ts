@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm"
 import { describe, expect, it } from "vitest"
-import { escapeNoncharacters } from "../escape-noncharacters"
+import { escapeNoncharacters, holdsNoncharacter } from "../escape-noncharacters"
 
 // Built from code points so that this file stays free of the characters.
 const char = (...codePoints: number[]) => String.fromCodePoint(...codePoints)
@@ -17,6 +17,11 @@ describe("escapeNoncharacters", () => {
   it("leaves every other character as it is", () => {
     const text = `翻译 · café · 😀 · ${char(0x1fffd, 0xfffd, 0xfdcf, 0xfdf0)}`
     expect(escapeNoncharacters(text)).toBe(text)
+  })
+
+  it("tells code that holds one from code that has it as an escape", () => {
+    expect(holdsNoncharacter(`[豈-${char(0xffff)}]`)).toBe(true)
+    expect(holdsNoncharacter("[豈-\\uffff] 翻译 😀")).toBe(false)
   })
 
   it("keeps what the code means", () => {
