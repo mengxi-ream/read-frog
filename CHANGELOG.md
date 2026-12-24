@@ -1,5 +1,23 @@
 # @read-frog/extension
 
+## 1.71.1
+
+### Patch Changes
+
+- [#2822](https://github.com/mengxi-ream/read-frog/pull/2822) [`3047370`](https://github.com/mengxi-ream/read-frog/commit/3047370bc884dc54a29d2d662ae8db7d9e5d3400) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(subtitles): recut AI subtitles into whole sentences when AI smart segmentation is on, and keep recut lines short enough to read
+
+- [#2828](https://github.com/mengxi-ream/read-frog/pull/2828) [`ff4b587`](https://github.com/mengxi-ream/read-frog/commit/ff4b587f5261efc2072affc2bf26c1398009531b) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(chat): let Chat read web pages again in Chrome and Edge. Since 1.71.0 it said of every page that it could not be read (Featurebase [#4434](https://github.com/mengxi-ream/read-frog/issues/4434))
+
+- [#2825](https://github.com/mengxi-ream/read-frog/pull/2825) [`6d71fc6`](https://github.com/mengxi-ream/read-frog/commit/6d71fc6cf986e2d52bac4aa205be05215d34d1e0) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(options): show what Chat does at the top of its settings page, with a preview of it summing up a video from the transcript
+
+- [#2824](https://github.com/mengxi-ream/read-frog/pull/2824) [`d7d5d49`](https://github.com/mengxi-ream/read-frog/commit/d7d5d498d94888cce00174d9226e7e6f3e065e3b) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(analytics): record when the difficult-words level picker is shown, answered or closed, so we can find out where people get stuck. Each record says which language was asked about and, if you closed the picker, how; never the level you pick. Nothing is sent with usage analytics turned off
+
+- [#2823](https://github.com/mengxi-ream/read-frog/pull/2823) [`a808e6a`](https://github.com/mengxi-ream/read-frog/commit/a808e6ad0136146998276a863682f9f5af0bf103) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(site-rules): keep the banner on gimp.org in one piece and, in bilingual mode, show the whole translation of each book title on gutenberg.org's front page
+
+- [#2814](https://github.com/mengxi-ream/read-frog/pull/2814) [`a987733`](https://github.com/mengxi-ream/read-frog/commit/a987733b3122bb56042de204a7659cf4a21e3d98) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(page-translation): translate cards and lists that sit side by side each in its own place. On pages such as typora.io and the ArchWiki main page, the translations of a whole group used to run together in one block after the last item.
+
+- [#2819](https://github.com/mengxi-ream/read-frog/pull/2819) [`0c9629c`](https://github.com/mengxi-ream/read-frog/commit/0c9629cb571ace0b9ad77181a6fdfc967eec8733) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(site-rules): translate every message in Zendesk's agent view. Some replies, such as ones with a single line break, were left untranslated with no error (Featurebase [#4525](https://github.com/mengxi-ream/read-frog/issues/4525))
+
 ## 1.71.0
 
 ### Minor Changes
