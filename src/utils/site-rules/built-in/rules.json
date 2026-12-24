@@ -1327,8 +1327,10 @@
   },
   {
     "id": "typora",
+    "description": "The feature cards have a fixed height, so a translation inside one runs under the image of the card below. Let them grow while a translation is on the page",
     "matches": "typora.io",
-    "excludeSelectors": [".tab-slider--nav"]
+    "excludeSelectors": [".tab-slider--nav"],
+    "injectedCss": ".feature-box { height: auto !important; min-height: 200px; }"
   },
   {
     "id": "startme",
@@ -3330,8 +3332,10 @@
   },
   {
     "id": "arxiv",
+    "description": "LaTeXML writes a table header broken over lines as an inline-block with one block per line. Keep it inline so the lines are translated as one phrase. A box of real paragraphs in a cell has an inline width and still splits",
     "matches": ["https://browse.arxiv.org", "https://arxiv.org/html/*"],
     "reflowLatexmlTextBoxes": true,
+    "forceInlineNodeSelectors.add": [":is(td, th) > .ltx_inline-block:not([style*='width'])"],
     "injectedCss.add": [
       ".ltx_title .read-frog-translated-inline-content, .ltx_title .read-frog-translated-block-content { line-height: 1.5; }"
     ],
@@ -3345,8 +3349,10 @@
   },
   {
     "id": "ar5iv",
+    "description": "The table header selector is explained in the arxiv rule",
     "matches": "ar5iv.labs.arxiv.org",
     "reflowLatexmlTextBoxes": true,
+    "forceInlineNodeSelectors.add": [":is(td, th) > .ltx_inline-block:not([style*='width'])"],
     "excludeSelectors.add": [
       ".ltx_bibliography",
       ".ltx_tag.ltx_tag_item",
