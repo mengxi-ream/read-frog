@@ -69,6 +69,9 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
   private subtitles: SubtitlesFragment[] = []
   private sourceLanguage: string = ""
   private cachedTrackHash: string | null = null
+  // What the AI segmentation switch said when `subtitles` were parsed: `processRawEvents` gives it
+  // single words where the rules get lines.
+  private parsedForAiSegmentation = false
   private preSegmented: boolean = false
   // Bumped by cleanup() so a player lookup still waiting gives up.
   private lookupGeneration = 0
@@ -82,9 +85,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
       throw new OverlaySubtitlesError(i18n.t("subtitles.errors.videoNotFound"))
     }
 
-    const currentHash = await this.computeTrackHash()
-
-    if (currentHash && this.subtitles.length > 0 && this.cachedTrackHash === currentHash) {
+    if ((await this.isTrackUnchanged()) && (await this.isParsedAsConfigured())) {
       return this.subtitles
     }
 
@@ -185,17 +186,31 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     }
   }
 
-  async shouldUseSameTrack(): Promise<boolean> {
+  async shouldUseSameTrack(held?: SubtitlesFragment[]): Promise<boolean> {
     if (this.subtitles.length === 0 || !this.cachedTrackHash) {
       return false
     }
 
     try {
-      const currentHash = await this.computeTrackHash()
-      return currentHash !== null && this.cachedTrackHash === currentHash
+      if (!(await this.isTrackUnchanged())) return false
+      return !held || (held === this.subtitles && (await this.isParsedAsConfigured()))
     } catch {
       return false
     }
+  }
+
+  private async isTrackUnchanged(): Promise<boolean> {
+    const currentHash = await this.computeTrackHash()
+    return currentHash !== null && this.subtitles.length > 0 && this.cachedTrackHash === currentHash
+  }
+
+  private async isParsedAsConfigured(): Promise<boolean> {
+    return this.parsedForAiSegmentation === (await this.isAiSegmentationOn())
+  }
+
+  private async isAiSegmentationOn(): Promise<boolean> {
+    const config = await getLocalConfig()
+    return config?.videoSubtitles?.aiSegmentation ?? false
   }
 
   private async computeTrackHash(): Promise<string | null> {
@@ -496,9 +511,9 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
   }
 
   private async processRawEvents(events: YoutubeTimedText[]): Promise<SubtitlesFragment[]> {
-    const config = await getLocalConfig()
-    const enableAISegmentation = config?.videoSubtitles?.aiSegmentation ?? false
+    const enableAISegmentation = await this.isAiSegmentationOn()
 
+    this.parsedForAiSegmentation = enableAISegmentation
     this.preSegmented = false
     const filteredEvents = filterNoiseFromEvents(events)
     const format = detectFormat(filteredEvents)

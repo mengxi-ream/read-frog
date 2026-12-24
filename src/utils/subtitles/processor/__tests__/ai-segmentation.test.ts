@@ -108,6 +108,47 @@ describe("aiSegmentBlock cue timing", () => {
     ])
   })
 
+  it("cuts a cue the model left too long, each part at the time it is spoken", async () => {
+    const words = Array.from({ length: 30 }, (_, index) => `ord${index + 10}`)
+    const spoken = words.map((text, i) => ({ text, start: i * 300, end: (i + 1) * 300 }))
+    mocks.sendMessage.mockResolvedValue(`WEBVTT\n\n0 --> 20000\n${words.join(" ")}`)
+    const { aiSegmentBlock } = await import("../ai-segmentation")
+
+    expect(await aiSegmentBlock(spoken, LOCAL_REF)).toEqual([
+      { text: words.slice(0, 15).join(" "), start: 0, end: 4500 },
+      { text: words.slice(15).join(" "), start: 4500, end: 9000 },
+    ])
+  })
+
+  it("still times a cue too long when its parts start together", async () => {
+    // Two styled parts of one YouTube event: the first is given no time of its own.
+    const part = (name: string) => Array.from({ length: 14 }, (_, i) => name + i).join(" ")
+    const parts = [
+      { text: part("a"), start: 8000, end: 8000 },
+      { text: part("b"), start: 8000, end: 16000 },
+    ]
+    const whole = `${part("a")} ${part("b")}`
+    mocks.sendMessage.mockResolvedValue(
+      `WEBVTT\n\n1000 --> 3000\nHello.\n\n3000 --> 16000\n${whole}\n\n16000 --> 17000\nBye.`,
+    )
+    const { aiSegmentBlock } = await import("../ai-segmentation")
+
+    const cues = await aiSegmentBlock(
+      [
+        { text: "Hello.", start: 1000, end: 3000 },
+        ...parts,
+        { text: "Bye.", start: 21000, end: 22000 },
+      ],
+      LOCAL_REF,
+    )
+
+    expect(cues).toEqual([
+      { text: "Hello.", start: 1000, end: 3000 },
+      { text: whole, start: 8000, end: 16000 },
+      { text: "Bye.", start: 21000, end: 22000 },
+    ])
+  })
+
   it("keeps the model's times when its cues do not spell out the fragments", async () => {
     mocks.sendMessage.mockResolvedValue(
       "WEBVTT\n\n1000 --> 2400\nWe asked the engineers.\n\n2400 --> 7200\nThey refused.",

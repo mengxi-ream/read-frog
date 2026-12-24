@@ -52,8 +52,8 @@ describe("segmentation pipeline", () => {
     // The window ahead of the playhead is segmented...
     expect(segmentedStarts.has(0)).toBe(true)
 
-    // ...and nothing beyond it. Chunks are kept a whole PROCESS_LOOK_AHEAD_MS wide and are
-    // only started while their first fragment is within the look-ahead window, so the buffer
+    // ...and nothing beyond it. A chunk spans at most PROCESS_LOOK_AHEAD_MS and is
+    // only started while its first fragment is within the look-ahead window, so the buffer
     // reaches at most two windows ahead of the playhead — not the rest of the video.
     const furthestSegmented = Math.max(...segmentedStarts)
     expect(furthestSegmented).toBeLessThan(2 * PROCESS_LOOK_AHEAD_MS)
@@ -120,6 +120,90 @@ describe("segmentation pipeline", () => {
 
     expect(afterAdvance).toBeGreaterThan(afterStart)
     expect(afterAdvance).toBeLessThan(150_000 + 2 * PROCESS_LOOK_AHEAD_MS)
+  })
+
+  it.each([
+    ["ordinary captions", false],
+    ["AI subtitles", true],
+  ])("keeps every line of %s when the viewer steps back during a request", async (_name, recut) => {
+    // Sentences of 20 s: the first chunk, from 0:50 on, ends with one at 1:40, not at 1:50.
+    const cues = Array.from({ length: 60 }, (_, i) => ({
+      text:
+        i % 5 === 4
+          ? "and that is where the whole story ends."
+          : "which goes on for quite some time",
+      start: i * 4_000,
+      end: (i + 1) * 4_000,
+    }))
+    let currentTime = 60
+    const { aiSegmentBlock } = await import("@/utils/subtitles/processor/ai-segmentation")
+    vi.mocked(aiSegmentBlock).mockImplementation(async (chunk) => {
+      currentTime = 52
+      return chunk
+    })
+    const pipeline = new SegmentationPipeline({
+      baselineFragments: cues,
+      rawFragments: cues,
+      getVideoElement: () =>
+        ({
+          get currentTime() {
+            return currentTime
+          },
+        }) as HTMLVideoElement,
+      getSourceLanguage: () => "en",
+      providerRef: LOCAL_REF,
+      preSegmented: recut,
+      recut,
+    })
+
+    await (pipeline as any).runLoop()
+
+    vi.mocked(aiSegmentBlock).mockRejectedValue(new Error("ai failed"))
+    const { processedFragments } = pipeline
+    expect(processedFragments[0]!.start).toBe(0)
+    expect(processedFragments.at(-1)!.end).toBe(240_000)
+    const holes = processedFragments.filter(
+      (cue, i) => i > 0 && cue.start !== processedFragments[i - 1]!.end,
+    )
+    expect(holes).toEqual([])
+  })
+
+  it.each([
+    ["ordinary captions", false],
+    ["AI subtitles", true],
+  ])("keeps both of two %s that share a start or overlap", async (_name, recut) => {
+    // Both sentence ends in the later half of the first chunk fall inside a pair, so the chunk may
+    // end at neither.
+    const cues = Array.from({ length: 40 }, (_, i) => ({
+      text: `line ${i} goes on`,
+      start: i * 3_000,
+      end: (i + 1) * 3_000,
+    }))
+    cues.splice(
+      16,
+      2,
+      { text: "First says yes.", start: 48_000, end: 49_500 },
+      { text: "second says meanwhile", start: 48_000, end: 50_800 },
+      { text: "Third says no.", start: 51_000, end: 53_500 },
+      { text: "fourth says anyway", start: 53_000, end: 54_000 },
+    )
+    const { aiSegmentBlock } = await import("@/utils/subtitles/processor/ai-segmentation")
+    vi.mocked(aiSegmentBlock).mockImplementation(async (chunk) => chunk)
+    const pipeline = new SegmentationPipeline({
+      baselineFragments: cues,
+      rawFragments: cues,
+      getVideoElement: () => ({ currentTime: 0 }) as HTMLVideoElement,
+      getSourceLanguage: () => "en",
+      providerRef: LOCAL_REF,
+      preSegmented: recut,
+      recut,
+    })
+
+    await (pipeline as any).runLoop()
+
+    vi.mocked(aiSegmentBlock).mockRejectedValue(new Error("ai failed"))
+    const shown = pipeline.processedFragments.map((cue) => cue.text).join(" ")
+    expect(cues.filter((cue) => !shown.includes(cue.text))).toEqual([])
   })
 
   it("notifies onChunkSegmented after replacing a processed chunk", async () => {

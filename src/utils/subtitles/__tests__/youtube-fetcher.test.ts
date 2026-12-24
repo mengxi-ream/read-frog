@@ -461,6 +461,72 @@ describe("youtube subtitles fetcher", () => {
     expect(tryFastFetchSpy).not.toHaveBeenCalled()
   })
 
+  it("parses the track again once the AI segmentation switch has changed", async () => {
+    setWatchLocation("test123")
+    const fetcher = new YoutubeSubtitlesFetcher()
+    const setSwitch = (aiSegmentation: boolean) =>
+      vi
+        .spyOn(configStorage, "getLocalConfig")
+        .mockResolvedValue({ videoSubtitles: { aiSegmentation } } as any)
+    vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
+      success: true,
+      data: {
+        videoId: "test123",
+        captionTracks: [
+          {
+            baseUrl: "https://www.youtube.com/api/timedtext?v=test123&lang=en&kind=asr",
+            languageCode: "en",
+            kind: "asr",
+            vssId: "a.en",
+          },
+        ],
+        audioCaptionTracks: [],
+        device: null,
+        cver: null,
+        playerState: 1,
+        selectedTrackLanguageCode: "en",
+        selectedTrackVssId: "a.en",
+        defaultCaptionTrackIndex: null,
+        cachedTimedtextUrl: null,
+      },
+    })
+    const download = vi.spyOn(fetcher as any, "fetchWithRetry").mockResolvedValue([
+      {
+        tStartMs: 0,
+        dDurationMs: 4000,
+        wWinId: 1,
+        segs: [{ utf8: "so" }, { utf8: " here", tOffsetMs: 400 }, { utf8: " we", tOffsetMs: 800 }],
+      },
+      { tStartMs: 1990, dDurationMs: 2010, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+      {
+        tStartMs: 2000,
+        dDurationMs: 4000,
+        wWinId: 1,
+        segs: [{ utf8: "go" }, { utf8: " again", tOffsetMs: 400 }],
+      },
+    ])
+    const texts = async () =>
+      (await fetcher.fetch()).map((fragment) => fragment.text).filter(Boolean)
+
+    setSwitch(false)
+    const lines = await texts()
+    const held = await fetcher.fetch()
+    expect(lines.length).toBeLessThan(5)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(true)
+
+    setSwitch(true)
+    // The track is the same, so subtitles that are running go on as they are.
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+    await expect(texts()).resolves.toEqual(["so", "here", "we", "go", "again"])
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+    await expect(fetcher.shouldUseSameTrack(await fetcher.fetch())).resolves.toBe(true)
+    expect(download).toHaveBeenCalledTimes(2)
+
+    setSwitch(false)
+    await expect(texts()).resolves.toEqual(lines)
+  })
+
   it("falls back to the slower POT flow when the fast fetch fails", async () => {
     const fetcher = new YoutubeSubtitlesFetcher()
 

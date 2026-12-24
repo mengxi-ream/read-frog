@@ -21,6 +21,7 @@ import { i18n } from "@/utils/i18n"
 import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
 import { aiSegmentBlock } from "@/utils/subtitles/processor/ai-segmentation"
 import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
+import { endChunkAtSentence } from "@/utils/subtitles/processor/segmentation-chunk"
 import {
   buildSubtitlesSummaryContextHash,
   resolveSubtitlesProviderRef,
@@ -83,9 +84,7 @@ export class TranslatedSubtitlesDownloader {
       this.assertDifferentTargetLanguage(configSnapshot)
       this.setStatus(TranslatedDownloadPhase.Preparing, 0)
 
-      const sourceProcessedSubtitles = this.fetcher.isPreSegmented?.()
-        ? [...sourceSubtitles]
-        : optimizeSubtitles(sourceSubtitles, this.fetcher.getSourceLanguage())
+      const sourceProcessedSubtitles = this.applyRules(sourceSubtitles)
       const translatedSubtitles = await this.buildCompleteTranslatedSubtitles(
         sourceSubtitles,
         sourceProcessedSubtitles,
@@ -267,8 +266,9 @@ export class TranslatedSubtitlesDownloader {
   ): Promise<SubtitlesFragment[]> {
     // No ref means AI segmentation cannot run (no provider, no model to
     // prompt, or the hosted tier is unavailable); the export then keeps the
-    // same rule-based result the feature-off path produces.
-    if (!config.videoSubtitles.aiSegmentation || this.fetcher.isPreSegmented?.() || !providerRef) {
+    // same result the feature-off path produces.
+    const canSegment = !this.fetcher.isPreSegmented?.() || !!this.fetcher.isRecutByAi?.()
+    if (!config.videoSubtitles.aiSegmentation || !canSegment || !providerRef) {
       return [...sourceProcessedSubtitles]
     }
 
@@ -282,22 +282,28 @@ export class TranslatedSubtitlesDownloader {
     return result.sort((a, b) => a.start - b.start)
   }
 
+  private applyRules(subtitles: SubtitlesFragment[]): SubtitlesFragment[] {
+    return this.fetcher.isPreSegmented?.()
+      ? [...subtitles]
+      : optimizeSubtitles(subtitles, this.fetcher.getSourceLanguage())
+  }
+
   private async buildExportProcessedChunk(
     chunk: SubtitlesFragment[],
     providerRef: PromptableProviderRef,
     operationId: number,
   ): Promise<SubtitlesFragment[]> {
-    const sourceLanguage = this.fetcher.getSourceLanguage()
+    const options = { recut: this.fetcher.isRecutByAi?.() ?? false }
     let segmented: SubtitlesFragment[]
 
     try {
-      segmented = await aiSegmentBlock(chunk, providerRef)
+      segmented = await aiSegmentBlock(chunk, providerRef, options)
       this.assertActive(operationId)
     } catch {
-      return optimizeSubtitles(chunk, sourceLanguage)
+      return this.applyRules(chunk)
     }
 
-    const optimized = optimizeSubtitles(segmented, sourceLanguage)
+    const optimized = this.applyRules(segmented)
 
     if (!this.hasUnsafeSegmentedExportTiming(chunk, segmented, optimized)) {
       return optimized
@@ -311,16 +317,16 @@ export class TranslatedSubtitlesDownloader {
         let retrySegmented: SubtitlesFragment[]
 
         try {
-          retrySegmented = await aiSegmentBlock(retryChunk, providerRef)
+          retrySegmented = await aiSegmentBlock(retryChunk, providerRef, options)
           this.assertActive(operationId)
         } catch {
-          return optimizeSubtitles(chunk, sourceLanguage)
+          return this.applyRules(chunk)
         }
 
-        const retryOptimized = optimizeSubtitles(retrySegmented, sourceLanguage)
+        const retryOptimized = this.applyRules(retrySegmented)
 
         if (this.hasUnsafeSegmentedExportTiming(retryChunk, retrySegmented, retryOptimized)) {
-          return optimizeSubtitles(chunk, sourceLanguage)
+          return this.applyRules(chunk)
         }
 
         retryResult.push(...retryOptimized)
@@ -329,7 +335,7 @@ export class TranslatedSubtitlesDownloader {
       return retryResult
     }
 
-    return optimizeSubtitles(chunk, sourceLanguage)
+    return this.applyRules(chunk)
   }
 
   private hasUnsafeExportTiming(
@@ -361,14 +367,17 @@ export class TranslatedSubtitlesDownloader {
     while (index < subtitles.length) {
       const chunkStart = subtitles[index]!.start
       const chunkEnd = chunkStart + maxDurationMs
-      const chunk: SubtitlesFragment[] = []
+      let end = index
 
-      while (index < subtitles.length && subtitles[index]!.start < chunkEnd) {
-        chunk.push(subtitles[index]!)
-        index++
+      while (end < subtitles.length && subtitles[end]!.start < chunkEnd) {
+        end++
       }
 
+      const rest = subtitles.slice(index, end)
+      const next = subtitles[end]
+      const chunk = next ? endChunkAtSentence(rest, next) : rest
       chunks.push(chunk)
+      index += chunk.length
     }
 
     return chunks
@@ -472,6 +481,7 @@ export class TranslatedSubtitlesDownloader {
   ): Promise<SubtitlesVideoContext> {
     const videoContext: SubtitlesVideoContext = {
       videoTitle: pageTitle,
+      aiSegmentation: config.videoSubtitles.aiSegmentation,
       subtitlesTextContent: sourceSubtitles
         .map((fragment) => fragment.text)
         .join(getWordSeparator(this.fetcher.getSourceLanguage())),

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { Sha256Hex } from "@/utils/hash"
+import { getProviderCacheIdentity } from "@/utils/providers/provider-ref"
 
 const generateTextForProviderRefMock = vi.fn<(...args: any[]) => any>()
 const cacheGetMock = vi.fn<(...args: any[]) => any>()
@@ -103,6 +105,40 @@ describe("runAiSegmentSubtitles result validation", () => {
         },
       }),
     )
+  })
+
+  it("asks for longer cues, cached apart, when the fragments are cues to recut", async () => {
+    generateTextForProviderRefMock.mockResolvedValue(parseableVtt)
+    const { runAiSegmentSubtitles } = await import("../ai-segmentation")
+
+    const words = JSON.stringify([
+      { s: 1000, e: 1500, t: "hello" },
+      { s: 1500, e: 2000, t: "world" },
+    ])
+
+    await runAiSegmentSubtitles({ jsonContent: words, providerRef })
+    await runAiSegmentSubtitles({ jsonContent: words, providerRef, recut: true })
+
+    const [captions, recut] = generateTextForProviderRefMock.mock.calls.map(
+      ([payload]) => payload.instructions[0],
+    )
+    expect(captions).toContain("at most 15 words")
+    expect(recut).toContain("at most 24 words")
+    const [captionsKey, recutKey] = cachePutMock.mock.calls.map(([entry]) => entry.key)
+    expect(recutKey).not.toBe(captionsKey)
+    // The key captions always had, so that what is already cached is still found.
+    expect(captionsKey).toBe(Sha256Hex(Sha256Hex(words), getProviderCacheIdentity(providerRef)))
+  })
+
+  it("does not cache a recut in other words, which the page refuses", async () => {
+    generateTextForProviderRefMock.mockResolvedValue("WEBVTT\n\n1000 --> 2000\n你好，世界。")
+    const { runAiSegmentSubtitles } = await import("../ai-segmentation")
+
+    await expect(runAiSegmentSubtitles({ jsonContent, providerRef, recut: true })).rejects.toThrow(
+      /other words/,
+    )
+
+    expect(cachePutMock).not.toHaveBeenCalled()
   })
 
   it("leaves out a cue count it cannot read, and segments all the same", async () => {

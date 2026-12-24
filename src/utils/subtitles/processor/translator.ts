@@ -123,6 +123,8 @@ export interface SubtitlesVideoContext {
   videoDescription?: string | null
   subtitlesTextContent: string
   summary?: string | null
+  /** Whether AI segmentation cut the lines: the switch as it was then, which it may not be now. */
+  aiSegmentation?: boolean
 }
 
 /**
@@ -166,7 +168,10 @@ async function buildSubtitleHashComponents(
     targetCode: Config["language"]["targetCode"]
   },
   enableAIContentAware: boolean,
-  subtitlesTextContent: string,
+  {
+    subtitlesTextContent,
+    aiSegmentation,
+  }: Pick<SubtitlesVideoContext, "subtitlesTextContent" | "aiSegmentation">,
   glossaryTerms: readonly MatchedTerm[],
 ): Promise<string[]> {
   const preparedText = prepareTranslationText(text)
@@ -215,6 +220,13 @@ async function buildSubtitleHashComponents(
     hashComponents.push(`transcript:${transcriptIdentity}`)
   }
 
+  // A line is translated in a batch with the lines around it, and those are other lines once AI
+  // segmentation cuts them: a line cut in the middle of its sentence comes back holding words of
+  // the next. Added only when on, so what is cached for everyone else is kept.
+  if (aiSegmentation) {
+    hashComponents.push("aiSegmentation=true")
+  }
+
   return hashComponents
 }
 
@@ -245,7 +257,7 @@ async function translateSingleSubtitle(
     providerRef,
     { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
     enableAIContentAware,
-    videoContext.subtitlesTextContent,
+    videoContext,
     glossaryTerms,
   )
 
@@ -459,7 +471,7 @@ export async function translateSubtitleWithMachine(text: string): Promise<string
     MACHINE_PLACEHOLDER_PROVIDER_REF,
     { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
     false,
-    "",
+    { subtitlesTextContent: "" },
     [],
   )
   return await sendMessage("translateSubtitleWithMachine", {

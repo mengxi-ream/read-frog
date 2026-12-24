@@ -18,6 +18,7 @@ import { NoSubtitlesError, ToastSubtitlesError, VideoNotFoundError } from "@/uti
 import { showAiSubtitlesWallToast, showSubtitlesErrorToast } from "@/utils/subtitles/toast"
 import { adPlayingAtom, subtitlesStore } from "../atoms"
 import { isMenuInControls } from "../ui/subtitles-settings-panel/menu-placement"
+import { isAiSegmentationOn } from "./subtitles-session"
 
 export interface SubtitlesStartOptions {
   analyticsContext?: FeatureUsageContext<"video_subtitles">
@@ -49,6 +50,7 @@ type SubtitlesStarterDeps = Pick<
     | "segmentationPipeline"
     | "translationCoordinator"
     | "translationTrigger"
+    | "aiSegmentation"
     | "clearRuntimeSession"
     | "shouldSkipTranslationForCurrentTrack"
     | "processPassthroughSubtitles"
@@ -141,9 +143,14 @@ export class SubtitlesStarter {
           : null,
       )
       const currentVideoId = this.config.getVideoId?.() ?? ""
+      // Its cues and their translations are the other setting's once the switch has changed.
+      const isCutAsConfigured =
+        !this.session.translationCoordinator ||
+        this.session.aiSegmentation === isAiSegmentationOn(analyticsConfig)
       const hasCurrentSession =
         this.session.sessionProcessedFragments.length > 0 &&
-        this.session.sessionVideoId === currentVideoId
+        this.session.sessionVideoId === currentVideoId &&
+        isCutAsConfigured
       this.session.sessionVideoId = currentVideoId
 
       // Only a running session can be resumed, so a fresh start skips the track check.

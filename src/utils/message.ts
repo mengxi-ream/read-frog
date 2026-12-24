@@ -359,6 +359,7 @@ interface ProtocolMap {
   aiSegmentSubtitles: (data: {
     jsonContent: string
     providerRef: PromptableProviderRef
+    recut?: boolean
   }) => Promise<string>
   // Hosted AI availability. Owned by the background because one response covers
   // every feature and tier — so it can be cached and shared across tabs — and

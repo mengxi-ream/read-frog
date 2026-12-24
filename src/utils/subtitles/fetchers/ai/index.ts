@@ -108,6 +108,10 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     return true
   }
 
+  isRecutByAi(): boolean {
+    return true
+  }
+
   async hasAvailableSubtitles(): Promise<boolean> {
     return (await this.createAiSubtitlesContext()) !== null
   }

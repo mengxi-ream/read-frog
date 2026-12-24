@@ -795,6 +795,37 @@ describe("universalVideoAdapter", () => {
     )
   })
 
+  it("starts over instead of resuming cues cut under the other AI segmentation setting", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+    attachScheduler(adapter, true)
+    subtitlesFetcher.shouldUseSameTrack.mockResolvedValue(true)
+    const oldCoordinator = {
+      applyConfig: vi.fn<(config: unknown) => void>(),
+      clearFailed: vi.fn<() => void>(),
+      start: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+    }
+    const { session } = adapter as any
+    session.translationCoordinator = oldCoordinator
+    session.sessionProcessedFragments = [{ text: "hello", start: 0, end: 500 }]
+    session.sessionVideoId = ""
+    session.aiSegmentation = false
+    const processTranslatedSubtitles = vi
+      .spyOn(session, "processTranslatedSubtitles")
+      .mockResolvedValue(undefined)
+    mocks.getLocalConfig.mockResolvedValue({
+      language: {},
+      providersConfig: [],
+      videoSubtitles: { aiSegmentation: true, providerId: "google-translate-default" },
+    })
+
+    await expect((adapter as any).starter.startTranslation()).resolves.toBe(true)
+
+    expect(oldCoordinator.stop).toHaveBeenCalledOnce()
+    expect(oldCoordinator.start).not.toHaveBeenCalled()
+    expect(processTranslatedSubtitles).toHaveBeenCalledOnce()
+  })
+
   it("takes the translate button off when the page leaves the player", () => {
     const { adapter } = createAdapter([])
     const button = {} as HTMLElement
