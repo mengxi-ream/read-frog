@@ -1887,6 +1887,7 @@ options:
   chat:
     title: "Trò chuyện"
     description: "Trò chuyện với AI trong bảng bên."
+    demoImageAlt: "Một trang có video, bên cạnh là bảng bên, nơi AI đã đọc bản ghi lời và tóm tắt video thành ba ý"
     tools:
       title: "Quyền dùng công cụ"
       description: "AI có hỏi bạn trước khi dùng từng công cụ hay không. Các công cụ sửa hoặc xóa ghi chú mặc định sẽ hỏi mỗi lần."

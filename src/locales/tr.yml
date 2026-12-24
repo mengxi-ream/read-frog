@@ -1887,6 +1887,7 @@ options:
   chat:
     title: "Sohbet"
     description: "Yan paneldeki yapay zekâ sohbeti."
+    demoImageAlt: "Bir video sayfası ve yanındaki yan panelde, videonun dökümünü okuyup üç maddede özetleyen yapay zekâ"
     tools:
       title: "Araç izinleri"
       description: "Yapay zekânın her aracı kullanmadan önce sana sorup sormayacağı. Notları düzenleyen veya silen araçlar varsayılan olarak her seferinde sorar."

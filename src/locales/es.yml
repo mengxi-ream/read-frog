@@ -1892,6 +1892,7 @@ options:
   chat:
     title: "Chat"
     description: "El chat con IA del panel lateral."
+    demoImageAlt: "Un vídeo abierto junto al panel lateral, donde la IA ha leído la transcripción y lo resume en tres puntos"
     tools:
       title: "Permisos de herramientas"
       description: "Si la IA te pregunta antes de usar cada herramienta. Las herramientas que editan o eliminan notas preguntan cada vez, salvo que lo cambies."

@@ -2034,6 +2034,7 @@ options:
   chat:
     title: "Chat"
     description: "The AI chat in the side panel."
+    demoImageAlt: "A video open beside the side panel, where Chat has read its transcript and summed it up in three points"
     tools:
       title: "Tool permissions"
       description: "Whether the AI asks you before it uses each tool. Tools that edit or delete notes ask every time unless you change them."
