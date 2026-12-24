@@ -811,6 +811,16 @@ describe("a question asked under a selection card", () => {
     expect(onSent).toHaveBeenCalledWith(followUpMessage.data, false)
   })
 
+  it("says what asked when it was a page of readfrog.app, with no card", async () => {
+    const { handle, inPage } = setup(null)
+
+    await handle({ ...followUpMessage, data: { question: "Why is it B?" } })
+    expect(inPage.show).toHaveBeenCalledWith(123, [
+      { kind: "conversation", chatId: "chat-1" },
+      { kind: "tool", request: { tool: "chat", via: "website" } },
+    ])
+  })
+
   it("fails without a tab, and when the conversation can't be started", async () => {
     const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
     const noTab = setup(sidePanel)

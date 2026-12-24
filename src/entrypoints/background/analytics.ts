@@ -117,8 +117,8 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
   note_suggestion: ["selection_toolbar", "translation_hub", "side_panel"],
   note_save: ["selection_toolbar", "video_subtitles", "translation_hub", "side_panel"],
   glossary: ["page_translation", "video_subtitles", "selection_toolbar", "input_translation"],
-  word_annotation: ["selection_toolbar", "shortcut", "annotation_mode"],
-  difficult_words: ["popup", "floating_button", "shortcut"],
+  word_annotation: ["selection_toolbar", "shortcut", "annotation_mode", "website"],
+  difficult_words: ["popup", "floating_button", "shortcut", "website"],
   chat: ["side_panel"],
 })
 

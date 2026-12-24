@@ -24,7 +24,10 @@ export interface ChatHighlight {
    * it was still on its way, or where the lines had no room for one.
    */
   shown?: string
-  /** The sentence it is in, as the page has it. */
+  /**
+   * The sentence it is in, as the page has it. Empty for a passage a page of readfrog.app has
+   * marked, which is a sentence itself or more.
+   */
   sentence: string
 }
 
@@ -71,11 +74,12 @@ export interface ChatCard extends ChatCardRun {
  * A question asked under a selection toolbar card, for Chat to answer in a new
  * conversation that starts with the card. The card's answer is null when it
  * has none to hand over, as when it failed: the question then goes with the
- * selected text only.
+ * selected text only. With no card, the question a page of readfrog.app sent
+ * from a button of its own.
  */
 export interface ChatFollowUpRequest {
   question: string
-  card: Omit<ChatCard, "answer"> & { answer: ChatCard["answer"] | null }
+  card?: Omit<ChatCard, "answer"> & { answer: ChatCard["answer"] | null }
 }
 
 /**

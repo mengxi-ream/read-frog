@@ -49,6 +49,8 @@ export const ANALYTICS_SURFACE = {
   ANNOTATION_MODE: "annotation_mode",
   /** A click on a word marked as difficult. */
   DIFFICULT_WORDS: "difficult_words",
+  /** A page of readfrog.app, with a button or marks of its own (utils/page-tools.ts). */
+  WEBSITE: "website",
 } as const
 
 export type AnalyticsSurface = (typeof ANALYTICS_SURFACE)[keyof typeof ANALYTICS_SURFACE]
@@ -137,8 +139,8 @@ export interface SurfaceByFeature {
   note_suggestion: "selection_toolbar" | "translation_hub" | "side_panel"
   note_save: "selection_toolbar" | "video_subtitles" | "translation_hub" | "side_panel"
   glossary: "page_translation" | "video_subtitles" | "selection_toolbar" | "input_translation"
-  word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode"
-  difficult_words: "popup" | "floating_button" | "shortcut"
+  word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode" | "website"
+  difficult_words: "popup" | "floating_button" | "shortcut" | "website"
   chat: "side_panel"
 }
 
@@ -307,10 +309,17 @@ export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
 
 /**
  * How a tool came up: its rail button, a keyboard shortcut that asked for it,
- * a question asked under a selection toolbar card, which Chat answers, or
- * annotation mode's Ask Chat, which opens Chat for the page's highlights.
+ * a question asked under a selection toolbar card, which Chat answers,
+ * annotation mode's Ask Chat, which opens Chat for the page's highlights, or a
+ * question a page of readfrog.app sent to Chat.
  */
-export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut", "follow_up", "annotation"] as const
+export const SIDE_PANEL_TOOL_OPEN_VIA = [
+  "rail",
+  "shortcut",
+  "follow_up",
+  "annotation",
+  "website",
+] as const
 
 export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
 

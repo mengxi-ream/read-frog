@@ -391,8 +391,8 @@ interface ChatHighlightsMessage {
 }
 
 /**
- * Takes a question asked under a selection toolbar card to Chat: starts its conversation, and
- * shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
+ * Takes a question asked under a selection toolbar card, or by a page of readfrog.app, to Chat:
+ * starts its conversation, and shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
  * saved with the question in it before the panel is pointed at it: a panel that loaded it sooner
  * would show the answer without the question.
  */
@@ -416,7 +416,7 @@ export function createChatFollowUpHandler({
       shown = await showToolForTab(
         routing,
         { ...tab, id: tab.id },
-        { tool: "chat", via: "follow_up" },
+        { tool: "chat", via: message.data.card ? "follow_up" : "website" },
         () => startFollowUp(message.data, tab),
       )
     } catch (error) {

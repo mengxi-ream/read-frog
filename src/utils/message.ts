@@ -127,9 +127,9 @@ interface ProtocolMap {
     target: PanelTarget
   }) => ChatFollowUpResult
   /**
-   * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
-   * a new conversation that starts with the card, in the side panel for the sender's tab:
-   * Chrome's in its window, or the one in its page.
+   * A question asked under a selection toolbar card, from the card's footer, or by a page of
+   * readfrog.app: Chat answers it in a new conversation, which starts with the card if there is
+   * one, in the side panel for the sender's tab: Chrome's in its window, or the one in its page.
    */
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   /**
