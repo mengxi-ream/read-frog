@@ -67,7 +67,7 @@ type PlaceCost = (index: number) => number
 function findCut(words: string[], placeCost: PlaceCost): number | null {
   const total = words.reduce((length, word) => length + word.length, 0)
   // A mark makes no line of its own: `retimeCuesFromFragments` cannot tell when it is said, and
-  // then leaves the whole chunk with the model's times.
+  // the whole chunk then goes without the length limit.
   const isSpoken = (word: string) => normalizeForAlignment(word) !== ""
   const firstSpoken = words.findIndex(isSpoken)
   const lastSpoken = words.findLastIndex(isSpoken)
