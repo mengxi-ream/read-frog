@@ -3,6 +3,7 @@ import type {
   BuiltInAiPromptActionEventProperties,
   BuiltInAiPromptEvent,
   BuiltInAiPromptShownEventProperties,
+  DifficultWordsLevelEvent,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
@@ -116,6 +117,20 @@ export function trackBuiltInAiPromptAction(
 export async function trackSidePanelEvent(event: SidePanelAnalyticsEvent): Promise<void> {
   try {
     await sendMessage("trackSidePanelEvent", event)
+  } catch (error) {
+    log.warn(`Failed to track ${event.event}`, { error })
+  }
+}
+
+/**
+ * A difficult-words level picker event, sent to the background, which owns the capture and
+ * drops a repeat of the same event for the same language on the same day.
+ */
+export async function trackDifficultWordsLevelEvent(
+  event: DifficultWordsLevelEvent,
+): Promise<void> {
+  try {
+    await sendMessage("trackDifficultWordsLevelEvent", event)
   } catch (error) {
     log.warn(`Failed to track ${event.event}`, { error })
   }

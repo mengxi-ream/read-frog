@@ -175,6 +175,13 @@ function recorded(): VocabEvent[] {
     .flatMap(([, data]) => (data as { events: VocabEvent[] }).events)
 }
 
+/** The level picker's usage events, in order. */
+function levelEvents() {
+  return mocks.sendMessage.mock.calls
+    .filter(([type]) => type === "trackDifficultWordsLevelEvent")
+    .map(([, data]) => data)
+}
+
 /** Clicks the marked word under the pointer: its card opens once it is clear it was one click. */
 async function openCard(mark: DifficultWordMark) {
   mocks.markAt = mark
@@ -411,6 +418,83 @@ describe("DifficultWordsSession", () => {
     expect(scanner.retryLevel).toHaveBeenCalledTimes(3)
     expect(session.getView().levelLang).toBeNull()
     expect(mocks.setLevel).not.toHaveBeenCalled()
+  })
+
+  describe("the level picker's usage events", () => {
+    const shown = (lang: VocabLang) => ({
+      event: "difficult_words_level_shown",
+      properties: { lang },
+    })
+    const picked = (lang: VocabLang) => ({
+      event: "difficult_words_level_picked",
+      properties: { lang },
+    })
+    const dismissed = (lang: VocabLang, method: string) => ({
+      event: "difficult_words_level_dismissed",
+      properties: { lang, method },
+    })
+
+    it("tells a language shown once, when its turn comes, and closed by its ×", () => {
+      session = createSession()
+      const host = mocks.host!
+
+      host.onNeedsLevel(["fr", "de"], performance.now())
+      host.onNeedsLevel(["fr", "de"], performance.now())
+      expect(levelEvents()).toEqual([shown("fr")])
+
+      session.dismissLevel()
+      expect(levelEvents()).toEqual([shown("fr"), dismissed("fr", "close"), shown("de")])
+
+      // Closed, a language is not asked again.
+      host.onNeedsLevel(["fr"], performance.now())
+      expect(levelEvents()).toHaveLength(3)
+    })
+
+    it("tells a level picked once it is saved, not when the save failed", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["fr"], performance.now())
+
+      mocks.setLevel.mockRejectedValueOnce(new Error("offline"))
+      await expect(session.pickLevel("B1")).rejects.toThrow("offline")
+      expect(levelEvents()).toEqual([shown("fr")])
+
+      await session.pickLevel("B1")
+      expect(levelEvents()).toEqual([shown("fr"), picked("fr")])
+    })
+
+    it("tells a level saved after marking stopped", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["fr"], performance.now())
+
+      const saving = session.pickLevel("B1")
+      session.dispose()
+      await saving
+
+      expect(levelEvents()).toEqual([shown("fr"), picked("fr")])
+    })
+
+    it("tells marking switched off only while the picker is up", () => {
+      session = createSession()
+      session.noteLevelDismissed("scan_off")
+      expect(levelEvents()).toEqual([])
+
+      mocks.host!.onNeedsLevel(["fr", "de"], performance.now())
+      session.noteLevelDismissed("scan_off")
+      session.dispose()
+      // The language still waiting was never asked.
+      expect(levelEvents()).toEqual([shown("fr"), dismissed("fr", "scan_off")])
+    })
+
+    it("tells nothing when the picker goes for another tab's level, or with the page", () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["fr"], performance.now())
+      session.applyThresholdChange({ kind: "level", lang: "fr", v: 4 })
+      expect(session.getView().levelLang).toBeNull()
+
+      mocks.host!.onNeedsLevel(["de"], performance.now())
+      session.dispose()
+      expect(levelEvents()).toEqual([shown("fr"), shown("de")])
+    })
   })
 
   it("leaves a click on a word in a control to the control, whether native or by its role", async () => {

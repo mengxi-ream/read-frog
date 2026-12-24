@@ -98,6 +98,12 @@ function DifficultWordsRuntime() {
     difficultWordsTab.update({ enabled: false, count: 0 })
   })
 
+  /** The reader switches marking off, however they do it. */
+  const switchOff = useEffectEvent(() => {
+    sessionRef.current?.noteLevelDismissed("scan_off")
+    disable()
+  })
+
   /**
    * Starts marking: `surface`, where the reader switched it on; `null`, as the
    * page loads in a tab marking. A tab that can no longer mark (signed out, a
@@ -184,7 +190,7 @@ function DifficultWordsRuntime() {
   const setEnabled = useEffectEvent(
     async (enabled: boolean, surface: DifficultWordsSurface | null) => {
       if (enabled) await enable(surface)
-      else disable()
+      else switchOff()
     },
   )
 
@@ -272,7 +278,7 @@ function DifficultWordsRuntime() {
 
   // Switched off in settings: the marks go with it.
   useEffect(() => {
-    if (!difficultWordsConfig.enabled) disable()
+    if (!difficultWordsConfig.enabled) switchOff()
   }, [difficultWordsConfig.enabled])
 
   // The key is taken from the page only for a signed-in reader. On, it can
