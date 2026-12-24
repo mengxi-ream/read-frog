@@ -2,6 +2,7 @@
 import type { PageMark } from "@read-frog/definitions"
 import type { SelectionToolbarTranslateRequestSlice } from "../../selection-toolbar/atoms"
 import type { GlossRequest, LoadGloss } from "../provider"
+import type { AnalyticsFailureReason } from "@/types/analytics"
 import { renderHook } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -9,6 +10,7 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { AnnotationController } from "@/utils/annotate"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
+import { StreamPortError } from "@/utils/content-script/port-streaming"
 import { sendMessage } from "@/utils/message"
 import { deliverPageToolsRequest } from "@/utils/page-tools"
 import { selectionToolbarTranslateRequestAtom } from "../../selection-toolbar/atoms"
@@ -169,6 +171,27 @@ describe("the meanings of a page's marks", () => {
       { id: "alpha", meaning: "甲" },
       { id: "beta", meaning: "甲" },
     ])
+    unmount()
+  })
+
+  it("refused to a guest are the page's to explain, and those refused for the quota get their toast", async () => {
+    renderParagraph("Refused", ["alpha", "beta"])
+    const toast = vi.spyOn(toastManager, "add").mockReturnValue("toast")
+    const { unmount } = mount()
+    send("alpha", "beta")
+    await settle()
+    const reasons: AnalyticsFailureReason[] = ["auth_required", "quota_exceeded"]
+    for (const [at, { request, answer }] of asked.entries()) {
+      request.onFailed(new StreamPortError({ message: reasons[at]!, reason: reasons[at] }))
+      answer(null)
+    }
+    await settle()
+
+    expect(told).toEqual([
+      { id: "alpha", meaning: null, needsSignIn: true },
+      { id: "beta", meaning: null },
+    ])
+    expect(toast.mock.calls.map(([{ description }]) => description)).toEqual(["quota_exceeded"])
     unmount()
   })
 })

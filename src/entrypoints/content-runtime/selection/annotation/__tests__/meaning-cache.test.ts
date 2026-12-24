@@ -1,4 +1,5 @@
 import type { SelectionToolbarTranslateRequestSlice } from "../../selection-toolbar/atoms"
+import type { LookedUpMeaning } from "@/utils/annotate"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -42,23 +43,29 @@ beforeEach(() => {
 describe("a meaning", () => {
   it("is loaded once, for whoever asks while it is on its way and for the next visit", async () => {
     const page = await openPage()
-    const load = vi.fn<() => Promise<string | null>>().mockResolvedValue("诉讼")
+    const load = vi.fn<() => Promise<LookedUpMeaning>>().mockResolvedValue({ meaning: "诉讼" })
     expect(await page.getKnownMeaning("k")).toBeNull()
     expect(
       await Promise.all([page.loadMeaningOnce("k", load), page.loadMeaningOnce("k", load)]),
-    ).toEqual(["诉讼", "诉讼"])
+    ).toEqual([{ meaning: "诉讼" }, { meaning: "诉讼" }])
     expect(load).toHaveBeenCalledOnce()
 
     const nextVisit = await openPage()
-    expect(await nextVisit.getKnownMeaning("k")).toBe("诉讼")
+    expect(await nextVisit.getKnownMeaning("k")).toEqual({ meaning: "诉讼" })
   })
 
   it("that didn't come is not kept, so that it can be asked for again", async () => {
     const page = await openPage()
-    expect(await page.loadMeaningOnce("k", async () => null)).toBeNull()
+    const refused = { meaning: null, needsSignIn: true }
+    const loading = page.loadMeaningOnce("k", async () => refused)
+    // Who asks meanwhile hears why, too.
+    expect(await page.getKnownMeaning("k")).toEqual(refused)
+    expect(await loading).toEqual(refused)
     expect(kept.size).toBe(0)
     expect(await page.getKnownMeaning("k")).toBeNull()
-    expect(await page.loadMeaningOnce("k", async () => "诉讼")).toBe("诉讼")
+    expect(await page.loadMeaningOnce("k", async () => ({ meaning: "诉讼" }))).toEqual({
+      meaning: "诉讼",
+    })
   })
 
   it("is another one in another sentence, language, prompt or with another provider", async () => {

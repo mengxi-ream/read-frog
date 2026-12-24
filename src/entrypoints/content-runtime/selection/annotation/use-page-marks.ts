@@ -1,5 +1,5 @@
 import type { LoadGloss } from "./provider"
-import type { AnnotationController, MarkedText } from "@/utils/annotate"
+import type { AnnotationController, LookedUpMeaning, MarkedText } from "@/utils/annotate"
 import type { PageMarksRequest } from "@/utils/page-tools"
 import {
   PAGE_TOOLS_MARK_MEANING_TYPE,
@@ -16,6 +16,7 @@ import { PageMarks } from "@/utils/annotate"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { getHostedAiReasoningChoice } from "@/utils/hosted-ai/reasoning"
+import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { i18n } from "@/utils/i18n"
 import { createLimiter } from "@/utils/limiter"
 import {
@@ -49,7 +50,8 @@ function toastFailure(title: string, description?: string) {
  * The marks a page of readfrog.app handed over, drawn among the reader's own
  * annotations, and their meanings, which the page is told of. The page asked
  * for them, not the reader: where one doesn't come, the mark stays, and a
- * toast says why, never a dialog.
+ * toast says why, never a dialog. That the reader is not signed in, the page
+ * says.
  */
 export function usePageMarks(getController: () => AnnotationController, loadGloss: LoadGloss) {
   const store = useStore()
@@ -73,15 +75,31 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
       })
     }
 
+    const lookUp = async (marked: MarkedText): Promise<LookedUpMeaning> => {
+      const refusal: Pick<LookedUpMeaning, "needsSignIn"> = {}
+      const meaning = await loadGloss({
+        text: marked.text,
+        paragraphs: [marked.paragraph],
+        sentence: marked.sentence,
+        surface: ANALYTICS_SURFACE.WEBSITE,
+        onFailed: (error) => {
+          // The page offers the way to sign in itself.
+          if (getBuiltInAiRefusalKind(error) === "logIn") refusal.needsSignIn = true
+          else onFailed(error)
+        },
+      })
+      return { meaning, ...refusal }
+    }
+
     const loadMeaning = async (
       marked: MarkedText,
       isWanted: () => boolean,
-    ): Promise<string | null> => {
+    ): Promise<LookedUpMeaning> => {
       const { provider, ...request } = store.get(selectionToolbarTranslateRequestAtom)
       const precheck = checkSelectionTranslateProvider(provider)
       if (!provider || precheck) {
         toastFailure(i18n.t(`options.selectionToolbar.errors.${precheck!}` as const))
-        return null
+        return { meaning: null }
       }
       const reasoning =
         provider.kind === "system"
@@ -93,28 +111,22 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
           : undefined
       const key = await getMeaningKey(marked, { ...request, provider }, reasoning)
       const known = await getKnownMeaning(key)
-      if (known !== null) return known
+      if (known) return known
       return await limit(async () =>
-        isWanted()
-          ? await loadMeaningOnce(key, async () =>
-              loadGloss({
-                text: marked.text,
-                paragraphs: [marked.paragraph],
-                sentence: marked.sentence,
-                surface: ANALYTICS_SURFACE.WEBSITE,
-                onFailed,
-              }),
-            )
-          : null,
+        isWanted() ? await loadMeaningOnce(key, () => lookUp(marked)) : { meaning: null },
       )
     }
 
     const pageMarks = new PageMarks(getController(), {
       loadMeaning,
-      onMeaning: (id, meaning) =>
+      onMeaning: (id, { meaning, ...rest }) =>
         postToPage({
           type: PAGE_TOOLS_MARK_MEANING_TYPE,
-          data: { id, meaning: meaning && truncateText(meaning, PAGE_TOOLS_MAX_MEANING_LENGTH) },
+          data: {
+            id,
+            meaning: meaning && truncateText(meaning, PAGE_TOOLS_MAX_MEANING_LENGTH),
+            ...rest,
+          },
         }),
       onTakenAway: (id) => postToPage({ type: PAGE_TOOLS_MARK_REMOVED_TYPE, data: { id } }),
     })

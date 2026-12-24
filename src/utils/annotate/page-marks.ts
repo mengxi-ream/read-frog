@@ -1,4 +1,4 @@
-import type { PageMark } from "@read-frog/definitions"
+import type { PageMark, PageMarkMeaning } from "@read-frog/definitions"
 import type { AnnotationController } from "./controller"
 import type { MarkedText } from "./page-highlights"
 import type { PageHighlight } from "@/utils/chat/types"
@@ -17,11 +17,14 @@ interface Entry {
   isOnItsWay: boolean
 }
 
+/** A meaning, or null where none came. */
+export type LookedUpMeaning = Omit<PageMarkMeaning, "id">
+
 export interface PageMarksOptions {
-  /** The meaning of marked text; null where none came. `isWanted` is false once its mark is gone. */
-  loadMeaning: (marked: MarkedText, isWanted: () => boolean) => Promise<string | null>
+  /** Looks up what marked text means. `isWanted` is false once its mark is gone. */
+  loadMeaning: (marked: MarkedText, isWanted: () => boolean) => Promise<LookedUpMeaning>
   /** What a mark means is known now, or that it can't be had. */
-  onMeaning: (id: string, meaning: string | null) => void
+  onMeaning: (id: string, meaning: LookedUpMeaning) => void
   /** The reader took the mark's highlight away with its button. */
   onTakenAway: (id: string) => void
 }
@@ -203,13 +206,13 @@ export class PageMarks {
   private async lookUp(entry: Entry, marked: MarkedText) {
     const isWanted = () => this.entries.includes(entry)
     entry.isOnItsWay = true
-    const meaning = await this.options.loadMeaning(marked, isWanted)
+    const lookedUp = await this.options.loadMeaning(marked, isWanted)
     entry.isOnItsWay = false
     if (!isWanted()) return
-    entry.meaning = meaning
+    entry.meaning = lookedUp.meaning
     // With none, the line alone goes on showing what the reader marked.
-    if (entry.recordId) this.controller.setGloss(entry.recordId, meaning ?? "")
-    this.options.onMeaning(entry.mark.id, meaning)
+    if (entry.recordId) this.controller.setGloss(entry.recordId, lookedUp.meaning ?? "")
+    this.options.onMeaning(entry.mark.id, lookedUp)
   }
 
   private onReaderRemoval(recordId: string) {

@@ -1,5 +1,5 @@
 import type { SelectionToolbarTranslateRequestSlice } from "../selection-toolbar/atoms"
-import type { MarkedText } from "@/utils/annotate"
+import type { LookedUpMeaning, MarkedText } from "@/utils/annotate"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
@@ -48,27 +48,28 @@ export async function getMeaningKey(
 }
 
 /** The meanings this page has, or that are on their way, by their keys. */
-const meanings = new Map<string, Promise<string | null>>()
+const meanings = new Map<string, Promise<LookedUpMeaning>>()
 
-/** The meaning under `key` without paying for it, or null. */
-export async function getKnownMeaning(key: string): Promise<string | null> {
-  return (
-    meanings.get(key) ??
-    (await sendMessage("getCachedTranslation", { hash: key }).catch(() => null))
-  )
+/** What there is under `key`, or is on its way, without paying for it. Null for nothing. */
+export async function getKnownMeaning(key: string): Promise<LookedUpMeaning | null> {
+  const known = meanings.get(key)
+  if (known) return known
+  const meaning = await sendMessage("getCachedTranslation", { hash: key }).catch(() => null)
+  return meaning === null ? null : { meaning }
 }
 
 /** Loads the meaning under `key`, unless it is there or on its way, and keeps it past this page. */
 export function loadMeaningOnce(
   key: string,
-  load: () => Promise<string | null>,
-): Promise<string | null> {
+  load: () => Promise<LookedUpMeaning>,
+): Promise<LookedUpMeaning> {
   const known = meanings.get(key)
   if (known) return known
-  const loading = load().then((meaning) => {
+  const loading = load().then((lookedUp) => {
+    const { meaning } = lookedUp
     if (meaning === null) meanings.delete(key)
     else void sendMessage("cacheTranslation", { hash: key, translation: meaning }).catch(() => {})
-    return meaning
+    return lookedUp
   })
   meanings.set(key, loading)
   return loading
