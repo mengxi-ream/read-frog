@@ -6,6 +6,8 @@ import {
   PAGE_TOOLS_ASK_CHAT_TYPE,
   PAGE_TOOLS_FEATURES,
   PAGE_TOOLS_PROTOCOL_VERSION,
+  PAGE_TOOLS_SAVE_WORDS_STATE_TYPE,
+  PAGE_TOOLS_SAVE_WORDS_TYPE,
   pageToolsRequestSchema,
 } from "@read-frog/definitions"
 import { supportsHighlightApi } from "@/utils/annotate/marks"
@@ -50,10 +52,16 @@ export function parsePageToolsRequest(
   return parsed.data
 }
 
+/**
+ * An answer of the AI costs the reader, so only their own press gets one: a script has no
+ * activation to send its request with.
+ */
+function isReadersPress(): boolean {
+  return navigator.userActivation?.isActive ?? false
+}
+
 async function askChat(question: string): Promise<ChatFollowUpResult> {
-  // An answer costs the reader, so only their own press gets one: a script has no
-  // activation to send it with.
-  if (!navigator.userActivation?.isActive || question.trim() === "") return { ok: false }
+  if (!isReadersPress() || question.trim() === "") return { ok: false }
   // Switched off since the page asked, Chat would write an answer nobody can open.
   if (!(await readPageToolsFeatures()).includes("chat")) return { ok: false }
   try {
@@ -65,6 +73,13 @@ async function askChat(question: string): Promise<ChatFollowUpResult> {
 }
 
 export async function handlePageToolsRequest(request: PageToolsRequest): Promise<void> {
+  if (request.type === PAGE_TOOLS_SAVE_WORDS_TYPE && !isReadersPress()) {
+    postToPage({
+      type: PAGE_TOOLS_SAVE_WORDS_STATE_TYPE,
+      data: { requestId: request.data.requestId, status: "blocked", saved: [], failed: [] },
+    })
+    return
+  }
   if (request.type !== PAGE_TOOLS_ASK_CHAT_TYPE) {
     deliverPageToolsRequest(request)
     return

@@ -6,6 +6,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { setFeatureOn } from "@/utils/features"
 import { sendMessage } from "@/utils/message"
+import { onPageToolsRequest } from "@/utils/page-tools"
 import { handlePageToolsRequest, parsePageToolsRequest, readPageToolsFeatures } from "./page-tools"
 
 const mocks = vi.hoisted(() => ({ highlightApi: true }))
@@ -40,6 +41,23 @@ function without(feature: Parameters<typeof setFeatureOn>[0]): Config {
   return merge(DEFAULT_CONFIG, setFeatureOn(feature, false))
 }
 
+const saveMessage = {
+  source: "read-frog-page",
+  protocolVersion: 1,
+  type: "pageSaveWords",
+  data: {
+    requestId: "r2",
+    words: [
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        text: "suit",
+        sentence: "The suit was dropped.",
+        origin: { url: "https://readfrog.app/zh/kaoyan", title: "2010" },
+      },
+    ],
+  },
+}
+
 /** Asks Chat as the page does, and gives what the page is told. */
 async function ask(question?: string) {
   const posted = vi.spyOn(window, "postMessage").mockImplementation(() => {})
@@ -69,12 +87,9 @@ describe("what a page can ask for", () => {
     ["nothing switched off", DEFAULT_CONFIG, ["difficultWords", "marks", "chat"]],
     ["no settings stored yet", null, ["difficultWords", "marks", "chat"]],
     ["the scan off", without("difficultWords"), ["marks", "chat"]],
-    ["annotation off", without("selectionToolbar.annotation"), ["difficultWords", "chat"]],
-    [
-      "the toolbar off, annotation's parent",
-      without("selectionToolbar"),
-      ["difficultWords", "chat"],
-    ],
+    // Highlights, their meanings and saved words are the page's, not the toolbar's.
+    ["annotation off", without("selectionToolbar.annotation"), ["difficultWords", "marks", "chat"]],
+    ["the toolbar off", without("selectionToolbar"), ["difficultWords", "marks", "chat"]],
     ["the side panel off", without("sidePanel"), ["difficultWords", "marks"]],
   ])("with %s", async (_, config, features) => {
     stored(config)
@@ -144,5 +159,36 @@ describe("a question from a page", () => {
   it("is answered when the background can't be reached", async () => {
     vi.mocked(sendMessage).mockRejectedValue(new Error("no receiver"))
     expect(await ask()).toEqual({ requestId: "r1", sent: false, shown: false })
+  })
+})
+
+describe("words to save", () => {
+  const send = async () => {
+    const posted = vi.spyOn(window, "postMessage").mockImplementation(() => {})
+    const handle = vi.fn<(request: unknown) => void>()
+    const stop = onPageToolsRequest("pageSaveWords", handle)
+    await handlePageToolsRequest(
+      parsePageToolsRequest({ source: pageWindow, data: saveMessage }, pageWindow)!,
+    )
+    stop()
+    return {
+      handle,
+      told: posted.mock.calls.map(([message]) => pageToolsExtensionMessageSchema.parse(message)),
+    }
+  }
+
+  it("go to the content runtime on the reader's press", async () => {
+    const { handle, told } = await send()
+    expect(handle).toHaveBeenCalledExactlyOnceWith(saveMessage)
+    expect(told).toEqual([])
+  })
+
+  it("are refused without it: each one costs the reader", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Chrome", userActivation: { isActive: false } })
+    const { handle, told } = await send()
+    expect(handle).not.toHaveBeenCalled()
+    expect(told.map(({ data }) => data)).toEqual([
+      { requestId: "r2", status: "blocked", saved: [], failed: [] },
+    ])
   })
 })

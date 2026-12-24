@@ -14,6 +14,7 @@ import { AnnotationProvider } from "./annotation/provider"
 import { BuiltInAiPromptDialog } from "./built-in-ai-prompt-dialog"
 import { DifficultWords } from "./difficult-words"
 import { useInputTranslation } from "./input-translation"
+import { useSaveWords } from "./save-words/use-save-words"
 import { SelectionToolbar } from "./selection-toolbar"
 import { SelectionCustomActionProvider } from "./selection-toolbar/custom-action-button/provider"
 import { SelectionSpeechProvider } from "./selection-toolbar/speak-button"
@@ -31,6 +32,7 @@ export default function App({
 }) {
   useInputTranslation()
   useContextMenuReadAloud()
+  useSaveWords()
   const opacity = useAtomValue(configFieldsAtomMap.selectionToolbar).opacity / 100
 
   useEffect(() => {
