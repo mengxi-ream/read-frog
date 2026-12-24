@@ -14,6 +14,8 @@ vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
 }))
 
+vi.mock("@/utils/hash", { spy: true })
+
 vi.mock("@/utils/prompts/subtitles", () => ({
   getSubtitlesTranslatePrompt: getSubtitlesTranslatePromptMock,
 }))
@@ -147,6 +149,7 @@ describe("subtitles translator", () => {
 
   it("keeps translations made with AI segmentation on and off apart", async () => {
     const { translateSubtitles } = await import("../translator")
+    const { Sha256Hex } = await import("@/utils/hash")
     const fragments = [{ text: "hello", start: 0, end: 1_000 }]
     const videoContext = { videoTitle: "Video title", subtitlesTextContent: "subtitle transcript" }
 
@@ -155,9 +158,11 @@ describe("subtitles translator", () => {
     await translateSubtitles(fragments, { ...videoContext, aiSegmentation: true })
 
     const [unset, off, on] = enqueueRequests().map((request) => request.hash)
-    // The key it always had, so that what is already cached is still found with the switch off.
     expect(off).toBe(unset)
     expect(on).not.toBe(off)
+    // Off adds nothing to the key, so that what is already cached is still found.
+    const parts = vi.mocked(Sha256Hex).mock.calls.flat()
+    expect(parts.filter((part) => /segmentation/i.test(part))).toEqual(["aiSegmentation=true"])
   })
 
   it("scopes the cache key to the video when AI content awareness is off", async () => {

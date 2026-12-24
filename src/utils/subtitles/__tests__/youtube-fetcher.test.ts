@@ -510,13 +510,17 @@ describe("youtube subtitles fetcher", () => {
 
     setSwitch(false)
     const lines = await texts()
+    const held = await fetcher.fetch()
     expect(lines.length).toBeLessThan(5)
-    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(true)
 
     setSwitch(true)
-    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
-    await expect(texts()).resolves.toEqual(["so", "here", "we", "go", "again"])
+    // The track is the same, so subtitles that are running go on as they are.
     await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+    await expect(texts()).resolves.toEqual(["so", "here", "we", "go", "again"])
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+    await expect(fetcher.shouldUseSameTrack(await fetcher.fetch())).resolves.toBe(true)
     expect(download).toHaveBeenCalledTimes(2)
 
     setSwitch(false)

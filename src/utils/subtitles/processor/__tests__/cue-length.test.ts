@@ -129,11 +129,25 @@ describe("splitIntoLines", () => {
       "She had been reading aloud to the children every evening that whole winter from a book by J. K. Rowling before the lights went out again",
       "J. K. Rowling",
     ],
+    [
+      "They had been waiting outside the old theatre since six in the morning just to see (Prof. Smith and his brother walk past them without a single word",
+      "Prof. Smith",
+    ],
   ])("does not take an abbreviation for the end of a clause: %s", (text, phrase) => {
     const lines = splitIntoLines(text.split(/(?<= )/)).map((line) => line.join(""))
 
     expect(lines.length).toBeGreaterThan(1)
     expect(lines.filter((line) => line.includes(phrase))).toHaveLength(1)
+  })
+
+  it("does not part a number from the Thai word it counts", () => {
+    // The number ends at the middle of the line, where a cut is otherwise best.
+    const around = Array.from({ length: 16 }, () => "ภาษา")
+
+    const lines = splitIntoLines([...around, "2024 ", "คน", ...around])
+
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.map((line) => line.at(-1))).not.toContain("2024 ")
   })
 })
 
@@ -145,6 +159,12 @@ describe("isCutInsideClause", () => {
     ["Tibetan", "ཡིན།", "འདི"],
     ["a closing quote", "done.” ", "Then"],
     ["a plain no", "no. ", "Then"],
+    ["a number and a unit", "4K. ", "The"],
+    ["degrees", "40°C. ", "The"],
+    ["French, elided", "c'est. ", "On"],
+    ["French", "est. ", "On"],
+    ["French, a teacher", "prof. ", "On"],
+    ["Polish", "co. ", "Ale"],
     ["the word I", "I. ", "Then"],
     ["one Korean syllable", "네. ", "그럼"],
   ])("lets a line end after a sentence: %s", (_name, before, after) => {

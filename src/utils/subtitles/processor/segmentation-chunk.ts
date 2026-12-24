@@ -7,8 +7,9 @@ import { endsSentence } from "./punctuation"
  * the later half is searched, so that a track with little punctuation is not sent in many small
  * chunks.
  *
- * The end is one that no fragment reaches past or shares its start with: `SegmentationPipeline`
- * tells what is done by its start, and drops every cue that overlaps the chunk it replaces.
+ * A sentence end counts only where no fragment reaches past it or shares its start, as
+ * `SegmentationPipeline` tells what is done by its start and drops every cue that overlaps the
+ * chunk it replaces. With none, the chunk is returned whole, whatever its last fragment overlaps.
  */
 export function endChunkAtSentence(
   chunk: SubtitlesFragment[],

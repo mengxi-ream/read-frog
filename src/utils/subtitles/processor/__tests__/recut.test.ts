@@ -72,6 +72,14 @@ describe("cutWordsLikeCues", () => {
     expect(cues[0]!.end).toBeLessThan(207_000)
   })
 
+  it("cuts it where the model did when several places read alike", () => {
+    // No clause starts and no word leans on the next: nearer the middle is all that tells them apart.
+    const words = Array.from({ length: 30 }, (_, index) => `ord${index}`)
+    const answer = [words.slice(0, 11).join(" "), words.slice(11).join(" ")]
+
+    expect(texts(recut(lines([words.join(" ")]), answer))).toEqual(answer)
+  })
+
   it("neither repeats what the model said twice nor loses what it left out", () => {
     const cues = recut(
       [
@@ -132,6 +140,10 @@ describe("cutWordsLikeCues", () => {
     ["Burmese", ["ဒါက ပထမ စာကြောင်း ဖြစ်တယ်။", "ဒါက ဒုတိယ စာကြောင်း ဖြစ်တယ်။"]],
     // Thai has no mark for the end of a sentence: only the model can tell.
     ["Thai", ["วันนี้อากาศดีมาก", "เราจะไปเดินเล่นที่สวน"]],
+    ["Thai after a number", ["เรื่องนี้เกิดขึ้นในปี 2024", "เราไปดูกันต่อเลยครับ"]],
+    ["Lao after an English word", ["ມື້ນີ້ພວກເຮົາຈະໃຊ້ YouTube", "ພວກເຮົາໄປເບິ່ງກັນເລີຍ"]],
+    ["English after a number and a unit", ["It was all shot in 4K.", "The files are huge."]],
+    ["French", ["Personne ne sait où il est.", "On va le découvrir."]],
   ])("keeps apart the sentences the model kept apart: %s", (_name, sentences) => {
     expect(texts(recut(lines(sentences), sentences))).toEqual(sentences)
   })

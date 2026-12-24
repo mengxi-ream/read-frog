@@ -172,7 +172,8 @@ describe("segmentation pipeline", () => {
     ["ordinary captions", false],
     ["AI subtitles", true],
   ])("keeps both of two %s that share a start or overlap", async (_name, recut) => {
-    // Whether a sentence ends at 0:48 or at 0:51, the first chunk's last one is half of a pair.
+    // Both sentence ends in the later half of the first chunk fall inside a pair, so the chunk may
+    // end at neither.
     const cues = Array.from({ length: 40 }, (_, i) => ({
       text: `line ${i} goes on`,
       start: i * 3_000,

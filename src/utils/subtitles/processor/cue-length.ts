@@ -16,6 +16,7 @@ const THAI_RUN_PATTERN =
   /[\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}][\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}\p{P}\s]*/gu
 /** Thai and Lao mark no end of a clause or sentence, so nothing in the text tells one. */
 const UNMARKED_SCRIPT_PATTERN = /[\p{scx=Thai}\p{scx=Lao}]$/u
+const STARTS_UNMARKED_SCRIPT_PATTERN = /^\p{P}*[\p{scx=Thai}\p{scx=Lao}]/u
 const NON_LETTER_PATTERN = /[^\p{L}']/gu
 /** A cut this close to either end of a cue leaves a stub, so it is made only if no other can be. */
 const MIN_PART_RATIO = 0.25
@@ -51,7 +52,11 @@ function cutCost(before: string, after: string): number {
   return CLAUSE_STARTERS.has(bareWord(after)) ? 1 : CUT_INSIDE_CLAUSE
 }
 
+/** Whether a cut the model made falls inside a clause. */
 export function isCutInsideClause(before: string, after: string): boolean {
+  // A Thai or Lao sentence can end in a number or an English word. `cutCost` does not know this,
+  // or a line with no cut of the model's could be cut between a number and what it counts.
+  if (STARTS_UNMARKED_SCRIPT_PATTERN.test(after)) return false
   return cutCost(before, after) >= CUT_INSIDE_CLAUSE
 }
 

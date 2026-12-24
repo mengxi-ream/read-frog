@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { Sha256Hex } from "@/utils/hash"
+import { getProviderCacheIdentity } from "@/utils/providers/provider-ref"
 
 const generateTextForProviderRefMock = vi.fn<(...args: any[]) => any>()
 const cacheGetMock = vi.fn<(...args: any[]) => any>()
@@ -124,6 +126,8 @@ describe("runAiSegmentSubtitles result validation", () => {
     expect(recut).toContain("at most 24 words")
     const [captionsKey, recutKey] = cachePutMock.mock.calls.map(([entry]) => entry.key)
     expect(recutKey).not.toBe(captionsKey)
+    // The key captions always had, so that what is already cached is still found.
+    expect(captionsKey).toBe(Sha256Hex(Sha256Hex(words), getProviderCacheIdentity(providerRef)))
   })
 
   it("does not cache a recut in other words, which the page refuses", async () => {

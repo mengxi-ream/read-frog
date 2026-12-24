@@ -232,5 +232,11 @@ async function segmentFragments(
   }
 
   const cues = limitCueLength(segmentedFragments, fragments)
-  return retimeCuesFromFragments(cues, fragments) ?? cues
+  return (
+    retimeCuesFromFragments(cues, fragments) ??
+    // A cut between two fragments that start together leaves a cue no time. The model's own cues
+    // can still be timed then, and a cue too long reads better than a chunk shown early.
+    retimeCuesFromFragments(segmentedFragments, fragments) ??
+    cues
+  )
 }

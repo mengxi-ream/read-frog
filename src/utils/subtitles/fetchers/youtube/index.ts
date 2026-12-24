@@ -85,7 +85,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
       throw new OverlaySubtitlesError(i18n.t("subtitles.errors.videoNotFound"))
     }
 
-    if (await this.isCacheCurrent()) {
+    if ((await this.isTrackUnchanged()) && (await this.isParsedAsConfigured())) {
       return this.subtitles
     }
 
@@ -186,26 +186,26 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     }
   }
 
-  async shouldUseSameTrack(): Promise<boolean> {
+  async shouldUseSameTrack(held?: SubtitlesFragment[]): Promise<boolean> {
     if (this.subtitles.length === 0 || !this.cachedTrackHash) {
       return false
     }
 
     try {
-      return await this.isCacheCurrent()
+      if (!(await this.isTrackUnchanged())) return false
+      return !held || (held === this.subtitles && (await this.isParsedAsConfigured()))
     } catch {
       return false
     }
   }
 
-  private async isCacheCurrent(): Promise<boolean> {
+  private async isTrackUnchanged(): Promise<boolean> {
     const currentHash = await this.computeTrackHash()
-    return (
-      currentHash !== null &&
-      this.subtitles.length > 0 &&
-      this.cachedTrackHash === currentHash &&
-      this.parsedForAiSegmentation === (await this.isAiSegmentationOn())
-    )
+    return currentHash !== null && this.subtitles.length > 0 && this.cachedTrackHash === currentHash
+  }
+
+  private async isParsedAsConfigured(): Promise<boolean> {
+    return this.parsedForAiSegmentation === (await this.isAiSegmentationOn())
   }
 
   private async isAiSegmentationOn(): Promise<boolean> {
