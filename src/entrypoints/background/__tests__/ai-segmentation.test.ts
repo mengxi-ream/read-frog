@@ -105,6 +105,22 @@ describe("runAiSegmentSubtitles result validation", () => {
     )
   })
 
+  it("asks for longer cues, cached apart, when the fragments are cues to recut", async () => {
+    generateTextForProviderRefMock.mockResolvedValue(parseableVtt)
+    const { runAiSegmentSubtitles } = await import("../ai-segmentation")
+
+    await runAiSegmentSubtitles({ jsonContent, providerRef })
+    await runAiSegmentSubtitles({ jsonContent, providerRef, recut: true })
+
+    const [captions, recut] = generateTextForProviderRefMock.mock.calls.map(
+      ([payload]) => payload.instructions[0],
+    )
+    expect(captions).toContain("at most 15 words")
+    expect(recut).toContain("at most 24 words")
+    const [captionsKey, recutKey] = cachePutMock.mock.calls.map(([entry]) => entry.key)
+    expect(recutKey).not.toBe(captionsKey)
+  })
+
   it("leaves out a cue count it cannot read, and segments all the same", async () => {
     generateTextForProviderRefMock.mockResolvedValue(parseableVtt)
 

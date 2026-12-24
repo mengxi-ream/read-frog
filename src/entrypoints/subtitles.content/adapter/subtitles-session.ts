@@ -29,6 +29,10 @@ type SubtitlesSessionDeps = Pick<
   sourceCache: Pick<SourceSubtitlesCache, "sourceProcessedSubtitles">
 }
 
+export function isAiSegmentationOn(config: Config | null): boolean {
+  return !!config?.videoSubtitles?.aiSegmentation
+}
+
 export class SubtitlesSession {
   private readonly config: SubtitlesSessionDeps["config"]
   private readonly lifecycle: SubtitlesSessionDeps["lifecycle"]
@@ -40,6 +44,8 @@ export class SubtitlesSession {
   sessionVideoId: string | null = null
   segmentationPipeline: SegmentationPipeline | null = null
   translationCoordinator: TranslationCoordinator | null = null
+  /** What the switch said when this session cut its cues; see `videoSubtitles.aiSegmentation`. */
+  aiSegmentation = false
   // Whether the running translation was asked for or started on its own; analytics only.
   translationTrigger: BuiltInAiPromptTrigger = "user"
   private subtitlesSummaryContextHash: string | null = null
@@ -118,7 +124,7 @@ export class SubtitlesSession {
     const scheduler = this.getScheduler()
     if (!scheduler) return
 
-    const useAiSegmentation = !!config?.videoSubtitles?.aiSegmentation
+    const useAiSegmentation = isAiSegmentationOn(config)
 
     const sessionFragments = [...this.sourceCache.sourceProcessedSubtitles]
 
@@ -144,12 +150,14 @@ export class SubtitlesSession {
     // Superseded: the session stays unclaimed, or a newer start would resume it untranslated.
     if (this.lifecycle.isSuperseded(operationId)) return
     this.sessionProcessedFragments = sessionFragments
+    this.aiSegmentation = useAiSegmentation
     const promptableProviderRef =
       providerRef && canProviderRefGenerateText(providerRef) ? providerRef : null
 
     const videoContext: SubtitlesVideoContext = {
       videoTitle: getSourceDocumentTitle(),
       videoDescription: getDocumentDescription(document),
+      aiSegmentation: useAiSegmentation,
       subtitlesTextContent: this.sessionSubtitles
         .map((f) => f.text)
         .join(getWordSeparator(this.getFetcher().getSourceLanguage())),
@@ -166,6 +174,7 @@ export class SubtitlesSession {
         // hostedAi.status round trip per look-ahead window.
         providerRef: promptableProviderRef,
         preSegmented: this.getFetcher().isPreSegmented?.(),
+        recut: this.getFetcher().isRecutByAi?.(),
         onChunkSegmented: (chunk, nextFragments) => {
           if (chunk.length === 0 || !chunk[0]) return
           const chunkStart = chunk[0].start

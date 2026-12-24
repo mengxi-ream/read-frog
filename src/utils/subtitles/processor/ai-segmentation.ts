@@ -1,11 +1,14 @@
 import type { SubtitlesFragment } from "../types"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { sendMessage } from "@/utils/message"
+import { normalizeForAlignment } from "./alignment"
+import { limitCueLength } from "./cue-length"
+import { cutWordsLikeCues, splitCuesIntoWords } from "./recut"
+import { endChunkAtSentence } from "./segmentation-chunk"
 
 const NEWLINE_PATTERN = /\n/g
 const WHITESPACE_PATTERN = /\s+/g
 const VTT_TIMESTAMP_PATTERN = /^(\d+)\s*-->\s*(\d+)$/
-const NON_ALIGNING_PATTERN = /[\p{P}\p{S}\s]/gu
 
 /**
  * Hosted `prompt` is capped at 32000 characters by the contract. Held below it
@@ -90,10 +93,6 @@ export function parseSimplifiedVttToFragments(vtt: string): SubtitlesFragment[] 
   return fragments
 }
 
-function normalizeForAlignment(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(NON_ALIGNING_PATTERN, "")
-}
-
 /**
  * Takes each cue's times from the fragments its text came from. Models copy the words
  * reliably but not the times: a cue after a silence often starts at the previous cue's
@@ -151,6 +150,16 @@ export function retimeCuesFromFragments(
   return retimed
 }
 
+export interface AiSegmentationSource {
+  language: string
+  /**
+   * The fragments are cues to recut (`SubtitlesFetcher.isRecutByAi`). The model is given their
+   * words, as their cuts are what it has to undo, and only its cuts are taken from its answer
+   * (`cutWordsLikeCues`).
+   */
+  recut?: boolean
+}
+
 /**
  * Perform AI segmentation on a block of subtitle fragments.
  *
@@ -164,18 +173,26 @@ export function retimeCuesFromFragments(
 export async function aiSegmentBlock(
   fragments: SubtitlesFragment[],
   providerRef: PromptableProviderRef,
+  { language, recut = false }: AiSegmentationSource,
 ): Promise<SubtitlesFragment[]> {
-  if (fragments.length === 0) {
-    return fragments
-  }
-
   const cleanedFragments = cleanFragmentsForAi(fragments)
-
   if (cleanedFragments.length === 0) {
     return fragments
   }
 
-  const jsonContent = formatFragmentsToJson(cleanedFragments)
+  return segmentFragments(
+    recut ? splitCuesIntoWords(cleanedFragments, language) : cleanedFragments,
+    providerRef,
+    { language, recut },
+  )
+}
+
+async function segmentFragments(
+  fragments: SubtitlesFragment[],
+  providerRef: PromptableProviderRef,
+  source: AiSegmentationSource,
+): Promise<SubtitlesFragment[]> {
+  const jsonContent = formatFragmentsToJson(cleanFragmentsForAi(fragments))
 
   // A hosted prompt is capped server-side, and the live path stays far under it
   // (one look-ahead window), but the download path segments a whole file. Split
@@ -183,13 +200,13 @@ export async function aiSegmentBlock(
   // cues, which is a correctness bug, not a degraded result. Local providers
   // have no such cap, so they never split.
   if (providerRef.kind === "system" && jsonContent.length > HOSTED_SEGMENTATION_MAX_PROMPT_CHARS) {
-    if (cleanedFragments.length < 2) {
+    if (fragments.length < 2) {
       throw new Error("A single subtitle fragment exceeds the hosted segmentation limit")
     }
-    const middle = Math.floor(cleanedFragments.length / 2)
+    const firstHalf = endChunkAtSentence(fragments.slice(0, Math.floor(fragments.length / 2)))
     const [head, tail] = await Promise.all([
-      aiSegmentBlock(cleanedFragments.slice(0, middle), providerRef),
-      aiSegmentBlock(cleanedFragments.slice(middle), providerRef),
+      segmentFragments(firstHalf, providerRef, source),
+      segmentFragments(fragments.slice(firstHalf.length), providerRef, source),
     ])
     return [...head, ...tail]
   }
@@ -197,6 +214,7 @@ export async function aiSegmentBlock(
   const segmentedVtt = await sendMessage("aiSegmentSubtitles", {
     jsonContent,
     providerRef,
+    recut: source.recut,
   })
 
   const segmentedFragments = parseSimplifiedVttToFragments(segmentedVtt)
@@ -205,5 +223,14 @@ export async function aiSegmentBlock(
     throw new Error("AI segmentation returned empty result")
   }
 
-  return retimeCuesFromFragments(segmentedFragments, cleanedFragments) ?? segmentedFragments
+  if (source.recut) {
+    const recutCues = cutWordsLikeCues(fragments, segmentedFragments, source.language)
+    if (!recutCues) {
+      throw new Error("AI segmentation returned other words than it was given")
+    }
+    return recutCues
+  }
+
+  const cues = limitCueLength(segmentedFragments, fragments, source.language)
+  return retimeCuesFromFragments(cues, fragments) ?? cues
 }

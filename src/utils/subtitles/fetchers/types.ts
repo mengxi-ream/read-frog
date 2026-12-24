@@ -20,5 +20,11 @@ export interface SubtitlesFetcher {
    * (`hideNativeSubtitles`), and does not call this.
    */
   restorePlayerCaptions?: () => Promise<void>
+  /** The cues are shown as they come: no rule merges or cuts them. */
   isPreSegmented?: () => boolean
+  /**
+   * Pre-segmented cues that AI segmentation, when it is on, recuts all the same: cut to a width
+   * rather than by a person, they can end in the middle of a sentence.
+   */
+  isRecutByAi?: () => boolean
 }

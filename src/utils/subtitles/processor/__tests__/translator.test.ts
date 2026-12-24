@@ -145,6 +145,21 @@ describe("subtitles translator", () => {
     expect(unaware).not.toBe(aware)
   })
 
+  it("keeps translations made with AI segmentation on and off apart", async () => {
+    const { translateSubtitles } = await import("../translator")
+    const fragments = [{ text: "hello", start: 0, end: 1_000 }]
+    const videoContext = { videoTitle: "Video title", subtitlesTextContent: "subtitle transcript" }
+
+    await translateSubtitles(fragments, videoContext)
+    await translateSubtitles(fragments, { ...videoContext, aiSegmentation: false })
+    await translateSubtitles(fragments, { ...videoContext, aiSegmentation: true })
+
+    const [unset, off, on] = enqueueRequests().map((request) => request.hash)
+    // What was cached before the switch was in the key was cached with it off.
+    expect(off).toBe(unset)
+    expect(on).not.toBe(off)
+  })
+
   it("scopes the cache key to the video when AI content awareness is off", async () => {
     const aiContentAwareOff = {
       ...DEFAULT_CONFIG,

@@ -20,6 +20,8 @@ const THINK_TAG_RE = /<\/think>([\s\S]*)/
 interface AiSegmentSubtitlesData {
   jsonContent: string
   providerRef: PromptableProviderRef
+  /** The fragments are the words of cues to recut (see `AiSegmentationSource`). */
+  recut?: boolean
 }
 
 /**
@@ -57,7 +59,7 @@ function countCues(jsonContent: string): number | undefined {
  * Run AI segmentation on JSON subtitle content
  */
 export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promise<string> {
-  const { jsonContent, providerRef } = data
+  const { jsonContent, providerRef, recut = false } = data
 
   if (!jsonContent) {
     throw new Error("jsonContent is required for AI segmentation")
@@ -73,7 +75,11 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
 
   // The ref is resolved on the content side, where a session already holds one:
   // resolving here would cost a hostedAi.status round trip per block.
-  const cacheKey = Sha256Hex(Sha256Hex(jsonContent), getProviderCacheIdentity(providerRef))
+  const cacheKey = Sha256Hex(
+    Sha256Hex(jsonContent),
+    getProviderCacheIdentity(providerRef),
+    ...(recut ? ["recut"] : []),
+  )
   const cached = await db.aiSegmentationCache.get(cacheKey)
   if (cached) {
     if (parseSimplifiedVttToFragments(cached.result).length > 0) {
@@ -85,7 +91,9 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
     await db.aiSegmentationCache.delete(cacheKey)
   }
 
-  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(jsonContent)
+  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(jsonContent, {
+    recut,
+  })
 
   try {
     const segmentedVtt = await generateTextForProviderRef({

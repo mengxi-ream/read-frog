@@ -1,0 +1,143 @@
+import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { AiSubtitlesFetcher } from "@/utils/subtitles/fetchers/ai"
+import { SegmentationPipeline } from "../segmentation-pipeline"
+import { TranslatedSubtitlesDownloader } from "../translated-subtitles-downloader"
+
+const mocks = vi.hoisted(() => ({
+  aiSegmentation: true,
+  downloadSubtitlesAsSrt: vi.fn<(...args: any[]) => any>(),
+  requestAiSubtitles: vi.fn<(...args: any[]) => any>(),
+  sendMessage: vi.fn<(...args: any[]) => any>(),
+  translateSubtitles: vi.fn<(...args: any[]) => any>(),
+}))
+
+vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
+vi.mock("@/utils/subtitles/ai/request-ai-subtitles", () => ({
+  requestAiSubtitles: mocks.requestAiSubtitles,
+}))
+vi.mock("@/utils/config/storage", () => ({
+  getLocalConfig: async () => ({
+    ...DEFAULT_CONFIG,
+    videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, aiSegmentation: mocks.aiSegmentation },
+  }),
+}))
+vi.mock("@/utils/subtitles/processor/translator", () => ({
+  buildSubtitlesSummaryContextHash: () => undefined,
+  resolveSubtitlesProviderRef: async () => PROVIDER_REF,
+  translateSubtitles: mocks.translateSubtitles,
+}))
+vi.mock("@/utils/subtitles/srt", () => ({ downloadSubtitlesAsSrt: mocks.downloadSubtitlesAsSrt }))
+
+const PROVIDER_REF = { kind: "local" as const, config: DEFAULT_PROVIDER_CONFIG.openai }
+
+// Cut by the AI subtitles server, which fills a cue to its width: Featurebase #4505.
+const SERVER_CUES = [
+  { text: "We already have farms for each skill,", start: 106_000, end: 108_720 },
+  {
+    text: "although the special feature of the wilderness farm can technically be replicated",
+    start: 108_720,
+    end: 112_560,
+  },
+  { text: "later on in the game.", start: 112_560, end: 113_760 },
+]
+const RECUT_CUES = [
+  SERVER_CUES[0]!,
+  {
+    text: "although the special feature of the wilderness farm can technically be replicated later on in the game.",
+    start: 108_720,
+    end: 113_760,
+  },
+]
+
+function modelAnswers(cues: SubtitlesFragment[]) {
+  mocks.sendMessage.mockResolvedValue(
+    `WEBVTT\n\n${cues.map((cue) => `${cue.start} --> ${cue.end}\n${cue.text}`).join("\n\n")}`,
+  )
+}
+
+async function createFetcher() {
+  const fetcher = new AiSubtitlesFetcher(async () => ({
+    videoId: "video",
+    url: "https://youtube.com/watch?v=video",
+    durationSec: 600,
+  }))
+  await fetcher.fetch()
+  return fetcher
+}
+
+async function playedCues(): Promise<SubtitlesFragment[]> {
+  const fetcher = await createFetcher()
+  const cues = await fetcher.fetch()
+  const pipeline = new SegmentationPipeline({
+    baselineFragments: cues,
+    rawFragments: cues,
+    getVideoElement: () => ({ currentTime: 106 }) as HTMLVideoElement,
+    getSourceLanguage: () => fetcher.getSourceLanguage(),
+    providerRef: PROVIDER_REF,
+    preSegmented: fetcher.isPreSegmented(),
+    recut: fetcher.isRecutByAi(),
+  })
+  pipeline.start()
+  await vi.waitFor(() => expect(pipeline.isRunning).toBe(false))
+  return pipeline.processedFragments
+}
+
+/** The cues as they go to be translated, and what they are translated under. */
+async function exportedCues() {
+  const fetcher = await createFetcher()
+  await new TranslatedSubtitlesDownloader(() => fetcher, {
+    platform: "youtube",
+    selectors: {
+      video: "video",
+      playerContainer: ".player",
+      controlsBar: ".controls",
+      nativeSubtitles: ".native",
+    },
+    events: {},
+    getVideoId: () => "video",
+  }).download()
+  expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledOnce()
+  const [cues, videoContext] = mocks.translateSubtitles.mock.calls[0]!
+  return { cues, videoContext }
+}
+
+describe("AI subtitles with AI segmentation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal("document", { title: "Test video" })
+    mocks.aiSegmentation = true
+    mocks.requestAiSubtitles.mockResolvedValue({ segments: SERVER_CUES, detectedLanguage: "en" })
+    mocks.translateSubtitles.mockImplementation(async (cues: SubtitlesFragment[]) =>
+      cues.map((cue) => ({ ...cue, translation: `zh:${cue.text}` })),
+    )
+  })
+
+  it("makes one sentence of one the server cut in two, in playback and in the export", async () => {
+    modelAnswers(RECUT_CUES)
+
+    expect(await playedCues()).toEqual(RECUT_CUES)
+    const { cues, videoContext } = await exportedCues()
+    expect(cues).toEqual(RECUT_CUES)
+    expect(videoContext.aiSegmentation).toBe(true)
+  })
+
+  it("keeps the server's cues in both when the model fails", async () => {
+    mocks.sendMessage.mockRejectedValue(new Error("model down"))
+
+    expect(await playedCues()).toEqual(SERVER_CUES)
+    expect((await exportedCues()).cues).toEqual(SERVER_CUES)
+  })
+
+  it("exports the server's cues without asking a model when the switch is off", async () => {
+    mocks.aiSegmentation = false
+
+    const { cues, videoContext } = await exportedCues()
+
+    expect(cues).toEqual(SERVER_CUES)
+    expect(videoContext.aiSegmentation).toBe(false)
+    expect(mocks.sendMessage).not.toHaveBeenCalled()
+  })
+})

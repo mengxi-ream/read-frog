@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { segmentWords } from "../segment-words"
+import { segmentWords, splitIntoWords } from "../segment-words"
 
 function words(text: string, locale?: string) {
   return segmentWords(text, locale)
@@ -38,5 +38,17 @@ describe("segmentWords with the ISO 639-3 codes the subtitles track reports", ()
 
   it("falls back to the default segmenter for a tag ICU rejects", () => {
     expect(words("Good morning", "not a locale")).toEqual(["Good", "morning"])
+  })
+})
+
+describe("splitIntoWords", () => {
+  it.each([
+    ["He said (twice): no, thanks.", "en", ["He ", "said ", "(twice): ", "no, ", "thanks."]],
+    ["他说「你好」，然后走了。", "zh", ["他", "说", "「你好」，", "然后", "走了。"]],
+  ])("keeps punctuation with its word: %s", (text, locale, expected) => {
+    const pieces = splitIntoWords(text, locale)
+
+    expect(pieces.join("")).toBe(text)
+    expect(pieces).toEqual(expected)
   })
 })
