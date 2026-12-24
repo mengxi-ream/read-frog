@@ -30,6 +30,7 @@ import { difficultWordRequestAtom } from "./atoms"
 import { DifficultWordCard } from "./card"
 import { KnownCheck } from "./known-check"
 import { LevelPicker } from "./level-picker"
+import { bindPageButton } from "./page-button"
 import { DifficultWordsSession, showSignInRequiredNotice } from "./session"
 import { SpotCheck, SpotCheckStart } from "./spot-check"
 
@@ -52,7 +53,7 @@ function rememberForTab(enabled: boolean) {
 
 /**
  * Difficult-word marking in this tab: switched on from the popup, the
- * floating button or its key, and off again the same ways. Like page
+ * floating button, its key or a page of readfrog.app, and off again the same ways. Like page
  * translation, it stays on as the reader scrolls and moves on to other pages
  * of the site, until they switch it off: each page the tab loads there starts
  * it again. The marks are the page's, so only the top frame runs them; the
@@ -247,6 +248,7 @@ function DifficultWordsRuntime() {
         receiveFrameEvent(frameId, instance, event)
       }),
     ]
+    const unbindPageButton = bindPageButton((enabled, surface) => setEnabled(enabled, surface))
     const unsubscribeLookups = onSelectionLookup((lookup) => {
       if (lookup) sessionRef.current?.onSelectionLookup(lookup)
     })
@@ -273,6 +275,8 @@ function DifficultWordsRuntime() {
       document.removeEventListener("prerenderingchange", onShown)
       window.removeEventListener("pageshow", onPageShow)
       disable(true)
+      // Last: the page is told marking stopped.
+      unbindPageButton()
     }
   }, [])
 
