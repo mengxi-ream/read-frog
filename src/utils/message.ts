@@ -13,6 +13,7 @@ import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
+  DifficultWordsLevelEvent,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
@@ -263,6 +264,7 @@ interface ProtocolMap {
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
+  trackDifficultWordsLevelEvent: (data: DifficultWordsLevelEvent) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean
