@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { trackFeatureUsed } from "@/utils/analytics"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { buildCustomActionExecutionPlan } from "@/utils/custom-action-execution"
 import { CUSTOM_ACTION_CONTEXT_CHAR_LIMIT } from "@/utils/custom-action-prompt"
 import { findSelectionToolbarAction, getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import {
-  buildCustomActionExecutionPlan,
   useCustomActionExecution,
   useCustomActionWebPageContext,
 } from "../use-custom-action-execution"
