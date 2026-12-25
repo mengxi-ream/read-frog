@@ -11,6 +11,7 @@ import {
   AccountAvatar,
   AccountDetails,
   LogoutMenuItem,
+  RetryCheckIcon,
   WebAppMenuItem,
   useUserAccountMenu,
 } from "./shared"
@@ -26,6 +27,7 @@ const AVATAR_BUTTON_CLASS_NAME =
 export function UserAccountMenuSidePanel({ menuSide }: { menuSide: "left" | "right" }) {
   const account = useUserAccountMenu()
   const avatar = <AccountAvatar account={account} />
+  const checkFailedLabel = `${i18n.t("account.checkFailed")} · ${i18n.t("account.checkFailedRetry")}`
 
   return match(account.state)
     .with(ACCOUNT_STATE.LOADING, () => (
@@ -42,6 +44,23 @@ export function UserAccountMenuSidePanel({ menuSide }: { menuSide: "left" | "rig
         aria-label={i18n.t("account.login")}
       >
         {avatar}
+      </button>
+    ))
+    .with(ACCOUNT_STATE.CHECK_FAILED, () => (
+      <button
+        type="button"
+        className={AVATAR_BUTTON_CLASS_NAME}
+        aria-disabled={account.isRetryingCheck}
+        onClick={account.retryCheck}
+        title={checkFailedLabel}
+        aria-label={checkFailedLabel}
+      >
+        <span className="relative">
+          {avatar}
+          <span className="absolute -right-1.5 -bottom-1.5 flex size-4 items-center justify-center rounded-full bg-destructive text-white ring-2 ring-sidebar">
+            <RetryCheckIcon account={account} className="size-3" />
+          </span>
+        </span>
       </button>
     ))
     .with(ACCOUNT_STATE.AUTHED, () => (

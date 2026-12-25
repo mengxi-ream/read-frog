@@ -12,6 +12,7 @@ import {
   AccountAvatar,
   AccountDetails,
   LogoutMenuItem,
+  RetryCheckIcon,
   WebAppMenuItem,
   useUserAccountMenu,
 } from "./shared"
@@ -54,6 +55,36 @@ function PopupAccountMenu({ account }: { account: AccountMenu }) {
   )
 }
 
+/**
+ * The line sits in the gap under the header, out of flow. Beside the button it wouldn't fit the
+ * 320px popup in any language, and a row of its own would push every control down under the
+ * reader's cursor when the check fails. The gap fits one line of 11px text.
+ */
+function PopupCheckFailed({ account }: { account: AccountMenu }) {
+  return (
+    <div className="relative flex items-center gap-1.5">
+      <AccountAvatar account={account} />
+      <Button
+        size="xs"
+        variant="outline"
+        className="shrink-0"
+        focusableWhenDisabled
+        disabled={account.isRetryingCheck}
+        onClick={account.retryCheck}
+      >
+        <RetryCheckIcon account={account} data-icon="inline-start" />
+        {i18n.t("account.checkFailedRetry")}
+      </Button>
+      <p
+        role="alert"
+        className="absolute top-full left-0 text-[11px] leading-4 whitespace-nowrap text-destructive"
+      >
+        {i18n.t("account.checkFailed")}
+      </p>
+    </div>
+  )
+}
+
 export function UserAccountMenuPopup() {
   const account = useUserAccountMenu()
 
@@ -76,6 +107,7 @@ export function UserAccountMenuPopup() {
         </Button>
       </div>
     ))
+    .with(ACCOUNT_STATE.CHECK_FAILED, () => <PopupCheckFailed account={account} />)
     .with(ACCOUNT_STATE.AUTHED, () => <PopupAccountMenu account={account} />)
     .exhaustive()
 }

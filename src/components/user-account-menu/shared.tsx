@@ -1,7 +1,9 @@
+import type { ComponentProps } from "react"
 import type { Plan } from "@/components/badges/plan-badge"
-import { IconLogout, IconWorld } from "@tabler/icons-react"
+import type { SessionStatus } from "@/utils/auth/session-status"
+import { IconLoader2, IconLogout, IconRefresh, IconWorld } from "@tabler/icons-react"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import guest from "@/assets/icons/avatars/guest.svg"
 import { PlanBadge } from "@/components/badges/plan-badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/base-ui/avatar"
@@ -13,10 +15,12 @@ import {
   hasAccountHostPermission,
   requestAccountHostPermission,
 } from "@/utils/auth/host-permission"
+import { getSessionStatus } from "@/utils/auth/session-status"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { openInNewTab } from "@/utils/navigation"
 import { orpc } from "@/utils/orpc/client"
+import { sleep } from "@/utils/sleep"
 import { cn } from "@/utils/styles/utils"
 
 const HOST_PERMISSION_QUERY_KEY = ["account", "hostPermission"] as const
@@ -29,6 +33,9 @@ const GRANT_ACCESS_TOAST_ID = "read-frog-account-host-permission"
  * reason: a toast carrying an action has to outlast one that only reports.
  */
 const GRANT_ACCESS_TOAST_TIMEOUT_MS = 10_000
+
+/** Offline, a retry fails at once: without this the button would seem to do nothing. */
+const RETRY_MIN_BUSY_MS = 500
 
 /**
  * Raised over the Log in control the user just pressed, carrying the one thing
@@ -70,6 +77,8 @@ function showGrantAccessToast(anchor: HTMLElement | null, onGrant: () => void) {
 export const ACCOUNT_STATE = {
   LOADING: "loading",
   GUEST: "guest",
+  /** The session couldn't be read, so whether anyone is signed in isn't known. */
+  CHECK_FAILED: "checkFailed",
   AUTHED: "authed",
 } as const
 
@@ -97,6 +106,36 @@ export function openWebApp() {
   void openInNewTab(`${env.WXT_WEBSITE_URL}/home`)
 }
 
+/**
+ * Whether the last session check that finished failed. better-auth drops the error when it asks
+ * again, so without holding it, a retry would take its own button away while it runs.
+ */
+function useSessionCheckFailed(status: SessionStatus): boolean {
+  const [failed, setFailed] = useState(false)
+  if (status === "loading") return failed
+  if (failed !== (status === "error")) setFailed(!failed)
+  return status === "error"
+}
+
+function getAccountState({
+  sessionStatus,
+  checkFailed,
+  hostAccess,
+}: {
+  sessionStatus: SessionStatus
+  checkFailed: boolean
+  /** `undefined` until the browser has said. */
+  hostAccess: boolean | undefined
+}): AccountState {
+  if (sessionStatus === "ready") return ACCOUNT_STATE.AUTHED
+  if (checkFailed) {
+    if (hostAccess === undefined) return ACCOUNT_STATE.LOADING
+    // Without site access a retry can't help. Log in says so and offers the grant.
+    return hostAccess ? ACCOUNT_STATE.CHECK_FAILED : ACCOUNT_STATE.GUEST
+  }
+  return sessionStatus === "loading" ? ACCOUNT_STATE.LOADING : ACCOUNT_STATE.GUEST
+}
+
 export function useUserAccountMenu() {
   const session = authClient.useSession()
   const { data, isPending } = session
@@ -113,6 +152,8 @@ export function useUserAccountMenu() {
   const hostPermission = useQuery({
     queryKey: HOST_PERMISSION_QUERY_KEY,
     queryFn: hasAccountHostPermission,
+    // The browser answers this one. Without it the query waits for a connection when offline.
+    networkMode: "always",
     staleTime: 30_000,
     meta: { suppressToast: true },
   })
@@ -135,11 +176,17 @@ export function useUserAccountMenu() {
     meta: { errorDescription: i18n.t("account.grantAccessError") },
   })
 
-  const state: AccountState = isPending
-    ? ACCOUNT_STATE.LOADING
-    : !user
-      ? ACCOUNT_STATE.GUEST
-      : ACCOUNT_STATE.AUTHED
+  // One request, and only when the reader presses Retry.
+  const retryCheck = useMutation({
+    mutationFn: () => Promise.all([session.refetch(), sleep(RETRY_MIN_BUSY_MS)]),
+    networkMode: "always",
+  })
+  const isRetryingCheck = retryCheck.isPending || isPending
+
+  const sessionStatus = getSessionStatus({ hasUser: !!user, isPending, error: session.error })
+  const checkFailed = useSessionCheckFailed(sessionStatus)
+
+  const state = getAccountState({ sessionStatus, checkFailed, hostAccess: hostPermission.data })
 
   // Without the host permission the session read can never carry the cookie, so
   // "Guest" here is a withheld permission wearing a signed-out costume. Sending
@@ -163,6 +210,10 @@ export function useUserAccountMenu() {
     logout,
     grantAccess,
     needsHostPermission,
+    retryCheck: () => {
+      if (!isRetryingCheck) retryCheck.mutate()
+    },
+    isRetryingCheck,
     logIn,
     logInAnchorRef,
     displayName: user?.name?.trim() || "Guest",
@@ -264,6 +315,18 @@ export function AccountAvatar({
       <AvatarImage src={account.avatarSrc || ""} alt={account.displayName} />
       <AvatarFallback>{account.fallbackText}</AvatarFallback>
     </Avatar>
+  )
+}
+
+export function RetryCheckIcon({
+  account,
+  className,
+  ...props
+}: { account: AccountMenu } & ComponentProps<typeof IconRefresh>) {
+  return account.isRetryingCheck ? (
+    <IconLoader2 aria-hidden className={cn("animate-spin", className)} {...props} />
+  ) : (
+    <IconRefresh aria-hidden className={className} {...props} />
   )
 }
 
