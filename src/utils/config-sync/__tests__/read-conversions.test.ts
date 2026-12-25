@@ -343,6 +343,61 @@ describe("the conversion v158 registers for the models dropped from the lists", 
   })
 })
 
+describe("the conversion v160 registers for the models dropped from the lists", () => {
+  const fieldTimes = { model: "2026-12-24T00:00:00.000Z" }
+  const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
+
+  it("reads a default provider's removed model by the type its defaults give", () => {
+    const openai = {
+      kind: "provider",
+      id: "openai-default",
+      data: { model: listed("gpt-4o-mini") },
+      fieldTimes,
+      defaults: { provider: "openai", model: listed("gpt-6-luna") },
+    }
+
+    expect(readRecordData(openai, READ_CONVERSIONS)).toEqual({ model: listed("gpt-6-luna") })
+  })
+
+  it("reads a typed removed model as its replacement on the list", () => {
+    const record = {
+      kind: "provider",
+      id: "bedrock-1",
+      data: {
+        provider: "bedrock",
+        model: {
+          model: "us.amazon.nova-micro-v1:0",
+          isCustomModel: true,
+          customModel: "us.anthropic.claude-opus-4-1-20250805-v1:0 ",
+        },
+      },
+      fieldTimes,
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(
+      listed("us.anthropic.claude-opus-4-8"),
+    )
+  })
+
+  it("leaves the same ids on providers that still serve them, and models still listed", () => {
+    const kept = [
+      { provider: "azure", model: listed("gpt-4o") },
+      { provider: "deepinfra", model: listed("deepseek-ai/DeepSeek-R1") },
+      {
+        provider: "openai-compatible",
+        model: { model: "use-custom-model", isCustomModel: true, customModel: "gpt-4.1" },
+      },
+      { provider: "openai", model: listed("gpt-5.1") },
+      { provider: "openai", model: { ...listed("gpt-6-luna"), customModel: "gpt-4o" } },
+    ]
+
+    for (const [index, data] of kept.entries()) {
+      const record = { kind: "provider", id: `kept-${index}`, data, fieldTimes }
+      expect(readRecordData(record, READ_CONVERSIONS)).toEqual(data)
+    }
+  })
+})
+
 describe("device migrations", () => {
   it("have names of their own", () => {
     const names = deviceMigrationNames(READ_CONVERSIONS)

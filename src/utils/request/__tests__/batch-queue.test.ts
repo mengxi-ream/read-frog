@@ -53,7 +53,7 @@ const sampleProviderConfig: ProviderConfig = {
   provider: "openai",
   enabled: true,
   apiKey: "test-key",
-  model: { model: "gpt-4o-mini", isCustomModel: false, customModel: null },
+  model: { model: "gpt-6-luna", isCustomModel: false, customModel: null },
 }
 
 interface TranslateBatchData {
