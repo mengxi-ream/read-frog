@@ -189,11 +189,12 @@ export function proxyFetch() {
       reqMethod: string,
       targetUrl: string,
       resp: ProxyResponse,
+      clearCountAtRequest: number,
     ): Promise<void> {
       if (!cacheEnabled) return
 
       const sessionCache = await getSessionCache(cacheGroupKey)
-      await sessionCache.set(reqMethod, targetUrl, resp)
+      await sessionCache.set(reqMethod, targetUrl, resp, clearCountAtRequest)
     }
 
     async function invalidateCache(groupKey?: string): Promise<void> {
@@ -218,6 +219,8 @@ export function proxyFetch() {
     if (finalMethod !== "GET") {
       await invalidateCache(cacheGroupKey)
     }
+
+    const clearCount = cacheEnabled ? (await getSessionCache(cacheGroupKey)).clearCount : 0
 
     // In Safari a request to the API carries the session itself.
     const response = await (import.meta.env.BROWSER === "safari" ? fetchWithSessionToken : fetch)(
@@ -256,7 +259,7 @@ export function proxyFetch() {
         }
         // Only cache successful GET responses
         else if (result.status >= 200 && result.status < 300) {
-          await setCached(finalMethod, url, result)
+          await setCached(finalMethod, url, result, clearCount)
         }
       } else {
         // For auth mutations: only invalidate cache if mutation succeeded
