@@ -36,6 +36,7 @@ describe("takeWordFromSentence", () => {
     ["French", "La « plainte » a été abandonnée.\ncostume", "plainte"],
     ["Korean", "그 '소송'은 취하되었다.\n정장", "소송"],
     ["Chinese next to a title", "《清洁河流法》“遏制”了倾倒。\n路边", "遏制"],
+    ["Korean next to a title", "『종의 기원』은 큰 '논쟁'을 불렀다.\n인수", "논쟁"],
   ])("reads the quotes of %s", (_language, answer, word) => {
     expect(takeWordFromSentence(answer)).toBe(word)
   })
@@ -44,6 +45,7 @@ describe("takeWordFromSentence", () => {
     ["no quotes", "这起诉讼被撤销了。\n西装"],
     ["more than one pair", "“他”说“诉讼”没了。\n西装"],
     ["a title, which has marks of its own in Chinese", "西装，《清洁河流法》没有提到。\n西装"],
+    ["a title in Japanese", "『種の起源』は訴訟に触れていない。\n西装"],
     ["apostrophes, which are no quotes", "L'avocat n'a rien dit.\n西装"],
     ["a clause in the quotes", "“诉讼被撤销了，他说”。\n西装"],
     ["one line only", "西装"],

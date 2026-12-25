@@ -6,9 +6,10 @@ import { formatUiList, i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
 
-// What the reader sees after a save to Anki or Maimemo. Nothing is queued: a
-// save that failed says so at once, and offers what can be done now. The
-// popover keeps its result meanwhile.
+// What the reader sees after a save to Anki or Maimemo. A card's save is never
+// queued: one that failed says so at once, and offers what can be done now. The
+// card keeps its result meanwhile. A page's words do wait, for Maimemo's limit
+// (save-words/destinations.ts).
 
 export interface ConnectedAppToastActions {
   /** Left out, as with `saveToNotebase`, by who asks the reader to try again in another way. */

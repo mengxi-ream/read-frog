@@ -291,6 +291,7 @@ export async function translateWithStandardProvider({
     // break (a <br>, a new block, a pre-wrap newline), so every one is
     // structure. Google's transport collapses unprotected newlines, and on
     // the resulting run-on text its zh-TW model can stop mid-text (#2466).
+    // The one `putWordInSentence` adds has to come back too.
     preserveLineBreaks: true,
   })
 

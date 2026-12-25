@@ -17,7 +17,6 @@ import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 import { supportsHighlightApi } from "@/utils/annotate/marks"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { getLocalConfig } from "@/utils/config/storage"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
 import { difficultWordsTab, useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
@@ -116,11 +115,7 @@ function DifficultWordsRuntime() {
     const cannotStart = () => {
       if (restoring) rememberForTab(false)
     }
-    // A page that just loaded may not have read the settings into the atom yet.
-    const config =
-      (restoring ? await getLocalConfig().catch(() => null) : null) ?? store.get(configAtom)
-    if (sessionRef.current || startingRef.current) return
-    if (!config.difficultWords.enabled) {
+    if (!store.get(configAtom).difficultWords.enabled) {
       cannotStart()
       return
     }
@@ -141,9 +136,9 @@ function DifficultWordsRuntime() {
         cannotStart()
         return
       }
-      const latest = restoring ? config : store.get(configAtom)
+      const config = store.get(configAtom)
       // What is on the page is the reader's own language then: nothing to mark.
-      if (translated && latest.pageTranslation.mode === "translationOnly") {
+      if (translated && config.pageTranslation.mode === "translationOnly") {
         toastManager.add({
           type: "warning",
           title: i18n.t("difficultWords.translationOnlyUnavailable"),
@@ -178,7 +173,7 @@ function DifficultWordsRuntime() {
           ...createFeatureUsageContext(ANALYTICS_FEATURE.DIFFICULT_WORDS, surface),
           ...UNKNOWN_FEATURE_PROVIDER,
           outcome: "success",
-          target_language: latest.language.targetCode,
+          target_language: config.language.targetCode,
         })
       }
     } catch (error) {

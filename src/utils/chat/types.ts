@@ -15,7 +15,10 @@ export interface ChatSelectionContext {
   text: string
 }
 
-/** A word or phrase the user marked on that page with annotation, as a message takes it. */
+/**
+ * A word or phrase the user marked on that page with annotation, or what they marked with a page
+ * of readfrog.app's own pen, as a message takes it.
+ */
 export interface ChatHighlight {
   /** The text as it was marked. */
   text: string

@@ -408,6 +408,15 @@ describe("what stops every word", () => {
     })
   })
 
+  it("is an extension updated under the page, which only a reload of the page mends", async () => {
+    vi.mocked(authClient.getSession).mockRejectedValue(new Error("Extension context invalidated."))
+    const { last } = await save(new WordSaver(store), words(1))
+    expect(last.status).toBe("blocked")
+    expect(vi.mocked(toastManager.add).mock.calls.map(([{ description }]) => description)).toEqual([
+      "translation.extensionContextInvalidated",
+    ])
+  })
+
   it("is a provider that is gone, or fields all left out, before anything is paid for", async () => {
     setDictionary({ providerId: "deleted" })
     expect((await save(new WordSaver(store), [word(1)])).last.status).toBe("blocked")

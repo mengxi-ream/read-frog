@@ -53,8 +53,9 @@ export function parsePageToolsRequest(
 }
 
 /**
- * An answer of the AI costs the reader, so only their own press gets one: a script has no
- * activation to send its request with.
+ * Asked of what costs the reader an answer of the AI each time: a script has no activation to send
+ * its request with. Not of the marks, whose meanings can cost one too: the page hands them over
+ * by itself, as it loads.
  */
 function isReadersPress(): boolean {
   return navigator.userActivation?.isActive ?? false

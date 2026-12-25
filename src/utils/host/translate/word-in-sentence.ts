@@ -7,9 +7,9 @@ import { isWordOrShortPhrase } from "@/utils/prompts/selection-context"
 // to 318.
 
 /** Every language's double quotes: the translator puts in those of its target. */
-const DOUBLE_QUOTES = /[“”„‟«»「」『』〝〞〟＂"]/gu
-/** Chinese puts them around a title that has no quotes in other languages, so they are not the word's. */
-const TITLE_MARKS = /[《》]/gu
+const DOUBLE_QUOTES = /[“”„‟«»「」〝〞〟＂"]/gu
+/** Chinese, Japanese and Korean put them around a title that has no quotes in other languages. */
+const TITLE_MARKS = /[《》『』]/gu
 /** Korean's, which are other languages' apostrophes too. */
 const SINGLE_QUOTES = /['‘’]/gu
 /** Not apostrophes: the first has no letter before it, and the second none after it. */

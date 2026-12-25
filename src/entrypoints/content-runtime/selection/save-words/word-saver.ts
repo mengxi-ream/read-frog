@@ -8,6 +8,7 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
+import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"
 import { i18n } from "@/utils/i18n"
 import { createLimiter } from "@/utils/limiter"
 import { createLogger } from "@/utils/logging/logger"
@@ -28,11 +29,14 @@ export type SaveWordsState = Omit<PageSaveWordsState, "requestId">
 function toStop(error: unknown): SavingStopped {
   if (error instanceof SavingStopped) return error
   log.warn("Could not save the page's words", { error })
+  const message = error instanceof Error ? error.message : undefined
   return new SavingStopped("blocked", classifyFailureReason(error), () =>
     toastManager.add({
       type: "error",
       title: i18n.t("action.saveToNotebaseFailed"),
-      description: error instanceof Error ? error.message : undefined,
+      description: isExtensionContextInvalidatedError(error)
+        ? i18n.t("translation.extensionContextInvalidated")
+        : message,
     }),
   )
 }

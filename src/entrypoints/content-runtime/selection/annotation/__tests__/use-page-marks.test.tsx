@@ -191,21 +191,65 @@ describe("the meanings of a page's marks", () => {
     unmount()
   })
 
-  it("refused to a guest are the page's to explain, and those refused for the quota get their toast", async () => {
-    renderParagraph("Refused", ["alpha", "beta"])
+  it("refused to a guest are the page's to explain, the rest of them unasked", async () => {
+    renderParagraph("Refused", ["alpha", "beta", "gamma", "delta", "epsilon"])
     const toast = vi.spyOn(toastManager, "add").mockReturnValue("toast")
     const { unmount } = mount()
-    send("alpha", "beta")
+    send("alpha", "beta", "gamma", "delta", "epsilon")
     await settle()
-    refuse("auth_required", asked[0])
-    refuse("quota_exceeded", asked[1])
+    for (const each of asked) refuse("auth_required", each)
     await settle()
+    expect(askedFor()).toEqual(["alpha", "beta", "gamma"])
+    expect(told).toHaveLength(5)
+    for (const id of ["alpha", "beta", "gamma", "delta", "epsilon"]) {
+      expect(told).toContainEqual({ id, meaning: null, needsSignIn: true })
+    }
+    expect(toast).not.toHaveBeenCalled()
 
+    // Signed in since, but with nothing left to use.
+    asked = []
+    told = []
+    retry()
+    await settle()
+    refuse("quota_exceeded", asked[0])
+    await settle()
     expect(told).toEqual([
-      { id: "alpha", meaning: null, needsSignIn: true },
-      { id: "beta", meaning: null },
+      { id: "alpha", meaning: null },
+      { id: "delta", meaning: null },
+      { id: "epsilon", meaning: null },
     ])
     expect(toast.mock.calls.map(([{ description }]) => description)).toEqual(["quota_exceeded"])
+    for (const { answer } of asked.slice(1)) answer("乙")
+    await settle()
+    unmount()
+  })
+
+  it("refused for the key say so once, and end the look-ups", async () => {
+    renderParagraph("Keys", ["alpha", "beta", "gamma", "delta"])
+    const toast = vi.spyOn(toastManager, "add").mockReturnValue("toast")
+    const { unmount } = mount()
+    send("alpha", "beta", "gamma", "delta")
+    await settle()
+    for (const each of asked) refuse("provider_auth", each)
+    await settle()
+    expect(askedFor()).toEqual(["alpha", "beta", "gamma"])
+    expect(told).toHaveLength(4)
+    expect(toast.mock.calls.map(([{ description }]) => description)).toEqual(["provider_auth"])
+    unmount()
+  })
+
+  it("say what helps where the extension was updated under the page", async () => {
+    renderParagraph("Updated", ["alpha"])
+    const toast = vi.spyOn(toastManager, "add").mockReturnValue("toast")
+    const { unmount } = mount()
+    send("alpha")
+    await settle()
+    asked[0]!.request.onFailed(new Error("Extension context invalidated."))
+    asked[0]!.answer(null)
+    await settle()
+    expect(toast.mock.calls.map(([{ description }]) => description)).toEqual([
+      "translation.extensionContextInvalidated",
+    ])
     unmount()
   })
 

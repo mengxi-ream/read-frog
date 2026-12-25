@@ -14,9 +14,11 @@ import { atom, useStore } from "jotai"
 import { useEffect, useRef } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
+import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { PageMarks } from "@/utils/annotate"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
+import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"
 import { getHostedAiReasoningChoice } from "@/utils/hosted-ai/reasoning"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { i18n } from "@/utils/i18n"
@@ -38,6 +40,15 @@ const FAILED_TOAST_ID = "page-marks-failed"
 /** A page hands over a whole article's words at once: more than this, and some providers refuse. */
 const MAX_LOADING = 3
 const limit = createLimiter(MAX_LOADING)
+
+/** Marks looked up together. */
+interface Batch {
+  /**
+   * What the rest are answered with, unasked, once one was refused to a guest, for the quota or
+   * for the key: they would be too, and the prompt is counted each time.
+   */
+  refused: LookedUpMeaning | null
+}
 
 /** Meanings come from selection translation's provider. */
 const meaningProviderIdAtom = atom((get) => get(selectionToolbarTranslateRequestAtom).provider?.id)
@@ -70,11 +81,9 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
       analyticsFeature: ANALYTICS_FEATURE.WORD_ANNOTATION,
     } as const
     let signInRefusal: unknown
-    // Of the marks looked up together, the first one refused for the quota speaks for all: the
-    // prompt is counted each time, and the rest would be refused too.
-    let batch = { isOutOfQuota: false }
+    let batch: Batch = { refused: null }
     const startBatch = () => {
-      batch = { isOutOfQuota: false }
+      batch = { refused: null }
     }
 
     const onFailed = (error?: unknown) => {
@@ -84,33 +93,38 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
         mayOpenDialog: () => false,
       }).then((prompted) => {
         if (prompted) return
+        const message = error instanceof Error ? error.message : undefined
         toastFailure(
           i18n.t("annotation.failed"),
-          error instanceof Error ? error.message : undefined,
+          isExtensionContextInvalidatedError(error)
+            ? i18n.t("translation.extensionContextInvalidated")
+            : message,
         )
       })
     }
 
-    const lookUp = async (marked: MarkedText, own: typeof batch): Promise<LookedUpMeaning> => {
-      const refusal: Pick<LookedUpMeaning, "needsSignIn"> = {}
+    const lookUp = async (marked: MarkedText, own: Batch): Promise<LookedUpMeaning> => {
       const meaning = await loadGloss({
         text: marked.text,
         paragraphs: [marked.paragraph],
         sentence: marked.sentence,
         surface: ANALYTICS_SURFACE.WEBSITE,
         onFailed: (error) => {
+          if (own.refused) return
           const kind = getBuiltInAiRefusalKind(error)
           if (kind === "logIn") {
-            refusal.needsSignIn = true
+            own.refused = { meaning: null, needsSignIn: true }
             signInRefusal = error
             return
           }
-          if (own.isOutOfQuota) return
-          own.isOutOfQuota = kind === "upgrade"
+          const reason = classifyFailureReason(error)
+          if (kind === "upgrade" || reason === "missing_api_key" || reason === "provider_auth") {
+            own.refused = { meaning: null }
+          }
           onFailed(error)
         },
       })
-      return { meaning, ...refusal }
+      return meaning === null && own.refused ? own.refused : { meaning }
     }
 
     const readSettings = () => {
@@ -145,8 +159,8 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
       const lookedUp =
         (await getKnownMeaning(key)) ??
         (await limit(async () =>
-          isWanted() && !areChanged() && !own.isOutOfQuota
-            ? await loadMeaningOnce(key, () => lookUp(marked, own))
+          isWanted() && !areChanged()
+            ? (own.refused ?? (await loadMeaningOnce(key, () => lookUp(marked, own))))
             : { meaning: null },
         ))
       // `retryMeanings` leaves out what is still on its way, as this was.

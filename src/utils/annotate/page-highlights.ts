@@ -25,10 +25,20 @@ export interface MarkedText {
 
 export function readMarkedText(block: Element, start: number, end: number): MarkedText {
   const paragraph = getBlockText(block)
+  const marked = paragraph.slice(start, end)
+  const text = marked.trim()
+  // A double-click on Windows takes the space after the word too: it is the sentence's.
+  const textStart = start + marked.length - marked.trimStart().length
   return {
-    text: paragraph.slice(start, end),
+    text,
     paragraph,
-    sentence: sentenceAround(paragraph, start, end, langOf(block), SENTENCE_SIDE_MAX),
+    sentence: sentenceAround(
+      paragraph,
+      textStart,
+      textStart + text.length,
+      langOf(block),
+      SENTENCE_SIDE_MAX,
+    ),
   }
 }
 
