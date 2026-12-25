@@ -135,10 +135,13 @@ interface ProtocolMap {
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   /**
    * Annotation mode's Ask Chat, from its pill: Chat opens in a new conversation in the side
-   * panel for the sender's tab, and sends nothing. `count` is how many highlights the page has.
+   * panel for the sender's tab, and sends nothing. `count` is how many annotations are drawn on it.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
-  /** To a tab's top frame, from the side panel's Chat: the words annotated on its page. */
+  /**
+   * To a tab's top frame, from the side panel's Chat: what is highlighted on its page, by the
+   * reader's annotations and by a readfrog.app page's own pens, drawn or not.
+   */
   getPageHighlights: () => PageHighlight[]
   // The side panel in a page (utils/in-page-panel.ts), and the shell in the page's top frame
   // that shows it (content-runtime/side/in-page-panel.ts).

@@ -410,7 +410,7 @@ function ChatSession({
             // A page the browser keeps Chat out of has nothing to ask about.
             page: attachedPage && readable ? chatPageKind(attachedPage.url) : null,
             selection,
-            highlights: highlights.length,
+            highlightedWords: highlights.filter(({ sentence }) => sentence !== "").length,
             signedIn: Boolean(session?.user),
           })}
           onPick={(text) => void send(text)}

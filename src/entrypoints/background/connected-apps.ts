@@ -259,7 +259,7 @@ export async function queryConnectedApp(
   }
 }
 
-/** The notepads in the connected Maimemo account, for the options page. */
+/** The notepads in the connected Maimemo account. */
 export async function listNotepadsInMaimemo(): Promise<MaimemoNotepadsResult> {
   try {
     return { ok: true, notepads: await listMaimemoNotepads(deps, maimemoAccess()) }

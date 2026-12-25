@@ -114,7 +114,7 @@ function ListHead({ count }: { count: number }) {
 }
 
 /**
- * The words annotated on the page that go with the message, as one chip.
+ * The page's highlights that go with the message, as one chip.
  * Pressed, it lists them, each with the meaning the page showed under it, and
  * any one of them can be left out; its ✕ leaves them all out.
  */
@@ -132,15 +132,7 @@ function HighlightsChip({
     <Popover>
       <Chip
         icon={<Icon icon={ANNOTATION_ICON} />}
-        label={
-          <Counted
-            count={count}
-            label={i18n.t(
-              count === 1 ? "sidePanel.chat.context.wordsOne" : "sidePanel.chat.context.wordsOther",
-              [count],
-            )}
-          />
-        }
+        label={<Counted count={count} label={highlightsLabel(count)} />}
         counted
         trigger={
           <AttachmentTrigger

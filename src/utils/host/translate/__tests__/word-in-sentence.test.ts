@@ -37,9 +37,31 @@ describe("takeWordFromSentence", () => {
     ["Korean", "그 '소송'은 취하되었다.\n정장", "소송"],
     ["Chinese next to a title", "《清洁河流法》“遏制”了倾倒。\n路边", "遏制"],
     ["Korean next to a title", "『종의 기원』은 큰 '논쟁'을 불렀다.\n인수", "논쟁"],
+    [
+      "German, for a word that takes more there",
+      "Man kann vieles „in einen Topf werfen“.\nZusammenzusetzen",
+      "in einen Topf werfen",
+    ],
   ])("reads the quotes of %s", (_language, answer, word) => {
     expect(takeWordFromSentence(answer)).toBe(word)
   })
+
+  it.each([
+    ["claim", "Korean", "'그건 대담한 주장'이다,라고 편집장은 말했다.\n주장", "주장"],
+    ["slogan", "German", "Der „Slogan weniger ist mehr“ hat verloren.\nSlogan", "Slogan"],
+    [
+      "afford",
+      "Russian",
+      "«Мы не можем позволить себе еще одну задержку», — предупредил министр.\nпозволить",
+      "позволить",
+    ],
+    ["claim", "Japanese", "「それは大胆な主張ですね」と編集者は言った。\n請求", "請求"],
+  ])(
+    "takes %s alone in %s, where the quotes are around what it is in",
+    (_word, _language, answer, alone) => {
+      expect(takeWordFromSentence(answer)).toBe(alone)
+    },
+  )
 
   it.each([
     ["no quotes", "这起诉讼被撤销了。\n西装"],

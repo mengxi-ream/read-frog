@@ -547,7 +547,7 @@ function PageTag({ page }: { page: ChatPageContext }) {
   )
 }
 
-/** The words annotated on the page a message was sent with: how many, and, opened, which. */
+/** The page's highlights a message was sent with: how many, and, opened, which. */
 function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
   const { items, omitted = 0 } = highlights
   return (
@@ -584,7 +584,7 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
 
 /**
  * What went with the user's message, above it on the right: the page and the
- * annotated words as tags, then the selection as a quote.
+ * its highlights as tags, then the selection as a quote.
  */
 export function MessageContext({
   page,

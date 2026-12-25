@@ -288,12 +288,20 @@ describe("the marks for Chat", () => {
     ])
   })
 
-  it("gives a passage without the sentence around it, which would say it again", () => {
+  it("gives a passage without the sentence around it, and a word its sentence, if only the word", () => {
+    const [long, single] = ["p2", "p3"].map((at) => `[data-text="${at}"]`)
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<p lang="en"><span data-text="p2">Critics say <span>that arts coverage has been in decline</span> for years.</span></p>
+       <p lang="en"><span data-text="p3"><span>inexorable</span></span></p>`,
+    )
     pageMarks.set([
       // From its first word to its last: the full stop is no part of it.
       mark("sentence", ["p0", 0, 6]),
       mark("paragraph", ["p1", 0, 4]),
       { id: "both", start: word("p0", 5), end: word("p1", 2) },
+      { id: "clause", start: `${long} span`, end: `${long} span` },
+      { id: "single", start: `${single} span`, end: `${single} span` },
     ])
     expect(pageMarks.highlights()).toEqual([
       { id: "page:sentence", text: "The decline of arts coverage was inexorable", sentence: "" },
@@ -303,6 +311,8 @@ describe("the marks for Chat", () => {
         text: expect.stringMatching(/^was inexorable\..*wrote$/),
         sentence: expect.any(String),
       },
+      { id: "page:clause", text: "that arts coverage has been in decline", sentence: "" },
+      { id: "page:single", text: "inexorable", sentence: "inexorable" },
     ])
   })
 })

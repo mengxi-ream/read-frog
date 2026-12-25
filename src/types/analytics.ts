@@ -366,8 +366,9 @@ export type SidePanelAnalyticsEvent =
     }
   | {
       /**
-       * Annotation mode's Ask Chat opened Chat for the page's highlights, `count` of them.
-       * `shown` as for a follow-up.
+       * Annotation mode's Ask Chat opened Chat for the page's highlights. `count` is the
+       * annotations drawn on it: a page of readfrog.app can have more for Chat. `shown` as for a
+       * follow-up.
        */
       event: "chat_highlights_opened"
       properties: { count: number; shown: boolean }

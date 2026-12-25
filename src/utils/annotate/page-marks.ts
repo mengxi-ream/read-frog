@@ -2,7 +2,7 @@ import type { PageMark, PageMarkMeaning } from "@read-frog/definitions"
 import type { AnnotationController } from "./controller"
 import type { MarkedText } from "./page-highlights"
 import type { PageHighlight } from "@/utils/chat/types"
-import { MAX_ANNOTATION_TEXT_LENGTH } from "@/utils/constants/selection"
+import { isWordOrShortPhrase } from "@/utils/prompts/selection-context"
 import { readMarkedText } from "./page-highlights"
 import { findAnnotationBlock, rangeToOffsets } from "./text-offsets"
 
@@ -37,8 +37,6 @@ interface Place {
   end: number
   marked: MarkedText
 }
-
-const WORD_CHARACTER = /[\p{L}\p{N}]/u
 
 function find(selector: string): Element | null {
   try {
@@ -135,8 +133,8 @@ export class PageMarks {
 
   /**
    * The marks for Chat, drawn or not, without those whose text the reader
-   * annotated too. A mark over a sentence or more comes without the sentence
-   * around it, which would say it all again.
+   * annotated too. One longer than a word or short phrase is a passage, and
+   * comes without the sentence around it, which would say much of it again.
    */
   highlights(): PageHighlight[] {
     const byPlace = new Map<string, PageHighlight>()
@@ -164,13 +162,11 @@ export class PageMarks {
 
     const { before, after } = place.marked.sentence
     const text = place.marked.text.replace(/\s+/gu, " ").trim()
-    const isPassage =
-      text.length > MAX_ANNOTATION_TEXT_LENGTH || !WORD_CHARACTER.test(before + after)
     return {
       id: `page:${mark.id}`,
       text,
       ...(meaning && { shown: meaning }),
-      sentence: isPassage ? "" : `${before}${text}${after}`,
+      sentence: isWordOrShortPhrase(text) ? `${before}${text}${after}` : "",
     }
   }
 

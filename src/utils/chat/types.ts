@@ -29,8 +29,8 @@ export interface ChatHighlight {
    */
   shown?: string
   /**
-   * The sentence it is in, as the page has it. Empty for a passage a page of readfrog.app has
-   * marked, which is a sentence itself or more.
+   * The sentence it is in, as the page has it. Empty for a passage: more than a word or short
+   * phrase, marked with a page of readfrog.app's own pen.
    */
   sentence: string
 }

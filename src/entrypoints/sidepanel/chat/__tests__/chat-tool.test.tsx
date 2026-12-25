@@ -303,14 +303,14 @@ describe("what an empty conversation offers to ask", () => {
     ])
   })
 
-  it("offers to save the words annotated on the page, and sends them with what is picked", async () => {
+  it("offers to save the words annotated on the page, not the passages, and sends both with what is picked", async () => {
     mocks.page = { tabId: 7, title: "Frog song", url: "https://example.com/frogs" }
     mocks.pageState = {
       readable: true,
       selection: "",
       highlights: [
         { id: "h1", text: "croak", sentence: "Males croak at dusk." },
-        { id: "h2", text: "chorus", sentence: "A chorus fills the pond." },
+        { id: "h2", text: "Rain wakes them all at once in spring.", sentence: "" },
       ],
     }
     mocks.session = { user: { id: "u" } }
@@ -319,24 +319,24 @@ describe("what an empty conversation offers to ask", () => {
 
     await waitFor(() =>
       expect(offered()).toEqual([
-        suggestion("saveHighlightsOther"),
-        suggestion("explainHighlightsOther"),
-        suggestion("quizHighlightsOther"),
+        suggestion("saveHighlightsOne"),
+        suggestion("explainHighlightsOne"),
+        suggestion("quizHighlightsOne"),
         suggestion("summarize"),
       ]),
     )
 
-    fireEvent.click(screen.getByRole("button", { name: suggestion("saveHighlightsOther") }))
+    fireEvent.click(screen.getByRole("button", { name: suggestion("saveHighlightsOne") }))
     await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalled())
     expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
-      { type: "text", text: suggestion("saveHighlightsOther") },
+      { type: "text", text: suggestion("saveHighlightsOne") },
       { type: "data-page", data: { title: "Frog song", url: "https://example.com/frogs" } },
       {
         type: "data-highlights",
         data: {
           items: [
             { text: "croak", sentence: "Males croak at dusk." },
-            { text: "chorus", sentence: "A chorus fills the pond." },
+            { text: "Rain wakes them all at once in spring.", sentence: "" },
           ],
         },
       },
