@@ -289,9 +289,10 @@ const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
  * The tool the browser's own panel was asked to show: by a shortcut, by a question asked under a
- * selection toolbar card, which Chat answers, or by annotation mode's Ask Chat. The panel takes
- * it when it loads, or at once when it is already open and told so; only the panel of the window
- * the request came from. The panel in a page is handed it instead (`InPagePanels.show`).
+ * selection toolbar card or by a page of readfrog.app, which Chat answers, or by annotation mode's
+ * Ask Chat. The panel takes it when it loads, or at once when it is already open and told so; only
+ * the panel of the window the request came from. The panel in a page is handed it instead
+ * (`InPagePanels.show`).
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null
@@ -394,8 +395,8 @@ interface ChatHighlightsMessage {
 }
 
 /**
- * Takes a question asked under a selection toolbar card to Chat: starts its conversation, and
- * shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
+ * Takes a question asked under a selection toolbar card, or by a page of readfrog.app, to Chat:
+ * starts its conversation, and shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
  * saved with the question in it before the panel is pointed at it: a panel that loaded it sooner
  * would show the answer without the question.
  */
@@ -419,7 +420,7 @@ export function createChatFollowUpHandler({
       shown = await showToolForTab(
         routing,
         { ...tab, id: tab.id },
-        { tool: "chat", via: "follow_up" },
+        { tool: "chat", via: message.data.card ? "follow_up" : "website" },
         () => startFollowUp(message.data, tab),
       )
     } catch (error) {
@@ -432,8 +433,8 @@ export function createChatFollowUpHandler({
 }
 
 /**
- * Opens Chat for the words annotated on a page, from annotation mode's pill: in a new
- * conversation, which sends nothing. The panel reads the page's highlights itself and offers
+ * Opens Chat for a page's highlights, from annotation mode's pill: in a new
+ * conversation, which sends nothing. The panel reads the highlights itself and offers
  * them with the next message.
  */
 export function createChatHighlightsHandler({

@@ -29,6 +29,7 @@ import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
+import { buildCustomActionExecutionPlan } from "@/utils/custom-action-execution"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import {
   applyNoteEdits,
@@ -45,7 +46,6 @@ import { CustomActionToolButton } from "./custom-action-tool-button"
 import { EditNoteButton, NoteFieldsEditor } from "./note-fields-editor"
 import { SaveNoteButton } from "./save-note-button"
 import {
-  buildCustomActionExecutionPlan,
   useCustomActionExecution,
   useCustomActionWebPageContext,
 } from "./use-custom-action-execution"

@@ -172,7 +172,7 @@ function ChatSession({
   // until the user selects something else.
   const [usedSelection, setUsedSelection] = useState("")
   const selection = pageSelection === usedSelection ? "" : pageSelection
-  // So do the page's highlights, until one is annotated or removed. One the
+  // So do the page's highlights, until one is added or removed. One the
   // user takes off the list stays off until a message is sent.
   const highlightsKey = pageHighlights.map((highlight) => highlight.id).join(" ")
   const [usedHighlights, setUsedHighlights] = useState("")
@@ -410,7 +410,7 @@ function ChatSession({
             // A page the browser keeps Chat out of has nothing to ask about.
             page: attachedPage && readable ? chatPageKind(attachedPage.url) : null,
             selection,
-            highlights: highlights.length,
+            highlightedWords: highlights.filter(({ sentence }) => sentence !== "").length,
             signedIn: Boolean(session?.user),
           })}
           onPick={(text) => void send(text)}

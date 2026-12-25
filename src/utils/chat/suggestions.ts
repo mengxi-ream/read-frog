@@ -10,8 +10,8 @@ export interface ChatSuggestionContext {
   page: ChatPageKind | null
   /** The text the message would go with, "" for none. */
   selection: string
-  /** How many of the page's highlights the message would go with. */
-  highlights: number
+  /** How many of the page's highlights the message would go with are words, not passages. */
+  highlightedWords: number
   /** Whether the user is signed in, which the notebook tools need. */
   signedIn: boolean
 }
@@ -71,11 +71,11 @@ const onPassage =
 
 const onHighlights =
   (key: "saveHighlights" | "explainHighlights" | "quizHighlights") =>
-  ({ highlights }: ChatSuggestionContext): string | null => {
-    if (highlights === 0) return null
-    return highlights === 1
+  ({ highlightedWords }: ChatSuggestionContext): string | null => {
+    if (highlightedWords === 0) return null
+    return highlightedWords === 1
       ? i18n.t(`sidePanel.chat.suggestions.${key}One`)
-      : i18n.t(`sidePanel.chat.suggestions.${key}Other`, [highlights])
+      : i18n.t(`sidePanel.chat.suggestions.${key}Other`, [highlightedWords])
   }
 
 const onPage =
@@ -88,7 +88,7 @@ const onPage =
 
 /**
  * Every suggestion, in the order they are offered: what the user selected
- * first, then the words they annotated, then the page, then their notebooks. The first
+ * first, then the words they highlighted, then the page, then their notebooks. The first
  * `CHAT_SUGGESTIONS_SHOWN` that apply are shown. A new suggestion is an entry
  * here and its text in the locales; a new kind of page is a `ChatPageKind`
  * that `chatPageKind` tells apart.

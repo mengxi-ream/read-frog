@@ -125,7 +125,8 @@ const selectionToolbarSchema = z
 // that load ahead of the background migration.
 const difficultWordsSchema = z
   .object({
-    // Shows the ways to start marking: the popup, the floating button, the key.
+    // Shows the ways to start marking: the popup, the floating button, the key,
+    // and the button a page of readfrog.app has for it.
     enabled: z.boolean(),
     // Missing means the default key (see getDifficultWordsShortcut); empty
     // means the user cleared it. Optional rather than defaulted, for the

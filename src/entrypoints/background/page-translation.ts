@@ -76,6 +76,17 @@ function describeProvider(providerRef: SerializableProviderRef): Record<string, 
 export function setupPageTranslationHandlers(): void {
   const { queuesPromise, cancelledScopes } = createWebPageTranslationQueues()
 
+  onMessage("getCachedTranslation", async ({ data }) => {
+    return (await db.translationCache.get(data.hash))?.translation ?? null
+  })
+  onMessage("cacheTranslation", async ({ data }) => {
+    await db.translationCache.put({
+      key: data.hash,
+      translation: data.translation,
+      createdAt: new Date(),
+    })
+  })
+
   onMessage("enqueueTranslateRequest", async (message) => {
     const routing = getQueuedTranslationRouting(message.data)
     const { requestQueue, batchQueue } = await queuesPromise

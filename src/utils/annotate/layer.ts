@@ -146,6 +146,35 @@ export function isTextShownAt(
 }
 
 /**
+ * The part of the window's plane the boxes that scroll or cut off their content leave of `block`:
+ * without end where there are none. Text out of it is not shown, though it is off the window too,
+ * and a gloss drawn there would make the page itself longer than it is.
+ */
+export function getClipBox(block: Element): LineRect {
+  const box = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity }
+  const { body, documentElement } = block.ownerDocument
+  let element: Element | null = block
+  // What <body> and <html> cut off is what the window shows: the page scrolls to it.
+  while (element && element !== body && element !== documentElement) {
+    const { overflowX, overflowY } = getComputedStyle(element)
+    if (overflowX !== "visible" || overflowY !== "visible") {
+      const rect = element.getBoundingClientRect()
+      if (overflowX !== "visible") {
+        box.left = Math.max(box.left, rect.left)
+        box.right = Math.min(box.right, rect.right)
+      }
+      if (overflowY !== "visible") {
+        box.top = Math.max(box.top, rect.top)
+        box.bottom = Math.min(box.bottom, rect.bottom)
+      }
+    }
+    // Out of a shadow root by its host.
+    element = element.parentElement ?? (element.getRootNode() as Partial<ShadowRoot>).host ?? null
+  }
+  return box
+}
+
+/**
  * How wide each gloss on a line may be: neighbours share the distance between
  * their centres, less a gap, and a gloss is never narrower than its word. The
  * floor is what keeps the box still when the meaning arrives: the skeleton is
@@ -270,6 +299,15 @@ export class AnnotationLayer {
       return drawnOver
     }
     const blockRects = new Map<Element, DOMRect>()
+    const clipBoxes = new Map<Element, LineRect>()
+    const isShownAt = (block: Element, x: number, y: number) => {
+      if (x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight) {
+        return isTextShownAt(block, host, x, y, (overlay) => isDrawnOverLayer(overlay, x, y))
+      }
+      const box = clipBoxes.get(block) ?? getClipBox(block)
+      clipBoxes.set(block, box)
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+    }
     const frames: Frame[] = []
     for (const entry of this.entries.values()) {
       const { block } = entry.record
@@ -306,7 +344,7 @@ export class AnnotationLayer {
       if (anchor) {
         const x = (anchor.left + anchor.right) / 2
         const y = (anchor.top + anchor.bottom) / 2
-        if (!isTextShownAt(block, host, x, y, (overlay) => isDrawnOverLayer(overlay, x, y))) {
+        if (!isShownAt(block, x, y)) {
           lines = []
           anchor = null
         }
