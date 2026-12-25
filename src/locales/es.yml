@@ -10,6 +10,8 @@ account:
   grantAccess: Conceder acceso
   grantAccessHint: Necesita acceso a readfrog.app
   grantAccessError: No se pudo conceder el acceso. Inténtalo de nuevo.
+  checkFailed: No se pudo comprobar la sesión
+  checkFailedRetry: Reintentar
 dataTypes:
   string: Texto
   number: Número

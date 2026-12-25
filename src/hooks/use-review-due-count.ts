@@ -1,6 +1,7 @@
 import { canonicalTimeZone, getStudyDate } from "@read-frog/definitions"
 import { useQuery } from "@tanstack/react-query"
 import { authClient, uncachedAuthFetch } from "@/utils/auth/auth-client"
+import { getSessionStatus } from "@/utils/auth/session-status"
 import { orpc } from "@/utils/orpc/client"
 
 export interface ReviewDue {
@@ -48,20 +49,6 @@ export function getReviewTimezone(accountZone: unknown, browserZone: unknown): s
 /** The account's zone on a session's user. The auth client's types leave it out. */
 function readAccountZone(user: unknown): unknown {
   return typeof user === "object" && user !== null && "timezone" in user ? user.timezone : undefined
-}
-
-/**
- * `ready` with a user; `guest` when signed out. better-auth leaves the session null when its
- * request fails, as when signed out; only a 401 means signed out, so another failure is `error`.
- */
-export function getSessionStatus(session: {
-  hasUser: boolean
-  isPending: boolean
-  error: { status: number } | null
-}): "loading" | "guest" | "error" | "ready" {
-  if (session.isPending) return "loading"
-  if (session.hasUser) return "ready"
-  return session.error && session.error.status !== 401 ? "error" : "guest"
 }
 
 const ACCOUNT_ZONE_RECHECK_MS = 5 * 60_000

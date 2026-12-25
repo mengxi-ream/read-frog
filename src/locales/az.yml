@@ -10,6 +10,8 @@ account:
   grantAccess: İcazə ver
   grantAccessHint: readfrog.app girişi lazımdır
   grantAccessError: İcazə verilə bilmədi. Yenidən cəhd edin.
+  checkFailed: Giriş yoxlanıla bilmədi
+  checkFailedRetry: Yenidən cəhd et
 dataTypes:
   string: Mətn
   number: Ədəd

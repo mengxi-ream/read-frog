@@ -10,6 +10,8 @@ account:
   grantAccess: アクセスを許可
   grantAccessHint: readfrog.app へのアクセスが必要です
   grantAccessError: アクセスの許可に失敗しました。もう一度お試しください。
+  checkFailed: ログイン状態を確認できません
+  checkFailedRetry: 再試行
 dataTypes:
   string: テキスト
   number: 数値
