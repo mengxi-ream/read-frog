@@ -227,7 +227,7 @@ export default function FloatingButton() {
   // Sent before anything is awaited: Chrome and Edge open their panel only while the click is
   // being handled.
   const toggleSidePanel = () => {
-    void Promise.resolve(sendMessage("toggleSidePanel")).then(
+    void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then(
       (result) => {
         if (result && !result.ok) showSidePanelCannotOpenToast()
       },

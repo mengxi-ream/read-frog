@@ -199,8 +199,8 @@ function openBrowserPanel(
 }
 
 /**
- * Opens or closes the side panel for the tab a page's click or key came from: the browser's own
- * where it opens one, the one in the page elsewhere.
+ * Opens or closes the side panel for the tab a page's click or key came from, or the one the popup
+ * names: the browser's own where it opens one, the one in the page elsewhere.
  */
 export function createToggleSidePanelHandler({
   getApi,
@@ -211,10 +211,13 @@ export function createToggleSidePanelHandler({
   windowState?: SidePanelWindowState
   inPage: Pick<InPagePanels, "toggle" | "giveWay">
 }) {
-  return (message: { sender?: { tab?: SenderTab } }): Promise<SidePanelToggleResult> => {
-    const tab = message.sender?.tab
+  return (message: {
+    data?: { tab: SenderTab }
+    sender?: { tab?: SenderTab }
+  }): Promise<SidePanelToggleResult> => {
+    const tab = message.data?.tab ?? message.sender?.tab
     if (typeof tab?.id !== "number") {
-      log.warn("Cannot toggle the side panel without the sender's tab", { sender: message.sender })
+      log.warn("Cannot toggle the side panel without a tab", { sender: message.sender })
       return Promise.resolve({ ok: false, reason: "missing-tab" })
     }
     const tabId = tab.id

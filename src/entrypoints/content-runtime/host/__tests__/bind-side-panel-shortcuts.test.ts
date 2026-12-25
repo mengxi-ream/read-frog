@@ -61,7 +61,7 @@ describe("the side panel's keys on a page", () => {
     await bindSidePanelShortcutKeys()
 
     registered("Alt+Shift+S")?.()
-    expect(mockSendMessage).toHaveBeenLastCalledWith("toggleSidePanel")
+    expect(mockSendMessage).toHaveBeenLastCalledWith("toggleSidePanel", undefined)
     registered("Alt+Shift+L")?.()
     expect(mockSendMessage).toHaveBeenLastCalledWith("openSidePanelTool", { tool: "translate" })
   })

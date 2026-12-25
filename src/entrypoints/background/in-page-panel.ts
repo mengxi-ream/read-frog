@@ -211,7 +211,6 @@ export function setupInPagePanelMessageHandler({
     if (typeof sender.tab?.id !== "number") throw new Error("The panel's tab is unknown")
     return await readPageState(sender.tab.id)
   })
-  registerMessageHandler("openInPagePanel", ({ data }) => panels.show(data.tabId))
   // From any frame of a page with the runtime: the panel in it follows them.
   registerMessageHandler("sidePanelSelectionChanged", async ({ sender, data }) => {
     if (typeof sender.tab?.id === "number") {

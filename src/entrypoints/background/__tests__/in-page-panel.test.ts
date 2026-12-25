@@ -248,13 +248,6 @@ describe("what the shells and the panels in pages ask the background", () => {
     await expect(ask("readInPagePanelPageState", {})).rejects.toThrow("The panel's tab is unknown")
   })
 
-  it("opens the panel in the tab the popup names", async () => {
-    const { ask, show } = setup()
-
-    await expect(ask("openInPagePanel", {}, { tabId: 7 })).resolves.toBe(true)
-    expect(show).toHaveBeenCalledWith(7)
-  })
-
   it("hands a page's selection to the panel of its tab", async () => {
     const { ask, push } = setup()
 

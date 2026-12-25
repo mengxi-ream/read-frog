@@ -92,10 +92,11 @@ interface ProtocolMap {
    */
   sidePanelSelectionChanged: (data: { text: string }) => void
   /**
-   * Opens or closes the side panel for the sender's tab: the browser's own where the background
-   * can open it, the one in the page elsewhere (background/side-panel.ts).
+   * Opens or closes the side panel for the sender's tab, or for `tab`, which the popup names: the
+   * browser's own where the background can open it, the one in the page elsewhere
+   * (background/side-panel.ts). Without a `windowId`, the one in the page.
    */
-  toggleSidePanel: () => SidePanelToggleResult
+  toggleSidePanel: (data?: { tab: { id: number; windowId?: number } }) => SidePanelToggleResult
   /** The page's Translate shortcut: shows Translate in the side panel for the sender's tab. */
   openSidePanelTool: (data: { tool: SidePanelToolId }) => boolean
   /**
@@ -167,8 +168,6 @@ interface ProtocolMap {
   setInPagePanelChat: (data: { chatId: string }) => void
   /** From the panel: what Chat reads of the page it is in (utils/chat/page-state.ts). */
   readInPagePanelPageState: () => PageState
-  /** From the popup: open the panel in a tab's page. False where it can't show. */
-  openInPagePanel: (data: { tabId: number }) => boolean
   // The popup in a page (utils/in-page-popup.ts), which the floating button's gear shows.
   /** From the gear in a tab's top frame: the token its popup's hello carries. */
   openInPagePopup: () => string | null
