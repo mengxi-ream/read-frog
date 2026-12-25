@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import {
   ACCOUNT_STATE,
+  RetryCheckButton,
   useResolvedAccountPlan,
   useUserAccountMenu,
 } from "@/components/user-account-menu/shared"
@@ -117,6 +118,8 @@ export function CloudSyncConfigItem() {
         {i18n.t(`${PREFIX}.signIn`)}
       </Button>
     )
+  } else if (account.state === ACCOUNT_STATE.CHECK_FAILED) {
+    control = <RetryCheckButton account={account} />
   } else if (signedIn) {
     // The same controls on every plan: on Free they are there, off and
     // disabled (the switch's own value stays as it was).
@@ -169,6 +172,9 @@ export function CloudSyncConfigItem() {
           <span>{i18n.t(`${PREFIX}.description`)}</span>
           {account.state === ACCOUNT_STATE.GUEST && (
             <span className="text-xs">{i18n.t(`${PREFIX}.signInHint`)}</span>
+          )}
+          {account.state === ACCOUNT_STATE.CHECK_FAILED && (
+            <span className="text-xs text-destructive">{i18n.t("account.checkFailed")}</span>
           )}
           {status.map((line) => (
             <span key={line} className="text-xs text-warning">

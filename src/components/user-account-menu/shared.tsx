@@ -7,6 +7,7 @@ import { useRef, useState } from "react"
 import guest from "@/assets/icons/avatars/guest.svg"
 import { PlanBadge } from "@/components/badges/plan-badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/base-ui/avatar"
+import { Button } from "@/components/ui/base-ui/button"
 import { DropdownMenuItem } from "@/components/ui/base-ui/dropdown-menu"
 import { anchoredToastManager, toastManager } from "@/components/ui/base-ui/toast"
 import { env } from "@/env"
@@ -176,9 +177,13 @@ export function useUserAccountMenu() {
     meta: { errorDescription: i18n.t("account.grantAccessError") },
   })
 
-  // One request, and only when the reader presses Retry.
+  // One request, and only when the reader presses Retry. The request isn't waited for:
+  // `isPending` covers the latest one, while a request that a newer check replaced may hang on.
   const retryCheck = useMutation({
-    mutationFn: () => Promise.all([session.refetch(), sleep(RETRY_MIN_BUSY_MS)]),
+    mutationFn: async () => {
+      void session.refetch()
+      await sleep(RETRY_MIN_BUSY_MS)
+    },
     networkMode: "always",
   })
   const isRetryingCheck = retryCheck.isPending || isPending
@@ -327,6 +332,27 @@ export function RetryCheckIcon({
     <IconLoader2 aria-hidden className={cn("animate-spin", className)} {...props} />
   ) : (
     <IconRefresh aria-hidden className={className} {...props} />
+  )
+}
+
+export function RetryCheckButton({
+  account,
+  size = "sm",
+}: {
+  account: AccountMenu
+  size?: ComponentProps<typeof Button>["size"]
+}) {
+  return (
+    <Button
+      size={size}
+      variant="outline"
+      focusableWhenDisabled
+      disabled={account.isRetryingCheck}
+      onClick={account.retryCheck}
+    >
+      <RetryCheckIcon account={account} data-icon="inline-start" />
+      {i18n.t("account.checkFailedRetry")}
+    </Button>
   )
 }
 

@@ -12,7 +12,7 @@ import {
   AccountAvatar,
   AccountDetails,
   LogoutMenuItem,
-  RetryCheckIcon,
+  RetryCheckButton,
   WebAppMenuItem,
   useUserAccountMenu,
 } from "./shared"
@@ -64,17 +64,7 @@ function PopupCheckFailed({ account }: { account: AccountMenu }) {
   return (
     <div className="relative flex items-center gap-1.5">
       <AccountAvatar account={account} />
-      <Button
-        size="xs"
-        variant="outline"
-        className="shrink-0"
-        focusableWhenDisabled
-        disabled={account.isRetryingCheck}
-        onClick={account.retryCheck}
-      >
-        <RetryCheckIcon account={account} data-icon="inline-start" />
-        {i18n.t("account.checkFailedRetry")}
-      </Button>
+      <RetryCheckButton account={account} size="xs" />
       <p
         role="alert"
         className="absolute top-full left-0 text-[11px] leading-4 whitespace-nowrap text-destructive"

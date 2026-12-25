@@ -67,9 +67,12 @@ const queryLogIn = () => screen.queryByRole("button", { name: "account.login" })
 
 beforeEach(() => {
   mocks.hasHostPermission.mockResolvedValue(true)
+  // A client outlives its test by a second, so each test counts its own client's requests.
+  const getSession = vi.fn<() => Promise<Response>>()
+  mocks.getSession = getSession
   mocks.authClient = createAuthClient({
     baseURL: "https://api.example.com",
-    fetchOptions: { customFetchImpl: () => mocks.getSession() },
+    fetchOptions: { customFetchImpl: () => getSession() },
   })
 })
 
@@ -148,6 +151,24 @@ describe("UserAccountMenuPopup", () => {
     await waitFor(() => expect(retry).not.toHaveAttribute("aria-disabled", "true"))
     expect(screen.getByRole("alert")).toBeInTheDocument()
     expect(mocks.getSession).toHaveBeenCalledTimes(2)
+  })
+
+  it("frees Retry once a newer check fails, while the request it replaced still hangs", async () => {
+    mocks.getSession.mockImplementation(serverError)
+    renderMenu()
+    const retry = await findRetry()
+
+    mocks.getSession.mockReturnValueOnce(new Promise(() => {}))
+    fireEvent.click(retry)
+    await waitFor(() => expect(mocks.getSession).toHaveBeenCalledTimes(2))
+    // The connection came back: better-auth asks again and drops the hanging request.
+    fireEvent(window, new Event("offline"))
+    fireEvent(window, new Event("online"))
+    await waitFor(() => expect(mocks.getSession).toHaveBeenCalledTimes(3))
+
+    await waitFor(() => expect(retry).not.toHaveAttribute("aria-disabled", "true"))
+    fireEvent.click(retry)
+    await waitFor(() => expect(mocks.getSession).toHaveBeenCalledTimes(4))
   })
 
   it.each([
