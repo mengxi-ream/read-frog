@@ -2,35 +2,29 @@ import type { NoteSaveSurface } from "@read-frog/definitions"
 import type { SaveToNotebaseOutcome, SaveToNotebaseRequest } from "./use-save-to-notebase"
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import type { ConnectedAppStates } from "@/utils/connected-apps/action-settings"
-import type {
-  ConnectedAppError,
-  ConnectedAppSavePayload,
-  ConnectedAppSaveResult,
-} from "@/utils/connected-apps/types"
+import type { ConnectedAppError } from "@/utils/connected-apps/types"
 import { useStore } from "jotai"
 import { useState } from "react"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import {
-  canSaveToConnectedApp,
   getAnkiSourceFieldName,
   getEffectiveSaveDestination,
   getUndecidedAnkiFieldIds,
-  resolveMaimemoWordField,
   withUndecidedAnkiFieldsSkipped,
 } from "@/utils/connected-apps/action-settings"
-import { buildAnkiSavePayload, buildMaimemoSavePayload } from "@/utils/connected-apps/payload"
+import { getConnectedAppPlace, saveResultsToConnectedApp } from "@/utils/connected-apps/save"
 import {
   findSelectionToolbarAction,
   getSelectionToolbarActions,
   patchSelectionToolbarAction,
 } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
-import { sendMessage } from "@/utils/message"
-import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { trackNoteSaveCompleted, trackNoteSaveRequested } from "@/utils/note-save/analytics"
 import {
   getConnectedAppFailureReason,
+  openConnectedAppActionSettings,
+  openConnectedAppErrorSettings,
   showAnkiPartlySavedToast,
   showAnkiSavedUndecidedToast,
   showConnectedAppFailedToast,
@@ -70,13 +64,6 @@ export function useSaveNote() {
     anki: store.get(configFieldsAtomMap.connectedApps).anki.connected,
     maimemo: true,
   })
-
-  /** Opens the action's "Save to" tab at the app's card. */
-  const openActionSettings = (actionId: string, app: ConnectedAppId) => {
-    void sendMessage("openOptionsPage", {
-      route: buildCustomActionOptionsRoute(actionId, { tab: "save", card: app }),
-    })
-  }
 
   /** Leaves out the fields still undecided when the reader asks, not when the toast came. */
   const skipUndecidedAnkiFields = (actionId: string) => {
@@ -142,65 +129,18 @@ export function useSaveNote() {
         request.action.id,
       ) ?? request.action
 
-    let result: ConnectedAppSaveResult
-    let place = ""
-    if (!canSaveToConnectedApp(connected, action, app)) {
-      result = {
-        ok: false,
-        error: { kind: "needs_setup", reason: "not_connected" },
-      }
-    } else {
-      let payload: ConnectedAppSavePayload
-      if (app === "anki" && action.anki) {
-        payload = buildAnkiSavePayload(action, action.anki, results, request.origin)
-        place = action.anki.deckName
-      } else if (action.maimemo?.notepadId) {
-        payload = buildMaimemoSavePayload(action, action.maimemo, action.maimemo.notepadId, results)
-        place = action.maimemo.notepadTitle
-      } else {
-        return "failed"
-      }
-
-      if (payload.app === "maimemo" && payload.words.length === 0) {
-        result = {
-          ok: false,
-          error: {
-            kind: "rejected",
-            reason: "empty_field",
-            fieldName: resolveMaimemoWordField(action, action.maimemo)?.name,
-          },
-        }
-      } else {
-        setSavingApp(app)
-        try {
-          result = await sendMessage("saveToConnectedApp", { payload })
-        } catch (error) {
-          result = {
-            ok: false,
-            error: {
-              kind: "unavailable",
-              reason: "unknown",
-              message: error instanceof Error ? error.message : undefined,
-            },
-          }
-        } finally {
-          setSavingApp(null)
-        }
-      }
-    }
-
-    const openSettings = (error: ConnectedAppError) => {
-      // A note type, its fields and a notepad are the action's own setting; a
-      // key, the address or the connection is the app's.
-      const aboutAction =
-        connected[app] &&
-        (error.reason === "model_missing" ||
-          error.reason === "model_field_missing" ||
-          error.reason === "first_field_unmapped" ||
-          error.reason === "notepad_missing")
-      if (aboutAction) openActionSettings(action.id, app)
-      else void sendMessage("openOptionsPage", { route: buildConnectedAppRoute(app) })
-    }
+    const place = getConnectedAppPlace(action, app)
+    setSavingApp(app)
+    const result = await saveResultsToConnectedApp({
+      action,
+      app,
+      connected,
+      results,
+      origin: request.origin,
+    })
+    setSavingApp(null)
+    const openSettings = (error: ConnectedAppError) =>
+      openConnectedAppErrorSettings(app, error, action.id, connected[app])
 
     if (result.ok) {
       trackNoteSaveCompleted({
@@ -240,7 +180,7 @@ export function useSaveNote() {
           undecided.map((fieldId) => getAnkiSourceFieldName(action, fieldId, originFieldName)),
           {
             skipUndecided: () => skipUndecidedAnkiFields(action.id),
-            openSettings: () => openActionSettings(action.id, "anki"),
+            openSettings: () => openConnectedAppActionSettings("anki", action.id),
           },
         )
       } else {

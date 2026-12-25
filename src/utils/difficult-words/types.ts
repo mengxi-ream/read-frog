@@ -1,4 +1,5 @@
 import type { VocabJudgeOutput, VocabLang, VocabLangVersion } from "@read-frog/api-contract"
+import type { SurfaceByFeature } from "@/types/analytics"
 import { VOCAB_LANGS } from "@read-frog/api-contract"
 
 /** Why a `vocab.judge` request did not go through, as the page acts on it. */
@@ -25,7 +26,7 @@ export interface DifficultWordsTabState {
 }
 
 /** Where marking was switched on from. */
-export type DifficultWordsSurface = "popup" | "floating_button" | "shortcut"
+export type DifficultWordsSurface = SurfaceByFeature["difficult_words"]
 
 /** A word whose marks one tab removed (`known`) or brought back, for the other tabs. */
 export interface DifficultWordLemmaChange {

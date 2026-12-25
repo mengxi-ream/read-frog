@@ -1,7 +1,7 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
 import type { ContextSnapshot, SelectionSnapshot } from "../utils"
-import type { SelectionToolbarCustomActionRequestSlice } from "@/components/custom-action/use-custom-action-execution"
 import type { Config } from "@/types/config/config"
+import type { SelectionToolbarCustomActionRequestSlice } from "@/utils/custom-action-execution"
 import type {
   ProviderRefForCapability,
   SelectionTranslationProviderRef,

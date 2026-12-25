@@ -64,7 +64,6 @@ vi.mock("@/utils/message", () => ({
   },
   sendMessage: mocks.sendMessage,
 }))
-vi.mock("@/utils/config/storage", () => ({ getLocalConfig: async () => null }))
 vi.mock("@/utils/annotate/marks", () => ({ supportsHighlightApi: () => true }))
 vi.mock("@/utils/analytics", () => ({
   createFeatureUsageContext: () => ({}),

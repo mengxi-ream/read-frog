@@ -39,12 +39,14 @@ describe("reasoning level per use of a Built-in AI model", () => {
     expect(getHostedAiReasoningForUse(haiku, "pageTranslation", undefined)).toBe("none")
   })
 
-  it("asks for no level for language detection, and the pick as it is for an unknown model", () => {
+  it("asks for no level for language detection, and for an unknown model the pick, or in Chat low", () => {
     expect(getRequestedHostedAiReasoningForUse(haiku, "languageDetection", "high")).toBeUndefined()
     expect(getRequestedHostedAiReasoningForUse(haiku, "chat", undefined)).toBe("low")
     expect(getRequestedHostedAiReasoningForUse(undefined, "chat", "high")).toBe("high")
-    expect(getRequestedHostedAiReasoningForUse(undefined, "chat", undefined)).toBeUndefined()
-    expect(getRequestedHostedAiReasoningForUse(undefined, "chat", "max")).toBeUndefined()
+    // The list is not there yet for the first question after installing.
+    expect(getRequestedHostedAiReasoningForUse(undefined, "chat", undefined)).toBe("low")
+    expect(getRequestedHostedAiReasoningForUse(undefined, "chat", "max")).toBe("low")
+    expect(getRequestedHostedAiReasoningForUse(undefined, "pageTranslation", "max")).toBeUndefined()
   })
 
   it("reads the pick for one use of one model from the config", () => {

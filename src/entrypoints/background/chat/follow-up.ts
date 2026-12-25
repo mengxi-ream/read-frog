@@ -25,12 +25,13 @@ function pageOf(tab: ChatFollowUpTab | undefined): (ChatPageContext & { tabId: n
  * The conversation's first messages, before the question: the user's run of
  * the card on their selection, then the card's answer as the first answer.
  * A card with no answer opens none; its selection goes with the question.
+ * Nor is there one for a question a page sent.
  */
 export function followUpOpening(
   { card }: ChatFollowUpRequest,
   tabId: number | null,
 ): ChatUIMessage[] {
-  if (card.answer === null) return []
+  if (!card || card.answer === null) return []
   const { source, name, icon, targetCode, provider, answer } = card
   const selection = clipSelection(card.selection)
   return [
@@ -64,18 +65,19 @@ function followUpQuestion(
 ): ChatUIMessage {
   const parts: ChatUIMessage["parts"] = [{ type: "text", text: request.question.trim() }]
   if (page) parts.push({ type: "data-page", data: { title: page.title, url: page.url } })
-  if (request.card.answer === null && request.card.selection.trim()) {
+  if (request.card?.answer === null && request.card.selection.trim()) {
     parts.push({ type: "data-selection", data: { text: clipSelection(request.card.selection) } })
   }
   return { id: getRandomUUID(), role: "user", parts }
 }
 
 /**
- * Starts the conversation a question asked under a selection toolbar card
- * opens in Chat: a new one each time, with the card at its start and the
- * question answered as if it were sent from the side panel, about the tab it
- * was asked on. Resolves with the conversation's id once the question is saved
- * in it; the answer goes on in the background (`startChatRunInBackground`).
+ * Starts the conversation a question asked under a selection toolbar card, or
+ * by a page, opens in Chat: a new one each time, with the card at its start if
+ * there is one, and the question answered as if it were sent from the side
+ * panel, about the tab it was asked on. Resolves with the conversation's id
+ * once the question is saved in it; the answer goes on in the background
+ * (`startChatRunInBackground`).
  */
 export async function startChatFollowUp(
   request: ChatFollowUpRequest,

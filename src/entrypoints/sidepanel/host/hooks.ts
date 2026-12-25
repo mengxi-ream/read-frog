@@ -51,7 +51,7 @@ export function useCurrentConversation(target: PanelTarget | null): CurrentConve
   return useStoredConversation(store)
 }
 
-/** Calls `show` with each tool a shortcut, a follow-up or Ask Chat asks the panel for. */
+/** Calls `show` with each tool a shortcut, a follow-up, Ask Chat or a page's question asks for. */
 export function useRequestedTool(
   target: PanelTarget | null,
   show: (request: SidePanelToolRequest) => void,

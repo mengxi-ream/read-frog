@@ -21,7 +21,7 @@ export interface PageState {
   readable: boolean
   /** The text selected on the page, "" for none. */
   selection: string
-  /** The words annotated on the page, in the order they were made. */
+  /** The words annotated on the page, in the order they were made, and then the page's own marks. */
   highlights: PageHighlight[]
 }
 
@@ -31,7 +31,7 @@ export const NO_HIGHLIGHTS: PageHighlight[] = []
 const VIEWED_FILE = /^(?:application\/pdf|image\/|video\/|audio\/)/i
 
 /**
- * The words annotated on the tab's page, which only the page itself has: none
+ * The highlights of the tab's page, which only the page itself has: none
  * where Read Frog does not run in it.
  */
 async function readHighlights(tabId: number): Promise<PageHighlight[]> {
@@ -45,7 +45,7 @@ async function readHighlights(tabId: number): Promise<PageHighlight[]> {
 
 /**
  * Whether the tab's page can be read, what is selected in it, in whichever of
- * its frames has a selection, and what is annotated on it. Run by the browser's
+ * its frames has a selection, and what is highlighted on it. Run by the browser's
  * own panel, and by the background for the panel in a page in every browser:
  * in Firefox that panel can't run scripts in a tab, and in Safari it would take
  * the page down trying.

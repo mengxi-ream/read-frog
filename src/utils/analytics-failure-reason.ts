@@ -59,8 +59,9 @@ function reasonFromErrorName(error: object): AnalyticsFailureReason | undefined 
 }
 
 /**
- * Classifies a failed attempt for analytics. Walks the cause chain, since the
- * background wraps provider errors, and returns "unknown" rather than guessing.
+ * Classifies a failed attempt, for analytics and to tell whether the attempts
+ * after it would fail too. Walks the cause chain, since the background wraps
+ * provider errors, and returns "unknown" rather than guessing.
  */
 export function classifyFailureReason(error: unknown): AnalyticsFailureReason {
   let current: unknown = error

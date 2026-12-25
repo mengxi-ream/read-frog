@@ -19,10 +19,9 @@ interface BaseBackgroundStreamSerializablePayload {
   /**
    * Built-in AI only: the reasoning level a provider ref resolved together with
    * the cache identity this request's output is filed under, so the entry holds
-   * what that level wrote. Null asks for none. Left out by a request no cache
-   * keeps, for which the background asks for the level picked for the
-   * request's use on the model (`builtInAiReasoningUse`), else the use's
-   * default.
+   * what that level wrote. Null asks for none. Where it is left out, the
+   * background asks for the level picked for the request's use on the model
+   * (`builtInAiReasoningUse`), else the use's default.
    */
   builtInAiReasoning?: HostedAiReasoning | null
   /**
