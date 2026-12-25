@@ -12,6 +12,7 @@ import { formatQuotaDate } from "@/utils/subtitles/ai/entitlement"
 import { UsageGroupLink, useCreditPackOffer } from "../credit-pack-offer"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
+  NoSessionNotice,
   UsageGroup,
   UsageNotice,
   UsagePoolRow,
@@ -87,9 +88,11 @@ export function useAiSubtitlesUsage({ enabled = true }: { enabled?: boolean } = 
 export function AiSubtitlesUsage({
   showDescription = true,
   showBuyLink = true,
+  sessionCheckFailed = false,
 }: {
   showDescription?: boolean
   showBuyLink?: boolean
+  sessionCheckFailed?: boolean
 }) {
   const { isSignedIn, isSessionPending, usageQuery, status } = useAiSubtitlesUsage()
   const creditPackOffer = useCreditPackOffer("subtitleMinutes", { enabled: showBuyLink })
@@ -101,7 +104,7 @@ export function AiSubtitlesUsage({
 
     // Not signed in, or a session the server has ended (see useAiSubtitlesUsage).
     if (!isSignedIn || status === 401) {
-      return <UsageNotice>{i18n.t("options.usage.logInToView")}</UsageNotice>
+      return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
     }
 
     // A pre-launch server still gates getUsage behind the beta 403; the new

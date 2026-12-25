@@ -42,16 +42,17 @@ export function UsageCard() {
   const account = useUserAccountMenu()
   // Simple mode: with video subtitles off, its quota leaves along with its pages.
   const subtitlesOn = useFeatureOn("videoSubtitles")
+  const sessionCheckFailed = account.state === ACCOUNT_STATE.CHECK_FAILED
 
   return (
     <Card>
       <AccountHeader account={account} />
       <CardContent className="flex flex-col gap-5">
-        <BuiltInAiUsage />
+        <BuiltInAiUsage sessionCheckFailed={sessionCheckFailed} />
         {subtitlesOn && (
           <>
             <Separator />
-            <AiSubtitlesUsage />
+            <AiSubtitlesUsage sessionCheckFailed={sessionCheckFailed} />
           </>
         )}
       </CardContent>

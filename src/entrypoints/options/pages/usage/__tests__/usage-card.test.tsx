@@ -28,11 +28,15 @@ vi.mock("@/components/user-account-menu/shared", () => ({
 }))
 
 vi.mock("@/components/usage/built-in-ai-usage", () => ({
-  BuiltInAiUsage: () => <div data-testid="built-in-ai-usage" />,
+  BuiltInAiUsage: (props: { sessionCheckFailed: boolean }) => (
+    <div data-testid="quota" data-check-failed={props.sessionCheckFailed} />
+  ),
 }))
 
 vi.mock("@/components/usage/ai-subtitles-usage", () => ({
-  AiSubtitlesUsage: () => <div data-testid="ai-subtitles-usage" />,
+  AiSubtitlesUsage: (props: { sessionCheckFailed: boolean }) => (
+    <div data-testid="quota" data-check-failed={props.sessionCheckFailed} />
+  ),
 }))
 
 vi.mock("@/utils/error-action", () => ({
@@ -64,6 +68,10 @@ function render(ui: React.ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return renderDom(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
 }
+
+/** Whether each quota is told that the sign-in check failed. */
+const quotasCheckFailed = () =>
+  screen.getAllByTestId("quota").map((quota) => quota.dataset.checkFailed)
 
 function setAccount(overrides: Record<string, unknown>) {
   account.value = {
@@ -99,6 +107,7 @@ describe("UsageCard", () => {
     expect(screen.getByText("options.usage.footer.logIn")).toBeInTheDocument()
     expect(screen.queryByText("options.usage.manageSubscription")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: SIGNED_IN_BROWSERS_NAME })).not.toBeInTheDocument()
+    expect(quotasCheckFailed()).toEqual(["false", "false"])
 
     fireEvent.click(screen.getByRole("button", { name: "account.login" }))
     expect(account.value.logIn).toHaveBeenCalledTimes(1)
@@ -114,6 +123,7 @@ describe("UsageCard", () => {
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "account.checkFailedRetry",
     ])
+    expect(quotasCheckFailed()).toEqual(["true", "true"])
   })
 
   it("offers a free account the upgrade, opened on pricing in a new tab", () => {
