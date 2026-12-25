@@ -84,11 +84,16 @@ const mount = (load: LoadGloss = loadGloss) => {
     const provider = { kind: "local", id, config }
     store.set(selectionToolbarTranslateRequestAtom as never, { ...request, provider } as never)
   }
+  const setTargetLanguage = (targetCode: "ja") => {
+    const request = store.get(selectionToolbarTranslateRequestAtom)
+    const language = { ...request.language, targetCode }
+    store.set(selectionToolbarTranslateRequestAtom as never, { ...request, language } as never)
+  }
   switchProvider("google-translate-default")
   const hook = renderHook(() => usePageMarks(getController, load), {
     wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
   })
-  return { ...hook, switchProvider }
+  return { ...hook, switchProvider, setTargetLanguage }
 }
 
 const refuse = (reason: AnalyticsFailureReason, { request, answer } = asked.at(-1)!) => {
@@ -226,6 +231,61 @@ describe("the meanings of a page's marks", () => {
     }
     unmount()
     dialog.unmount()
+  })
+
+  it("refused for the quota ask the reader once, and end the look-ups until something is new", async () => {
+    renderParagraph("Spent", ["alpha", "beta", "gamma", "delta", "epsilon"])
+    vi.spyOn(toastManager, "add").mockReturnValue("toast")
+    vi.mocked(promptForBuiltInAiRefusal).mockClear()
+    const { unmount } = mount()
+    send("alpha", "beta", "gamma", "delta")
+    await settle()
+    for (const each of asked) refuse("quota_exceeded", each)
+    await settle()
+    expect(askedFor()).toEqual(["alpha", "beta", "gamma"])
+    expect(told).toHaveLength(4)
+    expect(promptForBuiltInAiRefusal).toHaveBeenCalledOnce()
+
+    send("alpha", "beta", "gamma", "delta", "epsilon")
+    await settle()
+    refuse("quota_exceeded")
+    await settle()
+    expect(askedFor().slice(3)).toEqual(["epsilon"])
+    expect(promptForBuiltInAiRefusal).toHaveBeenCalledTimes(2)
+
+    asked = []
+    retry()
+    await settle()
+    expect(asked).toHaveLength(3)
+    for (const each of asked) refuse("quota_exceeded", each)
+    await settle()
+    expect(promptForBuiltInAiRefusal).toHaveBeenCalledTimes(3)
+    unmount()
+  })
+
+  it("are kept under the settings they were made with, when those change before their turn", async () => {
+    renderParagraph("Languages", ["alpha", "beta", "gamma", "delta"])
+    const first = mount()
+    send("alpha", "beta", "gamma", "delta")
+    await settle()
+    first.setTargetLanguage("ja")
+    for (const { answer } of asked) answer("中")
+    await settle()
+    expect(askedFor().slice(3)).toEqual(["delta"])
+    asked[3]!.answer("日")
+    await settle()
+    first.unmount()
+
+    // In the first language again, only the one that has no meaning in it is looked up.
+    asked = []
+    told = []
+    const second = mount()
+    await settle()
+    expect(askedFor()).toEqual(["delta"])
+    asked[0]!.answer("中")
+    await settle()
+    expect(told).toHaveLength(4)
+    second.unmount()
   })
 
   it("not there yet are looked up again when the provider changes, those on their way too", async () => {

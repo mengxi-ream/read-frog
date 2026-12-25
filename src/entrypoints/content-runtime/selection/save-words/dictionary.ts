@@ -35,9 +35,15 @@ const BLOCKED_TOAST_ID = "save-words-blocked"
 /** An answer's values by the names of the Dictionary's fields. */
 export type DictionaryAnswer = Record<string, unknown>
 
+export interface LookUp {
+  /** What the answer depends on: the word in its place, and the Dictionary as it is set up. */
+  key: string
+  run: () => Promise<DictionaryAnswer>
+}
+
 export interface Dictionary {
   action: SelectionToolbarCustomAction
-  lookUp: (word: PageWord) => Promise<DictionaryAnswer>
+  prepareLookUp: (word: PageWord) => LookUp
 }
 
 /** What the Dictionary's card says of the error, with the way to the setting that mends it. */
@@ -140,21 +146,23 @@ export async function openDictionary(store: ReturnType<typeof useStore>): Promis
 
   return {
     action,
-    lookUp: async ({ text, sentence, origin }) => {
+    prepareLookUp: ({ text, sentence, origin }) => {
       const { executionContext } = plan(text, sentence, origin)
       if (!executionContext) throw new Error("Nothing to look up")
-      try {
-        const { output } = await runCustomActionExecution(
-          buildCustomActionExecutionRequest({
-            analyticsSurface: ANALYTICS_SURFACE.WEBSITE,
-            executionContext,
-          }),
-        )
-        if (!output) throw new Error("No answer")
-        return output
-      } catch (error) {
-        throw toStop(error, provider) ?? error
+      const request = buildCustomActionExecutionRequest({
+        analyticsSurface: ANALYTICS_SURFACE.WEBSITE,
+        executionContext,
+      })
+      const run = async () => {
+        try {
+          const { output } = await runCustomActionExecution(request)
+          if (!output) throw new Error("No answer")
+          return output
+        } catch (error) {
+          throw toStop(error, provider) ?? error
+        }
       }
+      return { key: request.key, run }
     },
   }
 }

@@ -20,8 +20,9 @@ export interface ChatHighlight {
   /** The text as it was marked. */
   text: string
   /**
-   * The meaning the page showed under it, from the selection toolbar's translation. None while
-   * it was still on its way, or where the lines had no room for one.
+   * The meaning the page showed under it, or in a list of its own as a page of readfrog.app does,
+   * from selection translation's provider. None while it was still on its way, where it could not
+   * be had, or where the lines had no room for one and no list has it.
    */
   shown?: string
   /**
@@ -31,7 +32,7 @@ export interface ChatHighlight {
   sentence: string
 }
 
-/** The highlights a message was sent with, in the order they were made (`clipHighlights`). */
+/** The highlights a message was sent with, in the order the page gave them (`clipHighlights`). */
 export interface ChatHighlightsContext {
   items: ChatHighlight[]
   /** How many more the page had than the message had room for. */

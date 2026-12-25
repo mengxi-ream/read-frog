@@ -289,9 +289,10 @@ const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
  * The tool the browser's own panel was asked to show: by a shortcut, by a question asked under a
- * selection toolbar card, which Chat answers, or by annotation mode's Ask Chat. The panel takes
- * it when it loads, or at once when it is already open and told so; only the panel of the window
- * the request came from. The panel in a page is handed it instead (`InPagePanels.show`).
+ * selection toolbar card or by a page of readfrog.app, which Chat answers, or by annotation mode's
+ * Ask Chat. The panel takes it when it loads, or at once when it is already open and told so; only
+ * the panel of the window the request came from. The panel in a page is handed it instead
+ * (`InPagePanels.show`).
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null

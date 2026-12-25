@@ -2,17 +2,27 @@ import type { SelectionToolbarTranslateRequestSlice } from "../selection-toolbar
 import type { LookedUpMeaning, MarkedText } from "@/utils/annotate"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { findHostedAiModel } from "@read-frog/providers"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { Sha256Hex } from "@/utils/hash"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
+import { readStoredHostedAiModels } from "@/utils/hosted-ai/models"
 import { sendMessage } from "@/utils/message"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 
-function getProviderIdentity(provider: ResolvedProviderRef, reasoning: string | undefined): string {
-  return provider.kind === "local"
-    ? JSON.stringify(provider.config)
-    : JSON.stringify({ providerId: provider.id, reasoning })
+/** `getProviderCacheIdentity` without asking for status, so that a kept meaning needs no request. */
+async function readProviderIdentity(
+  provider: ResolvedProviderRef,
+  reasoning: string | undefined,
+): Promise<string> {
+  if (provider.kind === "local") return JSON.stringify(provider.config)
+  const model = findHostedAiModel(await readStoredHostedAiModels(), provider.model)
+  return JSON.stringify({
+    providerId: provider.id,
+    modelRevision: model?.modelRevision,
+    reasoning,
+  })
 }
 
 /**
@@ -40,8 +50,10 @@ export async function getMeaningKey(
   )
   return Sha256Hex(
     "meaning",
-    getProviderIdentity(request.provider, reasoning),
+    await readProviderIdentity(request.provider, reasoning),
     sourceCode,
+    // A machine translator goes by it alone, and a prompt of the reader's own may leave it out.
+    targetCode,
     systemPrompt,
     prompt,
   )

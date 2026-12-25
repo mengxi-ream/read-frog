@@ -41,8 +41,8 @@ export async function saveResultsToConnectedApp({
   app: ConnectedAppId
   connected: ConnectedAppStates
   /**
-   * One record per note, keyed by output-field name. With none, Anki is asked for what a save
-   * needs, and adds nothing.
+   * One record per note, keyed by output-field name. With none, Anki adds no note, but says
+   * whether it can, and gets the deck and the note type it would need.
    */
   results: readonly Record<string, unknown>[]
   origin?: NoteOriginInput | null

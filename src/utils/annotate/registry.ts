@@ -40,8 +40,9 @@ export class AnnotationRegistry {
 
   /**
    * The annotations a new span over `[start, end)` of `block` touches, whether
-   * it contains them or only crosses them. A new annotation replaces them all:
-   * two meanings cannot share one gap between the lines.
+   * it contains them or only crosses them. Two meanings cannot share one gap
+   * between the lines: a new one of the reader's replaces them all, and one of
+   * the page's own is not made.
    */
   overlapping(block: Element, start: number, end: number): AnnotationRecord[] {
     return this.recordsIn(block).filter((record) => record.start < end && start < record.end)

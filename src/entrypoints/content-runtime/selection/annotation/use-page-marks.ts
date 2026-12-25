@@ -9,6 +9,7 @@ import {
   PAGE_TOOLS_PROMPT_SIGN_IN_TYPE,
   PAGE_TOOLS_RETRY_MEANINGS_TYPE,
 } from "@read-frog/definitions"
+import { dequal } from "dequal"
 import { atom, useStore } from "jotai"
 import { useEffect, useRef } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -69,6 +70,12 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
       analyticsFeature: ANALYTICS_FEATURE.WORD_ANNOTATION,
     } as const
     let signInRefusal: unknown
+    // Of the marks looked up together, the first one refused for the quota speaks for all: the
+    // prompt is counted each time, and the rest would be refused too.
+    let batch = { isOutOfQuota: false }
+    const startBatch = () => {
+      batch = { isOutOfQuota: false }
+    }
 
     const onFailed = (error?: unknown) => {
       void promptForBuiltInAiRefusal(error, {
@@ -84,7 +91,7 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
       })
     }
 
-    const lookUp = async (marked: MarkedText): Promise<LookedUpMeaning> => {
+    const lookUp = async (marked: MarkedText, own: typeof batch): Promise<LookedUpMeaning> => {
       const refusal: Pick<LookedUpMeaning, "needsSignIn"> = {}
       const meaning = await loadGloss({
         text: marked.text,
@@ -92,44 +99,58 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
         sentence: marked.sentence,
         surface: ANALYTICS_SURFACE.WEBSITE,
         onFailed: (error) => {
-          if (getBuiltInAiRefusalKind(error) === "logIn") {
+          const kind = getBuiltInAiRefusalKind(error)
+          if (kind === "logIn") {
             refusal.needsSignIn = true
             signInRefusal = error
-          } else onFailed(error)
+            return
+          }
+          if (own.isOutOfQuota) return
+          own.isOutOfQuota = kind === "upgrade"
+          onFailed(error)
         },
       })
       return { meaning, ...refusal }
     }
 
-    const loadMeaning = async (
-      marked: MarkedText,
-      isWanted: () => boolean,
-    ): Promise<LookedUpMeaning> => {
-      const { provider, ...request } = store.get(selectionToolbarTranslateRequestAtom)
-      const precheck = checkSelectionTranslateProvider(provider)
-      if (!provider || precheck) {
-        toastFailure(i18n.t(`options.selectionToolbar.errors.${precheck!}` as const))
-        return { meaning: null }
-      }
+    const readSettings = () => {
+      const request = store.get(selectionToolbarTranslateRequestAtom)
+      const { provider } = request
       const reasoning =
-        provider.kind === "system"
+        provider?.kind === "system"
           ? getHostedAiReasoningChoice(
               store.get(configFieldsAtomMap.builtInAi),
               provider.model,
               "selectionTranslation",
             )
           : undefined
-      const isSwitched = () => store.get(meaningProviderIdAtom) !== provider.id
-      const key = await getMeaningKey(marked, { ...request, provider }, reasoning)
+      return { request, reasoning }
+    }
+
+    const loadMeaning = async (
+      marked: MarkedText,
+      isWanted: () => boolean,
+    ): Promise<LookedUpMeaning> => {
+      const own = batch
+      const settings = readSettings()
+      const { provider, ...request } = settings.request
+      const precheck = checkSelectionTranslateProvider(provider)
+      if (!provider || precheck) {
+        toastFailure(i18n.t(`options.selectionToolbar.errors.${precheck!}` as const))
+        return { meaning: null }
+      }
+      // The look-up reads them anew: its meaning is not to be kept under the key of the old ones.
+      const areChanged = () => !dequal(readSettings(), settings)
+      const key = await getMeaningKey(marked, { ...request, provider }, settings.reasoning)
       const lookedUp =
         (await getKnownMeaning(key)) ??
         (await limit(async () =>
-          isWanted() && !isSwitched()
-            ? await loadMeaningOnce(key, () => lookUp(marked))
+          isWanted() && !areChanged() && !own.isOutOfQuota
+            ? await loadMeaningOnce(key, () => lookUp(marked, own))
             : { meaning: null },
         ))
       // `retryMeanings` leaves out what is still on its way, as this was.
-      return lookedUp.meaning === null && isWanted() && isSwitched()
+      return lookedUp.meaning === null && isWanted() && areChanged()
         ? await loadMeaning(marked, isWanted)
         : lookedUp
     }
@@ -149,18 +170,24 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
     })
     pageMarksRef.current = pageMarks
 
+    const retryMeanings = () => {
+      startBatch()
+      pageMarks.retryMeanings()
+    }
+
     let last: PageMarksRequest | null = null
     const stop = [
       onPageToolsRequest(PAGE_TOOLS_MARKS_TYPE, (request) => {
         last = request
+        startBatch()
         pageMarks.set(request.data.marks)
       }),
-      onPageToolsRequest(PAGE_TOOLS_RETRY_MEANINGS_TYPE, () => pageMarks.retryMeanings()),
+      onPageToolsRequest(PAGE_TOOLS_RETRY_MEANINGS_TYPE, retryMeanings),
       onPageToolsRequest(PAGE_TOOLS_PROMPT_SIGN_IN_TYPE, () => {
         void promptForBuiltInAiRefusal(signInRefusal, { ...prompt, trigger: "user" })
       }),
       // So the dialog needs no retry of its own, and any other switch fills the page in too.
-      store.sub(meaningProviderIdAtom, () => pageMarks.retryMeanings()),
+      store.sub(meaningProviderIdAtom, retryMeanings),
     ]
     return () => {
       for (const each of stop) each()

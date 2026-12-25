@@ -5,6 +5,7 @@ import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-a
 import type {
   SelectionToolbarCustomAction,
   SelectionToolbarCustomActionNotebaseAccount,
+  SelectionToolbarCustomActionNotebaseConnection,
 } from "@/types/config/selection-toolbar"
 import type { ConnectedAppStates } from "@/utils/connected-apps/action-settings"
 import type { ConnectedAppError } from "@/utils/connected-apps/types"
@@ -102,6 +103,12 @@ function toNotebaseError(error: unknown): unknown {
 /** One at a time over all requests, so that the words waiting for a Notebase get the same one. */
 const oneNotebase = createLimiter(1)
 
+/**
+ * The link to a Notebase that was being made when an answer got lost, or that could not be linked:
+ * it may be there, so it is looked for before another is made.
+ */
+let unlinked: SelectionToolbarCustomActionNotebaseConnection | null = null
+
 class NotebaseDestination implements NoteDestination {
   readonly app = "notebase"
   place: string | undefined
@@ -119,11 +126,21 @@ class NotebaseDestination implements NoteDestination {
   /** Finds the Notebase the Dictionary is linked to. There may be none the account can save to. */
   async open(): Promise<void> {
     const action = this.readAction()
-    const connection = sanitizeCustomActionNotebaseConnection(
-      action.notebaseConnection,
-      action.outputSchema,
-    )
-    if (!connection) return
+    for (const link of [action.notebaseConnection, unlinked]) {
+      if (link && (await this.openLink(action, link))) {
+        unlinked = null
+        return
+      }
+    }
+  }
+
+  /** False where the account has no such Notebase. */
+  private async openLink(
+    action: SelectionToolbarCustomAction,
+    link: SelectionToolbarCustomActionNotebaseConnection,
+  ): Promise<boolean> {
+    const connection = sanitizeCustomActionNotebaseConnection(link, action.outputSchema)
+    if (!connection) return false
     const stopForMappings = (title?: string) =>
       new SavingStopped("blocked", "validation", () =>
         showNotebaseConnectionInvalidToast(action.id, title),
@@ -133,9 +150,10 @@ class NotebaseDestination implements NoteDestination {
     }
     const linked = await openLinkedNotebase(this.store, action, connection, this.account)
     if (linked.kind === "mappings_invalid") throw stopForMappings()
-    if (linked.kind !== "ready") return
+    if (linked.kind !== "ready") return false
     this.linked = linked
     this.place = linked.action.notebaseConnection.notebaseNameSnapshot
+    return true
   }
 
   async save(word: PageWord, answer: DictionaryAnswer): Promise<void> {
@@ -184,6 +202,8 @@ class NotebaseDestination implements NoteDestination {
       origin: toOrigin(word),
       rowIds: [word.id],
     })
+    const notebaseConnection = buildNotebaseConnectionFromPending(pending, this.account)
+    unlinked = notebaseConnection
     await orpcClient.notebase.create(buildNotebaseCreateInputFromPending(pending), {
       context: SAVE_CONTEXT,
     })
@@ -196,12 +216,38 @@ class NotebaseDestination implements NoteDestination {
         patchSelectionToolbarAction(
           this.store.get(configFieldsAtomMap.selectionToolbar),
           action.id,
-          { notebaseConnection: buildNotebaseConnectionFromPending(pending, this.account) },
+          { notebaseConnection },
         ),
       )
+      .then(() => {
+        unlinked = null
+      })
       .catch((error: unknown) => log.error("Could not link the new Notebase", { error }))
     return true
   }
+}
+
+/**
+ * Maimemo takes 40 calls a minute, and saving a word is three. All words wait together: after a
+ * minute without a call, whatever it counted before is past.
+ */
+const MAIMEMO_QUIET_MS = 61_000
+let maimemoQuietUntil = 0
+
+/** Asks Maimemo again after its minute. Refused then too, it is at the limit it has for hours. */
+async function askMaimemo<T extends { ok: true } | { ok: false; error: ConnectedAppError }>(
+  ask: () => Promise<T>,
+): Promise<T> {
+  const askInTurn = async () => {
+    while (Date.now() < maimemoQuietUntil) {
+      await new Promise((resolve) => setTimeout(resolve, maimemoQuietUntil - Date.now()))
+    }
+    return await ask()
+  }
+  const answer = await askInTurn()
+  if (answer.ok || answer.error.reason !== "rate_limited") return answer
+  maimemoQuietUntil = Date.now() + MAIMEMO_QUIET_MS
+  return await askInTurn()
 }
 
 class ConnectedAppDestination implements NoteDestination {
@@ -227,7 +273,7 @@ class ConnectedAppDestination implements NoteDestination {
       return
     }
     await readAccount()
-    const notepads = await sendMessage("listMaimemoNotepads")
+    const notepads = await askMaimemo(async () => await sendMessage("listMaimemoNotepads"))
     if (!notepads.ok) throw this.toStop(notepads.error)
     if (!notepads.notepads.some(({ id }) => id === this.action.maimemo?.notepadId)) {
       throw this.toStop({
@@ -239,14 +285,17 @@ class ConnectedAppDestination implements NoteDestination {
   }
 
   async save(word: PageWord, answer: DictionaryAnswer): Promise<void> {
-    const result = await this.send([answer], word)
+    const send = () => this.send([answer], word)
+    const result = await (this.app === "maimemo" ? askMaimemo(send) : send())
     // One it has already is as good as saved.
     if (result.ok) return
     const { error } = result
     if (error.kind === "needs_setup") throw this.toStop(error)
     if (error.kind === "unavailable") {
       // Anki is on this computer: not there for one, it is not there for the next.
-      throw this.app === "anki" ? this.toStop(error) : new Error(error.message ?? error.reason)
+      throw this.app === "anki" || error.reason === "rate_limited"
+        ? this.toStop(error)
+        : new Error(error.message ?? error.reason)
     }
     throw error.reason === "permission_denied" ? this.toStop(error) : new AnswerRefused()
   }

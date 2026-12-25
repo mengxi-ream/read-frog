@@ -45,9 +45,9 @@ function toStop(error: unknown): SavingStopped {
 export class WordSaver {
   /**
    * By the words' ids, those on their way too. Kept so that a word whose note could not be saved
-   * is not paid for twice.
+   * is not paid for twice, as long as it would be looked up the same way.
    */
-  private readonly answers = new Map<string, Promise<DictionaryAnswer>>()
+  private readonly answers = new Map<string, { key: string; answer: Promise<DictionaryAnswer> }>()
 
   constructor(private readonly store: ReturnType<typeof useStore>) {}
 
@@ -139,11 +139,14 @@ export class WordSaver {
   }
 
   private lookUp(word: PageWord, dictionary: Dictionary): Promise<DictionaryAnswer> {
+    const { key, run } = dictionary.prepareLookUp(word)
     const known = this.answers.get(word.id)
-    if (known) return known
-    const answer = dictionary.lookUp(word)
-    this.answers.set(word.id, answer)
-    answer.catch(() => this.answers.delete(word.id))
-    return answer
+    if (known?.key === key) return known.answer
+    const kept = { key, answer: run() }
+    this.answers.set(word.id, kept)
+    kept.answer.catch(() => {
+      if (this.answers.get(word.id) === kept) this.answers.delete(word.id)
+    })
+    return kept.answer
   }
 }

@@ -3,13 +3,17 @@ import { isWordOrShortPhrase } from "@/utils/prompts/selection-context"
 // A machine translator gives a word on its own its commonest sense: "suit" is 西装 in every
 // sentence. Given the sentence with the word in quotes, it translates the word as it stands
 // there, and the quotes in the answer tell which part of it that is. On 400 words of exam
-// papers, that took Microsoft from 264 meanings like an editor's to 321, and Google from 262
-// to 315.
+// papers, that took Microsoft from 264 meanings like an editor's to 323, and Google from 262
+// to 318.
 
 /** Every language's double quotes: the translator puts in those of its target. */
-const DOUBLE_QUOTES = /[“”„‟«»「」『』《》〝〞〟＂"]/gu
+const DOUBLE_QUOTES = /[“”„‟«»「」『』〝〞〟＂"]/gu
+/** Chinese puts them around a title that has no quotes in other languages, so they are not the word's. */
+const TITLE_MARKS = /[《》]/gu
 /** Korean's, which are other languages' apostrophes too. */
 const SINGLE_QUOTES = /['‘’]/gu
+/** Not apostrophes: the first has no letter before it, and the second none after it. */
+const SINGLE_QUOTED = /(?<![\p{L}\p{N}])['‘](?=\S)(.*?\S)['’](?![\p{L}\p{N}])/gu
 /** In a word's translation there is none: the quotes were not the word's. */
 const CLAUSE_MARK = /[,，、.。;；:：!！?？‘’؛،]/u
 const WORD_CHARACTER = /[\p{L}\p{N}]/u
@@ -26,10 +30,11 @@ export interface SentenceAround {
  * the word's are the only ones.
  */
 export function putWordInSentence(word: string, { before, after }: SentenceAround): string | null {
-  if (!isWordOrShortPhrase(word) || word.search(DOUBLE_QUOTES) !== -1) return null
+  const unquoted = (text: string) => text.replace(DOUBLE_QUOTES, "").replace(TITLE_MARKS, "")
+  if (!isWordOrShortPhrase(word) || unquoted(word) !== word) return null
   if (!WORD_CHARACTER.test(before + after)) return null
-  const flat = (text: string) => text.replace(/\s+/gu, " ").replace(DOUBLE_QUOTES, "")
-  return `${flat(before).trimStart()}“${flat(word)}”${flat(after).trimEnd()}\n${flat(word)}`
+  const sentence = `${unquoted(before)}“${word}”${unquoted(after)}`.replace(/\s+/gu, " ").trim()
+  return `${sentence.replace(SINGLE_QUOTED, "$1")}\n${word.replace(/\s+/gu, " ")}`
 }
 
 function readQuoted(sentence: string): string | null {

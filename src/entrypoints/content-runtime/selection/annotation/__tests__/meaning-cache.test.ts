@@ -3,6 +3,8 @@ import type { LookedUpMeaning } from "@/utils/annotate"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { TEST_HOSTED_AI_MODELS } from "@/utils/hosted-ai/__tests__/test-models"
+import { storeHostedAiModels } from "@/utils/hosted-ai/models"
 import { sendMessage } from "@/utils/message"
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>() }))
@@ -66,6 +68,33 @@ describe("a meaning", () => {
     expect(await page.loadMeaningOnce("k", async () => ({ meaning: "诉讼" }))).toEqual({
       meaning: "诉讼",
     })
+  })
+
+  it("is another one in another language that the reader's own prompt doesn't name", async () => {
+    const { getMeaningKey } = await openPage()
+    const keyIn = (targetCode: "ja" | "ko") =>
+      getMeaningKey(
+        { ...marked, text: "He sued. The suit was dropped before the trial began" },
+        {
+          ...request,
+          language: { ...request.language, targetCode },
+          customPromptsConfig: {
+            promptId: "p",
+            patterns: [{ id: "p", name: "Mine", systemPrompt: "Be brief", prompt: "{{input}}" }],
+          },
+        },
+        undefined,
+      )
+    expect(await keyIn("ja")).not.toBe(await keyIn("ko"))
+  })
+
+  it("is another one once the model answers otherwise", async () => {
+    const { getMeaningKey } = await openPage()
+    const keyAt = async (modelRevision: string) => {
+      await storeHostedAiModels([{ ...TEST_HOSTED_AI_MODELS[0], modelRevision }])
+      return await getMeaningKey(marked, request, undefined)
+    }
+    expect(await keyAt("1")).not.toBe(await keyAt("2"))
   })
 
   it("is another one in another sentence, language, prompt or with another provider", async () => {

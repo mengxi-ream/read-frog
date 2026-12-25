@@ -21,7 +21,7 @@ export interface PageState {
   readable: boolean
   /** The text selected on the page, "" for none. */
   selection: string
-  /** The words annotated on the page, in the order they were made. */
+  /** The words annotated on the page, in the order they were made, and then the page's own marks. */
   highlights: PageHighlight[]
 }
 

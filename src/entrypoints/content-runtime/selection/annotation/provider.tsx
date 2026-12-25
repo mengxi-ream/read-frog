@@ -131,9 +131,10 @@ function usageOf(
   }
 }
 
-// One controller for the page, and the one way to annotate on it: from the
-// toolbar's pen, its key, or annotation mode. The meaning comes from the same
-// translation the translate button would show, on the same provider.
+// One controller for the page, and the reader's one way to annotate on it: from
+// the toolbar's pen, its key, or annotation mode. A page of readfrog.app has its
+// marks drawn on it too (`usePageMarks`). The meaning comes from the translate
+// button's provider, which is asked for one that fits between the lines.
 function useAnnotationController(): AnnotationContextValue {
   const store = useStore()
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
@@ -249,7 +250,9 @@ function useAnnotationController(): AnnotationContextValue {
         void trackFeatureUsed({ ...usage, outcome: "success" })
         return gloss
       } catch (error) {
-        return isAbortError(error) ? null : failed(classifyFailureReason(error), error)
+        // The machine translators' requests are not aborted: they can fail afterwards.
+        if (signal?.aborted || isAbortError(error)) return null
+        return failed(classifyFailureReason(error), error)
       }
     },
     [store],

@@ -3,11 +3,12 @@ import type { SaveWordsState } from "../word-saver"
 import type { Config } from "@/types/config/config"
 import { ORPCError } from "@orpc/client"
 import { createStore } from "jotai"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackFeatureUsed } from "@/utils/analytics"
 import { configAtom } from "@/utils/atoms/config"
+import { storageAdapter } from "@/utils/atoms/storage-adapter"
 import { authClient } from "@/utils/auth/auth-client"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { streamBackgroundStructuredObject } from "@/utils/content-script/background-stream-client"
@@ -285,6 +286,46 @@ describe("saving words to the Notebase", () => {
     expect(server.notes.size).toBe(4)
   })
 
+  it("asks for another answer once the word would be looked up another way", async () => {
+    const saver = new WordSaver(store)
+    server.onSave = () => {
+      throw new TypeError("Failed to fetch")
+    }
+    await save(saver, [word(1)])
+    server.onSave = () => {}
+    const { language } = store.get(configAtom)
+    store.set(configAtom, {
+      ...structuredClone<Config>(store.get(configAtom)),
+      language: { ...language, targetCode: language.targetCode === "ja" ? "ko" : "ja" },
+    })
+    await save(saver, [word(1)])
+    expect(lookedUp).toEqual(["word1", "word1"])
+  })
+
+  it("makes no second Notebase where the answer to the first got lost, or its link", async () => {
+    const create = vi.mocked(orpcClient.notebase.create).getMockImplementation()!
+    vi.mocked(orpcClient.notebase.create).mockImplementationOnce((async (...args: any[]) => {
+      await (create as (...args: any[]) => Promise<unknown>)(...args)
+      throw new TypeError("Failed to fetch")
+    }) as never)
+    const saver = new WordSaver(store)
+    const { last } = await save(saver, words(3))
+    expect([last.failed.length, last.saved.length]).toEqual([1, 2])
+    expect((await save(saver, words(3))).last.saved).toHaveLength(3)
+    expect(server.notebases.size).toBe(1)
+    expect(linkedNotebase()!.notebaseId).toBe([...server.notebases.keys()][0])
+    expect(server.notes.size).toBe(3)
+
+    server.notebases.clear()
+    server.notes.clear()
+    setDictionary({ notebaseConnection: undefined })
+    const write = vi.spyOn(storageAdapter, "set").mockRejectedValue(new Error("No space"))
+    await save(new WordSaver(store), words(3))
+    write.mockRestore()
+    expect((await save(new WordSaver(store), words(3))).last.saved).toHaveLength(3)
+    expect(server.notebases.size).toBe(1)
+  })
+
   it("asks for another answer where the Notebase refused what the first one holds", async () => {
     const saver = new WordSaver(store)
     server.onSave = () => {
@@ -425,6 +466,62 @@ describe("saving words to Anki", () => {
     const [toast] = vi.mocked(toastManager.add).mock.calls[0]!
     expect(toast.data).toBeUndefined()
     expect(toast.actionProps).toBeDefined()
+  })
+})
+
+describe("saving words to Maimemo", () => {
+  /** When each call was made. A minute takes 40, as Maimemo does. */
+  let calls: number[]
+  let takesAny: boolean
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    calls = []
+    takesAny = true
+    setDictionary({
+      saveDestination: "maimemo",
+      maimemo: { enabled: true, notepadId: "np", notepadTitle: "考研" },
+    })
+    const refused = {
+      ok: false,
+      error: { kind: "unavailable", reason: "rate_limited", status: 429 },
+    }
+    const call = (count: number) => {
+      const recent = calls.filter((at) => Date.now() - at < 60_000).length
+      calls.push(...Array.from({ length: count }, () => Date.now()))
+      return takesAny && recent + count <= 40
+    }
+    vi.mocked(sendMessage).mockImplementation((async (type: string) => {
+      if (type === "listMaimemoNotepads") {
+        return call(1) ? { ok: true, notepads: [{ id: "np", title: "考研" }] } : refused
+      }
+      if (type !== "saveToConnectedApp") return undefined
+      return call(3) ? { ok: true, saved: 1, duplicates: 0 } : refused
+    }) as never)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("waits when that was too many calls for a minute, and saves the rest after it", async () => {
+    const saving = save(new WordSaver(store), words(30))
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    const { last } = await saving
+    expect(last).toMatchObject({ status: "done", failed: [] })
+    expect(last.saved).toHaveLength(30)
+    // What had to wait was not paid for twice.
+    expect(lookedUp).toHaveLength(30)
+    expect(calls.at(-1)! - calls[0]!).toBeGreaterThan(60_000)
+  })
+
+  it("ends where a minute doesn't help, before the other words are paid for", async () => {
+    server.onLookUp = () => {
+      takesAny = false
+    }
+    const saving = save(new WordSaver(store), words(10))
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    const { last } = await saving
+    expect(last).toMatchObject({ status: "blocked", saved: [], failed: [] })
+    expect(lookedUp).toHaveLength(3)
+    expect(toastManager.add).toHaveBeenCalledOnce()
   })
 })
 

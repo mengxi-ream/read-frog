@@ -32,9 +32,9 @@ import { checkProviderAvailability } from "@/utils/providers/provider-ref"
 
 // The three ways a selection gets translated — hosted Built-in AI, a local
 // LLM, a pure translate provider — shared by the translate button and word
-// annotation, which shows the same translation between the lines. Either
-// caller passes the paragraph(s) the selection sits in, so a word is rendered
-// with the sense it has there.
+// annotation. Either caller passes the paragraph(s) the selection sits in, so a
+// word is rendered with the sense it has there. Annotation, which has little
+// room between the lines, asks for a dictionary's short answer.
 
 /**
  * Page context for the selection prompt, of `page`: the document the selection is in, or the page
