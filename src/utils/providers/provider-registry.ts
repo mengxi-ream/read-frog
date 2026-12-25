@@ -16,6 +16,7 @@ import {
   isTranslateProviderConfig,
 } from "@read-frog/providers"
 import readFrogLogo from "@/assets/providers/read-frog-provider.png?url&no-inline"
+import { isReplacedInBuiltInAiModels } from "@/utils/hosted-ai/replaced-models"
 
 export {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
@@ -172,22 +173,29 @@ function createUnlistedBuiltInAiSelectorItem(
  * selected (as unavailable) instead of a blank. With no list at all, the
  * default model and the selected ones, named by id, so a feature on Built-in
  * AI keeps a menu entry until the list arrives.
+ *
+ * A model listed beside the one that took its place is left out unless it is
+ * selected: cloud sync reads a choice of it as the new model
+ * (`READ_CONVERSIONS`), so picking it would not last.
  */
 export function getBuiltInAiSelectorItems(
   builtInAiModels: BuiltInAiModelList,
   selectedProviderIds: Iterable<string> = [],
 ): SystemProviderSelectorItem[] {
-  const items = (builtInAiModels ?? []).map((model, _, models) =>
-    createBuiltInAiSelectorItem(model, models),
+  const selectedModelIds = [...selectedProviderIds].flatMap(
+    (providerId) => getBuiltInAiModelId(providerId) ?? [],
   )
+  const models = builtInAiModels ?? []
+  const items = models
+    .filter(
+      (model) =>
+        selectedModelIds.includes(model.id) || !isReplacedInBuiltInAiModels(models, model.id),
+    )
+    .map((model) => createBuiltInAiSelectorItem(model, models))
   const listed = new Set(items.map((item) => item.model))
-  const extraModelIds = builtInAiModels ? [] : [DEFAULT_BUILT_IN_AI_MODEL_ID]
-  for (const providerId of selectedProviderIds) {
-    const modelId = getBuiltInAiModelId(providerId)
-    if (modelId !== null) {
-      extraModelIds.push(modelId)
-    }
-  }
+  const extraModelIds = builtInAiModels
+    ? selectedModelIds
+    : [DEFAULT_BUILT_IN_AI_MODEL_ID, ...selectedModelIds]
   for (const modelId of extraModelIds) {
     if (!listed.has(modelId)) {
       listed.add(modelId)

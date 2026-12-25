@@ -59,4 +59,21 @@ describe("reasoning level per use of a Built-in AI model", () => {
     expect(getHostedAiReasoningChoice(builtInAi, "gpt-6.2-sol", "constructor")).toBeUndefined()
     expect(getHostedAiReasoningChoice(builtInAi, "toString", "chat")).toBeUndefined()
   })
+
+  it("is the one picked for the model this one replaced, until it has its own", () => {
+    const builtInAi = {
+      models: {
+        "claude-sonnet-5-5": { reasoning: { chat: "high", pageTranslation: "medium" } },
+        "claude-sonnet-5-6": { reasoning: { chat: "low" } },
+      },
+    }
+
+    expect(getHostedAiReasoningChoice(builtInAi, "claude-sonnet-5-6", "chat")).toBe("low")
+    expect(getHostedAiReasoningChoice(builtInAi, "claude-sonnet-5-6", "pageTranslation")).toBe(
+      "medium",
+    )
+    expect(
+      getHostedAiReasoningChoice(builtInAi, "claude-sonnet-5-6", "videoSubtitles"),
+    ).toBeUndefined()
+  })
 })
