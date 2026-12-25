@@ -1,8 +1,8 @@
 /**
  * Drops the `extra` face that @fontsource-variable/inter has had since 6.0. It covers symbols that
  * Chinese and Japanese text uses, such as ①, ※ and ☆, and Inter draws them for Latin text: ① is
- * taller than its line, ※ half its size. Without it they stay on the CJK font, as `--rf-font-sans`
- * means them to.
+ * taller than its line, ※ half its size. Without it they fall through to the system fonts, as they
+ * did before 6.0.
  */
 module.exports = () => ({
   postcssPlugin: "postcss-drop-inter-extra",
