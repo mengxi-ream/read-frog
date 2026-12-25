@@ -38,7 +38,7 @@ interface SidePanelStateInfo {
   windowId?: number
 }
 
-/** The tab a page's message came from. */
+/** The tab a page's message came from, or the one the popup names. */
 interface SenderTab {
   id?: number
   windowId?: number
@@ -170,9 +170,9 @@ export function getSidePanelApi(extensionBrowser: typeof browser): ChromiumSideP
 type SidePanelWindowState = ReturnType<typeof createSidePanelWindowState>
 
 /**
- * Opens the browser's own panel in the window, which Chrome and Edge do only while the page's
- * click or key is being handled: called before anything is awaited. Resolves with whether it
- * opened, false where the browser turned it down (360's browsers turn every `open()` down, and
+ * Opens the browser's own panel in the window, which Chrome and Edge do only while the click or
+ * key that asked for it is being handled: called before anything is awaited. Resolves with whether
+ * it opened, false where the browser turned it down (360's browsers turn every `open()` down, and
  * `onlyInBrowserWindows` the windows it can't show in); null where there is no panel to open.
  */
 function openBrowserPanel(
