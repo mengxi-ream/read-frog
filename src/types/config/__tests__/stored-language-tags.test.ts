@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { testSeries } from "@/utils/config/__tests__/example/v121"
 import { migrate } from "@/utils/config/migration-scripts/v121-to-v122"
-import { migrate as moveOffDroppedModels } from "@/utils/config/migration-scripts/v132-to-v133"
+import { migrate as migrateV132ToV133 } from "@/utils/config/migration-scripts/v132-to-v133"
+import { migrate as migrateV159ToV160 } from "@/utils/config/migration-scripts/v159-to-v160"
 import { configSchema } from "../config"
 
-// The v121 fixtures use gemini-2.5-pro and deepseek-v4-flash, which v132-to-v133 moves off and
-// the model lists dropped in v138. Model ids are not what this file tests, so every fixture
-// starts on the models v132-to-v133 writes.
+// The v121 fixtures use gemini-2.5-pro, deepseek-v4-flash and gpt-4o-mini, which the model lists
+// have dropped since. Model ids are not what this file tests, so every fixture starts on the
+// models that v132-to-v133 and v159-to-v160 write.
 function fixture(id: string) {
-  return moveOffDroppedModels(structuredClone(testSeries[id]!.config))
+  return migrateV159ToV160(migrateV132ToV133(structuredClone(testSeries[id]!.config)))
 }
 
 // A UI context can read storage before the background's v121 → v122 migration
