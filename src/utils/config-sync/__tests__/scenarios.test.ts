@@ -8,6 +8,7 @@ import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v
 import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v148-to-v149"
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
 import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
+import { migrate as migrateV159ToV160 } from "@/utils/config/migration-scripts/v159-to-v160"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
@@ -2225,7 +2226,7 @@ describe("models dropped from the lists (v157-to-v158)", () => {
     },
     {
       id: "openrouter-mine",
-      standIn: "openai/gpt-4.1-mini",
+      standIn: "openai/gpt-5.6-luna",
       removed: "x-ai/grok-4-fast:free",
       now: "google/gemma-4-31b-it:free",
     },
@@ -2272,8 +2273,131 @@ describe("models dropped from the lists (v157-to-v158)", () => {
           ...structuredClone(DEFAULT_PROVIDER_CONFIG.openrouter),
           id: "openrouter-mine",
           name: "My OpenRouter",
-          model: { model: "openai/gpt-4.1-mini", isCustomModel: false, customModel: null },
+          model: { model: "openai/gpt-5.6-luna", isCustomModel: false, customModel: null },
         },
+      )
+    })
+    await settle(a, b)
+    keptAsRemoved(a, b)
+    for (const { id, removed } of MOVES) {
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: removed })
+    }
+
+    update(b)
+    const sinceB = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, sinceB)).toEqual([])
+    expect(b.state.unlandable).toEqual({})
+    for (const { id, removed, now } of MOVES) {
+      expect(providerModel(b.config, id).model).toBe(now)
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: removed })
+    }
+
+    update(a)
+    const sinceA = a.server().requests.length
+    await settle(a, b)
+    expect(pushedKeys(a, sinceA)).toEqual([])
+    expect(a.state.unlandable).toEqual({})
+    for (const { id, now } of MOVES) {
+      expect(providerModel(a.config, id).model).toBe(now)
+    }
+
+    const c = new Device("C", cloud)
+    await c.sync()
+    expect(c.state.unlandable).toEqual({})
+    for (const { id, now } of MOVES) {
+      expect(providerModel(c.config, id).model).toBe(now)
+    }
+  })
+})
+
+describe("models dropped from the lists (v159-to-v160)", () => {
+  // The build before: none of these models read another way. The filter also drops the
+  // conversions v148, v149 and v158 register, which no record here reaches.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "provider" && conversion.field === "model"),
+    ),
+  }
+
+  // Once @read-frog/providers drops the removed models, this build's schema no longer takes
+  // them, so the build before is played with models both builds list, each standing for one.
+  // Once the devices are in step, each stand-in becomes its removed model wherever the build
+  // before kept it: in the cloud's records, in each device's base and in the config its update
+  // migrates.
+  const MOVES = [
+    {
+      type: "openai",
+      id: "openai-mine",
+      standIn: "gpt-5.4-mini",
+      removed: "gpt-4o-mini",
+      now: "gpt-6-luna",
+    },
+    {
+      type: "bedrock",
+      id: "bedrock-mine",
+      standIn: "us.anthropic.claude-opus-4-7",
+      removed: "us.anthropic.claude-opus-4-1-20250805-v1:0",
+      now: "us.anthropic.claude-opus-4-8",
+    },
+    {
+      type: "openrouter",
+      id: "openrouter-mine",
+      standIn: "deepseek/deepseek-v4-flash",
+      removed: "openai/gpt-4.1-mini",
+      now: "openai/gpt-5.6-luna",
+    },
+    {
+      type: "huggingface",
+      id: "huggingface-mine",
+      standIn: "deepseek-ai/DeepSeek-V3.1",
+      removed: "deepseek-ai/DeepSeek-R1",
+      now: "Qwen/Qwen3.5-9B",
+    },
+  ] as const
+
+  function asWrittenBefore<T>(value: T): T {
+    let json = JSON.stringify(value)
+    for (const { standIn, removed } of MOVES) {
+      json = json.replaceAll(`"${standIn}"`, `"${removed}"`)
+    }
+    return JSON.parse(json) as T
+  }
+
+  function keptAsRemoved(...devices: Device[]) {
+    const server = devices[0]!.server()
+    for (const { id } of MOVES) {
+      const record = server.record("provider", id)!
+      record.data = asWrittenBefore(record.data)
+    }
+    for (const device of devices) device.storedState = asWrittenBefore(device.storedState)
+  }
+
+  function providerModel(config: Config, id: string): { model: string } {
+    return (findProvider(config, id) as unknown as { model: { model: string } }).model
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateV159ToV160(asWrittenBefore(config)))
+    device.restart()
+  }
+
+  it("moves every device off them onto their replacements, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      config.providersConfig.push(
+        ...MOVES.map(
+          ({ type, id, standIn }) =>
+            ({
+              ...structuredClone(DEFAULT_PROVIDER_CONFIG[type]),
+              id,
+              name: `My ${type}`,
+              model: { model: standIn, isCustomModel: false, customModel: null },
+            }) as Config["providersConfig"][number],
+        ),
       )
     })
     await settle(a, b)
