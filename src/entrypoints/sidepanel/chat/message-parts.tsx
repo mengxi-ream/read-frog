@@ -583,8 +583,8 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
 }
 
 /**
- * What went with the user's message, above it on the right: the page and the
- * its highlights as tags, then the selection as a quote.
+ * What went with the user's message, above it on the right: the page and its
+ * highlights as tags, then the selection as a quote.
  */
 export function MessageContext({
   page,

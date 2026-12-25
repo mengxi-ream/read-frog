@@ -108,11 +108,11 @@ export type UserContentPart = Exclude<UserModelMessage["content"], string>[numbe
 /**
  * A user's message as the model reads it: the images they attached, what they
  * typed or the selection toolbar card they ran, then their date, the page they
- * were on, what they had selected there and the words they had marked on it.
+ * were on, what they had selected there and what they had marked on it.
  * Images come first, as Anthropic advises. Each is given as `image` makes it:
- * the image, or a line in its place. The page, the selection and the marked
- * words ride on the message, not in the system prompt: a prompt that changed
- * with the page could not be served from a provider's prompt cache.
+ * the image, or a line in its place. The page, the selection and the
+ * highlights ride on the message, not in the system prompt: a prompt that
+ * changed with the page could not be served from a provider's prompt cache.
  */
 export function toUserModelMessage(
   message: ChatUIMessage,

@@ -23,7 +23,7 @@ import { highlightsLabel } from "./highlights-label"
 // What goes with the message being written, as chips: 28px, 12px words, a 14px
 // icon, the ✕ right after the words. One chip per kind, in at most two rows:
 // what is read (the page, the selection) shares the first and is cut to fit;
-// what is counted (the highlighted words, the images) has the second, and
+// what is counted (the highlights, the images) has the second, and
 // wraps rather than being cut.
 
 const CHIP_CLASS_NAME =
@@ -52,7 +52,7 @@ function Chip({
   state?: "idle" | "processing" | "error" | "done"
   /** Only the icon and the ✕; `title` is its tooltip. */
   compact?: boolean
-  /** A count ("6 words"): never cut; it wraps to the next line instead. */
+  /** A count ("6 highlights"): never cut; it wraps to the next line instead. */
   counted?: boolean
   /** What pressing the chip does, over the whole of it. */
   trigger?: ReactNode

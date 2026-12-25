@@ -4,9 +4,9 @@ import { sentenceAround, sentenceWith } from "@/utils/difficult-words/sentence"
 import { getBlockText } from "./text-offsets"
 
 /**
- * How much of a highlight's sentence goes to Chat on each side of it, in
- * characters: a whole sentence nearly always, and not a whole paragraph where
- * the page has no full stops.
+ * How much of its sentence marked text goes with on each side, to Chat and to
+ * what looks up its meaning, in characters: a whole sentence nearly always, and
+ * not a whole paragraph where the page has no full stops.
  */
 export const SENTENCE_SIDE_MAX = 160
 

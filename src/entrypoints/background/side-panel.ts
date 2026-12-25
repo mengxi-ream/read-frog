@@ -433,8 +433,8 @@ export function createChatFollowUpHandler({
 }
 
 /**
- * Opens Chat for the words annotated on a page, from annotation mode's pill: in a new
- * conversation, which sends nothing. The panel reads the page's highlights itself and offers
+ * Opens Chat for a page's highlights, from annotation mode's pill: in a new
+ * conversation, which sends nothing. The panel reads the highlights itself and offers
  * them with the next message.
  */
 export function createChatHighlightsHandler({

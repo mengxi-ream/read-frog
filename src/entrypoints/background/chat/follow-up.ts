@@ -73,10 +73,11 @@ function followUpQuestion(
 
 /**
  * Starts the conversation a question asked under a selection toolbar card, or
- * by a page, opens in Chat: a new one each time, with the card at its start and the
- * question answered as if it were sent from the side panel, about the tab it
- * was asked on. Resolves with the conversation's id once the question is saved
- * in it; the answer goes on in the background (`startChatRunInBackground`).
+ * by a page, opens in Chat: a new one each time, with the card at its start if
+ * there is one, and the question answered as if it were sent from the side
+ * panel, about the tab it was asked on. Resolves with the conversation's id
+ * once the question is saved in it; the answer goes on in the background
+ * (`startChatRunInBackground`).
  */
 export async function startChatFollowUp(
   request: ChatFollowUpRequest,

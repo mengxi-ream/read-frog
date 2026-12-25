@@ -88,7 +88,7 @@ const onPage =
 
 /**
  * Every suggestion, in the order they are offered: what the user selected
- * first, then the words they annotated, then the page, then their notebooks. The first
+ * first, then the words they highlighted, then the page, then their notebooks. The first
  * `CHAT_SUGGESTIONS_SHOWN` that apply are shown. A new suggestion is an entry
  * here and its text in the locales; a new kind of page is a `ChatPageKind`
  * that `chatPageKind` tells apart.

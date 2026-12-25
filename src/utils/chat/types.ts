@@ -24,8 +24,9 @@ export interface ChatHighlight {
   text: string
   /**
    * The meaning the page showed under it, or in a list of its own as a page of readfrog.app does,
-   * from selection translation's provider. None while it was still on its way, where it could not
-   * be had, or where the lines had no room for one and no list has it.
+   * from selection translation's provider. None for a mark such a page wants no meaning of, as a
+   * passage or a word before the answers are checked, while it was still on its way, where it
+   * could not be had, or where the lines had no room for one and no list has it.
    */
   shown?: string
   /**

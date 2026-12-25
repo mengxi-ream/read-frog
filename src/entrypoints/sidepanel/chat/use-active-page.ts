@@ -18,11 +18,11 @@ export function toActivePage(
 const UNREAD: PageState = { readable: true, selection: "", highlights: NO_HIGHLIGHTS }
 
 /**
- * The text selected on the page, the words annotated on it, and whether the
- * page can be read at all, read when the user comes to the panel: when the
- * pointer enters it or it takes focus, and when the page changes. The panel is
- * not told of every selection or annotation as it is made; it asks when it
- * matters. `read` is the host's (`PanelHost.readPageState`).
+ * The text selected on the page, its highlights, and whether the page can be
+ * read at all, read when the user comes to the panel: when the pointer enters
+ * it or it takes focus, and when the page changes. The panel is not told of
+ * every selection or highlight as it is made; it asks when it matters. `read`
+ * is the host's (`PanelHost.readPageState`).
  */
 export function usePageState(
   page: ActivePage | null,
