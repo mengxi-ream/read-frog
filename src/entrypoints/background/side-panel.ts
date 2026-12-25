@@ -38,7 +38,7 @@ interface SidePanelStateInfo {
   windowId?: number
 }
 
-/** The tab a page's message came from. */
+/** The tab a page's message came from, or the one the popup names. */
 interface SenderTab {
   id?: number
   windowId?: number
@@ -170,9 +170,9 @@ export function getSidePanelApi(extensionBrowser: typeof browser): ChromiumSideP
 type SidePanelWindowState = ReturnType<typeof createSidePanelWindowState>
 
 /**
- * Opens the browser's own panel in the window, which Chrome and Edge do only while the page's
- * click or key is being handled: called before anything is awaited. Resolves with whether it
- * opened, false where the browser turned it down (360's browsers turn every `open()` down, and
+ * Opens the browser's own panel in the window, which Chrome and Edge do only while the click or
+ * key that asked for it is being handled: called before anything is awaited. Resolves with whether
+ * it opened, false where the browser turned it down (360's browsers turn every `open()` down, and
  * `onlyInBrowserWindows` the windows it can't show in); null where there is no panel to open.
  */
 function openBrowserPanel(
@@ -199,8 +199,8 @@ function openBrowserPanel(
 }
 
 /**
- * Opens or closes the side panel for the tab a page's click or key came from: the browser's own
- * where it opens one, the one in the page elsewhere.
+ * Opens or closes the side panel for the tab a page's click or key came from, or the one the popup
+ * names: the browser's own where it opens one, the one in the page elsewhere.
  */
 export function createToggleSidePanelHandler({
   getApi,
@@ -211,10 +211,13 @@ export function createToggleSidePanelHandler({
   windowState?: SidePanelWindowState
   inPage: Pick<InPagePanels, "toggle" | "giveWay">
 }) {
-  return (message: { sender?: { tab?: SenderTab } }): Promise<SidePanelToggleResult> => {
-    const tab = message.sender?.tab
+  return (message: {
+    data?: { tab: SenderTab }
+    sender?: { tab?: SenderTab }
+  }): Promise<SidePanelToggleResult> => {
+    const tab = message.data?.tab ?? message.sender?.tab
     if (typeof tab?.id !== "number") {
-      log.warn("Cannot toggle the side panel without the sender's tab", { sender: message.sender })
+      log.warn("Cannot toggle the side panel without a tab", { sender: message.sender })
       return Promise.resolve({ ok: false, reason: "missing-tab" })
     }
     const tabId = tab.id

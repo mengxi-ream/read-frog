@@ -13,7 +13,7 @@ import { SidePanelTile } from "./side-panel-tile"
 import { TranslationSettingsTile } from "./translation-settings-tile"
 
 /**
- * The popup's window and tab, read as the popup opens, for the Side panel tile, which opens the
+ * The popup's window and tab, read as the popup opens, for the Side panel tile, which asks for the
  * panel before anything is awaited.
  */
 function usePopupWindow(): PopupWindow | null {

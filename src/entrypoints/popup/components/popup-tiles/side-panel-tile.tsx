@@ -1,5 +1,4 @@
 import { useAtomValue } from "jotai"
-import { browser } from "#imports"
 import { layoutSidebarRight } from "@/components/icons/animated/defs"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
@@ -20,31 +19,23 @@ export interface PopupWindow {
   tabId: number | null
 }
 
-interface ChromiumSidePanelApi {
-  open?: (options: { windowId: number }) => Promise<void>
-}
-
 /**
- * Opens the side panel: Chrome's and Edge's own where they open it, which they do only while the
+ * Opens the side panel, or closes it if it is open, as the frog and the panel key do: through the
+ * background, which keeps which windows have it open. Chrome and Edge open theirs only while the
  * click is being handled, so the popup's window is read as the popup opens and nothing is awaited
- * before `open`. Not in an installed web app's window, where Chrome's panel shows nothing and
- * Brave's crashes the browser (the extensions button shows in its title bar too). Elsewhere, and
- * where the browser turns `open` down (360's browsers), the panel opens in the tab's page.
- * Resolves with whether either opened.
+ * before the message. The window is left out where it is not a browser window, for the panel in the
+ * page: in an installed web app's (the extensions button shows in its title bar too) Chrome's
+ * panel shows nothing and Brave's crashes the browser, and a background the click woke doesn't
+ * know the window's type yet. Resolves with whether it opened or closed.
  */
-async function openSidePanel(popupWindow: PopupWindow | null): Promise<boolean> {
-  const { sidePanel } = browser as unknown as { sidePanel?: ChromiumSidePanelApi }
-  const inBrowserWindow = popupWindow?.type === undefined || popupWindow.type === "normal"
-  const browserPanel =
-    typeof sidePanel?.open === "function" && typeof popupWindow?.id === "number" && inBrowserWindow
-      ? sidePanel.open({ windowId: popupWindow.id }).then(
-          () => true,
-          () => false,
-        )
-      : undefined
-  if (browserPanel && (await browserPanel)) return true
+async function toggleSidePanel(popupWindow: PopupWindow | null): Promise<boolean> {
   if (typeof popupWindow?.tabId !== "number") return false
-  return await sendMessage("openInPagePanel", { tabId: popupWindow.tabId }).catch(() => false)
+  const inBrowserWindow = popupWindow.type === undefined || popupWindow.type === "normal"
+  const windowId = inBrowserWindow ? (popupWindow.id ?? undefined) : undefined
+  return await sendMessage("toggleSidePanel", { tab: { id: popupWindow.tabId, windowId } }).then(
+    (result) => result.ok,
+    () => false,
+  )
 }
 
 export function SidePanelTile({ popupWindow }: { popupWindow: PopupWindow | null }) {
@@ -59,10 +50,10 @@ export function SidePanelTile({ popupWindow }: { popupWindow: PopupWindow | null
             icon={layoutSidebarRight}
             label={getFeatureTitle("sidePanel")}
             onClick={() => {
-              // The popup closes once the panel is open. Where none opened, as on a page the
-              // browser keeps extensions out of, it stays and says so.
-              void openSidePanel(popupWindow).then((opened) => {
-                if (opened) {
+              // The popup closes once the panel has opened or closed. Where it did neither, as on a
+              // page the browser keeps extensions out of, it stays and says so.
+              void toggleSidePanel(popupWindow).then((toggled) => {
+                if (toggled) {
                   popupHost().close()
                   return
                 }

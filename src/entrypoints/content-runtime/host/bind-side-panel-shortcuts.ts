@@ -19,7 +19,7 @@ export async function bindSidePanelShortcutKeys() {
 
   const shortcuts = getSidePanelShortcuts(config.sidePanel)
   const registrations = [
-    { shortcut: shortcuts.panel, run: () => sendMessage("toggleSidePanel") },
+    { shortcut: shortcuts.panel, run: () => sendMessage("toggleSidePanel", undefined) },
     {
       shortcut: shortcuts.translate,
       run: () => sendMessage("openSidePanelTool", { tool: "translate" }),

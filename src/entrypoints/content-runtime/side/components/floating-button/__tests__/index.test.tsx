@@ -308,7 +308,7 @@ describe("floatingButton controls", () => {
       "tryToSetEnablePageTranslationOnContentScript",
       expect.objectContaining({ enabled: true }),
     )
-    expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel")
+    expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
   })
 
   function clickFrog() {
@@ -346,7 +346,7 @@ describe("floatingButton controls", () => {
 
       const mainButton = clickFrog()
 
-      expect(sendMessage).toHaveBeenCalledWith("toggleSidePanel")
+      expect(sendMessage).toHaveBeenCalledWith("toggleSidePanel", undefined)
       await waitFor(() => expect(toastAddMock).toHaveBeenCalledWith(cannotOpenToast(mainButton)))
       expect(sendMessage).not.toHaveBeenCalledWith(
         "tryToSetEnablePageTranslationOnContentScript",
