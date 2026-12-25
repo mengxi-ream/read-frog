@@ -62,6 +62,7 @@ function renderMenu(menu = <UserAccountMenuPopup />) {
   )
 }
 
+const queryTooltip = () => document.querySelector("[data-slot=tooltip-content][data-open]")
 const findRetry = () => screen.findByRole("button", { name: /account\.checkFailedRetry/ })
 const queryLogIn = () => screen.queryByRole("button", { name: "account.login" })
 
@@ -134,23 +135,44 @@ describe("UserAccountMenuPopup", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("asks once per retry, stays busy meanwhile, and shows the error again when it fails", async () => {
+  it("asks once per retry, stays busy meanwhile, and says so again when it fails", async () => {
     mocks.getSession.mockImplementation(serverError)
     renderMenu()
     const retry = await findRetry()
+    act(() => retry.focus())
+    await waitFor(() => expect(queryTooltip()).toHaveTextContent("account.checkFailed"))
 
     let respond = (_response: Response) => {}
     mocks.getSession.mockReturnValue(new Promise((resolve) => (respond = resolve)))
     fireEvent.click(retry)
     await waitFor(() => expect(retry).toHaveAttribute("aria-disabled", "true"))
     fireEvent.click(retry)
-    expect(screen.getByRole("alert")).toBeInTheDocument()
+    expect(queryTooltip()).not.toBeInTheDocument()
+    // Gone, so that a screen reader reads it out again when it comes back.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(mocks.getSession).toHaveBeenCalledTimes(2)
 
     respond(await serverError())
     await waitFor(() => expect(retry).not.toHaveAttribute("aria-disabled", "true"))
     expect(screen.getByRole("alert")).toBeInTheDocument()
+    expect(queryTooltip()).toBeInTheDocument()
     expect(mocks.getSession).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the reason closed after a failed retry the reader has moved away from", async () => {
+    mocks.getSession.mockImplementation(serverError)
+    renderMenu()
+    const retry = await findRetry()
+    act(() => retry.focus())
+    await waitFor(() => expect(queryTooltip()).toBeInTheDocument())
+
+    fireEvent.click(retry)
+    await waitFor(() => expect(retry).toHaveAttribute("aria-disabled", "true"))
+    act(() => retry.blur())
+    await waitFor(() => expect(retry).not.toHaveAttribute("aria-disabled", "true"))
+
+    expect(screen.getByRole("alert")).toBeInTheDocument()
+    expect(queryTooltip()).not.toBeInTheDocument()
   })
 
   it("frees Retry once a newer check fails, while the request it replaced still hangs", async () => {

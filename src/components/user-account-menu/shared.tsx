@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import guest from "@/assets/icons/avatars/guest.svg"
 import { PlanBadge } from "@/components/badges/plan-badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/base-ui/avatar"
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@/components/ui/base-ui/avatar"
 import { Button } from "@/components/ui/base-ui/button"
 import { DropdownMenuItem } from "@/components/ui/base-ui/dropdown-menu"
 import { anchoredToastManager, toastManager } from "@/components/ui/base-ui/toast"
@@ -311,14 +311,17 @@ export function AccountNameWithPlan({
 export function AccountAvatar({
   account,
   size = "sm",
+  hasError = false,
 }: {
   account: AccountMenu
   size?: "default" | "sm" | "lg"
+  hasError?: boolean
 }) {
   return (
     <Avatar size={size} className={cn(account.isPending && "animate-pulse")}>
       <AvatarImage src={account.avatarSrc || ""} alt={account.displayName} />
       <AvatarFallback>{account.fallbackText}</AvatarFallback>
+      {hasError && <AvatarBadge className="bg-destructive" />}
     </Avatar>
   )
 }
@@ -338,12 +341,11 @@ export function RetryCheckIcon({
 export function RetryCheckButton({
   account,
   size = "sm",
-}: {
-  account: AccountMenu
-  size?: ComponentProps<typeof Button>["size"]
-}) {
+  ...props
+}: { account: AccountMenu } & Omit<ComponentProps<typeof Button>, "onClick" | "disabled">) {
   return (
     <Button
+      {...props}
       size={size}
       variant="outline"
       focusableWhenDisabled
