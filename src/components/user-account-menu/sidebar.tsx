@@ -13,6 +13,7 @@ import {
   AccountAvatar,
   AccountNameWithPlan,
   LogoutMenuItem,
+  RetryCheckIcon,
   WebAppMenuItem,
   useUserAccountMenu,
 } from "./shared"
@@ -59,6 +60,30 @@ export function UserAccountMenuSidebar() {
           >
             {avatar}
             <span className="truncate font-medium">{i18n.t("account.login")}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    ))
+    .with(ACCOUNT_STATE.CHECK_FAILED, () => (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            size="lg"
+            tooltip={i18n.t("account.checkFailed")}
+            aria-disabled={account.isRetryingCheck}
+            onClick={account.retryCheck}
+            className="cursor-pointer"
+          >
+            {avatar}
+            <div className="grid min-w-0 flex-1 gap-0.5 text-left leading-tight">
+              <span className="truncate text-xs text-destructive">
+                {i18n.t("account.checkFailed")}
+              </span>
+              <span className="flex items-center gap-1 text-sm font-medium">
+                <RetryCheckIcon account={account} className="size-3.5" />
+                {i18n.t("account.checkFailedRetry")}
+              </span>
+            </div>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Progress, ProgressLabel } from "@/components/ui/base-ui/progress"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
+import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 
 /**
@@ -48,6 +49,17 @@ export function UsageGroup({
 /** A line standing in for the bars: signed out, no plan, or the request failed. */
 export function UsageNotice({ children }: { children: ReactNode }) {
   return <p className="text-[13px] leading-[18px] text-muted-foreground">{children}</p>
+}
+
+/** The line when no session was read: signed out, or not known because the check failed. */
+export function NoSessionNotice({ sessionCheckFailed }: { sessionCheckFailed: boolean }) {
+  return (
+    <UsageNotice>
+      {sessionCheckFailed
+        ? i18n.t("options.videoSubtitles.aiQuota.loadError")
+        : i18n.t("options.usage.logInToView")}
+    </UsageNotice>
+  )
 }
 
 /**

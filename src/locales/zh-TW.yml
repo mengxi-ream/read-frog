@@ -10,6 +10,8 @@ account:
   grantAccess: 授予存取權限
   grantAccessHint: 需要存取 readfrog.app
   grantAccessError: 授予存取權限失敗，請重試
+  checkFailed: 無法確認登入狀態
+  checkFailedRetry: 重試
 dataTypes:
   string: 文字
   number: 數字

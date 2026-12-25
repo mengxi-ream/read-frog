@@ -12,6 +12,7 @@ import { i18n } from "@/utils/i18n"
 import { UsageGroupLink, useCreditPackOffer } from "../credit-pack-offer"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
+  NoSessionNotice,
   UsageGroup,
   UsageNotice,
   UsagePoolRow,
@@ -134,10 +135,18 @@ function OneTimeCreditUsage({ credit }: { credit: HostedAiOneTimeCreditStatus })
  * The Built-in AI pools, in the order the server draws on them: recurring
  * pools, then one-time ones. Guests are told to log in rather than shown their
  * pool — all a guest holds is an ephemeral IP-keyed trial, not worth a bar.
+ * With `sessionCheckFailed` they may not be guests, so the line says the quota
+ * couldn't be loaded.
  * The AI pack's link sits beside the title for an account that may buy it,
  * unless `showBuyLink` is off, as in the popup's usage panel.
  */
-export function BuiltInAiUsage({ showBuyLink = true }: { showBuyLink?: boolean }) {
+export function BuiltInAiUsage({
+  showBuyLink = true,
+  sessionCheckFailed = false,
+}: {
+  showBuyLink?: boolean
+  sessionCheckFailed?: boolean
+}) {
   const { status, isSignedIn, isPending, isError } = useHostedAiStatus()
   const pools = getHostedAiPools(status)
   const creditPackOffer = useCreditPackOffer("aiCredit", { enabled: showBuyLink })
@@ -147,7 +156,7 @@ export function BuiltInAiUsage({ showBuyLink = true }: { showBuyLink?: boolean }
       return <UsagePoolRowSkeleton />
     }
     if (!isSignedIn) {
-      return <UsageNotice>{i18n.t("options.usage.logInToView")}</UsageNotice>
+      return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
     }
     if (isError || pools.length === 0) {
       return <UsageNotice>{i18n.t("hostedAi.availability.serviceUnavailable")}</UsageNotice>
