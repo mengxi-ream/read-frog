@@ -2,6 +2,7 @@ import type { SyncJson } from "./format"
 import { REPLACEMENTS as V149_REPLACEMENTS } from "@/utils/config/migration-scripts/v148-to-v149"
 import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v153"
 import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
+import { REPLACEMENTS as V160_REPLACEMENTS } from "@/utils/config/migration-scripts/v159-to-v160"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -128,6 +129,13 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     kind: "provider",
     field: "model",
     convert: (value, record) => moveOffRemovedModel(value, record, V158_REPLACEMENTS),
+  },
+  // v159-to-v160: the models OpenAI, Bedrock and OpenRouter shut down in January 2027, and four
+  // Hugging Face no longer serves, by the migration's own frozen table. No releasedAt, as for v149.
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => moveOffRemovedModel(value, record, V160_REPLACEMENTS),
   },
 ]
 
