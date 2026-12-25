@@ -10,6 +10,8 @@ account:
   grantAccess: Erişim ver
   grantAccessHint: readfrog.app erişimi gerekiyor
   grantAccessError: Erişim verilemedi. Lütfen tekrar deneyin.
+  checkFailed: Oturum durumu kontrol edilemedi
+  checkFailedRetry: Tekrar dene
 dataTypes:
   string: Metin
   number: Sayı

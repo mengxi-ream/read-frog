@@ -1,5 +1,6 @@
 import type { SmartContextNotice } from "./notice"
 import { useAtom } from "jotai"
+import { match } from "ts-pattern"
 import { HelpTooltip } from "@/components/help-tooltip"
 import { useLlmFeatureStatuses } from "@/components/llm-providers/use-llm-feature-statuses"
 import { Switch } from "@/components/ui/base-ui/switch"
@@ -7,6 +8,7 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { useResolvedAccountPlan } from "@/components/user-account-menu/shared"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { authClient } from "@/utils/auth/auth-client"
+import { getSessionStatus } from "@/utils/auth/session-status"
 import { getFeatureLabelI18nKey } from "@/utils/constants/feature-providers"
 import { pricingUrl } from "@/utils/error-action"
 import { formatUiList, i18n } from "@/utils/i18n"
@@ -58,9 +60,14 @@ function showNotice(notice: NonNullable<SmartContextNotice<ContextAwareFeatureKe
  */
 export function AISmartContext() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
-  const { data: session, isPending: isSessionPending } = authClient.useSession()
-  // A signed-out session goes back to pending whenever it is read again; one with a user is known.
-  const signedIn = session?.user ? true : isSessionPending ? undefined : false
+  const { data: session, isPending, error } = authClient.useSession()
+  const sessionStatus = getSessionStatus({ hasUser: !!session?.user, isPending, error })
+  const signedIn = match(sessionStatus)
+    .with("ready", () => true)
+    .with("guest", () => false)
+    // Not known, and a member must not be told to upgrade on a guess.
+    .with("loading", "error", () => undefined)
+    .exhaustive()
   const member = isMemberPlan({ signedIn, plan: useResolvedAccountPlan() })
   const statuses = useLlmFeatureStatuses(CONTEXT_AWARE_FEATURE_KEYS)
 

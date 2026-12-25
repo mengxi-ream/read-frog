@@ -10,6 +10,8 @@ account:
   grantAccess: 액세스 허용
   grantAccessHint: readfrog.app 액세스 권한이 필요합니다
   grantAccessError: 액세스 허용에 실패했습니다. 다시 시도해 주세요.
+  checkFailed: 로그인 상태를 확인할 수 없습니다
+  checkFailedRetry: 다시 시도
 dataTypes:
   string: 텍스트
   number: 숫자

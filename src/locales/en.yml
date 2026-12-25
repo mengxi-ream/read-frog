@@ -10,6 +10,8 @@ account:
   grantAccess: Grant access
   grantAccessHint: Needs access to readfrog.app
   grantAccessError: Failed to grant access. Please try again.
+  checkFailed: "Couldn't check your sign-in"
+  checkFailedRetry: Retry
 dataTypes:
   string: Text
   number: Number

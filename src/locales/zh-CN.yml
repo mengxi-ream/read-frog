@@ -10,6 +10,8 @@ account:
   grantAccess: 授予访问权限
   grantAccessHint: 需要访问 readfrog.app
   grantAccessError: 授予访问权限失败，请重试
+  checkFailed: 无法确认登录状态
+  checkFailedRetry: 重试
 dataTypes:
   string: 文本
   number: 数字

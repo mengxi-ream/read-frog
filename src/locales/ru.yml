@@ -10,6 +10,8 @@ account:
   grantAccess: Предоставить доступ
   grantAccessHint: Нужен доступ к readfrog.app
   grantAccessError: Не удалось предоставить доступ. Попробуйте ещё раз.
+  checkFailed: Не удалось проверить вход
+  checkFailedRetry: Повторить
 dataTypes:
   string: Текст
   number: Число
