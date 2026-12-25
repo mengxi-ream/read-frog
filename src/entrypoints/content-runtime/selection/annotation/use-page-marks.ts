@@ -6,9 +6,10 @@ import {
   PAGE_TOOLS_MARK_REMOVED_TYPE,
   PAGE_TOOLS_MARKS_TYPE,
   PAGE_TOOLS_MAX_MEANING_LENGTH,
+  PAGE_TOOLS_PROMPT_SIGN_IN_TYPE,
   PAGE_TOOLS_RETRY_MEANINGS_TYPE,
 } from "@read-frog/definitions"
-import { useStore } from "jotai"
+import { atom, useStore } from "jotai"
 import { useEffect, useRef } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -37,6 +38,9 @@ const FAILED_TOAST_ID = "page-marks-failed"
 const MAX_LOADING = 3
 const limit = createLimiter(MAX_LOADING)
 
+/** Meanings come from selection translation's provider. */
+const meaningProviderIdAtom = atom((get) => get(selectionToolbarTranslateRequestAtom).provider?.id)
+
 function toastFailure(title: string, description?: string) {
   toastManager.add({
     id: FAILED_TOAST_ID,
@@ -50,8 +54,8 @@ function toastFailure(title: string, description?: string) {
  * The marks a page of readfrog.app handed over, drawn among the reader's own
  * annotations, and their meanings, which the page is told of. The page asked
  * for them, not the reader: where one doesn't come, the mark stays, and a
- * toast says why, never a dialog. That the reader is not signed in, the page
- * says.
+ * toast says why, never a dialog. That the reader is not signed in, only the
+ * page is told, and it says when to ask them to.
  */
 export function usePageMarks(getController: () => AnnotationController, loadGloss: LoadGloss) {
   const store = useStore()
@@ -60,10 +64,15 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
   useEffect(() => {
     if (!isOfficialSitePage()) return undefined
 
+    const prompt = {
+      feature: "selectionTranslation",
+      analyticsFeature: ANALYTICS_FEATURE.WORD_ANNOTATION,
+    } as const
+    let signInRefusal: unknown
+
     const onFailed = (error?: unknown) => {
       void promptForBuiltInAiRefusal(error, {
-        feature: "selectionTranslation",
-        analyticsFeature: ANALYTICS_FEATURE.WORD_ANNOTATION,
+        ...prompt,
         trigger: "auto",
         mayOpenDialog: () => false,
       }).then((prompted) => {
@@ -83,9 +92,10 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
         sentence: marked.sentence,
         surface: ANALYTICS_SURFACE.WEBSITE,
         onFailed: (error) => {
-          // The page offers the way to sign in itself.
-          if (getBuiltInAiRefusalKind(error) === "logIn") refusal.needsSignIn = true
-          else onFailed(error)
+          if (getBuiltInAiRefusalKind(error) === "logIn") {
+            refusal.needsSignIn = true
+            signInRefusal = error
+          } else onFailed(error)
         },
       })
       return { meaning, ...refusal }
@@ -109,12 +119,19 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
               "selectionTranslation",
             )
           : undefined
+      const isSwitched = () => store.get(meaningProviderIdAtom) !== provider.id
       const key = await getMeaningKey(marked, { ...request, provider }, reasoning)
-      const known = await getKnownMeaning(key)
-      if (known) return known
-      return await limit(async () =>
-        isWanted() ? await loadMeaningOnce(key, () => lookUp(marked)) : { meaning: null },
-      )
+      const lookedUp =
+        (await getKnownMeaning(key)) ??
+        (await limit(async () =>
+          isWanted() && !isSwitched()
+            ? await loadMeaningOnce(key, () => lookUp(marked))
+            : { meaning: null },
+        ))
+      // `retryMeanings` leaves out what is still on its way, as this was.
+      return lookedUp.meaning === null && isWanted() && isSwitched()
+        ? await loadMeaning(marked, isWanted)
+        : lookedUp
     }
 
     const pageMarks = new PageMarks(getController(), {
@@ -139,6 +156,11 @@ export function usePageMarks(getController: () => AnnotationController, loadGlos
         pageMarks.set(request.data.marks)
       }),
       onPageToolsRequest(PAGE_TOOLS_RETRY_MEANINGS_TYPE, () => pageMarks.retryMeanings()),
+      onPageToolsRequest(PAGE_TOOLS_PROMPT_SIGN_IN_TYPE, () => {
+        void promptForBuiltInAiRefusal(signInRefusal, { ...prompt, trigger: "user" })
+      }),
+      // So the dialog needs no retry of its own, and any other switch fills the page in too.
+      store.sub(meaningProviderIdAtom, () => pageMarks.retryMeanings()),
     ]
     return () => {
       for (const each of stop) each()

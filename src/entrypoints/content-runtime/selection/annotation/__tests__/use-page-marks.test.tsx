@@ -3,13 +3,17 @@ import type { PageMark } from "@read-frog/definitions"
 import type { SelectionToolbarTranslateRequestSlice } from "../../selection-toolbar/atoms"
 import type { GlossRequest, LoadGloss } from "../provider"
 import type { AnalyticsFailureReason } from "@/types/analytics"
-import { renderHook } from "@testing-library/react"
+import { act, renderHook } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { AnnotationController } from "@/utils/annotate"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
+import {
+  closeBuiltInAiPrompt,
+  promptForBuiltInAiRefusal,
+  useBuiltInAiPrompt,
+} from "@/utils/content-runtime/built-in-ai-prompt"
 import { StreamPortError } from "@/utils/content-script/port-streaming"
 import { sendMessage } from "@/utils/message"
 import { deliverPageToolsRequest } from "@/utils/page-tools"
@@ -25,9 +29,9 @@ vi.mock("@/utils/annotate/layer", () => ({
     scheduleRelayout() {}
   },
 }))
-vi.mock("@/utils/content-runtime/built-in-ai-prompt", () => ({
-  promptForBuiltInAiRefusal: vi.fn<() => Promise<boolean>>(async () => false),
-}))
+vi.mock("@/utils/content-runtime/built-in-ai-prompt", { spy: true })
+vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({ getBuiltInAiUpgradePlan: async () => null }))
+vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: async () => false }))
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>() }))
 vi.mock("../../selection-toolbar/atoms", async () => {
   const { atom } = await import("jotai")
@@ -56,6 +60,8 @@ const send = (...ids: string[]) =>
     data: { marks: ids.map(mark) },
   })
 const retry = () => deliverPageToolsRequest({ ...FROM_PAGE, type: "pageRetryMeanings", data: {} })
+const promptSignIn = () =>
+  deliverPageToolsRequest({ ...FROM_PAGE, type: "pagePromptSignIn", data: {} })
 const settle = async () => await new Promise((resolve) => setTimeout(resolve))
 
 /** The meanings asked for, each answered by the test. */
@@ -72,16 +78,22 @@ const getController = () => controller
 
 const mount = (load: LoadGloss = loadGloss) => {
   const store = createStore()
-  const request = store.get(selectionToolbarTranslateRequestAtom)
-  const provider: SelectionToolbarTranslateRequestSlice["provider"] = {
-    kind: "local",
-    id: "google",
-    config: DEFAULT_CONFIG.providersConfig.find(({ id }) => id === "google-translate-default")!,
-  } as never
-  store.set(selectionToolbarTranslateRequestAtom as never, { ...request, provider } as never)
-  return renderHook(() => usePageMarks(getController, load), {
+  const switchProvider = (id: string) => {
+    const request = store.get(selectionToolbarTranslateRequestAtom)
+    const config = DEFAULT_CONFIG.providersConfig.find((each) => each.id === id)!
+    const provider = { kind: "local", id, config }
+    store.set(selectionToolbarTranslateRequestAtom as never, { ...request, provider } as never)
+  }
+  switchProvider("google-translate-default")
+  const hook = renderHook(() => usePageMarks(getController, load), {
     wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
   })
+  return { ...hook, switchProvider }
+}
+
+const refuse = (reason: AnalyticsFailureReason, { request, answer } = asked.at(-1)!) => {
+  request.onFailed(new StreamPortError({ message: reason, reason }))
+  answer(null)
 }
 
 beforeEach(() => {
@@ -148,7 +160,7 @@ describe("the meanings of a page's marks", () => {
     }
     await settle()
 
-    const [, options] = vi.mocked(promptForBuiltInAiRefusal).mock.calls[0]!
+    const [, options] = vi.mocked(promptForBuiltInAiRefusal).mock.lastCall!
     expect(await options.mayOpenDialog?.("logIn")).toBe(false)
     // The same toast again, not a second one.
     expect(toast.mock.calls.map(([{ id, description }]) => [id, description])).toEqual([
@@ -180,11 +192,8 @@ describe("the meanings of a page's marks", () => {
     const { unmount } = mount()
     send("alpha", "beta")
     await settle()
-    const reasons: AnalyticsFailureReason[] = ["auth_required", "quota_exceeded"]
-    for (const [at, { request, answer }] of asked.entries()) {
-      request.onFailed(new StreamPortError({ message: reasons[at]!, reason: reasons[at] }))
-      answer(null)
-    }
+    refuse("auth_required", asked[0])
+    refuse("quota_exceeded", asked[1])
     await settle()
 
     expect(told).toEqual([
@@ -192,6 +201,57 @@ describe("the meanings of a page's marks", () => {
       { id: "beta", meaning: null },
     ])
     expect(toast.mock.calls.map(([{ description }]) => description)).toEqual(["quota_exceeded"])
+    unmount()
+  })
+
+  it("refused to a guest open the sign-in dialog each time the page asks", async () => {
+    renderParagraph("Guests", ["alpha"])
+    const dialog = renderHook(() => useBuiltInAiPrompt())
+    const { unmount } = mount()
+    send("alpha")
+    await settle()
+    refuse("auth_required")
+    await settle()
+    expect(dialog.result.current).toBeNull()
+
+    for (let time = 0; time < 2; time += 1) {
+      await act(async () => promptSignIn())
+      expect(dialog.result.current).toMatchObject({
+        kind: "logIn",
+        feature: "selectionTranslation",
+        analyticsFeature: "word_annotation",
+        trigger: "user",
+      })
+      act(() => closeBuiltInAiPrompt())
+    }
+    unmount()
+    dialog.unmount()
+  })
+
+  it("not there yet are looked up again when the provider changes, those on their way too", async () => {
+    renderParagraph("Switching", ["alpha", "beta", "gamma"])
+    const { unmount, switchProvider } = mount()
+    send("alpha", "beta", "gamma")
+    await settle()
+    asked[0]!.answer("甲")
+    refuse("auth_required", asked[1])
+    await settle()
+
+    switchProvider("microsoft-translate-default")
+    await settle()
+    expect(askedFor()).toEqual(["alpha", "beta", "gamma", "beta"])
+    refuse("auth_required", asked[2])
+    await settle()
+    expect(askedFor().slice(4)).toEqual(["gamma"])
+    asked[3]!.answer("乙")
+    asked[4]!.answer("丙")
+    await settle()
+    expect(told).toEqual([
+      { id: "alpha", meaning: "甲" },
+      { id: "beta", meaning: null, needsSignIn: true },
+      { id: "beta", meaning: "乙" },
+      { id: "gamma", meaning: "丙" },
+    ])
     unmount()
   })
 })
