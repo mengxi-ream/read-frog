@@ -1,7 +1,6 @@
 import type { SubtitlesFragment } from "../../types"
 import type { SubtitlesFetcher } from "../types"
 import type { CaptionTrack, PlayerData, YoutubeTimedText } from "./types"
-import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
   ENSURE_SUBTITLES_REQUEST_TYPE,
@@ -25,12 +24,14 @@ import {
   WAIT_TIMEDTEXT_REQUEST_TYPE,
   WAIT_TIMEDTEXT_RESPONSE_TYPE,
 } from "@/utils/constants/subtitles"
+import { isFetchNetworkError } from "@/utils/fetch-network-error"
 import { i18n } from "@/utils/i18n"
 import { sleep } from "@/utils/sleep"
 import {
   NoSubtitlesError,
   OverlaySubtitlesError,
   SubtitlesTimeoutError,
+  TrackFileNotLoadedError,
   VideoNotFoundError,
 } from "@/utils/subtitles/errors"
 import { postMessageRequest } from "@/utils/subtitles/fetchers/post-message-request"
@@ -55,7 +56,7 @@ function playerDataError(error: string | undefined): OverlaySubtitlesError {
   }
   return new OverlaySubtitlesError(
     i18n.t("subtitles.errors.fetchSubTimeout"),
-    error === "PLAYER_NOT_FOUND" ? "video_not_found" : "track_load_failed",
+    error === "PLAYER_NOT_FOUND" ? "SUBTITLES_VIDEO_NOT_FOUND" : "SUBTITLES_TRACK_LOAD_FAILED",
   )
 }
 
@@ -488,20 +489,11 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
           switch (status) {
             // Permanent errors - don't retry
             case 403:
-              throw new OverlaySubtitlesError(
-                i18n.t("subtitles.errors.http403"),
-                "track_load_failed",
-              )
+              throw new TrackFileNotLoadedError(i18n.t("subtitles.errors.http403"))
             case 404:
-              throw new OverlaySubtitlesError(
-                i18n.t("subtitles.errors.http404"),
-                "track_load_failed",
-              )
+              throw new TrackFileNotLoadedError(i18n.t("subtitles.errors.http404"))
             case 429:
-              throw new OverlaySubtitlesError(
-                i18n.t("subtitles.errors.http429"),
-                "track_load_failed",
-              )
+              throw new TrackFileNotLoadedError(i18n.t("subtitles.errors.http429"))
             // Retryable errors - throw and let retry logic handle
             case 500:
               throw new Error(i18n.t("subtitles.errors.http500"))
@@ -531,10 +523,9 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
       }
     }
 
-    const reason = classifyFailureReason(lastError)
     throw new OverlaySubtitlesError(
       lastError?.message ?? i18n.t("subtitles.errors.fetchSubTimeout"),
-      reason === "network" ? reason : "track_load_failed",
+      isFetchNetworkError(lastError) ? "SUBTITLES_NETWORK" : "SUBTITLES_TRACK_LOAD_FAILED",
     )
   }
 

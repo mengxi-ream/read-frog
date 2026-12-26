@@ -51,7 +51,7 @@ describe("youtube caption download", () => {
     expect(error).toBeInstanceOf(OverlaySubtitlesError)
     expect(error).toMatchObject({
       message: "subtitles.errors.invalidResponse",
-      reason: "track_load_failed",
+      code: "SUBTITLES_TRACK_LOAD_FAILED",
     })
     expect(fetchMock).toHaveBeenCalledTimes(MAX_FETCH_RETRIES)
   })
@@ -60,23 +60,23 @@ describe("youtube caption download", () => {
     [
       "a caption host that throttles us",
       async () => new Response("", { status: 429 }),
-      "track_load_failed",
+      "SUBTITLES_TRACK_LOAD_FAILED",
     ],
     [
       "a dropped connection",
       async (): Promise<Response> => {
         throw new TypeError("Failed to fetch")
       },
-      "network",
+      "SUBTITLES_NETWORK",
     ],
-  ])("reports %s by its own reason", async (_scenario, respond, reason) => {
+  ])("tells %s apart by its code", async (_scenario, respond, code) => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(respond))
     const fetcher = new YoutubeSubtitlesFetcher()
 
     const result = (fetcher as any).fetchWithRetry(url).catch((error: unknown) => error)
     await vi.runAllTimersAsync()
 
-    expect(await result).toMatchObject({ reason })
+    expect(await result).toMatchObject({ code })
   })
 
   it("still retries an empty body and returns the events once a real one arrives", async () => {
@@ -155,7 +155,7 @@ describe("youtube subtitles availability lookup", () => {
 
     expect(await result).toMatchObject({
       message: "subtitles.errors.fetchSubTimeout",
-      reason: "track_load_failed",
+      code: "SUBTITLES_TRACK_LOAD_FAILED",
     })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(MAX_PLAYER_WAIT_ATTEMPTS)
   })
@@ -192,7 +192,7 @@ describe("youtube subtitles availability lookup", () => {
 
     expect(await result).toMatchObject({
       message: "subtitles.errors.fetchSubTimeout",
-      reason: "timeout",
+      code: "SUBTITLES_TIMEOUT",
     })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(MAX_PLAYER_RESPONSE_WAIT_ATTEMPTS)
   })
@@ -207,7 +207,7 @@ describe("youtube subtitles availability lookup", () => {
     const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
     await vi.runAllTimersAsync()
 
-    expect(await result).toMatchObject({ reason: "video_not_found" })
+    expect(await result).toMatchObject({ code: "SUBTITLES_VIDEO_NOT_FOUND" })
   })
 
   it("stops waiting once the fetcher is cleaned up", async () => {
@@ -235,7 +235,7 @@ describe("youtube subtitles availability lookup", () => {
 
     await expect(fetcher.hasAvailableSubtitles()).rejects.toMatchObject({
       message: "subtitles.errors.fetchSubTimeout",
-      reason: "timeout",
+      code: "SUBTITLES_TIMEOUT",
     })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(1)
   })
