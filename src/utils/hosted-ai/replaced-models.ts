@@ -13,7 +13,7 @@ export function getReplacedBuiltInAiModelId(modelId: string): string | undefined
   return Object.keys(REPLACED_MODELS).find((old) => REPLACED_MODELS[old] === modelId)
 }
 
-/** Whether `models` lists both this model and the one that took its place. */
+/** Whether `models` lists the model that took this one's place. */
 export function isReplacedInBuiltInAiModels(
   models: readonly { id: string }[],
   modelId: string,

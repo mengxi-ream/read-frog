@@ -6,10 +6,12 @@ import { z } from "zod"
  *
  * `reasoning` is the level picked for each use of the model: a feature
  * (`pageTranslation`, `chat`…) or an AI action, by its id. A use with none
- * runs at its default (`getDefaultHostedAiReasoning`). Levels are plain
- * strings rather than the contract's level enum: a level a newer server offers
- * must not fail the schema, where the repair would drop it (`parseConfig`).
- * Requests only ever send a level that this client knows and the model takes.
+ * goes by the level picked for it on the model this one replaced, so a replaced
+ * model's levels are still in use (`getHostedAiReasoningChoice`), and then by
+ * its default (`getDefaultHostedAiReasoning`). Levels are plain strings rather
+ * than the contract's level enum: a level a newer server offers must not fail
+ * the schema, where the repair would drop it (`parseConfig`). Requests only
+ * ever send a level that this client knows and the model takes.
  *
  * Before v153 it was one level for every use; the migration and cloud sync's
  * read conversion spread it over the uses (`v152-to-v153.ts`).

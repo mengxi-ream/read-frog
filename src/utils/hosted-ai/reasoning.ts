@@ -29,10 +29,10 @@ export const TRANSLATION_HUB_REASONING_USE: HostedAiReasoningUse = "translationH
 export const CHAT_DEFAULT_REASONING: HostedAiReasoning = "low"
 
 /**
- * The level a use runs at on a model when nothing is picked for it there: Chat
- * at `low`, every other use at the lowest level the model takes. A model
- * without `low` runs Chat at its lowest too. The model's levels come from the
- * server from the least reasoning to the most (`sanitizeHostedAiModels`).
+ * The level a use runs at on a model when `getHostedAiReasoningChoice` finds
+ * none: Chat at `low`, every other use at the lowest level the model takes. A
+ * model without `low` runs Chat at its lowest too. The model's levels come from
+ * the server from the least reasoning to the most (`sanitizeHostedAiModels`).
  */
 export function getDefaultHostedAiReasoning(
   model: HostedAiModel,
