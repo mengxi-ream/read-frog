@@ -16,7 +16,9 @@ import {
   toMicrosoftLanguageCode,
   toMicrosoftSourceCode,
 } from "@read-frog/providers/translate"
+import { isQwenMtProviderConfig } from "@/utils/providers/promptable-provider"
 import { aiTranslate } from "./api/ai"
+import { qwenMtTranslate } from "./api/qwen-mt"
 import { prepareTranslationText } from "./text-preparation"
 
 export async function executeTranslate<TContext>(
@@ -75,6 +77,10 @@ export async function executeTranslate<TContext>(
         signal: options?.signal,
       })
     }
+  } else if (isQwenMtProviderConfig(providerConfig)) {
+    translatedText = await qwenMtTranslate(preparedText, langConfig.targetCode, providerConfig, {
+      signal: options?.signal,
+    })
   } else if (isLLMProviderConfig(providerConfig)) {
     const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode]
     translatedText = await aiTranslate(

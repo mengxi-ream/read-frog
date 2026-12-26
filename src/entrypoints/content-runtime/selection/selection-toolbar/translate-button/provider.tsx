@@ -56,6 +56,7 @@ import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
+import { canResolvedProviderRefGenerateText } from "@/utils/providers/provider-ref"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { notifySelectionLookup } from "../../selection-lookups"
@@ -356,7 +357,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       try {
         // Hosted and LLM providers stream, thinking first; a pure translate
         // provider answers in one go.
-        const streams = provider.kind === "system" || isLLMProviderConfig(provider.config)
+        const streams = canResolvedProviderRefGenerateText(provider)
         setThinking(streams ? { status: "thinking", text: "" } : null)
 
         const result = await translateSelection({

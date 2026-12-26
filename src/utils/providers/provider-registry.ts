@@ -12,11 +12,11 @@ import {
   DEFAULT_CHAT_PROVIDER_ID,
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
-  isLLMProviderConfig,
   isTranslateProviderConfig,
 } from "@read-frog/providers"
 import readFrogLogo from "@/assets/providers/read-frog-provider.png?url&no-inline"
 import { isReplacedInBuiltInAiModels } from "@/utils/hosted-ai/replaced-models"
+import { isPromptableProviderConfig } from "./promptable-provider"
 
 export {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
@@ -73,10 +73,10 @@ const LOCAL_PROVIDER_CAPABILITY_PREDICATES = {
   videoSubtitles: isTranslateProviderConfig,
   selectionTranslation: isTranslateProviderConfig,
   inputTranslation: isTranslateProviderConfig,
-  noteSuggestion: isLLMProviderConfig,
-  customAction: isLLMProviderConfig,
-  languageDetection: isLLMProviderConfig,
-  chat: isLLMProviderConfig,
+  noteSuggestion: isPromptableProviderConfig,
+  customAction: isPromptableProviderConfig,
+  languageDetection: isPromptableProviderConfig,
+  chat: isPromptableProviderConfig,
 } as const satisfies Record<ProviderCapability, ProviderConfigPredicate>
 
 export type ProviderConfigForCapability<C extends ProviderCapability> =

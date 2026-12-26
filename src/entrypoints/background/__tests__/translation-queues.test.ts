@@ -175,7 +175,7 @@ describe("translation queue helpers", () => {
     })
   })
 
-  it("routes only llm providers through the batch queue", async () => {
+  it("routes only providers that follow a prompt through the batch queue", async () => {
     const { shouldUseBatchQueue } = await import("../translation-queues")
 
     const deeplProvider: ProviderConfig = {
@@ -194,9 +194,20 @@ describe("translation queue helpers", () => {
       baseURL: "https://api.deeplx.org",
     }
 
+    // Qwen-MT takes no prompt, so nothing could tell it how a batch is laid out.
+    const qwenMtProvider: ProviderConfig = {
+      id: "qwen-mt",
+      name: "Qwen-MT",
+      provider: "alibaba",
+      enabled: true,
+      apiKey: "key",
+      model: { model: "qwen3.8-flash", isCustomModel: true, customModel: "qwen-mt-flash" },
+    }
+
     expect(shouldUseBatchQueue(deeplProvider)).toBe(false)
     expect(shouldUseBatchQueue(deeplxProvider)).toBe(false)
     expect(shouldUseBatchQueue(llmProvider)).toBe(true)
+    expect(shouldUseBatchQueue(qwenMtProvider)).toBe(false)
     expect(
       shouldUseBatchQueue({
         kind: "system",

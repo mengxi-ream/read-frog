@@ -15,7 +15,7 @@ import type {
   HostedAiStatus,
   HostedAiUnavailableReason,
 } from "@/utils/hosted-ai/types"
-import { findHostedAiModel, isLLMProviderConfig } from "@read-frog/providers"
+import { findHostedAiModel } from "@read-frog/providers"
 import { canBuyCreditPack } from "@/utils/credit-packs"
 import { creditPackAction, logInAction, upgradeAction } from "@/utils/error-action"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
@@ -33,6 +33,7 @@ import {
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { isPromptableProviderConfig } from "./promptable-provider"
 import { resolveProviderRefForCapability } from "./provider-registry"
 
 /**
@@ -172,7 +173,7 @@ export function getProviderCacheIdentity(ref: SerializableProviderRef): string {
 export function canProviderRefGenerateText(
   ref: SerializableProviderRef,
 ): ref is PromptableProviderRef {
-  return ref.kind === "system" || isLLMProviderConfig(ref.config)
+  return ref.kind === "system" || isPromptableProviderConfig(ref.config)
 }
 
 /**
@@ -183,7 +184,7 @@ export function canProviderRefGenerateText(
 export function canResolvedProviderRefGenerateText(
   ref: ResolvedProviderRef,
 ): ref is ResolvedProviderRef<LLMProviderConfig> {
-  return ref.kind === "system" || isLLMProviderConfig(ref.config)
+  return ref.kind === "system" || isPromptableProviderConfig(ref.config)
 }
 
 /**

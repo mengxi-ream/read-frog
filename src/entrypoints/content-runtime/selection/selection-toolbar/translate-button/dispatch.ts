@@ -13,7 +13,6 @@ import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import {
   getProviderOptionsWithOverride,
   getTopLevelReasoning,
-  isLLMProviderConfig,
   isTranslateProviderConfig,
   resolveModelId,
 } from "@read-frog/providers"
@@ -28,6 +27,7 @@ import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summ
 import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { DOCUMENT_PAGE_SOURCE, givenPageContext } from "@/utils/page-source"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
+import { isPromptableProviderConfig } from "@/utils/providers/promptable-provider"
 import { checkProviderAvailability } from "@/utils/providers/provider-ref"
 
 // The three ways a selection gets translated — hosted Built-in AI, a local
@@ -353,7 +353,7 @@ export async function translateSelection({
   if (!isTranslateProviderConfig(provider.config)) {
     throw new Error("The configured provider cannot translate a selection.")
   }
-  if (isLLMProviderConfig(provider.config)) {
+  if (isPromptableProviderConfig(provider.config)) {
     const providerConfig = provider.config
     return translateWithTextStream({
       preparedText,

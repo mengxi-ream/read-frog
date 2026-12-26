@@ -9,7 +9,6 @@ import type { PromptResolver } from "@/utils/host/translate/api/ai"
 import type { BatchFormat } from "@/utils/prompts/batch-format"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
-import { isLLMProviderConfig } from "@read-frog/providers"
 import { storage } from "#imports"
 import { putBatchRequestRecord } from "@/utils/batch-request-record"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -24,6 +23,7 @@ import { requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { createLogger } from "@/utils/logging/logger"
 import { getSubtitlesTranslatePrompt, SUBTITLE_BATCH_FORMAT } from "@/utils/prompts/subtitles"
 import { getTranslatePrompt, PAGE_BATCH_FORMAT } from "@/utils/prompts/translate"
+import { isPromptableProviderConfig } from "@/utils/providers/promptable-provider"
 import { BatchQueue } from "@/utils/request/batch-queue"
 import { CancelledScopeRegistry, isTranslationCancelledError } from "@/utils/request/cancellation"
 import { RequestQueue, RequestQueueTimeoutError } from "@/utils/request/request-queue"
@@ -156,7 +156,7 @@ export function getBatchExtraTimeoutMs(totalCharacters: number): number {
 
 export function shouldUseBatchQueue(provider: QueuedTranslationProvider): boolean {
   const local = getLocalProviderConfig(provider)
-  return local ? isLLMProviderConfig(local) : true
+  return local ? isPromptableProviderConfig(local) : true
 }
 
 /**
