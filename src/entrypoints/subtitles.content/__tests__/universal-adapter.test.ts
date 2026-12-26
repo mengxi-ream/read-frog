@@ -434,6 +434,55 @@ describe("universalVideoAdapter", () => {
         expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
       )
     })
+
+    it("reports a track reload that succeeds during the same ad, not the failure before it", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      prepareLoads(adapter)
+      await failDuringAd(adapter, subtitlesFetcher.fetch)
+
+      await (adapter as any).starter.startTranslation()
+      adapter.notifyLeave()
+
+      expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: ANALYTICS_CONTEXT.surface, outcome: "success" }),
+      )
+    })
+
+    it.each([
+      [
+        "turned off",
+        (adapter: UniversalVideoAdapter, scheduler: any) => {
+          adapter.toggleSubtitlesManually(false)
+          scheduler.isActive.mockReturnValue(false)
+        },
+      ],
+      ["left", (adapter: UniversalVideoAdapter) => adapter.notifyLeave()],
+    ])(
+      "reports the failure the reader saw when the retry is %s while it loads",
+      async (_scenario, cancel) => {
+        const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+        const scheduler = prepareLoads(adapter)
+        await failDuringAd(adapter, subtitlesFetcher.fetch)
+        let failRetry: (error: unknown) => void = () => {}
+        subtitlesFetcher.fetch.mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              failRetry = reject
+            }),
+        )
+
+        setAdPlaying(adapter, false)
+        await vi.waitFor(() => expect(subtitlesFetcher.fetch).toHaveBeenCalledTimes(2))
+        cancel(adapter, scheduler)
+        failRetry(new SubtitlesTimeoutError())
+
+        await vi.waitFor(() =>
+          expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
+          ),
+        )
+      },
+    )
   })
 
   describe("the video_subtitles outcome", () => {

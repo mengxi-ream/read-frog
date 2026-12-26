@@ -2,7 +2,7 @@ import type { AdapterContext } from "./adapter-context"
 import type { SourceSubtitlesCache } from "./source-subtitles-cache"
 import type { SubtitlesSession } from "./subtitles-session"
 import type { SubtitlesSwitch } from "./subtitles-switch"
-import type { FeatureUsageContext } from "@/types/analytics"
+import type { FeatureProviderAnalytics, FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type { FeatureUsedEventInput } from "@/utils/analytics"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
@@ -21,10 +21,14 @@ import { adPlayingAtom, subtitlesStore } from "../atoms"
 import { isMenuInControls } from "../ui/subtitles-settings-panel/menu-placement"
 import { isAiSegmentationOn } from "./subtitles-session"
 
+type VideoSubtitlesEvent = Extract<FeatureUsedEventInput, { feature: "video_subtitles" }>
+
 export interface SubtitlesStartOptions {
   analyticsContext?: FeatureUsageContext<"video_subtitles">
   /** Stay silent when the video has no subtitles; see `QUIET_AUTO_START_PLATFORMS`. */
   quiet?: boolean
+  /** The failure an ad retry stands in for, sent if the retry is cancelled. */
+  failureBeforeRetry?: VideoSubtitlesEvent
 }
 
 const LOADING_MESSAGE_KEY = {
@@ -37,8 +41,6 @@ export function getLoadingMessage(source: SubtitlesSource): string | undefined {
   const key = LOADING_MESSAGE_KEY[source]
   return key && i18n.t(key)
 }
-
-type VideoSubtitlesEvent = Extract<FeatureUsedEventInput, { feature: "video_subtitles" }>
 
 interface RetryAfterAd {
   operationId: number
@@ -123,6 +125,7 @@ export class SubtitlesStarter {
     void this.subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
       analyticsContext:
         retry.failure && createFeatureUsageContext(retry.failure.feature, retry.failure.surface),
+      failureBeforeRetry: retry.failure,
     })
   }
 
@@ -133,10 +136,86 @@ export class SubtitlesStarter {
     if (failure) void trackFeatureUsed(failure)
   }
 
-  async startTranslation({ analyticsContext, quiet = false }: SubtitlesStartOptions = {}) {
+  // A start settling under the slot's operation, such as a caption-track reload during the ad,
+  // answers for the failure in it, so the slot cannot later report a stale one.
+  private takeFailureBeforeRetry(
+    operationId: number,
+    carried: VideoSubtitlesEvent | undefined,
+  ): VideoSubtitlesEvent | undefined {
+    if (carried) return carried
+    if (this.retryAfterAd?.operationId !== operationId) return undefined
+    const { failure } = this.retryAfterAd
+    this.retryAfterAd = null
+    return failure
+  }
+
+  /** Sends the failure, or holds it for the retry after the ad; true when held. */
+  private reportFailure(
+    error: unknown,
+    {
+      operationId,
+      context,
+      targetLanguage,
+      providerAnalytics,
+      retriesAfterAd,
+    }: {
+      operationId: number
+      context: Pick<VideoSubtitlesEvent, "feature" | "surface" | "startedAt"> | undefined
+      targetLanguage: Config["language"]["targetCode"] | undefined
+      providerAnalytics: FeatureProviderAnalytics
+      retriesAfterAd: boolean
+    },
+  ): boolean {
+    const failure: VideoSubtitlesEvent | undefined =
+      context && targetLanguage
+        ? {
+            feature: context.feature,
+            surface: context.surface,
+            startedAt: context.startedAt,
+            finishedAt: Date.now(),
+            ...providerAnalytics,
+            target_language: targetLanguage,
+            outcome: "failure",
+            failure_reason: classifyFailureReason(error),
+          }
+        : undefined
+    if (retriesAfterAd) {
+      this.retryAfterAd = { operationId, failure }
+      return true
+    }
+    if (failure) void trackFeatureUsed(failure)
+    return false
+  }
+
+  async startTranslation({
+    analyticsContext,
+    quiet = false,
+    failureBeforeRetry,
+  }: SubtitlesStartOptions = {}) {
     let providerAnalytics = UNKNOWN_FEATURE_PROVIDER
     let targetLanguage: Config["language"]["targetCode"] | undefined
     const operationId = this.lifecycle.switchGeneration.current()
+    const takeFailureBeforeRetry = () =>
+      this.takeFailureBeforeRetry(operationId, failureBeforeRetry)
+    const reportSuccess = () => {
+      const failure = takeFailureBeforeRetry()
+      const context = analyticsContext ?? failure
+      if (!context || !targetLanguage) return
+      void trackFeatureUsed({
+        feature: context.feature,
+        surface: context.surface,
+        startedAt: context.startedAt,
+        ...providerAnalytics,
+        target_language: targetLanguage,
+        outcome: "success",
+      })
+    }
+    // Cancelled: the failure the reader saw before this start still stands.
+    const endCancelled = () => {
+      const failure = takeFailureBeforeRetry()
+      if (failure) void trackFeatureUsed(failure)
+      return false
+    }
     if (analyticsContext) {
       this.session.translationTrigger =
         analyticsContext.surface === ANALYTICS_SURFACE.VIDEO_SUBTITLES_AUTO ? "auto" : "user"
@@ -147,7 +226,7 @@ export class SubtitlesStarter {
 
     try {
       const analyticsConfig = await getLocalConfig()
-      if (this.lifecycle.destroyed) return false
+      if (this.lifecycle.destroyed) return endCancelled()
       targetLanguage = analyticsConfig?.language.targetCode
       // Resolve through the capability registry, not providersConfig: Built-in
       // AI is synthesized by the registry and is never a row there, so the
@@ -191,14 +270,7 @@ export class SubtitlesStarter {
           this.getScheduler()?.supplementSubtitles(this.session.sessionProcessedFragments)
           this.getScheduler()?.setState("idle")
         }
-        if (analyticsContext && targetLanguage) {
-          void trackFeatureUsed({
-            ...analyticsContext,
-            ...providerAnalytics,
-            target_language: targetLanguage,
-            outcome: "success",
-          })
-        }
+        reportSuccess()
         return true
       }
 
@@ -217,23 +289,16 @@ export class SubtitlesStarter {
       await this.sourceCache.getOrLoadSourceSubtitles()
       loadingSource = false
       // A newer start, a navigation reset or a leave has superseded this one since it began.
-      if (this.lifecycle.isSuperseded(operationId)) return false
+      if (this.lifecycle.isSuperseded(operationId)) return endCancelled()
       this.session.sessionSubtitles = this.sourceCache.sourceSubtitles
 
       if (this.session.shouldSkipTranslationForCurrentTrack(analyticsConfig)) {
         this.session.processPassthroughSubtitles()
       } else {
         await this.session.processTranslatedSubtitles(analyticsConfig)
-        if (this.lifecycle.isSuperseded(operationId)) return false
+        if (this.lifecycle.isSuperseded(operationId)) return endCancelled()
       }
-      if (analyticsContext && targetLanguage) {
-        void trackFeatureUsed({
-          ...analyticsContext,
-          ...providerAnalytics,
-          target_language: targetLanguage,
-          outcome: "success",
-        })
-      }
+      reportSuccess()
       return true
     } catch (error) {
       // Not a failure: the video has none, or an automatic start lost it. Skipping analytics
@@ -249,43 +314,32 @@ export class SubtitlesStarter {
       // failure the user should read about. Its message is the literal string
       // "Aborted", which would otherwise be painted onto the player untranslated.
       if (error instanceof DOMException && error.name === "AbortError") {
-        return false
+        return endCancelled()
       }
       // A newer start, a navigation reset or a leave owns what the reader sees and the retry slot.
-      if (this.lifecycle.isSuperseded(operationId)) return false
+      if (this.lifecycle.isSuperseded(operationId)) return endCancelled()
 
       // Turning subtitles off hides the scheduler without superseding the start.
-      const turnedOff = this.getScheduler()?.isActive() === false
-      // A track change during the same ad reloads without a context of its own.
-      const pendingRetry = this.retryAfterAd?.operationId === operationId ? this.retryAfterAd : null
-      const context = analyticsContext ?? pendingRetry?.failure
-      const failure: VideoSubtitlesEvent | undefined =
-        context && targetLanguage
-          ? {
-              feature: context.feature,
-              surface: context.surface,
-              startedAt: context.startedAt,
-              finishedAt: Date.now(),
-              ...providerAnalytics,
-              target_language: targetLanguage,
-              outcome: "failure",
-              failure_reason: classifyFailureReason(error),
-            }
-          : undefined
-
-      const retriesAfterAd =
-        loadingSource &&
-        this.subtitlesSwitch.source === SUBTITLES_SOURCE.NATIVE &&
-        this.adOverlappedLoad
-      if (retriesAfterAd && !turnedOff) {
-        this.retryAfterAd = { operationId, failure }
+      if (this.getScheduler()?.isActive() === false) {
+        endCancelled()
+      } else {
+        const failureBefore = takeFailureBeforeRetry()
+        const heldForRetry = this.reportFailure(error, {
+          operationId,
+          // A track change during the same ad reloads without a context of its own.
+          context: analyticsContext ?? failureBefore,
+          targetLanguage,
+          providerAnalytics,
+          retriesAfterAd:
+            loadingSource &&
+            this.subtitlesSwitch.source === SUBTITLES_SOURCE.NATIVE &&
+            this.adOverlappedLoad,
+        })
         // The ad already ended while this load was running, so retry now instead of reporting.
-        if (!subtitlesStore.get(adPlayingAtom)) {
+        if (heldForRetry && !subtitlesStore.get(adPlayingAtom)) {
           this.runRetryAfterAd()
           return false
         }
-      } else if (failure && !turnedOff) {
-        void trackFeatureUsed(failure)
       }
 
       const errorMessage = error instanceof Error ? error.message : String(error)
