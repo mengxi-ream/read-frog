@@ -3,6 +3,7 @@ import { REPLACEMENTS as V149_REPLACEMENTS } from "@/utils/config/migration-scri
 import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v153"
 import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
 import { REPLACEMENTS as V160_REPLACEMENTS } from "@/utils/config/migration-scripts/v159-to-v160"
+import { moveProviderId, moveProviderIdList } from "@/utils/config/migration-scripts/v160-to-v161"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -137,6 +138,19 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     field: "model",
     convert: (value, record) => moveOffRemovedModel(value, record, V160_REPLACEMENTS),
   },
+  // v160-to-v161: Built-in AI's Claude Sonnet 5.5 became Claude Sonnet 5.6, in every setting that
+  // names a provider, the Translation Hub's list, and the actions. No releasedAt: the server runs
+  // the old id as Sonnet 5.6, so it means the same model whenever it was written.
+  {
+    kind: "setting",
+    field: "value",
+    convert: (value, record) =>
+      record.id === "translationHub.selectedProviderIds" && Array.isArray(value)
+        ? moveProviderIdList(value)
+        : moveProviderId(value),
+  },
+  { kind: "ai_action", field: "providerId", convert: moveProviderId },
+  { kind: "builtin_action", field: "providerId", convert: moveProviderId },
 ]
 
 // A provider's model read the way a migration that moves it off removed models rewrites it:

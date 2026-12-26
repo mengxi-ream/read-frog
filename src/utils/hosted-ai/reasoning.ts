@@ -2,6 +2,7 @@ import type { HostedAiModel } from "@read-frog/providers"
 import type { HostedAiReasoning } from "./types"
 import type { BuiltInAiConfig } from "@/types/config/built-in-ai"
 import { isHostedAiReasoning } from "@read-frog/providers"
+import { getReplacedBuiltInAiModelId } from "./replaced-models"
 
 /**
  * What a Built-in AI call is for, as far as its reasoning level goes: a feature
@@ -28,10 +29,10 @@ export const TRANSLATION_HUB_REASONING_USE: HostedAiReasoningUse = "translationH
 export const CHAT_DEFAULT_REASONING: HostedAiReasoning = "low"
 
 /**
- * The level a use runs at on a model when nothing is picked for it there: Chat
- * at `low`, every other use at the lowest level the model takes. A model
- * without `low` runs Chat at its lowest too. The model's levels come from the
- * server from the least reasoning to the most (`sanitizeHostedAiModels`).
+ * The level a use runs at on a model when `getHostedAiReasoningChoice` finds
+ * none: Chat at `low`, every other use at the lowest level the model takes. A
+ * model without `low` runs Chat at its lowest too. The model's levels come from
+ * the server from the least reasoning to the most (`sanitizeHostedAiModels`).
  */
 export function getDefaultHostedAiReasoning(
   model: HostedAiModel,
@@ -83,7 +84,13 @@ export function getRequestedHostedAiReasoningForUse(
   return use === "chat" ? CHAT_DEFAULT_REASONING : undefined
 }
 
-/** The level picked for a use of a model, as the config holds it; undefined for none. */
+/**
+ * The level picked for a use of a model, as the config holds it; undefined for
+ * none. A model that took another's place goes by the level picked for that one
+ * until it has its own: a migration cannot move levels to another model's id,
+ * as every device that updates would send them to the cloud as its user's
+ * change (SYNC.md).
+ */
 export function getHostedAiReasoningChoice(
   builtInAi: BuiltInAiConfig,
   modelId: string,
@@ -92,5 +99,11 @@ export function getHostedAiReasoningChoice(
   const reasoning = Object.hasOwn(builtInAi.models, modelId)
     ? builtInAi.models[modelId]?.reasoning
     : undefined
-  return reasoning && Object.hasOwn(reasoning, use) ? reasoning[use] : undefined
+  if (reasoning && Object.hasOwn(reasoning, use)) {
+    return reasoning[use]
+  }
+  const replacedModelId = getReplacedBuiltInAiModelId(modelId)
+  return replacedModelId === undefined
+    ? undefined
+    : getHostedAiReasoningChoice(builtInAi, replacedModelId, use)
 }
