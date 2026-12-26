@@ -7,10 +7,9 @@ import {
   PRIME_VIDEO_SUBTITLES_RESPONSE_TYPE,
 } from "@/utils/constants/subtitles"
 import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
-import { i18n } from "@/utils/i18n"
 import {
   NoSubtitlesError,
-  OverlaySubtitlesError,
+  SubtitlesTimeoutError,
   TrackFileNotLoadedError,
 } from "@/utils/subtitles/errors"
 import { getPrimeVideoTitleId } from "@/utils/subtitles/video-id"
@@ -118,7 +117,7 @@ function toVideoTime(fragments: SubtitlesFragment[], playlist: Playlist): Subtit
 async function loadTrack(titleId: string): Promise<SubtitlesTrack> {
   const response = await requestPrimeVideoSubtitles(titleId)
   if (!response) {
-    throw new OverlaySubtitlesError(i18n.t("subtitles.errors.fetchSubTimeout"))
+    throw new SubtitlesTimeoutError()
   }
   const timedText = timedTextSchema.safeParse(response.resources?.timedText)
   if (!timedText.success) throw new TrackFileNotLoadedError()

@@ -3,7 +3,7 @@ import type { SubtitlesSwitch } from "./subtitles-switch"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { createFeatureUsageContext } from "@/utils/analytics"
+import { createFeatureUsageContext, startFeatureAttempt } from "@/utils/analytics"
 import { getLocalConfig } from "@/utils/config/storage"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { isFeatureOn } from "@/utils/features"
@@ -92,10 +92,12 @@ export class SubtitlesStartRequests {
     if (source !== "auto") this.cancelFirstPlayStart()
     if (!enabled) this.turnOffGeneration.next()
     this.subtitlesSwitch.handleToggleSubtitles(enabled, {
-      analyticsContext: enabled
-        ? createFeatureUsageContext(
-            ANALYTICS_FEATURE.VIDEO_SUBTITLES,
-            TOGGLE_SOURCE_SURFACE[source],
+      attempt: enabled
+        ? startFeatureAttempt(
+            createFeatureUsageContext(
+              ANALYTICS_FEATURE.VIDEO_SUBTITLES,
+              TOGGLE_SOURCE_SURFACE[source],
+            ),
           )
         : undefined,
       // Only an automatic start goes quiet: a reader who asked still hears why nothing came.

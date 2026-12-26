@@ -14,6 +14,7 @@ const {
   buildFeatureUsedEventProperties,
   createFeatureUsageContext,
   getLatencyMs,
+  startFeatureAttempt,
   trackFeatureAttempt,
   trackFeatureUsed,
 } = await import("@/utils/analytics")
@@ -155,5 +156,94 @@ describe("analytics helpers", () => {
     ).resolves.toBeUndefined()
 
     expect(logs.filter((record) => record.level === "warn")).toHaveLength(1)
+  })
+
+  describe("a feature attempt", () => {
+    const PROPERTIES = {
+      provider: "openai",
+      backend_kind: "llm",
+      target_language: "zh-Hans",
+    } as const
+
+    function startAttempt() {
+      sendMessageMock.mockResolvedValue(undefined)
+      const attempt = startFeatureAttempt(
+        createFeatureUsageContext(
+          ANALYTICS_FEATURE.VIDEO_SUBTITLES,
+          ANALYTICS_SURFACE.VIDEO_SUBTITLES,
+          0,
+        ),
+      )
+      attempt.set(PROPERTIES)
+      return attempt
+    }
+
+    function sentEvents() {
+      return sendMessageMock.mock.calls.map(([, event]) => event)
+    }
+
+    it("sends one event however often it is ended", () => {
+      const attempt = startAttempt()
+
+      attempt.succeed()
+      attempt.fail(new Error("late"))
+      attempt.settle()
+
+      expect(sentEvents()).toEqual([expect.objectContaining({ ...PROPERTIES, outcome: "success" })])
+    })
+
+    it("classifies the error it failed with", () => {
+      const attempt = startAttempt()
+
+      attempt.fail(new TypeError("Failed to fetch"))
+
+      expect(sentEvents()).toEqual([
+        expect.objectContaining({ outcome: "failure", failure_reason: "network" }),
+      ])
+    })
+
+    it("sends nothing when it never learned its properties", () => {
+      const attempt = startFeatureAttempt(
+        createFeatureUsageContext(
+          ANALYTICS_FEATURE.VIDEO_SUBTITLES,
+          ANALYTICS_SURFACE.VIDEO_SUBTITLES,
+        ),
+      )
+
+      attempt.fail(new Error("before the config loaded"))
+
+      expect(sentEvents()).toEqual([])
+    })
+
+    it("sends nothing when it is cancelled with no failure held", () => {
+      startAttempt().settle()
+
+      expect(sentEvents()).toEqual([])
+    })
+
+    it("sends a held failure only when nothing replaces it", () => {
+      const cancelled = startAttempt()
+      cancelled.holdFailure(new TypeError("Failed to fetch"))
+      expect(sentEvents()).toEqual([])
+      cancelled.settle()
+
+      const retried = startAttempt()
+      retried.holdFailure(new Error("during the ad"))
+      retried.succeed()
+
+      expect(sentEvents()).toEqual([
+        expect.objectContaining({ outcome: "failure", failure_reason: "network" }),
+        expect.objectContaining({ outcome: "success" }),
+      ])
+    })
+
+    it("times a restarted attempt from the restart", () => {
+      const attempt = startAttempt()
+
+      attempt.restart()
+      attempt.succeed()
+
+      expect(sentEvents()[0].latency_ms).toBeLessThan(60_000)
+    })
   })
 })
