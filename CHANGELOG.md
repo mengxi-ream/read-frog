@@ -1,5 +1,31 @@
 # @read-frog/extension
 
+## 1.71.2
+
+### Patch Changes
+
+- [#2836](https://github.com/mengxi-ream/read-frog/pull/2836) [`ca0ae57`](https://github.com/mengxi-ream/read-frog/commit/ca0ae57bac0740f9497317dc659f6d8ff760ae8b) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(built-in-ai): move Claude Sonnet 5.5 to Claude Sonnet 5.6
+  
+  Wherever you chose Built-in AI's Claude Sonnet 5.5 (a feature, Chat, an AI action or the Translation Hub), it is now Claude Sonnet 5.6, on every synced device, with the reasoning levels you picked. A provider with your own API key keeps its model.
+
+- [#2834](https://github.com/mengxi-ream/read-frog/pull/2834) [`bb9b397`](https://github.com/mengxi-ream/read-frog/commit/bb9b397eeacd6f4b8cc9fc54b9ea456f5f269176) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(difficult-words): mark the Korean page you are on once you pick your level
+  
+  Difficult words now cover Korean, but after you first picked a level for it, the paragraphs already on the page stayed unmarked until you reloaded it.
+
+- [#2834](https://github.com/mengxi-ream/read-frog/pull/2834) [`bb9b397`](https://github.com/mengxi-ream/read-frog/commit/bb9b397eeacd6f4b8cc9fc54b9ea456f5f269176) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(providers): add Claude Opus 5.6, Claude Sonnet 5.6 and Kimi K3.2 Flash, and move providers off models that shut down in January
+  
+  The model menus add Claude Opus 5.6 and Claude Sonnet 5.6 on Anthropic and Amazon Bedrock, and Kimi K3.2 Flash on Jalapeno Cloud. OpenAI shuts down GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini on January 14, 2027, and Amazon Bedrock ends Claude Opus 4.1 on January 8, so they leave the menus, and saved providers still on them move to GPT-6 Luna and Claude Opus 4.8, on every synced device. OpenRouter's GPT-4.1 mini, which ends the same day as OpenAI's, moves to GPT-5.6 Luna, and four models that Hugging Face no longer serves (DeepSeek R1, its Llama 70B distill, Qwen2.5 VL 7B and Kimi K2 Instruct) move to Qwen3.5 9B. Azure OpenAI keeps its GPT-4o and GPT-4.1 models.
+
+- [#2831](https://github.com/mengxi-ream/read-frog/pull/2831) [`04dfa74`](https://github.com/mengxi-ream/read-frog/commit/04dfa7415c16acc9dabab07adee677c0af1e44f6) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(website): work together with the exam papers on readfrog.app. A button on the page switches the difficult-words scan on and off, the new words you marked there are shown as the extension's own highlights with their meaning, which the page lists too, the words you want to keep are looked up in the Dictionary and saved where it saves, Chat can read what you marked, and the page can ask Chat a question for you in the side panel. A highlighted word now gets the meaning it has in its sentence, as short as a dictionary gives it, with the free machine translators too, and words marked there that have no meaning yet are looked up again when you switch to another provider
+
+- [#2829](https://github.com/mengxi-ream/read-frog/pull/2829) [`b5b08ee`](https://github.com/mengxi-ream/read-frog/commit/b5b08ee2fb361862b78d590b1df77a64b4812fbf) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(popup): close the side panel when you click Side panel in the popup while it is open. It could only open it before
+
+- [#2835](https://github.com/mengxi-ream/read-frog/pull/2835) [`4448225`](https://github.com/mengxi-ream/read-frog/commit/4448225ea86ab099e039b10fd66461bd637fb4f0) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(popup): say so when your sign-in can't be checked, with a Retry button, instead of showing Log in as if you were signed out
+
+- [#2832](https://github.com/mengxi-ream/read-frog/pull/2832) [`7f5dd89`](https://github.com/mengxi-ream/read-frog/commit/7f5dd89cbce0f419240c458a7eae4622059ee56a) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(auth): stop the extension staying signed out after you sign in on the website
+
+- [#2757](https://github.com/mengxi-ream/read-frog/pull/2757) [`7fb13d5`](https://github.com/mengxi-ream/read-frog/commit/7fb13d5a88e50e5891e3fa656b4eebd49faf6441) Thanks [@taiiiyang](https://github.com/taiiiyang)! - fix(subtitles): use the subtitle track picked in the Coursera or Udemy player, and show it untranslated when it is already in the target language
+
 ## 1.71.1
 
 ### Patch Changes
