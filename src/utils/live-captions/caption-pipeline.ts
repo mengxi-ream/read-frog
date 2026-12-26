@@ -14,7 +14,20 @@ import { createTwoLayerSegmenter } from "./word-segmenter"
  * Neither knows about chrome, jotai or i18n; the caller renders the view.
  */
 
-export type TranslateFn = (text: string) => Promise<string>
+export interface TranslateOptions {
+  /**
+   * Called with the cumulative translation as it streams in, for incremental
+   * display. A translator that returns in one shot never calls it; the pipeline
+   * shows a partial under the same prefix rule as the final result, but a partial
+   * is an intermediate view of the one in-flight request, not a request of its own,
+   * so it never changes the request/outcome accounting.
+   */
+  onPartial?: (partial: string) => void
+  /** Aborted when this request's source is superseded and can no longer be shown. */
+  signal?: AbortSignal
+}
+
+export type TranslateFn = (text: string, options?: TranslateOptions) => Promise<string>
 
 export interface CaptionLine {
   /**
@@ -253,6 +266,8 @@ export function createTwoLayerPipeline({
   const th = throttle ?? NO_THROTTLE
   let wanted = "" // newest stable tail asked for
   let inFlight = false
+  let inFlightSource = "" // source text of the in-flight request, to test if it is superseded
+  let inFlightAbort: AbortController | null = null
   let tentativeSource = "" // the tail `tentativeTranslation` belongs to
   let tentativeTranslation = ""
   let lastDispatchAt = Number.NEGATIVE_INFINITY
@@ -300,18 +315,37 @@ export function createTwoLayerPipeline({
   const tooShort = (t: string) => wordCount(t) < th.minTailWords || t.length < th.minTailChars
   const minGapMs = () => Math.max(th.minIntervalMs, Math.round(th.durationFactor * lastDurationMs))
 
+  // A streamed partial shows under the same prefix gate as the final result, but
+  // never touches the request/outcome counts — it is one in-flight request shown early.
+  const applyPartial = (source: string, partial: string) => {
+    if (!partial) return
+    const showable = adoptStaleTail ? isWordPrefix(source, forming) : source === wanted
+    if (!showable) return
+    tentativeSource = source
+    tentativeTranslation = partial
+    emit()
+  }
+
   const dispatch = () => {
     timer = null
     pendingDispatch = false
     const text = wanted
     if (!text || text === tentativeSource || inFlight) return
     inFlight = true
+    inFlightSource = text
+    const controller = new AbortController()
+    inFlightAbort = controller
     const startedAt = clock.now()
     lastDispatchAt = startedAt
-    void translate(text)
+    const settle = () => {
+      inFlight = false
+      inFlightSource = ""
+      inFlightAbort = null
+      lastDurationMs = clock.now() - startedAt
+    }
+    void translate(text, { signal: controller.signal, onPartial: (p) => applyPartial(text, p) })
       .then((translation) => {
-        inFlight = false
-        lastDurationMs = clock.now() - startedAt
+        settle()
         const latest = text === wanted
         // Adopt the translation while its source is still a prefix of the forming line;
         // only the exact-latest check when adoptStaleTail is off. A commit or a rewritten
@@ -328,10 +362,20 @@ export function createTwoLayerPipeline({
         scheduleTentative() // fetch the newer tail, if any
       })
       .catch(() => {
-        inFlight = false
-        lastDurationMs = clock.now() - startedAt
+        // A request we aborted because its source was superseded is a discard, same as one
+        // that returned too late to show; a genuine failure is neither counted nor retried here.
+        const aborted = controller.signal.aborted
+        settle()
+        if (aborted) onTentativeOutcome?.("discarded")
         scheduleTentative()
       })
+  }
+
+  // Abort the in-flight request once a commit or a rewrite has made its source no longer a
+  // prefix of the forming line: its output can never be shown, so it should stop holding a
+  // connection and quota. A request whose source is still a prefix may yet be adopted, so it runs on.
+  const abortSupersededRequest = () => {
+    if (inFlight && inFlightAbort && !isWordPrefix(inFlightSource, forming)) inFlightAbort.abort()
   }
 
   // Dispatch now if the throttle gap has elapsed, else arm a trailing timer for the latest tail.
@@ -390,7 +434,10 @@ export function createTwoLayerPipeline({
       forming = ""
       committedTranslations.clear()
       wanted = ""
+      if (inFlightAbort) inFlightAbort.abort()
       inFlight = false
+      inFlightSource = ""
+      inFlightAbort = null
       tentativeSource = ""
       tentativeTranslation = ""
       cancelPendingDispatch()
@@ -409,6 +456,8 @@ export function createTwoLayerPipeline({
         tentativeSource = ""
         tentativeTranslation = ""
       }
+      // Now that `forming` is updated, stop an in-flight request the new tail has superseded.
+      abortSupersededRequest()
       refreshTentative(snapshot.translatable)
       emit()
     },

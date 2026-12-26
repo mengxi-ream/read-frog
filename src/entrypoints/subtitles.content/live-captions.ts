@@ -17,7 +17,10 @@ import {
 } from "@/utils/live-captions/caption-pipeline"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
-import { translateSubtitles } from "@/utils/subtitles/processor/translator"
+import {
+  streamTranslateSubtitleLine,
+  translateSubtitles,
+} from "@/utils/subtitles/processor/translator"
 import { liveCaptionAtom, liveCaptionDisplayAtom, subtitlesStore } from "./atoms"
 
 const log = createLogger("subtitles.content/live-captions")
@@ -81,22 +84,30 @@ export function setupLiveCaptions() {
     ;(globalThis as unknown as { __rfLiveCaptions?: DevMetrics }).__rfLiveCaptions = devMetrics
   }
 
-  const translate: TranslateFn = async (text) => {
+  const translate: TranslateFn = async (text, options) => {
     if (devMetrics) devMetrics.requests++
     const startedAt = Date.now()
+    const videoContext = { videoTitle: getSourceDocumentTitle(), subtitlesTextContent: "" }
+    // Streaming is the shipped behaviour; a dev measuring run sets __rfStreamTranslation=false
+    // to replay the pre-change one-shot path for a before/after latency comparison.
+    const stream =
+      !import.meta.env.DEV ||
+      ((globalThis as unknown as { __rfStreamTranslation?: boolean }).__rfStreamTranslation ?? true)
     try {
-      const [fragment] = await translateSubtitles([{ text, start: 0, end: 0 }], {
-        videoTitle: getSourceDocumentTitle(),
-        subtitlesTextContent: "",
-      })
+      const translation = stream
+        ? await streamTranslateSubtitleLine(text, videoContext, {
+            onPartial: options?.onPartial,
+            signal: options?.signal,
+          })
+        : ((await translateSubtitles([{ text, start: 0, end: 0 }], videoContext))[0]?.translation ??
+          "")
       if (devMetrics) devMetrics.durations.push(Date.now() - startedAt)
-      // Dev-only: real translations are cache hits (~10 ms), so the stale-tail path
-      // never fires on replay. A measuring run sets __rfTranslateDelayMs to force a
-      // realistic round-trip and exercise it against the real translator's output.
+      // Dev-only: real translations are cache hits (~10 ms). A measuring run sets
+      // __rfTranslateDelayMs to force a round-trip, or salts the text for a cold request.
       const extraMs = (globalThis as unknown as { __rfTranslateDelayMs?: number })
         .__rfTranslateDelayMs
       if (extraMs) await new Promise((resolve) => setTimeout(resolve, extraMs))
-      return fragment?.translation ?? ""
+      return translation ?? ""
     } catch (error) {
       log.warn("translation failed", { error })
       return ""
