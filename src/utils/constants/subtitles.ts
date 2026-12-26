@@ -183,6 +183,8 @@ export const COURSERA_VIDEO_SWAP_GRACE_MS = 2 * PLAYER_WATCH_POLL_INTERVAL_MS
 export const COURSERA_CONTROLS_VISIBLE_ATTRIBUTE = "data-controls-visible"
 export const COURSERA_CONTROL_BAR_SELECTOR = "[data-testid='video-control-bar']"
 export const COURSERA_SETTINGS_BUTTON_SELECTOR = "[data-testid='videoSettingsMenuButton']"
+export const COURSERA_SETTINGS_MENU_OPTION_SELECTOR =
+  "[data-testid='settingsMenuPopup'] [role='menuitemradio']"
 
 // Udemy specific
 export const UDEMY_PLAYER_SELECTOR = "[data-purpose='shaka-video-player']"

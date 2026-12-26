@@ -1,4 +1,5 @@
 import type { ContentScriptContext } from "#imports"
+import { watchCourseraTrackChoices } from "@/utils/subtitles/fetchers"
 import { markActiveCourseraPlayer } from "@/utils/subtitles/video-id"
 import { getCourseraConfig } from "./platforms/coursera/config"
 import {
@@ -14,6 +15,7 @@ export function initCourseraSubtitles(ctx: ContentScriptContext) {
     return
   }
 
+  ctx.onInvalidated(watchCourseraTrackChoices())
   const config = getCourseraConfig()
   const adapter = new UniversalVideoAdapter({
     config,
@@ -23,7 +25,10 @@ export function initCourseraSubtitles(ctx: ContentScriptContext) {
     adapter,
     config,
     selectPlayer: markActiveCourseraPlayer,
-    onStay: () => mountCourseraTranslateButton(adapter),
+    onStay: () => {
+      mountCourseraTranslateButton(adapter)
+      void adapter.handleSourceTrackChanged()
+    },
     onLeave: removeCourseraTranslateButton,
   })
 }
