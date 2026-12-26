@@ -1,6 +1,7 @@
 import type { AnalyticsFailureReason } from "@/types/analytics"
 import { PROVIDER_SETUP_ERROR_NAME } from "@read-frog/providers"
 import { ANALYTICS_FAILURE_REASONS } from "@/types/analytics"
+import { isFetchNetworkError } from "@/utils/fetch-network-error"
 
 const FAILURE_REASONS: ReadonlySet<string> = new Set(ANALYTICS_FAILURE_REASONS)
 
@@ -20,15 +21,13 @@ const REASON_BY_CODE = new Map<string, AnalyticsFailureReason>([
   ["NOTEBASE_NOT_FOUND", "not_found"],
   ["BAD_REQUEST", "validation"],
   ["CELL_VALIDATION_FAILED", "validation"],
+  // SubtitlesErrorCode: the video's own caption track could not be loaded.
+  ["SUBTITLES_NOT_FOUND", "no_subtitles"],
+  ["SUBTITLES_VIDEO_NOT_FOUND", "video_not_found"],
+  ["SUBTITLES_TIMEOUT", "timeout"],
+  ["SUBTITLES_TRACK_LOAD_FAILED", "track_load_failed"],
+  ["SUBTITLES_NETWORK", "network"],
 ])
-
-// The browsers' fetch network failures (Chrome, Firefox, Safari). Matched by
-// name and message rather than `instanceof`: an error relayed from the
-// background arrives as a plain Error that keeps only its name, and other
-// TypeErrors that merely mention fetch (a malformed base URL, a non-Latin-1
-// header value) are broken setups, not outages.
-const NETWORK_ERROR_MESSAGE =
-  /^(?:Failed to fetch|NetworkError when attempting to fetch resource|Load failed)/
 
 const MAX_CAUSE_DEPTH = 5
 
@@ -87,12 +86,7 @@ export function classifyFailureReason(error: unknown): AnalyticsFailureReason {
       return reasonFromName
     }
 
-    const message = readProperty(current, "message")
-    if (
-      readProperty(current, "name") === "TypeError" &&
-      typeof message === "string" &&
-      NETWORK_ERROR_MESSAGE.test(message)
-    ) {
+    if (isFetchNetworkError(current)) {
       return "network"
     }
 

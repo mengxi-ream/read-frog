@@ -2,6 +2,7 @@ import { ProviderSetupError } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import {
   NoSubtitlesError,
+  OverlaySubtitlesError,
   SubtitlesTimeoutError,
   TrackFileNotLoadedError,
   VideoNotFoundError,
@@ -94,6 +95,11 @@ describe("classifyFailureReason", () => {
     ["a video the page swapped out", new VideoNotFoundError(), "video_not_found"],
     ["a player that never sent its captions", new SubtitlesTimeoutError(), "timeout"],
     ["a caption file that could not be read", new TrackFileNotLoadedError(), "track_load_failed"],
+    [
+      "a caption download the connection dropped",
+      new OverlaySubtitlesError("Failed to fetch", "SUBTITLES_NETWORK"),
+      "network",
+    ],
   ])("recognizes %s", (_scenario, error, expected) => {
     expect(classifyFailureReason(error)).toBe(expected)
   })

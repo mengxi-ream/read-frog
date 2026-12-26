@@ -4,8 +4,10 @@ import type {
   BuiltInAiPromptEvent,
   BuiltInAiPromptShownEventProperties,
   DifficultWordsLevelEvent,
+  FeatureProviderAnalytics,
   FeatureUsageContext,
   FeatureUsedEventProperties,
+  ObservedByFeature,
   SidePanelAnalyticsEvent,
   SurfaceByFeature,
 } from "@/types/analytics"
@@ -82,6 +84,69 @@ export async function trackFeatureAttempt<T>(
       failure_reason: classifyFailureReason(error),
     })
     throw error
+  }
+}
+
+/** What an attempt learns while it runs; without it the attempt sends nothing. */
+export type FeatureAttemptProperties<F extends AnalyticsFeature> = FeatureProviderAnalytics &
+  ObservedByFeature[F]
+
+/** One run of a feature, which sends at most one `feature_used` event however it ends. */
+export interface FeatureAttempt<F extends AnalyticsFeature = AnalyticsFeature> {
+  readonly surface: SurfaceByFeature[F]
+  set: (properties: FeatureAttemptProperties<F>) => void
+  /** Restarts the clock, for a retry whose wait should not count as latency. */
+  restart: () => void
+  succeed: () => void
+  fail: (error: unknown) => void
+  /** Keeps a failure unsent while a retry may still replace it. */
+  holdFailure: (error: unknown) => void
+  /** Ends an attempt that was cancelled: sends the held failure, if any, and nothing else. */
+  settle: () => void
+}
+
+export function startFeatureAttempt<F extends AnalyticsFeature>(
+  context: FeatureUsageContext<F>,
+): FeatureAttempt<F> {
+  let startedAt = context.startedAt
+  let properties: FeatureAttemptProperties<F> | undefined
+  let heldFailure: FeatureUsedEventInput | undefined
+  let ended = false
+
+  const build = (outcome: { outcome: "success" } | { outcome: "failure"; error: unknown }) => {
+    if (!properties) return undefined
+    return {
+      feature: context.feature,
+      surface: context.surface,
+      startedAt,
+      finishedAt: Date.now(),
+      ...properties,
+      ...(outcome.outcome === "failure"
+        ? { outcome: outcome.outcome, failure_reason: classifyFailureReason(outcome.error) }
+        : { outcome: outcome.outcome }),
+    } as FeatureUsedEventInput
+  }
+  const end = (event: FeatureUsedEventInput | undefined) => {
+    if (ended) return
+    ended = true
+    heldFailure = undefined
+    if (event) void trackFeatureUsed(event)
+  }
+
+  return {
+    surface: context.surface,
+    set: (next) => {
+      properties = next
+    },
+    restart: () => {
+      startedAt = Date.now()
+    },
+    succeed: () => end(build({ outcome: "success" })),
+    fail: (error) => end(build({ outcome: "failure", error })),
+    holdFailure: (error) => {
+      if (!ended) heldFailure = build({ outcome: "failure", error })
+    },
+    settle: () => end(heldFailure),
   }
 }
 

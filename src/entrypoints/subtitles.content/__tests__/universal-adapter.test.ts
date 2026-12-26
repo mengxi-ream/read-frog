@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { startFeatureAttempt } from "@/utils/analytics"
 import {
   NAVIGATION_HANDLER_DELAY,
   SUBTITLES_SOURCE,
@@ -36,12 +37,12 @@ const mocks = vi.hoisted(() => ({
   waitForElement: vi.fn<(...args: any[]) => any>(),
   addToast: vi.fn<(...args: any[]) => any>(),
   removeReactShadowHost: vi.fn<(...args: any[]) => any>(),
-  trackFeatureUsed: vi.fn<(...args: any[]) => any>(),
+  sendMessage: vi.fn<(...args: any[]) => any>(),
 }))
 
-vi.mock("@/utils/analytics", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/utils/analytics")>()),
-  trackFeatureUsed: mocks.trackFeatureUsed,
+vi.mock("@/utils/message", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/message")>()),
+  sendMessage: mocks.sendMessage,
 }))
 
 vi.mock("@/utils/dom/wait-for-element", () => ({ waitForElement: mocks.waitForElement }))
@@ -87,6 +88,12 @@ const ANALYTICS_CONTEXT = {
   surface: "video_subtitles_auto",
   startedAt: 0,
 } as const
+
+function featureUsedEvents() {
+  return mocks.sendMessage.mock.calls
+    .filter(([type]) => type === "trackFeatureUsedEvent")
+    .map(([, event]) => event)
+}
 
 function createAdapter(fetchResult: Array<{ text: string; start: number; end: number }>) {
   const subtitlesFetcher = {
@@ -367,7 +374,7 @@ describe("universalVideoAdapter", () => {
       fetch.mockRejectedValueOnce(new SubtitlesTimeoutError())
       setAdPlaying(adapter, true)
       await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
-        analyticsContext: ANALYTICS_CONTEXT,
+        attempt: startFeatureAttempt(ANALYTICS_CONTEXT),
       })
     }
 
@@ -375,21 +382,21 @@ describe("universalVideoAdapter", () => {
       const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
       prepareLoads(adapter)
       await failDuringAd(adapter, subtitlesFetcher.fetch)
-      expect(mocks.trackFeatureUsed).not.toHaveBeenCalled()
+      expect(featureUsedEvents()).toEqual([])
 
-      const adEndedAt = Date.now()
       setAdPlaying(adapter, false)
 
       await vi.waitFor(() =>
-        expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+        expect(featureUsedEvents()).toEqual([
           expect.objectContaining({
             feature: "video_subtitles",
             surface: ANALYTICS_CONTEXT.surface,
             outcome: "success",
           }),
-        ),
+        ]),
       )
-      expect(mocks.trackFeatureUsed.mock.calls[0]![0].startedAt).toBeGreaterThanOrEqual(adEndedAt)
+      // Timed from the start, at 0, the latency would be the whole epoch.
+      expect(featureUsedEvents()[0].latency_ms).toBeLessThan(60_000)
     })
 
     it("keeps the start's report when a track change fails again during the same ad", async () => {
@@ -402,9 +409,9 @@ describe("universalVideoAdapter", () => {
       setAdPlaying(adapter, false)
 
       await vi.waitFor(() =>
-        expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+        expect(featureUsedEvents()).toEqual([
           expect.objectContaining({ surface: ANALYTICS_CONTEXT.surface, outcome: "success" }),
-        ),
+        ]),
       )
     })
 
@@ -418,9 +425,9 @@ describe("universalVideoAdapter", () => {
       setAdPlaying(adapter, false)
 
       expect(subtitlesFetcher.fetch).toHaveBeenCalledTimes(1)
-      expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+      expect(featureUsedEvents()).toEqual([
         expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
-      )
+      ])
     })
 
     it("reports the failure the reader saw when they leave the video during the ad", async () => {
@@ -430,9 +437,9 @@ describe("universalVideoAdapter", () => {
 
       adapter.notifyLeave()
 
-      expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+      expect(featureUsedEvents()).toEqual([
         expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
-      )
+      ])
     })
 
     it("reports a track reload that succeeds during the same ad, not the failure before it", async () => {
@@ -443,9 +450,9 @@ describe("universalVideoAdapter", () => {
       await (adapter as any).starter.startTranslation()
       adapter.notifyLeave()
 
-      expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+      expect(featureUsedEvents()).toEqual([
         expect.objectContaining({ surface: ANALYTICS_CONTEXT.surface, outcome: "success" }),
-      )
+      ])
     })
 
     it.each([
@@ -477,9 +484,9 @@ describe("universalVideoAdapter", () => {
         failRetry(new SubtitlesTimeoutError())
 
         await vi.waitFor(() =>
-          expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+          expect(featureUsedEvents()).toEqual([
             expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
-          ),
+          ]),
         )
       },
     )
@@ -491,7 +498,7 @@ describe("universalVideoAdapter", () => {
       vi.spyOn((adapter as any).nativeCaptions, "hideNativeSubtitles").mockImplementation(() => {})
       mocks.getLocalConfig.mockResolvedValue(CONFIG_WITH_TARGET_LANGUAGE)
       await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
-        analyticsContext: ANALYTICS_CONTEXT,
+        attempt: startFeatureAttempt(ANALYTICS_CONTEXT),
       })
     }
 
@@ -501,9 +508,9 @@ describe("universalVideoAdapter", () => {
 
       await startWith(adapter)
 
-      expect(mocks.trackFeatureUsed).toHaveBeenCalledExactlyOnceWith(
+      expect(featureUsedEvents()).toEqual([
         expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
-      )
+      ])
     })
 
     it("reports nothing for a start a navigation superseded", async () => {
@@ -517,7 +524,7 @@ describe("universalVideoAdapter", () => {
 
       await startWith(adapter)
 
-      expect(mocks.trackFeatureUsed).not.toHaveBeenCalled()
+      expect(featureUsedEvents()).toEqual([])
     })
 
     it("reports nothing for a start the reader turned off while it loaded", async () => {
@@ -531,7 +538,7 @@ describe("universalVideoAdapter", () => {
 
       await startWith(adapter)
 
-      expect(mocks.trackFeatureUsed).not.toHaveBeenCalled()
+      expect(featureUsedEvents()).toEqual([])
     })
 
     it("reports nothing for a start a newer one replaced", async () => {
@@ -543,7 +550,7 @@ describe("universalVideoAdapter", () => {
 
       await startWith(adapter)
 
-      expect(mocks.trackFeatureUsed).not.toHaveBeenCalled()
+      expect(featureUsedEvents()).toEqual([])
     })
   })
 
