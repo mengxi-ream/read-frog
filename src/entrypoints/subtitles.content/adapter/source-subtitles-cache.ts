@@ -66,8 +66,12 @@ export class SourceSubtitlesCache {
       throw new NoSubtitlesError()
     }
 
-    const subtitles = await fetcher.fetch()
-    assertCurrent()
+    let subtitles: SubtitlesFragment[]
+    try {
+      subtitles = await fetcher.fetch()
+    } finally {
+      assertCurrent()
+    }
     if (subtitles.length === 0) {
       throw new NoSubtitlesError()
     }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { startFeatureAttempt } from "@/utils/analytics"
 import {
   NAVIGATION_HANDLER_DELAY,
   SUBTITLES_SOURCE,
@@ -8,6 +9,7 @@ import {
   NoSubtitlesError,
   OverlaySubtitlesError,
   SubtitlesError,
+  SubtitlesTimeoutError,
   ToastSubtitlesError,
   VideoNotFoundError,
 } from "@/utils/subtitles/errors"
@@ -35,6 +37,12 @@ const mocks = vi.hoisted(() => ({
   waitForElement: vi.fn<(...args: any[]) => any>(),
   addToast: vi.fn<(...args: any[]) => any>(),
   removeReactShadowHost: vi.fn<(...args: any[]) => any>(),
+  sendMessage: vi.fn<(...args: any[]) => any>(),
+}))
+
+vi.mock("@/utils/message", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/message")>()),
+  sendMessage: mocks.sendMessage,
 }))
 
 vi.mock("@/utils/dom/wait-for-element", () => ({ waitForElement: mocks.waitForElement }))
@@ -68,6 +76,24 @@ vi.mock("@/utils/subtitles/processor/translator", () => ({
   shouldUseMachinePlaceholder: () => false,
   translateSubtitles: mocks.translateSubtitles,
 }))
+
+const CONFIG_WITH_TARGET_LANGUAGE = {
+  language: { targetCode: "zh-CN" },
+  providersConfig: [],
+  videoSubtitles: { aiSegmentation: false, providerId: null },
+}
+
+const ANALYTICS_CONTEXT = {
+  feature: "video_subtitles",
+  surface: "video_subtitles_auto",
+  startedAt: 0,
+} as const
+
+function featureUsedEvents() {
+  return mocks.sendMessage.mock.calls
+    .filter(([type]) => type === "trackFeatureUsedEvent")
+    .map(([, event]) => event)
+}
 
 function createAdapter(fetchResult: Array<{ text: string; start: number; end: number }>) {
   const subtitlesFetcher = {
@@ -341,6 +367,190 @@ describe("universalVideoAdapter", () => {
       setAdPlaying(adapter, false)
 
       await vi.waitFor(() => expect(subtitlesFetcher.fetch).toHaveBeenCalledTimes(3))
+    })
+
+    async function failDuringAd(adapter: UniversalVideoAdapter, fetch: any) {
+      mocks.getLocalConfig.mockResolvedValue(CONFIG_WITH_TARGET_LANGUAGE)
+      fetch.mockRejectedValueOnce(new SubtitlesTimeoutError())
+      setAdPlaying(adapter, true)
+      await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
+        attempt: startFeatureAttempt(ANALYTICS_CONTEXT),
+      })
+    }
+
+    it("reports how the retry went, timed from the retry, not the failure during the ad", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      prepareLoads(adapter)
+      await failDuringAd(adapter, subtitlesFetcher.fetch)
+      expect(featureUsedEvents()).toEqual([])
+
+      setAdPlaying(adapter, false)
+
+      await vi.waitFor(() =>
+        expect(featureUsedEvents()).toEqual([
+          expect.objectContaining({
+            feature: "video_subtitles",
+            surface: ANALYTICS_CONTEXT.surface,
+            outcome: "success",
+          }),
+        ]),
+      )
+      // Timed from the start, at 0, the latency would be the whole epoch.
+      expect(featureUsedEvents()[0].latency_ms).toBeLessThan(60_000)
+    })
+
+    it("keeps the start's report when a track change fails again during the same ad", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      prepareLoads(adapter)
+      await failDuringAd(adapter, subtitlesFetcher.fetch)
+      subtitlesFetcher.fetch.mockRejectedValueOnce(new SubtitlesTimeoutError())
+
+      await (adapter as any).starter.startTranslation()
+      setAdPlaying(adapter, false)
+
+      await vi.waitFor(() =>
+        expect(featureUsedEvents()).toEqual([
+          expect.objectContaining({ surface: ANALYTICS_CONTEXT.surface, outcome: "success" }),
+        ]),
+      )
+    })
+
+    it("reports the failure the reader saw when subtitles are turned off before the ad ends", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      const scheduler = prepareLoads(adapter)
+      await failDuringAd(adapter, subtitlesFetcher.fetch)
+
+      adapter.toggleSubtitlesManually(false)
+      scheduler.isActive.mockReturnValue(false)
+      setAdPlaying(adapter, false)
+
+      expect(subtitlesFetcher.fetch).toHaveBeenCalledTimes(1)
+      expect(featureUsedEvents()).toEqual([
+        expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
+      ])
+    })
+
+    it("reports the failure the reader saw when they leave the video during the ad", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      prepareLoads(adapter)
+      await failDuringAd(adapter, subtitlesFetcher.fetch)
+
+      adapter.notifyLeave()
+
+      expect(featureUsedEvents()).toEqual([
+        expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
+      ])
+    })
+
+    it("reports a track reload that succeeds during the same ad, not the failure before it", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      prepareLoads(adapter)
+      await failDuringAd(adapter, subtitlesFetcher.fetch)
+
+      await (adapter as any).starter.startTranslation()
+      adapter.notifyLeave()
+
+      expect(featureUsedEvents()).toEqual([
+        expect.objectContaining({ surface: ANALYTICS_CONTEXT.surface, outcome: "success" }),
+      ])
+    })
+
+    it.each([
+      [
+        "turned off",
+        (adapter: UniversalVideoAdapter, scheduler: any) => {
+          adapter.toggleSubtitlesManually(false)
+          scheduler.isActive.mockReturnValue(false)
+        },
+      ],
+      ["left", (adapter: UniversalVideoAdapter) => adapter.notifyLeave()],
+    ])(
+      "reports the failure the reader saw when the retry is %s while it loads",
+      async (_scenario, cancel) => {
+        const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+        const scheduler = prepareLoads(adapter)
+        await failDuringAd(adapter, subtitlesFetcher.fetch)
+        let failRetry: (error: unknown) => void = () => {}
+        subtitlesFetcher.fetch.mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              failRetry = reject
+            }),
+        )
+
+        setAdPlaying(adapter, false)
+        await vi.waitFor(() => expect(subtitlesFetcher.fetch).toHaveBeenCalledTimes(2))
+        cancel(adapter, scheduler)
+        failRetry(new SubtitlesTimeoutError())
+
+        await vi.waitFor(() =>
+          expect(featureUsedEvents()).toEqual([
+            expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
+          ]),
+        )
+      },
+    )
+  })
+
+  describe("the video_subtitles outcome", () => {
+    async function startWith(adapter: UniversalVideoAdapter) {
+      attachStartableScheduler(adapter)
+      vi.spyOn((adapter as any).nativeCaptions, "hideNativeSubtitles").mockImplementation(() => {})
+      mocks.getLocalConfig.mockResolvedValue(CONFIG_WITH_TARGET_LANGUAGE)
+      await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
+        attempt: startFeatureAttempt(ANALYTICS_CONTEXT),
+      })
+    }
+
+    it("reports why the captions could not be loaded", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([])
+      subtitlesFetcher.fetch.mockRejectedValueOnce(new SubtitlesTimeoutError())
+
+      await startWith(adapter)
+
+      expect(featureUsedEvents()).toEqual([
+        expect.objectContaining({ outcome: "failure", failure_reason: "timeout" }),
+      ])
+    })
+
+    it("reports nothing for a start a navigation superseded", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      let videoId = "first"
+      ;(adapter as any).config.getVideoId = () => videoId
+      subtitlesFetcher.fetch.mockImplementationOnce(async () => {
+        videoId = "second"
+        throw new SubtitlesTimeoutError()
+      })
+
+      await startWith(adapter)
+
+      expect(featureUsedEvents()).toEqual([])
+    })
+
+    it("reports nothing for a start the reader turned off while it loaded", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      subtitlesFetcher.fetch.mockImplementationOnce(async () => {
+        const scheduler = (adapter as any).player.subtitlesScheduler
+        scheduler.hide = vi.fn<() => void>(() => scheduler.isActive.mockReturnValue(false))
+        adapter.toggleSubtitlesManually(false)
+        throw new SubtitlesTimeoutError()
+      })
+
+      await startWith(adapter)
+
+      expect(featureUsedEvents()).toEqual([])
+    })
+
+    it("reports nothing for a start a newer one replaced", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      subtitlesFetcher.fetch.mockImplementationOnce(async () => {
+        ;(adapter as any).lifecycle.switchGeneration.next()
+        throw new SubtitlesTimeoutError()
+      })
+
+      await startWith(adapter)
+
+      expect(featureUsedEvents()).toEqual([])
     })
   })
 
