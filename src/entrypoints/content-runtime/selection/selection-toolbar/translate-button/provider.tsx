@@ -655,7 +655,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           finalFocus={false}
         >
           <SelectionPopover.Header className="border-b">
-            <SelectionToolbarTitleContent title="Translation" icon={<TranslateIcon />} />
+            <SelectionToolbarTitleContent
+              title={i18n.t("action.translation")}
+              icon={<TranslateIcon />}
+            />
             <div className="flex items-center gap-1">
               <TargetLanguageSelector />
               <SelectionPopover.Pin />

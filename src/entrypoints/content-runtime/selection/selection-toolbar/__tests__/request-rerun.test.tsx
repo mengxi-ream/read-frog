@@ -934,6 +934,20 @@ describe("selection toolbar requests", () => {
     })
   })
 
+  it("titles the translation popover in the interface language", async () => {
+    translateTextCoreMock.mockResolvedValue("translated once")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+    expect(await screen.findByTestId("selection-popover-content")).toHaveTextContent(
+      "action.translation",
+    )
+  })
+
   it("opts out of focus restoration when closing the translation popover", async () => {
     translateTextCoreMock.mockResolvedValue("translated once")
     getOrCreateWebPageContextMock.mockResolvedValue(null)
