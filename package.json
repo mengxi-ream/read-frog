@@ -18,14 +18,14 @@
     "fmt": "oxfmt --write .",
     "icons:bundle": "node scripts/bundle-icons.ts",
     "fmt:check": "oxfmt --check .",
-    "lint": "oxlint --type-aware --type-check",
-    "lint:fix": "oxlint --type-aware --fix",
+    "lint": "TSRS_FAST=0 oxlint --type-aware --type-check",
+    "lint:fix": "TSRS_FAST=0 oxlint --type-aware --fix",
     "postinstall": "WXT_SKIP_ENV_VALIDATION=true wxt prepare",
     "test": "vitest run",
     "test:dev-local": "node --test scripts/dev-local.node-test.mjs",
     "test:cov": "vitest run --coverage",
     "test:watch": "vitest",
-    "type-check": "oxlint --type-aware --type-check",
+    "type-check": "TSRS_FAST=0 oxlint --type-aware --type-check",
     "scrape:ai-sdk-models": "npx tsx scripts/scrape-ai-sdk-provider-models.ts --out scripts/output/ai-sdk-provider-models.json",
     "zip": "wxt zip",
     "zip:edge": "wxt zip -b edge",
@@ -140,11 +140,11 @@
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "oxlint-plugin-query": "^0.3.0",
-    "oxlint-tsgolint": "^7.1.2000",
     "postcss": "^8.5.35",
     "postcss-rem-to-responsive-pixel": "^7.0.9",
     "postcss-value-parser": "^4.2.0",
     "tailwindcss": "^4.3.5",
+    "tsrs": "^7.1.0",
     "type-fest": "^6.0.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
@@ -201,13 +201,19 @@
       "lint": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "oxlint --type-aware --type-check"
+          "command": "oxlint --type-aware --type-check",
+          "env": {
+            "TSRS_FAST": "0"
+          }
         }
       },
       "type-check": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "oxlint --type-aware --type-check"
+          "command": "oxlint --type-aware --type-check",
+          "env": {
+            "TSRS_FAST": "0"
+          }
         }
       }
     }
