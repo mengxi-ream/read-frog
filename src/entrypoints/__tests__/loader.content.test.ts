@@ -12,49 +12,48 @@ function runLoader() {
   return (loader as { main: () => Promise<void> }).main()
 }
 
-/** An iframe with nothing to read in it yet, whose loader is asked for `parts`. */
-function enterEmptyIframe(parts: string[]) {
+/** Runs in an iframe whose loader is asked for `parts`. Returns what gives it a size later. */
+function enterIframe(parts: string[], { hasSize }: { hasSize: boolean }) {
   const iframe = document.createElement("iframe")
   document.body.append(iframe)
-  vi.stubGlobal("window", iframe.contentWindow)
+  const frame = iframe.contentWindow!
+  const size = Object.assign(new EventTarget(), { matches: hasSize })
+  frame.matchMedia = () => size as unknown as MediaQueryList
+  vi.stubGlobal("window", frame)
   vi.stubGlobal(CONTENT_RUNTIME_PARTS_WINDOW_KEY, parts)
-  return iframe.contentDocument!
+  return () => size.dispatchEvent(new Event("change"))
 }
 
 describe("loader content script", () => {
   beforeEach(() => {
-    vi.useFakeTimers()
     vi.mocked(runContentLoader).mockClear()
   })
 
   afterEach(() => {
-    vi.useRealTimers()
     vi.unstubAllGlobals()
     document.body.replaceChildren()
   })
 
-  it("loads page translation into an iframe once there is something to read", async () => {
-    const frameDocument = enterEmptyIframe(["host"])
-    // Must be done before the iframe is readable: the background waits for it.
+  it("loads nothing into an iframe without a size until it has one", async () => {
+    const giveSize = enterIframe(["host"], { hasSize: false })
+    // Must be done by then: the background waits for it.
     await runLoader()
-    await vi.advanceTimersByTimeAsync(1_000)
     expect(runContentLoader).not.toHaveBeenCalled()
 
-    frameDocument.body.textContent = "Late text"
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(runContentLoader).toHaveBeenCalledWith(["host"])
+    giveSize()
+    expect(runContentLoader).toHaveBeenCalledExactlyOnceWith(["host"])
   })
 
-  it("does not wait in an iframe that gets the selection toolbar too", async () => {
-    enterEmptyIframe(["host", "selection"])
+  it("loads what was asked for into an iframe with a size", async () => {
+    enterIframe(["host", "selection"], { hasSize: true })
     await runLoader()
 
-    expect(runContentLoader).toHaveBeenCalledWith(["host", "selection"])
+    expect(runContentLoader).toHaveBeenCalledExactlyOnceWith(["host", "selection"])
   })
 
-  it("does not wait in the page itself", async () => {
+  it("loads the page parts into the page itself", async () => {
     await runLoader()
 
-    expect(runContentLoader).toHaveBeenCalledWith(["host", "selection", "side"])
+    expect(runContentLoader).toHaveBeenCalledExactlyOnceWith(["host", "selection", "side"])
   })
 })
