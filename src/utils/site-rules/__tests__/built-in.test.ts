@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest"
 import { validateUserRulesDocument } from "@/entrypoints/options/pages/translation/translation-control/site-rules/validate-user-rules"
 import { siteRuleSchema } from "@/types/config/site-rules"
 import {
+  BLOCK_CONTENT_CLASS,
+  CONTENT_WRAPPER_CLASS,
+  INLINE_CONTENT_CLASS,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+} from "@/utils/constants/dom-labels"
+import {
   STATE_MESSAGE_CLASS,
   SUBTITLES_VIEW_CLASS,
   TRANSLATE_BUTTON_CLASS,
@@ -703,6 +710,81 @@ describe("built-in site rules", () => {
 
     expect(resolved.injectedCss).toContain("h1.ytd-watch-metadata")
     expect(resolved.injectedCss).toContain("yt-formatted-string.ytd-watch-metadata")
+  })
+
+  // A translation is added at the end of its text, which is the part YouTube
+  // folds away.
+  it("unfolds YouTube's comments, search snippets and Shorts titles where they hold a translation", () => {
+    const youtube = resolveSiteRule(
+      "https://www.youtube.com/watch?v=video-id",
+      BUILT_IN_SITE_RULES,
+      [],
+      [],
+    )
+    const style = document.createElement("style")
+    style.textContent = `
+      .metadata-snippet-container-one-line.ytd-video-renderer { white-space: nowrap; }
+      .ytShortsVideoTitleViewModelShortsVideoTitle { -webkit-line-clamp: 1; }
+      ${youtube.injectedCss}
+    `
+    document.head.append(style)
+    const limitsAround = (added: string) => {
+      const text = `Some text<span class="${CONTENT_WRAPPER_CLASS}">${added}</span>`
+      const buttons = `<button id="less"></button><button id="more"></button>`
+      // YouTube sets an expander's limit inline, so only !important beats it.
+      document.body.innerHTML = `
+        <ytd-expander class="comment" should-use-number-of-lines style="--ytd-expander-max-lines: 4">
+          <div id="content-text">${text}</div>${buttons}
+        </ytd-expander>
+        <ytd-expander class="post-card"><div id="content-text">${text}</div>${buttons}</ytd-expander>
+        <ytd-expander class="channel-video" should-use-number-of-lines disable-toggle style="--ytd-expander-max-lines: 7">
+          <div>${text}</div>${buttons}
+        </ytd-expander>
+        <div class="metadata-snippet-container-one-line ytd-video-renderer">${text}</div>
+        <h1 class="ytShortsVideoTitleViewModelShortsVideoTitle">${text}</h1>
+      `
+      const styleOf = (selector: string, property: string) =>
+        window.getComputedStyle(document.querySelector(selector)!).getPropertyValue(property)
+      const expander = (selector: string) => [
+        styleOf(selector, "--ytd-expander-max-lines"),
+        styleOf(`${selector} > #more`, "display"),
+        styleOf(`${selector} > #less`, "display"),
+      ]
+      return {
+        comment: expander(".comment"),
+        // Folds by height, which the rule doesn't undo.
+        postCard: expander(".post-card"),
+        // A preview: its Read more links to the video.
+        channelVideo: expander(".channel-video"),
+        snippet: styleOf(".metadata-snippet-container-one-line", "white-space"),
+        shorts: styleOf(".ytShortsVideoTitleViewModelShortsVideoTitle", "-webkit-line-clamp"),
+      }
+    }
+
+    const folded = limitsAround(`<span class="${SPINNER_CLASS}"></span>`)
+    const unfolded = [
+      INLINE_CONTENT_CLASS,
+      BLOCK_CONTENT_CLASS,
+      TRANSLATION_ERROR_CONTAINER_CLASS,
+    ].map((name) => limitsAround(`<span class="${name}">Çeviri</span>`))
+    style.remove()
+    document.body.innerHTML = ""
+
+    expect(folded).toEqual({
+      comment: ["4", "inline-block", "inline-block"],
+      postCard: ["", "inline-block", "inline-block"],
+      channelVideo: ["7", "inline-block", "inline-block"],
+      snippet: "nowrap",
+      shorts: "1",
+    })
+    for (const limits of unfolded) {
+      expect(limits).toEqual({
+        ...folded,
+        comment: ["1000", "none", "none"],
+        snippet: "normal",
+        shorts: "none",
+      })
+    }
   })
 
   it("excludes the hltv.org navigation whose overflow handler loops on width changes (#1831)", () => {
