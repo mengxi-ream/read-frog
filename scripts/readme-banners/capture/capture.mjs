@@ -308,10 +308,10 @@ for (const s of scen) {
     await sleep(4000)
     const TX = Number(process.env.TX || 640),
       TY = Number(process.env.TY || 78)
-    await dragTo(page, "Translation", TX, TY) // the popover title is hardcoded English (translate-button/provider.tsx)
+    await dragTo(page, X.translation, TX, TY)
     await page.mouse.move(4, H - 4)
     await sleep(800)
-    const f = await popover(page, "Translation")
+    const f = await popover(page, X.translation)
     await page.screenshot({ path: `${OUT}/sel-b.png` })
     fs.writeFileSync(`${OUT}/sel-rect.json`, JSON.stringify({ W, H, ...f.rect }))
     console.log(`[${LOC}] captured selection`)
