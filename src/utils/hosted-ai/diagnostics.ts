@@ -102,7 +102,9 @@ export async function buildHostedAiDiagnostics(
     const sentChars =
       trimmedInstructionChars(request.instructions ?? "") + (request.prompt ?? "").trim().length
     const metaSchema =
-      feature === "pdfTranslation" ? undefined : HOSTED_AI_REQUEST_META_SCHEMAS[feature]
+      feature === "pdfTranslation" || feature === "mangaTranslation"
+        ? undefined
+        : HOSTED_AI_REQUEST_META_SCHEMAS[feature]
     const parsedMeta = metaSchema?.safeParse(meta)
     // The API drops a field that does not parse instead of failing the call.
     // From this client one is a bug, so the request goes without any.

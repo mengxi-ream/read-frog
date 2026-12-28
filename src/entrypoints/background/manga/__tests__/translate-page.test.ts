@@ -1,9 +1,8 @@
+import type { MangaTranslatePageInput, MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
-import type { MangaTranslatePageInput, MangaUsage } from "@/utils/manga/contract"
 import type { MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
 import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { MANGA_ERROR_CODES } from "@/utils/manga/contract"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 
 const { prepareMock, translateMock } = vi.hoisted(() => ({
@@ -17,13 +16,11 @@ vi.mock("../page-source", async (importOriginal) => ({
   prepareMangaPage: prepareMock,
 }))
 
-vi.mock("@/utils/manga/orpc", () => ({
-  MANGA_GATED_FEATURE_KEY: "manga",
-  mangaOrpcClient: { manga: { translatePage: translateMock, usage: vi.fn<() => void>() } },
-}))
-
 vi.mock("@/utils/orpc/background-client", () => ({
-  backgroundOrpcClient: { featureAccess: { status: vi.fn<() => void>() } },
+  backgroundOrpcClient: {
+    manga: { translatePage: translateMock, usage: vi.fn<() => void>() },
+    featureAccess: { status: vi.fn<() => void>() },
+  },
 }))
 
 vi.mock("../../analytics", () => ({ captureMangaEventInBackground: vi.fn<() => void>() }))
@@ -79,7 +76,7 @@ function pending(options: { signal: AbortSignal }): AsyncIterable<unknown> {
   }
 }
 
-const imageRequired = () => new ORPCError(MANGA_ERROR_CODES.imageRequired, { status: 404 })
+const imageRequired = () => new ORPCError("MANGA_IMAGE_REQUIRED", { status: 404 })
 
 async function load() {
   return import("../index")
@@ -109,7 +106,12 @@ function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
         listener({
           type: "translate",
           id,
-          source: { kind: "url", url: `https://manga.example/${id}.jpg`, referrer: "" },
+          source: {
+            kind: "url",
+            url: `https://manga.example/${id}.jpg`,
+            page: "https://manga.example",
+            referrer: "",
+          },
           targetLanguage: "zh-Hans",
           priority,
         })
@@ -292,7 +294,7 @@ describe("the account's token bucket", () => {
     const { dispatchMangaPort } = await load()
     translateMock
       .mockRejectedValueOnce(
-        new ORPCError(MANGA_ERROR_CODES.rateLimited, {
+        new ORPCError("MANGA_RATE_LIMITED", {
           status: 429,
           data: { retryAfterMs: 12_000 },
         }),
@@ -336,7 +338,7 @@ describe("the account's token bucket", () => {
   it("gives up on a page 30 s after the server first had no room for it", async () => {
     const { dispatchMangaPort } = await load()
     translateMock.mockImplementation(async () => {
-      throw new ORPCError(MANGA_ERROR_CODES.rateLimited, {
+      throw new ORPCError("MANGA_RATE_LIMITED", {
         status: 429,
         data: { retryAfterMs: 8_000 },
       })
@@ -368,7 +370,7 @@ describe("the account's token bucket", () => {
       .mockImplementationOnce(async () => streamOf([ERASED, TRANSLATED, done(false)]))
       .mockImplementationOnce(async () => streamOf([ERASED, TRANSLATED, done(false)]))
       .mockImplementationOnce(async () => streamOf([ERASED, TRANSLATED, done(false)]))
-      .mockRejectedValueOnce(new ORPCError(MANGA_ERROR_CODES.quotaExceeded, { status: 429, data }))
+      .mockRejectedValueOnce(new ORPCError("MANGA_QUOTA_EXCEEDED", { status: 429, data }))
       .mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
     const page = connect(dispatchMangaPort)
 
@@ -383,6 +385,39 @@ describe("the account's token bucket", () => {
     // Not sent again; the turn it gave back lets the next page go now.
     expect(sentInputs().filter((input) => input.fingerprint.includes("p4"))).toHaveLength(1)
     expect(page.typesOf("p5").slice(-2)).toEqual(["working", "result"])
+  })
+
+  // The model call is what the credit pays, once the page is read: the answer has begun by then.
+  it.each([
+    ["before it is read", []],
+    ["in the middle of its answer", [ERASED]],
+  ])("stops a page the account's credit can't pay for, refused %s", async (_, parts) => {
+    const { dispatchMangaPort } = await load()
+    const resetAt = "2026-12-28T00:00:00.000Z"
+    translateMock.mockResolvedValue({
+      async *[Symbol.asyncIterator]() {
+        yield* parts
+        throw new ORPCError("HOSTED_AI_QUOTA_EXHAUSTED", {
+          status: 429,
+          data: { modelTier: "normal", policyId: "free-weekly-v1", usedPercent: 100, resetAt },
+        })
+      },
+    })
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(page.typesOf("p1")).toEqual(["working", "failure"])
+    expect(page.posted.at(-1)).toMatchObject({ failure: { kind: "credit", resetAt } })
+    expect(sentInputs()).toHaveLength(1)
+
+    // The server took no tokens for it: with the credit back, a whole bucket is there at once.
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const next = ["p2", "p3", "p4", "p5"]
+    for (const id of next) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+    for (const id of next) expect(page.typesOf(id).at(-1)).toBe("result")
   })
 })
 
@@ -420,7 +455,7 @@ describe("the answer's stream", () => {
     translateMock.mockResolvedValueOnce({
       async *[Symbol.asyncIterator]() {
         yield ERASED
-        throw new ORPCError(MANGA_ERROR_CODES.unavailable, { status: 503 })
+        throw new ORPCError("MANGA_UNAVAILABLE", { status: 503 })
       },
     })
     const page = connect(dispatchMangaPort)
@@ -540,20 +575,25 @@ describe("leaving a page", () => {
 describe("classifyMangaError", () => {
   it.each([
     [new ORPCError("UNAUTHORIZED", { status: 401 }), { code: "signedOut" }],
-    [new ORPCError(MANGA_ERROR_CODES.betaRestricted, { status: 403 }), { code: "restricted" }],
-    [new ORPCError(MANGA_ERROR_CODES.imageRequired, { status: 404 }), { code: "imageRequired" }],
-    [new ORPCError(MANGA_ERROR_CODES.imageRejected, { status: 422 }), { code: "rejected" }],
-    [new ORPCError(MANGA_ERROR_CODES.unavailable, { status: 503 }), { code: "failed" }],
+    [new ORPCError("MANGA_BETA_RESTRICTED", { status: 403 }), { code: "restricted" }],
+    [new ORPCError("MANGA_IMAGE_REQUIRED", { status: 404 }), { code: "imageRequired" }],
+    [new ORPCError("MANGA_IMAGE_REJECTED", { status: 422 }), { code: "rejected" }],
+    [new ORPCError("MANGA_UNAVAILABLE", { status: 503 }), { code: "failed" }],
     [new ORPCError("BAD_REQUEST", { status: 400 }), { code: "badRequest" }],
     // A code this build doesn't know, with a status it does.
     [new ORPCError("MANGA_SOMETHING_NEW", { status: 429 }), { code: "failed" }],
     // Without the retry time, the bucket's own refill.
     [
-      new ORPCError(MANGA_ERROR_CODES.rateLimited, { status: 429 }),
+      new ORPCError("MANGA_RATE_LIMITED", { status: 429 }),
       { code: "rateLimited", retryAfterMs: 5_000 },
     ],
+    // Built-in AI's refusal says enough by its code.
+    [
+      new ORPCError("HOSTED_AI_QUOTA_EXHAUSTED", { status: 429 }),
+      { code: "credit", resetAt: null },
+    ],
     // The allowance's refusal without its data can't open the right dialog.
-    [new ORPCError(MANGA_ERROR_CODES.quotaExceeded, { status: 429 }), { code: "failed" }],
+    [new ORPCError("MANGA_QUOTA_EXCEEDED", { status: 429 }), { code: "failed" }],
     [new TypeError("Failed to fetch"), { code: "failed" }],
   ])("reads %s by its code", async (error, failure) => {
     const { classifyMangaError } = await import("../translate")

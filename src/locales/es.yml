@@ -555,6 +555,7 @@ options:
         inputTranslation: Traducción de entrada
         languageDetection: Detección de idioma
         pdfTranslation: Traducción de PDF
+        mangaTranslation: Traducción de manga
         chat: Chat
     sponsorCta: Obtén IA rápida y rentable
     sponsorCtaIfapi: "+10 % de saldo con el código READFROG"
@@ -2861,7 +2862,7 @@ manga:
       benefit1: "500 páginas de manga al mes, $1 en total en el plan gratuito"
       benefit2: "Unas 3000 páginas web y unas 200 horas de subtítulos de video al mes"
       benefit3: "Notas y repasos de flashcards ilimitados"
-      note: "El manga se cuenta por página, aparte de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
+      note: "Cada página también gasta un poco de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
     paid:
       title: "Se acabaron las páginas de traducción de manga de este mes"
     pro:
@@ -2872,6 +2873,8 @@ manga:
     short:
       title: "No quedan páginas suficientes para esta imagen"
       description: "Páginas restantes: $1. Esta imagen larga cuenta como $2."
+    credit:
+      description: "Traducir manga también gasta parte de ella. Las páginas de manga que te quedan siguen ahí cuando se restablezca."
   toast:
     notFound:
       title: "Todavía no hay páginas de manga en esta página"

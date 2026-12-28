@@ -1,3 +1,4 @@
+import type { LayerCheck } from "./bar-place"
 import type { Box, MangaPageElement } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
@@ -260,7 +261,10 @@ export class MangaPageOverlay {
   private placedFor = ""
   private surroundings: Surroundings | null = null
 
-  constructor(readonly element: MangaPageElement) {
+  constructor(
+    readonly element: MangaPageElement,
+    private readonly isLayer: LayerCheck,
+  ) {
     this.bands.className = "rf-bands"
     this.drawing.frame.classList.add("rf-drawing")
     this.drawing.frame.append(this.bands)
@@ -383,7 +387,8 @@ export class MangaPageOverlay {
     if (!seen || !this.surroundings) return
     const { fixed, panes, zIndex, container } = this.surroundings
     const width = Math.max(BAR_SIZE.width, this.barSlot.firstElementChild?.clientWidth ?? 0)
-    const place = placeForBar(this.element, seen, { ...BAR_SIZE, width }, zIndex, container)
+    const size = { ...BAR_SIZE, width }
+    const place = placeForBar(this.element, seen, size, zIndex, container, this.isLayer)
     this.bar.setZIndex(place.zIndex)
     this.barSlot.style.visibility = place.covered ? "hidden" : ""
     // Scrolled with the page, the browser holds the bar at the window's top without a jolt. A

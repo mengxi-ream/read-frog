@@ -1,7 +1,6 @@
-import type { MangaCanvasDraw, MangaPageSource } from "@/utils/manga/contract"
+import type { MangaCanvasDraw, MangaPageSource } from "@read-frog/api-contract"
 import type { MangaImageInfo } from "@/utils/manga/image-info"
 import type { MangaSourceRequest } from "@/utils/manga/protocol"
-import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import {
   MANGA_MAX_CANVAS_DRAWS,
   MANGA_MAX_CANVAS_SOURCES,
@@ -10,12 +9,15 @@ import {
   MANGA_MAX_SIDE_PX,
   mangaCanvasFingerprintInput,
   mangaPageCount,
-} from "@/utils/manga/contract"
+} from "@read-frog/api-contract"
+import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import { readMangaImageInfo } from "@/utils/manga/image-info"
 import { fetchMangaImage } from "./fetch-image"
 
 /** Smaller than this on its short side, a picture is no manga page: an icon, a banner. */
 export const MANGA_MIN_SIDE_PX = 200
+/** The contract tells it in its note on MANGA_IMAGE_REJECTED: the server paints no more. */
+const MAX_CANVASES_PAINTED = 4
 
 /** The page as a request names it: its fingerprint, the source to send, and what it counts as. */
 export interface PreparedMangaPage {
@@ -25,8 +27,12 @@ export interface PreparedMangaPage {
   pages: number
 }
 
+/** `isLayer`: see the `skipped` failure of utils/manga/protocol.ts. */
 export class MangaSkippedPageError extends Error {
-  constructor(reason: string) {
+  constructor(
+    reason: string,
+    readonly isLayer: boolean,
+  ) {
     super(reason)
     this.name = "MangaSkippedPageError"
   }
@@ -108,10 +114,31 @@ function isSvg(bytes: Uint8Array): boolean {
   )
 }
 
-function checkSize(info: MangaImageInfo) {
-  if (info.animated) throw new MangaSkippedPageError("animated")
-  if (Math.min(info.width, info.height) < MANGA_MIN_SIDE_PX)
-    throw new MangaSkippedPageError("small")
+function checkSize({ width, height }: { width: number; height: number }) {
+  if (Math.min(width, height) < MANGA_MIN_SIDE_PX) throw new MangaSkippedPageError("small", true)
+}
+
+const LOOKED_AT_PX = 64
+
+/** Whether there is nothing to see in a picture: some readers lay such a one over each page. */
+async function isInvisible(
+  bytes: Uint8Array<ArrayBuffer>,
+  { type, width, height }: MangaImageInfo,
+): Promise<boolean> {
+  // All one colour, its file is tiny for its size: no page is decoded for this.
+  if (type === "image/jpeg" || bytes.length > (width * height) / 20) return false
+  try {
+    const bitmap = await decode(bytes)
+    const canvas = new OffscreenCanvas(LOOKED_AT_PX, LOOKED_AT_PX)
+    const context = canvas.getContext("2d")!
+    context.drawImage(bitmap, 0, 0, LOOKED_AT_PX, LOOKED_AT_PX)
+    bitmap.close()
+    const { data } = context.getImageData(0, 0, LOOKED_AT_PX, LOOKED_AT_PX)
+    return data.every((value, index) => index % 4 !== 3 || value === 0)
+  } catch {
+    // The server tells what is wrong with it.
+    return false
+  }
 }
 
 function isWithinLimits({ width, height }: { width: number; height: number }) {
@@ -120,9 +147,11 @@ function isWithinLimits({ width, height }: { width: number; height: number }) {
 
 async function prepareImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
   // What a lazy reader shows until the page's own picture comes.
-  if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder")
+  if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder", true)
   const info = readInfo(bytes)
+  if (info.animated) throw new MangaSkippedPageError("animated", false)
   checkSize(info)
+  if (await isInvisible(bytes, info)) throw new MangaSkippedPageError("invisible", true)
   if (bytes.length <= MANGA_MAX_IMAGE_BYTES && isWithinLimits(info)) return await asImage(bytes)
   const bitmap = await decode(bytes)
   try {
@@ -155,7 +184,7 @@ async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPa
   if (source.sources.length === 0 || draws.length === 0 || !isWithinLimits(source)) {
     throw new MangaUnreadablePageError("A canvas page out of the contract's bounds")
   }
-  if (Math.min(width, height) < MANGA_MIN_SIDE_PX) throw new MangaSkippedPageError("small")
+  checkSize(source)
   const files = source.sources.map(base64ToBytes)
   for (const draw of draws) {
     const values: Array<keyof MangaCanvasDraw> = [
@@ -177,6 +206,7 @@ async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPa
     files.length > MANGA_MAX_CANVAS_SOURCES ||
     draws.length > MANGA_MAX_CANVAS_DRAWS ||
     files.reduce((sum, file) => sum + file.length, 0) > MANGA_MAX_IMAGE_BYTES ||
+    draws.reduce((sum, { dw, dh }) => sum + dw * dh, 0) > MAX_CANVASES_PAINTED * width * height ||
     !files.map(readInfo).every(isWithinLimits)
   ) {
     // More than a request carries: it goes as the picture it makes.
@@ -199,7 +229,7 @@ export async function prepareMangaPage(
   signal: AbortSignal,
 ): Promise<PreparedMangaPage> {
   if (source.kind === "url") {
-    return await prepareImage(await fetchMangaImage(source.url, source.referrer, signal))
+    return await prepareImage(await fetchMangaImage(source, signal))
   }
   if (source.kind === "bytes") return await prepareImage(base64ToBytes(source.base64))
   return await prepareCanvas(source)

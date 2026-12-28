@@ -1,14 +1,16 @@
-import type { MangaUsage } from "@/utils/manga/contract"
+import type { MangaUsage } from "@read-frog/api-contract"
 import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { configAtom } from "@/utils/atoms/config"
+import { authClient } from "@/utils/auth/auth-client"
 import { isBetaFeatureOn } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatQuotaDate } from "@/utils/subtitles/ai/entitlement"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
+  NoSessionNotice,
   UsageGroup,
   UsageNotice,
   UsagePoolRow,
@@ -16,31 +18,41 @@ import {
 } from "../usage-group"
 
 /**
- * Manga translation's page allowance, on the usage card while manga translation is in beta:
- * only with its Beta on, for an account the server lets try it. Free pages are a total that
+ * Manga translation's page allowance, on the usage card while manga translation is in beta: with
+ * its Beta on, unless the server keeps manga from the account. Free pages are a total that
  * doesn't come back; a plan's come back each month.
  */
-export function MangaUsageSection() {
+export function MangaUsageSection({
+  sessionCheckFailed = false,
+}: {
+  sessionCheckFailed?: boolean
+}) {
   const config = useAtomValue(configAtom)
   const beta = isBetaFeatureOn(config, "manga")
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
+  // In both keys: an answer is one account's, and the page stays open while another logs in.
+  const userId = session?.user?.id
   const access = useQuery({
-    queryKey: ["mangaAccess"],
-    queryFn: () => sendMessage("getMangaAccess", {}),
-    enabled: beta,
+    queryKey: ["mangaAccess", userId],
+    // `fresh`: someone the server has let in since it refused them comes here to see.
+    queryFn: () => sendMessage("getMangaAccess", { fresh: true }),
+    enabled: beta && userId !== undefined,
     staleTime: 60_000,
     meta: { suppressToast: true },
   })
-  const shown = beta && access.data !== undefined && access.data !== "denied"
+  const isSignedOut = !isSessionPending && userId === undefined
+  const mayUse = access.data === "allowed" || access.data === "unknown"
   const usage = useQuery({
-    queryKey: ["mangaUsage"],
+    queryKey: ["mangaUsage", userId],
     queryFn: () => sendMessage("fetchMangaUsage"),
-    enabled: shown && access.data !== "signedOut",
+    enabled: beta && userId !== undefined && mayUse,
     staleTime: 60_000,
     meta: { suppressToast: true },
   })
-  if (!shown) return null
+  if (!beta || !(isSignedOut || mayUse || access.data === "signedOut")) return null
 
   function renderContent() {
+    if (isSignedOut) return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
     if (access.data === "signedOut" || usage.data?.kind === "signedOut") {
       return <UsageNotice>{i18n.t("options.usage.logInToView")}</UsageNotice>
     }

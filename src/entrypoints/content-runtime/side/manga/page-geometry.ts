@@ -1,5 +1,5 @@
-// Where a manga page is on screen, and what of the site's is around and over it. All in viewport
-// pixels.
+// Where a manga page is on screen, and what of the site's is around and over it. In viewport
+// pixels, but for `layoutOffset` and `layoutPlace`: those are in the page's own.
 
 /** A page: its `<img>` or `<canvas>`, or the box of one that its reader shows in strips. */
 export type MangaPageElement = HTMLElement
@@ -171,27 +171,36 @@ export function coveredPages(
   return new Set(covered.map(({ page }) => page))
 }
 
-/** Whether an element without a z-index keeps the ones inside it to itself all the same. */
-function isolates(style: CSSStyleDeclaration): boolean {
-  const differs = (value: string | undefined, initial = "none") => !!value && value !== initial
+function differs(value: string | undefined, initial = "none"): boolean {
+  return !!value && value !== initial
+}
+
+/** Whether an element holds the fixed ones inside it, as the window does otherwise. */
+function holdsFixed(style: CSSStyleDeclaration): boolean {
   return (
-    /fixed|sticky/.test(style.position) ||
-    Number(style.opacity || 1) < 1 ||
     differs(style.transform) ||
     differs(style.translate) ||
     differs(style.rotate) ||
     differs(style.scale) ||
+    differs(style.perspective) ||
     differs(style.filter) ||
     differs(style.backdropFilter) ||
-    differs(style.perspective) ||
+    /layout|paint|strict|content/.test(style.contain || "") ||
+    /transform|translate|rotate|scale|filter|perspective/.test(style.willChange || "")
+  )
+}
+
+/** Whether an element without a z-index keeps the ones inside it to itself all the same. */
+function isolates(style: CSSStyleDeclaration): boolean {
+  return (
+    holdsFixed(style) ||
+    /fixed|sticky/.test(style.position) ||
+    Number(style.opacity || 1) < 1 ||
     differs(style.clipPath) ||
     differs(style.maskImage) ||
     differs(style.mixBlendMode, "normal") ||
     differs(style.isolation, "auto") ||
-    /layout|paint|strict|content/.test(style.contain || "") ||
-    /transform|translate|rotate|scale|opacity|filter|perspective|clip-path|mask|position/.test(
-      style.willChange || "",
-    )
+    /opacity|clip-path|mask|position/.test(style.willChange || "")
   )
 }
 
@@ -220,12 +229,21 @@ export function isFixedIn(element: Element, container: Element): boolean {
   return false
 }
 
-/** The boxes in `container` that clip `element`: scroll panes, `overflow: hidden`. */
+/**
+ * The boxes in `container` that clip `element`: scroll panes, `overflow: hidden`. One it is laid
+ * out past doesn't, such as the wrapper around a reader that is fixed over the window.
+ */
 export function clippingAncestors(element: Element, container: Element): Element[] {
   const panes: Element[] = []
+  let { position } = getComputedStyle(element)
   for (let node = element.parentElement; node && node !== container; node = node.parentElement) {
     const style = getComputedStyle(node)
+    const holds =
+      holdsFixed(style) ||
+      (position !== "fixed" && (position !== "absolute" || style.position !== "static"))
+    if (!holds) continue
     if (style.overflowX !== "visible" || style.overflowY !== "visible") panes.push(node)
+    position = style.position
   }
   return panes
 }

@@ -26,6 +26,11 @@ function redirectedTo(url: string) {
   return Object.defineProperty(new Response("the picture"), "url", { value: url })
 }
 
+/** Asks for the picture at `url` as the page at `page` does, with `referrer` as its Referer. */
+function fetchFor(url: string, page: string, referrer = page, signal?: AbortSignal) {
+  return fetchMangaImage({ url, page: new URL(page).origin, referrer }, signal)
+}
+
 function credentialsSent() {
   return fetchMock.mock.calls.map(([, init]) => init.credentials)
 }
@@ -63,14 +68,14 @@ describe("the reader's cookies", () => {
     ["another site in Japan", "https://bank.co.jp/1.jpg", "https://manga.co.jp/c1", "omit"],
     ["another numbered host", "http://203.0.113.7/1.jpg", "http://198.51.113.7/c1", "omit"],
   ] as const)("for %s", async (_, url, page, credentials) => {
-    await fetchMangaImage(url, page)
+    await fetchFor(url, page)
     expect(credentialsSent()).toEqual([credentials])
   })
 
   it("stay with the address the page named, when that one redirects", async () => {
     fetchMock.mockResolvedValueOnce(REDIRECT)
     fetchMock.mockResolvedValueOnce(redirectedTo("https://cdn.example/1.jpg"))
-    expect(new TextDecoder().decode(await fetchMangaImage(PICTURE, PAGE))).toBe("the picture")
+    expect(new TextDecoder().decode(await fetchFor(PICTURE, PAGE))).toBe("the picture")
     expect(fetchMock.mock.calls.map(([, { credentials, redirect }]) => [credentials, redirect]))
       // The browser follows the second one by itself.
       .toEqual([
@@ -93,34 +98,35 @@ describe("the reader's own network", () => {
     // 192.168.1.1, as one number.
     "http://3232235777/1.jpg",
     "http://printer.local/1.jpg",
+    "http://nas/1.jpg",
   ])("isn't asked for %s by a page from outside it", async (url) => {
-    await expect(fetchMangaImage(url, PAGE)).rejects.toThrow("Not a picture's address")
+    await expect(fetchFor(url, PAGE)).rejects.toThrow("Not a picture's address")
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it("is asked by a page that is in it", async () => {
-    await fetchMangaImage("http://192.168.1.20:8080/1.jpg", "http://192.168.1.20/c1")
+    await fetchFor("http://192.168.1.20:8080/1.jpg", "http://192.168.1.20/c1")
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it("isn't told of when an address outside it leads there", async () => {
     fetchMock.mockResolvedValueOnce(REDIRECT)
     fetchMock.mockResolvedValueOnce(redirectedTo("http://192.168.1.1/admin.png"))
-    await expect(fetchMangaImage(PICTURE, PAGE)).rejects.toMatchObject({ status: null })
+    await expect(fetchFor(PICTURE, PAGE)).rejects.toMatchObject({ status: null })
   })
 })
 
 it.each(["data:image/png;base64,AAAA", "file:///etc/hosts", "chrome-extension://abc/icon.png"])(
   "asks for no %s",
   async (url) => {
-    await expect(fetchMangaImage(url, PAGE)).rejects.toThrow("Not a picture's address")
+    await expect(fetchFor(url, PAGE)).rejects.toThrow("Not a picture's address")
     expect(fetchMock).not.toHaveBeenCalled()
   },
 )
 
 describe("the Referer", () => {
   it("is set for the one request, and no longer than that runs", async () => {
-    await fetchMangaImage(PICTURE, PAGE)
+    await fetchFor(PICTURE, PAGE)
     await vi.waitFor(() => {
       expect(log).toEqual(["rule set", `asked for ${PICTURE}`, "rule removed"])
     })
@@ -144,15 +150,43 @@ describe("the Referer", () => {
     expect(removed).toEqual({ removeRuleIds: [rule.id] })
   })
 
+  // Sites whose pictures' host refuses every other site's have their pages send none.
+  it("is left out of a second request when the picture is refused with it", async () => {
+    fetchMock.mockImplementationOnce(async (url) => {
+      log.push(`asked for ${url}`)
+      return new Response("", { status: 403 })
+    })
+    expect(new TextDecoder().decode(await fetchFor(PICTURE, PAGE))).toBe("the picture")
+    expect(log).toEqual([
+      "rule set",
+      `asked for ${PICTURE}`,
+      "rule removed",
+      `asked for ${PICTURE}`,
+    ])
+  })
+
+  it("isn't what a server in trouble minds: it is asked once", async () => {
+    fetchMock.mockResolvedValue(new Response("", { status: 503 }))
+    await expect(fetchFor(PICTURE, PAGE)).rejects.toMatchObject({ status: 503 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("is not set for a page that sends none, which is asked for once", async () => {
+    fetchMock.mockResolvedValue(new Response("", { status: 403 }))
+    await expect(fetchFor(PICTURE, PAGE, "")).rejects.toMatchObject({ status: 403 })
+    expect(updateSessionRules).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it("is let go of when the request fails", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"))
-    await expect(fetchMangaImage(PICTURE, PAGE)).rejects.toBeInstanceOf(MangaImageFetchError)
+    await expect(fetchFor(PICTURE, PAGE)).rejects.toBeInstanceOf(MangaImageFetchError)
     await vi.waitFor(() => expect(log).toEqual(["rule set", "rule removed"]))
   })
 
   it("is left out where no rule can be set", async () => {
     updateSessionRules.mockRejectedValueOnce(new Error("No permission"))
-    await fetchMangaImage(PICTURE, PAGE)
+    await fetchFor(PICTURE, PAGE)
     expect(log).toEqual([`asked for ${PICTURE}`])
   })
 })
@@ -165,7 +199,7 @@ describe("a picture that doesn't come", () => {
     [503, false],
   ])("with a %i is one its site keeps from us: %s", async (status, refused) => {
     fetchMock.mockResolvedValue(new Response("", { status }))
-    await expect(fetchMangaImage(PICTURE, PAGE)).rejects.toMatchObject({ status, refused })
+    await expect(fetchFor(PICTURE, PAGE)).rejects.toMatchObject({ status, refused })
   })
 
   /** A server that takes the request and never answers. */
@@ -181,7 +215,7 @@ describe("a picture that doesn't come", () => {
   it("is given up after a while, as one that can't be reached", async () => {
     vi.useFakeTimers()
     neverAnswered()
-    const picture = fetchMangaImage(PICTURE, PAGE)
+    const picture = fetchFor(PICTURE, PAGE)
     picture.catch(() => {})
     await vi.advanceTimersByTimeAsync(30_000)
     await expect(picture).rejects.toMatchObject({ status: null, refused: false })
@@ -191,7 +225,7 @@ describe("a picture that doesn't come", () => {
   it("is let go of at once when its page is", async () => {
     neverAnswered()
     const page = new AbortController()
-    const picture = fetchMangaImage(PICTURE, PAGE, page.signal)
+    const picture = fetchFor(PICTURE, PAGE, PAGE, page.signal)
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
     page.abort()
     await expect(picture).rejects.not.toBeInstanceOf(MangaImageFetchError)

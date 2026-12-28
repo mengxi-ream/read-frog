@@ -555,6 +555,7 @@ options:
         inputTranslation: Daxil edilən mətnin tərcüməsi
         languageDetection: Dilin aşkarlanması
         pdfTranslation: PDF tərcüməsi
+        mangaTranslation: Manqa tərcüməsi
         chat: Söhbət
     sponsorCta: Sürətli və sərfəli süni intellekt əldə et
     sponsorCtaIfapi: READFROG kodu ilə +10% balans
@@ -2854,7 +2855,7 @@ manga:
       benefit1: "Ayda 500 manqa səhifəsi, pulsuz planda cəmi $1"
       benefit2: "Ayda təxminən 3 000 veb səhifə və təxminən 200 saat video subtitri"
       benefit3: "Limitsiz qeydlər və kart təkrarı"
-      note: "Manqa səhifə ilə sayılır, daxili süni intellektin həftəlik kvotasından ayrıdır. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
+      note: "Hər səhifə daxili süni intellektin həftəlik kvotasından da bir az istifadə edir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
     paid:
       title: "Bu ayın manqa tərcüməsi səhifələri bitdi"
     pro:
@@ -2865,6 +2866,8 @@ manga:
     short:
       title: "Qalan səhifələr bu şəkil üçün çatmır"
       description: "Qalan səhifə: $1. Bu uzun şəkil $2 səhifə sayılır."
+    credit:
+      description: "Manqa tərcüməsi də bu kvotadan istifadə edir. Qalan manqa səhifələriniz yerindədir, kvota yenilənəndə davam edə bilərsiniz."
   toast:
     notFound:
       title: "Bu səhifədə hələ manqa səhifəsi tapılmadı"

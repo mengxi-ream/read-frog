@@ -56,5 +56,8 @@ export function isBetaFeatureOn(
 }
 
 export function buildAllBetaFeaturesConfig(enabled: boolean): BetaExperienceConfig {
-  return { manga: enabled }
+  return Object.fromEntries(BETA_FEATURE_IDS.map((id) => [id, enabled])) as Record<
+    BetaFeatureId,
+    boolean
+  >
 }

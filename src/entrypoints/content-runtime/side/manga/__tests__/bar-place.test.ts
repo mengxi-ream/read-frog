@@ -25,8 +25,8 @@ function holds(element: Element, x: number, y: number) {
   return x >= left && x < right && y >= top && y < bottom
 }
 
-const place = (seen = WINDOW, zIndex = "auto") =>
-  placeForBar(page, seen, SIZE, zIndex, document.body)
+const place = (seen = WINDOW, zIndex = "auto", isLayer = (_picture: HTMLImageElement) => false) =>
+  placeForBar(page, seen, SIZE, zIndex, document.body, isLayer)
 
 beforeEach(() => {
   over = []
@@ -89,6 +89,17 @@ it.each([
   const width = name.startsWith("another") ? 800 : 1
   if (tag === "img") Object.defineProperty(layer, "naturalWidth", { value: width })
   expect(place().covered).toBe(covered)
+})
+
+// Some readers lay one over each page, of its size, against copying.
+it("goes above a picture known to have nothing in it", () => {
+  const layer = lay([0, 0, 1024, 768], "position: absolute; z-index: 3", "img")
+  Object.defineProperty(layer, "naturalWidth", { value: 800 })
+  expect(place(WINDOW, "2", (picture) => picture === layer)).toEqual({
+    top: 8,
+    zIndex: "3",
+    covered: false,
+  })
 })
 
 it("isn't in its own way, nor are the extension's other things", () => {

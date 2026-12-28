@@ -109,7 +109,7 @@ const CREDIT_PACK_PATH = "/billing/credit-packs"
 export function creditPackUrl(
   pack: CreditPackId,
   entry: ExtensionPricingEntry,
-  feature?: AnalyticsFeature,
+  feature?: PricingLinkFeature,
 ): string {
   const url = new URL(websiteUrl(CREDIT_PACK_PATH))
   url.searchParams.set("pack", pack)

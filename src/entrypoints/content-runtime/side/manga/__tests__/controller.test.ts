@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
+import type { MangaBlock, MangaUsage } from "@read-frog/api-contract"
 import type { Config } from "@/types/config/config"
-import type { MangaBlock, MangaUsage } from "@/utils/manga/contract"
 import type { MangaPageResult, MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
@@ -16,6 +16,8 @@ const {
   trailMock,
   leavePictureMock,
   setNearMock,
+  planMock,
+  buyableMock,
 } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
   toastAddMock: vi.fn<(toast: { id?: string }) => void>(),
@@ -24,9 +26,15 @@ const {
   trailMock: vi.fn<() => boolean>(),
   leavePictureMock: vi.fn<(element: Element) => boolean>(),
   setNearMock: vi.fn<(element: Element, near: boolean) => void>(),
+  planMock: vi.fn<() => Promise<{ plan: string } | null>>(),
+  buyableMock: vi.fn<(pack: string) => Promise<boolean>>(),
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: sendMessageMock }))
+
+vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({ getBuiltInAiUpgradePlan: planMock }))
+
+vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: buyableMock }))
 
 vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: { add: toastAddMock, close: () => {} },
@@ -124,6 +132,11 @@ const PAGE_RESULT: MangaPageResult = {
   blocks: [BLOCK],
 }
 
+const PICTURE_SOURCE = {
+  kind: "url",
+  page: "https://manga.example",
+  referrer: "https://manga.example/c1",
+} as const
 const REFUSED = { kind: "unreadable", reason: "refused", status: 403 } as const
 const UNREADABLE = { kind: "unreadable", reason: "unusable", status: null } as const
 
@@ -333,6 +346,8 @@ beforeEach(() => {
   leavePictureMock.mockReset()
   leavePictureMock.mockReturnValue(false)
   setNearMock.mockReset()
+  planMock.mockReset()
+  buyableMock.mockReset()
   lookMock.mockReset()
   lookMock.mockImplementation((element) => {
     if (element.hasAttribute("data-loading")) return null
@@ -342,7 +357,7 @@ beforeEach(() => {
   captureMock.mockImplementation(async (element) => ({
     kind: "source",
     method: "address",
-    source: { kind: "url", url: element.getAttribute("src"), referrer: "https://manga.example/c1" },
+    source: { ...PICTURE_SOURCE, url: element.getAttribute("src") },
   }))
   vi.spyOn(fakeBrowser.runtime, "connect").mockImplementation(() => {
     const onMessage: ((message: MangaPortResponse) => void)[] = []
@@ -626,7 +641,6 @@ describe("following the reader", () => {
     expect(kept()).toBe(4)
   })
 
-  // The rule finds a picture that has no neighbour, and its translation is one.
   // None is hidden: the page that shows is the one on top.
   it("takes a stack of pages for the one on top", async () => {
     chapter(10)
@@ -661,6 +675,42 @@ describe("following the reader", () => {
     expect(sentKeys()).toEqual(["a"])
   })
 
+  // It keeps its pages from being saved with a picture over each, which has an address like any.
+  it("finds the page under a see-through picture of its size, and not the one under a real page", async () => {
+    chapter(3)
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 800, PAGE_HEIGHT),
+    )
+    // The last one is on top.
+    document.elementsFromPoint = () => pages().reverse()
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([3])
+
+    answer({ type: "failure", id: jobOf(3), failure: { kind: "skipped", isLayer: true } })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([3, 2])
+
+    // A page without text, and an animated one, hide what is under them as any page does.
+    answer({ type: "result", id: jobOf(2), result: { ...PAGE_RESULT, patches: [], blocks: [] } })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(sentPages()).toEqual([3, 2])
+
+    // The reader turns the page, and has a page in the layer's place now.
+    for (const [index, name] of [
+      [1, "5"],
+      [2, "4"],
+    ] as const) {
+      pages()[index]!.setAttribute("src", `https://manga.example/c1/${name}.jpg`)
+      pages()[index]!.dispatchEvent(new Event("load"))
+    }
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(sentPages()).toEqual([3, 2, 4])
+  })
+
+  // The rule finds a picture that has no neighbour, and its translation is one.
   it("keeps a page that its own translation hides from the site's rules", async () => {
     const controller = await load()
     scrollTo(1)
@@ -752,7 +802,6 @@ describe("following the reader", () => {
   })
 })
 
-// The browser keeps a page that is left, and brings it back as it was, but for its port.
 describe("telling a chapter from the rest of the site", () => {
   /** What the site's rules find on this page, as large as `size`; those with a link are covers. */
   function sitePage(size: [number, number], ...links: (string | null)[]) {
@@ -825,6 +874,52 @@ describe("telling a chapter from the rest of the site", () => {
     expect(controller.getSnapshot().available).toBe(true)
   })
 
+  it("keeps finding the pages of a reader that made them small, and has a new element for each", async () => {
+    sitePage([800, 1200], null)
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+
+    resize([300, 450])
+    pages()[0]!.style.width = "300px"
+    await vi.advanceTimersByTimeAsync(300)
+    pages()[0]!.remove()
+    addPage(2)
+    await vi.advanceTimersByTimeAsync(300)
+    seeOnly("all")
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(controller.getSnapshot().available).toBe(true)
+    expect(sentPages()).toEqual([1, 2])
+  })
+
+  it("sends nothing of the series' page that a single-page site goes to from a chapter", async () => {
+    sitePage([800, 1200], null, null)
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.hasAttribute("data-cover")
+        ? new DOMRect(0, 0, 300, 450)
+        : new DOMRect(0, 0, 800, 1200)
+    })
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    const chapterPages = pages()
+
+    // The new page fades in as the chapter fades out: for a moment, both are there.
+    for (const index of [8, 9]) {
+      addPage(index)
+      pages().at(-1)!.setAttribute("data-cover", "")
+    }
+    await vi.advanceTimersByTimeAsync(300)
+    for (const page of chapterPages) page.remove()
+    seeOnly("all")
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(sentPages()).toEqual([1, 2])
+    expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: true })
+  })
+
   it("takes the button away once the reader left the chapter, though manga stays on", async () => {
     const controller = await load()
     scrollTo(1)
@@ -844,6 +939,7 @@ describe("telling a chapter from the rest of the site", () => {
   })
 })
 
+// The browser keeps a page that is left, and brings it back as it was, but for its port.
 describe("coming back to a page with the browser's Back", () => {
   function leave() {
     window.dispatchEvent(new Event("pagehide"))
@@ -986,7 +1082,6 @@ describe("a page whose picture isn't there yet", () => {
     expect(sentKeys()).toEqual(["a", "b", "d", "c"])
   })
 
-  // Drawn in a way the recorder doesn't see, or on a site without one.
   it("goes once the last strip of it loaded, as one page", async () => {
     canvasChapter([null, "b"])
     const [box] = pages().map((canvas) => {
@@ -1009,6 +1104,7 @@ describe("a page whose picture isn't there yet", () => {
     expect(sentKeys()).toEqual(["b", "a"])
   })
 
+  // Drawn in a way the recorder doesn't see, or on a site without one.
   it("goes within a second when nothing tells that its canvas is drawn", async () => {
     canvasChapter(["a", null])
     const controller = await load()
@@ -1112,6 +1208,28 @@ describe.each([
     expect(statuses(controller)).toEqual(["done"])
     reader.show(3)
     expect(statuses(controller)).toEqual([])
+  })
+
+  // Where the recorder doesn't come, such as to a site of the reader's own rules.
+  it("is found out to show another one when nothing tells, unless it never rests", async () => {
+    canvasChapter(["print:a"])
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOfKey("print:a"), result: PAGE_RESULT })
+
+    const canvas = pages()[0]!
+    for (let frame = 0; frame < 5; frame++) {
+      canvas.setAttribute("data-key", `print:frame ${frame}`)
+      await vi.advanceTimersByTimeAsync(1_000)
+    }
+    expect(statuses(controller)).toEqual(["done"])
+
+    canvas.setAttribute("data-key", "print:b")
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(sentKeys()).toEqual(["print:a", "print:b"])
+    expect(statuses(controller)).toEqual(["working"])
   })
 
   it("isn't charged for the pages the reader turns past", async () => {
@@ -1465,7 +1583,7 @@ describe("failures", () => {
         ? {
             kind: "source",
             method: "address",
-            source: { kind: "url", url: element.getAttribute("src"), referrer: "" },
+            source: { ...PICTURE_SOURCE, url: element.getAttribute("src") },
           }
         : UNREADABLE,
     )
@@ -1533,7 +1651,7 @@ describe("failures", () => {
     scrollTo(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    answer({ type: "failure", id: jobOf(2), failure: { kind: "skipped" } })
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "skipped", isLayer: true } })
     captureMock.mockResolvedValue(UNREADABLE)
     for (const index of [1, 3, 4]) {
       answer({ type: "failure", id: jobOf(index), failure: UNREADABLE })
@@ -1627,6 +1745,64 @@ describe("the allowance running out", () => {
     expect(statuses(controller)).toEqual(["done", "working", "working", "working"])
     // Pages 3 and 4: page 1 is there, page 2 on its way.
     expect(translations()).toHaveLength(6)
+  })
+})
+
+// Built-in AI's, which a page's translation is paid from too: the allowance may be far from spent.
+describe("the credit running out", () => {
+  const RESET_AT = "2026-12-28T00:00:00.000Z"
+
+  /** Page 1 done, page 2 with the server, and page 3 the one it had no credit left for. */
+  async function runOut() {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    answer({ type: "working", id: jobOf(2) })
+    answer({ type: "failure", id: jobOf(3), failure: { kind: "credit", resetAt: RESET_AT } })
+    return controller
+  }
+
+  it.each([
+    ["Free", { plan: "free" }, true, { plan: "free", creditPack: false }],
+    ["Pro", { plan: "pro" }, true, { plan: "pro", creditPack: true }],
+    ["Pro on a trial", { plan: "pro" }, false, { plan: "pro", creditPack: false }],
+    ["Ultra", null, true, { plan: "ultra", creditPack: true }],
+  ])("turns off, keeps what was translated, and offers %s what it may buy", async (...account) => {
+    const [, plan, buyable, offer] = account
+    planMock.mockResolvedValue(plan)
+    buyableMock.mockResolvedValue(buyable)
+    const controller = await runOut()
+    expect(controller.getSnapshot().enabled).toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(controller.getSnapshot().dialog).toEqual({ kind: "credit", resetAt: RESET_AT, ...offer })
+    expect(statuses(controller)).toEqual(["done", "working"])
+    // The other pages under way are refused as well.
+    controller.closeDialog()
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "credit", resetAt: RESET_AT } })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(controller.getSnapshot().dialog).toBeNull()
+    expect(translations()).toHaveLength(4)
+  })
+
+  // Pages are left, so nothing would tell before the dialog is there again.
+  it("doesn't turn on by itself on the next chapter", async () => {
+    planMock.mockResolvedValue({ plan: "free" })
+    await runOut()
+    expect(sendMessageMock).toHaveBeenLastCalledWith("setMangaTabSite", { site: null })
+  })
+
+  it("says nothing to a reader who turned it on again before the plan was known", async () => {
+    let tellPlan: (plan: { plan: string }) => void = () => {}
+    planMock.mockReturnValue(new Promise((resolve) => (tellPlan = resolve)))
+    const controller = await runOut()
+    controller.onButtonClick()
+    await vi.advanceTimersByTimeAsync(0)
+    tellPlan({ plan: "free" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot()).toMatchObject({ enabled: true, dialog: null })
   })
 })
 

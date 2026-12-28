@@ -555,6 +555,7 @@ options:
         inputTranslation: 输入翻译
         languageDetection: 语言检测
         pdfTranslation: PDF 翻译
+        mangaTranslation: 漫画翻译
         chat: 对话
     sponsorCta: 获取高速性价比 AI
     sponsorCtaIfapi: 首充加赠 10%，优惠码 READFROG
@@ -2866,7 +2867,7 @@ manga:
       benefit1: "每月 500 页漫画翻译，免费版一共 $1 页"
       benefit2: "每月约 3,000 个网页、约 200 小时视频字幕"
       benefit3: "笔记不限量，闪卡复习不限次"
-      note: "漫画按页计算，和内置 AI 的每周额度分开。还没翻的页保持原图。"
+      note: "每翻一页也会用掉一点内置 AI 的每周额度。还没翻的页保持原图。"
     paid:
       title: "本月的漫画翻译页数用完了"
     pro:
@@ -2877,6 +2878,8 @@ manga:
     short:
       title: "剩下的页数不够翻这一张"
       description: "还剩 $1 页，这张长图算 $2 页。"
+    credit:
+      description: "翻译漫画也会用到这份额度。剩下的漫画页数还在，重置后可以接着翻。"
   toast:
     notFound:
       title: "这一页还没找到漫画图片"

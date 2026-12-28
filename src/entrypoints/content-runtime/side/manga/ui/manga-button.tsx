@@ -81,7 +81,11 @@ function MangaHint({ side, children }: { side: FloatingButtonSide; children: Rea
     <Popover
       open
       onOpenChange={(open, details) => {
-        if (!open && details.reason === "escape-key") controller.hideHint("close")
+        if (open) return
+        if (details.reason === "escape-key") controller.hideHint("close")
+        // Tab was pressed right before the button: as long as the popover stays open, it holds
+        // the focus back from there.
+        else if (details.reason === "focus-out") controller.hideHint(null)
       }}
     >
       {children}

@@ -1,4 +1,4 @@
-import type { MangaCanvasDraw } from "./contract"
+import type { MangaCanvasDraw } from "@read-frog/api-contract"
 
 // How the content script and the canvas recorder in the page (./canvas-recorder.ts) talk: DOM
 // events with string details, the one kind of detail that passes between the page's world and
@@ -42,6 +42,8 @@ export interface MangaCanvasState {
    * whichever canvas. Null when there is no recipe for it.
    */
   picture: number | null
+  /** Its recipe makes the very picture it shows: no filter, say, is missing. */
+  exact: boolean
   /** The recorder came to a page that was already there: it may have missed what was drawn. */
   late: boolean
 }

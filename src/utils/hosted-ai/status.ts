@@ -33,6 +33,7 @@ const KNOWN_FEATURES: Record<HostedAiFeature, true> = {
   inputTranslation: true,
   languageDetection: true,
   pdfTranslation: true,
+  mangaTranslation: true,
   chat: true,
 }
 

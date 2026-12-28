@@ -9,9 +9,8 @@ const log = createLogger("site-rules/resolve")
  * Whether one rule claims `url`: any of its `matches` hits, and none of its
  * `excludeMatches` does.
  *
- * Lives here rather than beside the pattern engine because it is the only thing
- * in the codebase that knows what a `SiteRule` is, and `resolveSiteRule` below
- * is its only caller.
+ * Lives here rather than beside the pattern engine, which knows URLs and
+ * patterns, but not what a `SiteRule` is.
  */
 export function urlMatchesRule(
   url: string,

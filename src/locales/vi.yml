@@ -555,6 +555,7 @@ options:
         inputTranslation: Dịch đầu vào
         languageDetection: Phát hiện ngôn ngữ
         pdfTranslation: Dịch PDF
+        mangaTranslation: Dịch manga
         chat: Trò chuyện
     sponsorCta: Nhận AI nhanh, tiết kiệm chi phí
     sponsorCtaIfapi: Tặng thêm 10% với mã READFROG
@@ -2856,7 +2857,7 @@ manga:
       benefit1: "500 trang manga mỗi tháng, gói miễn phí tổng cộng $1 trang"
       benefit2: "Khoảng 3.000 trang web và khoảng 200 giờ phụ đề video mỗi tháng"
       benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
-      note: "Manga được tính theo trang, riêng với hạn mức hằng tuần của AI tích hợp. Những trang chưa dịch vẫn giữ nguyên."
+      note: "Mỗi trang cũng dùng một chút hạn mức hằng tuần của AI tích hợp. Những trang chưa dịch vẫn giữ nguyên."
     paid:
       title: "Đã dùng hết số trang dịch manga của tháng này"
     pro:
@@ -2867,6 +2868,8 @@ manga:
     short:
       title: "Không đủ số trang cho hình này"
       description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
+    credit:
+      description: "Dịch manga cũng dùng hạn mức này. Số trang manga còn lại vẫn được giữ, và bạn có thể dịch tiếp khi hạn mức được đặt lại."
   toast:
     notFound:
       title: "Chưa tìm thấy trang manga nào trên trang này"

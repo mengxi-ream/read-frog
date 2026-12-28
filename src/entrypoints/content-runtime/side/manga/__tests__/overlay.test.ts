@@ -32,7 +32,7 @@ function pageIn(wrappers: string[], style = "") {
   picture.setAttribute("style", style)
   holder.append(picture)
   places.set(picture, { rect: new DOMRect(100, 50, 800, 1200) })
-  return { picture, holder, overlay: new MangaPageOverlay(picture) }
+  return { picture, holder, overlay: new MangaPageOverlay(picture, () => false) }
 }
 
 const drawing = () => document.querySelector<HTMLElement>("read-frog-manga-page")

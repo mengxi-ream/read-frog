@@ -1,6 +1,6 @@
+import type { MangaBlock, MangaPatch } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { TypesetLayout } from "./typeset"
-import type { MangaBlock, MangaPatch } from "@/utils/manga/contract"
 import type { MangaPageResult } from "@/utils/manga/protocol"
 import { getLanguageDirection } from "@read-frog/definitions"
 import { base64ToBytes } from "@/utils/base64"

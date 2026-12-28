@@ -10,7 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/base-ui/dialog"
-import { logInUrl, pricingUrl } from "@/utils/error-action"
+import { formatCreditPackTokens } from "@/utils/credit-packs"
+import { creditPackUrl, logInUrl, pricingUrl } from "@/utils/error-action"
+import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
@@ -68,11 +70,85 @@ function openWebsite(url: string) {
   void sendMessage("openPage", { url, active: true })
 }
 
+type CreditDialogState = Extract<MangaDialogState, { kind: "credit" }>
+
+/** The way on for an account out of Built-in AI credit, in the words of Built-in AI's own prompt. */
+function creditOffer({ plan, creditPack }: CreditDialogState): string | null {
+  if (plan === "free") return i18n.t("manga.dialog.free.description")
+  if (plan === "ultra") {
+    return creditPack
+      ? i18n.t("hostedAi.builtInAiPrompt.creditPackDescription", [formatCreditPackTokens()])
+      : null
+  }
+  return creditPack
+    ? i18n.t("hostedAi.builtInAiPrompt.creditPackDescriptionPro", [formatCreditPackTokens()])
+    : i18n.t("hostedAi.builtInAiPrompt.upgradeDescriptionPro")
+}
+
+function CreditDialog({ state }: { state: CreditDialogState }) {
+  const { plan, creditPack, resetAt } = state
+  const offer = creditOffer(state)
+  const resets = resetAt && formatHostedAiResetAtLocal(resetAt)
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{i18n.t("hostedAi.builtInAiPrompt.upgradeTitle")}</DialogTitle>
+        <DialogDescription>
+          <span className="block">{i18n.t("manga.dialog.credit.description")}</span>
+          {offer}
+        </DialogDescription>
+      </DialogHeader>
+      {resets && (
+        <p className="-mt-1 text-xs text-muted-foreground">
+          {i18n.t("hostedAi.availability.resetsAt", [resets])}
+        </p>
+      )}
+      <DialogFooter className="flex-col sm:flex-col sm:justify-start">
+        {plan !== "ultra" && (
+          <Button
+            type="button"
+            variant="accent"
+            className="w-full"
+            onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", "manga"))}
+          >
+            {plan === "free"
+              ? i18n.t("hostedAi.builtInAiPrompt.upgradeToPro")
+              : i18n.t("action.upgradeToUltra")}
+          </Button>
+        )}
+        {creditPack && (
+          <Button
+            type="button"
+            variant={plan === "ultra" ? "accent" : "outline"}
+            className="w-full"
+            onClick={() =>
+              openWebsite(creditPackUrl("aiCredit", "extension_quota_exhausted", "manga"))
+            }
+          >
+            {i18n.t("action.buyAiCreditPack")}
+          </Button>
+        )}
+        {plan === "ultra" && !creditPack && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => getMangaController().closeDialog()}
+          >
+            {i18n.t("manga.dialog.ultra.ok")}
+          </Button>
+        )}
+      </DialogFooter>
+    </>
+  )
+}
+
 /**
- * The dialogs manga translation opens: log in, and the allowance spent. Laid out as video
- * subtitles' upgrade prompt: Free is offered Pro, Pro Ultra, and Ultra told when its pages come
- * back. The page counts of the reader's own plan come from the server; the plan offered is
- * described in the copy, as the prompts of the other features describe theirs.
+ * The dialogs manga translation opens: log in, the allowance spent, and the Built-in AI credit
+ * spent, which a page takes some of too. Laid out as video subtitles' upgrade prompt: Free is
+ * offered Pro, Pro Ultra, and Ultra told when its pages come back. The page counts of the
+ * reader's own plan come from the server; the plan offered is described in the copy, as the
+ * prompts of the other features describe theirs.
  */
 export function MangaDialog() {
   const { dialog } = useMangaSnapshot()
@@ -110,6 +186,7 @@ export function MangaDialog() {
             </DialogFooter>
           </>
         )}
+        {shown?.kind === "credit" && <CreditDialog state={shown} />}
         {shown?.kind === "quota" && shown.plan === "free" && (
           <>
             <QuotaHeader

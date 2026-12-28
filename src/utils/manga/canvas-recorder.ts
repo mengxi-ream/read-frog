@@ -1,10 +1,10 @@
+import type { MangaCanvasDraw } from "@read-frog/api-contract"
 import type {
   MangaCanvasRecipe,
   MangaCanvasReply,
   MangaCanvasSourceFile,
   MangaCanvasState,
 } from "./canvas-protocol"
-import type { MangaCanvasDraw } from "./contract"
 import { Sha256Hex } from "@/utils/hash"
 import {
   MANGA_CANVAS_DRAWN_EVENT,
@@ -36,6 +36,10 @@ interface Source {
 /** A rectangle of a file, and where it is drawn. In fractions of pixels: `toldAt` rounds them. */
 interface Draw extends Omit<MangaCanvasDraw, "source"> {
   source: Source
+  /** What is under it shows through. */
+  seeThrough?: boolean
+  /** It went through a filter, or a clip of another shape than a box: neither is told. */
+  rough?: boolean
 }
 
 /** A picture as `drawImage` gets it, and the draws it is made of. */
@@ -59,6 +63,15 @@ interface Recording extends Picture {
 }
 
 type Area = readonly [x: number, y: number, width: number, height: number]
+
+/** What a canvas draws through, each null for a shape other than an upright box. */
+interface Clipping {
+  /** The path being made; undefined while there is nothing of it. */
+  path: Area | null | undefined
+  /** The clip of each state its reader saved, and of the one it is in; undefined for none. */
+  clips: (Area | null | undefined)[]
+}
+
 type RecordedCanvas = HTMLCanvasElement | OffscreenCanvas
 type RecordedContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -78,6 +91,17 @@ const KEPT_REVOKED_URLS = 16
 const KEPT_BLOBS = 16
 /** Pictures whose number is remembered: turned back to after more than this, one gets a new one. */
 const KEPT_PICTURES = 512
+
+/** A picture is drawn into this much of a canvas to see whether it is see-through. */
+const PROBE = [0, 0, 300, 150] as const
+
+/** One opaque colour: it goes along with a work canvas, to hide what that one is drawn over. */
+const PAPER: Source = { id: -1, url: null, blob: null }
+
+/** What makes a path something else than the one box that `rect` made of it. */
+const OTHER_SHAPES = ["lineTo", "arc", "arcTo", "ellipse", "bezierCurveTo", "quadraticCurveTo"]
+
+const NOTHING: Area = [0, 0, 0, 0]
 
 /** What WebGL and WebGPU put something on a canvas with. */
 const PAINT_CALLS = [
@@ -102,17 +126,23 @@ function areaOf([x, y, width, height]: readonly number[]): Area {
   ]
 }
 
+function overlap([x, y, width, height]: Area, [left, top, w, h]: Area): Area {
+  const [startX, startY] = [Math.max(x, left), Math.max(y, top)]
+  const endX = Math.min(x + width, left + w)
+  const endY = Math.min(y + height, top + h)
+  return [startX, startY, Math.max(0, endX - startX), Math.max(0, endY - startY)]
+}
+
 /** The part of a draw inside `area` of what it is drawn on. */
-function inside(draw: Draw, [x, y, width, height]: Area): Draw | null {
-  const dx = Math.max(draw.dx, x)
-  const dy = Math.max(draw.dy, y)
-  const dw = Math.min(draw.dx + draw.dw, x + width) - dx
-  const dh = Math.min(draw.dy + draw.dh, y + height) - dy
+function inside(draw: Draw, area: Area): Draw | null {
+  const [dx, dy, dw, dh] = overlap(areaOn(draw), area)
   if (!(dw >= MIN_SIZE && dh >= MIN_SIZE)) return null
   const scaleX = draw.sw / draw.dw
   const scaleY = draw.sh / draw.dh
   return {
     source: draw.source,
+    seeThrough: draw.seeThrough,
+    rough: draw.rough,
     sx: draw.sx + (dx - draw.dx) * scaleX,
     sy: draw.sy + (dy - draw.dy) * scaleY,
     sw: dw * scaleX,
@@ -122,6 +152,10 @@ function inside(draw: Draw, [x, y, width, height]: Area): Draw | null {
     dw,
     dh,
   }
+}
+
+function areaOn({ dx, dy, dw, dh }: Draw): Area {
+  return [dx, dy, dw, dh]
 }
 
 /** What is left of a draw once `area` is wiped. */
@@ -147,9 +181,17 @@ function covers(over: Draw, under: Draw): boolean {
   )
 }
 
+/** Whether nothing is left of `under` once `over` is drawn. */
+function hides(over: Draw, under: Draw): boolean {
+  if (!covers(over, under)) return false
+  // Drawn again in its place, a see-through one is there once.
+  const isAgain = over.source === under.source && over.sx === under.sx && over.sy === under.sy
+  return !over.seeThrough || (isAgain && covers(under, over))
+}
+
 function isUnder(draw: Draw, parts: readonly Draw[]): boolean {
   // A page may be 1,800 parts, and each is held against every one before it: a plain loop.
-  for (const part of parts) if (covers(part, draw)) return true
+  for (const part of parts) if (hides(part, draw)) return true
   return false
 }
 
@@ -258,6 +300,10 @@ export function installMangaCanvasRecorder(): void {
   const originalCreate = URL.createObjectURL.bind(URL)
   const originalRevoke = URL.revokeObjectURL.bind(URL)
   const originalFetch = window.fetch.bind(window)
+  const originalDraw = Reflect.get(CanvasRenderingContext2D.prototype, "drawImage") as Function
+
+  const clippings = new WeakMap<RecordedCanvas, Clipping>()
+  const seeThrough = new WeakMap<Source, boolean>()
 
   URL.createObjectURL = function (object: Blob | MediaSource) {
     const url = originalCreate(object)
@@ -380,6 +426,47 @@ export function installMangaCanvasRecorder(): void {
     return [[left, top, Math.max(...xs) - left, Math.max(...ys) - top], false]
   }
 
+  function clippingOf(canvas: RecordedCanvas): Clipping {
+    let clipping = clippings.get(canvas)
+    if (!clipping) clippings.set(canvas, (clipping = { path: undefined, clips: [undefined] }))
+    return clipping
+  }
+
+  /** What a clip leaves of `area` of `canvas`; null when that can't be told. */
+  function unclipped(canvas: RecordedCanvas, area: Area): Area | null {
+    const clip = clippings.get(canvas)?.clips.at(-1)
+    return clip === undefined ? area : clip && overlap(clip, area)
+  }
+
+  /**
+   * Whether a draw covers most of a canvas that has something on it: the next page, or a picture
+   * laid over this one to keep it from being saved.
+   */
+  function isOverPage(canvas: RecordedCanvas, { dw, dh }: Draw): boolean {
+    const isMost = dw * dh > (canvas.width * canvas.height) / 2
+    return isMost && recordingOf(canvas).draws.some(({ source }) => source !== PAPER)
+  }
+
+  /**
+   * Whether what is under `image` shows through most of it. No for one that can't be read, being
+   * another origin's.
+   */
+  function isSeeThrough(image: unknown, source: Source): boolean {
+    const known = seeThrough.get(source)
+    if (known !== undefined || !(source.url ?? source.blob)) return known === true
+    let opaque = 0
+    let looked = 0
+    try {
+      const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!
+      Reflect.apply(originalDraw, probe, [image, ...PROBE])
+      const { data } = probe.getImageData(...PROBE)
+      for (let alpha = 3; alpha < data.length; alpha += 4) if (data[alpha] === 255) opaque++
+      looked = data.length / 4
+    } catch {}
+    seeThrough.set(source, opaque < looked / 2)
+    return opaque < looked / 2
+  }
+
   /** `canvas` shows something else now. */
   function changed(canvas: RecordedCanvas, recording: Recording, draws: Draw[]) {
     recording.draws = draws
@@ -428,7 +515,10 @@ export function installMangaCanvasRecorder(): void {
     if (draws.some((draw) => isUnder(draw, shown))) {
       draws = draws.filter((draw) => !isUnder(draw, shown))
     }
-    for (const draw of shown) draws.push(draw)
+    for (const draw of shown) {
+      if (draw.source === PAPER) draws = draws.flatMap((under) => around(under, areaOn(draw)))
+      draws.push(draw)
+    }
     if (draws.length > MAX_DRAWS) {
       draws = whole(unknownSource(), canvas.width, canvas.height).draws
     }
@@ -445,31 +535,47 @@ export function installMangaCanvasRecorder(): void {
     )
   }
 
+  /** `canvas` is as good as new. */
+  function startOver(canvas: RecordedCanvas) {
+    clippings.delete(canvas)
+    wipe(canvas)
+  }
+
+  /** All of `area` is of one source. */
+  function cover(canvas: RecordedCanvas, area: Area, source: Source) {
+    const all: Area = [0, 0, area[2], area[3]]
+    drawOver(canvas, placed(whole(source, area[2], area[3]), all, area))
+  }
+
   /** `canvas` shows something that can't be told. */
   function paintOver(canvas: RecordedCanvas) {
     const unknown = whole(unknownSource(), canvas.width, canvas.height)
     changed(canvas, recordingOf(canvas), unknown.draws)
   }
 
-  /** The recording of what `canvas` shows, when all of it can be had again. */
-  function toldBy(canvas: HTMLCanvasElement): Recording | null {
+  /** What `canvas` shows, when all of it can be had again. */
+  function toldBy(canvas: HTMLCanvasElement): Picture | null {
     const recording = recordings.get(canvas)
-    if (!recording || recording.draws.length === 0) return null
-    if (recording.width !== canvas.width || recording.height !== canvas.height) return null
-    const sources = new Set(recording.draws.map((draw) => draw.source))
-    if (sources.size > MAX_SOURCES) return null
-    return [...sources].every((source) => source.url !== null || source.blob) ? recording : null
+    if (!recording) return null
+    const { width, height } = recording
+    if (width !== canvas.width || height !== canvas.height) return null
+    const draws = recording.draws.filter(({ source }) => source !== PAPER)
+    const sources = new Set(draws.map((draw) => draw.source))
+    if (sources.size === 0 || sources.size > MAX_SOURCES) return null
+    const isTold = [...sources].every((source) => source.url !== null || source.blob)
+    return isTold ? { width, height, draws } : null
   }
 
   /** The number of the picture `canvas` shows (`MangaCanvasState`). */
   function pictureOn(canvas: HTMLCanvasElement): number | null {
-    const recording = toldBy(canvas)
-    if (!recording) return null
+    const recording = recordings.get(canvas)
+    const told = toldBy(canvas)
+    if (!recording || !told) return null
     if (recording.picture !== undefined) return recording.picture
-    const draws = toldAt(recording.draws, 1).map(({ source, ...draw }) =>
+    const draws = toldAt(told.draws, 1).map(({ source, ...draw }) =>
       [source.id, ...Object.values(draw)].join(" "),
     )
-    const drawn = Sha256Hex(`${recording.width}x${recording.height} ${draws.join()}`)
+    const drawn = Sha256Hex(`${told.width}x${told.height} ${draws.join()}`)
     let picture = pictures.get(drawn)
     if (picture === undefined) {
       picture = nextPicture++
@@ -486,7 +592,7 @@ export function installMangaCanvasRecorder(): void {
   ] as (RecordedContext | undefined)[]
   for (const prototype of contexts) {
     onCall(prototype, "drawImage", (context, [image, ...place]: [unknown, ...number[]]) => {
-      const { canvas, globalAlpha, globalCompositeOperation } = context
+      const { canvas, globalAlpha, globalCompositeOperation: mode } = context
       const picture = pictureOf(image, canvas)
       if (!picture || globalAlpha === 0) return
       const { width, height } = picture
@@ -494,15 +600,25 @@ export function installMangaCanvasRecorder(): void {
       const [x, y, w = width, h = height] = place.slice(place.length >= 8 ? 4 : 0)
       const [to, upright] = landing(context, areaOf([x!, y!, w, h]))
       if (!from[2] || !from[3] || !to[2] || !to[3]) return
-      const all: Area = [0, 0, to[2], to[3]]
-      if (globalCompositeOperation === "copy") wipe(canvas)
-      drawOver(
-        canvas,
-        upright && /^(?:source-over|copy)$/.test(globalCompositeOperation)
-          ? placed(picture, from, to)
-          : // Turned, or mixed with what is there: the contract has no draw for it.
-            placed(whole(unknownSource(), to[2], to[3]), all, to),
-      )
+      if (!upright || !/^(?:source-over|copy)$/.test(mode)) {
+        // Turned, or mixed with what is there: the contract has no draw for it.
+        cover(canvas, unclipped(canvas, to) ?? to, unknownSource())
+        return
+      }
+      if (mode === "copy") {
+        const all: Area = [0, 0, canvas.width, canvas.height]
+        wipe(canvas, unclipped(canvas, all) ?? all)
+      }
+      const clip = unclipped(canvas, to)
+      const draws = placed(picture, from, to).flatMap((draw) => inside(draw, clip ?? to) ?? [])
+      // Not every browser has filters.
+      const { filter = "none" } = context as { filter?: string }
+      if (!clip || filter !== "none") for (const draw of draws) draw.rough = true
+      const [draw] = draws
+      if (draws.length === 1 && !isCanvas(image) && isOverPage(canvas, draw!)) {
+        draw!.seeThrough = isSeeThrough(image, draw!.source)
+      }
+      drawOver(canvas, draws)
     })
     onCall(
       prototype,
@@ -511,23 +627,55 @@ export function installMangaCanvasRecorder(): void {
         const [left = 0, top = 0, width = data.width, height = data.height] = dirty
         const area = areaOf([x! + left, y! + top, width, height])
         wipe(context.canvas, area)
-        const pixels = whole(unknownSource(), area[2], area[3])
-        drawOver(context.canvas, placed(pixels, [0, 0, area[2], area[3]], area))
+        cover(context.canvas, area, unknownSource())
       },
     )
     onCall(prototype, "clearRect", (context, area: number[]) => {
+      const { canvas } = context
       const [cleared, upright] = landing(context, areaOf(area))
-      if (upright) wipe(context.canvas, cleared)
+      const clip = unclipped(canvas, cleared)
+      if (upright && clip) wipe(canvas, clip)
     })
     onCall(prototype, "fillRect", (context, area: number[]) => {
-      const { fillStyle, globalAlpha, globalCompositeOperation } = context
+      const { canvas, fillStyle, globalAlpha, globalCompositeOperation } = context
       // An opaque colour reads "#rrggbb"; a shadow or a dimmed page leaves the page to be seen.
       const opaque = typeof fillStyle === "string" && fillStyle.startsWith("#")
       if (!opaque || globalAlpha < 1 || globalCompositeOperation !== "source-over") return
       const [filled, upright] = landing(context, areaOf(area))
-      if (upright) wipe(context.canvas, filled)
+      const clip = unclipped(canvas, filled)
+      if (upright && clip) cover(canvas, clip, PAPER)
     })
-    onCall(prototype, "reset", ({ canvas }) => wipe(canvas))
+    onCall(prototype, "beginPath", ({ canvas }) => {
+      clippingOf(canvas).path = undefined
+    })
+    // Rounded corners take nothing of a page that matters.
+    for (const shape of ["rect", "roundRect"]) {
+      onCall(prototype, shape, (context, area: number[]) => {
+        const clipping = clippingOf(context.canvas)
+        const [box, upright] = landing(context, areaOf(area))
+        clipping.path = clipping.path === undefined && upright ? box : null
+      })
+    }
+    for (const shape of OTHER_SHAPES) {
+      onCall(prototype, shape, ({ canvas }) => {
+        clippingOf(canvas).path = null
+      })
+    }
+    onCall(prototype, "clip", ({ canvas }, [path]: [unknown]) => {
+      const { path: made, clips } = clippingOf(canvas)
+      // An empty path leaves nothing to draw on; another than the one being made can't be told.
+      const box = typeof path === "object" ? null : made === undefined ? NOTHING : made
+      clips[clips.length - 1] = box && unclipped(canvas, box)
+    })
+    onCall(prototype, "save", ({ canvas }) => {
+      const { clips } = clippingOf(canvas)
+      clips.push(clips.at(-1))
+    })
+    onCall(prototype, "restore", ({ canvas }) => {
+      const { clips } = clippingOf(canvas)
+      if (clips.length > 1) clips.pop()
+    })
+    onCall(prototype, "reset", ({ canvas }) => startOver(canvas))
   }
 
   onCall(
@@ -567,7 +715,7 @@ export function installMangaCanvasRecorder(): void {
         set(this: RecordedCanvas, value: number) {
           Reflect.apply(set, this, [value])
           try {
-            wipe(this)
+            startOver(this)
           } catch {}
         },
         get(this: RecordedCanvas): number {
@@ -674,6 +822,7 @@ export function installMangaCanvasRecorder(): void {
       drawing:
         recording?.timer !== undefined && (picture === null || picture !== recording.settled),
       picture,
+      exact: !recording?.draws.some((draw) => draw.rough),
       late,
     }
   }

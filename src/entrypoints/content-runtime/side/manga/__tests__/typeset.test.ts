@@ -1,4 +1,4 @@
-import type { MangaBlock } from "@/utils/manga/contract"
+import type { MangaBlock } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
 import {
   columnCells,
@@ -182,18 +182,25 @@ describe("columns", () => {
       "︶",
     ])
     expect(columnCells("2026年")).toEqual(["2", "0", "2", "6", "年"])
+    expect(columnCells("【注】ラーメン〜‥").join("")).toBe("︻注︼ラ丨メン︴︰")
+  })
+
+  it("makes an ellipsis of dots in a row, and leaves the one that ends a sentence", () => {
+    expect(columnCells("等等...走.").join("")).toBe("等等︙走︒")
+    expect(columnCells("我......").join("")).toBe("我︙︙")
   })
 
   it.each([
     "我们快走吧，他们来了！不要回头。快点，再快点！",
     "你在说什么呢～快点过来啊～",
     "他说：快走；别回头~好",
-  ])("never starts a column with punctuation that ends one: %s", (text) => {
+    "ちょっと、ラーメン食べてっちゃったの〜？",
+  ])("never starts a column with what belongs to the one before: %s", (text) => {
     for (const height of [30, 40, 50, 60, 70]) {
       const { columns } = fitVertical(text, 200, height, 10)
       expect(columns.flat()).toEqual(columnCells(text))
       for (const column of columns) {
-        expect("︐︑︒︓︔︕︖︙︶﹂﹄︾︴").not.toContain(column[0])
+        expect("︐︑︒︓︔︕︖︙︶﹂﹄︾︴丨ょっゃ").not.toContain(column[0])
       }
     }
   })

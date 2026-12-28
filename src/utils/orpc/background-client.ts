@@ -6,7 +6,7 @@ import { env } from "@/env"
 import { fetchWithSessionToken } from "../auth/safari-session"
 import { buildExtensionORPCHeaders } from "./client-context"
 
-export const backgroundOrpcLink = new RPCLink<ExtensionORPCClientContext>({
+const link = new RPCLink<ExtensionORPCClientContext>({
   url: `${env.WXT_API_URL}${ORPC_PREFIX}`,
   headers: ({ context }) => buildExtensionORPCHeaders(context),
   fetch: (request, init) => {
@@ -18,4 +18,4 @@ export const backgroundOrpcLink = new RPCLink<ExtensionORPCClientContext>({
   },
 })
 
-export const backgroundOrpcClient: ExtensionORPCClient = createORPCClient(backgroundOrpcLink)
+export const backgroundOrpcClient: ExtensionORPCClient = createORPCClient(link)

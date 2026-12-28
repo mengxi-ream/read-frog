@@ -1,15 +1,15 @@
-import type { MangaPageSource } from "@/utils/manga/contract"
+import type { MangaPageSource } from "@read-frog/api-contract"
 import { createHash } from "node:crypto"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
-import { gifFile, jpegFile, pngFile } from "@/utils/manga/__tests__/image-files"
 import {
   MANGA_MAX_CANVAS_DRAWS,
   MANGA_MAX_CANVAS_SOURCES,
   MANGA_MAX_IMAGE_BYTES,
   MANGA_MAX_PIXELS,
   MANGA_MAX_SIDE_PX,
-} from "@/utils/manga/contract"
+} from "@read-frog/api-contract"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
+import { gifFile, jpegFile, pngFile } from "@/utils/manga/__tests__/image-files"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "../page-source"
 
 const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex")
@@ -19,8 +19,14 @@ function asBytes(file: Uint8Array) {
   return { kind: "bytes", base64: bytesToBase64(file) } as const
 }
 
-/** What the browser draws a page into that can't go as it is: a JPEG of the size drawn. */
-function stubCanvas(fileSize: (width: number, height: number) => number = () => 500_000) {
+/**
+ * What the browser draws a page into that can't go as it is: a JPEG of the size drawn. `alpha` is
+ * that of one pixel of every picture; the others are see-through.
+ */
+function stubCanvas(
+  fileSize: (width: number, height: number) => number = () => 500_000,
+  alpha = 255,
+) {
   const drawn: { width: number; height: number; on: string[] }[] = []
   let files = 0
   vi.stubGlobal(
@@ -51,6 +57,11 @@ function stubCanvas(fileSize: (width: number, height: number) => number = () => 
             // Another canvas brings what is on it.
             if ("on" in picture) on.push(...picture.on)
             else on.push(`file ${picture.file} ${place.join(",")}`)
+          },
+          getImageData(_x: number, _y: number, width: number, height: number) {
+            const data = new Uint8ClampedArray(width * height * 4)
+            data[4 * width + 3] = alpha
+            return { data }
           },
         }
       }
@@ -100,19 +111,39 @@ describe("a picture's page", () => {
   })
 
   it.each([
-    ["an animated picture", gifFile(640, 960, 2)],
-    ["an icon", pngFile(180, 180)],
-    ["a banner", pngFile(1200, 150)],
+    ["an animated picture", gifFile(640, 960, 2), false],
+    ["an icon", pngFile(180, 180), true],
+    ["a banner", pngFile(1200, 150), true],
     // Whatever its address: "/image?id=3" says nothing.
-    ["a lazy reader's placeholder", svgFile("<svg xmlns='http://www.w3.org/2000/svg'/>")],
+    ["a lazy reader's placeholder", svgFile("<svg xmlns='http://www.w3.org/2000/svg'/>"), true],
     [
       "one with all that may come before",
       svgFile(`<?xml version="1.0"?>\n<!-- A --> <!-- B -->\n<!DOCTYPE svg>\n<svg width="8">`),
+      true,
     ],
-  ])("leaves %s as it is", async (_, file) => {
-    await expect(prepareMangaPage(asBytes(file), signal)).rejects.toBeInstanceOf(
-      MangaSkippedPageError,
-    )
+  ])("leaves %s as it is, and says whether a page may be under it", async (_, file, isLayer) => {
+    const skipped = await prepareMangaPage(asBytes(file), signal).catch((error: unknown) => error)
+    expect(skipped).toBeInstanceOf(MangaSkippedPageError)
+    expect(skipped).toMatchObject({ isLayer })
+  })
+
+  it("takes a picture with nothing to see in it for a layer, and one with a dot for a page", async () => {
+    stubCanvas(undefined, 0)
+    await expect(prepareMangaPage(asBytes(pngFile(800, 1200)), signal)).rejects.toMatchObject({
+      name: "MangaSkippedPageError",
+      isLayer: true,
+    })
+
+    stubCanvas(undefined, 1)
+    expect(await prepareMangaPage(asBytes(pngFile(800, 1200)), signal)).toMatchObject({ pages: 1 })
+  })
+
+  it("decodes no picture whose file is as large as a page's to look", async () => {
+    stubCanvas(undefined, 0)
+    const file = new Uint8Array(200_000)
+    file.set(pngFile(800, 1200))
+    expect(await prepareMangaPage(asBytes(file), signal)).toMatchObject({ pages: 1 })
+    expect(createImageBitmap).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -150,7 +181,10 @@ describe("a picture's page", () => {
     const drawn = stubCanvas()
     await prepareMangaPage(asBytes(pngFile(8_000, 6_000)), signal)
     const [{ width, height, on }] = drawn as [(typeof drawn)[number]]
-    expect(on).toEqual([`#ffffff 0,0,${width},${height}`, `file 0 0,0,${width},${height}`])
+    expect(on).toEqual([
+      `#ffffff 0,0,${width},${height}`,
+      expect.stringMatching(new RegExp(`^file \\d 0,0,${width},${height}$`)),
+    ])
   })
 
   it("draws a picture again, smaller, until its file fits", async () => {
@@ -224,6 +258,15 @@ describe("a canvas page", () => {
       },
     ],
     ["more draws", { draws: strips(MANGA_MAX_CANVAS_DRAWS + 1, 2) }],
+    [
+      "more paint",
+      {
+        draws: Array.from({ length: 5 }, () => ({
+          ...{ source: 0, sx: 0, sy: 0, sw: 800, sh: 1200 },
+          ...{ dx: 0, dy: 0, dw: 800, dh: 1200 },
+        })),
+      },
+    ],
     ["larger files", { sources: [bytesToBase64(large), bytesToBase64(large)] }],
     ["a taller file", { sources: [jpegFile(800, 20_000), files[1]!].map(bytesToBase64) }],
     ["a file of more pixels", { sources: [files[0]!, jpegFile(8_000, 6_000)].map(bytesToBase64) }],

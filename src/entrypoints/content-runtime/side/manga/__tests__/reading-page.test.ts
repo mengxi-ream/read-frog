@@ -30,7 +30,8 @@ afterEach(() => {
 describe("withoutCovers", () => {
   it("takes the links to other series for covers, and leaves the chapter's pages", () => {
     const [first, second, ...covers] = pictures(null, null, "/series/1", "/series/2", "/series/3")
-    expect(withoutCovers(new Set([first!, second!, ...covers]))).toEqual(new Set([first, second]))
+    const found = new Set([first!, second!, ...covers])
+    expect(withoutCovers(found, () => true)).toEqual(new Set([first, second]))
   })
 
   it.each([
@@ -40,7 +41,14 @@ describe("withoutCovers", () => {
     ["linked to scripts", ["javascript:next()", "javascript:void(0)", "javascript:;"]],
   ])("keeps pages %s", (_, links) => {
     const pages = pictures(...links)
-    expect(withoutCovers(pages)).toEqual(pages)
+    expect(withoutCovers(pages, () => true)).toEqual(pages)
+  })
+
+  // Of the covers under a chapter only one is large enough to be found: the one the pointer is on.
+  it("takes a link that isn't as large as a page for a cover, also on its own", () => {
+    const [page, small, cover] = pictures(null, null, "/series/1")
+    const found = new Set([page!, small!, cover!])
+    expect(withoutCovers(found, (picture) => picture === page)).toEqual(new Set([page, small]))
   })
 })
 

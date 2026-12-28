@@ -4,7 +4,7 @@ import type {
   MangaPatch,
   MangaQuotaExceededData,
   MangaUsage,
-} from "./contract"
+} from "@read-frog/api-contract"
 
 /**
  * The port a page's manga translation talks to the background over (background/manga). The
@@ -25,14 +25,23 @@ export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xm
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000
 
+/** A picture the background fetches for a page, and what it needs to ask as the page would. */
+export interface MangaPictureAddress {
+  url: string
+  /** The page's origin. */
+  page: string
+  /** The Referer the page's own request goes with; "" for none. */
+  referrer: string
+}
+
 /**
- * Where a page's picture comes from. The background fetches a `url` itself, as the page
- * referred to it; `bytes` are a file the page got hold of, as the site served it (a `blob:`
- * picture, or one only the page may read), or else a PNG of the pixels it shows; a `canvas`
- * page is the files a site's reader drew from, and how it drew them.
+ * Where a page's picture comes from. The background fetches a `url` itself; `bytes` are a file
+ * the page got hold of, as the site served it (a `blob:` picture, or one only the page may
+ * read), or else a PNG of the pixels it shows; a `canvas` page is the files a site's reader drew
+ * from, and how it drew them.
  */
 export type MangaSourceRequest =
-  | { kind: "url"; url: string; referrer: string }
+  | ({ kind: "url" } & MangaPictureAddress)
   | { kind: "bytes"; base64: string }
   | {
       kind: "canvas"
@@ -86,12 +95,17 @@ export type MangaFailure =
   | { kind: "signedOut" }
   | { kind: "restricted" }
   | { kind: "quota"; data: MangaQuotaExceededData }
+  /** The account's Built-in AI credit is spent, which pays for a page's translation. */
+  | { kind: "credit"; resetAt: string | null }
   /** The server can't read the picture: trying again won't help. */
   | { kind: "rejected" }
   /** The background couldn't get the picture that way: the page may have another. */
   | ({ kind: "unreadable" } & MangaReadFailure)
-  /** An animated picture, one too small, or a placeholder: left as it is. */
-  | { kind: "skipped" }
+  /**
+   * Left as it is: an animated picture, or, as `isLayer`, one that is no page, and may lie over
+   * one: a placeholder, one too small, one with nothing to see in it.
+   */
+  | { kind: "skipped"; isLayer: boolean }
   /** Waited too long for its turn. */
   | { kind: "busy" }
   | { kind: "failed" }

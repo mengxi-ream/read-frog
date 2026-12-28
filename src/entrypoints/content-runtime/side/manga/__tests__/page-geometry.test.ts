@@ -59,6 +59,32 @@ it("finds the panes that clip a page, not the container itself", () => {
   expect(clippingAncestors(picture, outer!)).toEqual([inner])
 })
 
+describe("a page laid out past the boxes around it", () => {
+  const HIDDEN = "overflow: hidden"
+
+  it.each([
+    ["a fixed reader in an app's wrapper", [HIDDEN, "position: fixed"], "", []],
+    ["a fixed picture", [HIDDEN, "position: relative; overflow: hidden"], "position: fixed", []],
+    [
+      "a picture placed in a box further out",
+      ["position: relative; overflow: hidden", HIDDEN],
+      "position: absolute",
+      [0],
+    ],
+    // What holds the fixed ones inside it clips them, and what clips it does too.
+    [
+      "a fixed picture held by a box that is moved",
+      [HIDDEN, "transform: translateZ(0); overflow: hidden", HIDDEN],
+      "position: fixed",
+      [1, 0],
+    ],
+  ])("is clipped only by those that hold it: %s", (_, wrappers, style, clipping) => {
+    const picture = pictureIn(wrappers, style)
+    const boxes = [...document.body.querySelectorAll("div")]
+    expect(clippingAncestors(picture, document.body)).toEqual(clipping.map((index) => boxes[index]))
+  })
+})
+
 describe("the pages another one lies over", () => {
   /** Pages at these places, each over the ones before it. */
   function pagesAt(places: [left: number, top: number, width: number, height: number][]) {

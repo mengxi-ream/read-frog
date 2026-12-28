@@ -15,14 +15,23 @@ function linkedPage(picture: MangaPageElement): string | null {
   return address === window.location.href.split("#")[0] ? null : address!
 }
 
-export function withoutCovers(pictures: Set<MangaPageElement>): Set<MangaPageElement> {
+/**
+ * Leaves out the covers: pictures that lead to many places, and a linked one that isn't as large
+ * as a page (`isPageSize`), such as the one of a list that grows as the pointer rests on it.
+ */
+export function withoutCovers(
+  pictures: Set<MangaPageElement>,
+  isPageSize: (picture: MangaPageElement) => boolean,
+): Set<MangaPageElement> {
   const links = new Map<MangaPageElement, string>()
   for (const picture of pictures) {
     const link = linkedPage(picture)
     if (link) links.set(picture, link)
   }
-  if (new Set(links.values()).size <= MOST_LINKS_OF_PAGES) return pictures
-  return new Set([...pictures].filter((picture) => !links.has(picture)))
+  const areCovers = new Set(links.values()).size > MOST_LINKS_OF_PAGES
+  return new Set(
+    [...pictures].filter((picture) => !links.has(picture) || (!areCovers && isPageSize(picture))),
+  )
 }
 
 /** Whether a picture is shown large enough to be read, which a series' cover isn't. */

@@ -555,6 +555,7 @@ options:
         inputTranslation: 輸入翻譯
         languageDetection: 語言偵測
         pdfTranslation: PDF 翻譯
+        mangaTranslation: 漫畫翻譯
         chat: 對話
     sponsorCta: 取得高速高性價比 AI
     sponsorCtaIfapi: 首儲加贈 10%，優惠碼 READFROG
@@ -2866,7 +2867,7 @@ manga:
       benefit1: "每月 500 頁漫畫翻譯，免費版一共 $1 頁"
       benefit2: "每月約 3,000 個網頁、約 200 小時影片字幕"
       benefit3: "筆記不限量，閃卡複習不限次"
-      note: "漫畫按頁計算，和內建 AI 的每週額度分開。還沒翻的頁保持原圖。"
+      note: "每翻一頁也會用掉一點內建 AI 的每週額度。還沒翻的頁保持原圖。"
     paid:
       title: "本月的漫畫翻譯頁數用完了"
     pro:
@@ -2877,6 +2878,8 @@ manga:
     short:
       title: "剩下的頁數不夠翻這一張"
       description: "還剩 $1 頁，這張長圖算 $2 頁。"
+    credit:
+      description: "翻譯漫畫也會用到這份額度。剩下的漫畫頁數還在，重設後可以接著翻。"
   toast:
     notFound:
       title: "這一頁還沒找到漫畫圖片"

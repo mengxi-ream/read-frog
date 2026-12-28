@@ -5,7 +5,11 @@ import type {
   MangaCanvasSourceFile,
   MangaCanvasState,
 } from "@/utils/manga/canvas-protocol"
-import type { MangaReadFailure, MangaSourceRequest } from "@/utils/manga/protocol"
+import type {
+  MangaPictureAddress,
+  MangaReadFailure,
+  MangaSourceRequest,
+} from "@/utils/manga/protocol"
 import { Sha256Hex } from "@/utils/hash"
 import {
   MANGA_CANVAS_LOOK_EVENT,
@@ -15,9 +19,12 @@ import {
 import { fetchPageImage } from "@/utils/manga/fetch-page-image"
 import { sendMessage } from "@/utils/message"
 import { layoutOffset } from "./page-geometry"
+import { refererFor } from "./referrer"
 
 /** The size of a canvas's small copy, in pixels. */
 const PRINT_PIXELS = 16_384
+/** How the key of a canvas begins that is known by its pixels only: no recorder can tell of it. */
+export const PRINT_KEY = "print:"
 
 /** The address an `<img>` shows. */
 export function imageAddress(image: HTMLImageElement): string | null {
@@ -219,20 +226,22 @@ export function lookAtPage(element: MangaPageElement): MangaPageLook | null {
   if (state && state.picture !== null) return { key: `canvas:${state.picture}` }
   const print = printOf(element)
   if (print?.blank) return null
-  return { key: print && `print:${print.hash}` }
+  return { key: print && `${PRINT_KEY}${print.hash}` }
 }
 
 const UNUSABLE: MangaReadFailure = { reason: "unusable", status: null }
+
+/** What the background needs to fetch a picture of the page's at `url`. */
+function pictureAddress(url: string, image?: HTMLImageElement): MangaPictureAddress {
+  return { url, page: window.location.origin, referrer: refererFor(url, image) }
+}
 
 /** A file its reader drew a canvas from, as base64: the recorder's copy, or the background's. */
 async function readSourceFile(file: MangaCanvasSourceFile): Promise<string | MangaReadFailure> {
   if (file.base64) return file.base64
   if (!file.url) return UNUSABLE
   try {
-    const answer = await sendMessage("fetchMangaImageBytes", {
-      url: file.url,
-      referrer: window.location.href,
-    })
+    const answer = await sendMessage("fetchMangaImageBytes", pictureAddress(file.url))
     return "base64" in answer ? answer.base64 : answer
   } catch {
     return { reason: "unreachable", status: null }
@@ -264,9 +273,10 @@ async function readDrawing(
  * The ways a page's picture gets to the background, each tried after the one before: an `<img>`
  * by its address, which the background fetches (the site's bytes as served, with no CORS in the
  * way), or by its file, read by the page (a `blob:` picture, or one only the page may fetch); a
- * canvas by its reader's files and draws; and last either by the pixels it shows, which make
- * other bytes than the site's and so are cached for this reader only. A page in strips has only
- * its pixels, as no file of the site's is the whole page.
+ * canvas by its reader's files and draws, or before those by its pixels where the draws don't
+ * tell all; and last either by the pixels it shows, which make other bytes than the site's and so
+ * are cached for this reader only. A page in strips has only its pixels, as no file of the site's
+ * is the whole page.
  */
 export type MangaCaptureMethod = "address" | "file" | "drawing" | "pixels"
 
@@ -286,7 +296,7 @@ export async function captureMangaPage(
   if (element instanceof HTMLImageElement) {
     const address = imageAddress(element)
     if (address?.startsWith("http") && after === null) {
-      const source = { kind: "url", url: address, referrer: window.location.href } as const
+      const source = { kind: "url", ...pictureAddress(address, element) } as const
       return { kind: "source", method: "address", source }
     }
     const file = address && (after === null || after === "address") && (await readFile(address))
@@ -294,6 +304,8 @@ export async function captureMangaPage(
   } else if (element instanceof HTMLCanvasElement && after === null) {
     const state = recordedState(element)
     if (state && state.picture !== null) {
+      const pixels = state.exact ? null : await readPixels(element)
+      if (pixels) return asPixels(pixels)
       const drawing = await readDrawing(element)
       if ("kind" in drawing) return { kind: "source", method: "drawing", source: drawing }
       failure = drawing
@@ -302,9 +314,11 @@ export async function captureMangaPage(
   }
   if (after !== "pixels") {
     const pixels = await readPixels(element)
-    if (pixels) {
-      return { kind: "source", method: "pixels", source: { kind: "bytes", base64: pixels } }
-    }
+    if (pixels) return asPixels(pixels)
   }
   return missed ? { kind: "missed" } : { kind: "unreadable", ...failure }
+}
+
+function asPixels(base64: string): MangaCaptureResult {
+  return { kind: "source", method: "pixels", source: { kind: "bytes", base64 } }
 }

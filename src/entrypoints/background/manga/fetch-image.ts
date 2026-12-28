@@ -1,3 +1,4 @@
+import type { MangaPictureAddress } from "@/utils/manga/protocol"
 import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
@@ -32,16 +33,15 @@ function canSetReferer(): boolean {
 }
 
 /**
- * Sends the page's address as the Referer of our one request for `url`, for as long as it
- * runs: many manga sites refuse a picture asked for without it, to keep other sites from
- * showing it. The rule matches that one address, asked for by the extension itself (its own
- * origin, no tab), so no request of a page or of another extension; it is gone when the
- * request ends. Without the permission, or where the rule can't apply (Safari), the picture is
- * fetched without it, and a site that wants it then refuses: the page falls back to reading
- * the picture itself, and failing that, says the site keeps its pictures from extensions.
+ * Sends `referrer` as the Referer of our one request for `url`, for as long as it runs: many
+ * manga sites refuse a picture asked for without it, to keep other sites from showing it. The
+ * rule matches that one address, asked for by the extension itself (its own origin, no tab), so
+ * no request of a page or of another extension; it is gone when this returns. Without the
+ * permission, or where the rule can't apply (Safari), the picture is fetched without it, and a
+ * site that wants it then refuses: the page falls back to reading the picture itself, and
+ * failing that, says the site keeps its pictures from extensions.
  */
 async function withReferer<T>(url: string, referrer: string, run: () => Promise<T>): Promise<T> {
-  if (!canSetReferer()) return await run()
   const id = REFERER_RULE_ID_BASE + (nextRefererRuleId++ % REFERER_RULE_ID_SPAN)
   try {
     await browser.declarativeNetRequest.updateSessionRules({
@@ -73,7 +73,7 @@ async function withReferer<T>(url: string, referrer: string, run: () => Promise<
   try {
     return await run()
   } finally {
-    void browser.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id] }).catch(() => {})
+    await browser.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id] }).catch(() => {})
   }
 }
 
@@ -89,48 +89,54 @@ function siteOf(host: string): string {
   return labels.slice(top.length === 2 && second.length <= 3 ? -3 : -2).join(".")
 }
 
-/** This computer, or the network it is on. */
+/** This computer, or the network it is on, as far as the host's name tells. */
 function isPrivateHost(host: string): boolean {
   return (
     /^(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\.[\d.]+$/.test(host) ||
     /^\[(?:::1?|f[cde].*|::ffff:.*)\]$/.test(host) ||
-    /^(?:0\.0\.0\.0|localhost|.*\.(?:localhost|local|internal|lan))$/.test(host)
+    // A name with no dot, such as "nas", is looked up in the network only.
+    /^(?:0\.0\.0\.0|[^.:]+|.*\.(?:localhost|local|internal|lan))$/.test(host)
   )
 }
 
 /**
- * How the background may ask for a picture at `url` for the page at `referrer`; null when it
- * may not. The page names the address, and the background reaches further than a page does: a
- * hostile one would have it ask elsewhere in the reader's name, and learn from how that went.
- * So cookies go to the page's own site only, and a page from outside the reader's network can
- * name nothing inside it. Where a redirect leads shows only once that has answered: one into
- * the network is followed, without cookies, and what it answers is dropped.
+ * How the background may ask for a picture at `url` for a page of the origin `page`; null when
+ * it may not. The page names the address, and the background reaches further than a page does:
+ * a hostile one would have it ask elsewhere in the reader's name, and learn from how that went.
+ * So cookies go to the page's own site only, and a page from outside the reader's network can't
+ * name a host that is plainly inside it. One that only turns out to be there is asked all the
+ * same, without cookies: a public name for an address in the network, which no name shows, and
+ * a redirect into it, whose answer is then dropped.
  */
-function credentialsFor(url: string, referrer: string): RequestCredentials | null {
+function credentialsFor(url: string, page: string): RequestCredentials | null {
   const picture = new URL(url)
-  const page = new URL(referrer)
+  const { hostname } = new URL(page)
   if (!/^https?:$/.test(picture.protocol)) return null
-  if (isPrivateHost(picture.hostname) && !isPrivateHost(page.hostname)) return null
-  return siteOf(picture.hostname) === siteOf(page.hostname) ? "include" : "omit"
+  if (isPrivateHost(picture.hostname) && !isPrivateHost(hostname)) return null
+  return siteOf(picture.hostname) === siteOf(hostname) ? "include" : "omit"
 }
 
-/** The picture at `url` as the site serves it, asked for as the page at `referrer` would. */
+/** The picture's file as its site serves it to the page. */
 export async function fetchMangaImage(
-  url: string,
-  referrer: string,
+  { url, page, referrer }: MangaPictureAddress,
   signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const credentials = credentialsFor(url, referrer)
+  const credentials = credentialsFor(url, page)
   if (!credentials) throw new Error("Not a picture's address")
-  return await withReferer(url, referrer, async () => {
+
+  async function ask(): Promise<Uint8Array<ArrayBuffer>> {
     try {
       const file = await readPictureFile(async (unlessSilent) => {
         const options = { headers: { Accept: MANGA_IMAGE_ACCEPT }, signal: unlessSilent }
-        let response = await fetch(url, { ...options, credentials, redirect: "manual" })
+        let response = await fetch(url, {
+          ...options,
+          credentials: credentials!,
+          redirect: "manual",
+        })
         if (response.type === "opaqueredirect") {
           // To wherever the site says: the cookies were for the address the page named.
           response = await fetch(url, { ...options, credentials: "omit" })
-          if (!credentialsFor(response.url, referrer)) throw new MangaImageFetchError(null)
+          if (!credentialsFor(response.url, page)) throw new MangaImageFetchError(null)
         }
         if (!response.ok) throw new MangaImageFetchError(response.status)
         return response
@@ -140,5 +146,15 @@ export async function fetchMangaImage(
       if (signal?.aborted || error instanceof MangaImageFetchError) throw error
       throw new MangaImageFetchError(null)
     }
-  })
+  }
+
+  if (!referrer || !canSetReferer()) return await ask()
+  try {
+    return await withReferer(url, referrer, ask)
+  } catch (error) {
+    // A site may have its pages send none by a header, which doesn't show in the page, because
+    // its pictures' host refuses every other site's.
+    if (error instanceof MangaImageFetchError && error.refused) return await ask()
+    throw error
+  }
 }

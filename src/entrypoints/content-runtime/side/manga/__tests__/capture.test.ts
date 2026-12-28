@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MANGA_MAX_PIXELS, MANGA_MAX_SIDE_PX } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   MANGA_CANVAS_DRAWN_EVENT,
@@ -6,7 +7,6 @@ import {
   MANGA_CANVAS_MAX_SIDE_PX,
 } from "@/utils/manga/canvas-protocol"
 import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
-import { MANGA_MAX_PIXELS, MANGA_MAX_SIDE_PX } from "@/utils/manga/contract"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { captureMangaPage, lookAtPage } from "../capture"
 
@@ -30,6 +30,7 @@ function createContextClass() {
   return class {
     globalCompositeOperation = "source-over"
     globalAlpha = 1
+    filter = "none"
     fillStyle: string | object = "#000000"
     transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
     constructor(readonly canvas: Canvas) {}
@@ -40,6 +41,18 @@ function createContextClass() {
       shown.delete(this.canvas)
     }
     fillRect(..._area: number[]) {}
+    save() {}
+    restore() {}
+    beginPath() {}
+    rect(..._area: number[]) {}
+    arc(..._shape: number[]) {}
+    clip() {}
+    /** All see-through where only a picture named so was drawn. */
+    getImageData(_x: number, _y: number, width: number, height: number) {
+      if (tainted.has(this.canvas)) throw new DOMException("Tainted", "SecurityError")
+      const alpha = shown.get(this.canvas)?.includes("see-through") ? 0 : 255
+      return { data: new Uint8ClampedArray(width * height * 4).fill(alpha) }
+    }
     putImageData(_data: { width: number; height: number }, ..._place: number[]) {
       shown.set(this.canvas, "pixels")
     }
@@ -162,8 +175,9 @@ function drawPage(canvas: Canvas, page: number) {
   drawHalf(canvas, 1, page)
 }
 
+const fileUrl = (name: string) => `file of https://img.manga.example/${name}`
 /** A picture's file as it is sent. */
-const fileOf = (name: string) => base64(`file of https://img.manga.example/${name}.jpg`)
+const fileOf = (name: string) => base64(fileUrl(`${name}.jpg`))
 
 /** What the server is to put page `page` of `drawPage` together from. */
 function halvesOf(page: number) {
@@ -526,6 +540,113 @@ describe("what a canvas page is sent as", () => {
     expect(await captured(canvas)).toMatchObject({ source: { sources: [fileOf("p2")] } })
   })
 
+  // The whole file for each half, so that the clip is what puts them in their places.
+  it("of each draw only the box its reader clipped it to", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    const context = contextOf(canvas)
+    for (const [top, offset] of [
+      [0, -600],
+      [600, 600],
+    ] as const) {
+      context.save()
+      context.beginPath()
+      context.rect(0, top, 800, 600)
+      context.clip()
+      context.drawImage(picture("p1.jpg"), 0, offset)
+      context.restore()
+    }
+    await settle()
+    const half = { source: 0, sx: 0, sw: 800, sh: 600, dx: 0, dw: 800, dh: 600 }
+    expect(await captured(canvas)).toMatchObject({
+      source: {
+        sources: [fileOf("p1")],
+        draws: [
+          { ...half, sy: 600, dy: 0 },
+          { ...half, sy: 0, dy: 600 },
+        ],
+      },
+    })
+  })
+
+  it("of each draw only what all the clips around it share", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    const context = contextOf(canvas)
+    const clipTo = (...area: [number, number, number, number]) => {
+      context.beginPath()
+      context.rect(...area)
+      context.clip()
+    }
+    clipTo(0, 0, 400, 1200)
+    context.save()
+    clipTo(0, 600, 800, 600)
+    context.drawImage(picture("p1.jpg"), 0, 0)
+    context.restore()
+    context.save()
+    context.drawImage(picture("p2.jpg"), 0, -600)
+    await settle()
+    const part = { sx: 0, sy: 600, sw: 400, sh: 600, dx: 0, dw: 400, dh: 600 }
+    expect(await captured(canvas)).toMatchObject({
+      source: {
+        sources: [fileOf("p1"), fileOf("p2")],
+        draws: [
+          { ...part, source: 0, dy: 600 },
+          { ...part, source: 1, dy: 0 },
+        ],
+      },
+    })
+  })
+
+  it("the whole of what it draws once its clip is gone", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    const context = contextOf(canvas)
+    context.beginPath()
+    context.rect(0, 0, 100, 100)
+    context.clip()
+    // As good as new, though its reader saved nothing to come back to.
+    canvas.width = 800
+    context.drawImage(picture("p1.jpg"), 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({
+      source: { sources: [fileOf("p1")], draws: [{ dw: 800, dh: 1200 }] },
+    })
+  })
+
+  // To keep it from being saved: one picture for all pages, or one with the site's name in it.
+  it("with the page under a see-through picture, and without what is under the next page", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    drawPage(canvas, 1)
+    const context = contextOf(canvas)
+    // Some readers draw all of it again in every frame.
+    for (let frame = 0; frame < 3; frame++) {
+      context.drawImage(picture("see-through.png", { readable: true }), 0, 0)
+    }
+    await settle()
+    const sources = [fileOf("p1-0"), fileOf("p1-1"), base64(fileUrl("see-through.png"))]
+    expect(await captured(canvas)).toMatchObject({ source: { sources } })
+
+    draw(canvas, picture("p2.jpg", { readable: true }), 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({ source: { sources: [fileOf("p2")] } })
+  })
+
+  // Of the next page only a half has come: on the reader's work canvas the rest is white.
+  it("without the last page where a work canvas brings paper", async () => {
+    installRecorder()
+    const [canvas, work] = [canvasOf(), document.createElement("canvas")]
+    Object.assign(work, { width: 800, height: 1200 })
+    drawPage(canvas, 1)
+    contextOf(work).fillStyle = "#ffffff"
+    contextOf(work).fillRect(0, 0, 800, 1200)
+    drawHalf(work, 0, 2)
+    draw(canvas, work, 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({ source: { sources: [fileOf("p2-0")] } })
+  })
+
   it("without what its reader painted over, and with what it only dimmed", async () => {
     installRecorder()
     const [painted, dimmed] = [canvasOf(), canvasOf()]
@@ -540,6 +661,24 @@ describe("what a canvas page is sent as", () => {
     expect(await captured(painted)).toMatchObject({ source: { sources: [fileOf("p2-0")] } })
     expect(await captured(dimmed)).toMatchObject({
       source: { sources: [fileOf("p1-1"), fileOf("p2-0")] },
+    })
+  })
+
+  // The next page is smaller, on white: beside it, nothing of the one before may show.
+  it("only what is left of a page its reader painted a part of over", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    draw(canvas, picture("p1.jpg"), 0, 0)
+    const context = contextOf(canvas)
+    context.fillStyle = "#ffffff"
+    context.fillRect(0, 0, 800, 900)
+    context.drawImage(picture("p2.jpg"), 0, 0, 400, 600)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({
+      source: {
+        sources: [fileOf("p1"), fileOf("p2")],
+        draws: [{ source: 0, sy: 900, sh: 300 }, { source: 1 }],
+      },
     })
   })
 
@@ -590,6 +729,54 @@ describe("what a canvas page is sent as", () => {
     expect(await captured(canvas)).toMatchObject({ kind: "source", method: "pixels" })
   })
 
+  // The server can't be told of these. Without them it still finds the page's lettering.
+  it.each([
+    [
+      "a clip of another shape than a box",
+      (context: InstanceType<typeof Context>) => {
+        context.beginPath()
+        context.arc(400, 600, 400, 0, 7)
+        context.clip()
+      },
+    ],
+    [
+      "a clip of two boxes",
+      (context: InstanceType<typeof Context>) => {
+        context.beginPath()
+        context.rect(0, 0, 800, 100)
+        context.rect(0, 0, 800, 1200)
+        context.clip()
+      },
+    ],
+    ["a filter", (context: InstanceType<typeof Context>) => (context.filter = "invert(1)")],
+  ])("its pixels if they can be read, or else its files, drawn through %s", async (_, change) => {
+    installRecorder()
+    const [readable, other] = [canvasOf(), canvasOf()]
+    for (const canvas of [readable, other]) {
+      const context = contextOf(canvas)
+      change(context)
+      context.drawImage(picture("p1.jpg", { readable: canvas === readable }), 0, 0)
+    }
+    await settle()
+    expect(await captured(readable)).toMatchObject({ kind: "source", method: "pixels" })
+    expect(await captured(other)).toMatchObject({
+      method: "drawing",
+      source: { sources: [fileOf("p1")] },
+    })
+  })
+
+  // Other readers of the page have the same files, and the server its translation by them.
+  it("its files, where they tell all, though its pixels can be read", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    draw(canvas, picture("p1.jpg", { readable: true }), 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({
+      method: "drawing",
+      source: { sources: [fileOf("p1")] },
+    })
+  })
+
   // Read before the answer, on a slow connection: not a site that keeps its pictures.
   it("waits for a file that takes long", async () => {
     installRecorder()
@@ -622,7 +809,8 @@ describe("what a canvas page is sent as", () => {
     })
     expect(sendMessageMock).toHaveBeenCalledWith("fetchMangaImageBytes", {
       url: "https://img.manga.example/p1.jpg",
-      referrer: window.location.href,
+      page: window.location.origin,
+      referrer: `${window.location.origin}/`,
     })
   })
 

@@ -555,6 +555,7 @@ options:
         inputTranslation: 入力翻訳
         languageDetection: 言語検出
         pdfTranslation: PDF 翻訳
+        mangaTranslation: 漫画翻訳
         chat: チャット
     sponsorCta: 高速で高コスパのAIを入手
     sponsorCtaIfapi: 初回チャージ +10%・コード READFROG
@@ -2856,7 +2857,7 @@ manga:
       benefit1: "漫画翻訳は毎月 500 ページ、無料プランでは合計 $1 ページ"
       benefit2: "ウェブページは毎月約 3,000 件、動画字幕は約 200 時間"
       benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
-      note: "漫画はページ単位で数え、内蔵 AI の週ごとの枠とは別です。まだ翻訳していないページは元のままです。"
+      note: "1 ページごとに、組み込み AI の週ごとの枠も少し使います。まだ翻訳していないページは元のままです。"
     paid:
       title: "今月の漫画翻訳ページを使い切りました"
     pro:
@@ -2867,6 +2868,8 @@ manga:
     short:
       title: "残りのページ数が足りません"
       description: "残りは $1 ページですが、この縦長の画像は $2 ページ分です。"
+    credit:
+      description: "漫画の翻訳にもこの枠を使います。残りの漫画ページ数はそのままで、リセット後に続けられます。"
   toast:
     notFound:
       title: "このページで漫画の画像がまだ見つかりません"

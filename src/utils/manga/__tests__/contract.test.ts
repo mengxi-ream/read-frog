@@ -1,6 +1,6 @@
+import { MangaTranslatePageInputSchema } from "@read-frog/api-contract"
 import { LANGUAGE_TAGS } from "@read-frog/definitions"
 import { describe, expect, it } from "vitest"
-import { MangaTranslatePageInputSchema } from "../contract"
 
 describe("a page's request", () => {
   // The extension sends `language.targetCode` as it is.

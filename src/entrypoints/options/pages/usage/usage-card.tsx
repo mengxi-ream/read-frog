@@ -56,7 +56,7 @@ export function UsageCard() {
             <AiSubtitlesUsage sessionCheckFailed={sessionCheckFailed} />
           </>
         )}
-        <MangaUsageSection />
+        <MangaUsageSection sessionCheckFailed={sessionCheckFailed} />
       </CardContent>
       <UsageFooter
         state={account.state}

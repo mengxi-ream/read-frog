@@ -6,7 +6,7 @@ import {
   subscribeActiveBuiltInSiteRules,
 } from "@/utils/site-rules/active"
 
-/** The built-in rules pages run with, remote updates included, so each can be switched off. */
+/** The built-in rules pages run with, remote updates included. */
 export function useActiveBuiltInSiteRules(): SiteRule[] {
   useEffect(() => {
     void ensureRemoteSiteRulesLoaded()

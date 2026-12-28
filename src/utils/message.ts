@@ -71,6 +71,7 @@ import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type {
   MangaAccess,
+  MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
   MangaTabState,
@@ -213,16 +214,14 @@ interface ProtocolMap {
   /**
    * The site the sender's tab has manga translation on for, for its next page to start with it.
    * Null once the reader turned it off, or it can't work there; it stays when it only stopped for
-   * now, after failures or with the allowance used up.
+   * now, after failures or with the allowance used up. With the credit spent it goes: the next
+   * page couldn't tell before a picture is refused.
    */
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
   /** A canvas page's source file the page may not fetch, as base64. */
-  fetchMangaImageBytes: (data: {
-    url: string
-    referrer: string
-  }) => { base64: string } | MangaReadFailure
+  fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
   // to a tab's top frame, from the popup: its tile where the floating button is off
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState

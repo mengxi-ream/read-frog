@@ -53,8 +53,8 @@ describe("the manga site list", () => {
   // A build before manga reads the published list too: it must skip these rules, not apply
   // them as translation rules.
   it("keeps every manga rule from builds before manga translation", () => {
-    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.70.0") !== null)).toEqual([])
-    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.70.1") === null)).toEqual([])
+    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.71.2") !== null)).toEqual([])
+    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.71.3") === null)).toEqual([])
   })
 
   // They match sites people also translate: a manga rule must change nothing there.
@@ -127,12 +127,20 @@ describe("the manga site list", () => {
 it.each([
   ["https://ganma.jp/web/reader/amakishi/54b9a4f0/0", "https://ganma.jp/web/magazine/amakishi"],
   ["https://globalcomix.com/read/a5e0b344/1", "https://globalcomix.com/c/bloom-into-you"],
-  // Without the page's number, it is where the volume is sold.
+  // Without the page's number, it is where the volume is sold, as the site's links have it with
+  // a slash at the end.
   [
     "https://globalcomix.com/c/bloom-into-you/chapters/en/1/1",
+    "https://globalcomix.com/c/bloom-into-you/chapters/en/1/",
+  ],
+  [
+    "https://globalcomix.com/c/bloom-into-you/chapters/en/1/12",
     "https://globalcomix.com/c/bloom-into-you/chapters/en/1",
   ],
   ["https://klz9.com/some-series-chapter-222.html", "https://klz9.com/some-series"],
+  // In a low window, the cover on a series' page is as high as a page.
+  ["https://violetmanga.com/serena-chapter-12/", "https://violetmanga.com/comics/serena/"],
+  ["https://nyraxmanga.com/serena-chapter-12/", "https://nyraxmanga.com/manga/serena/"],
   ["https://nyxscans.com/series/asha/chapter-0", "https://nyxscans.com/community"],
   [
     "https://omegascans.org/series/love-quest/chapter-3",

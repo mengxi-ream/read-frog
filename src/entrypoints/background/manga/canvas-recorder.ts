@@ -61,9 +61,9 @@ async function apply(on: boolean) {
 }
 
 function sync(config: Config | null) {
-  const on = !!config && isBetaFeatureOn(config, "manga")
   pending = pending
-    .then(() => apply(on))
+    // The config is as stored: one from before the Beta settings fails here, until it is migrated.
+    .then(() => apply(!!config && isBetaFeatureOn(config, "manga")))
     .catch((error: unknown) => {
       log.warn("Could not change the manga canvas recorder", { error })
     })

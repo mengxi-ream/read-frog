@@ -13,6 +13,9 @@ const SPACER_PX = 100
 /** The site's things are looked for this far apart: a button is hardly smaller. */
 const SAMPLE_PX = 26
 
+/** Whether a picture over a page is known to be no page itself, such as a see-through one. */
+export type LayerCheck = (picture: HTMLImageElement) => boolean
+
 export interface BarPlace {
   /** The bar stays this far from the window's top, `BAR_GAP` more to its edge. */
   top: number
@@ -38,9 +41,11 @@ function elementsOver(element: MangaPageElement, xs: number[], ys: number[]): El
 }
 
 /** Whether the page can't be seen, or only dimly, under `layer`. */
-function hides(layer: Element): boolean {
+function hides(layer: Element, isLayer: LayerCheck): boolean {
   if (!isShown(layer)) return false
-  if (layer instanceof HTMLImageElement) return layer.naturalWidth >= SPACER_PX
+  if (layer instanceof HTMLImageElement) {
+    return layer.naturalWidth >= SPACER_PX && !isLayer(layer)
+  }
   const color = getComputedStyle(layer).backgroundColor
   const alpha = color.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)
   return Number(alpha?.[1] ?? alpha?.[2] ?? 1) >= DIM_ALPHA
@@ -60,6 +65,7 @@ export function placeForBar(
   size: { width: number; height: number },
   zIndex: string,
   container: Element,
+  isLayer: LayerCheck,
 ): BarPlace {
   const bottom = Math.min(seen.top + seen.height, window.innerHeight)
   const right = seen.left + seen.width - BAR_GAP
@@ -82,7 +88,7 @@ export function placeForBar(
       top = Math.max(...things.map((box) => box.bottom))
       continue
     }
-    const layers = over.filter((layer) => !hides(layer))
+    const layers = over.filter((layer) => !hides(layer, isLayer))
     const highest = Math.max(
       0,
       ...layers.map((layer) => Number(stackingIndex(layer, container)) || 0),

@@ -2,16 +2,17 @@ import type {
   MangaPagePart,
   MangaQuotaExceededData,
   MangaTranslatePageInput,
-} from "@/utils/manga/contract"
+  PublicAppErrorCode,
+} from "@read-frog/api-contract"
 import type { MangaPageResult } from "@/utils/manga/protocol"
 import { ORPCError } from "@orpc/client"
 import {
-  MANGA_ERROR_CODES,
+  HostedAiQuotaExhaustedDataSchema,
   MangaPagePartSchema,
   MangaQuotaExceededDataSchema,
   MangaRateLimitedDataSchema,
-} from "@/utils/manga/contract"
-import { mangaOrpcClient } from "@/utils/manga/orpc"
+} from "@read-frog/api-contract"
+import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 
 /** A page the API takes longer than this over is given up on. */
 const MANGA_STREAM_TIMEOUT_MS = 90_000
@@ -22,6 +23,8 @@ export type MangaCallFailure =
   | { code: "signedOut" }
   | { code: "restricted" }
   | { code: "quota"; data: MangaQuotaExceededData }
+  /** The account's Built-in AI credit, which pays for translating the lettering, is spent. */
+  | { code: "credit"; resetAt: string | null }
   | { code: "rejected" }
   /** The fingerprint and the bytes did not agree, or the input was otherwise refused. */
   | { code: "badRequest" }
@@ -35,28 +38,34 @@ export class MangaCallError extends Error {
 }
 
 /**
- * What an error from either procedure means here. Codes decide, never statuses: the allowance
- * and the token bucket both answer 429. A code this build doesn't know is a failed page.
+ * What an error from either procedure means here. Codes decide, never statuses: the allowance,
+ * the credit and the token bucket all answer 429. A code this build doesn't know is a failed
+ * page.
  */
 export function classifyMangaError(error: unknown): MangaCallFailure {
   if (error instanceof MangaCallError) return error.failure
   if (!(error instanceof ORPCError)) return { code: "failed" }
-  switch (error.code) {
+  // A case that isn't in the contract any more doesn't compile.
+  switch (error.code as PublicAppErrorCode | "UNAUTHORIZED" | "BAD_REQUEST") {
     case "UNAUTHORIZED":
       return { code: "signedOut" }
     case "BAD_REQUEST":
       return { code: "badRequest" }
-    case MANGA_ERROR_CODES.betaRestricted:
+    case "MANGA_BETA_RESTRICTED":
       return { code: "restricted" }
-    case MANGA_ERROR_CODES.imageRequired:
+    case "MANGA_IMAGE_REQUIRED":
       return { code: "imageRequired" }
-    case MANGA_ERROR_CODES.imageRejected:
+    case "MANGA_IMAGE_REJECTED":
       return { code: "rejected" }
-    case MANGA_ERROR_CODES.quotaExceeded: {
+    case "MANGA_QUOTA_EXCEEDED": {
       const data = MangaQuotaExceededDataSchema.safeParse(error.data)
       return data.success ? { code: "quota", data: data.data } : { code: "failed" }
     }
-    case MANGA_ERROR_CODES.rateLimited: {
+    case "HOSTED_AI_QUOTA_EXHAUSTED": {
+      const data = HostedAiQuotaExhaustedDataSchema.safeParse(error.data)
+      return { code: "credit", resetAt: data.success ? data.data.resetAt : null }
+    }
+    case "MANGA_RATE_LIMITED": {
       const data = MangaRateLimitedDataSchema.safeParse(error.data)
       return { code: "rateLimited", retryAfterMs: data.success ? data.data.retryAfterMs : 5_000 }
     }
@@ -84,7 +93,7 @@ export async function requestMangaPage(
   let erased: Extract<MangaPagePart, { type: "erased" }> | undefined
   let translated: Extract<MangaPagePart, { type: "translated" }> | undefined
   try {
-    const stream = await mangaOrpcClient.manga.translatePage(input, { signal: timed })
+    const stream = await backgroundOrpcClient.manga.translatePage(input, { signal: timed })
     for await (const raw of stream) {
       const part = MangaPagePartSchema.safeParse(raw)
       if (!part.success) continue

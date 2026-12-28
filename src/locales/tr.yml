@@ -555,6 +555,7 @@ options:
         inputTranslation: Giriş çevirisi
         languageDetection: Dil algılama
         pdfTranslation: PDF çevirisi
+        mangaTranslation: Manga çevirisi
         chat: Sohbet
     sponsorCta: Hızlı ve uygun maliyetli yapay zekâ al
     sponsorCtaIfapi: READFROG koduyla +%10 bakiye
@@ -2856,7 +2857,7 @@ manga:
       benefit1: "Ayda 500 manga sayfası, ücretsiz planda toplam $1"
       benefit2: "Ayda yaklaşık 3.000 web sayfası ve yaklaşık 200 saat video altyazısı"
       benefit3: "Sınırsız not ve kart tekrarı"
-      note: "Manga sayfa başına sayılır, Yerleşik Yapay Zekâ'nın haftalık kotasından ayrıdır. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
+      note: "Her sayfa, yerleşik AI'ın haftalık kotasından da biraz kullanır. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
     paid:
       title: "Bu ayın manga çeviri sayfaları bitti"
     pro:
@@ -2867,6 +2868,8 @@ manga:
     short:
       title: "Kalan sayfalar bu görsele yetmiyor"
       description: "Kalan sayfa: $1. Bu uzun görsel $2 sayfa sayılır."
+    credit:
+      description: "Manga çevirisi de bu kotadan kullanır. Kalan manga sayfalarınız duruyor; kota sıfırlanınca devam edebilirsiniz."
   toast:
     notFound:
       title: "Bu sayfada henüz manga sayfası bulunamadı"

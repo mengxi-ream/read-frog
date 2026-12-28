@@ -1,7 +1,7 @@
+import type { MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
 import type { PreparedMangaPage } from "./page-source"
 import type { MangaCallFailure } from "./translate"
-import type { MangaUsage } from "@/utils/manga/contract"
 import type {
   MangaAccess,
   MangaFailure,
@@ -12,13 +12,13 @@ import type {
   MangaSourceRequest,
 } from "@/utils/manga/protocol"
 import { ORPCError } from "@orpc/client"
+import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, MangaUsageSchema } from "@read-frog/api-contract"
+import { GATED_FEATURES } from "@read-frog/definitions"
 import { z } from "zod"
 import { browser, storage } from "#imports"
 import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
-import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, MangaUsageSchema } from "@/utils/manga/contract"
-import { MANGA_GATED_FEATURE_KEY, mangaOrpcClient } from "@/utils/manga/orpc"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
@@ -33,6 +33,8 @@ const log = createLogger("background/manga")
 
 /** Every page with the manga button asks, so the verdict is kept a while; a new session asks again. */
 const ACCESS_TTL_MS = 60 * 60_000
+/** A refusal, for less: someone let in since would find no button, whatever they switch or reload. */
+const REFUSED_ACCESS_TTL_MS = 5 * 60_000
 const ACCESS_CACHE_KEY = "session:mangaAccess" as const
 /** The site each tab has manga translation on for: on stays on for the next chapter, in that tab. */
 const TAB_SITES_KEY = "session:mangaTabSites" as const
@@ -91,6 +93,8 @@ function toPageFailure(failure: MangaCallFailure): MangaFailure {
       return { kind: "restricted" }
     case "quota":
       return { kind: "quota", data: failure.data }
+    case "credit":
+      return { kind: "credit", resetAt: failure.resetAt }
     case "rejected":
       return { kind: "rejected" }
     default:
@@ -108,11 +112,20 @@ function toReadFailure(error: unknown): MangaReadFailure {
   return { reason: "unusable", status: null }
 }
 
+const REFUSED_BEFORE_BUCKET: readonly MangaCallFailure["code"][] = [
+  "signedOut",
+  "restricted",
+  "quota",
+  // Now and then only once the page is read, when other calls spent what was left meanwhile.
+  "credit",
+  "rejected",
+  "badRequest",
+  "imageRequired",
+]
+
 /** Refusals the server makes before it takes tokens: the request's tokens are still there. */
 function refusedBeforeBucket(failure: MangaCallFailure): boolean {
-  return ["signedOut", "restricted", "quota", "rejected", "badRequest", "imageRequired"].includes(
-    failure.code,
-  )
+  return REFUSED_BEFORE_BUCKET.includes(failure.code)
 }
 
 async function translatePage(
@@ -127,7 +140,8 @@ async function translatePage(
   } catch (error) {
     if (signal.aborted) return
     if (error instanceof MangaSkippedPageError) {
-      post(job.port, { type: "failure", id: job.id, failure: { kind: "skipped" } })
+      const failure: MangaFailure = { kind: "skipped", isLayer: error.isLayer }
+      post(job.port, { type: "failure", id: job.id, failure })
       return
     }
     const failure: MangaFailure = { kind: "unreadable", ...toReadFailure(error) }
@@ -281,7 +295,8 @@ async function readCachedAccess(session: string | null): Promise<MangaAccess | n
   const parsed = accessCacheSchema.safeParse(await storage.getItem(ACCESS_CACHE_KEY))
   if (!parsed.success) return null
   const { access, session: cachedSession, cachedAt } = parsed.data
-  if (cachedSession !== session || Date.now() - cachedAt > ACCESS_TTL_MS) return null
+  const ttl = access === "denied" ? REFUSED_ACCESS_TTL_MS : ACCESS_TTL_MS
+  if (cachedSession !== session || Date.now() - cachedAt > ttl) return null
   return access
 }
 
@@ -292,7 +307,7 @@ async function cacheAccess(access: Exclude<MangaAccess, "unknown">, session: str
 async function checkAccess(): Promise<MangaAccess> {
   try {
     const status = await backgroundOrpcClient.featureAccess.status({
-      featureKey: MANGA_GATED_FEATURE_KEY,
+      featureKey: GATED_FEATURES.manga,
     })
     return status.allowed ? "allowed" : "denied"
   } catch (error) {
@@ -322,7 +337,7 @@ export async function getMangaAccess(fresh = false): Promise<MangaAccess> {
 /** May this account use manga translation, and how much is left: asked as it turns on, and by the usage page. */
 async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
-    const usage = MangaUsageSchema.parse(await mangaOrpcClient.manga.usage({}))
+    const usage = MangaUsageSchema.parse(await backgroundOrpcClient.manga.usage({}))
     rememberUsage(usage)
     return { kind: "ok", usage }
   } catch (error) {
@@ -375,7 +390,7 @@ export function setupMangaHandlers(): void {
   })
   onMessage("fetchMangaImageBytes", async ({ data }) => {
     try {
-      return { base64: bytesToBase64(await fetchMangaImage(data.url, data.referrer)) }
+      return { base64: bytesToBase64(await fetchMangaImage(data)) }
     } catch (error) {
       return toReadFailure(error)
     }

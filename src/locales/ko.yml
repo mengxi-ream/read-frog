@@ -555,6 +555,7 @@ options:
         inputTranslation: 입력 번역
         languageDetection: 언어 감지
         pdfTranslation: PDF 번역
+        mangaTranslation: 만화 번역
         chat: 채팅
     sponsorCta: 빠르고 가성비 좋은 AI 받기
     sponsorCtaIfapi: 첫 충전 +10% · 코드 READFROG
@@ -2856,7 +2857,7 @@ manga:
       benefit1: "매달 만화 500페이지 번역, 무료 플랜은 모두 $1페이지"
       benefit2: "매달 웹페이지 약 3,000개, 비디오 자막 약 200시간"
       benefit3: "노트 무제한, 플래시카드 복습 무제한"
-      note: "만화는 페이지 단위로 세며, 내장 AI의 주간 한도와 따로입니다. 아직 번역하지 않은 페이지는 원본 그대로입니다."
+      note: "한 페이지마다 내장 AI의 주간 한도도 조금 씁니다. 아직 번역하지 않은 페이지는 원본 그대로입니다."
     paid:
       title: "이번 달 만화 번역 페이지를 다 썼습니다"
     pro:
@@ -2867,6 +2868,8 @@ manga:
     short:
       title: "남은 페이지가 부족합니다"
       description: "남은 페이지는 $1페이지인데, 이 긴 이미지는 $2페이지로 셉니다."
+    credit:
+      description: "만화 번역에도 이 한도를 씁니다. 남은 만화 페이지는 그대로 있으며, 초기화되면 이어서 번역할 수 있습니다."
   toast:
     notFound:
       title: "이 페이지에서 아직 만화 이미지를 찾지 못했습니다"

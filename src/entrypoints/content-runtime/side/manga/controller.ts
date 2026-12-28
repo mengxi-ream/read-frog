@@ -1,9 +1,9 @@
+import type { MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import type { Config } from "@/types/config/config"
-import type { MangaQuotaExceededData, MangaUsage } from "@/utils/manga/contract"
 import type {
   MangaAccess,
   MangaFailure,
@@ -18,6 +18,8 @@ import type { MangaSite } from "@/utils/manga/site"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { isBetaFeatureOn } from "@/utils/beta-features"
+import { canBuyCreditPack } from "@/utils/credit-packs"
+import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
@@ -25,7 +27,7 @@ import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { getMangaSite } from "@/utils/manga/site"
 import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
-import { captureMangaPage, imageAddress, lookAtPage, pageKey } from "./capture"
+import { captureMangaPage, imageAddress, lookAtPage, pageKey, PRINT_KEY } from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown } from "./page-geometry"
 import { isReadingSize, withoutCovers } from "./reading-page"
@@ -91,6 +93,13 @@ export type MangaDialog =
       /** Some pages are left, but not as many as a long strip counts. */
       short: { left: number; needed: number } | null
     }
+  | {
+      kind: "credit"
+      plan: "free" | "pro" | "ultra"
+      resetAt: string | null
+      /** The account may buy an AI credit pack now. */
+      creditPack: boolean
+    }
 
 export interface MangaSnapshot {
   /** The button shows: a reading page, the Beta on, and no account known to be kept out. */
@@ -109,6 +118,8 @@ interface Page {
   overlay: MangaPageOverlay
   /** Names the picture it shows (`MangaPageLook`). */
   key: string | null
+  /** It has been as large as a page: however small its reader makes it, it stays one. */
+  large: boolean
   status: MangaPageStatus
   /** Its turn came before its picture did: it goes when the picture is there. */
   waiting: boolean
@@ -119,8 +130,10 @@ interface Page {
   sent: boolean
   method: MangaCaptureMethod | null
   attempts: number
-  /** The background left it alone: animated, or too small. */
+  /** The background left it alone: it is animated, or no page. */
   skipped: boolean
+  /** It is no page, and may lie over one. */
+  isLayer: boolean
   needsReload: boolean
   result: MangaPageResult | null
   prepared: PreparedMangaPage | null
@@ -133,6 +146,8 @@ interface Page {
   priority: number | null
   /** Goes up whenever the page shows something else, so work for the old one is dropped. */
   generation: number
+  /** What a canvas showed a second ago, where that wasn't the picture of `key`. */
+  otherKey: string | null
 }
 
 type TurnOnTrigger = "button" | "popup" | "restore"
@@ -160,8 +175,8 @@ export class MangaController {
   private accessAsked = false
   private enabled = false
   /**
-   * Translations show: while manga translation is on, and once the allowance ran out, which
-   * turns it off but leaves the pages translated till then.
+   * Translations show: while manga translation is on, and once the allowance or the credit ran
+   * out, which turns it off but leaves the pages translated till then.
    */
   private showing = false
   private starting = false
@@ -509,6 +524,18 @@ export class MangaController {
     if (!this.showKept(page)) this.lookAgain()
   }
 
+  /**
+   * A canvas known by its pixels, as no recorder is there to tell of it, may show another page
+   * now. One that never rests, being animated, stays the page it was; one that is blank for a
+   * moment may only be cleared.
+   */
+  private lookForRedraw(page: Page) {
+    if (!page.key?.startsWith(PRINT_KEY)) return
+    const key = lookAtPage(page.element)?.key ?? null
+    if (key !== null && key !== page.key && key === page.otherKey) this.onPicture(page)
+    page.otherKey = key
+  }
+
   private onPointerMove = (event: PointerEvent) => {
     this.pointer = { x: event.clientX, y: event.clientY }
     if (this.pointerFrame !== null) return
@@ -588,10 +615,12 @@ export class MangaController {
   private updateOnScreen() {
     const pages = [...this.pages.values()]
     const inWindow = pages.filter((page) => page.visibleArea > 0 && isShown(page.element))
-    // One that turned out to have no picture may be a layer over the page.
+    // One that turned out to have no picture may be a layer over the page too. A page without
+    // text is none: the page under it doesn't show.
+    const opaque = inWindow.filter(({ waiting, isLayer }) => !waiting && !isLayer)
     const covered = coveredPages(
       inWindow.map(({ element }) => element),
-      new Set(inWindow.filter(({ waiting }) => !waiting).map(({ element }) => element)),
+      new Set(opaque.map(({ element }) => element)),
     )
     let turned = false
     for (const page of pages) {
@@ -647,6 +676,9 @@ export class MangaController {
     for (const page of this.laidOver()) page.overlay.align(true)
     // Not every canvas says that it was drawn.
     if ([...this.pages.values()].some((page) => page.waiting)) this.lookAgain()
+    if (this.showing) {
+      for (const page of this.pages.values()) if (page.onScreen) this.lookForRedraw(page)
+    }
     if (this.snapshot.pages.some((view) => view.status === "done" && view.barOut)) {
       // A finished bar's time is up.
       this.emit()
@@ -664,8 +696,10 @@ export class MangaController {
         !found.has(element) && this.isCandidate(element, site) && overlay.leavePicture(),
     )
     if (crowded.length > 0) found = this.findPages(site)
-    // Asked of a page of the site once: a reader that makes its pages smaller is still one.
-    if (this.pages.size === 0 && ![...found].some(isReadingSize)) return
+    const large = new Set([...found].filter((element) => this.isPageSize(element)))
+    // Nothing here is a page: this is the series' own page, say, which a single-page app may have
+    // gone back to from a chapter.
+    if (large.size === 0) found.clear()
     let changed = false
     let turned = false
     for (const page of [...this.pages.values()]) {
@@ -676,15 +710,17 @@ export class MangaController {
       }
     }
     for (const element of found) {
-      const page = this.pages.get(element)
+      let page = this.pages.get(element)
       if (!page) {
-        this.addPage(element)
+        page = this.addPage(element)
         changed = true
       } else if (!(element instanceof HTMLCanvasElement) && pageKey(element) !== page.key) {
         // Another page's picture, still loading: a loaded one has told.
         this.onPicture(page)
       }
+      page.large = large.has(element)
     }
+    if (large.size > 0) this.pageSizes = [...large].map((page) => page.getBoundingClientRect())
     if (changed) {
       this.ordered = null
       if (this.pages.size > 0) {
@@ -705,7 +741,20 @@ export class MangaController {
       const pages = isPage ? [element] : element.querySelectorAll<HTMLElement>("img, canvas")
       for (const page of pages) if (this.isCandidate(page, site)) found.add(page)
     }
-    return withoutCovers(found)
+    return withoutCovers(found, (picture) => this.isPageSize(picture))
+  }
+
+  /** How large the site showed its pages when it was last looked at. */
+  private pageSizes: DOMRect[] = []
+
+  /**
+   * Whether a picture is as large as a page: one to read, or one that was before its reader made
+   * it smaller, or the next one of a reader that did, and has a new element for each.
+   */
+  private isPageSize(picture: MangaPageElement): boolean {
+    if (this.pages.get(picture)?.large || isReadingSize(picture)) return true
+    const { width, height } = picture.getBoundingClientRect()
+    return this.pageSizes.some((size) => width >= size.width * 0.9 && height >= size.height * 0.9)
   }
 
   private isCandidate(element: MangaPageElement, site: MangaSite) {
@@ -720,12 +769,13 @@ export class MangaController {
     return rect.width >= MIN_DISPLAY_PX && rect.height >= MIN_DISPLAY_PX
   }
 
-  private addPage(element: MangaPageElement) {
+  private addPage(element: MangaPageElement): Page {
     const page: Page = {
       id: `${this.session}-${this.nextPageId++}`,
       element,
-      overlay: new MangaPageOverlay(element),
+      overlay: new MangaPageOverlay(element, (over) => this.pages.get(over)?.isLayer ?? false),
       key: pageKey(element),
+      large: false,
       status: "idle",
       waiting: false,
       startsAt: null,
@@ -734,6 +784,7 @@ export class MangaController {
       method: null,
       attempts: 0,
       skipped: false,
+      isLayer: false,
       needsReload: false,
       result: null,
       prepared: null,
@@ -744,11 +795,13 @@ export class MangaController {
       doneAt: null,
       priority: null,
       generation: 0,
+      otherKey: null,
     }
     this.pages.set(element, page)
     this.visibleObserver?.observe(element)
     this.nearObserver?.observe(element)
     this.resizeObserver?.observe(element)
+    return page
   }
 
   private removePage(page: Page) {
@@ -773,6 +826,7 @@ export class MangaController {
     page.startsAt = null
     page.attempts = 0
     page.skipped = false
+    page.isLayer = false
     page.needsReload = false
     page.result = null
     page.doneAt = null
@@ -915,18 +969,16 @@ export class MangaController {
   }
 
   /**
-   * The allowance ran out: the button goes back to off, to ask again on a click, for a reader
-   * who upgraded or whose month began anew. The pages translated so far stay, and so do those
-   * the server is working on, which may still come and be charged for; the others go back to the
-   * site's own.
+   * The allowance or the credit ran out: the button goes back to off, to ask again on a click,
+   * for a reader who upgraded or whose month began anew. The pages translated so far stay, and
+   * so do those the server is working on, which may still come and be charged for; the others go
+   * back to the site's own.
    */
-  private runOut(data: MangaQuotaExceededData) {
+  private runOut() {
     this.goOff()
     for (const page of this.pages.values()) {
       if (page.status !== "done" && !page.sent) this.drop(page)
     }
-    const { remainingPages: left, pages: needed } = data
-    this.openQuotaDialog(data, left > 0 ? { left, needed } : null)
   }
 
   private goOff() {
@@ -986,6 +1038,17 @@ export class MangaController {
     short: { left: number; needed: number } | null,
   ) {
     this.openDialog({ kind: "quota", plan, limitPages, resetAt, short })
+  }
+
+  /** Offers what every Built-in AI feature does then: a bigger plan, or a credit pack. */
+  private async openCreditDialog(resetAt: string | null) {
+    const ask = ++this.asks
+    this.emit()
+    const plan = (await getBuiltInAiUpgradePlan())?.plan ?? "ultra"
+    const creditPack = plan !== "free" && (await canBuyCreditPack("aiCredit"))
+    // The reader may have turned it on again meanwhile.
+    if (this.disposed || ask !== this.asks) return
+    this.openDialog({ kind: "credit", plan, resetAt, creditPack })
   }
 
   closeDialog() {
@@ -1159,7 +1222,7 @@ export class MangaController {
     }
     page.key = look.key
     if (this.closed.has(this.closedKey(page)) || this.showKept(page)) return
-    // After the allowance ran out, the pages kept from before still show.
+    // After the allowance or the credit ran out, the pages kept from before still show.
     if (!this.enabled) return
     page.needsReload = false
     page.status = "working"
@@ -1415,13 +1478,24 @@ export class MangaController {
         this.access = "denied"
         this.turnOff(true)
         return
-      case "quota":
-        this.runOut(failure.data)
+      case "quota": {
+        const { remainingPages: left, pages: needed } = failure.data
+        this.runOut()
+        this.openQuotaDialog(failure.data, left > 0 ? { left, needed } : null)
+        return
+      }
+      case "credit":
+        this.runOut()
+        // The allowance doesn't tell of it: the next chapter would turn it on, to be refused again.
+        void sendMessage("setMangaTabSite", { site: null }).catch(() => {})
+        void this.openCreditDialog(failure.resetAt)
         return
       case "skipped":
         page.skipped = true
+        page.isLayer = failure.isLayer
         page.status = "idle"
         this.emit()
+        this.updateOnScreen()
         this.lookAgain()
         return
       case "unreadable":

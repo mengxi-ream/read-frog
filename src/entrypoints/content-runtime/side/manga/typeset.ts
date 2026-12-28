@@ -1,10 +1,13 @@
-import type { MangaBlock, MangaBox } from "@/utils/manga/contract"
+import type { MangaBlock } from "@read-frog/api-contract"
 
 // Sets a translation into the place the original lettering took, from what the server says
 // of each block: its box, angle, writing direction, line count and speech bubble. A port of
 // the typesetter the manga tests were judged with (read-frog-manga-ocr-test/tools/typeset_v1.py),
 // which only set Chinese: this one measures with the browser's fonts, and keeps words whole in
 // the languages that have to.
+
+/** x0, y0, x1, y1 in the page's own pixels. */
+type MangaBox = MangaBlock["box"]
 
 /** Vertical forms of the punctuation a column turns. */
 const VERTICAL_FORMS: Record<string, string> = {
@@ -16,8 +19,12 @@ const VERTICAL_FORMS: Record<string, string> = {
   "！": "︕",
   "？": "︖",
   "…": "︙",
+  "‥": "︰",
   "—": "︱",
   "─": "︱",
+  "－": "︱",
+  // As heavy as the kana around it, which "︱" isn't.
+  ー: "丨",
   "（": "︵",
   "）": "︶",
   "(": "︵",
@@ -28,6 +35,10 @@ const VERTICAL_FORMS: Record<string, string> = {
   "』": "﹄",
   "《": "︽",
   "》": "︾",
+  "〈": "︿",
+  "〉": "﹀",
+  "【": "︻",
+  "】": "︼",
   "“": "﹁",
   "”": "﹂",
   ",": "︐",
@@ -36,10 +47,13 @@ const VERTICAL_FORMS: Record<string, string> = {
   "?": "︖",
   "~": "︴",
   "～": "︴",
+  "〜": "︴",
 }
 
-/** Punctuation that never starts a line: it stays at the end of the one before. */
-const NO_LINE_START = new Set("，。！？、：；…）」』》”’,.!?:;)]~～")
+/** What never starts a line: it stays at the end of the one before. */
+const NO_LINE_START = new Set(
+  "，。！？、：；…‥）」』》〉】”’,.!?:;)]~～〜ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ",
+)
 /** The same, turned for a column. */
 const NO_COLUMN_START = new Set([...NO_LINE_START].map((char) => VERTICAL_FORMS[char] ?? char))
 
@@ -271,12 +285,14 @@ export function fitHorizontal(
   }
 }
 
-/** A column's cells: one character each, except that a number of one or two digits stays whole. */
+/**
+ * A column's cells: one character each, except that a number of one or two digits stays whole,
+ * and dots in a row are an ellipsis.
+ */
 export function columnCells(text: string): string[] {
   const cells: string[] = []
-  for (const match of text.matchAll(/(?<!\d)\d{1,2}(?!\d)|[^\n]/gu)) {
-    const cell = match[0]
-    cells.push(VERTICAL_FORMS[cell] ?? cell)
+  for (const [cell] of text.matchAll(/(?<!\d)\d{1,2}(?!\d)|\.{2,3}|[^\n]/gu)) {
+    cells.push(VERTICAL_FORMS[cell.startsWith("..") ? "…" : cell] ?? cell)
   }
   return cells
 }
@@ -293,24 +309,22 @@ export function fitVertical(
     for (let index = 0; index < cells.length; index += perColumn) {
       columns.push(cells.slice(index, index + perColumn))
     }
-    return columns
-  }
-  for (let size = Math.floor(maxSize); size >= MIN_FONT_PX; size--) {
-    const step = size * VERTICAL_STEP
-    let perColumn = Math.max(1, Math.floor(height / step))
-    // As many columns, evened out, so the last doesn't hold one stray character.
-    const count = Math.ceil(cells.length / perColumn)
-    perColumn = Math.max(1, Math.ceil(cells.length / count))
-    const columns = split(perColumn)
     for (let index = 1; index < columns.length; index++) {
       while (columns[index]!.length > 0 && NO_COLUMN_START.has(columns[index]![0]!)) {
         columns[index - 1]!.push(columns[index]!.shift()!)
       }
     }
-    const filled = columns.filter((column) => column.length > 0)
-    const tallest = Math.max(...filled.map((column) => column.length))
-    if (filled.length * size * COLUMN_WIDTH <= width && tallest * step <= height * 1.08) {
-      return { size, columns: filled }
+    return columns.filter((column) => column.length > 0)
+  }
+  for (let size = Math.floor(maxSize); size >= MIN_FONT_PX; size--) {
+    const step = size * VERTICAL_STEP
+    const perColumn = Math.max(1, Math.floor(height / step))
+    // As many columns, evened out, so the last doesn't hold one stray character.
+    const count = Math.ceil(cells.length / perColumn)
+    const columns = split(Math.max(1, Math.ceil(cells.length / count)))
+    const tallest = Math.max(...columns.map((column) => column.length))
+    if (columns.length * size * COLUMN_WIDTH <= width && tallest * step <= height * 1.08) {
+      return { size, columns }
     }
   }
   const step = MIN_FONT_PX * VERTICAL_STEP
