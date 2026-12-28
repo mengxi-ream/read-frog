@@ -11,7 +11,12 @@ export default defineContentScript({
     // The host part alone is for page translation, which asks for it in every
     // iframe of the page.
     const isForPageTranslation = parts.length === 1 && parts[0] === "host"
-    if (!isTopFrame && isForPageTranslation) await whenFrameIsReadable(window)
+    if (!isTopFrame && isForPageTranslation) {
+      // Not awaited: the background's executeScript() lasts as long as main(),
+      // and most iframes are never readable.
+      void whenFrameIsReadable(window).then(() => runContentLoader(parts))
+      return
+    }
     await runContentLoader(parts)
   },
 })

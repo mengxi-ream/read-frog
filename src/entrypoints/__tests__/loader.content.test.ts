@@ -35,13 +35,13 @@ describe("loader content script", () => {
 
   it("loads page translation into an iframe once there is something to read", async () => {
     const frameDocument = enterEmptyIframe(["host"])
-    const done = runLoader()
+    // Must be done before the iframe is readable: the background waits for it.
+    await runLoader()
     await vi.advanceTimersByTimeAsync(1_000)
     expect(runContentLoader).not.toHaveBeenCalled()
 
     frameDocument.body.textContent = "Late text"
     await vi.advanceTimersByTimeAsync(1_000)
-    await done
     expect(runContentLoader).toHaveBeenCalledWith(["host"])
   })
 
