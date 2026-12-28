@@ -4,7 +4,7 @@ import { DEFAULT_GLOSSARY_CONFIG } from "@/utils/constants/glossary"
 /**
  * Only the SETTINGS live in config. The terms themselves live in Dexie
  * (`utils/db/dexie/tables/glossary-term.ts`) because the whole config is one
- * storage key that `getLocalConfig()` re-parses on every translation batch —
+ * storage key that `getLocalConfig()` reads on every translation batch —
  * 20,000 terms in here would cost ~1.9 ms of `JSON.parse` per batch and ~3.5 ms
  * of `JSON.stringify` on every unrelated settings write.
  *

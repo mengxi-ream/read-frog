@@ -1,4 +1,3 @@
-import { MatchPattern } from "@webext-core/match-patterns"
 import { createLogger } from "@/utils/logging/logger"
 
 const log = createLogger("url-pattern")
@@ -18,7 +17,10 @@ const log = createLogger("url-pattern")
 
 /**
  * Every URL, whatever its scheme: web pages, local files, and the data:, blob:
- * and about: frames the extension runs in. See `AllUrlsPattern`.
+ * and about: frames the extension runs in. Page translation injects into every
+ * frame of the tab, and an `<iframe src="data:text/plain,...">` is the browser's
+ * plain-text viewer just like a .txt URL, so a rule meant for every document has
+ * to reach those too.
  */
 export const ALL_URLS_PATTERN = "<all_urls>"
 
@@ -43,8 +45,7 @@ export function normalizeUrlPattern(raw: string): string | null {
   if (!trimmed) {
     return null
   }
-  // Every URL, with a matcher of its own (`AllUrlsPattern`). It only has to get
-  // past the shorthand expansion below, which would read it as a host name.
+  // The shorthand expansion below would read it as a host name.
   if (trimmed === ALL_URLS_PATTERN) {
     return ALL_URLS_PATTERN
   }
@@ -64,7 +65,7 @@ export function normalizeUrlPattern(raw: string): string | null {
   const host = (slashIndex === -1 ? rest : rest.slice(0, slashIndex)).toLowerCase()
   const path = slashIndex === -1 ? "/*" : rest.slice(slashIndex)
 
-  // Reject hosts with ports (neither matcher engine supports them) or empty
+  // Reject hosts with ports (a pattern matches whatever the port) or empty
   // hosts. An IPv6 literal is the one host shape whose colons are part of the
   // address rather than a port, and `URL.hostname` keeps its brackets, so it
   // compares as an ordinary exact host.
@@ -79,131 +80,71 @@ function isBracketedIpv6(host: string): boolean {
   return host.startsWith("[") && host.endsWith("]")
 }
 
-interface CompiledPattern {
-  includes: (url: string | URL | Location) => boolean
-}
-
 /**
- * `<all_urls>` taken literally. MatchPattern's own version stops at http(s),
- * file, ftp, urn and ws(s), but the extension also runs in data:, blob: and
- * about: frames: page translation injects into every frame of the tab, and an
- * `<iframe src="data:text/plain,...">` is the browser's plain-text viewer just
- * like a .txt URL. A rule meant for every document has to reach those too.
+ * The regex of a normalized pattern, for the text `getMatchedText` gives.
+ *
+ * A `*` is any run of characters of the host, or of the path, so built-in rules
+ * can write "www.amazon.*" and "javdb*.com". A leading "*." also stands for no
+ * subdomain at all, so "*.example.com" covers the apex.
  */
-class AllUrlsPattern implements CompiledPattern {
-  includes(url: string | URL | Location): boolean {
-    try {
-      return new URL(url.toString()).protocol !== ""
-    } catch {
-      return false
-    }
-  }
+function compilePattern(normalized: string): RegExp {
+  if (normalized === ALL_URLS_PATTERN) return /^/
+
+  const [, scheme, subdomains, host, path] = /^(.+?):\/\/(\*\.)?([^/]+)(.+)$/s.exec(normalized)!
+  return new RegExp(
+    [
+      `^${scheme === "*" ? "https?" : scheme}://`,
+      subdomains ? "(?:[^/]*\\.)?" : "",
+      wildcardSource(host!, "[^/]*"),
+      wildcardSource(path!, ".*"),
+      "$",
+    ].join(""),
+  )
 }
 
-/**
- * `MatchPattern` only allows a host wildcard as a leading "*.", but built-in
- * and user rules also use TLD/mid-host wildcards like "www.amazon.*" or
- * "javdb*.com". Those compile here instead: a leading "*." matches zero or
- * more subdomain labels (so the apex is included, mirroring MatchPattern),
- * every other "*" matches any host characters, and path wildcards behave like
- * MatchPattern's (query string ignored).
- */
-class WildcardHostPattern implements CompiledPattern {
-  private readonly scheme: string
-  private readonly hostRegex: RegExp
-  private readonly pathRegex: RegExp
-
-  constructor(normalized: string) {
-    const match = normalized.match(/^([a-z*]+):\/\/([^/]+)(\/.*)$/)
-    if (!match) {
-      throw new Error(`Not a normalized pattern: "${normalized}"`)
-    }
-    this.scheme = match[1]!
-
-    let hostSource = escapeForRegex(match[2]!).replaceAll("\\*", "[a-z0-9.-]*")
-    if (hostSource.startsWith("[a-z0-9.-]*\\.")) {
-      hostSource = `(?:[^.]+\\.)*${hostSource.slice("[a-z0-9.-]*\\.".length)}`
-    }
-    this.hostRegex = new RegExp(`^${hostSource}$`, "i")
-    this.pathRegex = new RegExp(`^${escapeForRegex(match[3]!).replaceAll("\\*", ".*")}$`)
-  }
-
-  includes(url: string | URL | Location): boolean {
-    let parsed: URL
-    try {
-      parsed = new URL(url.toString())
-    } catch {
-      return false
-    }
-    const protocol = parsed.protocol.slice(0, -1)
-    if (
-      this.scheme === "*" ? protocol !== "http" && protocol !== "https" : protocol !== this.scheme
-    ) {
-      return false
-    }
-    return this.hostRegex.test(parsed.hostname) && this.pathRegex.test(parsed.pathname)
-  }
+function wildcardSource(text: string, wildcard: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\*", wildcard)
 }
 
-function escapeForRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}
+// The background checks every iframe that loads in any page against the 700-odd
+// patterns of the built-in site rules, so their regexes are built once.
+const patternCache = new Map<string, RegExp | null>()
 
-/**
- * Hosts `MatchPattern` cannot express: any wildcard beyond a single leading
- * "*.", and IPv6 literals — `MatchPattern` throws on any ":" in the host,
- * having no way to tell an address apart from a port.
- */
-function needsWildcardHostPattern(normalized: string): boolean {
-  const host = normalized.slice(normalized.indexOf("://") + 3).split("/", 1)[0]!
-  if (isBracketedIpv6(host)) {
-    return true
-  }
-  if (host === "*" || !host.includes("*")) {
-    return false
-  }
-  return !(host.startsWith("*.") && !host.slice(2).includes("*"))
-}
-
-const patternCache = new Map<string, CompiledPattern | null>()
-
-function getCompiledPattern(rawPattern: string): CompiledPattern | null {
-  if (patternCache.has(rawPattern)) {
-    return patternCache.get(rawPattern) ?? null
-  }
-
-  let compiled: CompiledPattern | null = null
-  const normalized = normalizeUrlPattern(rawPattern)
-  if (normalized === null) {
-    log.warn("Unsupported URL pattern dropped", { pattern: rawPattern })
-  } else {
-    try {
-      compiled =
-        normalized === ALL_URLS_PATTERN
-          ? new AllUrlsPattern()
-          : needsWildcardHostPattern(normalized)
-            ? new WildcardHostPattern(normalized)
-            : new MatchPattern(normalized)
-    } catch (error) {
-      log.warn("Invalid URL pattern dropped", { pattern: rawPattern, error })
+function getCompiledPattern(rawPattern: string): RegExp | null {
+  let compiled = patternCache.get(rawPattern)
+  if (compiled === undefined) {
+    const normalized = normalizeUrlPattern(rawPattern)
+    compiled = normalized === null ? null : compilePattern(normalized)
+    if (compiled === null) {
+      log.warn("Unsupported URL pattern dropped", { pattern: rawPattern })
     }
+    patternCache.set(rawPattern, compiled)
   }
-
-  patternCache.set(rawPattern, compiled)
   return compiled
 }
 
+// Those checks are all of one URL, so it is parsed once too.
+let lastMatched: { url: string; text: string | null } | undefined
+
+/**
+ * What of `url` a pattern sees: its scheme, host and path, without the port,
+ * the query string and the hash. Null when `url` is not a URL.
+ */
+function getMatchedText(url: string): string | null {
+  if (!lastMatched || lastMatched.url !== url) {
+    let text: string | null = null
+    try {
+      const { protocol, hostname, pathname } = new URL(url)
+      text = `${protocol}//${hostname}${pathname}`
+    } catch {}
+    lastMatched = { url, text }
+  }
+  return lastMatched.text
+}
+
 export function urlMatchesPattern(url: string, rawPattern: string): boolean {
-  const pattern = getCompiledPattern(rawPattern)
-  if (!pattern) {
-    return false
-  }
-  try {
-    return pattern.includes(url)
-  } catch {
-    // MatchPattern.includes throws for URLs with unimplemented protocols.
-    return false
-  }
+  const text = getMatchedText(url)
+  return text !== null && getCompiledPattern(rawPattern)?.test(text) === true
 }
 
 /**
@@ -243,7 +184,7 @@ export type UserSitePatternError = "empty" | "gluedWildcard" | "unsupported"
  * Whether a pattern typed into one of the website lists can be accepted.
  *
  * `gluedWildcard` is the sharp edge worth blocking: a `*` sharing a label with
- * other characters compiles to `[a-z0-9.-]*`, which does not stop at a label
+ * other characters compiles to `[^/]*`, which does not stop at a label
  * boundary — `*example.com` matches `notexample.com`. Only a whole-label
  * wildcard (`*.example.com`, `example.*`, `*`) is allowed here.
  *
