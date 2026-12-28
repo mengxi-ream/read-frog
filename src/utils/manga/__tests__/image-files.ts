@@ -26,32 +26,45 @@ const u32be = (value: number) => [
   (value >>> 8) & 0xff,
   value & 0xff,
 ]
+const u32le = (value: number) => u32be(value).reverse()
 
-/** A JPEG, with an EXIF orientation when given (6 turns it a quarter). */
-export function jpegFile(width: number, height: number, orientation?: number) {
-  const exif =
-    orientation === undefined
-      ? []
-      : [
-          ...[0xff, 0xe1],
-          ...u16be(2 + 6 + 8 + 2 + 12 + 4),
-          ...Array.from("Exif\0\0", (char) => char.charCodeAt(0)),
-          // Big-endian TIFF header, its first directory right after it.
-          ...Array.from("MM", (char) => char.charCodeAt(0)),
-          ...u16be(42),
-          ...u32be(8),
-          ...u16be(1),
-          // Orientation, a SHORT, one of them.
-          ...u16be(0x0112),
-          ...u16be(3),
-          ...u32be(1),
-          ...u16be(orientation),
-          ...u16be(0),
-          ...u32be(0),
-        ]
+interface ExifOptions {
+  /** The byte order: big-endian, or little-endian as many phones write. */
+  little?: boolean
+  /** The TIFF type of the orientation: 3 is a SHORT, 4 a LONG. */
+  kind?: 3 | 4
+}
+
+/** An EXIF block, a TIFF file, with an orientation: 6 turns a picture a quarter. */
+function exifBlock(orientation: number, { little = false, kind = 3 }: ExifOptions) {
+  const u16 = little ? u16le : u16be
+  const u32 = little ? u32le : u32be
+  return bytes(
+    little ? "II*\0" : "MM\0*",
+    // Its first directory right after the header, with one entry.
+    [...u32(8), ...u16(1)],
+    [...u16(0x0112), ...u16(kind), ...u32(1)],
+    kind === 4 ? u32(orientation) : [...u16(orientation), 0, 0],
+    u32(0),
+  )
+}
+
+/** A block of a JPEG that EXIF and XMP share, told apart by how it begins. */
+function app1(...content: (string | Uint8Array)[]) {
+  const body = bytes(...content)
+  return bytes([0xff, 0xe1, ...u16be(2 + body.length)], body)
+}
+
+export const jpegExif = (orientation: number, options: ExifOptions = {}) =>
+  app1("Exif\0\0", exifBlock(orientation, options))
+
+export const jpegXmp = () => app1("http://ns.adobe.com/xap/1.0/\0", "<x:xmpmeta/>")
+
+/** A JPEG, its `blocks` before anything else, where cameras and editors write them. */
+export function jpegFile(width: number, height: number, ...blocks: Uint8Array[]) {
   return bytes(
     [0xff, 0xd8],
-    exif,
+    ...blocks,
     // A quantisation table first, as cameras write.
     [0xff, 0xdb, ...u16be(4), 0, 0],
     [0xff, 0xc0, ...u16be(17), 8, ...u16be(height), ...u16be(width), 3],
@@ -59,15 +72,20 @@ export function jpegFile(width: number, height: number, orientation?: number) {
   )
 }
 
-function pngChunk(type: string, data: number[]) {
+function pngChunk(type: string, data: number[] | Uint8Array) {
   return bytes(u32be(data.length), type, data, [0, 0, 0, 0])
 }
 
-export function pngFile(width: number, height: number, animated = false) {
+export const pngAnimation = () => pngChunk("acTL", [...u32be(2), ...u32be(0)])
+
+export const pngExif = (orientation: number) => pngChunk("eXIf", exifBlock(orientation, {}))
+
+/** A PNG, its `chunks` before the image data. */
+export function pngFile(width: number, height: number, ...chunks: Uint8Array[]) {
   return bytes(
     "\x89PNG\r\n\x1A\n",
     pngChunk("IHDR", [...u32be(width), ...u32be(height), 8, 6, 0, 0, 0]),
-    animated ? pngChunk("acTL", [...u32be(2), ...u32be(0)]) : [],
+    ...chunks,
     pngChunk("IDAT", [0]),
   )
 }

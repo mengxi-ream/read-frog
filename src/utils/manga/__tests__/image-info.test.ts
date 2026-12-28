@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest"
 import { readMangaImageInfo } from "../image-info"
-import { avifFile, gifFile, jpegFile, pngFile, webpFile } from "./image-files"
+import {
+  avifFile,
+  gifFile,
+  jpegExif,
+  jpegFile,
+  jpegXmp,
+  pngAnimation,
+  pngExif,
+  pngFile,
+  webpFile,
+} from "./image-files"
 
 describe("readMangaImageInfo", () => {
   it.each([
@@ -23,15 +33,36 @@ describe("readMangaImageInfo", () => {
     expect(readMangaImageInfo(file)).toEqual({ ...expected, animated: false })
   })
 
-  // The server turns the picture as the browser shows it, so its boxes are in those pixels.
-  it("swaps the sides of a JPEG its EXIF orientation turns a quarter", () => {
-    expect(readMangaImageInfo(jpegFile(1200, 1800, 6))).toMatchObject({ width: 1800, height: 1200 })
-    expect(readMangaImageInfo(jpegFile(1200, 1800, 3))).toMatchObject({ width: 1200, height: 1800 })
+  // Browsers show it so, and the server turns it too: its boxes are in those pixels.
+  it.each([
+    ["a JPEG", jpegFile(1200, 1800, jpegExif(6))],
+    ["a little-endian JPEG", jpegFile(1200, 1800, jpegExif(6, { little: true }))],
+    // As cameras and Photoshop write them.
+    ["a JPEG with XMP after its EXIF", jpegFile(1200, 1800, jpegExif(6), jpegXmp())],
+    ["a JPEG whose first EXIF block says so", jpegFile(1200, 1800, jpegExif(6), jpegExif(1))],
+    ["a PNG", pngFile(1200, 1800, pngExif(6))],
+  ])("swaps the sides of %s that its EXIF turns a quarter", (_, file) => {
+    expect(readMangaImageInfo(file)).toMatchObject({ width: 1800, height: 1200 })
+  })
+
+  it.each([
+    ["upside down", jpegFile(1200, 1800, jpegExif(3))],
+    ["whose second EXIF block turns it", jpegFile(1200, 1800, jpegExif(1), jpegExif(6))],
+    [
+      "whose orientation isn't a SHORT",
+      jpegFile(1200, 1800, jpegExif(6, { little: true, kind: 4 })),
+    ],
+    [
+      "with its EXIF after the image data of a PNG",
+      Uint8Array.from([...pngFile(1200, 1800), ...pngExif(6)]),
+    ],
+  ])("leaves the sides of a picture %s, as the server does", (_, file) => {
+    expect(readMangaImageInfo(file)).toMatchObject({ width: 1200, height: 1800 })
   })
 
   it.each([
     ["a GIF of two frames", gifFile(640, 960, 2)],
-    ["an animated PNG", pngFile(640, 960, true)],
+    ["an animated PNG", pngFile(640, 960, pngAnimation())],
     ["an animated WebP", webpFile("VP8X", 640, 960, true)],
     ["an AVIF image sequence", avifFile(640, 960, true)],
   ])("tells %s is animated", (_, file) => {

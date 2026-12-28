@@ -9,7 +9,14 @@ import {
 } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
-import { avifFile, gifFile, jpegFile, pngFile } from "@/utils/manga/__tests__/image-files"
+import {
+  avifFile,
+  gifFile,
+  jpegExif,
+  jpegFile,
+  jpegXmp,
+  pngFile,
+} from "@/utils/manga/__tests__/image-files"
 import { MangaImageFetchError } from "../fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "../page-source"
 
@@ -120,7 +127,11 @@ describe("a picture's page", () => {
 
   it.each([
     ["in another size", jpegFile(1200, 1800), { width: 801, height: 1200 }],
-    ["on its side, as its EXIF says", jpegFile(1500, 1000, 6), { width: 1000, height: 1500 }],
+    [
+      "on its side, as its EXIF says",
+      jpegFile(1500, 1000, jpegExif(6), jpegXmp()),
+      { width: 1000, height: 1500 },
+    ],
     ["which tells the size of a tile", avifFile(512, 512), { width: 1000, height: 1500 }],
     ["whose size isn't known", jpegFile(1200, 1800), { width: 0, height: 0 }],
   ])("sends the page's own picture %s", async (_, file, shown) => {
@@ -226,7 +237,7 @@ describe("a picture's page", () => {
 })
 
 describe("a canvas page", () => {
-  const files = [jpegFile(800, 1200), jpegFile(800, 1200, 1)]
+  const files = [jpegFile(800, 1200), jpegFile(800, 1200, jpegExif(1))]
   const draws = [
     { source: 0, sx: 0, sy: 0, sw: 800, sh: 600, dx: 0, dy: 600, dw: 800, dh: 600 },
     { source: 1, sx: 0, sy: 600, sw: 800, sh: 600, dx: 0, dy: 0, dw: 800, dh: 600 },

@@ -126,7 +126,10 @@ interface Page {
   startsAt: number | null
   /** The background's request for this page, while one runs. */
   job: string | null
-  /** The background sent it to the server: it finishes even if the reader scrolls on. */
+  /**
+   * The background asked the server for it: as the reader scrolls on it goes on, if the server has
+   * its picture.
+   */
   sent: boolean
   method: MangaCaptureMethod | null
   attempts: number
@@ -144,9 +147,9 @@ interface Page {
   hovered: boolean
   doneAt: number | null
   priority: number | null
-  /** Goes up whenever the page shows something else, so work for the old one is dropped. */
+  /** Goes up whenever what is being read or drawn for the page is no use any more. */
   generation: number
-  /** What a canvas showed a second ago, where that wasn't the picture of `key`. */
+  /** What a canvas known by its pixels showed a second ago, be it the picture of `key` or not. */
   otherKey: string | null
 }
 
@@ -180,7 +183,10 @@ export class MangaController {
    */
   private showing = false
   private starting = false
-  /** Counts the times turning on was asked for, to know an answer that comes too late. */
+  /**
+   * Goes up as the reader turns it on, as the credit dialog looks up its offer, and as the browser
+   * brings the page back: whatever was still to be answered then is too late.
+   */
   private asks = 0
   private dialog: MangaDialog | null = null
   private hint: "waiting" | "pending" | "shown" | "done" = "waiting"
@@ -196,7 +202,7 @@ export class MangaController {
 
   private readonly pages = new Map<MangaPageElement, Page>()
   private ordered: Page[] | null = null
-  /** The background's requests, by id, until each answers or is cancelled. */
+  /** The background's requests under way, by id: also those of sent pages that were let go of. */
   private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
   /**
@@ -1104,7 +1110,7 @@ export class MangaController {
     }, HINT_DELAY_MS)
   }
 
-  /** `close`: its ×; `open`: the button was clicked; null: its time was up. */
+  /** `close`: its × or Escape; `open`: the button was clicked; null: it goes by itself. */
   hideHint(action: "close" | "open" | null) {
     if (this.hint !== "shown") return
     clearTimeout(this.hintTimer)

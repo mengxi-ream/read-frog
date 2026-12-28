@@ -214,8 +214,8 @@ interface ProtocolMap {
   /**
    * The site the sender's tab has manga translation on for, for its next page to start with it.
    * Null once the reader turned it off, or it can't work there; it stays when it only stopped for
-   * now, after failures or with the allowance used up. With the credit spent it goes: the next
-   * page couldn't tell before a picture is refused.
+   * now, after failures or with no page of the allowance left. With the credit spent, or fewer
+   * pages left than a strip counts, it goes: the next page would turn it on, only to be refused.
    */
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void

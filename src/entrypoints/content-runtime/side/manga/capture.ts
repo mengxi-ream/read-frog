@@ -119,7 +119,7 @@ function copyPicture(element: MangaPageElement): HTMLCanvasElement {
   return canvas
 }
 
-/** The pixels on screen as a PNG; null when the site's picture comes from another origin. */
+/** The pixels on screen as a PNG; null while there are none, or when the page may not read them. */
 async function readPixels(element: MangaPageElement): Promise<string | null> {
   try {
     if (!(element instanceof HTMLCanvasElement) && !isLoaded(element)) return null
@@ -133,7 +133,7 @@ async function readPixels(element: MangaPageElement): Promise<string | null> {
     })
     return blob ? await blobToBase64(blob) : null
   } catch {
-    // A canvas with another origin's pictures on it can't be read.
+    // Another origin's picture, unless its server lets the page read it.
     return null
   }
 }
@@ -191,8 +191,8 @@ function askRecorder(
 }
 
 /**
- * What the recorder knows of `canvas`; null without one: the rules don't mark the site as a
- * canvas site, or the browser runs no scripts in the page's world.
+ * What the recorder knows of `canvas`; null without one: no rule bundled with this version marks
+ * the site as a canvas site, or the browser runs no scripts in the page's world.
  */
 function recordedState(canvas: HTMLCanvasElement): MangaCanvasState | null {
   let state: MangaCanvasState | null = null

@@ -380,7 +380,7 @@ export function installMangaCanvasRecorder(): void {
     if (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) {
       let picture = bitmaps.get(image)
       if (!picture) {
-        // Made by a worker. A bitmap never changes: drawn again, it is the same picture.
+        // Made by a worker, say, or flipped. It never changes: drawn again, it is the same picture.
         picture = whole(unknownSource(), image.width, image.height)
         bitmaps.set(image, picture)
       }

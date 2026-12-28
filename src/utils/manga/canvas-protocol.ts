@@ -21,14 +21,15 @@ export const MANGA_CANVAS_REPLY_EVENT = "read-frog-manga-canvas-reply"
 
 /**
  * Dispatched by the recorder on a canvas once a page is drawn: its reader stopped for a moment,
- * or goes on drawing the same one. And before that, as soon as the page that was there is gone.
+ * or goes on drawing what is the same one, as far as can be told. And before that, as soon as the
+ * page that was there is gone.
  */
 export const MANGA_CANVAS_DRAWN_EVENT = "read-frog-manga-canvas-drawn"
 
 /**
  * The largest page a request may carry: the contract's `MANGA_MAX_SIDE_PX` and
  * `MANGA_MAX_PIXELS`. From there, they would bring its schemas into every page the recorder is
- * in, five times its own size.
+ * in, many times its own size.
  */
 export const MANGA_CANVAS_MAX_SIDE_PX = 16_384
 export const MANGA_CANVAS_MAX_PIXELS = 40_000_000

@@ -231,6 +231,15 @@ describe("resolveMangaSite", () => {
     ).toBeNull()
   })
 
+  // The ids go into analytics, and people type those of their own rules.
+  it("names no rule of the user's own", () => {
+    const own: SiteRule = { ...reader, id: "Acme's HR portal", matches: ["reader.example"] }
+    const ruleIdsOn = (path: string) =>
+      resolveMangaSite(`https://reader.example/${path}`, [reader], [own], [])?.ruleIds
+    expect(ruleIdsOn("chapter/12")).toEqual(["manga-reader"])
+    expect(ruleIdsOn("elsewhere")).toEqual([])
+  })
+
   it("drops a selector that doesn't parse, and is no manga site with none left", () => {
     const broken: SiteRule = {
       id: "manga-broken",

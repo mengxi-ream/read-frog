@@ -5,9 +5,8 @@ const RATE = { burst: 4, refillMs: 5_000 }
 const FAR = Number.POSITIVE_INFINITY
 
 /**
- * The order requests were let go in, and when, from the queue's start. Each is taken by the
- * server as it goes, as an upload is; `hold` keeps their tokens held, as a probe's are until
- * its answer comes.
+ * The order requests were let go in, and when, from the queue's start. The server takes each one's
+ * tokens at once, as if it had it that moment; `hold` keeps them held, as they are on the way.
  */
 function track(queue: MangaUploadQueue, start: number, { hold = false } = {}) {
   const went: { id: string; at: number }[] = []

@@ -22,7 +22,7 @@ export const REMOTE_SITE_RULES_URL = `https://rules.readfrog.app/v${REMOTE_SITE_
  */
 export const REMOTE_SITE_RULES_ENABLED = !import.meta.env.DEV
 
-/** Far above the published file (about 150 KB for 500 rules). */
+/** Far above the published file (about 185 KB for 650 rules). */
 export const MAX_REMOTE_SITE_RULES_LENGTH = 2 * 1024 * 1024
 const MAX_REMOTE_SITE_RULES = 5000
 

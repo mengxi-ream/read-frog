@@ -55,9 +55,9 @@ function hides(layer: Element, isLayer: LayerCheck): boolean {
  * Where a bar of `size` can be seen and clicked on a page: at the top of what shows of it
  * (`seen`), or below what the site has over the page there. Most readers have a header that is
  * see-through until the pointer comes to it, and takes the clicks all the same: the bar stays
- * clear of it from the start, or it would jump away from under the pointer. What is as tall as
- * the page is no such thing but a layer over it, to turn pages with, and the bar goes above it.
- * `zIndex` is the page's own in `container`, where the bar is.
+ * clear of it from the start, or it would jump away from under the pointer. What is taller than
+ * half of what shows of the page is no such thing but a layer over it, to turn pages with, and the
+ * bar goes above it. `zIndex` is the page's own in `container`, where the bar is.
  */
 export function placeForBar(
   element: MangaPageElement,

@@ -112,7 +112,7 @@ export type MangaFailure =
    * one: a placeholder, one too small, one with nothing to see in it.
    */
   | { kind: "skipped"; isLayer: boolean }
-  /** Let go of before its picture went: nothing of it was sent. */
+  /** Let go of, and the server isn't at work on it: it wasn't sent, or was refused for the rate. */
   | { kind: "dropped" }
   /** Waited too long for its turn. */
   | { kind: "busy" }

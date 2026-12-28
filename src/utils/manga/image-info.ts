@@ -2,7 +2,10 @@ export type MangaImageType = "image/jpeg" | "image/png" | "image/webp" | "image/
 
 export interface MangaImageInfo {
   type: MangaImageType
-  /** As the browser shows it: a JPEG's EXIF orientation applied, as the server applies it too. */
+  /**
+   * As the browser shows it, and the server too: a JPEG or a PNG is turned by its EXIF. Only
+   * Safari turns a WebP as well.
+   */
   width: number
   height: number
   animated: boolean
@@ -34,30 +37,31 @@ function u24le(bytes: Uint8Array, at: number) {
   return bytes[at]! | (bytes[at + 1]! << 8) | (bytes[at + 2]! << 16)
 }
 
-/** EXIF orientations 5 to 8 turn the picture a quarter, which swaps its sides. */
-function readJpegOrientation(bytes: Uint8Array, app1: number, length: number): number {
-  const tiff = app1 + 6
-  if (ascii(bytes, app1, 4) !== "Exif" || tiff + 8 > app1 + length) return 1
-  const little = ascii(bytes, tiff, 2) === "II"
-  const u16 = (at: number) => (little ? u16le(bytes, at) : u16be(bytes, at))
+/** Whether an EXIF block, a TIFF file, turns its picture a quarter: its orientation is 5 to 8. */
+function isOnItsSide(exif: Uint8Array): boolean {
+  const little = ascii(exif, 0, 2) === "II"
+  const u16 = (at: number) => (little ? u16le(exif, at) : u16be(exif, at))
   const u32 = (at: number) =>
-    little
-      ? (bytes[at]! | (bytes[at + 1]! << 8) | (bytes[at + 2]! << 16) | (bytes[at + 3]! << 24)) >>> 0
-      : u32be(bytes, at)
-  const ifd = tiff + u32(tiff + 4)
-  if (ifd + 2 > bytes.length) return 1
-  const entries = u16(ifd)
-  for (let index = 0; index < entries; index++) {
-    const entry = ifd + 2 + index * 12
-    if (entry + 12 > bytes.length) break
-    if (u16(entry) === 0x0112) return u16(entry + 8)
+    little ? (u16le(exif, at) | (u16le(exif, at + 2) << 16)) >>> 0 : u32be(exif, at)
+  // Its first directory: the number of entries, then those, 12 bytes each.
+  const first = u32(4) + 2
+  const end = Math.min(first + u16(first - 2) * 12, exif.length)
+  for (let entry = first; entry < end; entry += 12) {
+    // The orientation, as one SHORT: Chrome, Firefox and the server take no other form of it.
+    if (u16(entry) !== 0x0112 || u16(entry + 2) !== 3 || u32(entry + 4) !== 1) continue
+    const orientation = u16(entry + 8)
+    return orientation >= 5 && orientation <= 8
   }
-  return 1
+  return false
+}
+
+function shownSize(width: number, height: number, exif: Uint8Array | undefined) {
+  return exif && isOnItsSide(exif) ? { width: height, height: width } : { width, height }
 }
 
 function readJpeg(bytes: Uint8Array): MangaImageInfo | null {
   let at = 2
-  let orientation = 1
+  let exif: Uint8Array | undefined
   while (at + 9 < bytes.length) {
     if (bytes[at] !== 0xff) {
       at++
@@ -74,18 +78,14 @@ function readJpeg(bytes: Uint8Array): MangaImageInfo | null {
       continue
     }
     const length = u16be(bytes, at + 2)
-    if (marker === 0xe1) orientation = readJpegOrientation(bytes, at + 4, length - 2)
+    // The first EXIF block says how it is turned. XMP comes in blocks of the same marker.
+    if (marker === 0xe1 && ascii(bytes, at + 4, 6) === "Exif\0\0") {
+      exif ??= bytes.subarray(at + 10, at + 2 + length)
+    }
     // Start of frame, any kind: not DHT (C4), JPG (C8) or DAC (CC).
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      const height = u16be(bytes, at + 5)
-      const width = u16be(bytes, at + 7)
-      const turned = orientation >= 5 && orientation <= 8
-      return {
-        type: "image/jpeg",
-        width: turned ? height : width,
-        height: turned ? width : height,
-        animated: false,
-      }
+      const size = shownSize(u16be(bytes, at + 7), u16be(bytes, at + 5), exif)
+      return { type: "image/jpeg", ...size, animated: false }
     }
     at += 2 + length
   }
@@ -95,15 +95,21 @@ function readJpeg(bytes: Uint8Array): MangaImageInfo | null {
 function readPng(bytes: Uint8Array): MangaImageInfo | null {
   if (bytes.length < 24 || ascii(bytes, 12, 4) !== "IHDR") return null
   let animated = false
+  let exif: Uint8Array | undefined
   let at = 8
   while (at + 8 <= bytes.length) {
     const type = ascii(bytes, at + 4, 4)
-    // An animated PNG says so before its first image data.
+    // An animated PNG says so before its first image data, and so does a turned one.
     if (type === "acTL") animated = true
+    if (type === "eXIf") exif ??= bytes.subarray(at + 8, at + 8 + u32be(bytes, at))
     if (type === "IDAT" || type === "IEND") break
     at += 12 + u32be(bytes, at)
   }
-  return { type: "image/png", width: u32be(bytes, 16), height: u32be(bytes, 20), animated }
+  return {
+    type: "image/png",
+    ...shownSize(u32be(bytes, 16), u32be(bytes, 20), exif),
+    animated,
+  }
 }
 
 function readGif(bytes: Uint8Array): MangaImageInfo | null {

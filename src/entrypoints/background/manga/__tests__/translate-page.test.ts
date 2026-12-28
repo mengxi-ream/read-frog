@@ -736,6 +736,29 @@ describe("leaving a page", () => {
     }
     expect(sentInputs()).toHaveLength(4)
   })
+
+  // Turned off, or jumped ahead, and then on to the next chapter: going on, they would be counted.
+  it("also stops pages let go of before their tab closed, and no other tab's", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async (_: unknown, options: { signal: AbortSignal }) =>
+      pending(options),
+    )
+    const page = connect(dispatchMangaPort)
+    const other = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3"]) page.translate(id)
+    other.translate("o1")
+    await vi.advanceTimersByTimeAsync(0)
+    const aborted = () =>
+      (translateMock.mock.calls as Call[]).map(([, options]) => options.signal.aborted)
+
+    for (const id of ["p1", "p2"]) page.send({ type: "cancel", id, force: false })
+    // The reader came back to this one.
+    page.send({ type: "priority", id: "p2", priority: 0 })
+    expect(aborted()).toEqual([false, false, false, false])
+
+    page.disconnect()
+    expect(aborted()).toEqual([true, true, true, false])
+  })
 })
 
 describe("classifyMangaError", () => {

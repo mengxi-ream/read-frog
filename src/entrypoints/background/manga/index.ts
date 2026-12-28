@@ -50,9 +50,12 @@ interface Job {
   port: Browser.runtime.Port
   priority: number
   controller: AbortController
-  /** A request for the page is on its way: the server may be working on it, so it finishes. */
+  /** A request for the page is under way: the server may be working on it. */
   sent: boolean
-  /** The reader moved on while it was sent: it ends if the server turns out not to have it. */
+  /**
+   * The reader moved on while it was sent: it goes on, unless the server turns out not to have its
+   * picture, or no room for it.
+   */
   letGo: boolean
   /** The `startsAt` last told to the page, so a change too small to show isn't sent. */
   toldStartsAt: number | null
@@ -284,11 +287,9 @@ function stopJob(id: string, force: boolean) {
 /** The port a page's manga translation runs over; false for a port of something else. */
 export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
   if (port.name !== MANGA_PORT_NAME) return false
-  const owned = new Set<string>()
   port.onMessage.addListener((message: MangaPortRequest) => {
     switch (message?.type) {
       case "translate":
-        owned.add(message.id)
         startJob(port, message)
         break
       case "priority": {
@@ -302,7 +303,6 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
       }
       case "cancel":
         stopJob(message.id, message.force)
-        owned.delete(message.id)
         break
       default:
         break
@@ -311,7 +311,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
   // A closed tab, or a page that went on to another: none of its pages will be seen now, and
   // those stopped now take nothing from the allowance.
   port.onDisconnect.addListener(() => {
-    for (const id of owned) stopJob(id, true)
+    for (const job of jobs.values()) if (job.port === port) stopJob(job.id, true)
   })
   return true
 }

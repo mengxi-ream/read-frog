@@ -72,7 +72,10 @@ function openWebsite(url: string) {
 
 type CreditDialogState = Extract<MangaDialogState, { kind: "credit" }>
 
-/** The way on for an account out of Built-in AI credit, in the words of Built-in AI's own prompt. */
+/**
+ * The way on for an account out of Built-in AI credit. Pro and Ultra get it in the words of
+ * Built-in AI's own prompt.
+ */
 function creditOffer({ plan, creditPack }: CreditDialogState): string | null {
   if (plan === "free") return i18n.t("manga.dialog.free.description")
   if (plan === "ultra") {

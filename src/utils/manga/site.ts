@@ -5,7 +5,10 @@ import { isValidSelector, urlMatchesRule } from "@/utils/site-rules/resolve"
 
 /** What the site rules matching a page say about its manga (the rules' `manga` fields). */
 export interface MangaSite {
-  /** The rules it comes from, for the report when the site keeps its pictures from us. */
+  /**
+   * The built-in rules it comes from, for the report when the site keeps its pictures from us. The
+   * user's own are left out: people type those ids.
+   */
   ruleIds: string[]
   /** Every rule's `images`, joined: what is, or holds, a page. */
   imageSelector: string
@@ -57,7 +60,7 @@ export function resolveMangaSite(
   }
   if (selectors.size === 0) return null
   return {
-    ruleIds: matched.map((rule) => rule.id),
+    ruleIds: matched.filter((rule) => builtInRules.includes(rule)).map((rule) => rule.id),
     imageSelector: [...selectors].join(","),
     canvas,
     strips,
