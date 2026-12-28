@@ -356,4 +356,7 @@ afterAll(() => {
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
   restoreGlobals()
+  // WXT's setup installs these again for each file. Left in place, they become permanent.
+  Reflect.deleteProperty(globalThis, "chrome")
+  Reflect.deleteProperty(globalThis, "browser")
 })
