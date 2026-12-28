@@ -52,6 +52,8 @@ interface Job {
   controller: AbortController
   /** A request for the page is on its way: the server may be working on it, so it finishes. */
   sent: boolean
+  /** The reader moved on while it was sent: it ends if the server turns out not to have it. */
+  letGo: boolean
   /** The `startsAt` last told to the page, so a change too small to show isn't sent. */
   toldStartsAt: number | null
 }
@@ -156,15 +158,18 @@ async function translatePage(
   // holding its tokens, and its answer says what the server did with them: took them when it
   // translated the page (its text cached, not this language), not when it answered from its
   // cache or refused first. A page it doesn't know passes them on to the upload, which the
-  // server takes them from as it gets it.
+  // server takes them from once it has all of it.
   let deadline = Number.POSITIVE_INFINITY
   let withPage = false
   let held: number | null = null
   for (;;) {
     if (held === null) {
       const cost = queue.costOf(pages)
+      const turn = queue.acquire(job.id, cost, job.priority, deadline)
+      // The reader had moved on when the server refused it.
+      if (job.letGo) stopJob(job.id, false)
       try {
-        await queue.acquire(job.id, cost, job.priority, deadline)
+        await turn
       } catch (error) {
         if (error instanceof MangaQueueBusyError) {
           post(job.port, { type: "failure", id: job.id, failure: { kind: "busy" } })
@@ -177,16 +182,24 @@ async function translatePage(
       }
       held = cost
     }
-    if (withPage) queue.take(held)
+    const cost = held
+    let taken = false
+    const take = () => {
+      if (!taken) queue.take(cost)
+      taken = true
+    }
     job.sent = true
     post(job.port, { type: "working", id: job.id })
     try {
       const answer = await requestMangaPage(
         withPage ? { fingerprint, targetLanguage, page } : { fingerprint, targetLanguage },
         signal,
+        () => {
+          if (withPage) take()
+        },
       )
-      if (answer.done.cached) returnTokens(withPage, held)
-      else if (!withPage) queue.take(held)
+      if (answer.done.cached) returnTokens(taken, cost)
+      else take()
       rememberUsage(answer.done.usage)
       post(job.port, { type: "result", id: job.id, result: answer.result })
       return
@@ -194,24 +207,28 @@ async function translatePage(
       job.sent = false
       if (signal.aborted) {
         // The server may have taken them before it stopped.
-        if (!withPage) queue.take(held)
+        take()
         return
       }
       const failure = classifyMangaError(error)
       if (failure.code === "imageRequired" && !withPage) {
+        if (job.letGo) {
+          queue.release(cost)
+          stopJob(job.id, false)
+          return
+        }
         withPage = true
         continue
       }
       if (failure.code === "rateLimited") {
-        returnTokens(withPage, held)
-        queue.rateLimited(held, failure.retryAfterMs)
+        queue.rateLimited(cost, failure.retryAfterMs, taken)
         held = null
         deadline = Math.min(deadline, Date.now() + MANGA_MAX_BUSY_WAIT_MS)
         continue
       }
-      if (refusedBeforeBucket(failure)) returnTokens(withPage, held)
+      if (refusedBeforeBucket(failure)) returnTokens(taken, cost)
       // A page that failed otherwise may have cost the server its tokens.
-      else if (!withPage) queue.take(held)
+      else take()
       if (failure.code === "badRequest") log.warn("The API refused a manga page", { fingerprint })
       post(job.port, { type: "failure", id: job.id, failure: toPageFailure(failure) })
       return
@@ -219,9 +236,9 @@ async function translatePage(
   }
 }
 
-/** Tokens of a request the server didn't take: held by a probe, or taken when an upload went. */
-function returnTokens(uploaded: boolean, cost: number) {
-  if (uploaded) queue.giveBack(cost)
+/** Tokens of a request the server didn't take, whether they were counted as taken or still held. */
+function returnTokens(taken: boolean, cost: number) {
+  if (taken) queue.giveBack(cost)
   else queue.release(cost)
 }
 
@@ -236,6 +253,7 @@ function startJob(
     priority: request.priority,
     controller: new AbortController(),
     sent: false,
+    letGo: false,
     toldStartsAt: null,
   }
   jobs.set(job.id, job)
@@ -251,10 +269,16 @@ function startJob(
 
 function stopJob(id: string, force: boolean) {
   const job = jobs.get(id)
-  if (!job || (job.sent && !force)) return
+  if (!job) return
+  if (job.sent && !force) {
+    job.letGo = true
+    return
+  }
   job.controller.abort()
   queue.cancel(id, new DOMException("Cancelled", "AbortError"))
   jobs.delete(id)
+  // One the server refused waits again, and its page may still take it for sent.
+  if (!force) post(job.port, { type: "failure", id, failure: { kind: "dropped" } })
 }
 
 /** The port a page's manga translation runs over; false for a port of something else. */
@@ -270,6 +294,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
       case "priority": {
         const job = jobs.get(message.id)
         if (job) {
+          job.letGo = false
           job.priority = message.priority
           queue.setPriority(message.id, message.priority)
         }
@@ -284,7 +309,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
     }
   })
   // A closed tab, or a page that went on to another: none of its pages will be seen now, and
-  // an upload stopped now is charged for nothing.
+  // those stopped now take nothing from the allowance.
   port.onDisconnect.addListener(() => {
     for (const id of owned) stopJob(id, true)
   })

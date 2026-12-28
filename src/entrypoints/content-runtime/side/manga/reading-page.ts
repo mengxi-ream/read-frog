@@ -17,7 +17,8 @@ function linkedPage(picture: MangaPageElement): string | null {
 
 /**
  * Leaves out the covers: pictures that lead to many places, and a linked one that isn't as large
- * as a page (`isPageSize`), such as the one of a list that grows as the pointer rests on it.
+ * as a page (`isPageSize`), such as the one of a list that grows as the pointer rests on it. And
+ * the banners, which some sites put among a chapter's pages: links, where the pages are in none.
  */
 export function withoutCovers(
   pictures: Set<MangaPageElement>,
@@ -28,14 +29,39 @@ export function withoutCovers(
     const link = linkedPage(picture)
     if (link) links.set(picture, link)
   }
+  if (links.size === 0) return pictures
   const areCovers = new Set(links.values()).size > MOST_LINKS_OF_PAGES
+  const areBanners = [...pictures].some(
+    (picture) => !picture.closest("a[href]") && isPageSize(picture),
+  )
   return new Set(
-    [...pictures].filter((picture) => !links.has(picture) || (!areCovers && isPageSize(picture))),
+    [...pictures].filter(
+      (picture) => !links.has(picture) || (!areCovers && !areBanners && isPageSize(picture)),
+    ),
   )
 }
 
 /** Whether a picture is shown large enough to be read, which a series' cover isn't. */
 export function isReadingSize(picture: MangaPageElement): boolean {
   const { width, height } = picture.getBoundingClientRect()
-  return width >= Math.min(480, window.innerWidth / 2) || height >= window.innerHeight * 0.7
+  // One of two pages side by side has less than half the window: a scroll bar takes room too.
+  return width >= Math.min(480, window.innerWidth * 0.48) || height >= window.innerHeight * 0.7
+}
+
+type Size = Pick<DOMRect, "width" | "height">
+
+/**
+ * Whether a picture of size `shown` can come after a page of size `page` in the same reader: as
+ * large, or as wide (a strip of the same column, however short), or one page where two were side
+ * by side. As high isn't enough: next to a short strip, a series' cover is high.
+ */
+export function isNextPageSize(shown: Size, page: Size): boolean {
+  const across = shown.width / page.width
+  const down = shown.height / page.height
+  const isAbout = (part: number, whole: number) => Math.abs(part / whole - 1) <= 0.1
+  return (
+    (across >= 0.9 && down >= 0.9) ||
+    isAbout(across, 1) ||
+    (isAbout(across, 0.5) && isAbout(down, 1))
+  )
 }

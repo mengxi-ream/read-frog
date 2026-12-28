@@ -163,13 +163,36 @@ describe("mangaUploadQueue", () => {
     void add("a", 1, 0)
     await vi.advanceTimersByTimeAsync(0)
 
-    queue.rateLimited(1, 12_000)
+    queue.rateLimited(1, 12_000, true)
     void add("a-again", 1, 0)
     await vi.advanceTimersByTimeAsync(11_999)
     expect(went.map((entry) => entry.id)).toEqual(["a"])
     await vi.advanceTimersByTimeAsync(1)
     expect(went.at(-1)).toEqual({ id: "a-again", at: 12_000 })
   })
+
+  // Its own tokens, which the server gave back, are enough for the one behind it.
+  it.each([
+    ["an upload", false],
+    ["a probe", true],
+  ])(
+    "keeps the others waiting until %s the server refused is back in the line",
+    async (_, hold) => {
+      const queue = new MangaUploadQueue(RATE)
+      const { went, add } = track(queue, Date.now(), { hold })
+      void add("strip", 4, 0)
+      void add("behind", 1, 2)
+      await vi.advanceTimersByTimeAsync(0)
+
+      // The server is busy: 2 s, whatever the page counts.
+      queue.rateLimited(4, 2_000, !hold)
+      void add("strip-again", 4, 0)
+      await vi.advanceTimersByTimeAsync(1_999)
+      expect(went.map((entry) => entry.id)).toEqual(["strip"])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(went.map((entry) => entry.id)).toEqual(["strip", "strip-again"])
+    },
+  )
 
   it("tells a waiting page when it will go, and keeps to it", async () => {
     const start = Date.now()

@@ -111,6 +111,7 @@ function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
             url: `https://manga.example/${id}.jpg`,
             page: "https://manga.example",
             referrer: "",
+            shown: { width: 800, height: 1200 },
           },
           targetLanguage: "zh-Hans",
           priority,
@@ -243,22 +244,25 @@ describe("the account's token bucket", () => {
     expect(page.typesOf("p5")).toEqual(["queued", "working", "working", "result"])
   })
 
-  // With the bucket full, a count that started at the probes would let the fifth page go at
-  // 5 s, before the server has its token: it took the four when the uploads came.
-  it("counts the uploads' tokens from when they go, not from the probes before them", async () => {
+  // With the bucket full, a count that started at the probes, or as the uploads went, would let
+  // the fifth page go before the server has its token: it took the four when it had the uploads.
+  it("counts the uploads' tokens from when the server has them", async () => {
     const { dispatchMangaPort } = await load()
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
     translateMock.mockImplementation(async (input: MangaTranslatePageInput) => {
-      if (input.page) return streamOf([ERASED, TRANSLATED, done(false)])
-      await new Promise((resolve) => setTimeout(resolve, 800))
-      throw imageRequired()
+      await wait(input.page ? 7_000 : 800)
+      if (!input.page) throw imageRequired()
+      return {
+        async *[Symbol.asyncIterator]() {
+          await wait(20_000)
+          yield* streamOf([ERASED, TRANSLATED, done(false)])
+        },
+      }
     })
     const page = connect(dispatchMangaPort)
 
     for (const id of ["p1", "p2", "p3", "p4", "p5"]) page.translate(id)
-    await vi.advanceTimersByTimeAsync(800)
-    expect(page.typesOf("p4")).toContain("result")
-
-    await vi.advanceTimersByTimeAsync(4_999)
+    await vi.advanceTimersByTimeAsync(7_800 + 4_999)
     expect(page.typesOf("p5")).not.toContain("working")
     await vi.advanceTimersByTimeAsync(1)
     expect(page.typesOf("p5")).toContain("working")
@@ -313,6 +317,30 @@ describe("the account's token bucket", () => {
     expect(sentInputs()).toHaveLength(2)
     expect(sentInputs()[1]).not.toHaveProperty("page")
     expect(page.typesOf("p1")).toEqual(["working", "queued", "working", "result"])
+  })
+
+  // The page on screen would wait while one further down took its place, to be refused as well.
+  it("lets no page go before one the server refused", async () => {
+    const { dispatchMangaPort } = await load()
+    const refuse = (retryAfterMs: number) => async () => {
+      throw new ORPCError("MANGA_RATE_LIMITED", { status: 429, data: { retryAfterMs } })
+    }
+    translateMock
+      .mockImplementationOnce(refuse(2_000))
+      .mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    prepareMock.mockImplementation(async (source) => ({
+      fingerprint: `sha-of-${source.url}`,
+      page: { kind: "image", data: "AAAA" },
+      pages: source.url.includes("strip") ? 4 : 1,
+    }))
+    const page = connect(dispatchMangaPort)
+    page.translate("strip", 0)
+    page.translate("p2", 2)
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(page.typesOf("p2")).not.toContain("working")
+    await vi.advanceTimersByTimeAsync(1)
+    expect(page.typesOf("strip").at(-1)).toBe("result")
+    expect(page.typesOf("p2").at(-1)).toBe("queued")
   })
 
   // A strip more than nine times as tall as wide takes the whole bucket, 20 s to fill again.
@@ -421,6 +449,48 @@ describe("the account's token bucket", () => {
   })
 })
 
+// At 16 KB/s, what a slow line leaves for one of several, the picture below takes 50 s more.
+describe("a page's time", () => {
+  const PICTURE = "A".repeat(800_000)
+
+  /** The upload takes `uploadMs`, and the server `answerMs` from then on. */
+  function serverTakes(uploadMs: number, answerMs: number) {
+    prepareMock.mockResolvedValue({
+      fingerprint: "large",
+      page: { kind: "image", data: PICTURE },
+      pages: 1,
+    })
+    const wait = (ms: number, signal: AbortSignal) =>
+      new Promise<void>((resolve, reject) => {
+        setTimeout(resolve, ms)
+        signal.addEventListener("abort", () => reject(signal.reason))
+      })
+    translateMock.mockImplementation(async (input, { signal }) => {
+      if (!input.page) throw imageRequired()
+      await wait(uploadMs, signal)
+      return {
+        async *[Symbol.asyncIterator]() {
+          await wait(answerMs, signal)
+          yield* streamOf([ERASED, TRANSLATED, done(false)])
+        },
+      }
+    })
+  }
+
+  it.each([
+    ["lets a picture take as long to the server as a slow line needs", 139_000, 89_000, "result"],
+    ["gives up on a picture that doesn't get there", 141_000, 0, "failure"],
+    ["gives up on a server that has it and says nothing more", 1_000, 91_000, "failure"],
+  ])("%s", async (_, uploadMs, answerMs, outcome) => {
+    const { dispatchMangaPort } = await load()
+    serverTakes(uploadMs, answerMs)
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(uploadMs + answerMs)
+    expect(page.typesOf("p1").at(-1)).toBe(outcome)
+  })
+})
+
 describe("the answer's stream", () => {
   it("passes over parts it doesn't know", async () => {
     const { dispatchMangaPort } = await load()
@@ -491,6 +561,102 @@ describe("leaving a page", () => {
     expect(page.typesOf("p1")).toEqual(["working", "result"])
   })
 
+  // A probe says nothing of the picture: nothing is lost by stopping there.
+  describe("while the server is asked whether it knows the page", () => {
+    async function leaveDuringProbe() {
+      const { dispatchMangaPort } = await load()
+      let answerProbe: () => void = () => {}
+      translateMock.mockImplementation(async (input: MangaTranslatePageInput) => {
+        if (input.page) return streamOf([ERASED, TRANSLATED, done(false)])
+        await new Promise<void>((resolve) => (answerProbe = resolve))
+        throw imageRequired()
+      })
+      const page = connect(dispatchMangaPort)
+      page.translate("p1")
+      await vi.advanceTimersByTimeAsync(0)
+      page.send({ type: "cancel", id: "p1", force: false })
+      return { page, answerProbe: () => answerProbe() }
+    }
+
+    it("sends no picture of it, says so, and keeps no turn for it", async () => {
+      const { page, answerProbe } = await leaveDuringProbe()
+      answerProbe()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentInputs().some((input) => input.page)).toBe(false)
+      expect(page.posted.at(-1)).toEqual({
+        type: "failure",
+        id: "p1",
+        failure: { kind: "dropped" },
+      })
+
+      translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+      const next = ["p2", "p3", "p4", "p5"]
+      for (const id of next) page.translate(id)
+      await vi.advanceTimersByTimeAsync(0)
+      for (const id of next) expect(page.typesOf(id).at(-1)).toBe("result")
+    })
+
+    it("sends it if the reader came back to it meanwhile", async () => {
+      const { page, answerProbe } = await leaveDuringProbe()
+      page.send({ type: "priority", id: "p1", priority: 0 })
+      answerProbe()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(page.typesOf("p1").at(-1)).toBe("result")
+    })
+  })
+
+  // With its next turn that near, the page isn't told that it waits again: it takes it for sent.
+  it.each(["before", "after"])(
+    "asks no more for a page left %s the server had no room for it, and says so",
+    async (when) => {
+      const { dispatchMangaPort } = await load()
+      let refuse: () => void = () => {}
+      translateMock.mockImplementation(async (input: MangaTranslatePageInput) => {
+        if (!input.fingerprint.endsWith("p5.jpg")) {
+          return streamOf([ERASED, TRANSLATED, done(false)])
+        }
+        await new Promise<void>((resolve) => (refuse = resolve))
+        throw new ORPCError("MANGA_RATE_LIMITED", { status: 429, data: { retryAfterMs: 300 } })
+      })
+      const page = connect(dispatchMangaPort)
+      for (const id of ["p1", "p2", "p3", "p4", "p5", "p6"]) page.translate(id)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(page.typesOf("p5").at(-1)).toBe("working")
+
+      const leave = () => page.send({ type: "cancel", id: "p5", force: false })
+      if (when === "before") leave()
+      refuse()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(page.typesOf("p5")).not.toContain("result")
+      if (when === "after") leave()
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(page.posted).toContainEqual({
+        type: "failure",
+        id: "p5",
+        failure: { kind: "dropped" },
+      })
+      expect(sentInputs().filter((input) => input.fingerprint.endsWith("p5.jpg"))).toHaveLength(1)
+      // Its turn is the next one's.
+      expect(page.typesOf("p6").at(-1)).toBe("result")
+    },
+  )
+
+  it("lets a picture on its way get there when the reader scrolls past its page", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async (input: MangaTranslatePageInput) => {
+      if (!input.page) throw imageRequired()
+      await new Promise((resolve) => setTimeout(resolve, 3_000))
+      return streamOf([ERASED, TRANSLATED, done(false)])
+    })
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(1_000)
+    page.send({ type: "cancel", id: "p1", force: false })
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(page.typesOf("p1").at(-1)).toBe("result")
+  })
+
   it("stops a page the reader restored, even while the server works on it", async () => {
     const { dispatchMangaPort } = await load()
     translateMock.mockImplementationOnce(async (_: unknown, options: { signal: AbortSignal }) =>
@@ -549,7 +715,7 @@ describe("leaving a page", () => {
     await vi.advanceTimersByTimeAsync(5_000)
 
     expect(page.typesOf("p5")).toContain("result")
-    expect(page.typesOf("strip")).toEqual([])
+    expect(page.typesOf("strip")).not.toContain("working")
   })
 
   it("stops every page of a tab that closed, whatever it was doing", async () => {

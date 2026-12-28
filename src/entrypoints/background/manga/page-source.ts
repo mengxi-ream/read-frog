@@ -1,6 +1,6 @@
 import type { MangaCanvasDraw, MangaPageSource } from "@read-frog/api-contract"
 import type { MangaImageInfo } from "@/utils/manga/image-info"
-import type { MangaSourceRequest } from "@/utils/manga/protocol"
+import type { MangaPictureSize, MangaSourceRequest } from "@/utils/manga/protocol"
 import {
   MANGA_MAX_CANVAS_DRAWS,
   MANGA_MAX_CANVAS_SOURCES,
@@ -12,7 +12,7 @@ import {
 } from "@read-frog/api-contract"
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import { readMangaImageInfo } from "@/utils/manga/image-info"
-import { fetchMangaImage } from "./fetch-image"
+import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 
 /** Smaller than this on its short side, a picture is no manga page: an icon, a banner. */
 export const MANGA_MIN_SIDE_PX = 200
@@ -145,10 +145,24 @@ function isWithinLimits({ width, height }: { width: number; height: number }) {
   return Math.max(width, height) <= MANGA_MAX_SIDE_PX && width * height <= MANGA_MAX_PIXELS
 }
 
-async function prepareImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
+/**
+ * Whether a file is another picture than the one the page shows, by its shape: a server may send
+ * the same one in another size. An AVIF is let pass, which may only tell the size of its first
+ * tile.
+ */
+function isAnother({ type, width, height }: MangaImageInfo, shown: MangaPictureSize): boolean {
+  if (type === "image/avif" || !shown.width || !shown.height) return false
+  return Math.abs((width * shown.height) / (height * shown.width) - 1) > 0.05
+}
+
+async function prepareImage(
+  bytes: Uint8Array<ArrayBuffer>,
+  shown?: MangaPictureSize,
+): Promise<PreparedMangaPage> {
   // What a lazy reader shows until the page's own picture comes.
   if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder", true)
   const info = readInfo(bytes)
+  if (shown && isAnother(info, shown)) throw new MangaImageFetchError(200)
   if (info.animated) throw new MangaSkippedPageError("animated", false)
   checkSize(info)
   if (await isInvisible(bytes, info)) throw new MangaSkippedPageError("invisible", true)
@@ -229,8 +243,10 @@ export async function prepareMangaPage(
   signal: AbortSignal,
 ): Promise<PreparedMangaPage> {
   if (source.kind === "url") {
-    return await prepareImage(await fetchMangaImage(source, signal))
+    return await prepareImage(await fetchMangaImage(source, signal), source.shown)
   }
-  if (source.kind === "bytes") return await prepareImage(base64ToBytes(source.base64))
+  if (source.kind === "bytes") {
+    return await prepareImage(base64ToBytes(source.base64), source.shown)
+  }
   return await prepareCanvas(source)
 }

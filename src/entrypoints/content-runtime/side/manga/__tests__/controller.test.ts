@@ -419,7 +419,7 @@ describe("following the reader", () => {
     ).toBe(true)
   })
 
-  it("drops the pages it hadn't sent when the reader jumps ahead, and lets the sent ones finish", async () => {
+  it("lets go of its pages when the reader jumps ahead, and shows one that comes all the same", async () => {
     const controller = await load()
     scrollTo(1)
     await controller.turnOn("button")
@@ -430,8 +430,10 @@ describe("following the reader", () => {
     scrollTo(7)
     await vi.advanceTimersByTimeAsync(500)
 
+    // Page 1 was sent: it goes on if the server has its picture, which the background knows.
     const cancels = posted.filter((message) => message.type === "cancel")
     expect(cancels).toEqual([
+      { type: "cancel", id: jobOf(1), force: false },
       { type: "cancel", id: jobOf(2), force: false },
       { type: "cancel", id: jobOf(3), force: false },
       { type: "cancel", id: jobOf(4), force: false },
@@ -442,9 +444,33 @@ describe("following the reader", () => {
         .map((message) => message.priority),
     ).toEqual([0, 2, 3, 4])
 
-    // The page it was working on still shows its translation.
     answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
     expect(statuses(controller)[0]).toBe("done")
+  })
+
+  // The server was asked whether it knows the page as the reader left it: its picture never went.
+  it("sends a page the background dropped again once the reader is back, whichever comes first", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    for (const index of [1, 2]) answer({ type: "working", id: jobOf(index) })
+    scrollTo(7)
+    await vi.advanceTimersByTimeAsync(500)
+    const [first, second] = [jobOf(1), jobOf(2)]
+    answer({ type: "failure", id: first, failure: { kind: "dropped" } })
+    expect(statuses(controller)).toEqual(["working", "working", "working", "working", "working"])
+
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(jobOf(1)).not.toBe(first)
+    // Page 2 is told of as wanted again, too late for the background.
+    expect(posted).toContainEqual({ type: "priority", id: second, priority: 2 })
+    expect(jobOf(2)).toBe(second)
+    answer({ type: "failure", id: second, failure: { kind: "dropped" } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(jobOf(2)).not.toBe(second)
+    expect(statuses(controller).slice(0, 4)).toEqual(["working", "working", "working", "working"])
   })
 
   // Pictures loaded by a lazy site reuse their <img> for another page.
@@ -848,9 +874,12 @@ describe("telling a chapter from the rest of the site", () => {
     },
   )
 
-  it("sends the pages of a chapter, not the covers under it", async () => {
+  it.each([
+    ["the covers under it", ["/series/1", "/series/2", "/series/3"]],
+    ["the site's banner among them", ["/shop"]],
+  ])("sends the pages of a chapter, not %s", async (_, links) => {
     restoring()
-    sitePage([800, 1200], null, null, "/series/1", "/series/2", "/series/3")
+    sitePage([800, 1200], null, null, ...links)
     await load()
     seeOnly("all")
     await vi.advanceTimersByTimeAsync(3000)
@@ -890,6 +919,27 @@ describe("telling a chapter from the rest of the site", () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(controller.getSnapshot().available).toBe(true)
     expect(sentPages()).toEqual([1, 2])
+  })
+
+  // Only the pages near the screen are in the document, and none of the next is large by itself.
+  it.each([
+    ["a short strip after a tall one", [400, 1200], [400, 400], [1, 2]],
+    ["a single page after a double one", [760, 500], [380, 500], [1, 2]],
+    ["a series' cover after a short strip", [720, 300], [300, 450], [1]],
+  ] as const)("knows %s for what it is", async (_, size, nextSize, sent) => {
+    sitePage([...size], null)
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+
+    pages()[0]!.remove()
+    addPage(2)
+    resize([...nextSize])
+    await vi.advanceTimersByTimeAsync(300)
+    seeOnly("all")
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sentPages()).toEqual(sent)
   })
 
   it("sends nothing of the series' page that a single-page site goes to from a chapter", async () => {
@@ -968,6 +1018,29 @@ describe("coming back to a page with the browser's Back", () => {
     scrollTo(6)
     await vi.advanceTimersByTimeAsync(500)
     expect(jobOf(6)).toBeTruthy()
+  })
+
+  // With the Beta off nothing hears that the page is left, and Chrome closes its port silently.
+  it("translates again after the Beta was off as the reader left, and on since", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    controller.setConfig({
+      ...CONFIG,
+      betaExperience: { ...CONFIG.betaExperience, manga: false },
+    })
+    expect(ports).toEqual([{ closed: true }])
+    leave()
+    comeBack()
+
+    controller.setConfig(CONFIG)
+    seeOnly(1)
+    posted = []
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(ports).toEqual([{ closed: true }, { closed: false }])
+    expect(sentPages()).toEqual([1, 2, 3, 4])
   })
 
   // Neither Chrome nor Firefox ever answers what a page asked before it was left.
@@ -1399,6 +1472,25 @@ describe("turning off", () => {
     answer({ type: "result", id: job, result: PAGE_RESULT })
     expect(statuses(controller)[0]).toBe("done")
   })
+
+  it("tells the background of the pages it was told are being sent, too", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "working", id: jobOf(1) })
+    controller.onButtonClick()
+    expect(posted).toContainEqual({ type: "cancel", id: jobOf(1), force: false })
+
+    // Their pictures hadn't gone. It says so of the page at any time, also with manga on again.
+    const job = jobOf(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "failure", id: job, failure: { kind: "dropped" } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(jobOf(1)).not.toBe(job)
+    expect(statuses(controller)).toEqual(["working", "working", "working", "working"])
+  })
 })
 
 // The server had no room for a page it was sent: another device on the account, a busy GPU.
@@ -1415,9 +1507,10 @@ describe("a page sent back to the line", () => {
     scrollTo(7)
     await vi.advanceTimersByTimeAsync(500)
     expect(posted).toContainEqual({ type: "cancel", id: jobOf(2), force: false })
-    expect(posted).not.toContainEqual({ type: "cancel", id: jobOf(1), force: false })
+    expect(statuses(controller)[0]).toBe("working")
 
     // Page 1 comes back to the line only now.
+    posted = posted.filter((message) => message.type === "translate")
     answer({ type: "queued", id: jobOf(1), startsAt: Date.now() + 8_000 })
     expect(posted).toContainEqual({ type: "cancel", id: jobOf(1), force: false })
   })
@@ -1429,6 +1522,7 @@ describe("a page sent back to the line", () => {
     await vi.advanceTimersByTimeAsync(0)
     answer({ type: "working", id: jobOf(1) })
     controller.onButtonClick()
+    posted = posted.filter((message) => message.type === "translate")
     answer({ type: "queued", id: jobOf(1), startsAt: Date.now() + 8_000 })
     expect(posted).toContainEqual({ type: "cancel", id: jobOf(1), force: false })
     expect(statuses(controller)).toEqual([])
@@ -1687,6 +1781,7 @@ describe("the allowance running out", () => {
     const controller = await runOut()
     expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: DIALOG })
     expect(posted.filter((message) => message.type === "cancel")).toEqual([
+      { type: "cancel", id: jobOf(2), force: false },
       { type: "cancel", id: jobOf(4), force: false },
     ])
     // Page 2 may still come, and be charged for. The others have no bar.
@@ -1734,6 +1829,14 @@ describe("the allowance running out", () => {
     const data = { ...QUOTA.data, remainingPages: 3, pages: 4 }
     answer({ type: "failure", id: jobOf(1), failure: { kind: "quota", data } })
     expect(controller.getSnapshot().dialog).toEqual({ ...DIALOG, short: { left: 3, needed: 4 } })
+    // Or the next chapter would turn it on by itself, to be refused and open the dialog again.
+    expect(sendMessageMock).toHaveBeenLastCalledWith("setMangaTabSite", { site: null })
+  })
+
+  // It stays off there by itself, and starts translated again once there are pages.
+  it("leaves it on for the tab's next chapters when none is left", async () => {
+    await runOut()
+    expect(sendMessageMock).not.toHaveBeenCalledWith("setMangaTabSite", { site: null })
   })
 
   it("goes on with a click once the reader upgraded", async () => {
@@ -1803,6 +1906,35 @@ describe("the credit running out", () => {
     tellPlan({ plan: "free" })
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ enabled: true, dialog: null })
+  })
+})
+
+// Chrome's speculation rules: a site may have the next chapter rendered as the pointer rests on it.
+describe("a page rendered before the reader goes to it", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, "prerendering")
+  })
+
+  it("asks for nothing and sends nothing until they do", async () => {
+    Object.defineProperty(document, "prerendering", { value: true, configurable: true })
+    sendMessageMock.mockImplementation(async (type: string) => {
+      if (type === "getMangaTabSite") return window.location.hostname
+      if (type === "getMangaAccess") return "allowed"
+      return type === "fetchMangaUsage" ? { kind: "ok", usage: USAGE } : null
+    })
+    const controller = await load()
+    scrollTo(1)
+    // A picture that comes has it look again.
+    addPage(11)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(sendMessageMock).not.toHaveBeenCalled()
+    expect(controller.getSnapshot().available).toBe(false)
+
+    Object.defineProperty(document, "prerendering", { value: false, configurable: true })
+    document.dispatchEvent(new Event("prerenderingchange"))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+    expect(sentPages()).toEqual([1, 2, 3, 4])
   })
 })
 

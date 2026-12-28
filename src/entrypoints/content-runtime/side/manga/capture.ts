@@ -295,12 +295,15 @@ export async function captureMangaPage(
   let missed = false
   if (element instanceof HTMLImageElement) {
     const address = imageAddress(element)
+    const shown = { width: element.naturalWidth, height: element.naturalHeight }
     if (address?.startsWith("http") && after === null) {
-      const source = { kind: "url", ...pictureAddress(address, element) } as const
+      const source = { kind: "url", ...pictureAddress(address, element), shown } as const
       return { kind: "source", method: "address", source }
     }
     const file = address && (after === null || after === "address") && (await readFile(address))
-    if (file) return { kind: "source", method: "file", source: { kind: "bytes", base64: file } }
+    if (file) {
+      return { kind: "source", method: "file", source: { kind: "bytes", base64: file, shown } }
+    }
   } else if (element instanceof HTMLCanvasElement && after === null) {
     const state = recordedState(element)
     if (state && state.picture !== null) {

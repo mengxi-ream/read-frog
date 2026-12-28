@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { MangaPageElement } from "../page-geometry"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isReadingSize, withoutCovers } from "../reading-page"
+import { isNextPageSize, isReadingSize, withoutCovers } from "../reading-page"
 
 /** Pictures in the page, each inside a link to `links[index]`, or in none for null. */
 function pictures(...links: (string | null)[]) {
@@ -45,10 +45,30 @@ describe("withoutCovers", () => {
   })
 
   // Of the covers under a chapter only one is large enough to be found: the one the pointer is on.
-  it("takes a link that isn't as large as a page for a cover, also on its own", () => {
-    const [page, small, cover] = pictures(null, null, "/series/1")
+  it.each([
+    ["the pages are none", null],
+    ["the pages are links too", "/c1/2"],
+  ])("takes a link that isn't as large as a page for a cover, where %s", (_, link) => {
+    const [page, small, cover] = pictures(link, null, "/series/1")
     const found = new Set([page!, small!, cover!])
     expect(withoutCovers(found, (picture) => picture === page)).toEqual(new Set([page, small]))
+  })
+
+  // Of the site itself, or its Discord: each would be counted as a page.
+  it("takes a link as large as a page for a banner where the pages are none", () => {
+    const [page, banner, other] = pictures(null, "/shop", "https://discord.example/invite")
+    expect(withoutCovers(new Set([page!, banner!, other!]), () => true)).toEqual(new Set([page]))
+  })
+
+  it("keeps a last page that leads to the next chapter where the others are links too", () => {
+    const pages = pictures("#p2", "#p3", "/c2")
+    expect(withoutCovers(pages, () => true)).toEqual(pages)
+  })
+
+  it("keeps a linked page beside a picture that is no link, and too small for a page", () => {
+    const [page, small] = pictures("/c1/2", null)
+    const found = new Set([page!, small!])
+    expect(withoutCovers(found, (picture) => picture === page)).toEqual(found)
   })
 })
 
@@ -58,6 +78,9 @@ describe("isReadingSize", () => {
     ["a page as high as the window", [420, 640], [1280, 700], true],
     ["a page of a strip", [690, 300], [2560, 1300], true],
     ["one of two pages side by side in a small window", [400, 520], [800, 760], true],
+    // Half of a 16:10 screen, less 15 px.
+    ["one of two pages beside a scroll bar", [376, 534], [768, 824], true],
+    ["a banner in the place of one of them", [353, 225], [768, 824], false],
     ["a page on a phone", [390, 550], [390, 800], true],
     ["a series' cover", [320, 480], [1280, 789], false],
     ["a series' cover on a phone", [150, 220], [390, 800], false],
@@ -67,5 +90,22 @@ describe("isReadingSize", () => {
     const image = document.createElement("img")
     vi.spyOn(image, "getBoundingClientRect").mockReturnValue({ width, height } as DOMRect)
     expect(isReadingSize(image)).toBe(reading)
+  })
+})
+
+describe("isNextPageSize", () => {
+  it.each([
+    // [picture, the page before it]
+    ["a page a little smaller", [370, 560], [400, 600], true],
+    ["a page a little wider, and lower", [460, 560], [400, 600], true],
+    ["a longer strip", [400, 3000], [400, 1200], true],
+    ["a short strip of the same column", [400, 90], [400, 1200], true],
+    ["one page after two side by side", [380, 500], [760, 500], true],
+    ["a cover smaller than the page", [300, 450], [800, 1200], false],
+    ["a cover higher than a strip", [300, 450], [720, 300], false],
+    ["a cover as high as a strip", [300, 450], [720, 450], false],
+    ["a cover half as wide as a page, and lower", [360, 480], [720, 1080], false],
+  ] as const)("%s: %s after %s is %s", (_, [width, height], [pageWidth, pageHeight], is) => {
+    expect(isNextPageSize({ width, height }, { width: pageWidth, height: pageHeight })).toBe(is)
   })
 })

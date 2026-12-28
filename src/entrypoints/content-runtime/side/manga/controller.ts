@@ -30,7 +30,7 @@ import { URL_CHANGE_EVENT } from "../../host/listen"
 import { captureMangaPage, imageAddress, lookAtPage, pageKey, PRINT_KEY } from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown } from "./page-geometry"
-import { isReadingSize, withoutCovers } from "./reading-page"
+import { isNextPageSize, isReadingSize, withoutCovers } from "./reading-page"
 import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
 const log = createLogger("content-runtime/manga")
@@ -749,12 +749,12 @@ export class MangaController {
 
   /**
    * Whether a picture is as large as a page: one to read, or one that was before its reader made
-   * it smaller, or the next one of a reader that did, and has a new element for each.
+   * it smaller, or the next one of a reader that has a new element for each (`isNextPageSize`).
    */
   private isPageSize(picture: MangaPageElement): boolean {
     if (this.pages.get(picture)?.large || isReadingSize(picture)) return true
-    const { width, height } = picture.getBoundingClientRect()
-    return this.pageSizes.some((size) => width >= size.width * 0.9 && height >= size.height * 0.9)
+    const shown = picture.getBoundingClientRect()
+    return this.pageSizes.some((page) => isNextPageSize(shown, page))
   }
 
   private isCandidate(element: MangaPageElement, site: MangaSite) {
@@ -849,7 +849,14 @@ export class MangaController {
 
   // ---------------------------------------------------------------- access, turning on and off
 
-  private askBackground() {
+  private askBackground = () => {
+    // Chrome may render the next chapter before the reader goes to it, if they ever do: until
+    // then nothing of it is sent, and the hint would show to nobody. (`prerendering` isn't in
+    // TypeScript's DOM types yet.)
+    if ((document as Document & { prerendering?: boolean }).prerendering === true) {
+      document.addEventListener("prerenderingchange", this.askBackground, { once: true })
+      return
+    }
     void this.askAccess()
     void this.checkRestore()
   }
@@ -863,6 +870,11 @@ export class MangaController {
       this.access = "unknown"
     }
     this.emit()
+  }
+
+  /** The site whose next chapter starts translated in this tab. */
+  private rememberForTab(site: string | null) {
+    void sendMessage("setMangaTabSite", { site }).catch(() => {})
   }
 
   /** Manga translation stays on in a tab for its site: the next chapter starts translated. */
@@ -940,7 +952,7 @@ export class MangaController {
       // Sent before it went off, and still under way.
       if (page.job) page.status = "working"
     }
-    void sendMessage("setMangaTabSite", { site: window.location.hostname }).catch(() => {})
+    this.rememberForTab(window.location.hostname)
     this.applyCachedResults()
     this.emit()
     if (trigger !== "restore") this.armNotFound()
@@ -952,9 +964,9 @@ export class MangaController {
     if (!this.showing) return
     this.goOff()
     this.showing = false
-    if (remember) void sendMessage("setMangaTabSite", { site: null }).catch(() => {})
+    if (remember) this.rememberForTab(null)
     for (const page of this.pages.values()) {
-      if (!page.sent) this.cancelJob(page, false)
+      this.cancelJob(page, false)
       page.generation++
       page.status = "idle"
       page.waiting = false
@@ -976,9 +988,7 @@ export class MangaController {
    */
   private runOut() {
     this.goOff()
-    for (const page of this.pages.values()) {
-      if (page.status !== "done" && !page.sent) this.drop(page)
-    }
+    for (const page of this.pages.values()) if (page.status !== "done") this.letGo(page)
   }
 
   private goOff() {
@@ -1162,7 +1172,8 @@ export class MangaController {
       if (moved) this.applyNear(page)
       if (priority === null) {
         page.waiting = false
-        if ((page.status === "queued" || page.status === "working") && !page.sent) this.drop(page)
+        const underWay = page.status === "queued" || page.status === "working"
+        if (underWay && (moved || !page.sent)) this.letGo(page)
         continue
       }
       if (page.job) {
@@ -1180,6 +1191,12 @@ export class MangaController {
 
   private closedKey(page: Page) {
     return page.key ?? page.id
+  }
+
+  /** The reader has no use for a page now. */
+  private letGo(page: Page) {
+    if (page.sent) this.cancelJob(page, false)
+    else this.drop(page)
   }
 
   /** Lets go of a page that isn't sent yet. */
@@ -1284,13 +1301,19 @@ export class MangaController {
     this.emit()
   }
 
+  /**
+   * Stops the background's work on a page. One that was sent goes on without `force` if the
+   * server has its picture, and the background still says how it went.
+   */
   private cancelJob(page: Page, force: boolean) {
     const id = page.job
     if (!id) return
-    // First, or a port found dead here would have the page sent again.
-    this.jobs.delete(id)
-    page.job = null
-    page.sent = false
+    if (force || !page.sent) {
+      // First, or a port found dead here would have the page sent again.
+      this.jobs.delete(id)
+      page.job = null
+      page.sent = false
+    }
     this.post({ type: "cancel", id, force })
   }
 
@@ -1481,14 +1504,22 @@ export class MangaController {
       case "quota": {
         const { remainingPages: left, pages: needed } = failure.data
         this.runOut()
+        // With pages left, the next chapter would turn it on, to be refused again.
+        if (left > 0) this.rememberForTab(null)
         this.openQuotaDialog(failure.data, left > 0 ? { left, needed } : null)
         return
       }
       case "credit":
         this.runOut()
-        // The allowance doesn't tell of it: the next chapter would turn it on, to be refused again.
-        void sendMessage("setMangaTabSite", { site: null }).catch(() => {})
+        // The allowance doesn't tell of it: the next chapter would do the same.
+        this.rememberForTab(null)
         void this.openCreditDialog(failure.resetAt)
+        return
+      case "dropped":
+        // The reader may have come back to it meanwhile.
+        page.status = "idle"
+        this.emit()
+        this.lookAgain()
         return
       case "skipped":
         page.skipped = true
@@ -1613,6 +1644,8 @@ export class MangaController {
 
   private stop() {
     this.turnOff(false)
+    // Nobody hears any more that the page is left, which would end it (`onPageHide`).
+    this.losePort()
     this.hearMoves(false)
     this.stopWatching()
     for (const page of [...this.pages.values()]) this.removePage(page)
@@ -1624,7 +1657,6 @@ export class MangaController {
     this.disposed = true
     clearTimeout(this.hintTimer)
     clearTimeout(this.notFoundTimer)
-    this.losePort()
   }
 }
 

@@ -79,6 +79,8 @@ type RecordedContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContex
 const SETTLE_MS = 300
 /** One that never rests, and shows something that can't be told, is taken as it is after this. */
 const RESTLESS_MS = 1000
+/** One drawn through a filter or a round clip, after this: a page may be on its way in so. */
+const RESTLESS_ROUGH_MS = 3000
 /** A page of 1,800 tiles is the most seen; past this, a canvas isn't followed. */
 const MAX_DRAWS = 8192
 /** The most files a page is put together from. */
@@ -487,11 +489,15 @@ export function installMangaCanvasRecorder(): void {
     const now = performance.now()
     const quietFor = now - recording.drawnAt
     const picture = pictureOn(canvas)
-    // A reader that draws every frame never goes quiet: its page is done when it stays the same,
-    // which one that can't be told doesn't say.
+    // A reader that draws every frame never goes quiet: its page is done when its number stays the
+    // same. One that can't be told has none, and a rough one keeps it all the while it is turned to.
+    const rough = recording.draws.some((draw) => draw.rough)
+    const restlessFor = now - recording.beganAt
     const done =
       quietFor >= SETTLE_MS ||
-      (picture === null ? now - recording.beganAt >= RESTLESS_MS : picture === before)
+      (picture !== null && !rough
+        ? picture === before
+        : restlessFor >= (rough ? RESTLESS_ROUGH_MS : RESTLESS_MS))
     recording.timer = done
       ? undefined
       : setTimeout(() => settle(canvas, recording, picture), Math.ceil(SETTLE_MS - quietFor))
@@ -702,6 +708,10 @@ export function installMangaCanvasRecorder(): void {
   }
   // From here on a worker may paint it.
   onCall(HTMLCanvasElement.prototype, "transferControlToOffscreen", (canvas) => paintOver(canvas))
+  // Set as attributes, as React does, its sizes clear a canvas too.
+  onCall(HTMLCanvasElement.prototype, "setAttribute", (canvas, [name]: [unknown]) => {
+    if (/^(?:width|height)$/i.test(String(name))) startOver(canvas)
+  })
 
   for (const prototype of [HTMLCanvasElement.prototype, OffscreenCanvas?.prototype]) {
     // Setting a canvas's size, even to the size it has, clears it.

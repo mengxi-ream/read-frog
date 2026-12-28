@@ -9,7 +9,8 @@ import {
 } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
-import { gifFile, jpegFile, pngFile } from "@/utils/manga/__tests__/image-files"
+import { avifFile, gifFile, jpegFile, pngFile } from "@/utils/manga/__tests__/image-files"
+import { MangaImageFetchError } from "../fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "../page-source"
 
 const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex")
@@ -102,6 +103,29 @@ describe("a picture's page", () => {
       fingerprint: sha256(file),
       page: { kind: "image", data: bytesToBase64(file) },
       pages: 1,
+    })
+  })
+
+  // Some servers refuse a picture so, with no error: a sign that says no, or a dot.
+  it.each([
+    ["a sign", pngFile(600, 400)],
+    ["a dot", gifFile(1, 1, 1)],
+    ["a square", jpegFile(1000, 1000)],
+  ])("takes %s in the place of the page's picture for a refusal", async (_, file) => {
+    const source = { ...asBytes(file), shown: { width: 1000, height: 1500 } }
+    const failure = await prepareMangaPage(source, signal).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(MangaImageFetchError)
+    expect(failure).toMatchObject({ refused: true, status: 200 })
+  })
+
+  it.each([
+    ["in another size", jpegFile(1200, 1800), { width: 801, height: 1200 }],
+    ["on its side, as its EXIF says", jpegFile(1500, 1000, 6), { width: 1000, height: 1500 }],
+    ["which tells the size of a tile", avifFile(512, 512), { width: 1000, height: 1500 }],
+    ["whose size isn't known", jpegFile(1200, 1800), { width: 0, height: 0 }],
+  ])("sends the page's own picture %s", async (_, file, shown) => {
+    expect(await prepareMangaPage({ ...asBytes(file), shown }, signal)).toMatchObject({
+      fingerprint: sha256(file),
     })
   })
 

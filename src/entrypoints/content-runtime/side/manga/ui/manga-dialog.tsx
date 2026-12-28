@@ -1,6 +1,6 @@
 import type { MangaDialog as MangaDialogState } from "../controller"
 import { IconCheck } from "@tabler/icons-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   Dialog,
@@ -157,6 +157,7 @@ export function MangaDialog() {
   if (dialog !== null && dialog !== last) setLast(dialog)
   const shown = dialog ?? last
   const controller = getMangaController()
+  const popupRef = useRef<HTMLDivElement>(null)
 
   return (
     <Dialog
@@ -172,6 +173,10 @@ export function MangaDialog() {
         // Clear of the side panel in the page while it is open.
         style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
         forceRenderOverlay
+        ref={popupRef}
+        // It opens by itself as the reader turns the pages, often with Space or Enter: with a
+        // button focused, that key would open the pricing page.
+        initialFocus={popupRef}
       >
         {shown?.kind === "login" && (
           <>

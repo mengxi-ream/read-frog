@@ -106,8 +106,8 @@ function wildcardSource(text: string, wildcard: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\*", wildcard)
 }
 
-// The background checks every iframe that loads in any page against the 700-odd
-// patterns of the built-in site rules, so their regexes are built once.
+// The background checks every iframe that loads in any page against the patterns
+// of the built-in site rules, over a thousand, so their regexes are built once.
 const patternCache = new Map<string, RegExp | null>()
 
 function getCompiledPattern(rawPattern: string): RegExp | null {

@@ -14,8 +14,13 @@ import {
 } from "@read-frog/api-contract"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 
-/** A page the API takes longer than this over is given up on. */
+/** A page the API takes longer than this over is given up on, counted from when it has it. */
 const MANGA_STREAM_TIMEOUT_MS = 90_000
+/**
+ * What gets through of one picture in a second at the least, on a slow line that others share:
+ * on its way to the API, a picture has that much longer. How much of it went, no browser tells.
+ */
+const SLOWEST_UPLOAD_BYTES_PER_S = 16_000
 
 export type MangaCallFailure =
   | { code: "imageRequired" }
@@ -79,21 +84,38 @@ export interface MangaPageAnswer {
   done: Extract<MangaPagePart, { type: "done" }>
 }
 
+/** The size of the files a request carries, in base64. */
+function uploadSize({ page }: MangaTranslatePageInput): number {
+  if (!page) return 0
+  const files = page.kind === "image" ? [page.data] : page.sources
+  return files.reduce((sum, file) => sum + file.length, 0)
+}
+
 /**
  * Asks for a page and reads the answer: `erased` and `translated` in either order, then
  * `done`. The page is only answered at `done`; an error anywhere before it, or a stream that
- * ends without it, fails the page and charges nothing. Parts of a type this build doesn't
- * know are passed over.
+ * ends without it, fails the page, and takes nothing from the allowance. Parts of a type this
+ * build doesn't know are passed over. `onArrived` is called as the answer begins: the API then
+ * has all of the request.
  */
 export async function requestMangaPage(
   input: MangaTranslatePageInput,
   signal: AbortSignal,
+  onArrived: () => void,
 ): Promise<MangaPageAnswer> {
-  const timed = AbortSignal.any([signal, AbortSignal.timeout(MANGA_STREAM_TIMEOUT_MS)])
+  const tooLong = new AbortController()
+  const giveUpIn = (ms: number) => setTimeout(() => tooLong.abort(), ms)
+  const uploadMs = (uploadSize(input) / SLOWEST_UPLOAD_BYTES_PER_S) * 1000
+  let timer = giveUpIn(uploadMs + MANGA_STREAM_TIMEOUT_MS)
   let erased: Extract<MangaPagePart, { type: "erased" }> | undefined
   let translated: Extract<MangaPagePart, { type: "translated" }> | undefined
   try {
-    const stream = await backgroundOrpcClient.manga.translatePage(input, { signal: timed })
+    const stream = await backgroundOrpcClient.manga.translatePage(input, {
+      signal: AbortSignal.any([signal, tooLong.signal]),
+    })
+    clearTimeout(timer)
+    timer = giveUpIn(MANGA_STREAM_TIMEOUT_MS)
+    onArrived()
     for await (const raw of stream) {
       const part = MangaPagePartSchema.safeParse(raw)
       if (!part.success) continue
@@ -116,6 +138,8 @@ export async function requestMangaPage(
   } catch (error) {
     if (signal.aborted) throw error
     throw new MangaCallError(classifyMangaError(error))
+  } finally {
+    clearTimeout(timer)
   }
   throw new MangaCallError({ code: "failed" })
 }

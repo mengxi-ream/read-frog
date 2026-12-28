@@ -37,10 +37,11 @@ interface Waiter {
  * more than the burst, less what requests took when they reached it. `held` is what requests on
  * their way may still take: a probe goes out holding its tokens, and only its answer tells
  * whether the server took them (it translated the page) or not (it had the page whole in its
- * cache, refused first, or doesn't know the page, and then the upload that follows takes them
- * as it goes). A request goes when the tokens not held cover its cost. Counting held tokens as
- * taken would start their refill when the probe went, and while the bucket was full the count
- * here would run ahead of the server's: the next page would go before its tokens were there.
+ * cache, refused first, or doesn't know the page, and then the upload that follows holds them
+ * on until the server has all of it). A request goes when the tokens not held cover its cost.
+ * Counting held tokens as taken would start their refill when the request went, and while the
+ * bucket was full the count here would run ahead of the server's: the next page would go before
+ * its tokens were there, all of its picture only to be refused.
  *
  * A request for a page costs `min(pages, burst)` tokens. Waiting requests go in priority order,
  * lowest number first: the page on screen is 0. The head of the line waits for its tokens even
@@ -125,7 +126,7 @@ export class MangaUploadQueue {
     return this.waiters.some((candidate) => candidate.id === id)
   }
 
-  /** The server took held tokens: an upload went out, or it translated the page a probe asked for. */
+  /** The server took held tokens: it has an upload, or translated the page a probe asked for. */
   take(cost: number): void {
     this.refill()
     this.held = Math.max(0, this.held - cost)
@@ -146,11 +147,16 @@ export class MangaUploadQueue {
     this.pump()
   }
 
-  /** The server refused a request of `cost` tokens: they are there in `retryAfterMs`. */
-  rateLimited(cost: number, retryAfterMs: number): void {
+  /**
+   * The server had no room for a request of `cost` tokens, `taken` or still held here: they are
+   * there in `retryAfterMs`. The caller puts it back in the line, and only that lets the line
+   * move on: whatever waits behind it would otherwise go in its place.
+   */
+  rateLimited(cost: number, retryAfterMs: number, taken: boolean): void {
     this.refill()
+    if (taken) this.tokens += cost
+    else this.held = Math.max(0, this.held - cost)
     this.tokens = Math.min(this.tokens, cost - retryAfterMs / this.rate.refillMs)
-    this.pump()
   }
 
   /** When the waiting request `id` should go, as things stand; null when it is not waiting. */

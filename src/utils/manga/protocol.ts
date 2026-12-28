@@ -25,6 +25,11 @@ export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xm
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000
 
+export interface MangaPictureSize {
+  width: number
+  height: number
+}
+
 /** A picture the background fetches for a page, and what it needs to ask as the page would. */
 export interface MangaPictureAddress {
   url: string
@@ -38,11 +43,12 @@ export interface MangaPictureAddress {
  * Where a page's picture comes from. The background fetches a `url` itself; `bytes` are a file
  * the page got hold of, as the site served it (a `blob:` picture, or one only the page may
  * read), or else a PNG of the pixels it shows; a `canvas` page is the files a site's reader drew
- * from, and how it drew them.
+ * from, and how it drew them. `shown` is the size of the picture the page shows, for its file to
+ * be held against: a server may give another one, and no error, to who isn't to have it.
  */
 export type MangaSourceRequest =
-  | ({ kind: "url" } & MangaPictureAddress)
-  | { kind: "bytes"; base64: string }
+  | ({ kind: "url"; shown: MangaPictureSize } & MangaPictureAddress)
+  | { kind: "bytes"; base64: string; shown?: MangaPictureSize }
   | {
       kind: "canvas"
       width: number
@@ -64,8 +70,8 @@ export type MangaPortRequest =
   | { type: "priority"; id: string; priority: number }
   /**
    * `force` stops the page whatever it is doing: the reader closed it, or it is gone from where
-   * it was shown. Otherwise a page already uploading is let finish, as one still to go is
-   * dropped: the reader moved on.
+   * it was shown, and nothing more is heard of it. Otherwise the reader moved on: a page already
+   * uploading is let finish, and one still to go is dropped, which the page is told (`dropped`).
    */
   | { type: "cancel"; id: string; force: boolean }
   /** Keeps a Chrome service worker awake while pages wait in its line. */
@@ -82,10 +88,10 @@ export interface MangaPageResult {
 /** Why a page's picture can't be sent. */
 export interface MangaReadFailure {
   /**
-   * `refused`: its server doesn't give it to us, with `status`. `unreachable`: it didn't come
-   * this time, for the network or a server in trouble. `unusable`: nothing in it can be sent:
-   * a format the server doesn't read, a canvas past the contract's limits or one that can't be
-   * read back.
+   * `refused`: its server doesn't give it to us, with `status`: a 200 came with another picture.
+   * `unreachable`: it didn't come this time, for the network or a server in trouble. `unusable`:
+   * nothing in it can be sent: a format the server doesn't read, a canvas past the contract's
+   * limits or one that can't be read back.
    */
   reason: "refused" | "unreachable" | "unusable"
   status: number | null
@@ -106,6 +112,8 @@ export type MangaFailure =
    * one: a placeholder, one too small, one with nothing to see in it.
    */
   | { kind: "skipped"; isLayer: boolean }
+  /** Let go of before its picture went: nothing of it was sent. */
+  | { kind: "dropped" }
   /** Waited too long for its turn. */
   | { kind: "busy" }
   | { kind: "failed" }

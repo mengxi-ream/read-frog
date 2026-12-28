@@ -267,6 +267,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, Symbol.for("read-frog.manga-canvas-recorder"))
   for (const listener of listeners.splice(0)) document.removeEventListener(...listener)
   Object.defineProperties(HTMLCanvasElement.prototype, canvasSize)
+  Reflect.deleteProperty(HTMLCanvasElement.prototype, "setAttribute")
   Reflect.deleteProperty(document, "readyState")
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -375,11 +376,46 @@ describe("a canvas its reader hasn't finished", () => {
     expect(looks).toEqual([expect.stringMatching(/^print:/)])
   })
 
+  // A turn: the last page, and the next one through a circle that grows. Its files and draws are
+  // the same in every frame, and its pixels a mix of two pages.
+  it.each([
+    ["is over", 2_000, 2_300],
+    ["goes on for ever, for three seconds", 60_000, 3_000],
+  ])("isn't there while it is turned to through a round clip, until that %s", async (...turn) => {
+    installRecorder()
+    const canvas = canvasOf()
+    drawPage(canvas, 1)
+    await settle()
+    const looks = looksWhenTold(canvas)
+    const [, turnMs, thereAfterMs] = turn
+    const start = Date.now()
+    const frame = setInterval(() => {
+      const context = contextOf(canvas)
+      drawPage(canvas, 1)
+      context.save()
+      context.beginPath()
+      context.arc(400, 600, 1 + Date.now() - start, 0, 7)
+      context.clip()
+      drawPage(canvas, 2)
+      context.restore()
+      if (Date.now() - start >= turnMs) clearInterval(frame)
+    }, 16)
+    await vi.advanceTimersByTimeAsync(thereAfterMs - 100)
+    // Only that the last page is gone.
+    expect(looks).toEqual([undefined])
+    expect(lookAtPage(canvas)).toBeNull()
+    await vi.advanceTimersByTimeAsync(500)
+    clearInterval(frame)
+    expect(looks).toEqual([undefined, lookAtPage(canvas)!.key])
+    expect(looks[1]).toMatch(/^canvas:/)
+  })
+
   it.each([
     ["draws the next one over it", (canvas: HTMLCanvasElement) => drawHalf(canvas, 0, 2)],
     ["clears it", (canvas) => contextOf(canvas).clearRect(0, 0, 800, 1200)],
     ["paints over it with WebGL", (canvas) => new WebGL(canvas).drawArrays()],
     ["sets the canvas's size again", (canvas) => (canvas.width = 800)],
+    ["sets it as an attribute", (canvas) => canvas.setAttribute("height", "1200")],
   ] as [string, (canvas: HTMLCanvasElement) => void][])(
     "is told to be gone as soon as its reader %s",
     async (_, turn) => {
@@ -598,7 +634,10 @@ describe("what a canvas page is sent as", () => {
     })
   })
 
-  it("the whole of what it draws once its clip is gone", async () => {
+  it.each([
+    ["as a property", (canvas: HTMLCanvasElement) => (canvas.width = 800)],
+    ["as an attribute", (canvas: HTMLCanvasElement) => canvas.setAttribute("width", "800")],
+  ])("the whole of what it draws once its clip went with the size set %s", async (_, resize) => {
     installRecorder()
     const canvas = canvasOf()
     const context = contextOf(canvas)
@@ -606,7 +645,7 @@ describe("what a canvas page is sent as", () => {
     context.rect(0, 0, 100, 100)
     context.clip()
     // As good as new, though its reader saved nothing to come back to.
-    canvas.width = 800
+    resize(canvas)
     context.drawImage(picture("p1.jpg"), 0, 0)
     await settle()
     expect(await captured(canvas)).toMatchObject({
@@ -971,6 +1010,13 @@ describe("an <img> page", () => {
     expect(lookAtPage(inline)).toBeNull()
   })
 
+  it("goes with the size the page shows, by which another picture in its place is told", async () => {
+    expect(await captured(picture("p1.jpg", { width: 720, height: 1080 }))).toMatchObject({
+      method: "address",
+      source: { kind: "url", shown: { width: 720, height: 1080 } },
+    })
+  })
+
   // `Access-Control-Allow-Origin: *`, as WEBTOON's picture server answers.
   it("is read without cookies from a server that lets every origin read, but not with them", async () => {
     fetchMock.mockImplementation(async (_, init) => {
@@ -984,7 +1030,11 @@ describe("an <img> page", () => {
     expect(await capture).toEqual({
       kind: "source",
       method: "file",
-      source: { kind: "bytes", base64: base64("the file") },
+      source: {
+        kind: "bytes",
+        base64: base64("the file"),
+        shown: { width: 800, height: 1200 },
+      },
     })
     expect(fetchMock.mock.calls.map(([, init]) => init)).toEqual([
       expect.objectContaining({ credentials: "include", headers: { Accept: MANGA_IMAGE_ACCEPT } }),

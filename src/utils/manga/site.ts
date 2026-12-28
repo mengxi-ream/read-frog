@@ -25,8 +25,8 @@ function isFrontPage(url: string): boolean {
 
 /**
  * The manga site `url` is on, from every enabled rule with a `manga` field that matches it, or
- * null on any other page. Built-in rules switched off on the options page are left out, and a
- * user rule can make a site a manga site too.
+ * null on any other page. Built-in rules the config has switched off are left out (the options
+ * page doesn't list those for manga), and a user rule can make a site a manga site too.
  */
 export function resolveMangaSite(
   url: string,
