@@ -713,8 +713,7 @@ describe("built-in site rules", () => {
   })
 
   // A translation is added at the end of its text, which is the part YouTube
-  // folds away. The rule used to name the component around a comment, and
-  // stopped working when YouTube renamed it.
+  // folds away.
   it("unfolds YouTube's comments, search snippets and Shorts titles where they hold a translation", () => {
     const youtube = resolveSiteRule(
       "https://www.youtube.com/watch?v=video-id",
@@ -731,25 +730,34 @@ describe("built-in site rules", () => {
     document.head.append(style)
     const limitsAround = (added: string) => {
       const text = `Some text<span class="${CONTENT_WRAPPER_CLASS}">${added}</span>`
+      const buttons = `<button id="less"></button><button id="more"></button>`
       // YouTube sets an expander's limit inline, so only !important beats it.
       document.body.innerHTML = `
-        <ytd-expander id="expander" class="style-scope ytd-comment-view-model"
-          should-use-number-of-lines style="--ytd-expander-max-lines: 4">
-          <div>${text}</div><button id="less"></button><button id="more"></button>
+        <ytd-expander class="comment" should-use-number-of-lines style="--ytd-expander-max-lines: 4">
+          <div id="content-text">${text}</div>${buttons}
         </ytd-expander>
-        <ytd-expander id="by-height"><div>${text}</div><button id="more"></button></ytd-expander>
-        <div id="snippet" class="metadata-snippet-container-one-line ytd-video-renderer">${text}</div>
-        <h1 id="shorts" class="ytShortsVideoTitleViewModelShortsVideoTitle">${text}</h1>
+        <ytd-expander class="post-card"><div id="content-text">${text}</div>${buttons}</ytd-expander>
+        <ytd-expander class="channel-video" should-use-number-of-lines disable-toggle style="--ytd-expander-max-lines: 7">
+          <div>${text}</div>${buttons}
+        </ytd-expander>
+        <div class="metadata-snippet-container-one-line ytd-video-renderer">${text}</div>
+        <h1 class="ytShortsVideoTitleViewModelShortsVideoTitle">${text}</h1>
       `
       const styleOf = (selector: string, property: string) =>
         window.getComputedStyle(document.querySelector(selector)!).getPropertyValue(property)
+      const expander = (selector: string) => [
+        styleOf(selector, "--ytd-expander-max-lines"),
+        styleOf(`${selector} > #more`, "display"),
+        styleOf(`${selector} > #less`, "display"),
+      ]
       return {
-        lines: styleOf("#expander", "--ytd-expander-max-lines"),
-        buttons: ["#more", "#less"].map((id) => styleOf(`#expander > ${id}`, "display")),
-        snippet: styleOf("#snippet", "white-space"),
-        shortsLines: styleOf("#shorts", "-webkit-line-clamp"),
-        // The rule doesn't unfold these, so they still need their button.
-        byHeightButton: styleOf("#by-height > #more", "display"),
+        comment: expander(".comment"),
+        // Folds by height, which the rule doesn't undo.
+        postCard: expander(".post-card"),
+        // A preview: its Read more links to the video.
+        channelVideo: expander(".channel-video"),
+        snippet: styleOf(".metadata-snippet-container-one-line", "white-space"),
+        shorts: styleOf(".ytShortsVideoTitleViewModelShortsVideoTitle", "-webkit-line-clamp"),
       }
     }
 
@@ -763,19 +771,18 @@ describe("built-in site rules", () => {
     document.body.innerHTML = ""
 
     expect(folded).toEqual({
-      lines: "4",
-      buttons: ["inline-block", "inline-block"],
+      comment: ["4", "inline-block", "inline-block"],
+      postCard: ["", "inline-block", "inline-block"],
+      channelVideo: ["7", "inline-block", "inline-block"],
       snippet: "nowrap",
-      shortsLines: "1",
-      byHeightButton: "inline-block",
+      shorts: "1",
     })
     for (const limits of unfolded) {
       expect(limits).toEqual({
-        lines: "1000",
-        buttons: ["none", "none"],
+        ...folded,
+        comment: ["1000", "none", "none"],
         snippet: "normal",
-        shortsLines: "none",
-        byHeightButton: "inline-block",
+        shorts: "none",
       })
     }
   })
