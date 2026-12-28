@@ -723,28 +723,34 @@ describe("built-in site rules", () => {
       [],
     )
     const style = document.createElement("style")
-    // YouTube's own limits, more specific than the rule's selector for a comment.
     style.textContent = `
-      #expander.ytd-comment-view-model.style-scope { --ytd-expander-max-lines: 4; }
-      .metadata-snippet-container-one-line { white-space: nowrap; }
+      .metadata-snippet-container-one-line.ytd-video-renderer { white-space: nowrap; }
       .ytShortsVideoTitleViewModelShortsVideoTitle { -webkit-line-clamp: 1; }
       ${youtube.injectedCss}
     `
     document.head.append(style)
     const limitsAround = (added: string) => {
       const text = `Some text<span class="${CONTENT_WRAPPER_CLASS}">${added}</span>`
+      // YouTube sets an expander's limit inline, so only !important beats it.
       document.body.innerHTML = `
-        <ytd-expander id="expander" class="style-scope ytd-comment-view-model">${text}</ytd-expander>
-        <div id="snippet" class="metadata-snippet-container-one-line">${text}</div>
+        <ytd-expander id="expander" class="style-scope ytd-comment-view-model"
+          should-use-number-of-lines style="--ytd-expander-max-lines: 4">
+          <div>${text}</div><button id="less"></button><button id="more"></button>
+        </ytd-expander>
+        <ytd-expander id="by-height"><div>${text}</div><button id="more"></button></ytd-expander>
+        <div id="snippet" class="metadata-snippet-container-one-line ytd-video-renderer">${text}</div>
         <h1 id="shorts" class="ytShortsVideoTitleViewModelShortsVideoTitle">${text}</h1>
       `
-      const limit = (id: string, property: string) =>
-        window.getComputedStyle(document.getElementById(id)!).getPropertyValue(property)
-      return [
-        limit("expander", "--ytd-expander-max-lines"),
-        limit("snippet", "white-space"),
-        limit("shorts", "-webkit-line-clamp"),
-      ]
+      const styleOf = (selector: string, property: string) =>
+        window.getComputedStyle(document.querySelector(selector)!).getPropertyValue(property)
+      return {
+        lines: styleOf("#expander", "--ytd-expander-max-lines"),
+        buttons: ["#more", "#less"].map((id) => styleOf(`#expander > ${id}`, "display")),
+        snippet: styleOf("#snippet", "white-space"),
+        shortsLines: styleOf("#shorts", "-webkit-line-clamp"),
+        // The rule doesn't unfold these, so they still need their button.
+        byHeightButton: styleOf("#by-height > #more", "display"),
+      }
     }
 
     const folded = limitsAround(`<span class="${SPINNER_CLASS}"></span>`)
@@ -756,8 +762,22 @@ describe("built-in site rules", () => {
     style.remove()
     document.body.innerHTML = ""
 
-    expect(folded).toEqual(["4", "nowrap", "1"])
-    for (const limits of unfolded) expect(limits).toEqual(["1000", "normal", "none"])
+    expect(folded).toEqual({
+      lines: "4",
+      buttons: ["inline-block", "inline-block"],
+      snippet: "nowrap",
+      shortsLines: "1",
+      byHeightButton: "inline-block",
+    })
+    for (const limits of unfolded) {
+      expect(limits).toEqual({
+        lines: "1000",
+        buttons: ["none", "none"],
+        snippet: "normal",
+        shortsLines: "none",
+        byHeightButton: "inline-block",
+      })
+    }
   })
 
   it("excludes the hltv.org navigation whose overflow handler loops on width changes (#1831)", () => {
