@@ -51,6 +51,7 @@ const pendingNotebaseSaveBaseSchema = zod.object({
       ANALYTICS_SURFACE.VIDEO_SUBTITLES,
       ANALYTICS_SURFACE.TRANSLATION_HUB,
       ANALYTICS_SURFACE.SIDE_PANEL,
+      ANALYTICS_SURFACE.WEBSITE,
     ])
     .optional(),
   /**
@@ -129,6 +130,8 @@ interface PendingNotebaseSaveOptions {
   saveSource?: NoteSaveSurface
   analyticsSurface?: SurfaceByFeature["note_save"]
   origin?: NoteOriginInput
+  /** The ids of the notes, where they have some already. One per result. */
+  rowIds?: readonly string[]
 }
 
 export type PendingNotebaseSaveActionStatus =
@@ -186,8 +189,8 @@ export function createPendingNotebaseSave(
     ...(options?.origin ? { origin: options.origin } : {}),
     notebaseId: getRandomUUID(),
     columns,
-    rows: results.map((result) => ({
-      id: getRandomUUID(),
+    rows: results.map((result, index) => ({
+      id: options?.rowIds?.[index] ?? getRandomUUID(),
       cells: Object.fromEntries(
         columns.map((column) => [column.notebaseColumnId, result[column.localFieldName] ?? null]),
       ),

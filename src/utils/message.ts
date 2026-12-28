@@ -4,7 +4,6 @@ import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./dif
 import type {
   DifficultWordLemmaChange,
   DifficultWordSeen,
-  DifficultWordsAccess,
   DifficultWordsJudgeResponse,
   DifficultWordsTabState,
   DifficultWordsThresholdChange,
@@ -14,6 +13,7 @@ import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
+  DifficultWordsLevelEvent,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
@@ -98,15 +98,16 @@ interface ProtocolMap {
    */
   sidePanelSelectionChanged: (data: { text: string }) => void
   /**
-   * Opens or closes the side panel for the sender's tab: the browser's own where the background
-   * can open it, the one in the page elsewhere (background/side-panel.ts).
+   * Opens or closes the side panel for the sender's tab, or for `tab`, which the popup names: the
+   * browser's own where the background can open it, the one in the page elsewhere
+   * (background/side-panel.ts). Without a `windowId`, the one in the page.
    */
-  toggleSidePanel: () => SidePanelToggleResult
+  toggleSidePanel: (data?: { tab: { id: number; windowId?: number } }) => SidePanelToggleResult
   /** The page's Translate shortcut: shows Translate in the side panel for the sender's tab. */
   openSidePanelTool: (data: { tool: SidePanelToolId }) => boolean
   /**
-   * The tool this window's panel was asked to show, by a shortcut, a follow-up or annotation
-   * mode's Ask Chat, if it still waits; it is then gone.
+   * The tool this window's panel was asked to show, by a shortcut, a follow-up, annotation mode's
+   * Ask Chat or a page's question, if it still waits; it is then gone.
    */
   takeSidePanelTool: (data: { windowId: number }) => SidePanelToolRequest | null
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
@@ -133,17 +134,20 @@ interface ProtocolMap {
     target: PanelTarget
   }) => ChatFollowUpResult
   /**
-   * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
-   * a new conversation that starts with the card, in the side panel for the sender's tab:
-   * Chrome's in its window, or the one in its page.
+   * A question asked under a selection toolbar card, from the card's footer, or by a page of
+   * readfrog.app: Chat answers it in a new conversation, which starts with the card if there is
+   * one, in the side panel for the sender's tab: Chrome's in its window, or the one in its page.
    */
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   /**
    * Annotation mode's Ask Chat, from its pill: Chat opens in a new conversation in the side
-   * panel for the sender's tab, and sends nothing. `count` is how many highlights the page has.
+   * panel for the sender's tab, and sends nothing. `count` is how many annotations are drawn on it.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
-  /** To a tab's top frame, from the side panel's Chat: the words annotated on its page. */
+  /**
+   * To a tab's top frame, from the side panel's Chat: what is highlighted on its page, by the
+   * reader's annotations and by a readfrog.app page's own pens, drawn or not.
+   */
   getPageHighlights: () => PageHighlight[]
   // The side panel in a page (utils/in-page-panel.ts), and the shell in the page's top frame
   // that shows it (content-runtime/side/in-page-panel.ts).
@@ -173,8 +177,6 @@ interface ProtocolMap {
   setInPagePanelChat: (data: { chatId: string }) => void
   /** From the panel: what Chat reads of the page it is in (utils/chat/page-state.ts). */
   readInPagePanelPageState: () => PageState
-  /** From the popup: open the panel in a tab's page. False where it can't show. */
-  openInPagePanel: (data: { tabId: number }) => boolean
   // The popup in a page (utils/in-page-popup.ts), which the floating button's gear shows.
   /** From the gear in a tab's top frame: the token its popup's hello carries. */
   openInPagePopup: () => string | null
@@ -292,6 +294,7 @@ interface ProtocolMap {
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
+  trackDifficultWordsLevelEvent: (data: DifficultWordsLevelEvent) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean
@@ -356,6 +359,9 @@ interface ProtocolMap {
     glossaryTerms?: MatchedTerm[]
     glossaryRevision?: number
   }) => Promise<string>
+  // The translation cache itself, by a key the asker makes, whatever made the translation.
+  getCachedTranslation: (data: { hash: string }) => Promise<string | null>
+  cacheTranslation: (data: { hash: string; translation: string }) => Promise<void>
   // A machine translation of one line, shown until the AI one arrives; its own
   // queue, so a pause on the AI provider's does not hold it.
   translateSubtitleWithMachine: (data: {
@@ -386,17 +392,17 @@ interface ProtocolMap {
   aiSegmentSubtitles: (data: {
     jsonContent: string
     providerRef: PromptableProviderRef
+    recut?: boolean
   }) => Promise<string>
   // Hosted AI availability. Owned by the background because one response covers
   // every feature and tier — so it can be cached and shared across tabs — and
   // because content scripts cannot read the session storage that cache lives in.
   // Null means "no verdict" (fetch failed); callers fail open on it.
   getHostedAiStatus: () => Promise<HostedAiStatus | null>
-  // difficult words. The background owns the server traffic: the access
-  // verdict, cached for every tab, and the queue of what the reader did with
-  // marked words, which must outlive the page it happened on.
-  // `fresh` skips the cached verdict: the popup asks it so a new grant shows at once.
-  getDifficultWordsAccess: (data?: { fresh?: boolean }) => DifficultWordsAccess
+  // difficult words. The background owns the server traffic: whether
+  // the reader is signed in, answered without a request, and the queue of what
+  // they did with marked words, which must outlive the page it happened on.
+  getDifficultWordsSignedIn: () => boolean
   // `events` are queued first, so the blocks are judged with them counted. An
   // undo among them waits for the request carrying the record it takes back.
   // `ask`: the page may still ask the reader about words, so the server picks some.

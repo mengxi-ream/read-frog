@@ -1779,6 +1779,61 @@ describe("translate", () => {
         expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
       })
     })
+    describe("inline-block cards", () => {
+      it("bilingual mode: should put each translation inside its own card", async () => {
+        // The card grid on typora.io
+        render(
+          <div data-testid="test-node">
+            {["first", "second"].map((card) => (
+              <div key={card} style={{ display: "inline-block" }}>
+                <div>{MOCK_ORIGINAL_TEXT}</div>
+                <div>{MOCK_ORIGINAL_TEXT}</div>
+              </div>
+            ))}
+          </div>,
+        )
+        const node = screen.getByTestId("test-node")
+        await removeOrShowPageTranslation("bilingual", true)
+
+        expect(node.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)).toHaveLength(4)
+        for (const card of node.children) {
+          for (const line of card.children) {
+            expect(expectTranslationWrapper(line, "bilingual")).toBe(line.lastChild)
+          }
+        }
+
+        await removeOrShowPageTranslation("bilingual", true)
+        expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
+      })
+      it("bilingual mode: should not break the row beside a card", async () => {
+        render(
+          <div data-testid="test-node">
+            <a>{MOCK_ORIGINAL_TEXT}</a>
+            <a>{MOCK_ORIGINAL_TEXT}</a>
+            <div style={{ display: "inline-block" }}>
+              <div>{MOCK_ORIGINAL_TEXT}</div>
+              <div>{MOCK_ORIGINAL_TEXT}</div>
+            </div>
+            <div style={{ display: "inline-block" }} data-testid="single-text-card">
+              <div>{MOCK_ORIGINAL_TEXT}</div>
+            </div>
+          </div>,
+        )
+        const node = screen.getByTestId("test-node")
+        await removeOrShowPageTranslation("bilingual", true)
+
+        const inRow = [...node.children].filter((child) =>
+          child.classList.contains(CONTENT_WRAPPER_CLASS),
+        )
+        expect(inRow).toEqual([node.children[2]])
+        expectTranslatedContent(inRow[0]!, INLINE_CONTENT_CLASS)
+        expect(inRow[0]!.querySelector("br")).toBeFalsy()
+        expectTranslationWrapper(
+          screen.getByTestId("single-text-card").firstElementChild!,
+          "bilingual",
+        )
+      })
+    })
     describe("text node and inline HTML nodes", () => {
       it("bilingual mode: should insert wrapper after the last inline node", async () => {
         render(

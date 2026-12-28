@@ -1,5 +1,5 @@
-/** Where an annotation came from. v1 has the reader's own selections only. */
-export type AnnotationSource = "manual"
+/** Where an annotation came from: the reader's own selection, or a mark a page handed over (page-marks.ts). */
+export type AnnotationSource = "manual" | "page"
 
 export type AnnotationStatus = "loading" | "ready"
 

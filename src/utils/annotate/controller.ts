@@ -1,4 +1,4 @@
-import type { AnnotationRecord } from "./types"
+import type { AnnotationRecord, AnnotationSource } from "./types"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { AnnotationLayer } from "./layer"
 import {
@@ -37,6 +37,15 @@ export interface AnnotationControllerOptions {
   removeLabel: string
 }
 
+/** Text that can be annotated: where it is, and a range over it. */
+interface Place {
+  block: Element
+  start: number
+  end: number
+  surface: string
+  range: Range
+}
+
 interface BlockState {
   /** Whether the block's lines can be given room for glosses at all. */
   glossFits: boolean
@@ -65,6 +74,7 @@ export class AnnotationController {
   private readonly blocks = new Map<Element, BlockState>()
   private readonly dirtyBlocks = new Set<Element>()
   private resolveQueued = false
+  private readonly readerRemovalListeners = new Set<(id: string) => void>()
   private readonly mutations = new MutationObserver((records) => this.onMutations(records))
   // A block's own observer cannot see the block leave the page — its parent's
   // child list changes, not its own — so removals anywhere are checked for it.
@@ -83,8 +93,19 @@ export class AnnotationController {
     this.layer = new AnnotationLayer({
       underlineInLayer: !this.marks.available || !supportsHighlightTextDecoration(),
       removeLabel: options.removeLabel,
-      onRemove: (id) => this.remove(id),
+      onRemove: (id) => {
+        for (const listener of this.readerRemovalListeners) listener(id)
+        this.remove(id)
+      },
     })
+  }
+
+  /** Hears of an annotation the reader takes away with its button, just before it goes. */
+  onReaderRemoval(listener: (id: string) => void): () => void {
+    this.readerRemovalListeners.add(listener)
+    return () => {
+      this.readerRemovalListeners.delete(listener)
+    }
   }
 
   /**
@@ -93,6 +114,30 @@ export class AnnotationController {
    * without its gloss.
    */
   annotate(range: Range): AnnotateResult {
+    const found = this.findPlace(range)
+    if (!found.ok) return found
+    const { block, start, end } = found.place
+    const replaced = this.registry.overlapping(block, start, end).map((record) => record.id)
+    for (const id of replaced) this.remove(id)
+    return { ok: true, record: this.add(found.place, "manual", null), replaced }
+  }
+
+  /**
+   * Annotates text for the page itself, with its `gloss` where the page has it.
+   * Null where it can't be, or where another annotation is: the page takes
+   * nothing of the reader's away.
+   */
+  annotateForPage(range: Range, gloss: string | null): AnnotationRecord | null {
+    const found = this.findPlace(range)
+    if (!found.ok) return null
+    const { block, start, end } = found.place
+    if (this.registry.overlapping(block, start, end).length > 0) return null
+    return this.add(found.place, "page", gloss)
+  }
+
+  private findPlace(
+    range: Range,
+  ): { ok: true; place: Place } | { ok: false; reason: AnnotateFailure } {
     if (
       isInsideTranslatedContent(range.startContainer) ||
       isInsideTranslatedContent(range.endContainer)
@@ -113,38 +158,41 @@ export class AnnotationController {
     // (a small @mention, a timestamp), whose size is not the word's.
     const liveRange = offsetsToRange(block, offsets.start, offsets.end)
     if (!liveRange) return { ok: false, reason: "noBlock" }
+    return { ok: true, place: { block, ...offsets, surface, range: liveRange } }
+  }
 
-    const replaced = this.registry
-      .overlapping(block, offsets.start, offsets.end)
-      .map((record) => record.id)
-    for (const id of replaced) this.remove(id)
-
+  private add(place: Place, sourceId: AnnotationSource, gloss: string | null): AnnotationRecord {
+    const { block, start, end, surface, range } = place
     ensureAnnotationDocumentStyles()
-    const probe = liveRange.startContainer instanceof Text ? liveRange.startContainer : null
+    const probe = range.startContainer instanceof Text ? range.startContainer : null
     const state = this.ensureBlock(block)
     const glossFits = this.makeRoom(block, state, probe)
 
     const record: AnnotationRecord = {
       id: getRandomUUID(),
       block,
-      start: offsets.start,
-      end: offsets.end,
+      start,
+      end,
       surface,
-      sourceId: "manual",
-      status: "loading",
-      gloss: null,
+      sourceId,
+      status: gloss === null ? "loading" : "ready",
+      gloss,
       glossFits,
       createdAt: Date.now(),
     }
     this.registry.add(record)
-    this.ranges.set(record.id, liveRange)
-    this.marks.add(liveRange)
-    this.layer.set(record, liveRange)
-    return { ok: true, record, replaced }
+    this.ranges.set(record.id, range)
+    this.marks.add(range)
+    this.layer.set(record, range)
+    return record
   }
 
-  setGloss(id: string, gloss: string) {
-    const record = this.registry.update(id, { status: "ready", gloss })
+  /** Null while the gloss is on its way, as when it is asked for again. */
+  setGloss(id: string, gloss: string | null) {
+    const record = this.registry.update(id, {
+      status: gloss === null ? "loading" : "ready",
+      gloss,
+    })
     if (record) this.layer.set(record)
   }
 

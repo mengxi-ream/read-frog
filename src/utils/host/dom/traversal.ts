@@ -8,6 +8,7 @@ import {
 } from "@/utils/constants/dom-labels"
 import { DEFAULT_WALK_BUDGET_MS, yieldToMain } from "@/utils/scheduler"
 import {
+  hasDirectProse,
   isDontWalkIntoAndDontTranslateAsChildElement,
   isForceBlockTagElement,
   isHTMLElement,
@@ -95,6 +96,8 @@ export function extractTextContent(
 export interface WalkResult {
   forceBlock: boolean
   isInlineNode: boolean
+  /** A block node laid out in its parent's line, see `isInlineBlockContainer`. */
+  isInlineBlockCard: boolean
 }
 
 export interface WalkCallbacks {
@@ -108,7 +111,28 @@ export interface ChunkedWalkOptions extends WalkCallbacks {
   shouldContinue?: () => boolean
 }
 
-const SKIPPED_WALK_RESULT: WalkResult = { forceBlock: false, isInlineNode: false }
+const SKIPPED_WALK_RESULT: WalkResult = {
+  forceBlock: false,
+  isInlineNode: false,
+  isInlineBlockCard: false,
+}
+
+/**
+ * Makes an inline-block child a block node because it shares a row with cards:
+ * one with a single text (no description, say) is a card too. As inline, its
+ * translation would land beside it and push the next cards out of the row.
+ */
+function labelAsCard(child: HTMLElement, config: Config): boolean {
+  if (
+    window.getComputedStyle(child).display !== "inline-block" ||
+    isSiteRuleForceInlineNodeElement(child, config)
+  ) {
+    return false
+  }
+  child.removeAttribute(INLINE_ATTRIBUTE)
+  child.setAttribute(BLOCK_ATTRIBUTE, "")
+  return true
+}
 
 /**
  * Recursive generator holding the single copy of the labeling logic. Each
@@ -124,6 +148,7 @@ function* walkNode(
   walkId: string,
   config: Config,
   callbacks: WalkCallbacks,
+  isBesideProse?: boolean,
 ): Generator<void, WalkResult> {
   yield
 
@@ -145,13 +170,16 @@ function* walkNode(
     }
   }
 
-  let hasInlineNodeChild = false
+  const isChildBesideProse = hasDirectProse(element)
+  let hasText = false
+  let hasInlineBlockCard = false
+  let inlineChildren: HTMLElement[] = []
   let forceBlock = false
 
   for (const child of [...element.childNodes]) {
     if (child.nodeType === Node.TEXT_NODE) {
       if (child.textContent?.trim()) {
-        hasInlineNodeChild = true
+        hasText = true
       }
       continue
     }
@@ -164,14 +192,19 @@ function* walkNode(
         continue
       }
 
-      const result = yield* walkNode(child, walkId, config, callbacks)
+      const result = yield* walkNode(child, walkId, config, callbacks, isChildBesideProse)
 
       forceBlock = forceBlock || result.forceBlock
 
       if (result.isInlineNode) {
-        hasInlineNodeChild = true
+        inlineChildren.push(child)
       }
+      hasInlineBlockCard ||= result.isInlineBlockCard
     }
+  }
+
+  if (hasInlineBlockCard) {
+    inlineChildren = inlineChildren.filter((child) => !labelAsCard(child, config))
   }
 
   // The document root must never become a paragraph unit. Walks now start at
@@ -185,7 +218,7 @@ function* walkNode(
   // paragraph labels; only bare text nodes directly under <html> (impossible
   // to author in HTML, script-only) are left untranslated.
   if (
-    hasInlineNodeChild &&
+    (hasText || inlineChildren.length > 0) &&
     element !== element.ownerDocument.documentElement &&
     isWithinIncludeScope(element, config)
   ) {
@@ -197,21 +230,24 @@ function* walkNode(
 
   if (element.textContent?.trim() === "" && !forceBlock) {
     setNaturalTransNodeKind(element, "none")
-    return {
-      forceBlock: false,
-      isInlineNode: false,
-    }
+    return SKIPPED_WALK_RESULT
   }
 
   // One computed-style resolution feeds both shallow-shape checks (was up to
   // four separate getComputedStyle calls per element, #1881).
   const computedStyle = window.getComputedStyle(element)
-  const naturalBlockNode = forceBlock || isShallowBlockHTMLElement(element, computedStyle, config)
+  const naturalBlockNode =
+    forceBlock || isShallowBlockHTMLElement(element, computedStyle, config, isBesideProse)
   const naturalInlineNode =
-    !naturalBlockNode && isShallowInlineHTMLElement(element, computedStyle, config)
+    !naturalBlockNode && isShallowInlineHTMLElement(element, computedStyle, config, isBesideProse)
+  // The natural kind decides how translations are laid out, and a card still
+  // sits in a line with its neighbors: as "block" it would put their
+  // translations on a new line and push the next cards out of the row.
+  const isInlineBlockCard =
+    naturalBlockNode && !forceBlock && computedStyle.display === "inline-block"
   setNaturalTransNodeKind(
     element,
-    naturalBlockNode ? "block" : naturalInlineNode ? "inline" : "none",
+    isInlineBlockCard || naturalInlineNode ? "inline" : naturalBlockNode ? "block" : "none",
   )
 
   const siteRuleForceBlockNode = isSiteRuleForceBlockNodeElement(element, config)
@@ -230,6 +266,7 @@ function* walkNode(
   return {
     forceBlock,
     isInlineNode,
+    isInlineBlockCard: isInlineBlockCard && isBlockNode,
   }
 }
 

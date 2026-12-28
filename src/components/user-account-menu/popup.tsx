@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { match } from "ts-pattern"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -6,12 +7,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { i18n } from "@/utils/i18n"
 import {
   ACCOUNT_STATE,
   AccountAvatar,
   AccountDetails,
   LogoutMenuItem,
+  RetryCheckButton,
   WebAppMenuItem,
   useUserAccountMenu,
 } from "./shared"
@@ -54,6 +57,35 @@ function PopupAccountMenu({ account }: { account: AccountMenu }) {
   )
 }
 
+/**
+ * The reason is the button's tooltip: written out, it doesn't fit beside the button in the 320px
+ * popup in any language. The tooltip and the hidden line are taken away while a retry runs, so a
+ * second failure can be seen and is read out again. The tooltip loses its content rather than
+ * closing: a closed one misses the pointer leaving, and would come back with nothing hovered.
+ */
+function PopupCheckFailed({ account }: { account: AccountMenu }) {
+  const reasonId = useId()
+  const reason = i18n.t("account.checkFailed")
+
+  return (
+    <div className="relative flex items-center gap-1.5">
+      <AccountAvatar account={account} hasError />
+      <Tooltip>
+        <TooltipTrigger
+          closeOnClick={false}
+          render={<RetryCheckButton account={account} size="xs" aria-describedby={reasonId} />}
+        />
+        {!account.isRetryingCheck && <TooltipContent side="bottom">{reason}</TooltipContent>}
+      </Tooltip>
+      {!account.isRetryingCheck && (
+        <p id={reasonId} role="alert" className="sr-only">
+          {reason}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function UserAccountMenuPopup() {
   const account = useUserAccountMenu()
 
@@ -76,6 +108,7 @@ export function UserAccountMenuPopup() {
         </Button>
       </div>
     ))
+    .with(ACCOUNT_STATE.CHECK_FAILED, () => <PopupCheckFailed account={account} />)
     .with(ACCOUNT_STATE.AUTHED, () => <PopupAccountMenu account={account} />)
     .exhaustive()
 }

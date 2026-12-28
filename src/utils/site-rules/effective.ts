@@ -16,11 +16,11 @@ const cache = new WeakMap<
 
 /**
  * Resolve the effective site rule for `url` under `config`, memoized on the
- * config object identity. Within one walk/translation batch the same config
- * object is threaded everywhere, so hot-path callers (per-element filters) get
- * an O(1) lookup; a fresh config fetch, an SPA navigation (new URL) or a
- * remote rules update (new built-in rules array) misses the cache and
- * re-resolves naturally.
+ * config object identity. The config is the same object for as long as the
+ * stored one stays the same (`readStoredConfig`), so hot-path callers
+ * (per-element filters) get an O(1) lookup; a changed config, an SPA navigation
+ * (new URL) or a remote rules update (new built-in rules array) misses the
+ * cache and re-resolves naturally.
  *
  * `contentType` is the document's MIME type, which rules declaring
  * `contentTypes` need. Callers without a document (the background, resolving a

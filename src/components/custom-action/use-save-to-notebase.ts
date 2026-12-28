@@ -26,10 +26,7 @@ import { sendMessage } from "@/utils/message"
 import { buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { trackNoteSaveCompleted, trackNoteSaveRequested } from "@/utils/note-save/analytics"
 import {
-  classifyConnectedNotebaseOwnership,
   createNotebaseConnectedAccountSnapshot,
-  isConnectedNotebaseInList,
-  refreshNotebaseConnectionAccountSnapshot,
   sanitizeCustomActionNotebaseConnection,
 } from "@/utils/notebase/connection"
 import {
@@ -39,11 +36,11 @@ import {
   isORPCUnauthorizedError,
   isORPCValidationError,
 } from "@/utils/notebase/errors"
+import { openLinkedNotebase } from "@/utils/notebase/linked-notebase"
 import {
   buildNotebaseRowCells,
   getUndecidedOutputFields,
   skipNotebaseFields,
-  validateNotebaseMappings,
 } from "@/utils/notebase/mapping"
 import {
   createPendingConnectedNotebaseSave,
@@ -51,7 +48,10 @@ import {
   getNotebaseDetailUrl,
 } from "@/utils/notebase/pending-save"
 import { orpc, orpcClient } from "@/utils/orpc/client"
-import { showNotebaseLimitExceededToast } from "./notebase-limit-toast"
+import {
+  showNotebaseConnectionInvalidToast,
+  showNotebaseLimitExceededToast,
+} from "./notebase-toasts"
 import { saveToNotebaseDialogAtom } from "./save-to-notebase-dialog-atom"
 
 export type SaveToNotebaseOutcome = "saved" | "dialog_opened" | "failed"
@@ -223,25 +223,6 @@ export function useSaveToNotebase() {
           void sendMessage("openPage", {
             url: notebaseUrl,
             active: true,
-          })
-        },
-      },
-    })
-  }
-
-  const buildConnectionInvalidToast = (
-    actionId: string,
-    title = i18n.t("action.saveToNotebaseConnectionInvalid"),
-  ) => {
-    const toastId = toastManager.add({
-      type: "error",
-      title,
-      actionProps: {
-        children: i18n.t("action.openCustomActions"),
-        onClick: () => {
-          toastManager.close(toastId)
-          void sendMessage("openOptionsPage", {
-            route: buildCustomActionOptionsRoute(actionId, { tab: "save", card: "notebase" }),
           })
         },
       },
@@ -423,7 +404,7 @@ export function useSaveToNotebase() {
     // reader to log in for it, or call the connection out of date.
     if (connection.mappings.length === 0) {
       trackFailedBeforeWrite("validation")
-      buildConnectionInvalidToast(action.id, i18n.t("action.saveToNotebaseNoFieldSaved"))
+      showNotebaseConnectionInvalidToast(action.id, i18n.t("action.saveToNotebaseNoFieldSaved"))
       return "failed"
     }
 
@@ -459,56 +440,34 @@ export function useSaveToNotebase() {
 
     setIsPreparingSave(true)
     try {
-      const notebases = await orpcClient.notebase.list({})
-      const ownership = classifyConnectedNotebaseOwnership({
-        connection,
-        currentAccount,
-        isOwned: isConnectedNotebaseInList(connection, notebases),
-      })
+      const linked = await openLinkedNotebase(store, action, connection, currentAccount)
 
-      if (ownership.kind === "notebase_unavailable") {
+      if (linked.kind === "notebase_unavailable") {
         return await openCreateOrConnectDialog()
       }
 
-      if (ownership.kind === "foreign_account") {
+      if (linked.kind === "foreign_account") {
         return await openForeignConnectionDialog(connection.connectedAccount)
       }
 
-      const schema = await orpcClient.notebase.getSchema({ id: connection.notebaseId })
-      const refreshedConnection = refreshNotebaseConnectionAccountSnapshot(
-        connection,
-        currentAccount,
-        schema.name,
-      )
-      // From the store, not this render: a toast's "Save to Notebase instead"
-      // runs this save after the reader may have changed other settings.
-      await setSelectionToolbarConfig({
-        ...patchSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), action.id, {
-          notebaseConnection: refreshedConnection,
-        }),
-      })
-
-      const actionWithRefreshedConnection = {
-        ...action,
-        notebaseConnection: refreshedConnection,
-      }
-      const mappingValidation = validateNotebaseMappings(actionWithRefreshedConnection, schema)
-      if (mappingValidation.kind !== "valid") {
+      if (linked.kind === "mappings_invalid") {
         trackFailedBeforeWrite("validation")
-        buildConnectionInvalidToast(action.id)
+        showNotebaseConnectionInvalidToast(action.id)
         return "failed"
       }
 
+      const { action: linkedAction, schema } = linked
+      const { notebaseConnection } = linkedAction
       const cellsList = results.map(
-        (result) => buildNotebaseRowCells(actionWithRefreshedConnection, schema, result).cells,
+        (result) => buildNotebaseRowCells(linkedAction, schema, result).cells,
       )
-      savingNotebaseNameRef.current = refreshedConnection.notebaseNameSnapshot
-      const undecidedFields = getUndecidedOutputFields(actionWithRefreshedConnection)
+      savingNotebaseNameRef.current = notebaseConnection.notebaseNameSnapshot
+      const undecidedFields = getUndecidedOutputFields(linkedAction)
       savingUndecidedFieldsRef.current =
         undecidedFields.length > 0
           ? {
               actionId: action.id,
-              notebaseId: refreshedConnection.notebaseId,
+              notebaseId: notebaseConnection.notebaseId,
               fieldIds: undecidedFields.map((field) => field.id),
               fieldNames: undecidedFields.map((field) => field.name),
             }
@@ -530,7 +489,7 @@ export function useSaveToNotebase() {
         if (cellsList.length === 1 && firstCells) {
           await saveMutation.mutateAsync({
             input: {
-              notebaseId: refreshedConnection.notebaseId,
+              notebaseId: notebaseConnection.notebaseId,
               data: {
                 cells: firstCells,
                 ...originField,
@@ -541,7 +500,7 @@ export function useSaveToNotebase() {
         } else {
           await saveManyMutation.mutateAsync({
             input: {
-              notebaseId: refreshedConnection.notebaseId,
+              notebaseId: notebaseConnection.notebaseId,
               rows: cellsList.map((cells) => ({ cells, ...originField })),
             },
             attempt,
@@ -553,10 +512,6 @@ export function useSaveToNotebase() {
 
       return "saved"
     } catch (error) {
-      if (isORPCNotFoundError(error)) {
-        return await openCreateOrConnectDialog()
-      }
-
       trackFailedBeforeWrite(classifyFailureReason(error))
       if (isORPCUnauthorizedError(error)) {
         toastManager.add({
@@ -572,7 +527,7 @@ export function useSaveToNotebase() {
       }
 
       if (isORPCValidationError(error)) {
-        buildConnectionInvalidToast(action.id)
+        showNotebaseConnectionInvalidToast(action.id)
         return "failed"
       }
 

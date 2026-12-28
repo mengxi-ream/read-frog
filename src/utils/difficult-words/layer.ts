@@ -5,6 +5,7 @@ import type {
   DifficultWordsScannerOptions,
 } from "./scanner"
 import type { DifficultWordAsk, DifficultWordsFailure } from "./types"
+import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
 import { DifficultWordsScanner } from "./scanner"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "./styles"
 import { framePlacement, toTopViewport } from "./viewport"
@@ -28,8 +29,12 @@ const OPEN_DELAY_MS = 300
 const CLICK_SLOP_PX = 4
 /** While a ✓ shows, how often a frame's place is looked at: a page turned moves it. */
 const PLACEMENT_POLL_MS = 250
-/** Where a click goes to the page as it would without the marks: on a control, native or by its role. */
+/**
+ * Where a click goes to the page as it would without the marks: on a control, native or by its
+ * role, and in what a page of readfrog.app says takes its clicks, as with a pen in hand.
+ */
 const PASS_THROUGH_SELECTOR = [
+  `[${PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE}]`,
   "a",
   "button",
   "input",

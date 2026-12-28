@@ -30,11 +30,10 @@ export interface SearchItem {
    */
   feature?: FeatureTag
   /**
-   * Found only where its section can show. difficultWords: while the feature is not closed to
-   * the account (in testing, its page is hidden too). sidePanel: in a browser with a side panel.
+   * Found only where its section can show. sidePanel: in a browser with a side panel.
    * pdfViewerButton: in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel" | "pdfViewerButton"
+  gate?: "sidePanel" | "pdfViewerButton"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -52,7 +51,6 @@ type SearchItemDefinition = Omit<
 /** Pages the sidebar shows only where their gate is open. */
 const PAGE_GATES: Partial<Record<SidebarPagePath, SearchItem["gate"]>> = {
   "/chat": "sidePanel",
-  "/difficult-words": "difficultWords",
 }
 
 const SETTING_ITEMS = [
@@ -240,7 +238,6 @@ const SETTING_ITEMS = [
     titleKey: "options.shortcuts.difficultWords.title",
     descriptionKey: "options.shortcuts.difficultWords.description",
     pageKey: "options.shortcuts.title",
-    gate: "difficultWords",
     feature: "difficultWords",
   },
   {
@@ -879,7 +876,6 @@ const SETTING_ITEMS = [
     descriptionKey: "options.difficultWords.lookupAction.description",
     pageKey: "options.difficultWords.title",
     sectionKey: "options.difficultWords.usage.title",
-    gate: "difficultWords",
   },
   {
     sectionId: "difficult-words-levels",
@@ -887,7 +883,6 @@ const SETTING_ITEMS = [
     titleKey: "options.difficultWords.levels.title",
     descriptionKey: "options.difficultWords.levels.description",
     pageKey: "options.difficultWords.title",
-    gate: "difficultWords",
   },
 
   // Text to Speech page

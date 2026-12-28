@@ -8,7 +8,6 @@ import type {
 } from "@read-frog/api-contract"
 import type {
   DifficultWordSeen,
-  DifficultWordsAccess,
   DifficultWordsFailure,
   DifficultWordsThresholdChange,
 } from "@/utils/difficult-words/types"
@@ -18,7 +17,6 @@ import {
   VOCAB_JUDGE_MAX_LANGS,
   VOCAB_SEEN_MAX_WORDS,
 } from "@read-frog/api-contract"
-import { GATED_FEATURES } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
 import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { createLogger } from "@/utils/logging/logger"
@@ -26,8 +24,8 @@ import { onMessage, sendMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { getPageTranslationOriginScope } from "@/utils/url"
 
-// The server side of difficult words, for every tab: whether the account may
-// use them, and the queue of what the reader did with marked words.
+// The server side of difficult words, for every tab: whether the reader
+// is signed in, and the queue of what they did with marked words.
 //
 // The queue is kept in memory and in local storage, so a record made just
 // before a tab closes, the browser quits or the service worker is torn down
@@ -61,19 +59,15 @@ const log = createLogger("background/difficult-words")
 
 const OUTBOX_KEY = "local:difficultWordsOutbox" as const
 const SEEN_TODAY_KEY = "session:difficultWordsSeenToday" as const
-const ACCESS_CACHE_KEY = "session:difficultWordsAccess" as const
+const SIGNED_OUT_KEY = "session:difficultWordsSignedOut" as const
 /** The session the state here was kept for: a digest of its cookies, never their values. */
 const ACCOUNT_KEY = "local:difficultWordsAccount" as const
 /** Every page the content runtime runs in, local files included. */
 const PAGE_URLS = ["http://*/*", "https://*/*", "file:///*"]
 const TAB_MARKING_KEY_PREFIX = "session:difficultWordsMarking" as const
 
-/**
- * Every page with the floating button asks, and so does the popup each time it
- * opens, so the verdict is kept a while: a change of account clears it, the
- * settings page asks afresh, and the judge's own refusal replaces it.
- */
-const ACCESS_TTL_MS = 60 * 60_000
+/** A refusal as signed out counts this long, unless the auth cookie changes first. */
+const SIGNED_OUT_TTL_MS = 60 * 60_000
 /** A card closing records its word and judges the paragraphs on screen right after: one request for both. */
 const FLUSH_DELAY_MS = 300
 /** After these, the records wait for the next request the pages make. */
@@ -465,11 +459,6 @@ export class DifficultWordsOutbox {
   }
 }
 
-interface CachedAccess {
-  access: Exclude<DifficultWordsAccess, "unknown">
-  cachedAt: number
-}
-
 /**
  * The latest version of the reader's threshold in each language, as the
  * answers give it. Within one account a version only goes up, so a higher
@@ -544,7 +533,6 @@ function inTabOrder<T>(tabId: number, step: () => Promise<T>): Promise<T> {
   return result
 }
 
-let accessInflight: Promise<DifficultWordsAccess> | null = null
 let activeOutbox: DifficultWordsOutbox | null = null
 let activeVersions: ThresholdVersions | null = null
 
@@ -575,21 +563,21 @@ export async function resetDifficultWordsAccount(): Promise<void> {
   await tellPages({ kind: "account" })
 }
 
-/** Drops the verdict: the auth cookie changed, so the account may have. */
-export async function clearDifficultWordsAccessCache(): Promise<void> {
+/** Forgets that a scan was refused as signed out: the auth cookie changed, so the reader may have signed in. */
+export async function clearDifficultWordsSignedOut(): Promise<void> {
   try {
-    await storage.removeItem(ACCESS_CACHE_KEY)
+    await storage.removeItem(SIGNED_OUT_KEY)
   } catch (error) {
-    log.warn("Failed to clear the access cache", { error })
+    log.warn("Failed to clear the signed-out note", { error })
   }
 }
 
-async function readCachedAccess(): Promise<DifficultWordsAccess | null> {
+async function wasRefusedAsSignedOut(): Promise<boolean> {
   try {
-    const cached = await storage.getItem<CachedAccess>(ACCESS_CACHE_KEY)
-    return cached && Date.now() - cached.cachedAt <= ACCESS_TTL_MS ? cached.access : null
+    const refusedAt = await storage.getItem<number>(SIGNED_OUT_KEY)
+    return refusedAt !== null && Date.now() - refusedAt <= SIGNED_OUT_TTL_MS
   } catch {
-    return null
+    return false
   }
 }
 
@@ -640,41 +628,13 @@ function keepFirstSession(): Promise<void> {
   })
 }
 
-async function checkAccess(): Promise<DifficultWordsAccess> {
-  if (!(await mayBeSignedIn())) return "signedOut"
-  try {
-    const status = await backgroundOrpcClient.featureAccess.status({
-      featureKey: GATED_FEATURES.difficult_words,
-    })
-    return status.allowed ? "allowed" : "denied"
-  } catch (error) {
-    if (error instanceof ORPCError && (error.code === "UNAUTHORIZED" || error.status === 401)) {
-      return "signedOut"
-    }
-    // The server no longer knows the key: the feature left the gated list
-    // when it opened to everyone.
-    if (error instanceof ORPCError && error.code === "BAD_REQUEST") return "allowed"
-    log.warn("Access check failed", { error })
-    return "unknown"
-  }
+/** The server refused a scan as signed out, which the session cookie alone may not tell. */
+async function noteSignedOut() {
+  await storage.setItem<number>(SIGNED_OUT_KEY, Date.now()).catch(() => {})
 }
 
-function fetchAccess(): Promise<DifficultWordsAccess> {
-  accessInflight ??= checkAccess()
-    .then(async (access) => {
-      if (access !== "unknown") await cacheAccess(access)
-      return access
-    })
-    .finally(() => {
-      accessInflight = null
-    })
-  return accessInflight
-}
-
-async function cacheAccess(access: Exclude<DifficultWordsAccess, "unknown">) {
-  await storage
-    .setItem<CachedAccess>(ACCESS_CACHE_KEY, { access, cachedAt: Date.now() })
-    .catch(() => {})
+async function isSignedIn(): Promise<boolean> {
+  return !(await wasRefusedAsSignedOut()) && (await mayBeSignedIn())
 }
 
 export function setupDifficultWordsHandlers() {
@@ -697,10 +657,7 @@ export function setupDifficultWordsHandlers() {
   activeOutbox = outbox
   outbox.start()
 
-  onMessage("getDifficultWordsAccess", async (message) => {
-    if (message.data?.fresh) return await fetchAccess()
-    return (await readCachedAccess()) ?? (await fetchAccess())
-  })
+  onMessage("getDifficultWordsSignedIn", () => isSignedIn())
 
   onMessage("judgeDifficultWords", async (message) => {
     const { own, blocks, events: newEvents, ask } = message.data
@@ -725,9 +682,7 @@ export function setupDifficultWordsHandlers() {
       const failure = toDifficultWordsFailure(error)
       outbox.settle(events, { failure })
       outbox.settleSeen(false)
-      // The judge is the fresher verdict: the controls that ask for access hide with it.
-      if (failure.kind === "signedOut") await cacheAccess("signedOut")
-      else if (failure.kind === "restricted") await cacheAccess("denied")
+      if (failure.kind === "signedOut") await noteSignedOut()
       return { ok: false as const, failure }
     }
   })

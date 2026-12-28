@@ -137,4 +137,19 @@ describe("a question asked under a selection card", () => {
       message: { parts: [{ type: "text", text: "Why?" }] },
     })
   })
+
+  it("asks a page's own question, which has no card, first in its conversation", async () => {
+    await startChatFollowUp({ question: "Why is it B?" }, tab)
+
+    expect(mocks.writeConversation.mock.calls[0]![0].messages).toEqual([])
+    expect(mocks.startChatRunInBackground.mock.calls[0]![0]).toMatchObject({
+      tabId: 7,
+      message: {
+        parts: [
+          { type: "text", text: "Why is it B?" },
+          { type: "data-page", data: { title: tab.title, url: tab.url } },
+        ],
+      },
+    })
+  })
 })

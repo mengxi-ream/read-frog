@@ -49,8 +49,34 @@ describe("youtube caption download", () => {
     const error = await result
 
     expect(error).toBeInstanceOf(OverlaySubtitlesError)
-    expect(error).toMatchObject({ message: "subtitles.errors.invalidResponse" })
+    expect(error).toMatchObject({
+      message: "subtitles.errors.invalidResponse",
+      code: "SUBTITLES_TRACK_LOAD_FAILED",
+    })
     expect(fetchMock).toHaveBeenCalledTimes(MAX_FETCH_RETRIES)
+  })
+
+  it.each([
+    [
+      "a caption host that throttles us",
+      async () => new Response("", { status: 429 }),
+      "SUBTITLES_TRACK_LOAD_FAILED",
+    ],
+    [
+      "a dropped connection",
+      async (): Promise<Response> => {
+        throw new TypeError("Failed to fetch")
+      },
+      "SUBTITLES_NETWORK",
+    ],
+  ])("tells %s apart by its code", async (_scenario, respond, code) => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(respond))
+    const fetcher = new YoutubeSubtitlesFetcher()
+
+    const result = (fetcher as any).fetchWithRetry(url).catch((error: unknown) => error)
+    await vi.runAllTimersAsync()
+
+    expect(await result).toMatchObject({ code })
   })
 
   it("still retries an empty body and returns the events once a real one arrives", async () => {
@@ -127,7 +153,10 @@ describe("youtube subtitles availability lookup", () => {
     const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
     await vi.runAllTimersAsync()
 
-    expect(await result).toMatchObject({ message: "subtitles.errors.fetchSubTimeout" })
+    expect(await result).toMatchObject({
+      message: "subtitles.errors.fetchSubTimeout",
+      code: "SUBTITLES_TRACK_LOAD_FAILED",
+    })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(MAX_PLAYER_WAIT_ATTEMPTS)
   })
 
@@ -161,8 +190,24 @@ describe("youtube subtitles availability lookup", () => {
     const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
     await vi.runAllTimersAsync()
 
-    expect(await result).toMatchObject({ message: "subtitles.errors.fetchSubTimeout" })
+    expect(await result).toMatchObject({
+      message: "subtitles.errors.fetchSubTimeout",
+      code: "SUBTITLES_TIMEOUT",
+    })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(MAX_PLAYER_RESPONSE_WAIT_ATTEMPTS)
+  })
+
+  it("reports a page without a player as a missing video, not a timeout", async () => {
+    const fetcher = new YoutubeSubtitlesFetcher()
+    vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
+      success: false,
+      error: "PLAYER_NOT_FOUND",
+    })
+
+    const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
+    await vi.runAllTimersAsync()
+
+    expect(await result).toMatchObject({ code: "SUBTITLES_VIDEO_NOT_FOUND" })
   })
 
   it("stops waiting once the fetcher is cleaned up", async () => {
@@ -188,9 +233,10 @@ describe("youtube subtitles availability lookup", () => {
       .spyOn(fetcher as any, "requestPlayerData")
       .mockResolvedValue({ success: false, error: "TIMEOUT" })
 
-    await expect(fetcher.hasAvailableSubtitles()).rejects.toThrow(
-      "subtitles.errors.fetchSubTimeout",
-    )
+    await expect(fetcher.hasAvailableSubtitles()).rejects.toMatchObject({
+      message: "subtitles.errors.fetchSubTimeout",
+      code: "SUBTITLES_TIMEOUT",
+    })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(1)
   })
 
@@ -459,6 +505,72 @@ describe("youtube subtitles fetcher", () => {
 
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(1)
     expect(tryFastFetchSpy).not.toHaveBeenCalled()
+  })
+
+  it("parses the track again once the AI segmentation switch has changed", async () => {
+    setWatchLocation("test123")
+    const fetcher = new YoutubeSubtitlesFetcher()
+    const setSwitch = (aiSegmentation: boolean) =>
+      vi
+        .spyOn(configStorage, "getLocalConfig")
+        .mockResolvedValue({ videoSubtitles: { aiSegmentation } } as any)
+    vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
+      success: true,
+      data: {
+        videoId: "test123",
+        captionTracks: [
+          {
+            baseUrl: "https://www.youtube.com/api/timedtext?v=test123&lang=en&kind=asr",
+            languageCode: "en",
+            kind: "asr",
+            vssId: "a.en",
+          },
+        ],
+        audioCaptionTracks: [],
+        device: null,
+        cver: null,
+        playerState: 1,
+        selectedTrackLanguageCode: "en",
+        selectedTrackVssId: "a.en",
+        defaultCaptionTrackIndex: null,
+        cachedTimedtextUrl: null,
+      },
+    })
+    const download = vi.spyOn(fetcher as any, "fetchWithRetry").mockResolvedValue([
+      {
+        tStartMs: 0,
+        dDurationMs: 4000,
+        wWinId: 1,
+        segs: [{ utf8: "so" }, { utf8: " here", tOffsetMs: 400 }, { utf8: " we", tOffsetMs: 800 }],
+      },
+      { tStartMs: 1990, dDurationMs: 2010, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+      {
+        tStartMs: 2000,
+        dDurationMs: 4000,
+        wWinId: 1,
+        segs: [{ utf8: "go" }, { utf8: " again", tOffsetMs: 400 }],
+      },
+    ])
+    const texts = async () =>
+      (await fetcher.fetch()).map((fragment) => fragment.text).filter(Boolean)
+
+    setSwitch(false)
+    const lines = await texts()
+    const held = await fetcher.fetch()
+    expect(lines.length).toBeLessThan(5)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(true)
+
+    setSwitch(true)
+    // The track is the same, so subtitles that are running go on as they are.
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+    await expect(texts()).resolves.toEqual(["so", "here", "we", "go", "again"])
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+    await expect(fetcher.shouldUseSameTrack(await fetcher.fetch())).resolves.toBe(true)
+    expect(download).toHaveBeenCalledTimes(2)
+
+    setSwitch(false)
+    await expect(texts()).resolves.toEqual(lines)
   })
 
   it("falls back to the slower POT flow when the fast fetch fails", async () => {

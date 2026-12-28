@@ -19,6 +19,8 @@ export function DownloadSourceSubtitles() {
     try {
       await downloadSourceSubtitles()
     } catch (error) {
+      // The video changed under the download; its message is untranslated English.
+      if (error instanceof DOMException && error.name === "AbortError") return
       toastManager.add({
         type: "error",
         title: error instanceof Error ? error.message : String(error),

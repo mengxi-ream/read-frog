@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT } from "@/utils/constants/prompt"
 import {
+  LONGEST_CUE_CHARS_CJK,
+  LONGEST_CUE_WORDS,
   MAX_CHARS_CJK,
   MAX_WORDS,
   MIN_STANDALONE_CUE_DURATION_MS,
@@ -67,6 +69,14 @@ describe("subtitles segmentation prompt", () => {
     const { systemPrompt, prompt } = getSubtitlesSegmentationPrompt('[{"s":0,"e":1,"t":"x"}]')
     expect(systemPrompt).toBe(DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT)
     expect(prompt).toContain('[{"s":0,"e":1,"t":"x"}]')
+  })
+
+  it("states one limit throughout for cues to recut", () => {
+    const { systemPrompt } = getSubtitlesSegmentationPrompt("[]", { recut: true })
+
+    expect(systemPrompt).toContain(`${LONGEST_CUE_WORDS} words or ${LONGEST_CUE_CHARS_CJK} char`)
+    expect(systemPrompt).not.toContain(`${MAX_WORDS} words`)
+    expect(systemPrompt).not.toContain(`${MAX_CHARS_CJK} characters`)
   })
 
   it("counts the fragments as content", () => {

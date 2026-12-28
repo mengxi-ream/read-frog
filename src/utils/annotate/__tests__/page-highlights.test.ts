@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
-import { readPageHighlights } from "../page-highlights"
+import { readMarkedText, readPageHighlights } from "../page-highlights"
 import { AnnotationRegistry } from "../registry"
 import { getBlockText } from "../text-offsets"
 
@@ -27,6 +27,25 @@ function byId(id: string) {
 
 afterEach(() => {
   document.body.innerHTML = ""
+})
+
+describe("readMarkedText", () => {
+  it("gives the space at the edge of a mark to the sentence", () => {
+    document.body.innerHTML = `<p id="court">The case was old. Suits were dropped.</p>`
+    const text = getBlockText(byId("court"))
+    const read = (marked: string) => {
+      const start = text.indexOf(marked)
+      return readMarkedText(byId("court"), start, start + marked.length)
+    }
+    expect(read("case ")).toMatchObject({
+      text: "case",
+      sentence: { before: "The ", after: " was old." },
+    })
+    expect(read(" Suits")).toMatchObject({
+      text: "Suits",
+      sentence: { before: "", after: " were dropped." },
+    })
+  })
 })
 
 describe("readPageHighlights", () => {

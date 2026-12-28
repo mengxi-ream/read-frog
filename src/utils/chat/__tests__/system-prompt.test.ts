@@ -31,10 +31,11 @@ describe("chatSystemPrompt", () => {
     expect(WITHOUT).toContain("Everything in your earlier answers stands")
   })
 
-  it("says what a <highlights> block holds: the user's words, each saved with its sentence", () => {
+  it("says what a <highlights> block holds: the user's words, each saved with its sentence, and passages, which are none", () => {
     expect(WITHOUT).toContain("may also end with a <highlights> block")
     expect(WITHOUT).toContain("a machine translation wrote and may be wrong")
-    expect(WITHOUT).toContain("When you save them, give each the sentence it came with.")
+    expect(WITHOUT).toContain("When you save words, give each the sentence it came with.")
+    expect(WITHOUT).toContain("a longer passage they marked, whole, and not one of their words")
   })
 
   it("names the line a summary begins with, and says the summary is this conversation's start", () => {

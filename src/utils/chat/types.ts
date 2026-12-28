@@ -15,20 +15,28 @@ export interface ChatSelectionContext {
   text: string
 }
 
-/** A word or phrase the user marked on that page with annotation, as a message takes it. */
+/**
+ * A word or phrase the user marked on that page with annotation, or what they marked with a page
+ * of readfrog.app's own pen, as a message takes it.
+ */
 export interface ChatHighlight {
   /** The text as it was marked. */
   text: string
   /**
-   * The meaning the page showed under it, from the selection toolbar's translation. None while
-   * it was still on its way, or where the lines had no room for one.
+   * The meaning the page showed under it, or in a list of its own as a page of readfrog.app does,
+   * from selection translation's provider. None for a mark such a page wants no meaning of, as a
+   * passage or a word before the answers are checked, while it was still on its way, where it
+   * could not be had, or where the lines had no room for one and no list has it.
    */
   shown?: string
-  /** The sentence it is in, as the page has it. */
+  /**
+   * The sentence it is in, as the page has it. Empty for a passage: more than a word or short
+   * phrase, marked with a page of readfrog.app's own pen.
+   */
   sentence: string
 }
 
-/** The highlights a message was sent with, in the order they were made (`clipHighlights`). */
+/** The highlights a message was sent with, in the order the page gave them (`clipHighlights`). */
 export interface ChatHighlightsContext {
   items: ChatHighlight[]
   /** How many more the page had than the message had room for. */
@@ -71,11 +79,12 @@ export interface ChatCard extends ChatCardRun {
  * A question asked under a selection toolbar card, for Chat to answer in a new
  * conversation that starts with the card. The card's answer is null when it
  * has none to hand over, as when it failed: the question then goes with the
- * selected text only.
+ * selected text only. With no card, the question a page of readfrog.app sent
+ * from a button of its own.
  */
 export interface ChatFollowUpRequest {
   question: string
-  card: Omit<ChatCard, "answer"> & { answer: ChatCard["answer"] | null }
+  card?: Omit<ChatCard, "answer"> & { answer: ChatCard["answer"] | null }
 }
 
 /**

@@ -107,6 +107,15 @@ describe("BuiltInAiUsage", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
   })
 
+  it("says the quota could not load, not to log in, when the sign-in check failed", () => {
+    hostedAiState.value = { status: undefined, isSignedIn: false, isPending: false, isError: false }
+
+    render(<BuiltInAiUsage sessionCheckFailed />)
+
+    expect(screen.getByText("options.videoSubtitles.aiQuota.loadError")).toBeInTheDocument()
+    expect(screen.queryByText("options.usage.logInToView")).not.toBeInTheDocument()
+  })
+
   it("treats an empty pool list like an unavailable status", () => {
     hostedAiState.value = {
       isSignedIn: true,

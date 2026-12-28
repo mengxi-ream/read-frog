@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { CourseraSubtitlesFetcher } from ".."
+import { markActiveCourseraPlayer } from "@/utils/subtitles/video-id"
+import { CourseraSubtitlesFetcher, watchCourseraTrackChoices } from ".."
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 
@@ -22,6 +23,19 @@ function mountPlayer(...tracks: ReturnType<typeof track>[]) {
   })
   document.body.innerHTML = `<div data-testid="playerContainer"><video src="https://example.com/video.mp4"></video></div>`
   Object.defineProperty(document.querySelector("video"), "textTracks", { value: textTracks })
+}
+
+// As the reader does: the player shows the track, and the click lands on its name in the menu.
+function pickInPlayer(picked: ReturnType<typeof track>, ...others: ReturnType<typeof track>[]) {
+  picked.mode = "showing"
+  for (const other of others) other.mode = "disabled"
+  markActiveCourseraPlayer()
+  const menu = document.createElement("div")
+  menu.dataset.testid = "settingsMenuPopup"
+  menu.innerHTML = `<ul role="menu"><li role="menuitemradio"><div>${picked.label}</div></li></ul>`
+  document.body.append(menu)
+  menu.querySelector("div")!.click()
+  menu.remove()
 }
 
 function answerCourseLanguage(language: string | null) {
@@ -97,6 +111,75 @@ describe("CourseraSubtitlesFetcher", () => {
     await new CourseraSubtitlesFetcher().fetch()
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(fetchMock.mock.calls[0]?.[0].searchParams.get("slug")).toBe("spanish-course")
+  })
+
+  it("reads the track the reader picked in the player, and follows them to another", async () => {
+    openLecture("picked-course")
+    answerCourseLanguage("en")
+    const english = track("en", "hello")
+    const chinese = track("zh-CN", "你好", "disabled")
+    const german = track("de", "hallo", "disabled")
+    mountPlayer(english, chinese, german)
+    const unwatch = watchCourseraTrackChoices()
+    const fetcher = new CourseraSubtitlesFetcher()
+
+    pickInPlayer(chinese, english, german)
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "你好", start: 0, end: 1000 }])
+    expect(fetcher.getSourceLanguage()).toBe("zh-CN")
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+
+    pickInPlayer(german, english, chinese)
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hallo", start: 0, end: 1000 }])
+
+    // Subtitles turned off in the player: back to the course's own language.
+    german.mode = "disabled"
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hello", start: 0, end: 1000 }])
+    unwatch()
+  })
+
+  it("counts a pick made with the keyboard", async () => {
+    openLecture("keyboard-course")
+    answerCourseLanguage("en")
+    const english = track("en", "hello")
+    const german = track("de", "hallo", "showing")
+    mountPlayer(english, german)
+    const unwatch = watchCourseraTrackChoices()
+    markActiveCourseraPlayer()
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div data-testid="settingsMenuPopup"><li role="menuitemradio">de</li></div>`,
+    )
+    document
+      .querySelector("[data-testid=settingsMenuPopup] li")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+
+    await expect(new CourseraSubtitlesFetcher().fetch()).resolves.toEqual([
+      { text: "hallo", start: 0, end: 1000 },
+    ])
+    unwatch()
+  })
+
+  it("does not take another option of the settings menu for a subtitle pick", async () => {
+    openLecture("audio-course")
+    answerCourseLanguage("en")
+    const english = track("en", "hello")
+    const german = track("de", "hallo", "showing")
+    mountPlayer(english, german)
+    const unwatch = watchCourseraTrackChoices()
+    markActiveCourseraPlayer()
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div data-testid="settingsMenuPopup"><li role="menuitemradio">Deutsch (KI-generiert)</li></div>`,
+    )
+    document.querySelector<HTMLElement>("[data-testid=settingsMenuPopup] li")!.click()
+
+    await expect(new CourseraSubtitlesFetcher().fetch()).resolves.toEqual([
+      { text: "hello", start: 0, end: 1000 },
+    ])
+    unwatch()
   })
 
   it("finds the video of a player Coursera replaced, before the next check", async () => {

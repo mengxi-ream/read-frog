@@ -10,7 +10,11 @@ const mocks = vi.hoisted(() => ({
   toastClose: vi.fn<(id?: string) => void>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
   openOptionsPage: vi.fn<(options: { route: string }) => Promise<void>>(async () => {}),
-  session: { data: null as { user: { id: string } } | null, isPending: false },
+  session: {
+    data: null as { user: { id: string } } | null,
+    isPending: false,
+    error: null as { status: number } | null,
+  },
   plan: null as string | null | undefined,
   statuses: [] as Array<{ featureKey: string; hasLLMProvider: boolean }>,
 }))
@@ -67,7 +71,7 @@ function turnOn() {
 }
 
 afterEach(() => {
-  mocks.session = { data: null, isPending: false }
+  mocks.session = { data: null, isPending: false, error: null }
   mocks.plan = null
   mocks.statuses = ON_LLM
   vi.clearAllMocks()
@@ -91,15 +95,22 @@ describe("AI Smart Context in the popup", () => {
   })
 
   it("asks a free account to upgrade too", () => {
-    mocks.session = { data: { user: { id: "u" } }, isPending: false }
+    mocks.session = { data: { user: { id: "u" } }, isPending: false, error: null }
     mocks.plan = "free"
     turnOn()
 
     expect(mocks.toastAdd.mock.calls[0]![0].title).toBe("popup.aiSmartContextNotice.upgrade")
   })
 
+  it("asks nobody to upgrade when the session couldn't be read: it may be a member's", () => {
+    mocks.session = { data: null, isPending: false, error: { status: 500 } }
+    turnOn()
+
+    expect(mocks.toastAdd).not.toHaveBeenCalled()
+  })
+
   it("names a member's features that run on no LLM, with the way to their settings", () => {
-    mocks.session = { data: { user: { id: "u" } }, isPending: false }
+    mocks.session = { data: { user: { id: "u" } }, isPending: false, error: null }
     mocks.plan = "pro"
     mocks.statuses = [
       { featureKey: "pageTranslation", hasLLMProvider: false },
@@ -123,7 +134,7 @@ describe("AI Smart Context in the popup", () => {
   })
 
   it("says nothing to a member whose features all run on an LLM, nor on turning it off", () => {
-    mocks.session = { data: { user: { id: "u" } }, isPending: false }
+    mocks.session = { data: { user: { id: "u" } }, isPending: false, error: null }
     mocks.plan = "ultra"
     const toggle = turnOn()
     expect(mocks.toastAdd).not.toHaveBeenCalled()

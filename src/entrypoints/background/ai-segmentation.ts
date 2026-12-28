@@ -9,6 +9,7 @@ import {
   getProviderCacheIdentity,
 } from "@/utils/providers/provider-ref"
 import { parseSimplifiedVttToFragments } from "@/utils/subtitles/processor/ai-segmentation"
+import { isInSameWords } from "@/utils/subtitles/processor/recut"
 import { generateTextForProviderRef } from "./background-stream"
 
 const log = createLogger("background/ai-segmentation")
@@ -20,6 +21,8 @@ const THINK_TAG_RE = /<\/think>([\s\S]*)/
 interface AiSegmentSubtitlesData {
   jsonContent: string
   providerRef: PromptableProviderRef
+  /** The fragments are the words of cues to recut (see `AiSegmentationOptions`). */
+  recut?: boolean
 }
 
 /**
@@ -57,7 +60,7 @@ function countCues(jsonContent: string): number | undefined {
  * Run AI segmentation on JSON subtitle content
  */
 export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promise<string> {
-  const { jsonContent, providerRef } = data
+  const { jsonContent, providerRef, recut = false } = data
 
   if (!jsonContent) {
     throw new Error("jsonContent is required for AI segmentation")
@@ -73,7 +76,11 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
 
   // The ref is resolved on the content side, where a session already holds one:
   // resolving here would cost a hostedAi.status round trip per block.
-  const cacheKey = Sha256Hex(Sha256Hex(jsonContent), getProviderCacheIdentity(providerRef))
+  const cacheKey = Sha256Hex(
+    Sha256Hex(jsonContent),
+    getProviderCacheIdentity(providerRef),
+    ...(recut ? ["recut"] : []),
+  )
   const cached = await db.aiSegmentationCache.get(cacheKey)
   if (cached) {
     if (parseSimplifiedVttToFragments(cached.result).length > 0) {
@@ -85,7 +92,9 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
     await db.aiSegmentationCache.delete(cacheKey)
   }
 
-  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(jsonContent)
+  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(jsonContent, {
+    recut,
+  })
 
   try {
     const segmentedVtt = await generateTextForProviderRef({
@@ -109,8 +118,21 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
     // Parse-check before caching: a cached result that yields no cues would be
     // served on every later attempt for this chunk, pinning the failure until
     // the provider's cache identity changes.
-    if (parseSimplifiedVttToFragments(result).length === 0) {
+    const cues = parseSimplifiedVttToFragments(result)
+    if (cues.length === 0) {
       throw new Error("AI segmentation returned an unparseable result")
+    }
+    // The page refuses such an answer for a recut, so caching it would pin that failure too.
+    if (recut) {
+      const words: { t: string }[] = JSON.parse(jsonContent)
+      if (
+        !isInSameWords(
+          words.map((word) => word.t),
+          cues,
+        )
+      ) {
+        throw new Error("AI segmentation returned other words than it was given")
+      }
     }
 
     await db.aiSegmentationCache.put({

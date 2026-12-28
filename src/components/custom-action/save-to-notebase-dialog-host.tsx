@@ -47,7 +47,7 @@ import {
 } from "@/utils/notebase/pending-save"
 import { orpc, orpcClient } from "@/utils/orpc/client"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
-import { showNotebaseLimitExceededToast } from "./notebase-limit-toast"
+import { showNotebaseLimitExceededToast } from "./notebase-toasts"
 import { saveToNotebaseDialogAtom } from "./save-to-notebase-dialog-atom"
 
 const log = createLogger("custom-action/save-to-notebase-dialog-host")

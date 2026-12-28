@@ -6,6 +6,7 @@ import { dequal } from "dequal"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config-storage-key"
 import { createLogger } from "@/utils/logging/logger"
+import { getReplacedBuiltInAiModelId } from "./replaced-models"
 
 const log = createLogger("hosted-ai/models")
 
@@ -64,6 +65,17 @@ export function watchStoredHostedAiModels(
   })
 }
 
+/** As `getHostedAiReasoningChoice`, from a config nothing has checked. */
+function readLevel(models: unknown, modelId: string, use: HostedAiReasoningUse): unknown {
+  const settings = isRecord(models) && Object.hasOwn(models, modelId) ? models[modelId] : undefined
+  const reasoning = isRecord(settings) ? settings.reasoning : undefined
+  if (isRecord(reasoning) && Object.hasOwn(reasoning, use)) {
+    return reasoning[use]
+  }
+  const replacedModelId = getReplacedBuiltInAiModelId(modelId)
+  return replacedModelId === undefined ? undefined : readLevel(models, replacedModelId, use)
+}
+
 /**
  * The reasoning level the user picked for one use of a model (a feature, an AI
  * action by its id, or the Translation Hub's own use), read straight from the
@@ -80,10 +92,7 @@ export async function readHostedAiReasoningChoice(
     const config = await storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`)
     const models =
       isRecord(config) && isRecord(config.builtInAi) ? config.builtInAi.models : undefined
-    const settings =
-      isRecord(models) && Object.hasOwn(models, modelId) ? models[modelId] : undefined
-    const reasoning = isRecord(settings) ? settings.reasoning : undefined
-    const level = isRecord(reasoning) && Object.hasOwn(reasoning, use) ? reasoning[use] : undefined
+    const level = readLevel(models, modelId, use)
     return isHostedAiReasoning(level) ? level : undefined
   } catch (error) {
     log.warn("Failed to read the reasoning level", { error })

@@ -41,6 +41,7 @@ describe("aiSubtitlesFetcher", () => {
     expect(requestAiSubtitles).toHaveBeenCalledTimes(1)
     expect(fetcher.getSourceLanguage()).toBe("en")
     expect(fetcher.isPreSegmented()).toBe(true)
+    expect(fetcher.isRecutByAi()).toBe(true)
     await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
   })
 

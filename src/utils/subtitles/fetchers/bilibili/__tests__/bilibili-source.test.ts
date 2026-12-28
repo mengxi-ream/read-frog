@@ -34,6 +34,7 @@ function response(overrides: Partial<BilibiliSubtitlesResponse> = {}): BilibiliS
     requestId: "1",
     cid: 42,
     subtitles: [AI, HUMAN],
+    needsLogin: false,
     ...overrides,
   }
 }

@@ -1,5 +1,5 @@
 import { defineContentScript } from "#imports"
-import { isReadFrogEbookSection } from "@/utils/ebook-section"
+import { isReadFrogEbookSection } from "@/utils/ebook-section-document"
 import { registerIframeSelectionTrigger } from "@/utils/iframe-selection-trigger"
 import { sendMessage } from "@/utils/message"
 

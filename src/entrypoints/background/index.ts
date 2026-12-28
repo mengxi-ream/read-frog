@@ -140,6 +140,8 @@ export default defineBackground({
       },
       startFollowUp: startChatFollowUp,
       onFollowUpSent: ({ card }, shown) => {
+        // The website records the questions its own buttons send.
+        if (!card) return
         void captureSidePanelEventInBackground({
           event: "chat_follow_up_sent",
           properties: {

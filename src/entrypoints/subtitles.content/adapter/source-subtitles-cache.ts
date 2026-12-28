@@ -48,7 +48,7 @@ export class SourceSubtitlesCache {
     assertCurrent()
     // Asking the fetcher can cost a round trip to the page, so skip it when nothing is cached.
     const hasCachedSource = this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0
-    const useSameTrack = hasCachedSource && (await fetcher.shouldUseSameTrack())
+    const useSameTrack = hasCachedSource && (await fetcher.shouldUseSameTrack(this.sourceSubtitles))
     assertCurrent()
 
     if (useSameTrack && this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0) {
@@ -66,8 +66,12 @@ export class SourceSubtitlesCache {
       throw new NoSubtitlesError()
     }
 
-    const subtitles = await fetcher.fetch()
-    assertCurrent()
+    let subtitles: SubtitlesFragment[]
+    try {
+      subtitles = await fetcher.fetch()
+    } finally {
+      assertCurrent()
+    }
     if (subtitles.length === 0) {
       throw new NoSubtitlesError()
     }

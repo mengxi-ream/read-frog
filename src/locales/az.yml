@@ -10,6 +10,8 @@ account:
   grantAccess: İcazə ver
   grantAccessHint: readfrog.app girişi lazımdır
   grantAccessError: İcazə verilə bilmədi. Yenidən cəhd edin.
+  checkFailed: Giriş yoxlanıla bilmədi
+  checkFailedRetry: Yenidən cəhd et
 dataTypes:
   string: Mətn
   number: Ədəd
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "Bu səhifəni əlavə et"
       detachPage: "Bu səhifəni əlavə etmə"
       detachSelection: "Seçilmiş mətni əlavə etmə"
-      highlightsOne: "$1 qeyd edilmiş söz"
-      highlightsOther: "$1 qeyd edilmiş söz"
-      wordsOne: "$1 söz"
-      wordsOther: "$1 söz"
+      highlightsOne: "$1 işarələmə"
+      highlightsOther: "$1 işarələmə"
       goesWithMessage: "Mesajınızla birlikte göndərilir"
-      detachHighlights: "Qeyd edilmiş sözləri əlavə etmə"
+      detachHighlights: "İşarələmələri əlavə etmə"
       detachHighlight: "“$1” əlavə etmə"
     webAccess:
       label: "Veb girişi"
@@ -1896,6 +1896,7 @@ options:
   chat:
     title: "Söhbət"
     description: "Yan paneldəki süni intellekt söhbəti."
+    demoImageAlt: "Video açıq olan səhifə və yanındakı yan paneldə videonun mətnini oxuyub onu üç bənddə xülasə edən süni intellekt"
     tools:
       title: "Alət icazələri"
       description: "Süni intellekt hər aləti işlətməzdən əvvəl səndən soruşsun, ya yox. Qeydləri dəyişən və ya silən alətlər standart olaraq hər dəfə soruşur."
@@ -1918,6 +1919,9 @@ options:
       title: Səs
       selectPlaceholder: Səs seçin
       noVoicesFound: Səs tapılmadı
+      preview: "$1 səsini dinlə"
+      stopPreview: "$1 səsini dayandır"
+      previewFailed: "$1 səsi oxudulmadı. Yenidən cəhd et"
       readFrog:
         title: Read Frog səsindən istifadə et
         description: Aktiv olduqda mətn Read Frog-un, deaktiv olduqda isə Microsoft Edge-in səs xidməti ilə oxunur.
@@ -2450,6 +2454,11 @@ subtitles:
     seconds: "~$1 san"
     minutes: "~$1 dəq"
   aiSubtitlesHint: "Təkmil süni intellektlə nitqin tanınması dəqiq subtitrlər yaradır. Rəsmi subtitrlər olmadıqda da əlçatandır. Yaradılarkən videoya baxmağa davam edin; subtitrlər hazır olanda özü görünəcək."
+  noSubtitlesPrompt:
+    none: "Subtitr yoxdur"
+    tryAi: "Subtitr yoxdur. Sİ-ni sına"
+    transcribe: "Sİ ilə yarat"
+    quotaUsedUp: "Sİ subtitr kvotası bitib"
   requestAiSubtitles: Süni intellekt subtitrləri istə
   usingAiSubtitles: Süni intellekt subtitrlərindən istifadə olunur
   settings: Subtitr ayarları

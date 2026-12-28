@@ -5,8 +5,8 @@ import { isFeatureOn } from "@/utils/features"
 export type SidePanelToolId = "chat" | "translate" | "review"
 
 /**
- * A tool the panel was asked to show, and what asked: a shortcut, or for Chat a follow-up or
- * annotation mode's Ask Chat.
+ * A tool the panel was asked to show, and what asked: a shortcut, or for Chat a follow-up,
+ * annotation mode's Ask Chat or a page's question.
  */
 export interface SidePanelToolRequest {
   tool: SidePanelToolId

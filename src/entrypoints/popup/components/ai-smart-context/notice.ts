@@ -15,7 +15,7 @@ export type SmartContextNotice<K extends string = string> =
 
 /**
  * Whether the account is a member, from the signed-in user and their plan: `undefined` while
- * either is unknown (loading, or the plan lookup failed).
+ * either is unknown (loading, or its lookup failed).
  */
 export function isMemberPlan({
   signedIn,

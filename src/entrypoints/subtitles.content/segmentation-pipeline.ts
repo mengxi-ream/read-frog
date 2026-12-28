@@ -4,6 +4,7 @@ import { PROCESS_LOOK_AHEAD_MS } from "@/utils/constants/subtitles"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
 import { aiSegmentBlock } from "@/utils/subtitles/processor/ai-segmentation"
 import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
+import { endChunkAtSentence } from "@/utils/subtitles/processor/segmentation-chunk"
 
 export type ChunkSegmentedHandler = (
   chunk: SubtitlesFragment[],
@@ -23,6 +24,7 @@ export class SegmentationPipeline {
   private getVideoElement: () => HTMLVideoElement | null
   private getSourceLanguage: () => string
   private preSegmented: boolean
+  private recut: boolean
   private onChunkSegmented: ChunkSegmentedHandler | null
   /**
    * Resolved once per session by the adapter and narrowed to a promptable
@@ -30,8 +32,8 @@ export class SegmentationPipeline {
    * nor sends a translate-only provider on a doomed generation per chunk.
    * Null means AI segmentation cannot run (no provider, the provider has no
    * model to prompt, or the hosted tier was unavailable when the session
-   * started); chunks then fall back to rule-based optimization until a new
-   * session resolves a fresh ref.
+   * started); chunks then fall back to `applyRules` alone until a new session
+   * resolves a fresh ref.
    */
   private providerRef: PromptableProviderRef | null
 
@@ -42,6 +44,8 @@ export class SegmentationPipeline {
     getSourceLanguage: () => string
     providerRef: PromptableProviderRef | null
     preSegmented?: boolean
+    /** Pre-segmented cues the AI recuts all the same (`SubtitlesFetcher.isRecutByAi`). */
+    recut?: boolean
     onChunkSegmented?: ChunkSegmentedHandler
   }) {
     this.rawFragments = options.rawFragments
@@ -50,6 +54,7 @@ export class SegmentationPipeline {
     this.getSourceLanguage = options.getSourceLanguage
     this.providerRef = options.providerRef
     this.preSegmented = options.preSegmented ?? false
+    this.recut = options.recut ?? false
     this.onChunkSegmented = options.onChunkSegmented ?? null
   }
 
@@ -109,38 +114,34 @@ export class SegmentationPipeline {
 
     chunk.forEach((f) => this.segmentedRawStarts.add(f.start))
 
-    if (this.preSegmented) {
-      this.replaceProcessedChunk(chunk, chunk)
-      return true
-    }
-
-    if (!this.providerRef) {
+    if (!this.providerRef || (this.preSegmented && !this.recut)) {
       // Do not leave starts marked segmented with no replacement (would skip forever).
-      const optimized = optimizeSubtitles(chunk, this.getSourceLanguage())
-      this.replaceProcessedChunk(chunk, optimized)
+      this.replaceProcessedChunk(chunk, this.applyRules(chunk))
       return true
     }
 
     try {
-      const segmented = await aiSegmentBlock(chunk, this.providerRef)
+      const segmented = await aiSegmentBlock(chunk, this.providerRef, { recut: this.recut })
       // Session may have been torn down while the AI call was in flight.
       if (this.stopped) {
         chunk.forEach((f) => this.segmentedRawStarts.delete(f.start))
         return true
       }
-      const optimized = optimizeSubtitles(segmented, this.getSourceLanguage())
-      this.replaceProcessedChunk(chunk, optimized)
+      this.replaceProcessedChunk(chunk, this.applyRules(segmented))
     } catch {
       if (this.stopped) {
         chunk.forEach((f) => this.segmentedRawStarts.delete(f.start))
         return true
       }
       chunk.forEach((f) => this.aiSegmentFailedRawStarts.add(f.start))
-      const optimized = optimizeSubtitles(chunk, this.getSourceLanguage())
-      this.replaceProcessedChunk(chunk, optimized)
+      this.replaceProcessedChunk(chunk, this.applyRules(chunk))
     }
 
     return true
+  }
+
+  private applyRules(fragments: SubtitlesFragment[]): SubtitlesFragment[] {
+    return this.preSegmented ? fragments : optimizeSubtitles(fragments, this.getSourceLanguage())
   }
 
   private replaceProcessedChunk(chunk: SubtitlesFragment[], nextFragments: SubtitlesFragment[]) {
@@ -163,9 +164,11 @@ export class SegmentationPipeline {
 
   private findNextChunk(currentTimeMs: number): SubtitlesFragment[] {
     const searchStart = Math.max(0, currentTimeMs - 10_000)
-    const firstUnprocessed = this.rawFragments.find(
-      (f) => f.start >= searchStart && !this.segmentedRawStarts.has(f.start),
+    const isUnprocessed = (f: SubtitlesFragment) => !this.segmentedRawStarts.has(f.start)
+    const firstIndex = this.rawFragments.findIndex(
+      (f) => f.start >= searchStart && isUnprocessed(f),
     )
+    const firstUnprocessed = this.rawFragments[firstIndex]
     if (!firstUnprocessed) return []
 
     // Only segment chunks within the look-ahead window ahead of the current
@@ -181,11 +184,19 @@ export class SegmentationPipeline {
     if (firstUnprocessed.start > currentTimeMs + lookAheadMs) return []
 
     const windowEnd = firstUnprocessed.start + lookAheadMs
-    return this.rawFragments.filter(
-      (f) =>
-        f.start >= firstUnprocessed.start &&
-        f.start < windowEnd &&
-        !this.segmentedRawStarts.has(f.start),
-    )
+    // One unbroken run: `replaceProcessedChunk` drops every cue between a chunk's two ends, so one
+    // that reached past fragments already segmented would take their cues with it for good.
+    let end = firstIndex + 1
+    while (
+      end < this.rawFragments.length &&
+      this.rawFragments[end]!.start < windowEnd &&
+      isUnprocessed(this.rawFragments[end]!)
+    ) {
+      end++
+    }
+    const chunk = this.rawFragments.slice(firstIndex, end)
+    const next = this.rawFragments[end]
+    const runsOn = next !== undefined && isUnprocessed(next)
+    return runsOn ? endChunkAtSentence(chunk, next) : chunk
   }
 }

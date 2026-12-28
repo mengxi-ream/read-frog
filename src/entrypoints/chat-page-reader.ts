@@ -2,7 +2,7 @@ import type { ExtractedPage } from "@/utils/chat/read-page"
 import { defineUnlistedScript } from "#imports"
 import { PAGE_MAX_CHARS } from "@/utils/chat/read-page"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
-import { isReadFrogEbookSection } from "@/utils/ebook-section"
+import { isReadFrogEbookSection } from "@/utils/ebook-section-document"
 import { extractPageContent } from "@/utils/host/translate/webpage-context"
 import { setupContentScriptLogging } from "@/utils/logging/setup"
 

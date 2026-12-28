@@ -1,3 +1,4 @@
+import type { CapturedSubtitles } from "./player-info-capture"
 import type { BilibiliSubtitlesResponse } from "@/utils/subtitles/fetchers/bilibili"
 import type {
   BilibiliPlayingPart,
@@ -22,7 +23,13 @@ interface PartRequest {
 }
 
 function emptyResponse(requestId: string): BilibiliSubtitlesResponse {
-  return { type: BILIBILI_SUBTITLES_RESPONSE_TYPE, requestId, cid: null, subtitles: null }
+  return {
+    type: BILIBILI_SUBTITLES_RESPONSE_TYPE,
+    requestId,
+    cid: null,
+    subtitles: null,
+    needsLogin: false,
+  }
 }
 
 function playingPartResponse({
@@ -58,7 +65,7 @@ function findPlayingPart(partId: string): BilibiliPlayingPart | null {
 
 // For a page script injected after the player asked, as on a Firefox update or a dev reload: the
 // player's signed url is still in the resource timeline, and asking it again answers for this part.
-async function refetchSubtitles(cid: number): Promise<unknown[] | null> {
+async function refetchSubtitles(cid: number): Promise<CapturedSubtitles | null> {
   const signedUrl = performance
     .getEntriesByType("resource")
     .map((entry) => entry.name)
@@ -98,10 +105,16 @@ async function answerSubtitles({
   if (part === null) return emptyResponse(requestId)
 
   const { cid } = part
-  const subtitles =
+  const captured =
     (await pollUntil(() => findCapturedSubtitles(cid), untilDeadline(deadline))) ??
     (await refetchSubtitles(cid))
-  return { type: BILIBILI_SUBTITLES_RESPONSE_TYPE, requestId, cid, subtitles }
+  return {
+    type: BILIBILI_SUBTITLES_RESPONSE_TYPE,
+    requestId,
+    cid,
+    subtitles: captured?.subtitles ?? null,
+    needsLogin: captured?.needsLogin ?? false,
+  }
 }
 
 async function answerPlayingPart({

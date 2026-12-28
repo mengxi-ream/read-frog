@@ -10,6 +10,8 @@ account:
   grantAccess: 授予存取權限
   grantAccessHint: 需要存取 readfrog.app
   grantAccessError: 授予存取權限失敗，請重試
+  checkFailed: 無法確認登入狀態
+  checkFailedRetry: 重試
 dataTypes:
   string: 文字
   number: 數字
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "附上這個網頁"
       detachPage: "不附上這個網頁"
       detachSelection: "不附上選取的文字"
-      highlightsOne: "已標註 $1 個詞"
-      highlightsOther: "已標註 $1 個詞"
-      wordsOne: "$1 個詞"
-      wordsOther: "$1 個詞"
+      highlightsOne: "$1 處標註"
+      highlightsOther: "$1 處標註"
       goesWithMessage: "隨訊息一起傳送"
-      detachHighlights: "不附上標註的詞"
+      detachHighlights: "不附上標註"
       detachHighlight: "不附上「$1」"
     webAccess:
       label: "連網"
@@ -1901,6 +1901,7 @@ options:
   chat:
     title: "對話"
     description: "側邊欄裡的 AI 對話。"
+    demoImageAlt: "網頁上播放著一部影片，旁邊側邊欄裡的 AI 讀了字幕，把影片總結成三點"
     tools:
       title: "工具權限"
       description: "AI 使用每個工具前要不要先問你。會修改或刪除筆記的工具預設每次都會問。"
@@ -1923,6 +1924,9 @@ options:
       title: 語音
       selectPlaceholder: 請選擇一個語音
       noVoicesFound: 找不到語音
+      preview: 試聽 $1
+      stopPreview: 停止試聽 $1
+      previewFailed: 無法播放 $1，請重試
       readFrog:
         title: 使用 Read Frog 語音
         description: 開啟後使用 Read Frog 的語音服務朗讀，關閉後使用 Microsoft Edge 的語音服務。
@@ -2462,6 +2466,11 @@ subtitles:
     seconds: "約 $1 秒"
     minutes: "約 $1 分鐘"
   aiSubtitlesHint: "透過先進 AI 辨識語音生成準確字幕，無官方字幕時依然可用。產生期間可以繼續看影片，字幕好了會自動出現。"
+  noSubtitlesPrompt:
+    none: "沒有字幕"
+    tryAi: "沒有字幕，可用 AI 轉錄"
+    transcribe: "AI 轉錄"
+    quotaUsedUp: "AI 字幕額度已用完"
   requestAiSubtitles: 請求 AI 字幕
   usingAiSubtitles: 正在使用 AI 字幕
   settings: 字幕設定

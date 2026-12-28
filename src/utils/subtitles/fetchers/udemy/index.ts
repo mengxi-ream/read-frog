@@ -16,6 +16,8 @@ const captionFields = {
   // 1 is a caption Udemy finished processing.
   status: z.literal(1),
   url: z.string().nonempty(),
+  // The caption's name in the player's menu, in the language of Udemy's interface.
+  video_label: z.string().optional(),
 }
 
 // Udemy names the language `locale_id` or `locale`, a code or an object, by the fields it serves.
@@ -30,6 +32,47 @@ const captionSchema = z.union([
 ])
 
 type Caption = z.infer<typeof captionSchema>
+
+// The captions menu swaps this list for its settings views, whose options have the same role.
+const PLAYER_TRACK_LIST_SELECTOR =
+  '[data-purpose="captions-dropdown-menu"] [class*="scrollable-tracks"]'
+const PLAYER_TRACK_ITEM_SELECTOR = `${PLAYER_TRACK_LIST_SELECTOR} [role="menuitemradio"]`
+// A lecture id never holds a line break, so one separates it from the picked caption's name.
+const TRACK_KEY_SEPARATOR = "\n"
+
+// Udemy can select a caption on its own, so only one the reader clicked in the menu counts as
+// their pick. Udemy keeps the selection from lecture to lecture, and so does this.
+let pickedLabel: string | null = null
+
+function rememberPlayerPick(event: Event) {
+  const target = event.target instanceof Element ? event.target : null
+  const item = target?.closest(PLAYER_TRACK_ITEM_SELECTOR)
+  if (!item) return
+  // The menu's first item turns captions off.
+  const turnsCaptionsOff = !item.closest("li")?.previousElementSibling
+  pickedLabel = turnsCaptionsOff ? null : item.textContent.trim()
+}
+
+/** Starts on page load, so a pick made before subtitles are turned on still counts. */
+export function watchUdemyTrackChoices(): () => void {
+  // Capture, so the player cannot stop the click before it reaches us.
+  document.addEventListener("click", rememberPlayerPick, true)
+  return () => {
+    document.removeEventListener("click", rememberPlayerPick, true)
+    pickedLabel = null
+  }
+}
+
+function getPlayerPickedLabel(): string | null {
+  // Without the list on the page nothing says the selection changed, so the pick stands.
+  if (pickedLabel === null || !document.querySelector(PLAYER_TRACK_LIST_SELECTOR)) {
+    return pickedLabel
+  }
+  const selected = document.querySelector(`${PLAYER_TRACK_ITEM_SELECTOR}[aria-checked="true"]`)
+  // Forgotten, or the pick would count again each time the list leaves the page.
+  if (selected?.textContent.trim() !== pickedLabel) pickedLabel = null
+  return pickedLabel
+}
 
 // A slug names one course for good, so its id and language are asked once per page.
 const courseBySlug = new Map<string, Course>()
@@ -54,9 +97,13 @@ function languageOf(locale: string): string {
   return locale.split("_")[0] ?? locale
 }
 
-// The other languages Udemy offers are machine translations of the course's own language, so a
-// caption in that language comes first, the uploaded one before Udemy's automatic one.
-function pickCaption(captions: unknown[], courseLocale: string): Caption | null {
+// After the reader's pick: the other languages Udemy offers are machine translations of the
+// course's own, so a caption in that language comes first, the uploaded one before the automatic.
+function pickCaption(
+  captions: unknown[],
+  courseLocale: string,
+  playerPickedLabel: string | null,
+): Caption | null {
   const ready = captions.flatMap((caption) => {
     const parsed = captionSchema.safeParse(caption)
     return parsed.success ? [parsed.data] : []
@@ -65,14 +112,24 @@ function pickCaption(captions: unknown[], courseLocale: string): Caption | null 
   const preferUploaded = (list: Caption[]) =>
     list.find((caption) => caption.source === "manual") ?? list[0]
   return (
+    ready.find((caption) => !!playerPickedLabel && caption.video_label === playerPickedLabel) ??
     preferUploaded(ready.filter((caption) => languageOf(caption.locale_id) === courseLanguage)) ??
     preferUploaded(ready) ??
     null
   )
 }
 
+// The pick is in the key, so picking another caption in the player's menu loads that one.
+function currentTrackKey(): string | null {
+  const lecture = getUdemyLectureId()
+  if (lecture === null) return null
+  const playerPickedLabel = getPlayerPickedLabel()
+  return playerPickedLabel ? [lecture, playerPickedLabel].join(TRACK_KEY_SEPARATOR) : lecture
+}
+
 async function loadTrack(key: string): Promise<SubtitlesTrack> {
-  const { courseSlug, lectureId } = parseUdemyLectureId(key)
+  const [lecture = "", playerPickedLabel = null] = key.split(TRACK_KEY_SEPARATOR)
+  const { courseSlug, lectureId } = parseUdemyLectureId(lecture)
 
   const course = await getCourse(courseSlug)
   if (!course) throw new TrackFileNotLoadedError()
@@ -84,7 +141,11 @@ async function loadTrack(key: string): Promise<SubtitlesTrack> {
   )
   if (!parsedLecture.success) throw new TrackFileNotLoadedError()
 
-  const caption = pickCaption(parsedLecture.data.asset.captions, course.locale.locale)
+  const caption = pickCaption(
+    parsedLecture.data.asset.captions,
+    course.locale.locale,
+    playerPickedLabel,
+  )
   if (!caption) throw new NoSubtitlesError()
 
   // `text()` drops a leading byte order mark, so a WebVTT file starts with its signature here.
@@ -95,6 +156,6 @@ async function loadTrack(key: string): Promise<SubtitlesTrack> {
 }
 
 export const udemyTrackSource: SubtitlesTrackSource = {
-  currentKey: getUdemyLectureId,
+  currentKey: currentTrackKey,
   load: loadTrack,
 }

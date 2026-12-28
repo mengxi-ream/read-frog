@@ -35,7 +35,7 @@ vi.mock("@/utils/auth/safari-session", () => ({
 }))
 
 vi.mock("@/entrypoints/background/difficult-words", () => ({
-  clearDifficultWordsAccessCache: async () => {},
+  clearDifficultWordsSignedOut: async () => {},
   noteDifficultWordsAccount: async () => {},
 }))
 

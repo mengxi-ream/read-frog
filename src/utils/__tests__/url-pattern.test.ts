@@ -248,7 +248,7 @@ describe("getUserSitePatternError", () => {
 
   it("rejects a wildcard glued to text, which would not stop at a label", () => {
     // The reason this rule exists: `*example.com` compiles to a host regex of
-    // `[a-z0-9.-]*example\.com`, which matches notexample.com.
+    // `[^/]*example\.com`, which matches notexample.com.
     expect(getUserSitePatternError("*example.com")).toBe("gluedWildcard")
     expect(getUserSitePatternError("javdb*.com")).toBe("gluedWildcard")
     expect(getUserSitePatternError("*.yna*")).toBe("gluedWildcard")
@@ -340,11 +340,7 @@ describe("urlMatchesPattern", () => {
 
   /**
    * The dot after a leading `*` is optional, and everything about how a stored
-   * `*.host` behaves rests on it. MatchPattern compiles two host regexes — the
-   * pattern as written, and the pattern with a leading `*.` removed, dot
-   * included — so the apex matches. The in-repo wildcard engine mirrors that by
-   * collapsing a leading `[a-z0-9.-]*\.` into `(?:[^.]+\.)*`, which also
-   * allows zero labels.
+   * `*.host` behaves rests on it.
    */
   it("matches apex and subdomains for *. patterns", () => {
     expect(urlMatchesPattern("https://example.com/", "*.example.com")).toBe(true)
@@ -419,8 +415,8 @@ describe("urlMatchesPattern", () => {
     expect(urlMatchesPattern("chrome-extension://abc/options.html", "*")).toBe(false)
   })
 
-  // MatchPattern's own <all_urls> rejects data:, blob: and about: URLs, which
-  // are frames page translation injects into (review of #2482).
+  // data:, blob: and about: URLs are frames page translation injects into
+  // (review of #2482).
   it("matches every URL for <all_urls>, whatever its scheme", () => {
     for (const url of [
       "https://memu.so/SKILL.md",

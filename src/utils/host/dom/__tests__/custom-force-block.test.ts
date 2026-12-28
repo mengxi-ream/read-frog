@@ -83,10 +83,10 @@ describe("site-rule force selectors", () => {
     expect(isSiteRuleForceBlockNodeElement(taskLists, DEFAULT_CONFIG)).toBe(false)
   })
 
-  // PubMed search results wrap each item's content in inline-block containers
-  // (.docsum-wrap / a.docsum-title), which the shallow classifier would treat as
-  // inline and collapse the whole result into one piled-up translation unit.
-  // Forcing them to block keeps the title and abstract snippet as separate units.
+  // PubMed search results put each item in an inline-block .docsum-wrap with an
+  // inline-block title link (a.docsum-title). The shallow classifier reads the
+  // link as inline; forcing both to block keeps the title and the abstract
+  // snippet as separate units.
   it("matches .docsum-wrap on pubmed.ncbi.nlm.nih.gov", () => {
     setHost("pubmed.ncbi.nlm.nih.gov")
 

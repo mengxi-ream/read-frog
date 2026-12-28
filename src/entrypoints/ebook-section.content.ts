@@ -1,7 +1,7 @@
 import { defineContentScript } from "#imports"
 import { env } from "@/env"
 import { runContentLoader } from "@/utils/content-runtime/loader"
-import { isReadFrogEbookSection } from "@/utils/ebook-section"
+import { isReadFrogEbookSection } from "@/utils/ebook-section-document"
 import { SITE_CONTROL_URL_WINDOW_KEY } from "@/utils/site-control"
 
 /**

@@ -10,6 +10,8 @@ account:
   grantAccess: 액세스 허용
   grantAccessHint: readfrog.app 액세스 권한이 필요합니다
   grantAccessError: 액세스 허용에 실패했습니다. 다시 시도해 주세요.
+  checkFailed: 로그인 상태를 확인할 수 없습니다
+  checkFailedRetry: 다시 시도
 dataTypes:
   string: 텍스트
   number: 숫자
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "이 페이지 첨부"
       detachPage: "이 페이지 첨부 안 함"
       detachSelection: "선택한 텍스트 첨부 안 함"
-      highlightsOne: "주석 단 단어 $1개"
-      highlightsOther: "주석 단 단어 $1개"
-      wordsOne: "단어 $1개"
-      wordsOther: "단어 $1개"
+      highlightsOne: "주석 $1개"
+      highlightsOther: "주석 $1개"
       goesWithMessage: "메시지와 함께 보냄"
-      detachHighlights: "주석 단 단어 첨부 안 함"
+      detachHighlights: "주석 첨부 안 함"
       detachHighlight: "“$1” 첨부 안 함"
     webAccess:
       label: "웹 액세스"
@@ -1891,6 +1891,7 @@ options:
   chat:
     title: "채팅"
     description: "사이드 패널의 AI 채팅입니다."
+    demoImageAlt: "동영상을 연 페이지 옆 사이드 패널에서 AI가 자막을 읽고 내용을 세 가지로 요약한 모습"
     tools:
       title: "도구 권한"
       description: "AI가 각 도구를 쓰기 전에 먼저 물어볼지 정합니다. 노트를 수정하거나 삭제하는 도구는 기본적으로 매번 묻습니다."
@@ -1913,6 +1914,9 @@ options:
       title: 음성
       selectPlaceholder: 음성을 선택하세요
       noVoicesFound: 음성을 찾을 수 없습니다
+      preview: "$1 미리 듣기"
+      stopPreview: "$1 미리 듣기 중지"
+      previewFailed: "$1 음성을 재생하지 못했습니다. 다시 시도"
       readFrog:
         title: Read Frog 음성 사용
         description: 켜면 Read Frog의 음성 서비스로, 끄면 Microsoft Edge의 음성 서비스로 읽어 줍니다.
@@ -2452,6 +2456,11 @@ subtitles:
     seconds: "약 $1초"
     minutes: "약 $1분"
   aiSubtitlesHint: "첨단 AI 음성 인식으로 정확한 자막을 생성하며, 공식 자막이 없어도 사용할 수 있습니다. 생성되는 동안 계속 시청하세요. 준비되면 자막이 자동으로 표시됩니다."
+  noSubtitlesPrompt:
+    none: "자막 없음"
+    tryAi: "자막 없음 · AI로 생성 가능"
+    transcribe: "AI로 만들기"
+    quotaUsedUp: "AI 자막 사용량 소진"
   requestAiSubtitles: AI 자막 요청
   usingAiSubtitles: AI 자막 사용 중
   settings: 자막 설정

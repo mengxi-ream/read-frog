@@ -86,12 +86,18 @@ const HIGHLIGHT_CLOSE = /<\s*\/\s*(highlights?)\s*>/gi
 
 function highlightsBlock({ items, omitted }: ChatHighlightsContext): string {
   const lines = items.map(({ text, shown, sentence }) => {
-    // JSON strings, as the page's title is given.
-    const attributes = [`text=${JSON.stringify(oneLine(text, MAX_ANNOTATION_TEXT_LENGTH))}`]
+    // JSON strings, as the page's title is given. A passage has no sentence around it: it is
+    // given whole, in the sentence's place.
+    const attributes = sentence
+      ? [` text=${JSON.stringify(oneLine(text, MAX_ANNOTATION_TEXT_LENGTH))}`]
+      : []
     if (shown)
-      attributes.push(`shown=${JSON.stringify(oneLine(shown, MAX_ANNOTATION_TEXT_LENGTH))}`)
-    const inner = oneLine(sentence, CHAT_SELECTION_MAX_CHARS).replace(HIGHLIGHT_CLOSE, "<\\/$1>")
-    return `<highlight ${attributes.join(" ")}>${inner}</highlight>`
+      attributes.push(` shown=${JSON.stringify(oneLine(shown, MAX_ANNOTATION_TEXT_LENGTH))}`)
+    const inner = oneLine(sentence || text, CHAT_SELECTION_MAX_CHARS).replace(
+      HIGHLIGHT_CLOSE,
+      "<\\/$1>",
+    )
+    return `<highlight${attributes.join("")}>${inner}</highlight>`
   })
   if (omitted) lines.push(`[${omitted} more not included: the message had no room for them]`)
   return `<highlights>\n${lines.join("\n")}\n</highlights>`
@@ -102,11 +108,11 @@ export type UserContentPart = Exclude<UserModelMessage["content"], string>[numbe
 /**
  * A user's message as the model reads it: the images they attached, what they
  * typed or the selection toolbar card they ran, then their date, the page they
- * were on, what they had selected there and the words they had marked on it.
+ * were on, what they had selected there and what they had marked on it.
  * Images come first, as Anthropic advises. Each is given as `image` makes it:
- * the image, or a line in its place. The page, the selection and the marked
- * words ride on the message, not in the system prompt: a prompt that changed
- * with the page could not be served from a provider's prompt cache.
+ * the image, or a line in its place. The page, the selection and the
+ * highlights ride on the message, not in the system prompt: a prompt that
+ * changed with the page could not be served from a provider's prompt cache.
  */
 export function toUserModelMessage(
   message: ChatUIMessage,

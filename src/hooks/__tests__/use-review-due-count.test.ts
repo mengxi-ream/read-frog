@@ -4,12 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderHook, waitFor } from "@testing-library/react"
 import { createElement } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  getQueriesStatus,
-  getReviewTimezone,
-  getSessionStatus,
-  useReviewSession,
-} from "../use-review-due-count"
+import { getQueriesStatus, getReviewTimezone, useReviewSession } from "../use-review-due-count"
 
 const auth = vi.hoisted(() => ({
   session: {} as {
@@ -83,29 +78,6 @@ describe("getReviewTimezone", () => {
     for (const browserZone of ["Etc/Unknown", undefined, "", "Factory"]) {
       expect(getReviewTimezone(undefined, browserZone)).toBe("UTC")
     }
-  })
-})
-
-describe("getSessionStatus", () => {
-  it("is ready with a user, and loading until the session answers", () => {
-    expect(getSessionStatus({ hasUser: true, isPending: false, error: null })).toBe("ready")
-    expect(getSessionStatus({ hasUser: false, isPending: true, error: null })).toBe("loading")
-  })
-
-  it("is a guest only when signed out, not when the session request fails", () => {
-    expect(getSessionStatus({ hasUser: false, isPending: false, error: null })).toBe("guest")
-    expect(getSessionStatus({ hasUser: false, isPending: false, error: { status: 401 } })).toBe(
-      "guest",
-    )
-    expect(getSessionStatus({ hasUser: false, isPending: false, error: { status: 503 } })).toBe(
-      "error",
-    )
-  })
-
-  it("stays ready when a session refresh fails and keeps the user", () => {
-    expect(getSessionStatus({ hasUser: true, isPending: false, error: { status: 503 } })).toBe(
-      "ready",
-    )
   })
 })
 

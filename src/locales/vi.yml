@@ -10,6 +10,8 @@ account:
   grantAccess: Cấp quyền truy cập
   grantAccessHint: Cần quyền truy cập readfrog.app
   grantAccessError: Không thể cấp quyền truy cập. Vui lòng thử lại.
+  checkFailed: Không kiểm tra được đăng nhập
+  checkFailedRetry: Thử lại
 dataTypes:
   string: Văn bản
   number: Số
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "Đính kèm trang này"
       detachPage: "Không đính kèm trang này"
       detachSelection: "Không đính kèm phần đã chọn"
-      highlightsOne: "$1 từ đã chú thích"
-      highlightsOther: "$1 từ đã chú thích"
-      wordsOne: "$1 từ"
-      wordsOther: "$1 từ"
+      highlightsOne: "$1 chú thích"
+      highlightsOther: "$1 chú thích"
       goesWithMessage: "Gửi kèm tin nhắn của bạn"
-      detachHighlights: "Không đính kèm các từ đã chú thích"
+      detachHighlights: "Không đính kèm các chú thích"
       detachHighlight: "Không đính kèm “$1”"
     webAccess:
       label: "Truy cập web"
@@ -1891,6 +1891,7 @@ options:
   chat:
     title: "Trò chuyện"
     description: "Trò chuyện với AI trong bảng bên."
+    demoImageAlt: "Một trang có video, bên cạnh là bảng bên, nơi AI đã đọc bản ghi lời và tóm tắt video thành ba ý"
     tools:
       title: "Quyền dùng công cụ"
       description: "AI có hỏi bạn trước khi dùng từng công cụ hay không. Các công cụ sửa hoặc xóa ghi chú mặc định sẽ hỏi mỗi lần."
@@ -1913,6 +1914,9 @@ options:
       title: Giọng nói
       selectPlaceholder: Chọn giọng nói
       noVoicesFound: Không tìm thấy giọng nói
+      preview: Nghe thử $1
+      stopPreview: Dừng nghe thử $1
+      previewFailed: Không phát được $1. Thử lại
       readFrog:
         title: Dùng giọng Read Frog
         description: Khi bật, văn bản được đọc bằng dịch vụ giọng nói của Read Frog. Khi tắt, dùng dịch vụ của Microsoft Edge.
@@ -2452,6 +2456,11 @@ subtitles:
     seconds: "~$1 giây"
     minutes: "~$1 phút"
   aiSubtitlesHint: "Phụ đề chính xác được tạo bằng công nghệ nhận dạng giọng nói AI tiên tiến, dùng được ngay cả khi không có phụ đề chính thức. Bạn cứ tiếp tục xem video trong lúc tạo; phụ đề sẽ tự hiện khi xong."
+  noSubtitlesPrompt:
+    none: "Không có phụ đề"
+    tryAi: "Không có phụ đề. Thử dùng AI"
+    transcribe: "Dùng AI"
+    quotaUsedUp: "Đã hết hạn mức phụ đề AI"
   requestAiSubtitles: Yêu cầu phụ đề AI
   usingAiSubtitles: Đang dùng phụ đề AI
   settings: Cài đặt phụ đề

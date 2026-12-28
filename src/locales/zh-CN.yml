@@ -10,6 +10,8 @@ account:
   grantAccess: 授予访问权限
   grantAccessHint: 需要访问 readfrog.app
   grantAccessError: 授予访问权限失败，请重试
+  checkFailed: 无法确认登录状态
+  checkFailedRetry: 重试
 dataTypes:
   string: 文本
   number: 数字
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "附上这个网页"
       detachPage: "不附上这个网页"
       detachSelection: "不附上选中的文字"
-      highlightsOne: "已标注 $1 个词"
-      highlightsOther: "已标注 $1 个词"
-      wordsOne: "$1 个词"
-      wordsOther: "$1 个词"
+      highlightsOne: "$1 处标注"
+      highlightsOther: "$1 处标注"
       goesWithMessage: "随消息一起发送"
-      detachHighlights: "不附上标注的词"
+      detachHighlights: "不附上标注"
       detachHighlight: "不附上“$1”"
     webAccess:
       label: "联网"
@@ -1901,6 +1901,7 @@ options:
   chat:
     title: "对话"
     description: "侧边栏里的 AI 对话。"
+    demoImageAlt: "网页上放着一个视频，旁边侧边栏里的 AI 读了字幕，把视频总结成三点"
     tools:
       title: "工具权限"
       description: "AI 用每个工具前要不要先问你。会修改或删除笔记的工具默认每次都问。"
@@ -1923,6 +1924,9 @@ options:
       title: 语音
       selectPlaceholder: 请选择一个声音
       noVoicesFound: 未找到语音
+      preview: 试听 $1
+      stopPreview: 停止试听 $1
+      previewFailed: 无法播放 $1，请重试
       readFrog:
         title: 使用 Read Frog 语音
         description: 开启后使用 Read Frog 的语音服务朗读，关闭后使用 Microsoft Edge 的语音服务。
@@ -2462,6 +2466,11 @@ subtitles:
     seconds: "约 $1 秒"
     minutes: "约 $1 分钟"
   aiSubtitlesHint: "通过先进 AI 识别语音生成准确字幕，无官方字幕时依然可用。生成时可以继续看视频，字幕好了会自动出现。"
+  noSubtitlesPrompt:
+    none: "没有字幕"
+    tryAi: "没有字幕，可用 AI 转录"
+    transcribe: "AI 转录"
+    quotaUsedUp: "AI 字幕额度已用完"
   requestAiSubtitles: 请求 AI 字幕
   usingAiSubtitles: 正在使用 AI 字幕中
   settings: 字幕设置

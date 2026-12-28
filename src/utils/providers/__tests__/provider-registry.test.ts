@@ -89,6 +89,36 @@ describe("getBuiltInAiSelectorItems", () => {
   })
 })
 
+describe("a model listed beside the one that took its place", () => {
+  const SONNET_5_5 = "read-frog-ai:claude-sonnet-5-5"
+  const sonnet = MODELS.find((model) => model.id === "claude-sonnet-5-5")!
+  // As the server lists them while extensions from before v161 are still in use.
+  const BOTH = [
+    ...MODELS.filter((model) => model !== sonnet),
+    { ...sonnet, id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" },
+    { ...sonnet, name: "Claude Sonnet 5.5 → 5.6" },
+  ]
+  const sonnets = (...args: Parameters<typeof getBuiltInAiSelectorItems>) =>
+    getBuiltInAiSelectorItems(...args).flatMap((item) =>
+      item.name.includes("Sonnet") ? [[item.name, item.available]] : [],
+    )
+
+  it("is not offered", () => {
+    expect(sonnets(BOTH, [HAIKU_PROVIDER_ID])).toEqual([["Claude Sonnet 5.6", true]])
+  })
+
+  it("keeps its name and availability while it is selected", () => {
+    expect(sonnets(BOTH, [SONNET_5_5])).toEqual([
+      ["Claude Sonnet 5.6", true],
+      ["Claude Sonnet 5.5 → 5.6", true],
+    ])
+  })
+
+  it("is offered while the list does not have the new one", () => {
+    expect(sonnets(MODELS)).toEqual([["Claude Sonnet 5.5", true]])
+  })
+})
+
 describe("Built-in AI credit rates", () => {
   function getRates(models: unknown) {
     return getBuiltInAiSelectorItems(sanitizeHostedAiModels(models)).map((item) => [

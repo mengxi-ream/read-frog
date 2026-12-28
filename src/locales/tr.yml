@@ -10,6 +10,8 @@ account:
   grantAccess: Erişim ver
   grantAccessHint: readfrog.app erişimi gerekiyor
   grantAccessError: Erişim verilemedi. Lütfen tekrar deneyin.
+  checkFailed: Oturum durumu kontrol edilemedi
+  checkFailedRetry: Tekrar dene
 dataTypes:
   string: Metin
   number: Sayı
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "Bu sayfayı ekle"
       detachPage: "Bu sayfayı ekleme"
       detachSelection: "Seçimi ekleme"
-      highlightsOne: "Not eklenmiş $1 kelime"
-      highlightsOther: "Not eklenmiş $1 kelime"
-      wordsOne: "$1 kelime"
-      wordsOther: "$1 kelime"
+      highlightsOne: "$1 işaretleme"
+      highlightsOther: "$1 işaretleme"
       goesWithMessage: "Mesajınızla birlikte gönderilir"
-      detachHighlights: "Not eklenmiş kelimeleri ekleme"
+      detachHighlights: "İşaretlemeleri ekleme"
       detachHighlight: "“$1” ifadesini ekleme"
     webAccess:
       label: "Web erişimi"
@@ -1891,6 +1891,7 @@ options:
   chat:
     title: "Sohbet"
     description: "Yan paneldeki yapay zekâ sohbeti."
+    demoImageAlt: "Bir video sayfası ve yanındaki yan panelde, videonun dökümünü okuyup üç maddede özetleyen yapay zekâ"
     tools:
       title: "Araç izinleri"
       description: "Yapay zekânın her aracı kullanmadan önce sana sorup sormayacağı. Notları düzenleyen veya silen araçlar varsayılan olarak her seferinde sorar."
@@ -1913,6 +1914,9 @@ options:
       title: Ses
       selectPlaceholder: Bir ses seçin
       noVoicesFound: Ses bulunamadı
+      preview: "$1 sesini dinle"
+      stopPreview: "$1 sesini durdur"
+      previewFailed: "$1 sesi çalınamadı. Tekrar dene"
       readFrog:
         title: Read Frog sesini kullan
         description: Açıkken metni Read Frog, kapalıyken Microsoft Edge sesli okuma hizmeti okur.
@@ -2452,6 +2456,11 @@ subtitles:
     seconds: "~$1 sn"
     minutes: "~$1 dk"
   aiSubtitlesHint: "Gelişmiş yapay zeka ses tanıma ile doğru altyazılar oluşturulur; resmi altyazı olmadığında da kullanılabilir. Oluşturulurken izlemeye devam edebilirsiniz; altyazılar hazır olunca kendiliğinden görünür."
+  noSubtitlesPrompt:
+    none: "Altyazı yok"
+    tryAi: "Altyazı yok. Yapay zekayı dene"
+    transcribe: "Yapay zeka kullan"
+    quotaUsedUp: "Yapay zeka altyazı kotası doldu"
   requestAiSubtitles: Yapay zeka altyazısı iste
   usingAiSubtitles: Yapay zeka altyazısı kullanılıyor
   settings: Altyazı ayarları

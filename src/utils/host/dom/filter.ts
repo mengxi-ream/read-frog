@@ -40,8 +40,8 @@ export function isEditable(element: HTMLElement): boolean {
   return false
 }
 
-// shallow means only check the node itself, not the children
-// if a shallow inline node has children are block node, then it's block node rather than inline node
+// shallow means the labels of the children are not taken into account: walkNode
+// makes an inline node a block node when a forced block is somewhere inside it
 export function isShallowInlineTransNode(node: Node, config?: Config): boolean {
   if (isTextNode(node) && node.textContent?.trim()) {
     return true
@@ -85,6 +85,7 @@ export function isShallowInlineHTMLElement(
   element: HTMLElement,
   computedStyle?: CSSStyleDeclaration,
   config?: Config,
+  isBesideProse?: boolean,
 ): boolean {
   // to prevent too many inline nodes that make <body> as a paragraph node
   if (!element.textContent?.trim()) {
@@ -101,7 +102,9 @@ export function isShallowInlineHTMLElement(
     return true
   }
 
-  return isInlineDisplay(style.display)
+  return (
+    isInlineDisplay(style.display) && !isInlineBlockContainer(element, style, config, isBesideProse)
+  )
 }
 
 // Note: !(inline node) != block node because of `notranslate` class and all cases not in the if else block
@@ -118,6 +121,7 @@ export function isShallowBlockHTMLElement(
   element: HTMLElement,
   computedStyle?: CSSStyleDeclaration,
   config?: Config,
+  isBesideProse?: boolean,
 ): boolean {
   if (isForceBlockTagElement(element, config)) {
     return true
@@ -129,10 +133,80 @@ export function isShallowBlockHTMLElement(
     return false
   }
 
-  return !isInlineDisplay(style.display)
+  return (
+    !isInlineDisplay(style.display) || isInlineBlockContainer(element, style, config, isBesideProse)
+  )
 }
 
 const LETTER_RE = /\p{L}/u
+
+/** Elements that hold one paragraph, whatever its lines look like. */
+const SINGLE_PARAGRAPH_SELECTOR = "p, h1, h2, h3, h4, h5, h6, [role=heading]"
+
+/**
+ * Whether an inline-block element holds paragraphs of its own, such as a card
+ * in a grid (typora.io) or a list in a multi-column section
+ * (wiki.archlinux.org), and so is a block node. Read as inline, all the cards
+ * in the row join one paragraph, and its translation lands after the last one.
+ *
+ * Beside its parent's own text, or in a paragraph or heading, it stays inline:
+ * stacked blocks there are the lines or the rotating words of one sentence.
+ *
+ * `isBesideProse` is `hasDirectProse` of the parent. The walk passes it in
+ * because looking it up for each of thousands of cards in one row took seconds.
+ */
+function isInlineBlockContainer(
+  element: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+  config?: Config,
+  isBesideProse?: boolean,
+): boolean {
+  return (
+    computedStyle.display === "inline-block" &&
+    hasSeparateTextBlocks(element, config) &&
+    !(isBesideProse ?? hasSiblingProse(element)) &&
+    element.closest(SINGLE_PARAGRAPH_SELECTOR) === null
+  )
+}
+
+/**
+ * Whether the element's text comes in several pieces, at least one of them a
+ * block: a title over a description, or the cells of a table row.
+ */
+function hasSeparateTextBlocks(element: HTMLElement, config?: Config): boolean {
+  let pieceCount = 0
+  let firstBlock: HTMLElement | null = null
+
+  for (const child of element.childNodes) {
+    if (!hasTextInFlow(child, config)) continue
+
+    pieceCount += 1
+    if (isHTMLElement(child) && !isInlineDisplay(window.getComputedStyle(child).display)) {
+      firstBlock ??= child
+    }
+    if (firstBlock !== null && pieceCount > 1) return true
+  }
+
+  return firstBlock !== null && hasSeparateTextBlocks(firstBlock, config)
+}
+
+/** Whether the node holds text that the walk reads and that takes up room in the layout. */
+function hasTextInFlow(node: Node, config?: Config): boolean {
+  if (!LETTER_RE.test(node.textContent ?? "")) return false
+  if (isTextNode(node)) return true
+  if (!isHTMLElement(node) || isTranslatedWrapperNode(node)) return false
+  if (config !== undefined && isDontWalkIntoAndDontTranslateAsChildElement(node, config)) {
+    return false
+  }
+
+  // A float or a positioned element (a tooltip, a corner badge) computes to a
+  // block display too, but does not push the text around it to a new line.
+  const { float, position } = window.getComputedStyle(node)
+  if (position === "absolute" || position === "fixed") return false
+  if (float !== "" && float !== "none") return false
+
+  return [...node.childNodes].some((child) => hasTextInFlow(child, config))
+}
 
 /**
  * Whether the element's tag (`forceBlockTags`) makes it a block node whatever
@@ -156,8 +230,13 @@ export function isForceBlockTagElement(element: HTMLElement, config?: Config): b
 }
 
 function hasSiblingProse(element: HTMLElement): boolean {
-  for (const sibling of element.parentElement?.childNodes ?? []) {
-    if (isTextNode(sibling) && LETTER_RE.test(sibling.data)) {
+  return element.parentElement !== null && hasDirectProse(element.parentElement)
+}
+
+/** Whether a text node directly in the element has a letter in it. */
+export function hasDirectProse(element: HTMLElement): boolean {
+  for (const child of element.childNodes) {
+    if (isTextNode(child) && LETTER_RE.test(child.data)) {
       return true
     }
   }
@@ -397,8 +476,11 @@ export function isBlockTransNode(node: TransNode): boolean {
 type NaturalTransNodeKind = "block" | "inline" | "none"
 
 // Traversal labels are the effective node classification after site-rule
-// overrides. Keep the pre-override classification separately so translation
+// overrides. Keep how the element is laid out separately, so translation
 // wrapper layout never reads a Node-only override as a Style instruction.
+// Without an override it matches the label, with one exception: an inline-block
+// card with no forced block (a heading, a list) in it is a block node, but
+// "inline" here, because it sits in a line with its neighbors.
 // WeakMap avoids exposing another marker attribute to host-page CSS and
 // mutation observers. Marker-only fallback covers retry/tests whose labels
 // predate this module state (for example, an extension reload on a live tab).

@@ -42,6 +42,7 @@ import {
 import { API_PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { getHostedAiModelUnavailableReason } from "@/utils/hosted-ai/model-errors"
+import { isReplacedInBuiltInAiModels } from "@/utils/hosted-ai/replaced-models"
 import { getHostedAiTierStatus } from "@/utils/hosted-ai/status"
 import { i18n } from "@/utils/i18n"
 import {
@@ -207,6 +208,7 @@ function getAlternativeModelNames(
       (model) =>
         model.id !== exceptModelId &&
         model.available &&
+        !isReplacedInBuiltInAiModels(models ?? [], model.id) &&
         BUILT_IN_HOSTED_FEATURES.some(
           (feature) =>
             (listed === undefined || listed[feature] !== undefined) &&

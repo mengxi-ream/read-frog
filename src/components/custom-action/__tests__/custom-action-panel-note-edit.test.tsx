@@ -81,8 +81,10 @@ vi.mock("@/components/llm-providers/use-hosted-ai-provider-options", () => ({
 vi.mock("@/components/llm-providers/use-built-in-ai-models", () => ({
   useBuiltInAiModels: () => ({ models: [], isLive: false }),
 }))
-vi.mock("../use-custom-action-execution", () => ({
+vi.mock("@/utils/custom-action-execution", () => ({
   buildCustomActionExecutionPlan: () => ({ executionContext: {}, error: null }),
+}))
+vi.mock("../use-custom-action-execution", () => ({
   useCustomActionExecution: () => mocks.execution,
   useCustomActionWebPageContext: () => null,
 }))

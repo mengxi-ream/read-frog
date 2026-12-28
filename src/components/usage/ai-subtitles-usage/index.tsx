@@ -12,6 +12,7 @@ import { formatQuotaDate } from "@/utils/subtitles/ai/entitlement"
 import { UsageGroupLink, useCreditPackOffer } from "../credit-pack-offer"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
+  NoSessionNotice,
   UsageGroup,
   UsageNotice,
   UsagePoolRow,
@@ -25,6 +26,7 @@ function errorStatus(error: unknown): number | null {
 /**
  * The account's AI transcription usage, shared by the usage group below and the popup's usage
  * ring so the two make one request between them. `status` is the failed request's HTTP status.
+ * `isSessionUnread`: reading the session failed, so signed out is only a guess.
  *
  * The background keeps the session for a day, so one the server has since ended (signed out
  * elsewhere, password changed) still reads as signed in, and only this request finds out. Then
@@ -35,9 +37,11 @@ export function useAiSubtitlesUsage({ enabled = true }: { enabled?: boolean } = 
   const {
     data: session,
     isPending: isSessionPending,
+    error: sessionError,
     refetch: refetchSession,
   } = authClient.useSession()
   const isSignedIn = !!session?.user
+  const isSessionUnread = !isSignedIn && !!sessionError && sessionError.status !== 401
 
   const usageQuery = useQuery(
     orpc.videoTranscript.getUsage.queryOptions({
@@ -65,7 +69,7 @@ export function useAiSubtitlesUsage({ enabled = true }: { enabled?: boolean } = 
     })()
   }, [isStaleSession, refetchSession])
 
-  return { isSignedIn, isSessionPending, usageQuery, status }
+  return { isSignedIn, isSessionPending, isSessionUnread, usageQuery, status }
 }
 
 /**
@@ -84,9 +88,11 @@ export function useAiSubtitlesUsage({ enabled = true }: { enabled?: boolean } = 
 export function AiSubtitlesUsage({
   showDescription = true,
   showBuyLink = true,
+  sessionCheckFailed = false,
 }: {
   showDescription?: boolean
   showBuyLink?: boolean
+  sessionCheckFailed?: boolean
 }) {
   const { isSignedIn, isSessionPending, usageQuery, status } = useAiSubtitlesUsage()
   const creditPackOffer = useCreditPackOffer("subtitleMinutes", { enabled: showBuyLink })
@@ -98,7 +104,7 @@ export function AiSubtitlesUsage({
 
     // Not signed in, or a session the server has ended (see useAiSubtitlesUsage).
     if (!isSignedIn || status === 401) {
-      return <UsageNotice>{i18n.t("options.usage.logInToView")}</UsageNotice>
+      return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
     }
 
     // A pre-launch server still gates getUsage behind the beta 403; the new

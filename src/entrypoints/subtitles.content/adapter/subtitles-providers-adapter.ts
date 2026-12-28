@@ -27,6 +27,8 @@ export interface SubtitlesProvidersAdapter {
    * first, so a private live stream is turned away as live, not as private.
    */
   isPrivateVideo: () => Promise<boolean>
+  /** Whether a playing video without subtitles may be offered AI ones, by the platform's own check. */
+  canOfferAiSubtitles: () => Promise<boolean>
   downloadSourceSubtitles: () => Promise<void>
   downloadTranslatedSubtitles: () => Promise<void>
 }

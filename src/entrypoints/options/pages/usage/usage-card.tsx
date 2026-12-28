@@ -20,6 +20,7 @@ import { MangaUsageSection } from "@/components/usage/manga-usage"
 import {
   ACCOUNT_STATE,
   AccountAvatar,
+  RetryCheckButton,
   useUserAccountMenu,
 } from "@/components/user-account-menu/shared"
 import { useFeatureOn } from "@/hooks/use-feature-on"
@@ -42,16 +43,17 @@ export function UsageCard() {
   const account = useUserAccountMenu()
   // Simple mode: with video subtitles off, its quota leaves along with its pages.
   const subtitlesOn = useFeatureOn("videoSubtitles")
+  const sessionCheckFailed = account.state === ACCOUNT_STATE.CHECK_FAILED
 
   return (
     <Card>
       <AccountHeader account={account} />
       <CardContent className="flex flex-col gap-5">
-        <BuiltInAiUsage />
+        <BuiltInAiUsage sessionCheckFailed={sessionCheckFailed} />
         {subtitlesOn && (
           <>
             <Separator />
-            <AiSubtitlesUsage />
+            <AiSubtitlesUsage sessionCheckFailed={sessionCheckFailed} />
           </>
         )}
         <MangaUsageSection />
@@ -85,6 +87,8 @@ function AccountHeader({ account }: { account: Account }) {
               <Skeleton className="h-5 w-32" />
               <Skeleton className="h-4 w-44" />
             </>
+          ) : account.state === ACCOUNT_STATE.CHECK_FAILED ? (
+            <CardTitle>{i18n.t("account.checkFailed")}</CardTitle>
           ) : (
             <>
               <CardTitle className="flex min-w-0 items-center gap-2">
@@ -102,6 +106,11 @@ function AccountHeader({ account }: { account: Account }) {
           )}
         </div>
       </div>
+      {account.state === ACCOUNT_STATE.CHECK_FAILED && (
+        <CardAction className="self-center">
+          <RetryCheckButton account={account} />
+        </CardAction>
+      )}
       {account.state === ACCOUNT_STATE.AUTHED && (
         <CardAction className="flex items-center gap-2 self-center">
           <SignedInBrowsersButton />

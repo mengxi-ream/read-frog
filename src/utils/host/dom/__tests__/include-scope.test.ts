@@ -690,6 +690,44 @@ describe("includeSelectors whitelist", () => {
     expect(labeledChrome).toEqual([])
   })
 
+  it("labels every message in Zendesk's agent view, line by line (Featurebase #4525)", () => {
+    setUrl("https://example.zendesk.com/agent/tickets/1")
+    document.body.innerHTML = `
+      <nav><a href="#" id="nav-link">Unassigned tickets</a></nav>
+      <article data-test-id="omni-log-comment-item">
+        <div data-test-id="omni-log-item-sender" id="sender"><span>Sam from support</span></div>
+        <div data-test-id="omni-log-item-message">
+          <div>
+            <div id="plain-div">The parcel left our warehouse on Monday.<br>We will write again when it arrives.</div>
+          </div>
+          <svg data-test-id="convo-log-item-read-indicator"></svg>
+        </div>
+      </article>
+      <article data-test-id="omni-log-comment-item">
+        <div data-test-id="omni-log-item-message">
+          <div data-test-id="omni-log-message-content" id="one-line-content"><span id="one-line">Can you send the blue one?</span></div>
+        </div>
+      </article>
+      <article data-test-id="omni-log-comment-item">
+        <div data-test-id="omni-log-item-message">
+          <div data-test-id="omni-log-message-content" id="two-line-content"><span id="two-lines"><p id="line-1">Please take two photos.</p><p id="line-2">Show the label in one of them.</p></span></div>
+        </div>
+      </article>
+      <article data-test-id="omni-log-comment-item">
+        <div data-test-id="omni-log-item-message">
+          <div class="zd-comment"><p id="rich-text">Thanks for the photos.</p></div>
+        </div>
+      </article>
+    `
+
+    walkAndLabelElement(document.body, "w1", structuredClone(DEFAULT_CONFIG))
+
+    const labeled = [...document.querySelectorAll(`[${PARAGRAPH_ATTRIBUTE}]`)].map(({ id }) => id)
+    // The content elements stay out: as paragraphs, they would merge the lines
+    // of a message into one translation.
+    expect(labeled).toEqual(["plain-div", "one-line", "line-1", "line-2", "rich-text"])
+  })
+
   it("labels repository descriptions in GitHub's React org repository list (issue #2483)", () => {
     setUrl("https://github.com/orgs/facebookresearch/repositories")
     document.body.innerHTML = `

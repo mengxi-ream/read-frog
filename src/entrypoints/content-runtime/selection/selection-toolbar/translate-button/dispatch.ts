@@ -32,9 +32,9 @@ import { checkProviderAvailability } from "@/utils/providers/provider-ref"
 
 // The three ways a selection gets translated — hosted Built-in AI, a local
 // LLM, a pure translate provider — shared by the translate button and word
-// annotation, which shows the same translation between the lines. Either
-// caller passes the paragraph(s) the selection sits in, so a word is rendered
-// with the sense it has there.
+// annotation. Either caller passes the paragraph(s) the selection sits in, so a
+// word is rendered with the sense it has there. Annotation, which has little
+// room between the lines, asks for a dictionary's short answer.
 
 /**
  * Page context for the selection prompt, of `page`: the document the selection is in, or the page
@@ -291,6 +291,7 @@ export async function translateWithStandardProvider({
     // break (a <br>, a new block, a pre-wrap newline), so every one is
     // structure. Google's transport collapses unprotected newlines, and on
     // the resulting run-on text its zh-TW model can stop mid-text (#2466).
+    // The one `putWordInSentence` adds has to come back too.
     preserveLineBreaks: true,
   })
 

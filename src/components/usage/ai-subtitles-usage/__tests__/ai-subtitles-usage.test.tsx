@@ -77,13 +77,9 @@ vi.mock("@/utils/i18n", () => ({
   },
 }))
 
-function renderUsage() {
+function renderUsage(usage = <AiSubtitlesUsage />) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <AiSubtitlesUsage />
-    </QueryClientProvider>,
-  )
+  return render(<QueryClientProvider client={queryClient}>{usage}</QueryClientProvider>)
 }
 
 const PAID_USAGE: VideoTranscriptUsage = {
@@ -127,6 +123,16 @@ describe("AiSubtitlesUsage", () => {
     renderUsage()
 
     expect(screen.getByText("options.usage.logInToView")).toBeInTheDocument()
+    expect(state.getUsage).not.toHaveBeenCalled()
+  })
+
+  it("says the quota could not load, without requesting it, when the sign-in check failed", () => {
+    state.signedIn = false
+
+    renderUsage(<AiSubtitlesUsage sessionCheckFailed />)
+
+    expect(screen.getByText("options.videoSubtitles.aiQuota.loadError")).toBeInTheDocument()
+    expect(screen.queryByText("options.usage.logInToView")).not.toBeInTheDocument()
     expect(state.getUsage).not.toHaveBeenCalled()
   })
 

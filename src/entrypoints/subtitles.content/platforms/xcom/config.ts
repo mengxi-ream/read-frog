@@ -40,6 +40,14 @@ async function createXcomAiSubtitlesContext(): Promise<AiSubtitlesContext | null
     : null
 }
 
+// Not the context being there: that is also missing for a moment, as before the metadata loads.
+async function canOfferXcomAiSubtitles(): Promise<boolean> {
+  const video = getCurrentXcomSubtitlesVideo()
+  return (
+    !video || (!XCOM_GIF_POSTER_PATTERN.test(video.poster) && getXcomVideoPostUrl(video) !== null)
+  )
+}
+
 async function isXcomLiveContent(): Promise<boolean> {
   const video = getCurrentXcomSubtitlesVideo()
   return !!video && isXcomLiveVideo(video)
@@ -65,6 +73,7 @@ export function getXcomConfig(): PlatformConfig {
     getVideoId: getCurrentXcomVideoId,
     getVideoPageUrl: getCurrentXcomVideoUrl,
     createAiSubtitlesContext: createXcomAiSubtitlesContext,
+    canOfferAiSubtitles: canOfferXcomAiSubtitles,
     isLiveContent: isXcomLiveContent,
     // A replay gets AI subtitles, so only a broadcast still live is refused.
     liveContentMessage: () => i18n.t("subtitles.errors.aiLiveStreamUnsupported"),

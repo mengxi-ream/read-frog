@@ -17,6 +17,13 @@ export const TRACK_FETCH_RETRY_DELAY_MS = 500
 // Segmentation constants
 export const MAX_WORDS = 15
 export const MAX_CHARS_CJK = 30
+// The longest cue AI segmentation may leave. Also the length it may recut AI subtitles to: their
+// server gives a whole sentence one cue up to 122 columns, or 46 Chinese, Japanese or Korean
+// characters, so a lower limit would cut sentences the server had kept whole. Thai, Lao, Khmer
+// and Burmese put no spaces between words either, but take one column a character.
+export const LONGEST_CUE_WORDS = 24
+export const LONGEST_CUE_CHARS_CJK = 46
+export const LONGEST_CUE_CHARS_THAI = 122
 export const SENTENCE_END_PATTERN = /[,.。?？！!；;…؟۔\n]$/
 export const MIN_STANDALONE_CUE_DURATION_MS = 1000
 
@@ -176,6 +183,8 @@ export const COURSERA_VIDEO_SWAP_GRACE_MS = 2 * PLAYER_WATCH_POLL_INTERVAL_MS
 export const COURSERA_CONTROLS_VISIBLE_ATTRIBUTE = "data-controls-visible"
 export const COURSERA_CONTROL_BAR_SELECTOR = "[data-testid='video-control-bar']"
 export const COURSERA_SETTINGS_BUTTON_SELECTOR = "[data-testid='videoSettingsMenuButton']"
+export const COURSERA_SETTINGS_MENU_OPTION_SELECTOR =
+  "[data-testid='settingsMenuPopup'] [role='menuitemradio']"
 
 // Udemy specific
 export const UDEMY_PLAYER_SELECTOR = "[data-purpose='shaka-video-player']"

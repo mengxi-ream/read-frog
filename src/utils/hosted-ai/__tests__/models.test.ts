@@ -50,6 +50,24 @@ describe("stored model list and reasoning choice", () => {
     expect(await readHostedAiReasoningChoice("gpt-6.2-sol", "toString")).toBeUndefined()
   })
 
+  it("reads the level picked for the model this one replaced, until it has its own", async () => {
+    await fakeBrowser.storage.local.set({
+      config: {
+        builtInAi: {
+          models: {
+            "claude-sonnet-5-5": { reasoning: { chat: "high", pageTranslation: "medium" } },
+            "claude-sonnet-5-6": { reasoning: { chat: "low" } },
+          },
+        },
+      },
+    })
+
+    expect(await readHostedAiReasoningChoice("claude-sonnet-5-6", "chat")).toBe("low")
+    expect(await readHostedAiReasoningChoice("claude-sonnet-5-6", "pageTranslation")).toBe("medium")
+    expect(await readHostedAiReasoningChoice("claude-sonnet-5-6", "videoSubtitles")).toBeUndefined()
+    expect(await readHostedAiReasoningChoice("claude-sonnet-5-5", "chat")).toBe("high")
+  })
+
   it("reads no level from the old form, one level for the whole model", async () => {
     // What a UI context could meet before the background migrated the config.
     await fakeBrowser.storage.local.set({

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { DocumentLayerHost } from "../layer"
 import type { DifficultWordMark } from "../scanner"
+import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DocumentLayer } from "../layer"
 
@@ -186,5 +187,32 @@ describe("DocumentLayer", () => {
     await hover(null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(created.host.onCheck).toHaveBeenCalledTimes(1)
+  })
+
+  it("opens a word's card on a click, unless the page takes the clicks there itself", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const pageClick = vi.fn<(event: Event) => void>()
+    block.addEventListener("click", pageClick)
+    const click = async () => {
+      const at = { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }
+      block.dispatchEvent(new MouseEvent("pointerdown", at))
+      block.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }))
+      await vi.advanceTimersByTimeAsync(300)
+    }
+
+    await click()
+    expect(created.host.onOpen).toHaveBeenCalledOnce()
+    expect(pageClick).not.toHaveBeenCalled()
+
+    // A pen in hand on readfrog.app: the click marks the word.
+    document.body.setAttribute(PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE, "")
+    await click()
+    document.body.removeAttribute(PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE)
+    expect(created.host.onOpen).toHaveBeenCalledOnce()
+    expect(pageClick).toHaveBeenCalledOnce()
+    expect(pageClick.mock.calls[0]![0].defaultPrevented).toBe(false)
   })
 })

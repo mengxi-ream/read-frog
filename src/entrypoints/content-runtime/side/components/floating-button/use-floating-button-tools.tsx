@@ -8,7 +8,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import {
   difficultWordsTab,
-  useDifficultWordsAccess,
+  useDifficultWordsSignedIn,
   useDifficultWordsTabState,
 } from "@/utils/difficult-words/tab-state"
 import { getFloatingButtonTools } from "@/utils/floating-button-tools"
@@ -44,7 +44,7 @@ export function useFloatingButtonTools({
   const translationState = useAtomValue(enablePageTranslationAtom)
   // Asked when the floating button mounts, not when it expands: the answer adds
   // a button above the frog, which must not move under the pointer.
-  const difficultWordsAccess = useDifficultWordsAccess(config.difficultWords.enabled)
+  const signedIn = useDifficultWordsSignedIn(config.difficultWords.enabled)
   const difficultWords = useDifficultWordsTabState()
 
   return getFloatingButtonTools(config).flatMap((tool): FloatingButtonToolView[] => {
@@ -65,13 +65,7 @@ export function useFloatingButtonTools({
     }
     if (tool.id === "difficultWords") {
       // On, it can always be switched off, whatever became of the account.
-      if (
-        !difficultWords.enabled &&
-        difficultWordsAccess.data !== "allowed" &&
-        difficultWordsAccess.data !== "unknown"
-      ) {
-        return []
-      }
+      if (!difficultWords.enabled && signedIn.data !== true) return []
       return [
         {
           ...tool,

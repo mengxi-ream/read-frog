@@ -152,7 +152,8 @@ export const SIDE_PANEL_SELECTION_MAX_LENGTH = 5000
  * translation in the selection popover; and one over SIDE_PANEL_SELECTION_MAX_LENGTH.
  *
  * It runs where the content runtime's host part runs. In an iframe, that is from when one of
- * these starts it there (see background/iframe-injection.ts) until the frame's page is gone:
+ * these starts it there (see background/iframe-injection.ts), or from when the frame has a size
+ * if that comes later (loader.content.ts), until the frame's page is gone:
  * - the first selection in a same-origin iframe while the selection toolbar works there, for
  *   which the toolbar's trigger asks for the runtime. That selection is sent too.
  * - translating the page, in every frame of the tab then and in frames that load while it's

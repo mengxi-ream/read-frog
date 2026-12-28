@@ -8,6 +8,7 @@ import {
 import {
   allocateGlossWidths,
   AnnotationLayer,
+  getClipBox,
   isTextShownAt,
   mergeLineRects,
   toneForColor,
@@ -146,11 +147,36 @@ describe("isTextShownAt", () => {
     stack(layerHost, block, body, html)
     expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
   })
+})
 
-  it("counts a point off the viewport as shown", () => {
-    const { block, layerHost } = setup()
-    stack()
-    expect(isTextShownAt(block, layerHost, -10, -10, drawnOver)).toBe(true)
+describe("getClipBox", () => {
+  afterEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("is what every box around the text that scrolls or cuts off leaves of it", () => {
+    document.body.innerHTML = `
+      <div id="app" style="overflow: hidden"><div id="pane" style="overflow-y: auto"><p>text</p></div></div>`
+    document.querySelector("#app")!.getBoundingClientRect = () => rect(0, 0, 1000, 700)
+    document.querySelector("#pane")!.getBoundingClientRect = () => rect(100, 50, 2000, 900)
+
+    expect(getClipBox(document.querySelector("p")!)).toMatchObject({
+      left: 0,
+      top: 50,
+      bottom: 700,
+    })
+  })
+
+  it("has no end where only the page scrolls, so that its text off the window keeps its gloss", () => {
+    document.body.style.overflow = "auto"
+    document.body.innerHTML = "<p>text</p>"
+    expect(getClipBox(document.querySelector("p")!)).toEqual({
+      left: -Infinity,
+      right: Infinity,
+      top: -Infinity,
+      bottom: Infinity,
+    })
+    document.body.removeAttribute("style")
   })
 })
 

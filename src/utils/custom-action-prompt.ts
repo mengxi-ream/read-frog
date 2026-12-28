@@ -68,16 +68,10 @@ function formatYamlMultiline(value: string) {
     .join("\n")
 }
 
-function formatStructuredOutputField(
-  field: StructuredOutputField,
-  tokens: SelectionToolbarCustomActionPromptTokens,
-) {
-  const resolvedDescription = replaceSelectionToolbarCustomActionPromptTokens(
-    field.description,
-    tokens,
-  ).trim()
-  const descriptionBlock = resolvedDescription
-    ? `  description: |-\n${formatYamlMultiline(resolvedDescription)}`
+function formatStructuredOutputField(field: StructuredOutputField) {
+  const description = field.description.trim()
+  const descriptionBlock = description
+    ? `  description: |-\n${formatYamlMultiline(description)}`
     : '  description: ""'
 
   return [
@@ -88,11 +82,25 @@ function formatStructuredOutputField(
   ].join("\n")
 }
 
-export function buildStructuredOutputFieldList(
+/**
+ * The field list for fields whose descriptions already have their tokens
+ * filled in. They are not filled in again: a second pass would read the
+ * selection or page text put in by the first for tokens.
+ */
+export function formatStructuredOutputFieldList(fields: readonly StructuredOutputField[]) {
+  return fields.map(formatStructuredOutputField).join("\n")
+}
+
+function buildStructuredOutputFieldList(
   outputSchema: StructuredOutputField[],
   tokens: SelectionToolbarCustomActionPromptTokens,
 ) {
-  return outputSchema.map((field) => formatStructuredOutputField(field, tokens)).join("\n")
+  return formatStructuredOutputFieldList(
+    outputSchema.map((field) => ({
+      ...field,
+      description: replaceSelectionToolbarCustomActionPromptTokens(field.description, tokens),
+    })),
+  )
 }
 
 function buildStructuredOutputContract(

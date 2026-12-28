@@ -10,6 +10,8 @@ account:
   grantAccess: Предоставить доступ
   grantAccessHint: Нужен доступ к readfrog.app
   grantAccessError: Не удалось предоставить доступ. Попробуйте ещё раз.
+  checkFailed: Не удалось проверить вход
+  checkFailedRetry: Повторить
 dataTypes:
   string: Текст
   number: Число
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "Прикрепить эту страницу"
       detachPage: "Не прикреплять эту страницу"
       detachSelection: "Не прикреплять выделенный текст"
-      highlightsOne: "Аннотированные слова: $1"
-      highlightsOther: "Аннотированные слова: $1"
-      wordsOne: "Слова: $1"
-      wordsOther: "Слова: $1"
+      highlightsOne: "Аннотации: $1"
+      highlightsOther: "Аннотации: $1"
       goesWithMessage: "Отправится вместе с сообщением"
-      detachHighlights: "Не прикреплять аннотированные слова"
+      detachHighlights: "Не прикреплять аннотации"
       detachHighlight: "Не прикреплять «$1»"
     webAccess:
       label: "Доступ к интернету"
@@ -1891,6 +1891,7 @@ options:
   chat:
     title: "Чат"
     description: "ИИ-чат в боковой панели."
+    demoImageAlt: "Страница с видео, а рядом боковая панель, где ИИ прочитал расшифровку и пересказал видео в трёх пунктах"
     tools:
       title: "Разрешения инструментов"
       description: "Спрашивает ли ИИ вас, прежде чем использовать каждый инструмент. Инструменты, которые изменяют или удаляют заметки, по умолчанию спрашивают каждый раз."
@@ -1913,6 +1914,9 @@ options:
       title: Голос
       selectPlaceholder: Выберите голос
       noVoicesFound: Голоса не найдены
+      preview: Прослушать $1
+      stopPreview: Остановить $1
+      previewFailed: Не удалось воспроизвести $1. Повторить
       readFrog:
         title: Использовать голос Read Frog
         description: Если настройка включена, текст озвучивает служба Read Frog, а если выключена — служба Microsoft Edge.
@@ -2452,6 +2456,11 @@ subtitles:
     seconds: "~$1 с"
     minutes: "~$1 мин"
   aiSubtitlesHint: "Точные субтитры создаются с помощью передового ИИ-распознавания речи и доступны даже без официальных субтитров. Смотрите видео дальше: субтитры появятся сами, как только будут готовы."
+  noSubtitlesPrompt:
+    none: "Нет субтитров"
+    tryAi: "Нет субтитров. Создаст ИИ"
+    transcribe: "Создать с ИИ"
+    quotaUsedUp: "Лимит ИИ-субтитров исчерпан"
   requestAiSubtitles: Запросить ИИ-субтитры
   usingAiSubtitles: Используются ИИ-субтитры
   settings: Настройки субтитров

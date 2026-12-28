@@ -1,6 +1,5 @@
 import { IconExternalLink } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useAtomValue } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useState } from "react"
 import { BlogPostTypeBadge } from "@/components/badges/blog-post-type-badge"
 import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
@@ -16,24 +15,21 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/base-ui/sidebar"
 import { useResolvedAccountPlan } from "@/components/user-account-menu/shared"
 import { env } from "@/env"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { useLatestBlogPostQuery } from "@/hooks/use-latest-blog-post-query"
 import {
   buildBilibiliEmbedUrl,
-  getBlogLocaleFromUILanguage,
   getLastViewedBlogDate,
-  getLatestBlogDate,
   hasNewBlogPost,
   saveLastViewedBlogDate,
 } from "@/utils/blog"
 import { i18n } from "@/utils/i18n"
-import { version } from "../../../../package.json"
 import { useGiftDialogHoldsWhatsNew } from "../pages/gift/use-gift-status"
 
 export function WhatsNewFooter() {
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
-  const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
-  const blogLocale = getBlogLocaleFromUILanguage(uiLanguage)
+  // The post the card is open on, not a boolean: when the plan changes, a different post
+  // starts closed and has to pass the checks below to open by itself.
+  const [openPostKey, setOpenPostKey] = useState<string | null>(null)
   const plan = useResolvedAccountPlan()
   const giftDialogHolds = useGiftDialogHoldsWhatsNew()
 
@@ -42,10 +38,7 @@ export function WhatsNewFooter() {
     queryFn: getLastViewedBlogDate,
   })
 
-  const { data: latestBlogPost, isFetched: isLatestBlogPostFetched } = useQuery({
-    queryKey: ["latest-blog-post", blogLocale],
-    queryFn: () => getLatestBlogDate(`${env.WXT_WEBSITE_URL}/api/blog/latest`, blogLocale, version),
-  })
+  const { data: latestBlogPost, isFetched: isLatestBlogPostFetched } = useLatestBlogPostQuery()
 
   const markLatestBlogPostViewed = useEffectEvent(async () => {
     if (!latestBlogPost) {
@@ -64,19 +57,23 @@ export function WhatsNewFooter() {
     await queryClient.invalidateQueries({ queryKey: ["last-viewed-blog-date"] })
   })
 
-  const handleOpenChange = useCallback((nextOpen: boolean) => {
-    setOpen(nextOpen)
-  }, [])
-
-  const openPopover = useEffectEvent(() => {
-    // eslint-disable-next-line react/set-state-in-effect
-    setOpen(true)
-  })
-
   const latestBlogPostDate = latestBlogPost?.date ?? null
   const latestBlogPostKey = latestBlogPost
     ? `${latestBlogPost.url}:${latestBlogPost.date.toISOString()}`
     : null
+  const open = openPostKey !== null && openPostKey === latestBlogPostKey
+
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      setOpenPostKey(nextOpen ? latestBlogPostKey : null)
+    },
+    [latestBlogPostKey],
+  )
+
+  const openPopover = useEffectEvent((postKey: string | null) => {
+    // eslint-disable-next-line react/set-state-in-effect
+    setOpenPostKey(postKey)
+  })
   const lastViewedDateTimestamp = lastViewedDate?.getTime() ?? null
   // Pro and Ultra already pay, so a sale must not pop open on them; the post
   // stays one click away behind What's New. Hold off until the plan is known,
@@ -99,8 +96,8 @@ export function WhatsNewFooter() {
     }
 
     // oxlint-disable-next-line react/set-state-in-effect -- auto-opens the popover once the gate flips
-    openPopover()
-  }, [shouldAutoOpenPopover])
+    openPopover(latestBlogPostKey)
+  }, [shouldAutoOpenPopover, latestBlogPostKey])
 
   // Persist the visible post so it doesn't reopen on the next visit.
   useEffect(() => {

@@ -41,6 +41,21 @@ describe("replaceSelectionToolbarCustomActionPromptTokens", () => {
 
     expect(result).toBe("plain text")
   })
+
+  it("puts a selection that holds tokens in as it is (Featurebase #4434)", () => {
+    const tokens = {
+      ...baseTokens,
+      selection: "Use {{webTitle}}, {{webUrl}} and {{webContent}} in a prompt",
+      paragraphs: "Around it: {{selection}} and {{targetLanguage}}",
+    }
+
+    const result = replaceSelectionToolbarCustomActionPromptTokens(
+      "Explain {{selection}} from {{paragraphs}} in {{targetLanguage}}",
+      tokens,
+    )
+
+    expect(result).toBe(`Explain ${tokens.selection} from ${tokens.paragraphs} in English`)
+  })
 })
 
 describe("buildSelectionToolbarCustomActionSystemPrompt", () => {
@@ -105,6 +120,16 @@ describe("buildSelectionToolbarCustomActionSystemPrompt", () => {
 
     expect(result).toContain('- key: "{{webTitle}}"')
     expect(result).toContain("    Explain in English based on hello world paragraph")
+  })
+
+  it("fills a field description's tokens once, leaving those in the selection", () => {
+    const tokens = { ...baseTokens, selection: "{{webContent}}" }
+    const result = buildSelectionToolbarCustomActionSystemPrompt("system", tokens, [
+      { name: "Term", type: "string", description: "The term in {{selection}}" },
+    ])
+
+    expect(result).toContain("    The term in {{webContent}}")
+    expect(result).not.toContain(baseTokens.webContent)
   })
 
   it("preserves multiline field description in yaml block", () => {

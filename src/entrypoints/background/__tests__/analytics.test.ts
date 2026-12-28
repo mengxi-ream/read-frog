@@ -1,6 +1,6 @@
 import type { CaptureResult, PostHog } from "posthog-js/dist/module.no-external"
 import type { FeatureUsageCache } from "../analytics-feature-cache"
-import type { FeatureUsedEventProperties } from "@/types/analytics"
+import type { DifficultWordsLevelEvent, FeatureUsedEventProperties } from "@/types/analytics"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
   createBackgroundAnalytics,
@@ -1158,6 +1158,119 @@ describe("background analytics", () => {
 
     expect(posthogCaptureMock).not.toHaveBeenCalled()
     expect(storageSetItemMock).not.toHaveBeenCalled()
+  })
+
+  describe("the difficult-words level picker's events", () => {
+    const shown = (lang: string) =>
+      ({ event: "difficult_words_level_shown", properties: { lang } }) as DifficultWordsLevelEvent
+
+    it("sends each with only its own fields", async () => {
+      mockEnabledAnalyticsStorage()
+      const { captureDifficultWordsLevelEventInBackground } = createAnalytics()
+      const extra = { level: "B1", word: "aplomb", site_domain: "example.com" }
+
+      for (const event of [
+        { event: "difficult_words_level_shown", properties: { lang: "en", method: "close" } },
+        { event: "difficult_words_level_picked", properties: { lang: "zh-Hans" } },
+        { event: "difficult_words_level_dismissed", properties: { lang: "ja", method: "close" } },
+        {
+          event: "difficult_words_level_dismissed",
+          properties: { lang: "fr", method: "scan_off" },
+        },
+      ]) {
+        await captureDifficultWordsLevelEventInBackground({
+          ...event,
+          properties: { ...event.properties, ...extra },
+        } as never)
+      }
+
+      expect(posthogCaptureMock.mock.calls).toEqual([
+        ["difficult_words_level_shown", { lang: "en" }],
+        ["difficult_words_level_picked", { lang: "zh-Hans" }],
+        ["difficult_words_level_dismissed", { lang: "ja", method: "close" }],
+        ["difficult_words_level_dismissed", { lang: "fr", method: "scan_off" }],
+      ])
+    })
+
+    it("drops one with an event, a language or a method it doesn't know", async () => {
+      mockEnabledAnalyticsStorage()
+      const { captureDifficultWordsLevelEventInBackground } = createAnalytics()
+
+      for (const event of [
+        shown("tlh"),
+        { event: "difficult_words_level_picked", properties: {} },
+        { event: "difficult_words_level_dismissed", properties: { lang: "en" } },
+        { event: "difficult_words_level_dismissed", properties: { lang: "en", method: "escape" } },
+        { event: "difficult_words_level_changed", properties: { lang: "en" } },
+      ]) {
+        await captureDifficultWordsLevelEventInBackground(event as never)
+      }
+
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+    })
+
+    it("sends each once a Shanghai day for a language, apart from feature_used", async () => {
+      mockEnabledAnalyticsStorage()
+      const { cache } = createMemoryFeatureUsageCache()
+      let now = new Date("2026-12-23T03:00:00.000Z")
+      const {
+        captureDifficultWordsLevelEventInBackground: captureLevel,
+        captureFeatureUsedEventInBackground,
+      } = createAnalytics({ featureUsageCache: cache, getCurrentDate: () => now })
+      const picked = {
+        event: "difficult_words_level_picked",
+        properties: { lang: "en" },
+      } as const
+      const switchedOn: FeatureUsedEventProperties = {
+        feature: "difficult_words",
+        surface: "popup",
+        outcome: "success",
+        latency_ms: 0,
+        provider: "unknown",
+        backend_kind: "unknown",
+        target_language: "zh-Hans",
+      }
+      const sent = () =>
+        posthogCaptureMock.mock.calls.splice(0).map(([event, properties]) => {
+          return [event, (properties as { lang?: string }).lang]
+        })
+
+      // Two pages with the picker up, loading together.
+      await Promise.all([captureLevel(shown("en")), captureLevel(shown("en"))])
+      await captureLevel(shown("ja"))
+      await captureLevel(picked)
+      await captureFeatureUsedEventInBackground(switchedOn)
+      await captureFeatureUsedEventInBackground(switchedOn)
+      expect(sent()).toEqual([
+        ["difficult_words_level_shown", "en"],
+        ["difficult_words_level_shown", "ja"],
+        ["difficult_words_level_picked", "en"],
+        ["feature_used", undefined],
+      ])
+
+      now = new Date("2026-12-24T03:00:00.000Z")
+      await captureLevel(shown("en"))
+      await captureFeatureUsedEventInBackground(switchedOn)
+      expect(sent()).toEqual([
+        ["difficult_words_level_shown", "en"],
+        ["feature_used", undefined],
+      ])
+    })
+
+    it("sends none with analytics off", async () => {
+      storageGetItemMock.mockImplementation(async (key: string) =>
+        key === "local:analyticsEnabled" ? false : undefined,
+      )
+      const { cache } = createMemoryFeatureUsageCache()
+      const { captureDifficultWordsLevelEventInBackground } = createAnalytics({
+        featureUsageCache: cache,
+      })
+
+      await captureDifficultWordsLevelEventInBackground(shown("en"))
+
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+      expect(cache.setLastReportedDay).not.toHaveBeenCalled()
+    })
   })
 
   it("drops a malformed Built-in AI prompt event and any property it does not define", async () => {

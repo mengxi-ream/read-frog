@@ -11,6 +11,9 @@ interface CacheMetadata extends Record<string, unknown> {
 
 type CachedItem = ProxyResponse
 
+/** How many times each group was cleared since this background started. */
+const clearCounts = new Map<string, number>()
+
 // TODO: solve race condition of cache group registry
 export class SessionCache {
   private prefix: string
@@ -20,6 +23,11 @@ export class SessionCache {
   constructor(groupKey: string = "default") {
     this.prefix = `cache_${groupKey}`
     this.keysListKey = `session:${this.prefix}__meta_keys` as const
+  }
+
+  /** Read it before a request goes out and pass it to `set` with the answer. */
+  get clearCount(): number {
+    return clearCounts.get(this.prefix) ?? 0
   }
 
   private makeKey(reqMethod: string, targetUrl: string) {
@@ -65,7 +73,18 @@ export class SessionCache {
     }
   }
 
-  async set(reqMethod: string, targetUrl: string, response: ProxyResponse): Promise<void> {
+  /**
+   * Keeps nothing if the group was cleared after `clearCountAtRequest` was read: the
+   * answer is to a question from before the clear. A get-session sent just before a
+   * sign-in would otherwise keep the reader signed out for the whole TTL.
+   */
+  async set(
+    reqMethod: string,
+    targetUrl: string,
+    response: ProxyResponse,
+    clearCountAtRequest: number,
+  ): Promise<void> {
+    if (this.clearCount !== clearCountAtRequest) return
     try {
       await this.ensureKeysListInitialized()
 
@@ -85,6 +104,12 @@ export class SessionCache {
       if (!keysList.includes(key)) {
         keysList.push(key)
         await storage.setItem(this.keysListKey, keysList)
+      }
+
+      // A clear that ran between the writes above may have missed this key.
+      if (this.clearCount !== clearCountAtRequest) {
+        await this.delete(reqMethod, targetUrl)
+        return
       }
 
       log.debug("Cache set", { reqMethod, targetUrl })
@@ -112,6 +137,7 @@ export class SessionCache {
   }
 
   async clear(): Promise<void> {
+    clearCounts.set(this.prefix, this.clearCount + 1)
     try {
       await this.ensureKeysListInitialized()
 

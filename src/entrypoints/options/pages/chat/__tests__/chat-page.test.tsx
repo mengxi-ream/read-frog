@@ -31,6 +31,9 @@ vi.mock("@/utils/atoms/config", async () => {
   }
 })
 
+// The preview is a picture; this test is about the tools under it.
+vi.mock("../chat-preview", () => ({ ChatPreview: () => null }))
+
 const CATALOG: ChatToolCatalog = {
   tools: [
     { name: "read_page", effect: "read", source: "page" },

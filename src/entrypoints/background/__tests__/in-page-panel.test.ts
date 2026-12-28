@@ -107,7 +107,7 @@ describe("the panels in pages", () => {
     await expect(storage.getItem(chatKey(7))).resolves.toBe("chat-1")
   })
 
-  // A double click on the popup's tile, or a held key: two shows before the first is answered.
+  // A held Translate key: two shows before the first is answered.
   it("gives a tab's shows and toggles that overlap one token, which the panel connects with", async () => {
     const panels = createInPagePanels()
     vi.mocked(sendMessage).mockImplementation(async (type) =>
@@ -246,13 +246,6 @@ describe("what the shells and the panels in pages ask the background", () => {
     })
     expect(readPageState).toHaveBeenCalledWith(7)
     await expect(ask("readInPagePanelPageState", {})).rejects.toThrow("The panel's tab is unknown")
-  })
-
-  it("opens the panel in the tab the popup names", async () => {
-    const { ask, show } = setup()
-
-    await expect(ask("openInPagePanel", {}, { tabId: 7 })).resolves.toBe(true)
-    expect(show).toHaveBeenCalledWith(7)
   })
 
   it("hands a page's selection to the panel of its tab", async () => {

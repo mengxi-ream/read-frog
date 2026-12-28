@@ -236,6 +236,8 @@ export class SubtitlesSwitch {
     this.session.clearRuntimeSession()
     this.sourceCache.clearSourceCache()
     this.fetcher.cleanup()
+    // Cleanup hands back the captions a fetcher hides itself, as a text-track one does.
+    this.fetcher.hideNativeSubtitles?.()
     scheduler.reset()
     scheduler.setState("loading")
 

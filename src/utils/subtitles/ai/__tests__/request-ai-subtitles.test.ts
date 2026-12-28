@@ -77,6 +77,20 @@ describe("requestAiSubtitles", () => {
     })
   })
 
+  it("gives whole milliseconds, so recut lines do not overlap the cue after them", async () => {
+    create.mockResolvedValue({ id: "job-1", status: "completed", detectedLanguage: "en" })
+    getSubtitles.mockResolvedValue({
+      id: "job-1",
+      detectedLanguage: "en",
+      // 1.001 * 1000 is 1000.9999999999999.
+      segments: [{ start: 1.001, end: 2.002, text: "hello" }],
+    })
+
+    const { segments } = await requestAiSubtitles(ctx)
+
+    expect(segments).toEqual([{ text: "hello", start: 1001, end: 2002 }])
+  })
+
   it("polls get until the job is completed", async () => {
     vi.useFakeTimers()
     create.mockResolvedValue({ id: "job-2", status: "pending", detectedLanguage: null })

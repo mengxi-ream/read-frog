@@ -23,7 +23,7 @@ import { highlightsLabel } from "./highlights-label"
 // What goes with the message being written, as chips: 28px, 12px words, a 14px
 // icon, the ✕ right after the words. One chip per kind, in at most two rows:
 // what is read (the page, the selection) shares the first and is cut to fit;
-// what is counted (the highlighted words, the images) has the second, and
+// what is counted (the highlights, the images) has the second, and
 // wraps rather than being cut.
 
 const CHIP_CLASS_NAME =
@@ -52,7 +52,7 @@ function Chip({
   state?: "idle" | "processing" | "error" | "done"
   /** Only the icon and the ✕; `title` is its tooltip. */
   compact?: boolean
-  /** A count ("6 words"): never cut; it wraps to the next line instead. */
+  /** A count ("6 highlights"): never cut; it wraps to the next line instead. */
   counted?: boolean
   /** What pressing the chip does, over the whole of it. */
   trigger?: ReactNode
@@ -114,7 +114,7 @@ function ListHead({ count }: { count: number }) {
 }
 
 /**
- * The words annotated on the page that go with the message, as one chip.
+ * The page's highlights that go with the message, as one chip.
  * Pressed, it lists them, each with the meaning the page showed under it, and
  * any one of them can be left out; its ✕ leaves them all out.
  */
@@ -132,15 +132,7 @@ function HighlightsChip({
     <Popover>
       <Chip
         icon={<Icon icon={ANNOTATION_ICON} />}
-        label={
-          <Counted
-            count={count}
-            label={i18n.t(
-              count === 1 ? "sidePanel.chat.context.wordsOne" : "sidePanel.chat.context.wordsOther",
-              [count],
-            )}
-          />
-        }
+        label={<Counted count={count} label={highlightsLabel(count)} />}
         counted
         trigger={
           <AttachmentTrigger
@@ -156,7 +148,10 @@ function HighlightsChip({
         <ul className={LIST_CLASS_NAME}>
           {highlights.map((highlight) => (
             <li key={highlight.id} className={LIST_ROW_CLASS_NAME}>
-              <span className="min-w-0 flex-1 truncate" title={highlight.sentence}>
+              <span
+                className="min-w-0 flex-1 truncate"
+                title={highlight.sentence || highlight.text}
+              >
                 <span className="font-medium">{highlight.text}</span>
                 {highlight.shown && (
                   <span className="text-muted-foreground"> · {highlight.shown}</span>

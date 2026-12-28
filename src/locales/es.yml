@@ -10,6 +10,8 @@ account:
   grantAccess: Conceder acceso
   grantAccessHint: Necesita acceso a readfrog.app
   grantAccessError: No se pudo conceder el acceso. Inténtalo de nuevo.
+  checkFailed: No se pudo comprobar la sesión
+  checkFailedRetry: Reintentar
 dataTypes:
   string: Texto
   number: Número
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "Adjuntar esta página"
       detachPage: "No adjuntar esta página"
       detachSelection: "No adjuntar la selección"
-      highlightsOne: "$1 palabra anotada"
-      highlightsOther: "$1 palabras anotadas"
-      wordsOne: "$1 palabra"
-      wordsOther: "$1 palabras"
+      highlightsOne: "$1 anotación"
+      highlightsOther: "$1 anotaciones"
       goesWithMessage: "Se envía con tu mensaje"
-      detachHighlights: "No adjuntar las palabras anotadas"
+      detachHighlights: "No adjuntar las anotaciones"
       detachHighlight: "No adjuntar «$1»"
     webAccess:
       label: "Acceso a la web"
@@ -1896,6 +1896,7 @@ options:
   chat:
     title: "Chat"
     description: "El chat con IA del panel lateral."
+    demoImageAlt: "Un vídeo abierto junto al panel lateral, donde la IA ha leído la transcripción y lo resume en tres puntos"
     tools:
       title: "Permisos de herramientas"
       description: "Si la IA te pregunta antes de usar cada herramienta. Las herramientas que editan o eliminan notas preguntan cada vez, salvo que lo cambies."
@@ -1918,6 +1919,9 @@ options:
       title: Voz
       selectPlaceholder: Selecciona una voz
       noVoicesFound: No se encontraron voces
+      preview: Escuchar $1
+      stopPreview: Detener $1
+      previewFailed: No se pudo reproducir $1. Reintentar
       readFrog:
         title: Usar la voz de Read Frog
         description: Si está activado, la lectura en voz alta usa el servicio de voz de Read Frog. Si está desactivado, usa el de Microsoft Edge.
@@ -2457,6 +2461,11 @@ subtitles:
     seconds: "~$1 s"
     minutes: "~$1 min"
   aiSubtitlesHint: "Subtítulos precisos generados por reconocimiento de voz con IA avanzada, disponibles incluso sin subtítulos oficiales. Puedes seguir viendo el vídeo mientras se generan; aparecerán solos."
+  noSubtitlesPrompt:
+    none: "Sin subtítulos"
+    tryAi: "Sin subtítulos. Prueba la IA"
+    transcribe: "Usar IA"
+    quotaUsedUp: "Cuota de subtítulos con IA agotada"
   requestAiSubtitles: Solicitar subtítulos con IA
   usingAiSubtitles: Usando subtítulos con IA
   settings: Ajustes de subtítulos

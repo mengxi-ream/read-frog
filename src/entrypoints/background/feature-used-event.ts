@@ -2,6 +2,7 @@ import { recordFeatureActiveDay } from "@/utils/feature-active-days"
 import { onMessage } from "@/utils/message"
 import {
   captureBuiltInAiPromptEventInBackground,
+  captureDifficultWordsLevelEventInBackground,
   captureFeatureUsedEventInBackground,
   captureSidePanelEventInBackground,
 } from "./analytics"
@@ -39,5 +40,9 @@ export function setupFeatureUsedEventHandlers(): void {
 
   onMessage("trackSidePanelEvent", async (message) => {
     await captureSidePanelEventInBackground(message.data)
+  })
+
+  onMessage("trackDifficultWordsLevelEvent", async (message) => {
+    await captureDifficultWordsLevelEventInBackground(message.data)
   })
 }

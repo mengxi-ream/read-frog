@@ -267,10 +267,15 @@ export function getTranslatePromptFromConfig(
       parseHtmlAttributeMarkers(input).length > 0 ? HTML_ATTRIBUTE_MARKER_RULES : null,
       hasInlineAtomTokens(input) ? INLINE_ATOM_TOKEN_RULES : null,
       renderGlossaryPromptBlock(glossaryTerms),
-      renderSelectionContextPromptBlock(options?.selectionContext),
+      renderSelectionContextPromptBlock(options?.selectionContext, targetLang),
     ]),
     diagnostics: {
-      contextChars: system.contextChars + user.contextChars + (passage?.length ?? 0),
+      contextChars:
+        system.contextChars +
+        user.contextChars +
+        (passage === null
+          ? 0
+          : passage.length + (options?.selectionContext?.sentence?.length ?? 0)),
       contentChars: system.contentChars + user.contentChars,
       customPrompt: builtInPrompt === undefined && customPrompt !== undefined,
       smartContext: summary.part === "context" && hasToken(selectedPrompt, summary.token),

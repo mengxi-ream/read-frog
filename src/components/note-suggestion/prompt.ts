@@ -3,8 +3,8 @@ import type { SelectionToolbarCustomActionPromptTokens } from "@/utils/custom-ac
 import type { PromptPartChars } from "@/utils/prompts/prompt-parts"
 import { getModelOutputFields } from "@/utils/constants/custom-action"
 import {
-  buildStructuredOutputFieldList,
   countSelectionToolbarCustomActionPromptParts,
+  formatStructuredOutputFieldList,
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { NOTE_SUGGESTION_MAX_NOTES } from "@/utils/note-suggestion/types"
@@ -172,11 +172,8 @@ export function buildNoteSuggestionPrompts(input: NoteSuggestionPromptInput): {
     NOTE_SUGGESTION_MAX_ACTION_PROMPT_CHARS,
   )
   // A selection field is the selected text itself, filled in after; the model
-  // writes the rest.
-  const outputFields = buildStructuredOutputFieldList(
-    getModelOutputFields(action.outputSchema),
-    tokens,
-  )
+  // writes the rest. Their descriptions were filled in above.
+  const outputFields = formatStructuredOutputFieldList(getModelOutputFields(action.outputSchema))
   const actionParts = countSelectionToolbarCustomActionPromptParts(
     [
       input.action.systemPrompt,

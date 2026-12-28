@@ -33,14 +33,10 @@ export const SIDE_PANEL_SHORTCUT_IDS: Record<SidePanelShortcutId, string> = {
  * two of them on one key would both run. Hover translation and input translation are in only
  * while they use a custom shortcut: their other hotkeys are a single key, a long press or three
  * spaces, not a combination. Difficult
- * words is in whenever its row shows (`isDifficultWordsShownFor`): a signed-out reader can set
- * its key, and the page listens for it once they sign in. The side panel's keys are in wherever
- * their rows show (`hasSidePanel`).
+ * words is in for a signed-out reader too: they can set its key, and the page listens for it
+ * once they sign in. The side panel's keys are in wherever their rows show (`hasSidePanel`).
  */
-export function getShortcutBindings(
-  config: Config,
-  { difficultWords }: { difficultWords: boolean },
-): ShortcutBinding[] {
+export function getShortcutBindings(config: Config): ShortcutBinding[] {
   const { features } = config.selectionToolbar
   const sidePanel = getSidePanelShortcuts(config.sidePanel)
   const { node } = config.pageTranslation
@@ -56,15 +52,11 @@ export function getShortcutBindings(
       title: i18n.t("options.shortcuts.translationMode.title"),
       shortcut: config.pageTranslation.modeShortcut,
     },
-    ...(difficultWords
-      ? [
-          {
-            id: "difficult-words-shortcut",
-            title: i18n.t("options.shortcuts.difficultWords.title"),
-            shortcut: getDifficultWordsShortcut(config.difficultWords),
-          },
-        ]
-      : []),
+    {
+      id: "difficult-words-shortcut",
+      title: i18n.t("options.shortcuts.difficultWords.title"),
+      shortcut: getDifficultWordsShortcut(config.difficultWords),
+    },
     {
       id: "selection-translation-shortcut",
       title: i18n.t("options.shortcuts.selectionTranslation.title"),

@@ -108,6 +108,37 @@ describe("the side panel's toggle: the frog's click and the panel key", () => {
     expect(windowState.isOpen(456)).toBe(false)
   })
 
+  // The toolbar's popup is in no tab, so its message comes from none.
+  it("closes the panel of the window the popup names", async () => {
+    const windowState = createSidePanelWindowState()
+    const sidePanel = {
+      close: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+      open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+    }
+    const handler = createToggleSidePanelHandler({
+      getApi: () => sidePanel,
+      windowState,
+      inPage: inPagePanels(),
+    })
+    const fromPopup = { data: { tab: { id: 123, windowId: 456 } }, sender: {} }
+
+    await expect(handler(fromPopup)).resolves.toEqual({ ok: true, action: "opened" })
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
+    await expect(handler(fromPopup)).resolves.toEqual({ ok: true, action: "closed" })
+    expect(sidePanel.close).toHaveBeenCalledWith({ windowId: 456 })
+  })
+
+  it("toggles the panel in the page of the tab the popup names without a window: an installed web app's", async () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const inPage = inPagePanels()
+    const handler = createToggleSidePanelHandler({ getApi: () => sidePanel, inPage })
+
+    await handler({ data: { tab: { id: 123 } }, sender: {} })
+
+    expect(inPage.toggle).toHaveBeenCalledWith(123)
+    expect(sidePanel.open).not.toHaveBeenCalled()
+  })
+
   it("tracks Chrome's panel opening and closing for the toggle", async () => {
     const onOpenedListeners: Array<(info: { windowId?: number }) => void> = []
     const onClosedListeners: Array<(info: { windowId?: number }) => void> = []
@@ -262,7 +293,7 @@ describe("the side panel's toggle: the frog's click and the panel key", () => {
     expect(logs).toContainEqual(
       expect.objectContaining({
         level: "warn",
-        message: "Cannot toggle the side panel without the sender's tab",
+        message: "Cannot toggle the side panel without a tab",
       }),
     )
   })
@@ -809,6 +840,16 @@ describe("a question asked under a selection card", () => {
     await expect(handle(followUpMessage)).resolves.toEqual({ ok: true, shown: false })
     expect(inPage.showConversation).toHaveBeenCalledWith(123, "chat-1")
     expect(onSent).toHaveBeenCalledWith(followUpMessage.data, false)
+  })
+
+  it("says what asked when it was a page of readfrog.app, with no card", async () => {
+    const { handle, inPage } = setup(null)
+
+    await handle({ ...followUpMessage, data: { question: "Why is it B?" } })
+    expect(inPage.show).toHaveBeenCalledWith(123, [
+      { kind: "conversation", chatId: "chat-1" },
+      { kind: "tool", request: { tool: "chat", via: "website" } },
+    ])
   })
 
   it("fails without a tab, and when the conversation can't be started", async () => {

@@ -10,6 +10,8 @@ account:
   grantAccess: アクセスを許可
   grantAccessHint: readfrog.app へのアクセスが必要です
   grantAccessError: アクセスの許可に失敗しました。もう一度お試しください。
+  checkFailed: ログイン状態を確認できません
+  checkFailedRetry: 再試行
 dataTypes:
   string: テキスト
   number: 数値
@@ -122,12 +124,10 @@ sidePanel:
       attachPage: "このページを添付"
       detachPage: "このページを添付しない"
       detachSelection: "選択したテキストを添付しない"
-      highlightsOne: "注釈した単語 $1 件"
-      highlightsOther: "注釈した単語 $1 件"
-      wordsOne: "$1 語"
-      wordsOther: "$1 語"
+      highlightsOne: "注釈 $1 件"
+      highlightsOther: "注釈 $1 件"
       goesWithMessage: "メッセージと一緒に送信"
-      detachHighlights: "注釈した単語を添付しない"
+      detachHighlights: "注釈を添付しない"
       detachHighlight: "「$1」を添付しない"
     webAccess:
       label: "ウェブアクセス"
@@ -1891,6 +1891,7 @@ options:
   chat:
     title: "チャット"
     description: "サイドパネルの AI チャットです。"
+    demoImageAlt: "動画を開いたページの横のサイドパネルで、AI が文字起こしを読み、内容を 3 点に要約しているところ"
     tools:
       title: "ツールの権限"
       description: "AI が各ツールを使う前にあなたに確認するかどうか。ノートを編集・削除するツールは、既定で毎回確認します。"
@@ -1913,6 +1914,9 @@ options:
       title: ボイス
       selectPlaceholder: ボイスを選択
       noVoicesFound: ボイスが見つかりません
+      preview: "$1 を試聴"
+      stopPreview: "$1 の試聴を停止"
+      previewFailed: "$1 を再生できませんでした。もう一度試す"
       readFrog:
         title: Read Frog の音声を使う
         description: オンのときは Read Frog、オフのときは Microsoft Edge の音声サービスで読み上げます。
@@ -2452,6 +2456,11 @@ subtitles:
     seconds: "約$1秒"
     minutes: "約$1分"
   aiSubtitlesHint: "先進的なAI音声認識により正確な字幕を生成。公式字幕がない動画でも利用できます。生成中も動画を見続けられます。字幕は準備ができ次第表示されます。"
+  noSubtitlesPrompt:
+    none: "字幕がありません"
+    tryAi: "字幕なし・AIで生成できます"
+    transcribe: "AIで生成"
+    quotaUsedUp: "AI字幕の利用枠を使い切りました"
   requestAiSubtitles: AI字幕をリクエスト
   usingAiSubtitles: AI字幕を使用中
   settings: 字幕設定

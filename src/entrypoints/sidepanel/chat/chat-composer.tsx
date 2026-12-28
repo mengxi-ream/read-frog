@@ -126,8 +126,8 @@ function PlusMenu({
 
 /**
  * Where a message is written, with what goes along with it: the page beside
- * the panel, the text selected on it, the words annotated on it and the images
- * the user attached. Each shows as a chip the user can take off before
+ * the panel, the text selected on it, its highlights and the images the user
+ * attached. Each shows as a chip the user can take off before
  * sending, so nothing is sent unseen.
  */
 export function ChatComposer({

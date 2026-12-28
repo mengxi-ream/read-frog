@@ -10,7 +10,6 @@ import {
 import { configAtom } from "@/utils/atoms/config"
 import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
-import { DIFFICULT_WORDS_ROUTE, useIsDifficultWordsOpen } from "../pages/difficult-words/access"
 import { getPageTitleKey, getRouteFeature } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
 
@@ -22,10 +21,8 @@ import { isAt, NavLinkItem } from "./nav-link-item"
 export function LearnNav() {
   const { pathname } = useLocation()
   const config = useAtomValue(configAtom)
-  // Simple mode can take it away, and while it is in testing an account it is closed to
-  // doesn't see it.
-  const showsDifficultWords =
-    useIsDifficultWordsOpen() && isShown(config, getRouteFeature(DIFFICULT_WORDS_ROUTE))
+  // Simple mode can take it away.
+  const showsDifficultWords = isShown(config, getRouteFeature("/difficult-words"))
 
   return (
     <SidebarGroup>
@@ -34,10 +31,10 @@ export function LearnNav() {
         <SidebarMenu>
           {showsDifficultWords && (
             <NavLinkItem
-              to={DIFFICULT_WORDS_ROUTE}
+              to="/difficult-words"
               icon={highlight}
               label={i18n.t(getPageTitleKey("/difficult-words"))}
-              isActive={isAt(pathname, DIFFICULT_WORDS_ROUTE)}
+              isActive={isAt(pathname, "/difficult-words")}
             />
           )}
           <NavLinkItem

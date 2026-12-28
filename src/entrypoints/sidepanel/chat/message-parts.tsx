@@ -547,7 +547,7 @@ function PageTag({ page }: { page: ChatPageContext }) {
   )
 }
 
-/** The words annotated on the page a message was sent with: how many, and, opened, which. */
+/** The page's highlights a message was sent with: how many, and, opened, which. */
 function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
   const { items, omitted = 0 } = highlights
   return (
@@ -559,13 +559,11 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
       </CollapsibleTrigger>
       <CollapsibleContent className="max-w-full min-w-0">
         <ul className="flex flex-col items-end gap-1 text-sm leading-normal">
-          {items.map((highlight, index) => (
+          {items.map(({ text, shown, sentence }, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- a sent message's highlights never change
-            <li key={index} className="max-w-full truncate" title={highlight.sentence}>
-              <span className="font-medium">{highlight.text}</span>
-              {highlight.shown && (
-                <span className="text-muted-foreground"> · {highlight.shown}</span>
-              )}
+            <li key={index} className="max-w-full truncate" title={sentence || text}>
+              <span className="font-medium">{text}</span>
+              {shown && <span className="text-muted-foreground"> · {shown}</span>}
             </li>
           ))}
           {omitted > 0 && (
@@ -585,8 +583,8 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
 }
 
 /**
- * What went with the user's message, above it on the right: the page and the
- * annotated words as tags, then the selection as a quote.
+ * What went with the user's message, above it on the right: the page and its
+ * highlights as tags, then the selection as a quote.
  */
 export function MessageContext({
   page,
