@@ -11,6 +11,7 @@ import {
   LOCAL_PACKAGES_DEDUPE,
   resolveExtensionEnv,
 } from "./src/env/shared"
+import { CONTENT_LOADER_SCRIPT_FILE } from "./src/utils/content-runtime/parts"
 
 const WXT_API_KEY_PATTERN = /^WXT_.*API_KEY/
 // entrypoints/content-runtime, the ES module behind every page's content scripts
@@ -19,7 +20,7 @@ const CONTENT_RUNTIME_NAME = "content-runtime"
 // Unicode noncharacter in it (see escape-noncharacters); only the content
 // runtime's, which are imported, could have one.
 const IN_PAGE_ENTRYPOINT_TYPES = new Set(["content-script", "unlisted-script"])
-// The most a script that runs in every iframe of every page may weigh, as a news
+// The most a script that goes into every iframe of a page may weigh, as a news
 // page has hundreds of them. An import that reached Zod once took the iframe
 // selection trigger from 8 to 108 KB, and nobody noticed (#2428).
 const EVERY_IFRAME_SCRIPT_MAX_BYTES = 30_000
@@ -143,26 +144,29 @@ export default defineConfig({
       for (const { entrypoints, chunks } of output.steps) {
         const built = [entrypoints].flat()
         if (!built.some(({ type }) => IN_PAGE_ENTRYPOINT_TYPES.has(type))) continue
-        const runsInEveryIframe = built.some(
+        const runsInAllFrames = built.some(
           (entrypoint) =>
             entrypoint.type === "content-script" &&
             entrypoint.options.allFrames &&
             entrypoint.options.matches?.includes("*://*/*"),
         )
-        // Not in development, where the dev server's own code is in the file too.
-        const maxBytes =
-          runsInEveryIframe && wxt.config.command === "build"
-            ? EVERY_IFRAME_SCRIPT_MAX_BYTES
-            : Infinity
         for (const { fileName } of chunks) {
           if (!/\.(?:js|css)$/.test(fileName)) continue
           const code = await readFile(path.join(wxt.config.outDir, fileName), "utf8")
           if (holdsNoncharacter(code)) {
             throw new Error(`${fileName} holds a Unicode noncharacter, so Chrome will not load it`)
           }
-          if (code.length > maxBytes) {
+          // The background puts the loader into the iframes of a translated page. Not
+          // checked in development, where the dev server's own code is in the file too.
+          const goesIntoEveryIframe =
+            runsInAllFrames || `/${fileName}` === CONTENT_LOADER_SCRIPT_FILE
+          if (
+            goesIntoEveryIframe &&
+            wxt.config.command === "build" &&
+            code.length > EVERY_IFRAME_SCRIPT_MAX_BYTES
+          ) {
             throw new Error(
-              `${fileName} runs in every iframe of every page, so it may weigh ${maxBytes} bytes at most, not ${code.length}`,
+              `${fileName} goes into every iframe of a page, so it may weigh ${EVERY_IFRAME_SCRIPT_MAX_BYTES} bytes at most, not ${code.length}`,
             )
           }
         }
