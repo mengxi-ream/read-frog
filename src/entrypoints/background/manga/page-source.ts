@@ -65,8 +65,8 @@ function paper(width: number, height: number) {
 /**
  * The picture made to fit a request: within `MANGA_MAX_SIDE_PX` a side, `MANGA_MAX_PIXELS` in
  * all and `MANGA_MAX_IMAGE_BYTES` as a file, a JPEG. Its fingerprint is then of these bytes,
- * and another reader's encoder may make others: such a page is cached for this reader only. The
- * boxes come back in its pixels, which the page scales to the picture.
+ * and another browser's encoder may make others: the readers of such a page may not share its
+ * place in the cache. The boxes come back in its pixels, which the page scales to the picture.
  */
 async function toJpeg(picture: ImageBitmap | OffscreenCanvas): Promise<Uint8Array<ArrayBuffer>> {
   let scale = Math.min(
@@ -125,7 +125,7 @@ async function isInvisible(
   bytes: Uint8Array<ArrayBuffer>,
   { type, width, height }: MangaImageInfo,
 ): Promise<boolean> {
-  // All one colour, its file is tiny for its size: no page is decoded for this.
+  // All one colour, its file is tiny for its size: hardly a page is decoded for this.
   if (type === "image/jpeg" || bytes.length > (width * height) / 20) return false
   try {
     const bitmap = await decode(bytes)

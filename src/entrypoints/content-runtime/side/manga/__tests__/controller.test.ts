@@ -430,7 +430,7 @@ describe("following the reader", () => {
     scrollTo(7)
     await vi.advanceTimersByTimeAsync(500)
 
-    // Page 1 was sent: it goes on if the server has its picture, which the background knows.
+    // Page 1 was sent: whether it goes on is for the background to say.
     const cancels = posted.filter((message) => message.type === "cancel")
     expect(cancels).toEqual([
       { type: "cancel", id: jobOf(1), force: false },

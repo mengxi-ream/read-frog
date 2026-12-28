@@ -440,7 +440,7 @@ describe("the account's token bucket", () => {
     expect(page.posted.at(-1)).toMatchObject({ failure: { kind: "credit", resetAt } })
     expect(sentInputs()).toHaveLength(1)
 
-    // The server took no tokens for it: with the credit back, a whole bucket is there at once.
+    // Its tokens count as not taken: with the credit back, a whole bucket is there at once.
     translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
     const next = ["p2", "p3", "p4", "p5"]
     for (const id of next) page.translate(id)

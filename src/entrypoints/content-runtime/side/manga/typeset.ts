@@ -244,7 +244,8 @@ export function wrapHorizontal(
 
 /**
  * Fits a text into one of the areas: with as few words cut as a readable size allows, and then
- * as large as it goes. Smaller than that only when nothing else fits.
+ * as large as it goes. Smaller than that only when nothing fits at a readable size, or only with
+ * a word cut where no hyphen goes.
  */
 export function fitHorizontal(
   text: string,

@@ -170,7 +170,7 @@ describe("mangaUploadQueue", () => {
     expect(went.at(-1)).toEqual({ id: "a-again", at: 12_000 })
   })
 
-  // Its own tokens, which the server gave back, are enough for the one behind it.
+  // Its own tokens, which the server didn't take, are enough for the one behind it.
   it.each([
     ["an upload", false],
     ["a probe", true],

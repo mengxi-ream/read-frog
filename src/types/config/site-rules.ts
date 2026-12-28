@@ -12,7 +12,8 @@ export const mangaSiteRuleSchema = z.object({
   // The reader draws its pages on a canvas: a script in the page records how (see
   // entrypoints/manga-canvas.content). It comes only to the hosts of the rules this version
   // ships with (`MANGA_CANVAS_MATCHES`). At those of a rule published since, or a user's own, a
-  // canvas is known by its pixels: one with another site's pictures on it can't be translated.
+  // canvas is known by its pixels: one that another site's pictures keep from being read can't be
+  // translated.
   canvas: z.boolean().optional(),
   // The reader cuts each page into strips and lays them over one another: an element of `images`
   // that is no picture holds one page, put together again from all the pictures in it.

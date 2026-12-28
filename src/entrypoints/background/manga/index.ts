@@ -123,12 +123,17 @@ const REFUSED_BEFORE_BUCKET: readonly MangaCallFailure["code"][] = [
   "quota",
   // Now and then only once the page is read, when other calls spent what was left meanwhile.
   "credit",
+  // Now and then only once the GPU can't decode the picture.
   "rejected",
   "badRequest",
   "imageRequired",
 ]
 
-/** Refusals the server makes before it takes tokens: the request's tokens are still there. */
+/**
+ * Refusals the server makes before it takes tokens, always or nearly so: the request's tokens
+ * count as still there. Where they aren't, the next page may go too early, and comes back to the
+ * line.
+ */
 function refusedBeforeBucket(failure: MangaCallFailure): boolean {
   return REFUSED_BEFORE_BUCKET.includes(failure.code)
 }

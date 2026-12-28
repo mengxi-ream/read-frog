@@ -127,8 +127,8 @@ interface Page {
   /** The background's request for this page, while one runs. */
   job: string | null
   /**
-   * The background asked the server for it: as the reader scrolls on it goes on, if the server has
-   * its picture.
+   * The background asked the server for it: as the reader scrolls on it goes on, unless the server
+   * answers that it needs the picture first, or has no room for it.
    */
   sent: boolean
   method: MangaCaptureMethod | null
@@ -515,8 +515,8 @@ export class MangaController {
   private onPicture(page: Page) {
     const look = lookAtPage(page.element)
     const key = look ? look.key : pageKey(page.element)
-    // A canvas that can't be read has no name: drawn on again, it may be another page, to be
-    // tried in its turn until it is clear that the site has none that can.
+    // A canvas can be without a name (`MangaPageLook`): drawn on again, it may be another page, to
+    // be tried in its turn until it is clear that the site has none that can be read.
     const unnamed = key === null && page.status === "failed" && !this.readable
     if (key !== page.key || unnamed) {
       const turned = page.key !== null || unnamed
@@ -531,9 +531,9 @@ export class MangaController {
   }
 
   /**
-   * A canvas known by its pixels, as no recorder is there to tell of it, may show another page
-   * now. One that never rests, being animated, stays the page it was; one that is blank for a
-   * moment may only be cleared.
+   * A canvas known by its pixels may show another page now: where no recorder is, nothing else
+   * tells of it. One that never rests, being animated, stays the page it was; one that is blank
+   * for a moment may only be cleared.
    */
   private lookForRedraw(page: Page) {
     if (!page.key?.startsWith(PRINT_KEY)) return
@@ -1308,8 +1308,9 @@ export class MangaController {
   }
 
   /**
-   * Stops the background's work on a page. One that was sent goes on without `force` if the
-   * server has its picture, and the background still says how it went.
+   * Stops the background's work on a page. One that was sent goes on without `force`, unless the
+   * server answers that it needs the picture first, or has no room for it; the background still
+   * says how it went.
    */
   private cancelJob(page: Page, force: boolean) {
     const id = page.job

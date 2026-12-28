@@ -101,7 +101,7 @@ afterEach(() => {
 })
 
 describe("a picture's page", () => {
-  // Re-encoded, the same page would have another fingerprint for every reader, and miss the cache.
+  // Re-encoded, the same page may have another fingerprint in another browser, and miss the cache.
   it("sends the file as the site served it, and names it by its SHA-256", async () => {
     const file = jpegFile(1200, 1800)
     const prepared = await prepareMangaPage(asBytes(file), signal)

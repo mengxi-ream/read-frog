@@ -4,7 +4,8 @@ export interface MangaImageInfo {
   type: MangaImageType
   /**
    * As the browser shows it, and the server too: a JPEG or a PNG is turned by its EXIF. Only
-   * Safari turns a WebP as well.
+   * Safari turns a WebP as well. For an AVIF, what its file says first, which may be the size of a
+   * tile; how it is turned isn't read.
    */
   width: number
   height: number
@@ -176,7 +177,10 @@ function readWebp(bytes: Uint8Array): MangaImageInfo | null {
   return null
 }
 
-/** The first `ispe` (image spatial extents) box under `meta`, which has the picture's size. */
+/**
+ * The first `ispe` (image spatial extents) box under `meta`: the picture's size, or that of its
+ * first tile.
+ */
 function findIspe(bytes: Uint8Array, start: number, end: number): [number, number] | null {
   let at = start
   while (at + 8 <= end) {

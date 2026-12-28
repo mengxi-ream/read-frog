@@ -41,7 +41,7 @@ export function withoutCovers(
   )
 }
 
-/** Whether a picture is shown large enough to be read, which a series' cover isn't. */
+/** Whether a picture is shown large enough to be read, which a series' cover seldom is. */
 export function isReadingSize(picture: MangaPageElement): boolean {
   const { width, height } = picture.getBoundingClientRect()
   // One of two pages side by side has less than half the window: a scroll bar takes room too.

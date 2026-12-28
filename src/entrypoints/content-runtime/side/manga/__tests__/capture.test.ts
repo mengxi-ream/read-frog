@@ -142,7 +142,7 @@ function canvasOf(width = 800, height = 1200) {
   return canvas
 }
 
-/** A picture of the site's, `readable` where its server lets the page read it. */
+/** A picture of the site's, `readable` where the site asked for it with `crossorigin`. */
 function picture(name: string, { width = 800, height = 1200, readable = false } = {}) {
   const image = document.createElement("img")
   image.src = `https://img.manga.example/${name}`

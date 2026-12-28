@@ -17,11 +17,11 @@ import {
 import { fetchPageImage } from "./fetch-page-image"
 
 // Runs in the page's own world, on the sites whose reader draws manga on a canvas
-// (entrypoints/manga-canvas.content.ts). Such a canvas can't be read back: the reader draws
-// pictures from other origins on it. So this notes what a reader draws, from which files, and
-// hands that to the content script, which sends the files as the site served them and the
-// draws to the server to put the page together again. Many readers put a page together on a
-// canvas out of sight and draw that one: what is noted of a canvas goes along with it.
+// (entrypoints/manga-canvas.content.ts). Such a canvas often can't be read back, for the pictures
+// from other origins on it. So this notes what a reader draws, from which files, and hands that
+// to the content script, which sends the files as the site served them and the draws to the
+// server to put the page together again. Many readers put a page together on a canvas out of
+// sight and draw that one: what is noted of a canvas goes along with it.
 
 /**
  * What a draw is from: a file, one per address or per Blob, or, with neither, something that

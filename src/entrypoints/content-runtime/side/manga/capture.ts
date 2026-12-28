@@ -23,7 +23,10 @@ import { refererFor } from "./referrer"
 
 /** The size of a canvas's small copy, in pixels. */
 const PRINT_PIXELS = 16_384
-/** How the key of a canvas begins that is known by its pixels only: no recorder can tell of it. */
+/**
+ * How the key of a canvas begins that is known by its pixels only: there is no recorder, or it
+ * can't say what the canvas was drawn from.
+ */
 export const PRINT_KEY = "print:"
 
 /** The address an `<img>` shows. */
@@ -133,7 +136,7 @@ async function readPixels(element: MangaPageElement): Promise<string | null> {
     })
     return blob ? await blobToBase64(blob) : null
   } catch {
-    // Another origin's picture, unless its server lets the page read it.
+    // Another origin's picture, unless the site asked for it with `crossorigin`.
     return null
   }
 }
@@ -206,7 +209,10 @@ function recordedState(canvas: HTMLCanvasElement): MangaCanvasState | null {
 }
 
 export interface MangaPageLook {
-  /** Names the picture the page shows; null for a canvas that can't be read. */
+  /**
+   * Names the picture the page shows; null for a canvas that can't be read, if no recorder can
+   * tell what it was drawn from either.
+   */
   key: string | null
 }
 
@@ -274,9 +280,9 @@ async function readDrawing(
  * by its address, which the background fetches (the site's bytes as served, with no CORS in the
  * way), or by its file, read by the page (a `blob:` picture, or one only the page may fetch); a
  * canvas by its reader's files and draws, or before those by its pixels where the draws don't
- * tell all; and last either by the pixels it shows, which make other bytes than the site's and so
- * are cached for this reader only. A page in strips has only its pixels, as no file of the site's
- * is the whole page.
+ * tell all; and last either by the pixels it shows, which make other bytes than the site's, and
+ * maybe others in another browser: its readers may not share its place in the cache. A page in
+ * strips has only its pixels, as no file of the site's is the whole page.
  */
 export type MangaCaptureMethod = "address" | "file" | "drawing" | "pixels"
 

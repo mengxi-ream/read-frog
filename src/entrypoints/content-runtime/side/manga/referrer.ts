@@ -5,9 +5,10 @@ function pagePolicy(): string {
 }
 
 /**
- * The Referer the browser sends with this page's own request for a picture at `url`, "" for
- * none: the page's address to its own origin, and no more than its origin to another, whose
- * logs have no business with what is read, or with a token in the address.
+ * The Referer for a picture at `url`, "" for none. As the browser sends it with this page's own
+ * request: the page's address to its own origin; but no more than its origin to another, even
+ * where the page's policy lets more out, as that one's logs have no business with what is read,
+ * or with a token in the address.
  */
 export function refererFor(url: string, image?: HTMLImageElement): string {
   const { origin, pathname, search } = window.location

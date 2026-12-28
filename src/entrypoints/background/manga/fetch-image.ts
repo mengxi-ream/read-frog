@@ -84,7 +84,8 @@ async function withReferer<T>(url: string, referrer: string, run: () => Promise<
 /**
  * The site a host belongs to, by its name: "manga.example" for "img.manga.example". A name of
  * up to three letters before a country's two is taken for a part of the ending, as in "co.jp":
- * where it isn't, two hosts of one site count as two sites, and cookies stay home.
+ * where it isn't, two hosts of one site count as two sites, and cookies stay home. No other
+ * ending that sites share is known, such as "github.io": those sites count as one.
  */
 function siteOf(host: string): string {
   const labels = host.split(".")
@@ -107,10 +108,11 @@ function isPrivateHost(host: string): boolean {
  * How the background may ask for a picture at `url` for a page of the origin `page`; null when
  * it may not. The page names the address, and the background reaches further than a page does:
  * a hostile one would have it ask elsewhere in the reader's name, and learn from how that went.
- * So cookies go to the page's own site only, and a page from outside the reader's network can't
- * name a host that is plainly inside it. One that only turns out to be there is asked all the
- * same, without cookies: a public name for an address in the network, which no name shows, and
- * a redirect into it, whose answer is then dropped.
+ * So cookies go to the page's own site only, as `siteOf` tells sites apart, and a page from
+ * outside the reader's network can't name a host that is plainly inside it. One that only turns
+ * out to be there is asked all the same, but not with the cookies the reader has there: a public
+ * name for an address in the network, which no name shows, and a redirect into it, whose answer
+ * is then dropped.
  */
 function credentialsFor(url: string, page: string): RequestCredentials | null {
   const picture = new URL(url)
