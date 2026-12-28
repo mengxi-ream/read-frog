@@ -21,4 +21,14 @@ describe("getLocalConfig", () => {
     })
     expect((await getLocalConfig())?.language.targetCode).toBe("ja")
   })
+
+  it("gives a config that cannot be changed in place, as every reader shares it", async () => {
+    await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, structuredClone(DEFAULT_CONFIG))
+    const config = (await getLocalConfig())!
+
+    expect(() => {
+      config.language.targetCode = "ja"
+    }).toThrow(TypeError)
+    expect(() => config.providersConfig.pop()).toThrow(TypeError)
+  })
 })
