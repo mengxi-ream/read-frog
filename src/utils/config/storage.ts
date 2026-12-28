@@ -1,6 +1,7 @@
-import type { ConfigRepair } from "./repair"
+import type { ConfigParseResult, ConfigRepair } from "./repair"
 import type { Config } from "@/types/config/config"
 import type { ConfigMeta, ConfigValueAndMeta } from "@/types/config/meta"
+import { dequal } from "dequal"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { addBackup, isInBackups } from "@/utils/backup/storage"
@@ -30,6 +31,29 @@ export interface StoredConfig {
   syncedPartsFromDrive: boolean
 }
 
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    Object.values(value).forEach(deepFreeze)
+  }
+  return value
+}
+
+let lastParsed: { raw: unknown; result: ConfigParseResult } | undefined
+
+/**
+ * `parseConfig`, giving the same object for as long as the stored value stays
+ * the same: page translation reads the config for every batch of changes on the
+ * page, and the site rule it looks up next is cached by that object. Frozen, as
+ * a reader that changed it in place would change it for all the others.
+ */
+function parseStoredConfig(raw: unknown): ConfigParseResult {
+  if (!lastParsed || !dequal(lastParsed.raw, raw)) {
+    lastParsed = { raw, result: deepFreeze(parseConfig(raw)) }
+  }
+  return lastParsed.result
+}
+
 /**
  * Reads the stored config, with its meta in the same storage read. A part that
  * fails the schema is repaired on its own (`parseConfig`); the rest is read as
@@ -41,7 +65,7 @@ export async function readStoredConfig(): Promise<StoredConfig | null> {
   if (raw === null || raw === undefined) {
     return null
   }
-  const { config, repairs } = parseConfig(raw)
+  const { config, repairs } = parseStoredConfig(raw)
   if (repairs.length > 0) {
     // Debug, not warn: readers run per translation batch, and only a write
     // makes the repair stick (and is logged then).

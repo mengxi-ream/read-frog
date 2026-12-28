@@ -300,9 +300,6 @@ importers:
       '@webext-core/isolated-element':
         specifier: ^3.0.1
         version: 3.0.1
-      '@webext-core/match-patterns':
-        specifier: 2.0.1
-        version: 2.0.1
       '@webext-core/messaging':
         specifier: ^4.0.2
         version: 4.0.2

@@ -474,7 +474,7 @@ describe("what Google Drive sync brings", () => {
       meta: Partial<ConfigMeta>,
       by = engine,
     ) {
-      const config = (await readStoredConfig())!.config
+      const config = structuredClone((await readStoredConfig())!.config)
       change(config)
       // A copy's meta, as Google Drive storage reads it.
       await writeConfigFromDrive(config, { ...meta, syncedPartsFromDrive: true })
