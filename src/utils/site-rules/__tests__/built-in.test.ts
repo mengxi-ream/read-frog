@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest"
 import { validateUserRulesDocument } from "@/entrypoints/options/pages/translation/translation-control/site-rules/validate-user-rules"
 import { siteRuleSchema } from "@/types/config/site-rules"
 import {
+  BLOCK_CONTENT_CLASS,
+  CONTENT_WRAPPER_CLASS,
+  INLINE_CONTENT_CLASS,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+} from "@/utils/constants/dom-labels"
+import {
   STATE_MESSAGE_CLASS,
   SUBTITLES_VIEW_CLASS,
   TRANSLATE_BUTTON_CLASS,
@@ -703,6 +710,54 @@ describe("built-in site rules", () => {
 
     expect(resolved.injectedCss).toContain("h1.ytd-watch-metadata")
     expect(resolved.injectedCss).toContain("yt-formatted-string.ytd-watch-metadata")
+  })
+
+  // A translation is added at the end of its text, which is the part YouTube
+  // folds away. The rule used to name the component around a comment, and
+  // stopped working when YouTube renamed it.
+  it("unfolds YouTube's comments, search snippets and Shorts titles where they hold a translation", () => {
+    const youtube = resolveSiteRule(
+      "https://www.youtube.com/watch?v=video-id",
+      BUILT_IN_SITE_RULES,
+      [],
+      [],
+    )
+    const style = document.createElement("style")
+    // YouTube's own limits, more specific than the rule's selector for a comment.
+    style.textContent = `
+      #expander.ytd-comment-view-model.style-scope { --ytd-expander-max-lines: 4; }
+      .metadata-snippet-container-one-line { white-space: nowrap; }
+      .ytShortsVideoTitleViewModelShortsVideoTitle { -webkit-line-clamp: 1; }
+      ${youtube.injectedCss}
+    `
+    document.head.append(style)
+    const limitsAround = (added: string) => {
+      const text = `Some text<span class="${CONTENT_WRAPPER_CLASS}">${added}</span>`
+      document.body.innerHTML = `
+        <ytd-expander id="expander" class="style-scope ytd-comment-view-model">${text}</ytd-expander>
+        <div id="snippet" class="metadata-snippet-container-one-line">${text}</div>
+        <h1 id="shorts" class="ytShortsVideoTitleViewModelShortsVideoTitle">${text}</h1>
+      `
+      const limit = (id: string, property: string) =>
+        window.getComputedStyle(document.getElementById(id)!).getPropertyValue(property)
+      return [
+        limit("expander", "--ytd-expander-max-lines"),
+        limit("snippet", "white-space"),
+        limit("shorts", "-webkit-line-clamp"),
+      ]
+    }
+
+    const folded = limitsAround(`<span class="${SPINNER_CLASS}"></span>`)
+    const unfolded = [
+      INLINE_CONTENT_CLASS,
+      BLOCK_CONTENT_CLASS,
+      TRANSLATION_ERROR_CONTAINER_CLASS,
+    ].map((name) => limitsAround(`<span class="${name}">Çeviri</span>`))
+    style.remove()
+    document.body.innerHTML = ""
+
+    expect(folded).toEqual(["4", "nowrap", "1"])
+    for (const limits of unfolded) expect(limits).toEqual(["1000", "normal", "none"])
   })
 
   it("excludes the hltv.org navigation whose overflow handler loops on width changes (#1831)", () => {
