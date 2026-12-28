@@ -157,7 +157,8 @@ export default defineConfig({
             throw new Error(`${fileName} holds a Unicode noncharacter, so Chrome will not load it`)
           }
           // The background puts the loader into the iframes of a translated page. Not
-          // checked in development, where the dev server's own code is in the file too.
+          // checked on the dev server, whose files are unminified and carry an inline
+          // source map.
           const goesIntoEveryIframe =
             runsInAllFrames || `/${fileName}` === CONTENT_LOADER_SCRIPT_FILE
           if (
