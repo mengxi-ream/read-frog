@@ -5,14 +5,14 @@ import { sendMessage } from "@/utils/message"
 import background from "../index"
 import { setupUninstallSurvey } from "../uninstall-survey"
 
-// These need what a test doesn't have: IndexedDB, the toolbar and the website's URL.
+// These need what a test doesn't have: IndexedDB, the toolbar and the uninstall survey's URL.
 vi.mock("../db-cleanup")
 vi.mock("../mock-data")
 vi.mock("../new-user-guide")
 vi.mock("../pdf-reader-handoff")
 vi.mock("../uninstall-survey")
 
-// What the background uses and Firefox for Android doesn't have (MDN's compat data).
+// Firefox for Android has none of these (MDN's compat data).
 const MISSING_ON_FIREFOX_ANDROID = ["contextMenus", "identity", "sidePanel", "windows"] as const
 
 describe("background startup", () => {
@@ -49,7 +49,8 @@ describe("background startup", () => {
       status: 200,
       body: "null",
     })
-    // The last step of startup, after the context menu's items.
+    // Startup starts the context menu step just before this one, without awaiting it. If that
+    // step throws, the test still passes, but Vitest fails the run with an unhandled rejection.
     await vi.waitFor(() => expect(setupUninstallSurvey).toHaveBeenCalled())
   })
 })
