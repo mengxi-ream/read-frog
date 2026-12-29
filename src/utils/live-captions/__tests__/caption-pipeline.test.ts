@@ -191,27 +191,22 @@ describe("a finished sentence", () => {
 })
 
 describe("a service that keeps failing", () => {
-  it("marks each sentence, and is asked only once for each until it works again", async () => {
+  it("is asked only once for each sentence until it works again", async () => {
     const t = setup(false)
-    const isFailed = () => t.views.at(-1)!.lines.map((line) => line.failed)
     t.finish("One is here.")
     t.calls[0]!.reject(new Error("down"))
     await t.wait(1_000)
-    expect(isFailed()).toEqual([false])
     t.calls[1]!.reject(new Error("down"))
     await t.wait()
-    expect(isFailed()).toEqual([true])
 
     t.finish("Two is here.")
     t.calls[2]!.reject(new Error("down"))
     await t.wait(5_000)
     expect(t.calls).toHaveLength(3)
-    expect(isFailed()).toEqual([true, true])
 
     t.finish("Three is here.")
     t.calls[3]!.resolve("三")
     await t.wait()
-    expect(isFailed()).toEqual([true, true, false])
     t.finish("Four is here.")
     t.calls[4]!.reject(new Error("down"))
     await t.wait(1_000)

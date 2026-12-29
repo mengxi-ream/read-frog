@@ -43,7 +43,6 @@ describe("captions of speech written without spaces", () => {
         text,
         translation: `[${text}]`,
         translating: false,
-        failed: false,
       })),
     )
   })
