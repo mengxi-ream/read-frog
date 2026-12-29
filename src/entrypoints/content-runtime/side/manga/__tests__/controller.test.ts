@@ -1381,17 +1381,12 @@ describe("a page whose picture isn't there yet", () => {
 
 // `loading="lazy"`: until the reader is near it.
 describe("a page whose picture the site leaves to the browser", () => {
-  /** The pages whose picture was asked for early. */
-  let hurried: number[] = []
-
   function numberOf(picture: HTMLElement) {
     return Number((picture as HTMLImageElement).src.match(/(\d+)\.jpg$/)?.[1])
   }
 
-  // jsdom has no `loading`. A load begins as Firefox does it: in a microtask, if the attribute
-  // still says so then.
+  // jsdom has no `loading`.
   beforeEach(() => {
-    hurried = []
     Object.defineProperty(HTMLImageElement.prototype, "loading", {
       configurable: true,
       get(this: HTMLImageElement) {
@@ -1399,9 +1394,6 @@ describe("a page whose picture the site leaves to the browser", () => {
       },
       set(this: HTMLImageElement, value: string) {
         this.setAttribute("loading", value)
-        queueMicrotask(() => {
-          if (this.loading === "eager") hurried.push(numberOf(this))
-        })
       },
     })
   })
@@ -1422,7 +1414,6 @@ describe("a page whose picture the site leaves to the browser", () => {
     return (pages() as HTMLImageElement[])
       .filter((picture) => picture.loading === "lazy")
       .map(numberOf)
-      .filter((page) => !hurried.includes(page))
   }
 
   /** The picture of page `index` loaded. */
@@ -1520,11 +1511,16 @@ describe("a page whose picture the site leaves to the browser", () => {
     expect(leftToBrowser()).toEqual([7, 8, 9, 10])
   })
 
-  it("stays a page where the site's rule goes by the attribute", async () => {
-    imageSelector = ".page[loading='lazy']"
+  it.each([
+    ["the attribute", ".page[loading='lazy']"],
+    ["the attribute, written another way", ".page[ loading = lazy i ]"],
+  ])("stays a page where the site's rule goes by %s", async (_, selector) => {
+    imageSelector = selector
     leaveToBrowser(1)
-    arrive(1)
-    arrive(2)
+    const [first, second, , , , sixth] = pages() as HTMLImageElement[]
+    // Not one of the pages by that rule.
+    sixth!.loading = "eager"
+    for (const picture of [first, second, sixth]) arrive(numberOf(picture!))
     const controller = await load()
     scrollTo(1)
     await controller.turnOn("button")
@@ -1533,6 +1529,17 @@ describe("a page whose picture the site leaves to the browser", () => {
     await vi.advanceTimersByTimeAsync(1_000)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
     expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel" }))
+
+    // Its reader has another page in the same place.
+    pages()[2]!.setAttribute("src", "https://manga.example/c1/33.jpg")
+    arrive(33)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 33])
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    arrive(7)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 33, 7])
   })
 
   it("gives its place to the next page when it is an advert between two", async () => {
@@ -1581,23 +1588,10 @@ describe("a page whose picture the site leaves to the browser", () => {
     scrollTo(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(hurried).toEqual([3, 4, 5])
+    expect(leftToBrowser()).toEqual([6, 7, 8, 9, 10])
     scrollTo(2)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(hurried).toEqual([3, 4, 5, 6])
-  })
-
-  it("is asked for again once its reader put another page's picture in its place", async () => {
-    leaveToBrowser(3)
-    const controller = await load()
-    scrollTo(1)
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(3_000)
-    expect(hurried).toEqual([3, 4, 5])
-
-    pages()[2]!.setAttribute("src", "https://manga.example/c1/33.jpg")
-    await vi.advanceTimersByTimeAsync(3_000)
-    expect(hurried).toEqual([3, 4, 5, 33])
+    expect(leftToBrowser()).toEqual([7, 8, 9, 10])
   })
 })
 

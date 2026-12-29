@@ -227,8 +227,8 @@ export function isLoaded(element: MangaPageElement): boolean {
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
 }
 
-/** The pictures `hurryPictures` had load, each with the `imageKey` it had then. */
-const hurried = new WeakMap<HTMLImageElement, string | null>()
+/** The pictures that were `loading="lazy"` until `hurryPictures` had them load. */
+const hurried = new WeakSet<HTMLImageElement>()
 
 export function wasHurried(element: MangaPageElement): boolean {
   return picturesOf(element).some((image) => hurried.has(image))
@@ -236,19 +236,14 @@ export function wasHurried(element: MangaPageElement): boolean {
 
 /**
  * Has a page's `loading="lazy"` pictures load now. The browser waits with them until the reader
- * is a window or two away, and the pages translated ahead may be further.
+ * is a window or two away, and the pages translated ahead may be further. They aren't made lazy
+ * again: Firefox would load each anew as the reader comes to it, also one still on its way.
  */
 export function hurryPictures(element: MangaPageElement) {
   for (const image of picturesOf(element)) {
-    const key = imageKey(image)
-    if (image.loading !== "lazy" || hurried.get(image) === key) continue
-    hurried.set(image, key)
+    if (image.loading !== "lazy") continue
+    hurried.add(image)
     image.loading = "eager"
-    // The site's rule may find its pages by this attribute. Not at once: Firefox begins the load
-    // in a microtask, queued before this one, and only if the attribute still says so.
-    queueMicrotask(() => {
-      image.loading = "lazy"
-    })
   }
 }
 

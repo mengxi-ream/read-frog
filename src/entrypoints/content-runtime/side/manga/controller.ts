@@ -184,6 +184,9 @@ function takePages(
   return next.slice(0, picturesForPages(sizes, pages, last && ownSize(last)))
 }
 
+/** `[loading="lazy"]` in a rule, however it is written. */
+const LOADING_TEST = /\[\s*loading\s*(?:[~|^$*]?=[^\]]*)?\]/gi
+
 /** Whether `element` comes after `other` in the document. */
 function comesAfter(element: Element, other: Element): boolean {
   return (other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
@@ -771,7 +774,10 @@ export class MangaController {
   /** All that the site's rules point at, in the document's order, whether it is a page or not. */
   private pointedAt(site: MangaSite): MangaPageElement[] {
     const pointed = new Set<MangaPageElement>()
-    for (const element of document.querySelectorAll<HTMLElement>(site.imageSelector)) {
+    // The pictures loaded early (`hurryPictures`) don't pass that test any more.
+    const selector = site.imageSelector.replace(LOADING_TEST, ":where(*)")
+    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+      if (!element.matches(site.imageSelector) && !wasHurried(element)) continue
       const isPage = site.strips || element.matches("img, canvas")
       const pages = isPage ? [element] : element.querySelectorAll<HTMLElement>("img, canvas")
       for (const page of pages) pointed.add(page)
