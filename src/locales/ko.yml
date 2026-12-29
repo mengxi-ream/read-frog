@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: 음성 언어
     chinese: 중국어
+    translateWhileSpeaking: 문장이 끝나기 전에 번역
   hub:
     tooltip: 여러 번역 모델로 동시에 텍스트 번역
   usage:

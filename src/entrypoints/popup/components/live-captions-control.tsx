@@ -1,20 +1,26 @@
-import type { LiveCaptionsSourceLanguage } from "@/types/config/live-captions"
-import type { LiveCaptionsLocale } from "@/utils/live-captions/protocol"
-import { IconBadgeCc, IconPlayerPlay } from "@tabler/icons-react"
-import { useAtomValue } from "jotai"
+import type { LiveCaptionsState } from "@/utils/live-captions/protocol"
+import { IconBadgeCc } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
-import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
+import { popupHost } from "../host"
 import { LiveCaptionsSettings } from "./live-captions-settings"
 
-const LOCALE_BY_LANGUAGE: Record<LiveCaptionsSourceLanguage, LiveCaptionsLocale> = {
-  en: "en-US",
-  ja: "ja-JP",
-  zh: "zh-CN",
+const STATE_POLL_MS = 1_000
+
+function readState() {
+  return sendLiveCaptionsMessage("liveCaptionsState").catch(() => null)
+}
+
+function statusText(state: LiveCaptionsState, tabId: number): string {
+  if (state.tabId !== tabId) return i18n.t("popup.liveCaptions.status.otherTab")
+  if (state.phase === "connecting") return i18n.t("popup.liveCaptions.status.connecting")
+  if (state.phase === "reconnecting") return i18n.t("popup.liveCaptions.status.reconnecting")
+  return i18n.t(
+    state.silent ? "popup.liveCaptions.status.silent" : "popup.liveCaptions.status.listening",
+  )
 }
 
 /**
@@ -24,143 +30,56 @@ const LOCALE_BY_LANGUAGE: Record<LiveCaptionsSourceLanguage, LiveCaptionsLocale>
  */
 export function LiveCaptionsControl() {
   const [tabId, setTabId] = useState<number | null>(null)
-  const [capturing, setCapturing] = useState(false)
-  const locale = LOCALE_BY_LANGUAGE[useAtomValue(configFieldsAtomMap.liveCaptions).sourceLanguage]
-  // Off captures and keeps the socket open without sending audio to the recognizer,
-  // for measuring capture and the connection on their own.
-  const [transcribe, setTranscribe] = useState(true)
+  const [state, setState] = useState<LiveCaptionsState | null>(null)
 
   useEffect(() => {
-    void (async () => {
-      const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
-      const captures = await sendLiveCaptionsMessage("liveCaptionsStats")
-      setTabId(tab?.id ?? null)
-      setCapturing(captures.some((capture) => capture.tabId === tab?.id))
-    })()
+    void popupHost()
+      .readTab()
+      .then((tab) => setTabId(tab?.id ?? null))
+    void readState().then(setState)
+    const poll = setInterval(() => void readState().then(setState), STATE_POLL_MS)
+    return () => clearInterval(poll)
   }, [])
 
   if (tabId === null) return null
 
+  const session = state?.phase === "stopping" ? null : state
+  const captionsThisTab = session?.tabId === tabId
+
   const toggle = async () => {
-    if (capturing) {
-      await sendLiveCaptionsMessage("liveCaptionsStop", { tabId })
-      setCapturing(false)
-      return
+    if (captionsThisTab) {
+      await sendLiveCaptionsMessage("liveCaptionsStop")
+    } else {
+      const result = await sendLiveCaptionsMessage("liveCaptionsStart", { tabId })
+      if (!result.ok) {
+        toastManager.add({ type: "error", title: i18n.t(`liveCaptions.notice.${result.error}`) })
+      }
     }
-    const result = await sendLiveCaptionsMessage("liveCaptionsStart", { tabId, locale, transcribe })
-    if (!result.ok) toastManager.add({ type: "error", title: result.error })
-    setCapturing(result.ok)
+    setState(await readState())
   }
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
+    <div className="flex w-full flex-col gap-2">
       <LiveCaptionsSettings />
-      <label className="flex items-center gap-1 text-sm whitespace-nowrap">
-        <input
-          type="checkbox"
-          checked={transcribe}
-          disabled={capturing}
-          onChange={(event) => setTranscribe(event.target.checked)}
-        />
-        {i18n.t("popup.liveCaptions.transcribe")}
-      </label>
       <Button
-        variant={capturing ? "default" : "outline"}
-        className="grow"
+        variant={captionsThisTab ? "default" : "outline"}
+        className="w-full"
         onClick={() => void toggle()}
       >
         <IconBadgeCc />
-        {i18n.t(capturing ? "popup.liveCaptions.stop" : "popup.liveCaptions.start")}
+        {i18n.t(captionsThisTab ? "popup.liveCaptions.stop" : "popup.liveCaptions.start")}
       </Button>
-      {import.meta.env.DEV && (
-        <>
-          <Button
-            variant="outline"
-            className="min-w-0 whitespace-nowrap"
-            title={i18n.t("popup.liveCaptions.simulateOld")}
-            onClick={() =>
-              void sendLiveCaptionsMessage(
-                "liveCaptionsSimulate",
-                { mode: "commitThenTranslate" },
-                tabId,
-              )
-            }
-          >
-            <IconPlayerPlay />
-            {i18n.t("popup.liveCaptions.simulateOldLabel")}
-          </Button>
-          <Button
-            variant="outline"
-            className="min-w-0 whitespace-nowrap"
-            title={i18n.t("popup.liveCaptions.simulateNew")}
-            onClick={() =>
-              void sendLiveCaptionsMessage(
-                "liveCaptionsSimulate",
-                { mode: "twoLayer", variant: "throttled" },
-                tabId,
-              )
-            }
-          >
-            <IconPlayerPlay />
-            {i18n.t("popup.liveCaptions.simulateNewLabel")}
-          </Button>
-          <Button
-            variant="outline"
-            className="min-w-0 whitespace-nowrap"
-            title={i18n.t("popup.liveCaptions.simulateNoThrottle")}
-            onClick={() =>
-              void sendLiveCaptionsMessage(
-                "liveCaptionsSimulate",
-                { mode: "twoLayer", variant: "noThrottle" },
-                tabId,
-              )
-            }
-          >
-            <IconPlayerPlay />
-            {i18n.t("popup.liveCaptions.simulateNoThrottleLabel")}
-          </Button>
-          <Button
-            variant="outline"
-            className="min-w-0 whitespace-nowrap"
-            title={i18n.t("popup.liveCaptions.simulateWaitSentence")}
-            onClick={() =>
-              void sendLiveCaptionsMessage(
-                "liveCaptionsSimulate",
-                { mode: "twoLayer", variant: "waitSentence" },
-                tabId,
-              )
-            }
-          >
-            <IconPlayerPlay />
-            {i18n.t("popup.liveCaptions.simulateWaitSentenceLabel")}
-          </Button>
-          <Button
-            variant="outline"
-            className="min-w-0 whitespace-nowrap"
-            title={i18n.t("popup.liveCaptions.simulateAzure")}
-            onClick={() =>
-              void sendLiveCaptionsMessage("liveCaptionsSimulate", { mode: "azureBuiltin" }, tabId)
-            }
-          >
-            <IconPlayerPlay />
-            {i18n.t("popup.liveCaptions.simulateAzureLabel")}
-          </Button>
-          <Button
-            variant="outline"
-            className="min-w-0 whitespace-nowrap"
-            title={i18n.t("popup.liveCaptions.simulatePunct")}
-            onClick={() =>
-              void sendLiveCaptionsMessage(
-                "liveCaptionsSimulate",
-                { mode: "twoLayer", variant: "waitSentence", fixture: "truetext" },
-                tabId,
-              )
-            }
-          >
-            <IconPlayerPlay />
-            {i18n.t("popup.liveCaptions.simulatePunctLabel")}
-          </Button>
-        </>
+      {session && (
+        <p role="status" className="flex justify-between text-xs text-muted-foreground">
+          <span>{statusText(session, tabId)}</span>
+          {session.remainingSec !== null && (
+            <span>
+              {i18n.t("popup.liveCaptions.status.remaining", [
+                Math.floor(session.remainingSec / 60),
+              ])}
+            </span>
+          )}
+        </p>
       )}
     </div>
   )

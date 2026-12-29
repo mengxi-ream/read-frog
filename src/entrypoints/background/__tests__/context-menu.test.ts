@@ -2,6 +2,7 @@ import type { Config } from "@/types/config/config"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser, storage } from "#imports"
 import {
+  MENU_ID_LIVE_CAPTIONS,
   MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
   MENU_ID_SELECTION_READ_ALOUD,
   MENU_ID_SELECTION_TRANSLATE,
@@ -13,11 +14,13 @@ import { initializeContextMenu, registerContextMenuListeners } from "../context-
 
 // vi.mock factories run during the static imports above, before this module's
 // own top-level code, so the mocks they return must be hoisted with them.
-const { sendMessageMock, ensureInitializedConfigMock, messageListeners } = vi.hoisted(() => ({
-  sendMessageMock: vi.fn<(...args: any[]) => any>(),
-  ensureInitializedConfigMock: vi.fn<(...args: any[]) => any>(),
-  messageListeners: new Map<string, (message: { data: any }) => void>(),
-}))
+const { sendMessageMock, ensureInitializedConfigMock, messageListeners, toggleLiveCaptionsMock } =
+  vi.hoisted(() => ({
+    toggleLiveCaptionsMock: vi.fn<(tabId: number) => Promise<void>>(async () => {}),
+    sendMessageMock: vi.fn<(...args: any[]) => any>(),
+    ensureInitializedConfigMock: vi.fn<(...args: any[]) => any>(),
+    messageListeners: new Map<string, (message: { data: any }) => void>(),
+  }))
 const storageSetItemMock = vi.fn<(...args: any[]) => any>()
 const pushToInPagePanelMock = vi.fn<(...args: any[]) => any>()
 const inPagePanels = { push: pushToInPagePanelMock }
@@ -35,6 +38,8 @@ vi.mock("@/utils/message", () => ({
     },
   ),
 }))
+
+vi.mock("../live-captions", () => ({ toggleLiveCaptions: toggleLiveCaptionsMock }))
 
 vi.mock("../config", () => ({
   ensureInitializedConfig: ensureInitializedConfigMock,
@@ -213,7 +218,11 @@ describe("background context menu", () => {
     await initializeContextMenu()
 
     const createdIds = vi.mocked(browser.contextMenus.create).mock.calls.map(([item]) => item.id)
-    expect(createdIds).toEqual([MENU_ID_SELECTION_TRANSLATE, MENU_ID_SELECTION_READ_ALOUD])
+    expect(createdIds).toEqual([
+      MENU_ID_SELECTION_TRANSLATE,
+      MENU_ID_SELECTION_READ_ALOUD,
+      MENU_ID_LIVE_CAPTIONS,
+    ])
     expect(browser.contextMenus.update).not.toHaveBeenCalled()
   })
 
@@ -233,6 +242,7 @@ describe("background context menu", () => {
       MENU_ID_TRANSLATE,
       MENU_ID_SELECTION_TRANSLATE,
       MENU_ID_SELECTION_READ_ALOUD,
+      MENU_ID_LIVE_CAPTIONS,
     ])
   })
 
@@ -279,6 +289,20 @@ describe("background context menu", () => {
       userDisabled: true,
       origin: "https://example.com",
     })
+  })
+
+  it("starts or stops live captions on the tab whose player or icon was clicked", async () => {
+    ensureInitializedConfigMock.mockResolvedValue(createConfig(true))
+    await initializeContextMenu()
+    expect(browser.contextMenus.create).toHaveBeenCalledWith({
+      id: MENU_ID_LIVE_CAPTIONS,
+      title: "contextMenu.liveCaptions",
+      contexts: ["video", "audio", "action"],
+    })
+
+    registerContextMenuListeners(async () => {}, inPagePanels)
+    await contextMenuClickListeners[0]!({ menuItemId: MENU_ID_LIVE_CAPTIONS }, { id: 7 })
+    expect(toggleLiveCaptionsMock).toHaveBeenCalledWith(7)
   })
 
   it("routes selection menu clicks to the matching tab and frame", async () => {

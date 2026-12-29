@@ -24,21 +24,53 @@ export function summarizeLag(values: readonly number[]): LagSummary {
 }
 
 /**
- * Tracks how much audio was captured against wall time, and how far a transcript
- * trails the audio it covers. Stream time zero is the first chunk handed over.
+ * How far a transcript trails the audio it covers. The server counts only the audio it was sent,
+ * so each run of sent chunks is tied to when it was heard.
  */
 export function createStreamClock() {
-  let startedAt: number | null = null
-  let capturedMs = 0
+  let runs: { offsetMs: number; heardAt: number }[] = []
+  let sentMs = 0
 
   return {
-    track: (samples: Int16Array) => {
-      startedAt ??= Date.now()
-      capturedMs += (samples.length / LIVE_AUDIO.sampleRate) * 1000
+    /** `chunks` go out together, the last one heard just now. */
+    track: (chunks: number, startsRun: boolean) => {
+      const heardAt = Date.now() - chunks * LIVE_AUDIO.chunkMs
+      if (startsRun) runs.push({ offsetMs: sentMs, heardAt })
+      sentMs += chunks * LIVE_AUDIO.chunkMs
     },
-    capturedMs: () => capturedMs,
-    wallMs: () => (startedAt === null ? 0 : Date.now() - startedAt),
-    lagMs: ({ offsetMs, durationMs }: { offsetMs: number; durationMs: number }) =>
-      Date.now() - ((startedAt ?? Date.now()) + offsetMs + durationMs),
+    /** A new connection counts from zero. */
+    reset: () => {
+      runs = []
+      sentMs = 0
+    },
+    sentMs: () => sentMs,
+    lagMs: ({ offsetMs, durationMs }: { offsetMs: number; durationMs: number }) => {
+      const endMs = offsetMs + durationMs
+      const run = runs.findLast((candidate) => candidate.offsetMs < endMs)
+      return run ? Date.now() - (run.heardAt + endMs - run.offsetMs) : 0
+    },
+  }
+}
+
+const START_STEPS = [
+  "start",
+  "audio-open",
+  "ready",
+  "first-sound",
+  "first-sent",
+  "first-partial",
+  "first-final",
+] as const
+type StartStep = (typeof START_STEPS)[number]
+
+/**
+ * Marks when the latest session first reached each step, as `live-captions:<step>` in the
+ * document's performance timeline, where a test or DevTools can read how long a start took.
+ */
+export function createStartMarks() {
+  const ahead = new Set<StartStep>(START_STEPS)
+  for (const step of START_STEPS) performance.clearMarks(`live-captions:${step}`)
+  return (step: StartStep) => {
+    if (ahead.delete(step)) performance.mark(`live-captions:${step}`)
   }
 }

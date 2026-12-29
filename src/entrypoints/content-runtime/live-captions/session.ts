@@ -1,10 +1,9 @@
 import type { LiveCaption } from "./atoms"
-import type { TranslateCaption } from "@/utils/live-captions/caption-pipeline"
-import type { LiveCaptionsEvent } from "@/utils/live-captions/protocol"
+import type { CaptionLine, TranslateCaption } from "@/utils/live-captions/caption-pipeline"
+import type { LiveCaptionsEvent, LiveCaptionsLanguage } from "@/utils/live-captions/protocol"
 import { subtitlesPositionAtom, subtitlesStore } from "@/entrypoints/subtitles.content/atoms"
 import { configAtom } from "@/utils/atoms/config"
 import { getLocalConfig } from "@/utils/config/storage"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
 import { createCaptionPipeline } from "@/utils/live-captions/caption-pipeline"
@@ -21,8 +20,13 @@ const MAX_VISIBLE_LINES = 2
 /** How long the last caption stays once nothing follows it. */
 const FINAL_HOLD_MS = 6_000
 
-/** One failure is often over by the retry; from the second in a row the reader is told. */
-const FAILURES_BEFORE_NOTICE = 2
+/**
+ * Whether the newest sentence that is done with has no translation, though the pipeline tried
+ * twice, and nothing said since has one either.
+ */
+function isTranslationFailing(lines: CaptionLine[]): boolean {
+  return lines.findLast((line) => line.translation || line.failed)?.translation === ""
+}
 
 export interface LiveCaptionsSession {
   handleEvent: (event: LiveCaptionsEvent) => void
@@ -43,9 +47,14 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     subtitlesStore.set(subtitlesPositionAtom, { ...config.videoSubtitles.position })
   }
 
+  // A setting changed while captions run counts from the next word, even with no box mounted.
+  const stopFollowingConfig = subtitlesStore.sub(configAtom, () => {})
+
   let holdTimer: ReturnType<typeof setTimeout> | undefined
   let lines: LiveCaption["lines"] = []
-  let failures = 0
+  let failing = false
+  let firstUnseen = 0
+  let language: LiveCaptionsLanguage = "en"
 
   // The layer is chosen again on every caption: a player can come, go or hide meanwhile.
   const render = () => {
@@ -55,36 +64,22 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     }
     const layer = isPlayerLayerVisible() ? "player" : "page"
     if (layer === "page") mountPageLayer()
-    const notice =
-      failures >= FAILURES_BEFORE_NOTICE ? i18n.t("subtitles.state.translationFailing") : undefined
+    const notice = failing ? i18n.t("subtitles.state.translationFailing") : undefined
     subtitlesStore.set(liveCaptionAtom, { lines, layer, notice })
   }
-  const show = (next: LiveCaption["lines"]) => {
+  const show = (next: LiveCaption["lines"], nextFailing = false) => {
     clearTimeout(holdTimer)
     lines = next
+    failing = nextFailing
     render()
   }
 
   const translate: TranslateCaption = async (text, options) => {
-    const language = ((await getLocalConfig()) ?? DEFAULT_CONFIG).liveCaptions.sourceLanguage
     try {
       const source = { pageTitle: getSourceDocumentTitle(), language }
-      const translation = await translateCaption(text, source, {
-        ...options,
-        onPartial: (partial) => {
-          failures = 0
-          options.onPartial?.(partial)
-        },
-      })
-      if (!translation) throw new Error("The translation came back empty")
-      failures = 0
-      return translation
+      return await translateCaption(text, source, options)
     } catch (error) {
-      if (!options.signal.aborted) {
-        log.warn("translation failed", { error })
-        failures++
-        render()
-      }
+      if (!options.signal.aborted) log.warn("translation failed", { error })
       // The pipeline tries a finished sentence again, and asks less often meanwhile.
       throw error
     }
@@ -92,19 +87,27 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
 
   const pipeline = createCaptionPipeline({
     translate,
-    onView: (view) => {
+    isProvisional: () => subtitlesStore.get(configAtom).liveCaptions.translateWhileSpeaking,
+    onView: ({ lines: all }) => {
       show(
-        view.lines
+        all
+          .slice(firstUnseen)
           .slice(-MAX_VISIBLE_LINES)
           .map(({ key, text, translation }) => ({ key, text, translation })),
+        isTranslationFailing(all),
       )
-      holdTimer = setTimeout(show, FINAL_HOLD_MS, [])
+      holdTimer = setTimeout(() => {
+        // What has been read does not come back beside the next sentence.
+        const unfinished = all.findIndex((line) => line.tentative || line.translating)
+        firstUnseen = unfinished < 0 ? all.length : unfinished
+        show([])
+      }, FINAL_HOLD_MS)
     },
   })
 
   const reset = () => {
     pipeline.reset()
-    failures = 0
+    firstUnseen = 0
   }
   const end = () => {
     reset()
@@ -119,6 +122,7 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
       switch (event.kind) {
         case "listening":
           reset()
+          language = event.language
           show([{ key: "listening", text: i18n.t("subtitles.state.listening"), translation: "" }])
           return
         case "ended":
@@ -130,6 +134,7 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     },
     destroy() {
       document.removeEventListener("fullscreenchange", render)
+      stopFollowingConfig()
       end()
     },
   }

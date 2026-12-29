@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: Ngôn ngữ nói
     chinese: Tiếng Trung
+    translateWhileSpeaking: Dịch ngay khi câu chưa nói hết
   hub:
     tooltip: Dịch văn bản với nhiều mô hình đồng thời
   usage:

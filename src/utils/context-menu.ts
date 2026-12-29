@@ -5,6 +5,7 @@ import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 
 export const MENU_ID_TRANSLATE = "read-frog-translate"
+export const MENU_ID_LIVE_CAPTIONS = "read-frog-live-captions"
 export const MENU_ID_SELECTION_TRANSLATE = "read-frog-selection-translate"
 export const MENU_ID_SELECTION_READ_ALOUD = "read-frog-selection-read-aloud"
 export const MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX = "read-frog-selection-custom-action:"

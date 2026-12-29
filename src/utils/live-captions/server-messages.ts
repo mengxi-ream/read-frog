@@ -1,0 +1,40 @@
+import type { ServerMessage } from "./protocol"
+import { z } from "zod"
+
+const remainingSec = z.number()
+const transcript = { text: z.string(), offsetMs: z.number(), durationMs: z.number() }
+
+const serverMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ready"), remainingSec }),
+  z.object({ type: z.literal("partial"), ...transcript }),
+  z.object({ type: z.literal("final"), ...transcript }),
+  z.object({ type: z.literal("usage"), audioMs: z.number(), remainingSec }),
+  z.object({
+    type: z.literal("ended"),
+    // An end still ends the session when a newer server names a reason this version lacks.
+    reason: z
+      .enum([
+        "stopped",
+        "quota_exhausted",
+        "signed_out",
+        "membership_required",
+        "payment_required",
+        "idle",
+        "server_shutdown",
+        "recognition_failed",
+        "server_error",
+      ])
+      .catch("server_error"),
+    remainingSec: remainingSec.nullable().catch(null),
+  }),
+])
+
+/** Null for what this version does not know, which a newer server may send. */
+export function parseServerMessage(data: unknown): ServerMessage | null {
+  if (typeof data !== "string") return null
+  try {
+    return serverMessageSchema.safeParse(JSON.parse(data)).data ?? null
+  } catch {
+    return null
+  }
+}

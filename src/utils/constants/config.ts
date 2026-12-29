@@ -408,6 +408,7 @@ export const DEFAULT_CONFIG: Config = {
   liveCaptions: {
     sourceLanguage: "en",
     displayMode: "bilingual",
+    translateWhileSpeaking: true,
   },
 }
 

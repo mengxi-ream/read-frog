@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: 語音語言
     chinese: 中文
+    translateWhileSpeaking: 話沒說完就先翻譯
   hub:
     tooltip: 一次使用多個翻譯模型翻譯文字
   usage:

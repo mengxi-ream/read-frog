@@ -7,7 +7,11 @@ describe("v161-to-v162 migration", () => {
 
     expect(migrate(config)).toEqual({
       uiLanguage: "auto",
-      liveCaptions: { sourceLanguage: "en", displayMode: "bilingual" },
+      liveCaptions: {
+        sourceLanguage: "en",
+        displayMode: "bilingual",
+        translateWhileSpeaking: true,
+      },
     })
     // The stored config is not changed in place.
     expect(config).not.toHaveProperty("liveCaptions")

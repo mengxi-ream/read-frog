@@ -2,7 +2,8 @@
  * Migration script from v161 to v162.
  *
  * Adds `liveCaptions`: the language a tab's sound is heard as, English to start
- * with, and whether the captions show the original beside its translation.
+ * with, whether the captions show the original beside its translation, and that
+ * a sentence is translated while it is still being said.
  *
  * Added only where it is missing: a UI context that loaded ahead of this
  * migration and saved a setting has stored it already, with the config still
@@ -23,6 +24,6 @@ export function migrate(oldConfig: any): any {
 
   return {
     ...oldConfig,
-    liveCaptions: { sourceLanguage: "en", displayMode: "bilingual" },
+    liveCaptions: { sourceLanguage: "en", displayMode: "bilingual", translateWhileSpeaking: true },
   }
 }

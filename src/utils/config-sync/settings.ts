@@ -226,6 +226,7 @@ const SETTINGS: readonly Setting[] = [
 
   at("liveCaptions.sourceLanguage"),
   at("liveCaptions.displayMode"),
+  at("liveCaptions.translateWhileSpeaking"),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(

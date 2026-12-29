@@ -8,11 +8,11 @@ interface Call extends TranslateCaptionOptions {
   reject: (error: Error) => void
 }
 
-function setup(provisional?: boolean) {
+function setup(isProvisional?: () => boolean) {
   const calls: Call[] = []
   const views: CaptionView[] = []
   const pipeline = createCaptionPipeline({
-    provisional,
+    isProvisional,
     onView: (view) => views.push(view),
     translate: (text, options) =>
       new Promise((resolve, reject) => {
@@ -125,7 +125,7 @@ describe("the sentence being said", () => {
   })
 
   it("is not translated until it ends when the viewer turned that off", async () => {
-    const t = setup(false)
+    const t = setup(() => false)
     t.say("hello world foo")
     await t.wait(5_000)
     expect(t.calls).toHaveLength(0)
@@ -192,7 +192,7 @@ describe("a finished sentence", () => {
 
 describe("a service that keeps failing", () => {
   it("marks each sentence, and is asked only once for each until it works again", async () => {
-    const t = setup(false)
+    const t = setup(() => false)
     const isFailed = () => t.views.at(-1)!.lines.map((line) => line.failed)
     t.finish("One is here.")
     t.calls[0]!.reject(new Error("down"))
@@ -274,5 +274,20 @@ describe("reset", () => {
     await t.wait(5_000)
     expect(t.lines()).toEqual([["c0", "new sentence.", ""]])
     expect(t.calls.filter((call) => call.text.startsWith("old"))).toHaveLength(2)
+  })
+
+  it("follows the choice to translate unfinished sentences while captions run", async () => {
+    let provisional = true
+    const t = setup(() => provisional)
+    t.say("We are going to the river today because")
+    t.calls[0]!.resolve("我们今天去河边")
+    await t.wait()
+    expect(t.lines().at(-1)![2]).toBe("我们今天去河边")
+
+    provisional = false
+    t.say("We are going to the river today because the weather is")
+    await t.wait(2_000)
+    expect(t.calls).toHaveLength(1)
+    expect(t.lines().at(-1)![2]).toBe("")
   })
 })

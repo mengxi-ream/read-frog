@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: Konuşma dili
     chinese: Çince
+    translateWhileSpeaking: Cümle bitmeden çevir
   hub:
     tooltip: Birden fazla çeviri modeliyle aynı anda metin çevirin
   usage:

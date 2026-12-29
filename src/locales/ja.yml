@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: 話されている言語
     chinese: 中国語
+    translateWhileSpeaking: 文の途中から翻訳する
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
   usage:

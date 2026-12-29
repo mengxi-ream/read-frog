@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: Язык речи
     chinese: Китайский
+    translateWhileSpeaking: Переводить, не дожидаясь конца фразы
   hub:
     tooltip: Переводите текст несколькими моделями одновременно
   usage:

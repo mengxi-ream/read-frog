@@ -187,6 +187,8 @@ export function LiveCaptionBox() {
       return
     }
     if (box) box.dataset.idle = "false"
+    // Until the first words come, this is all that says captions are on.
+    if (lines?.[0]?.key === "listening") return
     silenceTimer.current = setTimeout(() => {
       if (box) box.dataset.idle = "true"
     }, RF_LIVE_CAPTION_SILENCE_MS)

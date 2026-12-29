@@ -24,7 +24,7 @@ function renderBox(
   const setDisplayMode = (mode: typeof displayMode) =>
     store.set(configAtom, {
       ...DEFAULT_CONFIG,
-      liveCaptions: { sourceLanguage: "ja", displayMode: mode },
+      liveCaptions: { ...DEFAULT_CONFIG.liveCaptions, sourceLanguage: "ja", displayMode: mode },
     })
   setDisplayMode(displayMode)
   const setLines = (next: LiveCaption["lines"]) =>

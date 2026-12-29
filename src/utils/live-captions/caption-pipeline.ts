@@ -51,8 +51,11 @@ export interface CaptionView {
 export interface CaptionPipelineOptions {
   translate: TranslateCaption
   onView: (view: CaptionView) => void
-  /** Whether to translate a sentence while it is being said, or only once it has ended. */
-  provisional?: boolean
+  /**
+   * Whether to translate a sentence while it is being said, or only once it has ended. Asked
+   * each time, so the answer can change while captions run.
+   */
+  isProvisional?: () => boolean
 }
 
 interface Sentence {
@@ -91,7 +94,7 @@ function getTranslatable({ tail, stableTail }: SplitResult): string {
 }
 
 /** One session of captions. Made anew for each, so nothing late can reach the next one. */
-function createSession({ translate, onView, provisional = true }: CaptionPipelineOptions) {
+function createSession({ translate, onView, isProvisional = () => true }: CaptionPipelineOptions) {
   const splitter = new SentenceSplitter({
     stableAfter: STABLE_AFTER,
     maxLetters: MAX_SENTENCE_LETTERS,
@@ -128,7 +131,8 @@ function createSession({ translate, onView, provisional = true }: CaptionPipelin
       }),
     )
     if (forming) {
-      const current = shown && isWholeWordPrefix(shown.source, forming) ? shown : undefined
+      const current =
+        isProvisional() && shown && isWholeWordPrefix(shown.source, forming) ? shown : undefined
       lines.push({
         key: `f${sentences.length}`,
         text: forming,
@@ -253,7 +257,7 @@ function createSession({ translate, onView, provisional = true }: CaptionPipelin
 
   const scheduleProvisional = () => {
     clearTimeout(timer)
-    if (!provisional || ended.signal.aborted || requests.length >= MAX_REQUESTS) return
+    if (!isProvisional() || ended.signal.aborted || requests.length >= MAX_REQUESTS) return
     if (!translatable || requests.at(-1)?.source === translatable) return
     if (shown?.complete && shown.source === translatable) return
     if (

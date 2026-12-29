@@ -80,6 +80,15 @@ export default defineConfig({
         ? ["offscreen", "sidePanel", "tabCapture"]
         : []),
     ],
+    ...(browser !== "firefox" &&
+      browser !== "safari" && {
+        commands: {
+          "toggle-live-captions": {
+            suggested_key: { default: "Alt+Shift+L" },
+            description: "__MSG_liveCaptionsCommand__",
+          },
+        },
+      }),
     host_permissions: [
       "*://*/*", // Required for scripting.executeScript in any frame
     ],

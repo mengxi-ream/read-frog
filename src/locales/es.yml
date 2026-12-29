@@ -279,6 +279,7 @@ popup:
   liveCaptions:
     language: Idioma hablado
     chinese: Chino
+    translateWhileSpeaking: Traducir antes de que termine la frase
   hub:
     tooltip: Traduce texto con varios modelos al mismo tiempo
   usage:
