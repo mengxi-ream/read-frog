@@ -14,7 +14,7 @@ const lastSchema = billingPaymentDueSchema.extend({ userId: z.string() })
 const dismissedSchema = z.record(z.string(), z.string())
 
 export interface SavedPaymentDue {
-  /** What billing last answered, unless its deadline has passed since. */
+  /** The renewal to show while billing loads; null when none is known to be due. */
   last: AccountPaymentDue | null
   dismissed: Record<string, string>
 }
