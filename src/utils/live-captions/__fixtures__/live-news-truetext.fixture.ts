@@ -1,4 +1,4 @@
-import type { ReplayEvent } from "../replay"
+import type { RecordedTranscript } from "./types"
 
 /**
  * A real recognizer stream recorded off the same live news broadcast as
@@ -11,7 +11,7 @@ import type { ReplayEvent } from "../replay"
  * left settled. Content-aligned with `LIVE_NEWS_NOPUNCT_REPLAY` for a punctuation
  * vs no-punctuation comparison. No Azure translation is bundled.
  */
-export const LIVE_NEWS_TRUETEXT_REPLAY: ReplayEvent[] = [
+export const LIVE_NEWS_TRUETEXT_REPLAY: RecordedTranscript[] = [
   { atMs: 6659, kind: "partial", text: "To" },
   { atMs: 6948, kind: "partial", text: "To sort of have" },
   { atMs: 7656, kind: "partial", text: "To sort of have his" },

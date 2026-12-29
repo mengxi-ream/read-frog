@@ -2639,6 +2639,7 @@ subtitles:
   state:
     loading: Read Frog loading captions
     listening: Read Frog listening…
+    translationFailing: Translation isn’t working right now
     translating: Translating…
     error: Error occurred
   errors:

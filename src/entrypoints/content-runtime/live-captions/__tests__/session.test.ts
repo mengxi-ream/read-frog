@@ -16,7 +16,7 @@ import { liveCaptionAtom } from "../atoms"
 import { createLiveCaptionsSession } from "../session"
 
 const translator = vi.hoisted(() => ({
-  translate: vi.fn<(text: string) => Promise<string | null>>(),
+  translate: vi.fn<(text: string) => Promise<string>>(),
 }))
 
 vi.mock("@/utils/config/storage", () => ({
@@ -26,8 +26,8 @@ vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
   setUiLanguage: vi.fn<() => Promise<void>>(),
 }))
-vi.mock("@/utils/subtitles/processor/translator", () => ({
-  streamTranslateSubtitleLine: translator.translate,
+vi.mock("@/utils/live-captions/translate-caption", () => ({
+  translateCaption: translator.translate,
 }))
 
 function addPlayerLayer(rect: { width: number; height: number }) {
@@ -153,6 +153,7 @@ describe("live captions session", () => {
     translator.translate.mockReturnValue(new Promise((resolve) => (finish = resolve)))
     send({ kind: "listening" })
     send({ kind: "final", text: "The first capture says this." })
+    await act(async () => {})
     expect(translator.translate).toHaveBeenCalled()
 
     send({ kind: "ended", reason: "stopped" })
@@ -162,6 +163,23 @@ describe("live captions session", () => {
     expect(caption()?.lines).toEqual([
       { key: "listening", text: "subtitles.state.listening", translation: "" },
     ])
+  })
+
+  it("says so while translations keep failing, until one works again", async () => {
+    translator.translate.mockRejectedValue(new Error("down"))
+    send({ kind: "listening" })
+    send({ kind: "final", text: "The first sentence is over." })
+    await act(async () => {})
+    expect(caption()?.notice).toBeUndefined()
+
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(caption()?.notice).toBe("subtitles.state.translationFailing")
+
+    translator.translate.mockResolvedValue("译文")
+    send({ kind: "final", text: "The second sentence is over." })
+    await act(async () => {})
+    expect(caption()?.notice).toBeUndefined()
+    expect(caption()?.lines.at(-1)?.translation).toBe("译文")
   })
 
   it("clears the caption once nothing has followed it for a while", () => {

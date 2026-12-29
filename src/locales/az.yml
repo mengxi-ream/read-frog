@@ -2475,6 +2475,7 @@ subtitles:
   state:
     loading: Read Frog subtitrləri yükləyir
     listening: Read Frog dinləyir…
+    translationFailing: Tərcümə alınmır
     translating: Tərcümə edilir…
     error: Xəta baş verdi
   errors:

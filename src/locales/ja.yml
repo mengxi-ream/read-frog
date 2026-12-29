@@ -2477,6 +2477,7 @@ subtitles:
   state:
     loading: Read Frog 字幕読み込み中
     listening: Read Frog が聞き取り中…
+    translationFailing: 現在、翻訳できません
     translating: 翻訳中…
     error: エラーが発生しました
   errors:

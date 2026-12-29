@@ -2482,6 +2482,7 @@ subtitles:
   state:
     loading: Read Frog está cargando subtítulos
     listening: Read Frog está escuchando…
+    translationFailing: La traducción no funciona en este momento
     translating: Traduciendo…
     error: Se produjo un error
   errors:

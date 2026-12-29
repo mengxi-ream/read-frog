@@ -1,4 +1,4 @@
-import type { ReplayEvent } from "../replay"
+import type { RecordedTranscript } from "./types"
 
 /**
  * The same 24 s of the same broadcast as `LIVE_NEWS_TRUETEXT_REPLAY`, from the
@@ -7,7 +7,7 @@ import type { ReplayEvent } from "../replay"
  * "...how Ukraine"), no final. The no-punctuation control: here a sentence never
  * closes on its own, so the only commits are the forced character-cut ones.
  */
-export const LIVE_NEWS_NOPUNCT_REPLAY: ReplayEvent[] = [
+export const LIVE_NEWS_NOPUNCT_REPLAY: RecordedTranscript[] = [
   { atMs: 5928, kind: "partial", text: "you know" },
   { atMs: 6630, kind: "partial", text: "you know to to" },
   { atMs: 6930, kind: "partial", text: "you know to to sort of have" },

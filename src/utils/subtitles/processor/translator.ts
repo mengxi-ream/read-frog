@@ -1,8 +1,5 @@
 import type { SubtitlesFragment } from "../types"
-import type {
-  BackgroundStreamTextSerializablePayload,
-  HostedAiTextStreamRoute,
-} from "@/types/background-stream"
+import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
 import type { BatchQueueConfig } from "@/types/config/translate"
 import type { SubtitlePromptContext } from "@/types/content"
@@ -16,9 +13,7 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { classifySerializedProvider } from "@/utils/analytics-provider"
 import { getLocalConfig } from "@/utils/config/storage"
 import { TRANSLATION_BATCH_SIZE } from "@/utils/constants/subtitles"
-import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { cleanText } from "@/utils/content/utils"
-import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { Sha256Hex } from "@/utils/hash"
@@ -34,7 +29,6 @@ import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { getSubtitlesTranslatePrompt } from "@/utils/prompts/subtitles"
 import {
-  canProviderRefGenerateText,
   canResolvedProviderRefGenerateText,
   getProviderCacheIdentity,
   HostedAiProviderUnavailableError,
@@ -156,7 +150,7 @@ export function buildSubtitlesSummaryContextHash(
   return Sha256Hex(transcriptIdentity, providerRef ? getProviderCacheIdentity(providerRef) : "")
 }
 
-function normalizeSubtitlePromptContext(
+export function normalizeSubtitlePromptContext(
   videoContext: SubtitlesVideoContext,
 ): SubtitlePromptContext {
   return {
@@ -604,106 +598,4 @@ export async function translateSubtitles(
       translation: result!.status === "fulfilled" ? result!.value : "",
     }
   })
-}
-
-export interface StreamSubtitleLineOptions {
-  /** Called with the cumulative translation as it streams in. */
-  onPartial?: (partial: string) => void
-  /** Aborts the stream, so a superseded live-caption request stops spending the provider. */
-  signal?: AbortSignal
-}
-
-/**
- * Streaming single-line translation for live captions. An LLM provider (local or
- * built-in) streams its translation in, reported through `onPartial`, so a forming
- * caption line fills as it is generated instead of appearing whole; a pure machine
- * translator has no stream and falls back to the one-shot path. The result is cached
- * under the same key the batched path uses, so a streamed line and a later committed
- * line reuse each other, and a cache hit returns at once without a stream. Returns
- * null when there is no usable provider.
- */
-export async function streamTranslateSubtitleLine(
-  text: string,
-  videoContext: SubtitlesVideoContext,
-  { onPartial, signal }: StreamSubtitleLineOptions = {},
-  configOverride?: Config,
-): Promise<string | null> {
-  const config = configOverride ?? (await getLocalConfig())
-  if (!config) {
-    return null
-  }
-  const providerRef = await resolveSubtitlesProviderRef(config, "lineTranslation")
-  if (!providerRef) {
-    return null
-  }
-
-  // A pure machine translator returns in one shot — no stream. The one-shot path caches
-  // under the same key, so live captions and recorded subtitles keep sharing translations.
-  if (!canProviderRefGenerateText(providerRef)) {
-    const [fragment] = await translateSubtitles([{ text, start: 0, end: 0 }], videoContext, config)
-    return fragment?.translation ?? ""
-  }
-
-  const langConfig = config.language
-  const preparedText = prepareTranslationText(text)
-  if (preparedText === "") {
-    return ""
-  }
-
-  const { terms: glossaryTerms } = await resolveGlossaryTerms(
-    preparedText,
-    config.glossary.enabled,
-    langConfig.targetCode,
-  )
-  const hash = Sha256Hex(
-    ...(await buildSubtitleHashComponents(
-      text,
-      providerRef,
-      { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
-      config.pageTranslation.enableAIContentAware,
-      videoContext,
-      glossaryTerms,
-    )),
-  )
-
-  const cached = await sendMessage("getCachedSubtitleTranslation", { hash })
-  if (cached) {
-    onPartial?.(cached)
-    return cached
-  }
-
-  const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode]
-  const { systemPrompt, prompt } = await getSubtitlesTranslatePrompt(targetLangName, preparedText, {
-    context: normalizeSubtitlePromptContext(videoContext),
-    glossaryTerms,
-  })
-
-  const payload: BackgroundStreamTextSerializablePayload =
-    providerRef.kind === "system"
-      ? {
-          providerKind: "system",
-          providerId: providerRef.providerId,
-          builtInAiReasoning: providerRef.reasoning,
-          requestId: getRandomUUID(),
-          hostedFeature: "videoSubtitles",
-          instructions: systemPrompt,
-          prompt,
-        }
-      : {
-          providerKind: "local",
-          providerId: providerRef.config.id,
-          providerConfig: providerRef.config,
-          instructions: systemPrompt,
-          prompt,
-        }
-
-  const snapshot = await streamBackgroundText(payload, {
-    signal,
-    onChunk: (chunk) => onPartial?.(chunk.output.trim()),
-  })
-  const translation = snapshot.output.trim()
-  if (translation) {
-    await sendMessage("saveSubtitleTranslation", { hash, translation })
-  }
-  return translation
 }

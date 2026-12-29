@@ -2502,6 +2502,7 @@ subtitles:
   state:
     loading: Read Frog 字幕加载中
     listening: Read Frog 正在聆听…
+    translationFailing: 暂时无法翻译
     translating: 翻译中…
     error: 发生错误
   errors:

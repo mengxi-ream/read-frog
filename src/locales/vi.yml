@@ -2477,6 +2477,7 @@ subtitles:
   state:
     loading: Read Frog đang tải phụ đề
     listening: Read Frog đang lắng nghe…
+    translationFailing: Hiện không dịch được
     translating: Đang dịch…
     error: Đã xảy ra lỗi
   errors:

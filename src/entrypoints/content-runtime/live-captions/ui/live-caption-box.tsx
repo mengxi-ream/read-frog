@@ -134,6 +134,7 @@ export function createRowAnimator(
 export function LiveCaptionBox() {
   const caption = useAtomValue(liveCaptionAtom)
   const lines = caption?.lines ?? null
+  const notice = caption?.notice
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
   const { displayMode, sourceLanguage } = useAtomValue(configFieldsAtomMap.liveCaptions)
@@ -190,12 +191,13 @@ export function LiveCaptionBox() {
     shownRef.current = view
     const rows = selectVisibleRows(view, displayMode)
     animators.current.src?.sync(rows.original)
-    animators.current.zh?.sync(rows.translation)
+    const translationRow = notice ? { key: "notice", text: notice } : rows.translation
+    animators.current.zh?.sync(translationRow)
 
     const box = boxRef.current
     clearTimeout(silenceTimer.current)
     // Translation only, a first sentence still being translated leaves nothing to show.
-    if (!rows.original && !rows.translation) {
+    if (!rows.original && !translationRow) {
       if (box) box.dataset.idle = "true"
       return
     }
@@ -203,7 +205,7 @@ export function LiveCaptionBox() {
     silenceTimer.current = setTimeout(() => {
       if (box) box.dataset.idle = "true"
     }, RF_LIVE_CAPTION_SILENCE_MS)
-  }, [lines, displayMode])
+  }, [lines, notice, displayMode])
 
   const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
 

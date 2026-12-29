@@ -8,6 +8,8 @@ import { atom } from "jotai"
 export interface LiveCaption {
   lines: CaptionDisplayLine[]
   layer: "player" | "page"
+  /** Takes the translation's row while translations keep failing. */
+  notice?: string
 }
 
 /** Null when there is nothing to show. Lives in `subtitlesStore`, which the player's layer reads. */

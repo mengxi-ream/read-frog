@@ -2477,6 +2477,7 @@ subtitles:
   state:
     loading: Read Frog 자막 로딩 중
     listening: Read Frog가 듣는 중…
+    translationFailing: 지금은 번역할 수 없습니다
     translating: 번역 중…
     error: 오류 발생
   errors:

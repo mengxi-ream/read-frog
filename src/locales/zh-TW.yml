@@ -2487,6 +2487,7 @@ subtitles:
   state:
     loading: 陪讀蛙字幕載入中
     listening: 陪讀蛙正在聆聽…
+    translationFailing: 暫時無法翻譯
     translating: 翻譯中…
     error: 發生錯誤
   errors:

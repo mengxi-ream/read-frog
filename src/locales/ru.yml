@@ -2477,6 +2477,7 @@ subtitles:
   state:
     loading: Read Frog загрузка субтитров
     listening: Read Frog слушает…
+    translationFailing: Перевод сейчас не работает
     translating: Перевод…
     error: Произошла ошибка
   errors:

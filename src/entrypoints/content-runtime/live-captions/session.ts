@@ -1,45 +1,28 @@
 import type { LiveCaption } from "./atoms"
-import type {
-  CaptionPipeline,
-  CaptionView,
-  TranslateFn,
-} from "@/utils/live-captions/caption-pipeline"
+import type { TranslateCaption } from "@/utils/live-captions/caption-pipeline"
 import type { LiveCaptionsEvent } from "@/utils/live-captions/protocol"
 import { subtitlesPositionAtom, subtitlesStore } from "@/entrypoints/subtitles.content/atoms"
 import { configAtom } from "@/utils/atoms/config"
 import { getLocalConfig } from "@/utils/config/storage"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
-import {
-  createTwoLayerPipeline,
-  DEFAULT_TENTATIVE_THROTTLE,
-} from "@/utils/live-captions/caption-pipeline"
+import { createCaptionPipeline } from "@/utils/live-captions/caption-pipeline"
+import { translateCaption } from "@/utils/live-captions/translate-caption"
 import { createLogger } from "@/utils/logging/logger"
-import { streamTranslateSubtitleLine } from "@/utils/subtitles/processor/translator"
 import { liveCaptionAtom } from "./atoms"
 import { mountPageLayer, unmountPageLayer } from "./page-layer/mount-page-layer"
 import { isPlayerLayerVisible } from "./player-layer"
 
 const log = createLogger("content-runtime/live-captions")
 
-/** Two lines' worth: how long the stable tail may grow before it is force-committed. */
-const MAX_COMMIT_CHARS = 160
-/** How many partials in a row must agree on a word before it can be committed. */
-const STABLE_AFTER = 2
 /** The sentence being spoken, and the one before it while its translation is on its way. */
 const MAX_VISIBLE_LINES = 2
 /** How long the last caption stays once nothing follows it. */
 const FINAL_HOLD_MS = 6_000
 
-const translate: TranslateFn = async (text, options) => {
-  const videoContext = { videoTitle: getSourceDocumentTitle(), subtitlesTextContent: "" }
-  try {
-    return (await streamTranslateSubtitleLine(text, videoContext, options)) ?? ""
-  } catch (error) {
-    if (!options?.signal?.aborted) log.warn("translation failed", { error })
-    return ""
-  }
-}
+/** One failure is often over by the retry; from the second in a row the reader is told. */
+const FAILURES_BEFORE_NOTICE = 2
 
 export interface LiveCaptionsSession {
   handleEvent: (event: LiveCaptionsEvent) => void
@@ -60,9 +43,9 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     subtitlesStore.set(subtitlesPositionAtom, { ...config.videoSubtitles.position })
   }
 
-  let pipeline: CaptionPipeline | null = null
   let holdTimer: ReturnType<typeof setTimeout> | undefined
   let lines: LiveCaption["lines"] = []
+  let failures = 0
 
   // The layer is chosen again on every caption: a player can come, go or hide meanwhile.
   const render = () => {
@@ -72,7 +55,9 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     }
     const layer = isPlayerLayerVisible() ? "player" : "page"
     if (layer === "page") mountPageLayer()
-    subtitlesStore.set(liveCaptionAtom, { lines, layer })
+    const notice =
+      failures >= FAILURES_BEFORE_NOTICE ? i18n.t("subtitles.state.translationFailing") : undefined
+    subtitlesStore.set(liveCaptionAtom, { lines, layer, notice })
   }
   const show = (next: LiveCaption["lines"]) => {
     clearTimeout(holdTimer)
@@ -80,35 +65,42 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     render()
   }
 
-  const stopPipeline = () => {
-    pipeline?.reset()
-    pipeline = null
-  }
-  // One per capture: a translation still on its way when a capture ends must not show up in
-  // the next one, whose sentences are numbered from the start again.
-  const startPipeline = () => {
-    stopPipeline()
-    const started = createTwoLayerPipeline({
-      translate,
-      onView: (view: CaptionView) => {
-        if (pipeline !== started) return
-        show(
-          view.lines
-            .slice(-MAX_VISIBLE_LINES)
-            .map(({ key, text, translation }) => ({ key, text, translation })),
-        )
-        holdTimer = setTimeout(show, FINAL_HOLD_MS, [])
-      },
-      stableAfter: STABLE_AFTER,
-      maxCommitChars: MAX_COMMIT_CHARS,
-      throttle: DEFAULT_TENTATIVE_THROTTLE,
-    })
-    pipeline = started
-    return started
+  const translate: TranslateCaption = async (text, options) => {
+    const language = ((await getLocalConfig()) ?? DEFAULT_CONFIG).liveCaptions.sourceLanguage
+    try {
+      const source = { pageTitle: getSourceDocumentTitle(), language }
+      const translation = await translateCaption(text, source, options)
+      failures = 0
+      return translation
+    } catch (error) {
+      if (!options.signal.aborted) {
+        log.warn("translation failed", { error })
+        failures++
+        render()
+      }
+      // The pipeline tries a finished sentence again, and asks less often meanwhile.
+      throw error
+    }
   }
 
+  const pipeline = createCaptionPipeline({
+    translate,
+    onView: (view) => {
+      show(
+        view.lines
+          .slice(-MAX_VISIBLE_LINES)
+          .map(({ key, text, translation }) => ({ key, text, translation })),
+      )
+      holdTimer = setTimeout(show, FINAL_HOLD_MS, [])
+    },
+  })
+
+  const reset = () => {
+    pipeline.reset()
+    failures = 0
+  }
   const end = () => {
-    stopPipeline()
+    reset()
     show([])
     unmountPageLayer()
   }
@@ -119,14 +111,14 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     handleEvent(event) {
       switch (event.kind) {
         case "listening":
-          startPipeline()
+          reset()
           show([{ key: "listening", text: i18n.t("subtitles.state.listening"), translation: "" }])
           return
         case "ended":
           end()
           return
         default:
-          ;(pipeline ?? startPipeline()).handleEvent(event)
+          pipeline.handleEvent(event)
       }
     },
     destroy() {
