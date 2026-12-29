@@ -32,6 +32,7 @@ liveCaptions:
     recognition_failed: "Live captions stopped: speech recognition failed. Try again later"
     server_error: "Live captions stopped because of a server error. Try again later"
     not_granted: "To start live captions, click the Read Frog icon in the toolbar"
+    page_unreachable: "This page can't show live captions. Refresh it, or check that Read Frog is on for this site"
     failed: "Couldn't start live captions on this tab"
     no_player: "No player with sound was found on this page"
     protected: "This player's content is protected, so it can't be captioned"

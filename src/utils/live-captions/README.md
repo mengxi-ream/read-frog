@@ -83,6 +83,9 @@ server sends it: older versions ignore fields they do not know.
 
 After a lost connection the last partial comes as a `final`, and there is no second `listening`.
 
+Before a start the page is asked with `liveCaptionsCanShow`. One that does not answer, as where the site is
+turned off, gets no captions and costs no minutes; the same goes for a `listening` that does not arrive.
+
 `LiveCaptionsState`, read with `liveCaptionsState`, is for controls: tab, language, phase, whether the tab is
 silent, and the seconds left.
 

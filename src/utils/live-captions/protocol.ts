@@ -49,6 +49,8 @@ export type LiveCaptionsEndReason =
   /** The browser ended the capture, as when the tab closes. */
   | "audio_ended"
   | "connection_lost"
+  /** The page does not take captions, so nobody would see them. */
+  | "page_unreachable"
   | AudioSourceFailure
 
 /** Why a source has no audio to give. */
@@ -69,7 +71,11 @@ export interface LiveCaptionsCapture {
  * `not_granted`: the browser lets a tab be captured only after the reader invokes Read Frog there.
  * From the popup, where they have, a refusal is `failed`.
  */
-export type LiveCaptionsStartError = "not_granted" | "failed" | AudioSourceFailure
+export type LiveCaptionsStartError =
+  | "not_granted"
+  | "page_unreachable"
+  | "failed"
+  | AudioSourceFailure
 export type LiveCaptionsStartResponse = { ok: true } | { ok: false; error: LiveCaptionsStartError }
 
 /** What the capture tells the tab it listens to. */

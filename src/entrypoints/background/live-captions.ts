@@ -50,11 +50,22 @@ function notify(tabId: number, notice: LiveCaptionsNotice) {
   return sendLiveCaptionsMessage("liveCaptionsNotice", { notice }, topFrame(tabId)).catch(() => {})
 }
 
+/**
+ * Whether the page can show captions. Nothing answers where Read Frog is turned off for the site,
+ * on the browser's own pages, or in a tab open since before the extension was installed.
+ */
+function canShowCaptions(tabId: number) {
+  return sendLiveCaptionsMessage("liveCaptionsCanShow", undefined, topFrame(tabId))
+    .then((answer) => answer)
+    .catch(() => false)
+}
+
 async function startSession(
   tabId: number,
   refusal: LiveCaptionsStartError,
 ): Promise<LiveCaptionsStartResponse> {
   try {
+    if (!(await canShowCaptions(tabId))) return { ok: false, error: "page_unreachable" }
     const running = await readState()
     // Chrome hands out no second stream for a tab it is already capturing.
     if (running?.tabId === tabId) await stopSession("replaced")
@@ -115,6 +126,14 @@ async function stopOnNavigation(tabId: number) {
   await stopSession("navigated")
 }
 
+/** Minutes must not run for captions nobody sees. */
+async function stopUnseen(tabId: number) {
+  const running = await readState()
+  if (running?.tabId === tabId && running.phase !== "stopping") {
+    await stopSession("page_unreachable")
+  }
+}
+
 async function takeNotice(tabId: number | undefined): Promise<LiveCaptionsNotice | null> {
   const pending = await pendingNotice.getValue()
   if (!pending || pending.tabId !== tabId) return null
@@ -133,7 +152,9 @@ export function setupLiveCaptions() {
   onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => stopSession("stopped")))
 
   onLiveCaptionsMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {
-    void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {})
+    void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {
+      if (event.kind === "listening") void inTurn(() => stopUnseen(tabId))
+    })
     if (event.kind !== "ended" || UNANNOUNCED_ENDS.includes(event.reason)) return
     void notify(tabId, event.reason)
   })

@@ -20,6 +20,7 @@ export function listenForLiveCaptions(): () => void {
     return loading
   }
 
+  const stopAnswering = onLiveCaptionsMessage("liveCaptionsCanShow", () => true)
   const stopListening = onLiveCaptionsMessage("liveCaptionsEvent", async ({ data }) => {
     const session = await load()
     if (!stopped) session.handleEvent(data)
@@ -27,6 +28,7 @@ export function listenForLiveCaptions(): () => void {
 
   return () => {
     stopped = true
+    stopAnswering()
     stopListening()
     void loading?.then((session) => session.destroy()).catch(() => {})
   }
