@@ -303,7 +303,7 @@ popup:
     thisSite: "Este sitio"
   paymentDue:
     title: "No pudimos cobrar la renovación de $1"
-    description: "Paga antes del $1 o tu cuenta pasará al plan gratuito."
+    description: "Paga a más tardar el $1 o tu cuenta pasará al plan gratuito."
     action: "Pagar ahora"
     dismiss: "Descartar"
   storeReview:

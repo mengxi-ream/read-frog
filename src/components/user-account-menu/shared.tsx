@@ -288,17 +288,27 @@ export function useResolvedAccountPlan(): Plan | null | undefined {
 }
 
 /**
- * The failed renewal the signed-in account has until `dueBy` to pay, or `null` when there is
- * none or no telling. A read that fails drops the last answer: it may have been paid since.
+ * The failed renewal the signed-in account has until `dueBy` to pay: `undefined` while the
+ * session or billing is still loading, `null` when there is none or no telling. A read that
+ * fails drops the last answer: it may have been paid since.
  */
-export function usePaymentDue(): (BillingPaymentDue & { userId: string }) | null {
-  const userId = authClient.useSession().data?.user?.id
-  const { data, dataUpdatedAt, isSuccess } = useAccountPlanQuery(userId)
+export function usePaymentDue(): {
+  userId: string | undefined
+  paymentDue: BillingPaymentDue | null | undefined
+} {
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
+  const userId = session?.user?.id
+  const { data, dataUpdatedAt, isPaused, isPending, isSuccess } = useAccountPlanQuery(userId)
 
-  if (userId === undefined || !isSuccess || !data.paymentDue) return null
-  // The server keeps sending the renewal after its deadline, until a job cancels the plan.
-  if (data.paymentDue.dueBy.getTime() <= dataUpdatedAt) return null
-  return { ...data.paymentDue, userId }
+  const readPaymentDue = () => {
+    if (userId === undefined) return isSessionPending ? undefined : null
+    // Offline, the read waits for a connection: no telling.
+    if (isPending) return isPaused ? null : undefined
+    if (!isSuccess || !data.paymentDue) return null
+    // The server keeps sending the renewal after its deadline, until a job cancels the plan.
+    return data.paymentDue.dueBy.getTime() <= dataUpdatedAt ? null : data.paymentDue
+  }
+  return { userId, paymentDue: readPaymentDue() }
 }
 
 /**

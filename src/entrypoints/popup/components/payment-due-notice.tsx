@@ -1,7 +1,8 @@
+import type { AccountPaymentDue } from "@/utils/payment-due"
 import { BILLING_PAYMENT_DUE_TIME_ZONE } from "@read-frog/api-contract"
 import { IconAlertCircle } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { storage } from "#imports"
+import { useEffect } from "react"
 import { PLAN_LABEL } from "@/components/badges/plan-badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import { Button } from "@/components/ui/base-ui/button"
@@ -9,28 +10,54 @@ import { usePaymentDue } from "@/components/user-account-menu/shared"
 import { billingUrl } from "@/utils/error-action"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { openInNewTab } from "@/utils/navigation"
+import {
+  dismissPaymentDue,
+  isPaymentDueDismissed,
+  readSavedPaymentDue,
+  saveLastPaymentDue,
+} from "@/utils/payment-due"
 
-const DISMISSED_KEY = "local:paymentDueDismissed" as const
-const DISMISSED_QUERY_KEY = ["payment-due-dismissed"]
+const SAVED_QUERY_KEY = ["payment-due-saved"]
 
-/** Says that a renewal failed and by when to pay it, until it is paid or the notice is closed. */
 export function PaymentDueNotice() {
   const queryClient = useQueryClient()
-  const paymentDue = usePaymentDue()
-  const { data: dismissed } = useQuery({
-    queryKey: DISMISSED_QUERY_KEY,
-    queryFn: () => storage.getItem<string>(DISMISSED_KEY),
+  const { userId, paymentDue: answer } = usePaymentDue()
+  const { data: saved } = useQuery({
+    queryKey: SAVED_QUERY_KEY,
+    queryFn: readSavedPaymentDue,
+    // Extension storage only. Offline, a dismissal would otherwise not show until reconnecting.
+    networkMode: "always",
   })
 
-  if (!paymentDue || dismissed === undefined) return null
-  const { dueBy, plan, url, userId } = paymentDue
-  // Every deadline is the end of a day, so two accounts can share one.
-  const dismissalId = `${userId}:${dueBy.toISOString()}`
-  if (dismissed === dismissalId) return null
+  useEffect(() => {
+    if (answer === undefined) return
+    void saveLastPaymentDue(answer && userId ? { ...answer, userId } : null).then(() =>
+      queryClient.invalidateQueries({ queryKey: SAVED_QUERY_KEY }),
+    )
+  }, [answer, userId, queryClient])
 
+  if (!saved) return null
+
+  let paymentDue: AccountPaymentDue | null = null
+  if (answer && userId) {
+    paymentDue = { ...answer, userId }
+  } else if (answer === undefined && (userId === undefined || userId === saved.last?.userId)) {
+    // Billing answers well after the controls below can be clicked, and a notice arriving then
+    // would push them out from under the pointer on every opening. The last answer holds its place.
+    paymentDue = saved.last
+  }
+  if (!paymentDue || isPaymentDueDismissed(paymentDue, saved.dismissed)) return null
+  const { dueBy, plan, url } = paymentDue
+
+  const pay = async () => {
+    // Before the tab, which closes the popup. The next popup would otherwise open by saying that
+    // the renewal just paid had failed.
+    await saveLastPaymentDue(null)
+    await openInNewTab(url ?? billingUrl())
+  }
   const dismiss = async () => {
-    await storage.setItem(DISMISSED_KEY, dismissalId)
-    await queryClient.invalidateQueries({ queryKey: DISMISSED_QUERY_KEY })
+    await dismissPaymentDue(paymentDue)
+    await queryClient.invalidateQueries({ queryKey: SAVED_QUERY_KEY })
   }
   const locale = getUiLocale()
   const date = new Intl.DateTimeFormat(locale, {
@@ -46,7 +73,7 @@ export function PaymentDueNotice() {
       <AlertDescription>
         {i18n.t("popup.paymentDue.description", [date])}
         <div className="mt-2 flex flex-wrap gap-1">
-          <Button size="sm" onClick={() => void openInNewTab(url ?? billingUrl())}>
+          <Button size="sm" onClick={() => void pay()}>
             {i18n.t("popup.paymentDue.action")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void dismiss()}>

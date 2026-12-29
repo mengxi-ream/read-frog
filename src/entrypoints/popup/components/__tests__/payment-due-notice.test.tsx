@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import type { BillingPaymentDue } from "@read-frog/api-contract"
-import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
@@ -12,6 +17,7 @@ const TITLE = "popup.paymentDue.title(Pro)"
 
 const mocks = vi.hoisted(() => ({
   userId: "u1" as string | null,
+  sessionPending: false,
   billingStatus: vi.fn<() => Promise<{ paymentDue: BillingPaymentDue | null }>>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(),
 }))
@@ -30,8 +36,8 @@ vi.mock("@/utils/i18n", () => ({
 vi.mock("@/utils/auth/auth-client", () => ({
   authClient: {
     useSession: () => ({
-      data: mocks.userId === null ? null : { user: { id: mocks.userId } },
-      isPending: false,
+      data: mocks.userId === null || mocks.sessionPending ? null : { user: { id: mocks.userId } },
+      isPending: mocks.sessionPending,
       error: null,
     }),
   },
@@ -59,6 +65,15 @@ function renderNotice() {
   )
 }
 
+/** Opens the popup once with this renewal due, for what the next popup starts from. */
+async function openOnceWith(paymentDue: BillingPaymentDue) {
+  mocks.billingStatus.mockResolvedValue({ paymentDue })
+  const { unmount } = renderNotice()
+  await screen.findByText(TITLE)
+  await settle()
+  unmount()
+}
+
 /** Before checking that the notice is not there: gives the reads it waits for time to finish. */
 async function settle() {
   await act(async () => {
@@ -75,11 +90,13 @@ function comeBackIntoView() {
 
 beforeEach(() => {
   mocks.userId = "u1"
+  mocks.sessionPending = false
 })
 
 afterEach(() => {
   fakeBrowser.reset()
   focusManager.setFocused(undefined)
+  onlineManager.setOnline(true)
   vi.useRealTimers()
   vi.resetAllMocks()
 })
@@ -104,7 +121,7 @@ describe("PaymentDueNotice", () => {
     renderNotice()
 
     fireEvent.click(await screen.findByRole("button", { name: "popup.paymentDue.action" }))
-    expect(mocks.openInNewTab).toHaveBeenCalledExactlyOnceWith(opened)
+    await waitFor(() => expect(mocks.openInNewTab).toHaveBeenCalledExactlyOnceWith(opened))
     expect(screen.getByText(TITLE)).toBeInTheDocument()
 
     mocks.billingStatus.mockResolvedValue({ paymentDue: null })
@@ -128,10 +145,16 @@ describe("PaymentDueNotice", () => {
     // Another account whose renewal failed on the same day.
     mocks.userId = "u2"
     const third = renderNotice()
-    expect(await screen.findByText(TITLE)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "popup.paymentDue.dismiss" }))
+    await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument())
     third.unmount()
 
     mocks.userId = "u1"
+    const fourth = renderNotice()
+    await settle()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    fourth.unmount()
+
     mocks.billingStatus.mockResolvedValue({ paymentDue: dueIn(31 * DAY_MS) })
     renderNotice()
     expect(await screen.findByText(TITLE)).toBeInTheDocument()
@@ -176,5 +199,90 @@ describe("PaymentDueNotice", () => {
     await settle()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(mocks.billingStatus).not.toHaveBeenCalled()
+  })
+
+  it("closes at once when dismissed offline", async () => {
+    mocks.billingStatus.mockResolvedValue({ paymentDue: dueIn(DAY_MS) })
+    renderNotice()
+    const dismiss = await screen.findByRole("button", { name: "popup.paymentDue.dismiss" })
+    await settle()
+
+    onlineManager.setOnline(false)
+    fireEvent.click(dismiss)
+    await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument())
+  })
+
+  describe("in the next popup", () => {
+    const loading = () => new Promise<never>(() => {})
+
+    it.each(["session", "billing"])("is there while the %s still loads", async (read) => {
+      await openOnceWith(dueIn(DAY_MS))
+      mocks.sessionPending = read === "session"
+      mocks.billingStatus.mockImplementation(loading)
+      renderNotice()
+
+      expect(await screen.findByText(TITLE)).toBeInTheDocument()
+    })
+
+    it("goes once billing says it is paid, and is not there the time after", async () => {
+      await openOnceWith(dueIn(DAY_MS))
+      mocks.billingStatus.mockResolvedValue({ paymentDue: null })
+      const next = renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      next.unmount()
+
+      mocks.billingStatus.mockImplementation(loading)
+      renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    })
+
+    it("waits for billing after Pay now, as the renewal is probably paid", async () => {
+      mocks.billingStatus.mockResolvedValue({ paymentDue: dueIn(DAY_MS) })
+      const { unmount } = renderNotice()
+      const pay = await screen.findByRole("button", { name: "popup.paymentDue.action" })
+      await settle()
+      fireEvent.click(pay)
+      await waitFor(() => expect(mocks.openInNewTab).toHaveBeenCalled())
+      unmount()
+
+      mocks.billingStatus.mockImplementation(loading)
+      renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    })
+
+    it("waits for billing when another account is signed in or the deadline has passed", async () => {
+      await openOnceWith(dueIn(DAY_MS))
+      mocks.billingStatus.mockImplementation(loading)
+      mocks.userId = "u2"
+      const other = renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      other.unmount()
+
+      mocks.userId = "u1"
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * DAY_MS })
+      renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    })
+
+    it("is not there when signed out or offline", async () => {
+      await openOnceWith(dueIn(DAY_MS))
+      onlineManager.setOnline(false)
+      const offline = renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      offline.unmount()
+
+      onlineManager.setOnline(true)
+      await openOnceWith(dueIn(DAY_MS))
+      mocks.userId = null
+      renderNotice()
+      await settle()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    })
   })
 })

@@ -303,7 +303,7 @@ popup:
     thisSite: "Trang web này"
   paymentDue:
     title: "Thanh toán gia hạn $1 chưa thành công"
-    description: "Hãy thanh toán trước $1, nếu không tài khoản sẽ chuyển sang gói miễn phí."
+    description: "Hãy thanh toán chậm nhất vào ngày $1, nếu không tài khoản sẽ chuyển sang gói miễn phí."
     action: "Thanh toán ngay"
     dismiss: "Đóng"
   storeReview:
