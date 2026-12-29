@@ -1,5 +1,5 @@
 import type { ConfigBackup, ConfigBackupMetadata } from "@/types/backup"
-import { Icon } from "@iconify/react/dist/iconify.js"
+import { IconDots, IconFileExport, IconRestore, IconTrash } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useState } from "react"
@@ -111,7 +111,7 @@ function RestoreButton({ backup }: { backup: ConfigBackup }) {
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={isRestoring} />}>
-        {isRestoring ? <Spinner /> : <Icon icon="tabler:restore" />}
+        {isRestoring ? <Spinner /> : <IconRestore />}
         {i18n.t("options.preference.config.backup.item.restore")}
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -167,15 +167,15 @@ function MoreOptions({ backupId, backup }: { backupId: string; backup: ConfigBac
         <DropdownMenuTrigger
           render={<Button variant="outline" size="icon-sm" disabled={isExporting || isDeleting} />}
         >
-          <Icon icon="tabler:dots" />
+          <IconDots />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-40" align="end">
           <DropdownMenuItem onClick={() => setShowExportDialog(true)} disabled={isExporting}>
-            <Icon icon="tabler:file-export" />
+            <IconFileExport />
             {i18n.t("options.preference.config.backup.item.export")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setShowDeleteDialog(true)}>
-            <Icon icon="tabler:trash" />
+            <IconTrash />
             {i18n.t("options.preference.config.backup.item.delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>

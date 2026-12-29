@@ -26,6 +26,7 @@ import { queryClient } from "@/utils/tanstack-query"
 import { getLocalThemeMode } from "@/utils/theme"
 import App from "./app"
 import { store } from "./atoms"
+import { bindInPagePanel } from "./in-page-panel"
 
 const ReactQueryDevtools = import.meta.env.DEV
   ? lazy(() =>
@@ -56,6 +57,7 @@ export async function runSideContent(ctx: ContentScriptContext) {
   if (!isSiteEnabled(window.location.href, config)) {
     return
   }
+  bindInPagePanel(ctx)
 
   await initI18n(config.uiLanguage)
 

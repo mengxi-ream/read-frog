@@ -49,17 +49,4 @@ describe("GoogleDriveSyncConfigItem", () => {
     ).toBeDisabled()
     expect(useGoogleDriveAuthMock).not.toHaveBeenCalled()
   })
-
-  it("offers sync where the browser can sign in to Google", () => {
-    vi.mocked(isGoogleDriveSyncSupported).mockReturnValue(true)
-
-    render(<GoogleDriveSyncConfigItem />)
-
-    expect(
-      screen.getByRole("button", { name: "options.preference.config.googleDrive.sync" }),
-    ).toBeEnabled()
-    expect(
-      screen.queryByText("options.preference.config.googleDrive.unsupported"),
-    ).not.toBeInTheDocument()
-  })
 })

@@ -22,6 +22,7 @@ import { authClient } from "@/utils/auth/auth-client"
 import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-overlay-layers"
 import { patchSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
+import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { buildCustomActionOptionsRoute } from "@/utils/navigation"
@@ -46,7 +47,7 @@ import {
 } from "@/utils/notebase/pending-save"
 import { orpc, orpcClient } from "@/utils/orpc/client"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
-import { showNotebaseLimitExceededToast } from "./notebase-limit-toast"
+import { showNotebaseLimitExceededToast } from "./notebase-toasts"
 import { saveToNotebaseDialogAtom } from "./save-to-notebase-dialog-atom"
 
 const log = createLogger("custom-action/save-to-notebase-dialog-host")
@@ -323,7 +324,10 @@ export function SaveToNotebaseDialogHost() {
     trackLeftWithoutSaving()
     closeDialog()
     void sendMessage("openOptionsPage", {
-      route: buildCustomActionOptionsRoute(pendingNotebaseSave.actionId, { tab: "notebase" }),
+      route: buildCustomActionOptionsRoute(pendingNotebaseSave.actionId, {
+        tab: "save",
+        card: "notebase",
+      }),
     })
   }
 
@@ -357,6 +361,8 @@ export function SaveToNotebaseDialogHost() {
       <DialogContent
         container={shadowWrapper ?? document.body}
         className={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto sm:max-w-lg`}
+        // Clear of the side panel in a page while it is open.
+        style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
         forceRenderOverlay
         overlayClassName={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto`}
         showCloseButton={false}

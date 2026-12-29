@@ -1,5 +1,6 @@
 import type { SelectionRangeSnapshot } from "../utils"
 import type { SelectionToolbarPlacement } from "@/types/config/selection-toolbar"
+import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { readRangeClientRects } from "../utils"
 
 export interface ViewportPoint {
@@ -148,19 +149,23 @@ function isRectVisible(rect: DOMRect, viewport: ViewportRect) {
   )
 }
 
+/** What the window shows of the page: up to the side panel in it while that is open. */
 export function getViewportRect(): ViewportRect {
   const visualViewport = window.visualViewport
   const left = visualViewport?.offsetLeft ?? 0
   const top = visualViewport?.offsetTop ?? 0
-  const width = visualViewport?.width ?? window.innerWidth
+  const right = Math.min(
+    left + (visualViewport?.width ?? window.innerWidth),
+    readInPagePanelLeft() ?? Infinity,
+  )
   const height = visualViewport?.height ?? window.innerHeight
 
   return {
     top,
-    right: left + width,
+    right,
     bottom: top + height,
     left,
-    width,
+    width: right - left,
     height,
   }
 }

@@ -1,7 +1,7 @@
 import type { RefObject } from "react"
-import { Icon } from "@iconify/react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { Icon } from "@/components/icon"
 import { Switch } from "@/components/ui/base-ui/switch"
 import {
   SelectionToolbarTooltip,

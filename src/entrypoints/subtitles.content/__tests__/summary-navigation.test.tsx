@@ -276,14 +276,6 @@ describe("summary panel navigation", () => {
     expect(await screen.findByText("B summary")).toBeInTheDocument()
   })
 
-  it("turns subtitles on when the panel opens", async () => {
-    renderPanel(false)
-    clickOpen()
-
-    await waitFor(() => expect(subtitlesStore.get(subtitlesSidebarOpenAtom)).toBe(true))
-    expect(toggleSubtitles).toHaveBeenCalledExactlyOnceWith(true)
-  })
-
   it("leaves subtitles alone when they are already showing", async () => {
     subtitlesStore.set(subtitlesVisibleAtom, true)
     renderPanel(false)

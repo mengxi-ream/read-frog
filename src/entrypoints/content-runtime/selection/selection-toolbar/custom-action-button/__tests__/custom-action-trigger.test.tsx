@@ -10,7 +10,7 @@ vi.mock("@/components/ui/selection-popover/selection-tooltip", () => ({
   SelectionToolbarTooltip: ({ render: renderElement }: { render: ReactElement }) => renderElement,
 }))
 
-vi.mock("../provider", () => ({
+vi.mock("../context", () => ({
   useSelectionCustomActionPopover: () => ({
     openToolbarCustomAction: openToolbarCustomActionMock,
   }),

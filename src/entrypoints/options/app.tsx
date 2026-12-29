@@ -3,10 +3,11 @@ import type { RoutePath } from "./app-sidebar/nav-items"
 import type { FeatureTag } from "@/utils/features"
 import { useAtomValue } from "jotai"
 import { lazy, Suspense } from "react"
-import { Navigate, Route, Routes } from "react-router"
+import { Navigate, Route, Routes, useLocation } from "react-router"
 import { configAtom } from "@/utils/atoms/config"
 import { switchedOffFeature } from "@/utils/features"
 import { getRouteFeature, ROUTE_DEFS } from "./app-sidebar/nav-items"
+import { getSectionIdFromSearch } from "./command-palette/section-scroll"
 import { buildSimpleModeRowLink } from "./pages/advanced/simple-mode/links"
 
 const UsagePage = lazy(() =>
@@ -30,7 +31,9 @@ const TranslationPage = lazy(() =>
 const VideoSubtitlesPage = lazy(() =>
   import("./pages/video-subtitles").then((module) => ({ default: module.VideoSubtitlesPage })),
 )
-const PdfPage = lazy(() => import("./pages/pdf").then((module) => ({ default: module.PdfPage })))
+const FileTranslationPage = lazy(() =>
+  import("./pages/file-translation").then((module) => ({ default: module.FileTranslationPage })),
+)
 const FloatingButtonPage = lazy(() =>
   import("./pages/floating-button").then((module) => ({ default: module.FloatingButtonPage })),
 )
@@ -46,6 +49,11 @@ const InputTranslationPage = lazy(() =>
 const TextToSpeechPage = lazy(() =>
   import("./pages/text-to-speech").then((module) => ({ default: module.TextToSpeechPage })),
 )
+const NotebasePage = lazy(() =>
+  import("./pages/notebase").then((module) => ({ default: module.NotebasePage })),
+)
+const ChatPage = lazy(() => import("./pages/chat").then((module) => ({ default: module.ChatPage })))
+const McpPage = lazy(() => import("./pages/mcp").then((module) => ({ default: module.McpPage })))
 const DifficultWordsPage = lazy(() =>
   import("./pages/difficult-words").then((module) => ({ default: module.DifficultWordsPage })),
 )
@@ -60,6 +68,11 @@ const GlossaryEditorPage = lazy(() =>
 const SimpleModePage = lazy(() =>
   import("./pages/advanced/simple-mode").then((module) => ({ default: module.SimpleModePage })),
 )
+const OtherSettingsPage = lazy(() =>
+  import("./pages/advanced/other-settings").then((module) => ({
+    default: module.OtherSettingsPage,
+  })),
+)
 
 /**
  * Advanced has no page of its own: old links to it land on its first entry, the glossary, or with
@@ -67,6 +80,33 @@ const SimpleModePage = lazy(() =>
  */
 function AdvancedRedirect() {
   return <Navigate to="/advanced/glossary" replace />
+}
+/** Shortcuts is a page inside Preference now; an old link, to one of its rows too, lands there. */
+function ShortcutsRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: "/preference/shortcuts", search }} replace />
+}
+/** PDFs and Ebooks share the File Translation page now; an old link to either lands there. */
+function FileTranslationRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: "/file-translation", search }} replace />
+}
+/** Sections that moved off Preferences, and the page each lives on now. */
+const MOVED_PREFERENCE_SECTIONS = new Map<string, RoutePath>([
+  ["analytics", "/advanced/other-settings"],
+  ["google-drive-sync", "/preference/manual-sync"],
+  ["manual-config-sync", "/preference/manual-sync"],
+])
+
+/** Preferences, where an old link to a section that moved away lands on its new page. */
+function PreferenceRoute() {
+  const { search } = useLocation()
+  const sectionId = getSectionIdFromSearch(search)
+  const movedTo = sectionId === null ? undefined : MOVED_PREFERENCE_SECTIONS.get(sectionId)
+  if (movedTo !== undefined) {
+    return <Navigate to={{ pathname: movedTo, search }} replace />
+  }
+  return <PreferencePage />
 }
 const GiftPage = lazy(() => import("./pages/gift").then((module) => ({ default: module.GiftPage })))
 const HelpAndCommunityPage = lazy(() =>
@@ -112,6 +152,11 @@ const ConfigBackupPage = lazy(() =>
     default: module.ConfigBackupPage,
   })),
 )
+const ManualSyncPage = lazy(() =>
+  import("./pages/preference/config/manual-sync").then((module) => ({
+    default: module.ManualSyncPage,
+  })),
+)
 const ExtensionActivationPage = lazy(() =>
   import("./pages/preference/extension-activation/activation-page").then((module) => ({
     default: module.ExtensionActivationPage,
@@ -144,10 +189,10 @@ const SubtitlesQueuePage = lazy(() =>
 )
 
 const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
-  "/": PreferencePage,
+  "/": PreferenceRoute,
   "/usage": UsagePage,
-  "/preference": PreferencePage,
-  "/shortcuts": ShortcutsPage,
+  "/preference": PreferenceRoute,
+  "/shortcuts": ShortcutsRedirect,
   "/api-providers": ApiProvidersPage,
   "/custom-actions": CustomActionsPage,
   "/page-translation": TranslationPage,
@@ -156,8 +201,13 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/selection-toolbar": SelectionToolbarPage,
   "/context-menu": ContextMenuPage,
   "/input-translation": InputTranslationPage,
-  "/pdf": PdfPage,
+  "/file-translation": FileTranslationPage,
+  "/pdf": FileTranslationRedirect,
+  "/ebooks": FileTranslationRedirect,
   "/tts": TextToSpeechPage,
+  "/chat": ChatPage,
+  "/notebase": NotebasePage,
+  "/mcp": McpPage,
   "/difficult-words": DifficultWordsPage,
   "/advanced": AdvancedRedirect,
   "/help-and-community": HelpAndCommunityPage,
@@ -165,8 +215,11 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/advanced/glossary": GlossaryPage,
   "/advanced/glossary/:glossaryId": GlossaryEditorPage,
   "/advanced/simple-mode": SimpleModePage,
+  "/advanced/other-settings": OtherSettingsPage,
   "/preference/config-backup": ConfigBackupPage,
+  "/preference/manual-sync": ManualSyncPage,
   "/preference/extension-activation": ExtensionActivationPage,
+  "/preference/shortcuts": ShortcutsPage,
   "/page-translation/custom-css": CustomCssPage,
   "/page-translation/prompts": PersonalizedPromptsPage,
   "/page-translation/translation-control": TranslationControlPage,

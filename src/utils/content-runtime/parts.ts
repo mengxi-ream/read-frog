@@ -27,6 +27,14 @@ export const CONTENT_RUNTIME_MODULE_FILE = "/content-runtime.js" as const
 export const CONTENT_RUNTIME_PARTS_WINDOW_KEY = "__READ_FROG_CONTENT_PARTS__" as const
 
 /**
+ * Set beside the parts when the background starts a frame's runtime for a selection already
+ * made there: on the first selection in a same-origin iframe, the selection toolbar's trigger
+ * asks for the runtime (activateSameOriginIframeSelectionRuntime). The side panel's forwarder
+ * takes it, and sends that selection, which was made before it listened.
+ */
+export const STARTED_FOR_SELECTION_WINDOW_KEY = "__READ_FROG_STARTED_FOR_SELECTION__" as const
+
+/**
  * The parts this loader should run, taken so a later loader in the frame does
  * not run them again. An iframe whose parts an earlier loader already took
  * gets none: falling back to the page parts would mount the top-frame-only side UI.

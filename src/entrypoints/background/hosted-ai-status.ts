@@ -1,6 +1,7 @@
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
+import { getHostedAiModelsFromStatus } from "@read-frog/providers"
 import { storage } from "#imports"
-import { getHostedAiModelsFromStatus, storeHostedAiModels } from "@/utils/hosted-ai/models"
+import { storeHostedAiModels } from "@/utils/hosted-ai/models"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"

@@ -1,16 +1,23 @@
+import type { APIProviderConfig, HostedAiModel } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { APIProviderConfig } from "@/types/config/provider"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type { HostedAiFeature, HostedAiStatus } from "@/utils/hosted-ai/types"
 import type {
   BuiltInAiUnavailability,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
-import { Icon } from "@iconify/react"
+import {
+  type BuiltInAiProviderId,
+  findHostedAiModel,
+  getBuiltInAiModelId,
+  isAPIProvider,
+  isAPIProviderConfig,
+} from "@read-frog/providers"
+import { IconPlus } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { useLocation } from "react-router"
 import { SponsorBadge } from "@/components/badges/sponsor-badge"
+import { ConfigSyncLockedBadge } from "@/components/config-sync/locked-badge"
 import { ModelIcon } from "@/components/llm-providers/model-icon"
 import { ModelUnavailableIcon } from "@/components/llm-providers/model-unavailable-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
@@ -23,20 +30,19 @@ import { Button } from "@/components/ui/base-ui/button"
 import { Dialog, DialogTrigger } from "@/components/ui/base-ui/dialog"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
-import { isAPIProvider, isAPIProviderConfig } from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { patchProviderConfigAtom } from "@/utils/atoms/entity-config"
+import { configSyncLockedAtom, isLockedProvider } from "@/utils/config-sync/locked"
 import { getAPIProvidersConfig, getProviderConfigById } from "@/utils/config/helpers"
 import {
-  FEATURE_KEYS,
   FEATURE_PROVIDER_DEFS,
+  getAvailableFeatureKeys,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
-import { type BuiltInAiProviderId, getBuiltInAiModelId } from "@/utils/constants/provider-ids"
 import { API_PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { getHostedAiModelUnavailableReason } from "@/utils/hosted-ai/model-errors"
-import { findHostedAiModel } from "@/utils/hosted-ai/models"
+import { isReplacedInBuiltInAiModels } from "@/utils/hosted-ai/replaced-models"
 import { getHostedAiTierStatus } from "@/utils/hosted-ai/status"
 import { i18n } from "@/utils/i18n"
 import {
@@ -52,6 +58,7 @@ import {
   getBuiltInAiSelectorItems,
   isBuiltInAiProviderId,
 } from "@/utils/providers/provider-registry"
+import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../components/config-item"
 import { EntityEditor } from "../../../components/entity-editor"
 import { EntityEditorLayout } from "../../../components/entity-editor-layout"
@@ -59,7 +66,11 @@ import { EntityListItem } from "../../../components/entity-list-item"
 import { EntityListRail } from "../../../components/entity-list-rail"
 import AddProviderDialog from "./add-provider-dialog"
 import { highlightedProviderFieldAtom, selectedProviderIdAtom } from "./atoms"
-import { BuiltInModelReasoningField, BuiltInModelUnavailableAlert } from "./built-in-model-fields"
+import {
+  BuiltInModelQuotaWarning,
+  BuiltInModelReasoningSelect,
+  BuiltInModelUnavailableAlert,
+} from "./built-in-model-fields"
 import { ProviderConfigForm } from "./provider-config-form"
 import { BuiltInProviderEditor, ProviderEditor } from "./provider-editor"
 import { addProvider } from "./utils"
@@ -138,8 +149,12 @@ function useRequestedProvider() {
 
 export function ProvidersConfig() {
   const selectedProviderId = useAtomValue(selectedProviderIdAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   useRequestedProvider()
-  const editor = isBuiltInAiProviderId(selectedProviderId) ? (
+  // Made or changed by a newer version on another device: not editable here.
+  const editor = isLockedProvider(lockedRecords, selectedProviderId) ? (
+    <EntityEditor.Empty>{i18n.t("configSync.lockedDescription")}</EntityEditor.Empty>
+  ) : isBuiltInAiProviderId(selectedProviderId) ? (
     <BuiltInProviderPanel key={selectedProviderId} providerId={selectedProviderId} />
   ) : (
     <ProviderConfigForm key={selectedProviderId} />
@@ -160,10 +175,14 @@ export function ProvidersConfig() {
 /**
  * Every Built-in AI provider id the config points at, so a model the server
  * stopped listing still gets a card (marked unavailable) while something uses it.
+ * A feature that is not available here uses none: Chat's model is set in every
+ * config, and without the side panel nothing on this page could move it.
  */
 function getAssignedBuiltInAiProviderIds(config: Config): string[] {
   return [
-    ...FEATURE_KEYS.map((key) => FEATURE_PROVIDER_DEFS[key].getProviderId(config)),
+    ...getAvailableFeatureKeys(config).map((key) =>
+      FEATURE_PROVIDER_DEFS[key].getProviderId(config),
+    ),
     ...getSelectionToolbarActions(config.selectionToolbar).map((action) => action.providerId),
     ...(config.languageDetection.mode === "llm" && config.languageDetection.providerId
       ? [config.languageDetection.providerId]
@@ -181,13 +200,19 @@ function getAlternativeModelNames(
   status: HostedAiStatus | undefined,
   exceptModelId: string,
 ): string[] {
+  // A server older than a feature answers without it. That says nothing about
+  // the plan, so only the features a status lists can open a model.
+  const listed: Partial<Record<string, unknown>> | undefined = status?.featureStatus
   return (models ?? [])
     .filter(
       (model) =>
         model.id !== exceptModelId &&
         model.available &&
+        !isReplacedInBuiltInAiModels(models ?? [], model.id) &&
         BUILT_IN_HOSTED_FEATURES.some(
-          (feature) => !isPlanWalledTier(getHostedAiTierStatus(status, feature, model.tier)),
+          (feature) =>
+            (listed === undefined || listed[feature] !== undefined) &&
+            !isPlanWalledTier(getHostedAiTierStatus(status, feature, model.tier)),
         ),
     )
     .map((model) => model.name)
@@ -252,7 +277,7 @@ function ProviderCardList() {
           }
         >
           <div className="flex w-full items-center justify-center gap-2">
-            <Icon icon="tabler:plus" className="size-4" />
+            <IconPlus className="size-4" />
             <span className="text-sm">{i18n.t("options.apiProviders.addProvider")}</span>
           </div>
         </DialogTrigger>
@@ -302,6 +327,7 @@ function ProviderCard({ providerConfig }: { providerConfig: APIProviderConfig })
   const assignments = useProviderAssignments(id)
   const sponsor = API_PROVIDER_ITEMS[provider].sponsor
   const switchRef = useRef<HTMLButtonElement>(null)
+  const locked = isLockedProvider(useAtomValue(configSyncLockedAtom), id)
 
   const handleProviderEnabledChange = (checked: boolean) => {
     if (!checked && enabled && assignments.length > 0) {
@@ -339,7 +365,7 @@ function ProviderCard({ providerConfig }: { providerConfig: APIProviderConfig })
               className="absolute -top-2 left-2 text-[10px]"
             />
           )}
-          <FeatureCountBadge assignments={assignments} />
+          {locked ? <ConfigSyncLockedBadge /> : <FeatureCountBadge assignments={assignments} />}
         </>
       </EntityListItem.Badges>
       <EntityListItem.Content>
@@ -352,6 +378,7 @@ function ProviderCard({ providerConfig }: { providerConfig: APIProviderConfig })
         <EntityListItem.Toggle
           ref={switchRef}
           aria-label={name}
+          disabled={locked}
           checked={enabled}
           onCheckedChange={handleProviderEnabledChange}
         />
@@ -374,9 +401,9 @@ function useProviderAssignments(providerId: string): ProviderAssignment[] {
   const { languageDetection } = config
 
   return [
-    ...FEATURE_KEYS.filter(
-      (key) => FEATURE_PROVIDER_DEFS[key].getProviderId(config) === providerId,
-    ).map((key) => ({ key: `feature:${key}`, label: i18n.t(getFeatureLabelI18nKey(key)) })),
+    ...getAvailableFeatureKeys(config)
+      .filter((key) => FEATURE_PROVIDER_DEFS[key].getProviderId(config) === providerId)
+      .map((key) => ({ key: `feature:${key}`, label: i18n.t(getFeatureLabelI18nKey(key)) })),
     ...(languageDetection.mode === "llm" && languageDetection.providerId === providerId
       ? [
           {
@@ -434,25 +461,19 @@ function BuiltInProviderCard({
       onClick={() => setSelectedProviderId(providerId)}
     >
       <EntityListItem.Badges>
-        <>
-          {/* On the border like the count badge; the card's own background hides the line behind it. */}
-          {unavailableReason && (
-            <ModelUnavailableIcon
-              reason={unavailableReason}
-              className="absolute -top-2 left-2 rounded-sm bg-card px-0.5"
-            />
-          )}
-          <FeatureCountBadge assignments={assignments} />
-        </>
+        <FeatureCountBadge assignments={assignments} />
       </EntityListItem.Badges>
       <EntityListItem.Content>
+        {/* Marked as in the model selector: a muted name, and the icon at the end of the row,
+            where an API provider's card has its switch. */}
         <ModelIcon
           vendor={item.vendor}
           name={item.name}
           theme={theme}
           size="base"
-          textClassName="text-sm"
+          textClassName={cn("text-sm", unavailableReason && "text-muted-foreground")}
         />
+        {unavailableReason && <ModelUnavailableIcon reason={unavailableReason} />}
       </EntityListItem.Content>
     </EntityListItem.Root>
   )
@@ -469,6 +490,7 @@ const BUILT_IN_FEATURE_KEYS = [
   "selectionTranslation",
   "inputTranslation",
   "noteSuggestion",
+  "chat",
 ] as const
 
 /** Every feature the built-in editor can assign a model to. */
@@ -479,6 +501,7 @@ const BUILT_IN_HOSTED_FEATURES = [
 ] as const satisfies readonly HostedAiFeature[]
 
 function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId }) {
+  const availableFeatureKeys = getAvailableFeatureKeys(useAtomValue(configAtom))
   const { status } = useHostedAiStatus()
   const { models } = useBuiltInAiModels()
   const modelId = getBuiltInAiModelId(providerId)
@@ -495,12 +518,17 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
           ? null
           : "temporary"
 
-  // Both cards list every hosted-capable feature. Same policy as the provider
-  // dropdowns, and now literally the same predicate: the plan badge is the
-  // plan this account lacks (`upgradeTo`); rows lock only behind that plan,
-  // never on what signing in or waiting fixes (a guest, exhausted quota, open
-  // circuit, unconfigured model) — those surface at run time. Fail
-  // open while status is unknown so one failed fetch never locks the UI.
+  // Both cards list every hosted-capable feature available here, which leaves
+  // Chat out where there is no side panel. Rows lock with the same
+  // predicate as the provider dropdowns (`isPlanWalledTier`): only behind a
+  // plan this account lacks, never on what signing in or waiting fixes (a
+  // guest, exhausted quota, open circuit, unconfigured model) — those surface
+  // at run time. A row's badge is that missing plan (`upgradeTo`) and nothing
+  // more, so an account that can run the model sees no badge here at all.
+  // Unlike the model menus, a row never shows the model's credit rate: every
+  // row on a card is the same model, so the rate would only repeat on each
+  // one, whereas a menu shows it to compare models.
+  // Fail open while status is unknown so one failed fetch never locks the UI.
   const getAssignmentStatus = (feature: HostedAiFeature) => {
     const tierStatus =
       modelTier === undefined ? undefined : getHostedAiTierStatus(status, feature, modelTier)
@@ -516,13 +544,16 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
         <EntityEditor.Body className="gap-6">
           <div className="flex flex-col gap-4">
             <ProviderEditor.Identity />
-            <ProviderEditor.Attribution>
-              {i18n.t(
-                isAdvance
-                  ? "options.apiProviders.providers.attribution.builtInAiAdvance"
-                  : "options.apiProviders.providers.attribution.builtInAi",
-              )}
-            </ProviderEditor.Attribution>
+            <div className="flex flex-col gap-1">
+              <ProviderEditor.Attribution>
+                {i18n.t(
+                  isAdvance
+                    ? "options.apiProviders.providers.attribution.builtInAiAdvance"
+                    : "options.apiProviders.providers.attribution.builtInAi",
+                )}
+              </ProviderEditor.Attribution>
+              {isAdvance && <BuiltInModelQuotaWarning />}
+            </div>
             {unavailability && modelId !== null && (
               <BuiltInModelUnavailableAlert
                 name={getBuiltInAiProviderName(providerId, models)}
@@ -531,20 +562,40 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
               />
             )}
           </div>
-          <ProviderEditor.Assignments defaultOpen>
-            {BUILT_IN_FEATURE_KEYS.map((featureKey) => (
-              <ProviderEditor.FeatureAssignment
-                key={featureKey}
-                featureKey={featureKey}
-                {...getAssignmentStatus(featureKey)}
-              />
-            ))}
+          {/* Rows of one height, whether a level select ends them or not. */}
+          <ProviderEditor.Assignments defaultOpen className="*:min-h-7">
+            {BUILT_IN_FEATURE_KEYS.filter((key) => availableFeatureKeys.includes(key)).map(
+              (featureKey) => (
+                <ProviderEditor.FeatureAssignment
+                  key={featureKey}
+                  featureKey={featureKey}
+                  {...getAssignmentStatus(featureKey)}
+                  renderTrailing={
+                    model &&
+                    ((nameId) => (
+                      <BuiltInModelReasoningSelect
+                        model={model}
+                        use={featureKey}
+                        labelledBy={nameId}
+                      />
+                    ))
+                  }
+                />
+              ),
+            )}
+            {/* No level: the server always runs language detection at the model's default. */}
             <ProviderEditor.LanguageDetectionAssignment
               {...getAssignmentStatus("languageDetection")}
             />
-            <ProviderEditor.CustomActionAssignments {...getAssignmentStatus("customAction")} />
+            <ProviderEditor.CustomActionAssignments
+              {...getAssignmentStatus("customAction")}
+              renderTrailing={(actionId, nameId) =>
+                model && (
+                  <BuiltInModelReasoningSelect model={model} use={actionId} labelledBy={nameId} />
+                )
+              }
+            />
           </ProviderEditor.Assignments>
-          {model && <BuiltInModelReasoningField model={model} />}
         </EntityEditor.Body>
       </EntityEditor.Root>
     </BuiltInProviderEditor.Provider>

@@ -6,12 +6,20 @@ import { getSelectionToolbarHiddenKey } from "@/utils/constants/storage-keys"
 import {
   CONTENT_LOADER_SCRIPT_FILE,
   CONTENT_RUNTIME_PARTS_WINDOW_KEY,
+  STARTED_FOR_SELECTION_WINDOW_KEY,
 } from "@/utils/content-runtime/parts"
 import { SITE_CONTROL_URL_WINDOW_KEY } from "@/utils/site-control"
 
 // What the background writes into a frame before it injects the loader
-function loaderContextArgs(siteControlUrl: string, parts: string[]) {
-  return [SITE_CONTROL_URL_WINDOW_KEY, siteControlUrl, CONTENT_RUNTIME_PARTS_WINDOW_KEY, parts]
+function loaderContextArgs(siteControlUrl: string, parts: string[], startedForSelection = false) {
+  return [
+    SITE_CONTROL_URL_WINDOW_KEY,
+    siteControlUrl,
+    CONTENT_RUNTIME_PARTS_WINDOW_KEY,
+    parts,
+    STARTED_FOR_SELECTION_WINDOW_KEY,
+    startedForSelection,
+  ]
 }
 
 const tabsOnRemovedAddListenerMock = vi.fn<(...args: any[]) => any>()
@@ -177,9 +185,10 @@ describe("setupIframeInjection", () => {
       }),
     ).toBe(true)
     expect(executeScriptMock).toHaveBeenCalledTimes(2)
+    // Marked as started for the selection, which the side panel's forwarder then sends.
     expect(executeScriptMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        args: loaderContextArgs("https://example.com/app", ["host", "selection"]),
+        args: loaderContextArgs("https://example.com/app", ["host", "selection"], true),
         target: { tabId: currentTabId, documentIds: ["doc-1"] },
       }),
     )
@@ -187,6 +196,33 @@ describe("setupIframeInjection", () => {
       expect.objectContaining({
         files: [CONTENT_LOADER_SCRIPT_FILE],
         target: { tabId: currentTabId, documentIds: ["doc-1"] },
+      }),
+    )
+  })
+
+  it("doesn't mark a frame as started for a selection when its host part already runs", async () => {
+    const { activateSelection, onCompleted } = await setupSubject()
+    getLocalConfigMock.mockResolvedValue(createConfig())
+    // Translating the page started the host part in the frame.
+    storageGetItemMock.mockResolvedValue({ enabled: true })
+    await onCompleted(createDetails())
+    executeScriptMock.mockClear()
+    storageGetItemMock.mockResolvedValue({ enabled: false })
+
+    expect(
+      await activateSelection({
+        sender: {
+          tab: { id: currentTabId },
+          frameId: 2,
+          documentId: "doc-1",
+          url: "https://example.com/frame",
+          origin: "https://example.com",
+        },
+      }),
+    ).toBe(true)
+    expect(executeScriptMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        args: loaderContextArgs("https://example.com/app", ["selection"]),
       }),
     )
   })

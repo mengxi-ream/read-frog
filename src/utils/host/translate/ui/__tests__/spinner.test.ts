@@ -196,6 +196,24 @@ describe("spinner animation registry (#1881)", () => {
     expect(animateMock).toHaveBeenCalledTimes(MAX_ANIMATED_SPINNERS + 1)
   })
 
+  it("doesn't call getAnimations for a spinner made without an animation", () => {
+    for (let i = 0; i < MAX_ANIMATED_SPINNERS; i++) {
+      makeSpinner()
+    }
+    const overCap = makeSpinner()
+    // getAnimations brings the page's styles up to date before it answers,
+    // which on some pages restyles the whole document.
+    const getAnimations = vi.fn<() => Animation[]>(() => [])
+    overCap.getAnimations = getAnimations
+
+    cancelSpinnerAnimation(overCap)
+    expect(getAnimations).not.toHaveBeenCalled()
+
+    // It held no slot, so cancelling it frees none.
+    makeSpinner()
+    expect(animateMock).toHaveBeenCalledTimes(MAX_ANIMATED_SPINNERS)
+  })
+
   it("swallows TranslationCancelledError silently even when isCurrent stays true", async () => {
     const wrapper = document.createElement("span")
     document.body.append(wrapper)

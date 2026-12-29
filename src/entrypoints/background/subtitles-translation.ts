@@ -1,5 +1,5 @@
 import type { SubtitlePromptContext } from "@/types/content"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { cleanText } from "@/utils/content/utils"
 import { db } from "@/utils/db/dexie/db"
 import { Sha256Hex } from "@/utils/hash"

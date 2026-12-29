@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { SliderComfortable } from "@/components/ui/base-ui/slider"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   DEFAULT_BACKGROUND_OPACITY,
@@ -86,6 +87,27 @@ function SettingRow({ label, children }: { label: string; children: ReactNode })
     <div className="flex items-center justify-between px-2.5 py-1.5">
       <span className="text-xs text-popover-foreground">{label}</span>
       {children}
+    </div>
+  )
+}
+
+function SwitchSettingRow({
+  id,
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  id: string
+  label: string
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+      <label htmlFor={id} className="min-w-0 cursor-pointer text-xs text-popover-foreground">
+        {label}
+      </label>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
     </div>
   )
 }
@@ -218,7 +240,7 @@ const DEFAULT_TEXT_STYLE: SubtitleTextStyle = {
 export function StyleView() {
   const [config, setConfig] = useAtom(configFieldsAtomMap.videoSubtitles, { store: subtitlesStore })
   const portalContainer = use(ShadowWrapperContext)
-  const { container } = config.style
+  const { container, keepStillWhenControlsAppear } = config.style
 
   const updateStyle = (patch: PartialDeep<SubtitlesStyle>) => {
     void setConfig(deepmerge(config, { style: patch }))
@@ -230,7 +252,10 @@ export function StyleView() {
         icon={<IconSettings className="size-3.5" />}
         title={i18n.t("options.videoSubtitles.style.generalSettings")}
         onReset={() =>
-          updateStyle({ container: { backgroundOpacity: DEFAULT_BACKGROUND_OPACITY } })
+          updateStyle({
+            container: { backgroundOpacity: DEFAULT_BACKGROUND_OPACITY },
+            keepStillWhenControlsAppear: false,
+          })
         }
       >
         <SliderRow
@@ -241,6 +266,12 @@ export function StyleView() {
           max={MAX_BACKGROUND_OPACITY}
           step={5}
           onChange={(v) => updateStyle({ container: { backgroundOpacity: v } })}
+        />
+        <SwitchSettingRow
+          id="read-frog-subtitles-keep-still"
+          label={i18n.t("options.videoSubtitles.style.keepStillWhenControlsAppear")}
+          checked={keepStillWhenControlsAppear}
+          onCheckedChange={(checked) => updateStyle({ keepStillWhenControlsAppear: checked })}
         />
       </SettingsGroup>
 

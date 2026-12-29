@@ -1,4 +1,5 @@
 import type { Config } from "@/types/config/config"
+import { hasSidePanel } from "./side-panel"
 
 /** The value at `Path` in `T`, or `never` when the path leaves `T`. */
 type ValueAt<T, Path extends readonly string[]> = Path extends readonly [
@@ -41,11 +42,13 @@ function switchAt<const Path extends readonly string[]>(
  * that part of the config, which is the same thing.
  */
 export const FEATURES = {
-  customActions: switchAt("customActions", "enabled"),
   pageTranslation: switchAt("pageTranslation", "enabled"),
   "pageTranslation.hover": switchAt("pageTranslation", "node", "enabled"),
   videoSubtitles: switchAt("videoSubtitles", "enabled"),
+  fileTranslation: switchAt("fileTranslation", "enabled"),
   inputTranslation: switchAt("inputTranslation", "enabled"),
+  customActions: switchAt("customActions", "enabled"),
+  sidePanel: switchAt("sidePanel", "enabled"),
   floatingButton: switchAt("floatingButton", "enabled"),
   selectionToolbar: switchAt("selectionToolbar", "enabled"),
   "selectionToolbar.annotation": switchAt("selectionToolbar", "annotation", "enabled"),
@@ -58,6 +61,8 @@ export const FEATURES = {
   "selectionToolbar.speak": switchAt("selectionToolbar", "features", "speak", "enabled"),
   contextMenu: switchAt("contextMenu", "enabled"),
   translationHub: switchAt("translationHub", "enabled"),
+  "translationHub.noteSuggestion": switchAt("translationHub", "noteSuggestion"),
+  difficultWords: switchAt("difficultWords", "enabled"),
   glossary: switchAt("glossary", "enabled"),
 } as const
 
@@ -76,6 +81,15 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 }
 
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
+
+/**
+ * Whether this browser lists the feature's switch. On a phone or tablet, which has no side panel
+ * (`hasSidePanel`), a switch for one would do nothing but turn it off on the user's other
+ * browsers, as it syncs.
+ */
+export function hasFeatureSwitch(id: FeatureId): boolean {
+  return id !== "sidePanel" || hasSidePanel()
+}
 
 /**
  * The feature's own switch, whatever its parent says. A switch a config has not got yet (one

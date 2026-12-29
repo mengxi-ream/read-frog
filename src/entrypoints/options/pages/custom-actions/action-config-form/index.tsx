@@ -3,6 +3,7 @@ import { dequal } from "dequal"
 import { useAtomValue } from "jotai"
 import { useState } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { isBuiltInActionId } from "@/utils/constants/custom-action"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
@@ -10,10 +11,12 @@ import { EntityEditor } from "../../../components/entity-editor"
 import { selectedCustomActionIdAtom } from "../atoms"
 import { ActionEditor, BuiltInActionEditor, CustomActionEditor } from "./action-editor"
 import { ActionEditorTabs } from "./editor-tabs"
+import { SaveToTab } from "./save-to-tab"
 
 export function CustomActionConfigForm() {
   const selectionToolbarConfig = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const selectedCustomActionId = useAtomValue(selectedCustomActionIdAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   const currentAction = selectedCustomActionId
     ? findSelectionToolbarAction(selectionToolbarConfig, selectedCustomActionId)
     : undefined
@@ -32,6 +35,11 @@ export function CustomActionConfigForm() {
     )
   }
 
+  // Made or changed by a newer version on another device: not editable here.
+  if (isLockedAction(lockedRecords, selectedAction.id)) {
+    return <EntityEditor.Empty>{i18n.t("configSync.lockedDescription")}</EntityEditor.Empty>
+  }
+
   // Force remount per action to avoid transient undefined field states during selection switches.
   if (isBuiltInActionId(selectedAction.id)) {
     return <BuiltInEditor key={selectedAction.id} action={selectedAction} />
@@ -40,8 +48,9 @@ export function CustomActionConfigForm() {
   return <EditableActionEditor key={selectedAction.id} action={selectedAction} />
 }
 
-// A built-in action is read-only but for its provider and its Notebase
-// connection; "Customize" makes an editable copy.
+// A built-in action is read-only but for its provider and where it saves: its
+// Notebase connection, its Anki and Maimemo settings and which of them is the
+// default. "Customize" makes an editable copy.
 function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
   return (
     <BuiltInActionEditor.Provider action={action}>
@@ -61,7 +70,7 @@ function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
                 <ActionEditor.Layout.ReadOnly />
               </EntityEditor.Body>
             }
-            notebase={<ActionEditor.NotebaseConnectionField variant="tab" />}
+            save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
         </EntityEditor.Root>
       </ActionEditor.Form>
@@ -88,7 +97,7 @@ function EditableActionEditor({ action }: { action: SelectionToolbarCustomAction
                 <ActionEditor.Layout.Editable />
               </EntityEditor.Body>
             }
-            notebase={<ActionEditor.NotebaseConnectionField variant="tab" />}
+            save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
           <EntityEditor.Footer>
             <ActionEditor.DuplicateButton />

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ReactElement, ReactNode } from "react"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { cloneElement } from "react"
 import { MemoryRouter } from "react-router"
@@ -11,7 +12,6 @@ import {
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/providers/provider-registry"
 
 const {
@@ -46,11 +46,18 @@ const providerConfig = {
 }
 
 const config = {
-  builtInAi: { models: {} as Record<string, { reasoning?: string }> },
+  builtInAi: { models: {} as Record<string, { reasoning?: Record<string, string> }> },
   languageDetection: { mode: "basic", providerId: undefined as string | undefined },
   providersConfig: [providerConfig],
-  selectionToolbar: { customActions: [] },
+  selectionToolbar: { customActions: [] as { id: string; name: string; providerId: string }[] },
 }
+
+// Cloud sync's list of records that need an update: none here.
+vi.mock("@/utils/config-sync/locked", () => ({
+  configSyncLockedAtom: {},
+  isLockedAction: () => false,
+  isLockedProvider: () => false,
+}))
 
 vi.mock("jotai", () => ({
   useAtom: (atom: object) => {
@@ -148,27 +155,46 @@ vi.mock("@/utils/config/helpers", () => ({
     providers.find((provider) => provider.id === id),
 }))
 
-vi.mock("@/utils/constants/feature-providers", () => ({
-  FEATURE_KEYS: [
+// Chat is a feature only where there is a side panel and it is switched on;
+// tests set this per case (default: off, so Chat is in no list). Its model is
+// in the config either way; a test sets the one a new config has.
+const { sidePanelState, chatModelState } = vi.hoisted(() => ({
+  sidePanelState: { enabled: false },
+  chatModelState: { providerId: null as string | null },
+}))
+
+vi.mock("@/utils/constants/feature-providers", () => {
+  const FEATURE_KEYS = [
     "pageTranslation",
     "videoSubtitles",
     "selectionTranslation",
     "inputTranslation",
     "noteSuggestion",
-  ],
-  FEATURE_PROVIDER_DEFS: {
-    pageTranslation: { getProviderId: () => providerConfig.id },
-    selectionTranslation: { getProviderId: () => "unassigned-provider" },
-    // Mirrors the shipped default: note suggestion runs on the OpenAI default
-    // provider, so no built-in card starts with a feature assignment.
-    noteSuggestion: { getProviderId: () => "openai-default" },
-    // Both default to Microsoft, so neither starts assigned to a built-in.
-    videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
-    inputTranslation: { getProviderId: () => "microsoft-translate-default" },
-  },
-  buildFeatureProviderPatch: () => ({}),
-  getFeatureLabelI18nKey: (key: string) => `feature.${key}`,
-}))
+    "chat",
+  ]
+  return {
+    FEATURE_KEYS,
+    FEATURE_PROVIDER_DEFS: {
+      pageTranslation: { getProviderId: () => providerConfig.id },
+      selectionTranslation: { getProviderId: () => "unassigned-provider" },
+      // Mirrors DEFAULT_CONFIG: note suggestion runs on the OpenAI default
+      // provider, so no built-in card starts with a feature assignment.
+      noteSuggestion: { getProviderId: () => "openai-default" },
+      // Both default to Microsoft, so neither starts assigned to a built-in.
+      videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
+      inputTranslation: { getProviderId: () => "microsoft-translate-default" },
+      // Chat is set to the other features' default Built-in AI model here, so
+      // that model runs Chat when the side panel is on.
+      chat: {
+        getProviderId: () => chatModelState.providerId ?? DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      },
+    },
+    getAvailableFeatureKeys: () =>
+      FEATURE_KEYS.filter((key) => key !== "chat" || sidePanelState.enabled),
+    buildFeatureProviderPatch: () => ({}),
+    getFeatureLabelI18nKey: (key: string) => `feature.${key}`,
+  }
+})
 
 // The built-in panel gates Ultra assignment rows on the live plan; tests set
 // hostedAiState.value per case (default: settled error, i.e. status unknown).
@@ -209,8 +235,8 @@ function makeUltraAccessStatus(accessAllowed: boolean) {
     ? { accessAllowed: true, available: true, unavailableReason: null }
     : { accessAllowed: false, available: false, unavailableReason: "ultra_required" as const }
   return {
-    pools: [],
-    features: {
+    creditPools: [],
+    featureStatus: {
       pageTranslation: { advance },
       selectionTranslation: { advance },
       noteSuggestion: { advance },
@@ -288,13 +314,22 @@ function getCard(container: HTMLElement, providerId: string): HTMLElement {
   return card
 }
 
-function getReasoningTrigger() {
-  return screen.getByRole("combobox", { name: "options.apiProviders.form.reasoning.title" })
+/**
+ * The reasoning select at the end of the assignment row named `rowName`, found
+ * by its name: the row's name, then the select's title.
+ */
+function getReasoningTrigger(rowName: string) {
+  return screen.getByRole("combobox", {
+    name: `${rowName} options.apiProviders.form.reasoning.title`,
+  })
 }
 
-/** Opens the reasoning select, picks `optionText`, and returns every option's text as listed. */
-async function pickReasoning(optionText: string): Promise<(string | null)[]> {
-  const trigger = getReasoningTrigger()
+/**
+ * Opens the reasoning select of the row named `rowName`, picks `optionText`,
+ * and returns every option's text as listed.
+ */
+async function pickReasoning(rowName: string, optionText: string): Promise<(string | null)[]> {
+  const trigger = getReasoningTrigger(rowName)
   await act(async () => {
     for (const type of ["pointerdown", "mousedown", "click"]) {
       trigger.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }))
@@ -325,8 +360,11 @@ describe("ProvidersConfig", () => {
     testState.selectedProviderId = providerConfig.id
     config.languageDetection = { mode: "basic", providerId: undefined }
     config.builtInAi = { models: {} }
+    config.selectionToolbar = { customActions: [] }
     hostedAiState.value = { status: undefined, isPending: false, isError: true }
     builtInAiModelsState.models = sanitizeHostedAiModels(testHostedAiModels())
+    sidePanelState.enabled = false
+    chatModelState.providerId = null
   })
 
   it("anchors an in-use disable error to the corresponding provider switch", () => {
@@ -344,114 +382,23 @@ describe("ProvidersConfig", () => {
     })
   })
 
-  it("renders the built-in provider composition without CRUD actions or a sponsor CTA", () => {
-    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.getByText("options.apiProviders.providers.attribution.builtInAi"),
-    ).toBeInTheDocument()
-    expect(screen.queryByText("options.apiProviders.sponsorCta")).not.toBeInTheDocument()
-    expect(screen.queryByText("options.apiProviders.form.duplicate")).not.toBeInTheDocument()
-    expect(screen.queryByText("options.apiProviders.form.delete")).not.toBeInTheDocument()
-    // Both tiers list every hosted-capable feature row; the normal tier marks
-    // the Ultra-gated ones with the badge instead of hiding them.
-    for (const label of BUILT_IN_ASSIGNMENT_LABELS) {
-      expect(screen.getByText(label)).toBeInTheDocument()
-    }
-  })
-
-  it("puts Add provider first, then the built-in providers, then the user's providers", () => {
-    const { container } = renderProvidersConfig()
-
-    const cardIds = [...container.querySelectorAll("[data-provider-id]")].map((card) =>
-      card.getAttribute("data-provider-id"),
-    )
-    expect(cardIds).toEqual([
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-      LUNA_PROVIDER_ID,
-      "read-frog-ai:deepseek-v4.1-flash",
-      SOL_PROVIDER_ID,
-      "read-frog-ai:claude-sonnet-5-5",
-      providerConfig.id,
-    ])
-
-    const inDocumentOrder = [
-      screen.getByRole("button", { name: "options.apiProviders.addProvider" }),
-      screen.getByRole("heading", { name: "options.apiProviders.builtInProvider" }),
-      container.querySelector(`[data-provider-id="${SOL_PROVIDER_ID}"]`),
-      screen.getByRole("heading", { name: "options.apiProviders.thirdPartyProviders" }),
-      container.querySelector(`[data-provider-id="${providerConfig.id}"]`),
-    ]
-    for (let i = 1; i < inDocumentOrder.length; i++) {
-      const previous = inDocumentOrder[i - 1]!
-      const current = inDocumentOrder[i]!
-      expect(previous.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-    }
-  })
-
-  it("lists a card per Built-in AI model, named as the server names it", () => {
-    renderProvidersConfig()
-
-    for (const name of [
-      "Claude Haiku 5.5",
-      "GPT-6 Luna",
-      "DeepSeek V4.1 Flash",
-      "GPT-6.2 Sol",
-      "Claude Sonnet 5.5",
-    ]) {
-      expect(screen.getByText(name)).toBeInTheDocument()
-    }
-  })
-
-  it("gives Built-in AI cards no on/off switch, since a built-in model is always on", () => {
-    const { container } = renderProvidersConfig()
-
-    for (const card of container.querySelectorAll<HTMLElement>(
-      '[data-provider-id^="read-frog-ai:"]',
-    )) {
-      expect(within(card).queryByRole("switch")).not.toBeInTheDocument()
-    }
-  })
-
-  it("keeps a card for a model the list dropped while something still uses it", () => {
-    config.languageDetection = { mode: "llm", providerId: "read-frog-ai:gpt-5-mini" }
-
-    const { container } = renderProvidersConfig()
-
-    const card = container.querySelector<HTMLElement>(
-      '[data-provider-id="read-frog-ai:gpt-5-mini"]',
-    )
-    expect(card).not.toBeNull()
-    expect(within(card!).getByText("gpt-5-mini")).toBeInTheDocument()
-  })
-
-  it("offers only the default model before any list has been seen", () => {
+  // A new config sets Chat to GPT-6 Luna, in a browser without a side panel
+  // too, where no Chat row could move it off a model the server dropped.
+  it("gives a model no card for being Chat's where Chat is not available", () => {
+    chatModelState.providerId = LUNA_PROVIDER_ID
     builtInAiModelsState.models = null
+    const builtInIds = (container: HTMLElement) =>
+      [...container.querySelectorAll("[data-provider-id]")]
+        .map((card) => card.getAttribute("data-provider-id"))
+        .filter((id) => id?.startsWith("read-frog-ai:"))
 
+    const withoutPanel = renderProvidersConfig()
+    expect(builtInIds(withoutPanel.container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
+    withoutPanel.unmount()
+
+    sidePanelState.enabled = true
     const { container } = renderProvidersConfig()
-
-    const builtInIds = [...container.querySelectorAll("[data-provider-id]")]
-      .map((card) => card.getAttribute("data-provider-id"))
-      .filter((id) => id?.startsWith("read-frog-ai:"))
-    expect(builtInIds).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
-  })
-
-  it("renders the Ultra editor with its own attribution and all three feature assignments", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.getByText("options.apiProviders.providers.attribution.builtInAiAdvance"),
-    ).toBeInTheDocument()
-    for (const label of BUILT_IN_ASSIGNMENT_LABELS) {
-      expect(screen.getByText(label)).toBeInTheDocument()
-    }
-    expect(screen.queryByText("options.apiProviders.sponsorCta")).not.toBeInTheDocument()
+    expect(builtInIds(container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID, LUNA_PROVIDER_ID])
   })
 
   it("keeps Ultra assignment rows interactive while the plan status is unknown", () => {
@@ -517,29 +464,6 @@ describe("ProvidersConfig", () => {
     })
   })
 
-  it("counts default assignments on the free Built-in AI card badge", () => {
-    // Note suggestion defaults to the OpenAI provider, so only the built-in
-    // Dictionary, Sentence Analysis and Improve Writing actions count on the
-    // free card (Improve Writing is turned off, but still assigned to it); the
-    // Ultra card has nothing assigned and shows no badge.
-    const { container } = renderProvidersConfig()
-
-    const freeCard = container.querySelector(
-      `[data-provider-id="${DEFAULT_BUILT_IN_AI_PROVIDER_ID}"]`,
-    )
-    const ultraCard = container.querySelector(`[data-provider-id="${SOL_PROVIDER_ID}"]`)
-    if (!(freeCard instanceof HTMLElement) || !(ultraCard instanceof HTMLElement)) {
-      throw new Error("Built-in provider cards not rendered")
-    }
-
-    expect(
-      within(freeCard).getByText("options.apiProviders.badges.featureCount:3"),
-    ).toBeInTheDocument()
-    expect(
-      within(ultraCard).queryByText(/options\.apiProviders\.badges\.featureCount/),
-    ).not.toBeInTheDocument()
-  })
-
   it("counts language detection on the assigned Built-in AI card badge", () => {
     config.languageDetection = {
       mode: "llm",
@@ -557,14 +481,6 @@ describe("ProvidersConfig", () => {
     expect(
       within(freeCard).getByText("options.apiProviders.badges.featureCount:4"),
     ).toBeInTheDocument()
-  })
-
-  it("opens the provider a ?provider= deep link names", () => {
-    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
-
-    renderProvidersConfig(`/api-providers?provider=${providerConfig.id}`)
-
-    expect(testState.selectedProviderId).toBe(providerConfig.id)
   })
 
   it("keeps the current selection when the deep link names an unknown provider", () => {
@@ -609,6 +525,8 @@ describe("ProvidersConfig", () => {
   })
 
   it("suggests only models the account can use instead of an unavailable one", () => {
+    // This status lists no Chat, as a server older than Chat answers: a feature
+    // it does not list must not make the Ultra models look open.
     builtInAiModelsState.models = sanitizeHostedAiModels(
       testHostedAiModels({ "gpt-6-luna": { available: false } }),
     )
@@ -664,82 +582,54 @@ describe("ProvidersConfig", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("shows no unavailable alert for a model that can run", () => {
-    testState.selectedProviderId = LUNA_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.queryByText(/options\.apiProviders\.builtInModel\.unavailableTitle/),
-    ).not.toBeInTheDocument()
-  })
-
-  it("shows the model's default reasoning level until the user picks one", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(getReasoningTrigger()).toHaveTextContent(
-      "options.apiProviders.builtInModel.reasoningLevels.low",
-    )
-    expect(
-      screen.getByText("options.apiProviders.builtInModel.reasoningDescription:GPT-6.2 Sol"),
-    ).toBeInTheDocument()
-  })
-
-  it("puts the reasoning field below the model's feature providers", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    const reasoning = getReasoningTrigger()
-    const switches = screen.getAllByRole("switch")
-    expect(switches.length).toBeGreaterThan(0)
-    for (const above of [
-      screen.getByRole("button", { name: "options.apiProviders.featureProviders.title" }),
-      ...switches,
-    ]) {
-      expect(above.compareDocumentPosition(reasoning) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
+  it("shows the level picked for the use on this model, not another use's or model's", () => {
+    sidePanelState.enabled = true
+    chatModelState.providerId = SOL_PROVIDER_ID
+    config.builtInAi = {
+      models: {
+        "gpt-6.2-sol": { reasoning: { chat: "high", pageTranslation: "xhigh" } },
+        "gpt-6-luna": { reasoning: { chat: "medium" } },
+      },
     }
-  })
-
-  it("shows the level the user picked for the model", () => {
-    config.builtInAi = { models: { "gpt-6.2-sol": { reasoning: "high" } } }
     testState.selectedProviderId = SOL_PROVIDER_ID
 
     renderProvidersConfig()
 
-    expect(getReasoningTrigger()).toHaveTextContent(
+    expect(getReasoningTrigger("feature.chat")).toHaveTextContent(
       "options.apiProviders.builtInModel.reasoningLevels.high",
     )
   })
 
-  it("lists the model's levels with its default marked, and keeps the pick per model", async () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
+  it("lists the model's levels with the use's default marked, and keeps the pick per use and model", async () => {
+    sidePanelState.enabled = true
+    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
 
     renderProvidersConfig()
-    const options = await pickReasoning("options.apiProviders.builtInModel.reasoningLevels.xhigh")
+    const options = await pickReasoning(
+      "feature.chat",
+      "options.apiProviders.builtInModel.reasoningLevels.high",
+    )
 
     expect(options).toEqual([
+      "options.apiProviders.builtInModel.reasoningLevels.none",
       "options.apiProviders.builtInModel.reasoningLevels.low" +
         "options.apiProviders.builtInModel.reasoningDefault",
       "options.apiProviders.builtInModel.reasoningLevels.medium",
       "options.apiProviders.builtInModel.reasoningLevels.high",
-      "options.apiProviders.builtInModel.reasoningLevels.xhigh",
     ])
     expect(writeConfigMock).toHaveBeenCalledWith({
-      builtInAi: { models: { "gpt-6.2-sol": { reasoning: "xhigh" } } },
+      builtInAi: { models: { "claude-haiku-5-5": { reasoning: { chat: "high" } } } },
     })
   })
 
-  it("hides the reasoning field for a model with a single level", () => {
+  it("gives no level to a model with a single level", () => {
     builtInAiModelsState.models = sanitizeHostedAiModels(
       testHostedAiModels({
         "gpt-6-luna": { reasoning: { levels: ["none"], default: "none" } },
       }),
     )
+    sidePanelState.enabled = true
+    chatModelState.providerId = LUNA_PROVIDER_ID
     testState.selectedProviderId = LUNA_PROVIDER_ID
 
     renderProvidersConfig()

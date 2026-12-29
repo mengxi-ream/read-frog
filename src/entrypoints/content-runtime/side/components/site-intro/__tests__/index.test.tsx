@@ -12,6 +12,7 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
 import SiteIntro from ".."
@@ -29,7 +30,8 @@ vi.mock("@/utils/atoms/config", async () => {
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => any>() }))
 
-vi.mock("@/utils/site-intro/registry", () => ({
+vi.mock("@/utils/site-intro/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/site-intro/registry")>()),
   matchSiteIntro: vi.fn<(hostname: string) => SiteIntroEntry | undefined>(),
 }))
 
@@ -79,6 +81,7 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges()
   document.body.innerHTML = ""
   Reflect.deleteProperty(document, "contentType")
+  window.history.replaceState(null, "", "/")
 })
 
 describe("SiteIntro", () => {
@@ -160,6 +163,27 @@ describe("SiteIntro", () => {
     expect(claims()).toHaveLength(1)
   })
 
+  it("holds off while the pointer is where the card shows left of the side panel in the page", async () => {
+    const html = document.documentElement
+    // jsdom lays nothing out. The panel starts at 880, and the card ends 16 px before it.
+    const clientWidth = vi.spyOn(html, "clientWidth", "get").mockReturnValue(1280)
+    html.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "400px")
+    try {
+      renderIntro()
+      fireEvent.scroll(window)
+      fireEvent.pointerMove(window, { clientX: 700, clientY: 120 })
+      await wait(SETTLE_VISIBLE_MS * 2)
+      expect(claims()).toHaveLength(0)
+
+      fireEvent.pointerMove(window, { clientX: 200, clientY: 500 })
+      await wait(500)
+      expect(claims()).toHaveLength(1)
+    } finally {
+      html.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+      clientWidth.mockRestore()
+    }
+  })
+
   // A pointer that hasn't moved since the page loaded sends no pointermove.
   it.each([
     [
@@ -218,6 +242,43 @@ describe("SiteIntro", () => {
 
     expect(claims()).toHaveLength(0)
     expect(card()).toBeNull()
+  })
+
+  it("waits out a sign-in page, and counts the time on the page it goes to without loading", async () => {
+    window.history.replaceState(null, "", "/login")
+    renderIntro()
+    fireEvent.scroll(window)
+    await wait(SETTLE_VISIBLE_MS * 2)
+    expect(claims()).toHaveLength(0)
+
+    // Signed in, a single-page app shows the paper without loading a page. The 20 seconds on
+    // the sign-in page don't count there.
+    window.history.pushState(null, "", "/abs/2401.01234")
+    fireEvent.scroll(window)
+    await wait(SETTLE_VISIBLE_MS - 500)
+    expect(claims()).toHaveLength(0)
+
+    await wait(500)
+    expect(claims()).toEqual([["claimSiteIntro", { introId: "paper" }]])
+  })
+
+  it("shows only on its site's own pages, and waits for a scroll or click there", async () => {
+    vi.mocked(matchSiteIntro).mockReturnValue({
+      ...PAPER,
+      pages: (pathname) => pathname.startsWith("/c/"),
+    })
+    window.history.replaceState(null, "", "/gpts")
+    renderIntro()
+    fireEvent.pointerDown(document.body)
+    await wait(500)
+
+    window.history.pushState(null, "", "/c/6a1f0c2e")
+    await wait(SETTLE_VISIBLE_MS * 2)
+    expect(claims()).toHaveLength(0)
+
+    fireEvent.scroll(window)
+    await wait(500)
+    expect(claims()).toHaveLength(1)
   })
 
   async function showCard() {

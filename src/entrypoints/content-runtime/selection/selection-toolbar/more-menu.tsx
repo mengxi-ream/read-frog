@@ -17,8 +17,6 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { Icon } from "@iconify/react"
-import { RiTranslate } from "@remixicon/react"
 import {
   IconDotsVertical,
   IconGripVertical,
@@ -30,7 +28,9 @@ import {
   IconVolume,
 } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
-import { useRef, useState } from "react"
+import { use, useRef, useState } from "react"
+import { Icon } from "@/components/icon"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
@@ -39,6 +39,7 @@ import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-ov
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildAddCustomActionOptionsRoute } from "@/utils/navigation"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import {
   getSelectionToolbarItems,
   hasAddCustomActionRow,
@@ -46,9 +47,8 @@ import {
   setSelectionToolbarItemPinned,
 } from "@/utils/selection-toolbar-items"
 import { cn } from "@/utils/styles/utils"
-import { shadowWrapper } from "../main"
 import { DropEvent } from "./close-button"
-import { useSelectionCustomActionPopover } from "./custom-action-button/provider"
+import { useSelectionCustomActionPopover } from "./custom-action-button/context"
 import { useSelectionSpeech } from "./speak-button"
 import { useSelectionTranslationPopover } from "./translate-button/provider"
 
@@ -61,6 +61,7 @@ type SelectionSpeech = ReturnType<typeof useSelectionSpeech>
 // page's "add action" dialog. The toolbar leaves the menu out when it would
 // have no rows (see hasSelectionToolbarMoreMenu).
 export function SelectionToolbarMoreMenu() {
+  const shadowWrapper = use(ShadowWrapperContext)
   const config = useAtomValue(configAtom)
   const setSelectionToolbar = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const [open, setOpen] = useState(false)
@@ -123,7 +124,7 @@ export function SelectionToolbarMoreMenu() {
           />
         }
       >
-        <IconDotsVertical className="size-4" strokeWidth={1.6} />
+        <IconDotsVertical className="size-4" />
       </PopoverTrigger>
       <PopoverContent
         container={shadowWrapper ?? document.body}
@@ -164,7 +165,7 @@ export function SelectionToolbarMoreMenu() {
               className="flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-4.5 text-left text-muted-foreground hover:bg-secondary hover:text-foreground"
               onClick={addCustomAction}
             >
-              <IconPlus className="size-4 shrink-0" strokeWidth={1.6} />
+              <IconPlus className="size-4 shrink-0" />
               <span className="truncate">{i18n.t("action.addCustomAction")}</span>
             </button>
           </>
@@ -187,6 +188,7 @@ function MoreMenuItems({
   onPinChange: (item: SelectionToolbarItem, pinned: boolean) => void
   onReorder: (orderedIds: string[]) => void
 }) {
+  const shadowWrapper = use(ShadowWrapperContext)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -206,7 +208,8 @@ function MoreMenuItems({
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
-      // Its screen reader text stays in the extension's shadow root, off the page.
+      // Its screen reader text stays in the toolbar's own layer (a page's shadow root, the side
+      // panel's layer), out of the text the toolbar acts on.
       accessibility={{ container: shadowWrapper ?? undefined }}
       onDragEnd={handleDragEnd}
     >
@@ -313,16 +316,16 @@ function MoreMenuItemIcon({
 }) {
   const className = "size-4 shrink-0"
   if (item.kind === "action") {
-    return <Icon icon={item.action.icon} strokeWidth={0.8} className={className} />
+    return <Icon icon={item.action.icon} className={className} />
   }
   if (item.id === "translate") {
-    return <RiTranslate className={className} />
+    return <TranslateIcon className={className} />
   }
   if (speech.isFetching) {
-    return <IconLoader2 className={cn(className, "animate-spin")} strokeWidth={1.6} />
+    return <IconLoader2 className={cn(className, "animate-spin")} />
   }
   if (speech.isPlaying) {
-    return <IconPlayerStopFilled className={className} strokeWidth={1.6} />
+    return <IconPlayerStopFilled className={className} />
   }
-  return <IconVolume className={className} strokeWidth={1.6} />
+  return <IconVolume className={className} />
 }

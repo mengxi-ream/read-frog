@@ -1,5 +1,5 @@
 import type GlossaryTerm from "@/utils/db/dexie/tables/glossary-term"
-import { Icon } from "@iconify/react"
+import { IconCheck, IconPencil, IconTrash, IconX } from "@tabler/icons-react"
 import { useMemo, useState } from "react"
 import { LanguageCombobox } from "@/components/language-combobox"
 import { getGlossaryTargetLanguageItems } from "@/components/language-combobox-options"
@@ -126,7 +126,7 @@ function TermReadRow({ term, onEdit }: { term: GlossaryTerm; onEdit: () => void 
             aria-label={i18n.t("options.advanced.glossary.editTerm", [term.source])}
             onClick={onEdit}
           >
-            <Icon icon="tabler:pencil" />
+            <IconPencil />
           </Button>
           <Button
             size="icon-sm"
@@ -134,7 +134,7 @@ function TermReadRow({ term, onEdit }: { term: GlossaryTerm; onEdit: () => void 
             aria-label={i18n.t("options.advanced.glossary.delete")}
             onClick={() => deleteTerm(term.id)}
           >
-            <Icon icon="tabler:trash" />
+            <IconTrash />
           </Button>
         </span>
       </TableCell>
@@ -281,7 +281,7 @@ function TermEditRow({
             aria-label={i18n.t("options.advanced.glossary.save")}
             onClick={() => void handleSave()}
           >
-            <Icon icon="tabler:check" />
+            <IconCheck />
           </Button>
           <Button
             size="icon-sm"
@@ -289,7 +289,7 @@ function TermEditRow({
             aria-label={i18n.t("options.advanced.glossary.cancel")}
             onClick={onDone}
           >
-            <Icon icon="tabler:x" />
+            <IconX />
           </Button>
         </span>
       </TableCell>

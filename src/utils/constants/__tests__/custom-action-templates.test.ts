@@ -3,9 +3,9 @@ import { HostedAiStreamStructuredObjectInputSchema } from "@read-frog/api-contra
 import { compileLayout } from "@read-frog/layout-engine/core"
 import { lintLayout } from "@read-frog/layout-engine/editor"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { selectionToolbarCustomActionsSchema } from "@/types/config/selection-toolbar"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
   buildSelectionToolbarCustomActionSystemPrompt,
   replaceSelectionToolbarCustomActionPromptTokens,

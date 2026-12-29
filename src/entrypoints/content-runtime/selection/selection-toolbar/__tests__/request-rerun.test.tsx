@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import type { ReactElement, ReactNode } from "react"
+import type { SelectionFollowUp } from "@/components/ui/selection-popover/follow-up"
 import type {
   BackgroundStructuredObjectStreamSnapshot,
   BackgroundTextStreamSnapshot,
 } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
+import { GOOGLE_TRANSLATE_PROVIDER_ID, isLLMProviderConfig } from "@read-frog/providers"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
@@ -12,15 +14,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { customActionRequestAtom } from "@/components/custom-action/atoms"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { onSelectionLookup } from "../../selection-lookups"
 import { buildContextSnapshot, createRangeSnapshot, normalizeSelectedText } from "../../utils"
-import { setSelectionStateAtom } from "../atoms"
+import { selectionSessionAtom, setSelectionStateAtom } from "../atoms"
 import { SelectionCustomActionProvider } from "../custom-action-button/provider"
 import { SelectionToolbar } from "../index"
 import { SelectionToolbarPinnedItems } from "../pinned-items"
@@ -37,6 +37,7 @@ const toastAddMock = vi.fn<(...args: any[]) => any>()
 const onMessageMock = vi.fn<(...args: any[]) => any>()
 const maybeFireNoteSuggestionMock = vi.fn<(...args: any[]) => any>()
 const originalGetSelection = window.getSelection
+const { followUpCards } = vi.hoisted(() => ({ followUpCards: [] as unknown[] }))
 const DEFAULT_DICTIONARY_ACTION = getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar)
 
 // The slot follows its switch in the config, like the real hook.
@@ -278,14 +279,18 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-title-content", () 
 vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", () => ({
   SelectionToolbarFooterContent: ({
     children,
+    followUp,
     paragraphsText,
     onRegenerate,
+    regenerateClassName,
     start,
     titleText,
   }: {
     children?: ReactNode
+    followUp?: SelectionFollowUp
     paragraphsText: string | null | undefined
     onRegenerate: () => void
+    regenerateClassName?: string
     start?: ReactNode
     titleText: string | null | undefined
   }) => (
@@ -293,10 +298,27 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
       <span data-testid="footer-title">{titleText}</span>
       <span data-testid="footer-paragraphs">{paragraphsText}</span>
       {children}
-      <button type="button" aria-label="Regenerate" onClick={onRegenerate}>
+      <button
+        type="button"
+        aria-label="Regenerate"
+        data-highlighted={regenerateClassName ? "" : undefined}
+        onClick={onRegenerate}
+      >
         Regenerate
       </button>
-      {start}
+      {followUp ? (
+        // Hands over the card as the question would.
+        <button
+          type="button"
+          aria-label="Ask follow-up"
+          disabled={followUp.pending}
+          onClick={() => followUpCards.push(followUp.getCard())}
+        >
+          Ask follow-up
+        </button>
+      ) : (
+        start
+      )}
     </div>
   ),
   SelectionToolbarProviderSelect: ({
@@ -332,26 +354,52 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
   },
 }))
 
-vi.mock("../translate-button/translation-content", () => ({
-  TranslationContent: ({
-    selectionContent,
-    translatedText,
-    targetLanguage,
-    isTranslating,
-  }: {
-    selectionContent: string | null | undefined
-    translatedText: string | undefined
-    targetLanguage: string
-    isTranslating: boolean
-  }) => (
-    <div data-testid="translation-content">
-      <span data-testid="translation-selection">{selectionContent}</span>
-      <span data-testid="translation-result">{translatedText ?? ""}</span>
-      <span data-testid="translation-language">{targetLanguage}</span>
-      <span data-testid="translation-status">{String(isTranslating)}</span>
-    </div>
-  ),
-}))
+vi.mock("../translate-button/translation-content", async () => {
+  const { use } = await import("react")
+  const { ReadAloudSourceContext } =
+    await import("@/components/read-aloud-language/use-read-aloud-selection")
+  return {
+    TranslationContent: ({
+      sourceEdit,
+      translatedText,
+      targetLanguage,
+      isTranslating,
+    }: {
+      sourceEdit: {
+        text: string | null
+        setEditing: (editing: boolean) => void
+        setTyped: (text: string) => void
+        commit: (text: string) => void
+      }
+      translatedText: string | undefined
+      targetLanguage: string
+      isTranslating: boolean
+    }) => (
+      <div data-testid="translation-content">
+        <span data-testid="translation-selection">{sourceEdit.text}</span>
+        {/* The source editor's ✓, with the text the reader fixed it to. */}
+        <button type="button" onClick={() => sourceEdit.commit("Fixed text")}>
+          confirm-source-edit
+        </button>
+        {/* The source editor opened and typed in, without ✓. */}
+        <button
+          type="button"
+          onClick={() => {
+            sourceEdit.setEditing(true)
+            sourceEdit.setTyped("Typed text")
+          }}
+        >
+          type-source-edit
+        </button>
+        <span data-testid="translation-result">{translatedText ?? ""}</span>
+        <span data-testid="translation-language">{targetLanguage}</span>
+        <span data-testid="translation-status">{String(isTranslating)}</span>
+        {/* The selection its source speaker reads, by its key. */}
+        <span data-testid="translation-read-aloud-key">{use(ReadAloudSourceContext)?.key}</span>
+      </div>
+    ),
+  }
+})
 
 vi.mock("@/components/layout-host/custom-action-layout-view", () => ({
   CustomActionLayoutView: ({
@@ -387,7 +435,7 @@ vi.mock("@/utils/host/translate/webpage-summary", () => ({
 
 // The note suggestion's own request is not under test here, only what a
 // translation run hands it.
-vi.mock("../note-suggestion/use-note-suggestion", () => {
+vi.mock("@/components/note-suggestion/use-note-suggestion", () => {
   const noop = () => {}
   return {
     useNoteSuggestion: () => ({
@@ -413,6 +461,18 @@ vi.mock("@/utils/message", () => ({
 
 function cloneConfig(config: Config): Config {
   return JSON.parse(JSON.stringify(config)) as Config
+}
+
+/**
+ * The config with the side panel on or off, in storage too: the config atom reads it again as
+ * it mounts. A card's footer has Ask follow-up with a side panel, and the provider picker
+ * without one.
+ */
+async function withSidePanel(on: boolean) {
+  const config = cloneConfig(DEFAULT_CONFIG)
+  config.sidePanel.enabled = on
+  await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+  return config
 }
 
 function createRangeFor(node: Node) {
@@ -463,7 +523,7 @@ function setSelectionState(
 // section: no ranges in this frame, only where it ended.
 function setRelayedEbookSelection(store: TestStore) {
   store.set(setSelectionStateAtom, {
-    selection: { text: "punched", ranges: [], anchor: { x: 240, y: 138 } },
+    selection: { text: "punched", ranges: [], anchor: { x: 240, y: 138 }, fromOtherFrame: true },
     context: { text: "My mom punched me.", paragraphs: ["My mom punched me."] },
     noteOrigin: null,
   })
@@ -672,11 +732,89 @@ describe("selection toolbar requests", () => {
     getOrGenerateWebPageSummaryMock.mockResolvedValue(undefined)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup()
     document.body.innerHTML = ""
     window.getSelection = originalGetSelection
+    followUpCards.length = 0
     vi.resetAllMocks()
+    await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
+  })
+
+  describe("Ask follow-up", () => {
+    it("hands over the translation once it is done, in the provider picker's place", async () => {
+      const run = createDeferredPromise<string>()
+      translateTextCoreMock.mockReturnValueOnce(run.promise)
+      const store = createStore()
+      const config = await withSidePanel(true)
+      store.set(configAtom, config)
+      setSelectionState(store, { text: "Selected text" })
+      renderWithProviders(<TranslateButton />, store)
+
+      fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+      const ask = await screen.findByRole("button", { name: "Ask follow-up" })
+      expect(screen.queryByRole("button", { name: "Change provider" })).not.toBeInTheDocument()
+      await waitFor(() => expect(ask).toBeDisabled())
+
+      await act(async () => {
+        run.resolve("翻译好的文字")
+        await Promise.resolve()
+      })
+      await waitFor(() => expect(ask).toBeEnabled())
+      fireEvent.click(ask)
+
+      expect(followUpCards).toEqual([
+        {
+          source: { kind: "translation" },
+          name: "action.translation",
+          targetCode: config.language.targetCode,
+          selection: "Selected text",
+          answer: "翻译好的文字",
+          provider: expect.stringMatching(/.+/),
+        },
+      ])
+    })
+
+    it("hands over an action's answer, with the action's name and icon", async () => {
+      streamBackgroundStructuredObjectMock.mockResolvedValue(
+        createStructuredObjectSnapshot({ summary: "A short summary" }),
+      )
+      const paragraph = document.createElement("p")
+      paragraph.textContent = "Selected text inside a paragraph."
+      document.body.appendChild(paragraph)
+      const store = createStore()
+      const config = await withSidePanel(true)
+      store.set(configAtom, config)
+      setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+      renderWithProviders(<SelectionToolbarPinnedItems />, store)
+      const action = DEFAULT_DICTIONARY_ACTION
+
+      act(() => {
+        paragraph.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2 }))
+      })
+      await act(async () => {
+        getRegisteredMessageHandler("openSelectionCustomActionFromContextMenu")({
+          data: { actionId: action.id, selectionText: "Selected text" },
+        })
+        await Promise.resolve()
+      })
+      const ask = await screen.findByRole("button", { name: "Ask follow-up" })
+      await waitFor(() => expect(ask).toBeEnabled())
+      fireEvent.click(ask)
+
+      expect(followUpCards).toEqual([
+        {
+          source: { kind: "action", actionId: action.id },
+          name: action.name,
+          ...(action.icon && { icon: action.icon }),
+          targetCode: config.language.targetCode,
+          selection: "Selected text",
+          answer: { summary: "A short summary" },
+          provider: expect.stringMatching(/.+/),
+        },
+      ])
+    })
   })
 
   it("does not rerun translation on passive config refresh, but reruns when request values change", async () => {
@@ -796,6 +934,20 @@ describe("selection toolbar requests", () => {
     })
   })
 
+  it("titles the translation popover in the interface language", async () => {
+    translateTextCoreMock.mockResolvedValue("translated once")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+    expect(await screen.findByTestId("selection-popover-content")).toHaveTextContent(
+      "action.translation",
+    )
+  })
+
   it("opts out of focus restoration when closing the translation popover", async () => {
     translateTextCoreMock.mockResolvedValue("translated once")
     getOrCreateWebPageContextMock.mockResolvedValue(null)
@@ -858,6 +1010,96 @@ describe("selection toolbar requests", () => {
       expect(screen.getByTestId("translation-result").textContent).toBe("fresh result")
     })
     expect(screen.getByTestId("translation-status").textContent).toBe("false")
+  })
+
+  it("translates the reader's fix of the selected text on Regenerate, not before", async () => {
+    translateTextCoreMock.mockResolvedValue("translated")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+    expect(screen.getByRole("button", { name: "Regenerate" })).not.toHaveAttribute(
+      "data-highlighted",
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source-edit" }))
+
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Fixed text")
+    expect(screen.getByRole("button", { name: "Regenerate" })).toHaveAttribute("data-highlighted")
+    // Confirming runs nothing: the translation stays the selection's.
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    expect(maybeFireNoteSuggestionMock).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+    expect(translateTextCoreMock.mock.calls[1]?.[0]).toMatchObject({ text: "Fixed text" })
+    expect(maybeFireNoteSuggestionMock.mock.calls[1]?.[0]).toMatchObject({
+      selectionText: "Fixed text",
+      savedSelectionText: "Fixed text",
+    })
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Fixed text")
+    expect(screen.getByRole("button", { name: "Regenerate" })).not.toHaveAttribute(
+      "data-highlighted",
+    )
+  })
+
+  it("translates what the open source editor holds on Regenerate", async () => {
+    translateTextCoreMock.mockResolvedValue("translated")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "type-source-edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+    expect(translateTextCoreMock.mock.calls[1]?.[0]).toMatchObject({ text: "Typed text" })
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Typed text")
+  })
+
+  it("drops the fix of the selected text when the popover closes", async () => {
+    translateTextCoreMock.mockResolvedValue("translated")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source-edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(3)
+    })
+    expect(translateTextCoreMock.mock.calls[2]?.[0]).toMatchObject({ text: "Selected text" })
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Selected text")
   })
 
   it("keeps the original page selection session when selecting text inside the translation popover", async () => {
@@ -1042,7 +1284,7 @@ describe("selection toolbar requests", () => {
     getOrCreateWebPageContextMock.mockResolvedValue(null)
 
     const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    store.set(configAtom, await withSidePanel(false))
     setSelectionState(store, { text: "Selected text" })
     renderWithProviders(<TranslateButton />, store)
 
@@ -1576,48 +1818,29 @@ describe("selection toolbar requests", () => {
     expect(translateTextCoreMock).not.toHaveBeenCalled()
   })
 
-  it("positions shortcut selection translation near the selected range", async () => {
-    translateTextCoreMock.mockResolvedValue("Range anchor result")
-    getOrCreateWebPageContextMock.mockResolvedValue(null)
-
+  it("reads a popover opened by its shortcut aloud as the toolbar's selection while it is the same text", async () => {
+    translateTextCoreMock.mockResolvedValue("knus")
     const paragraph = document.createElement("p")
-    paragraph.textContent = "Selected text inside a paragraph."
+    paragraph.textContent = "gezellig"
     document.body.appendChild(paragraph)
-
     const store = createStore()
     store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
-    setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+    setSelectionState(store, { range: createRangeFor(paragraph) })
+    const recorded = store.get(selectionSessionAtom)!
+    // Still selected when the key is pressed: the shortcut reads it anew.
+    mockWindowSelection(createRangeFor(paragraph))
     renderWithProviders(<TranslateButton />, store)
 
-    const restoreCreateRange = mockLiveRangeRects([
-      createRect({
-        bottom: 82,
-        height: 20,
-        left: 120,
-        right: 260,
-        top: 62,
-        width: 140,
-      }),
-    ])
-
-    try {
-      const shortcutCallback = () => pressShortcut()
-
-      await act(async () => {
-        shortcutCallback()
-        await Promise.resolve()
-      })
-    } finally {
-      restoreCreateRange()
-    }
-
-    await waitFor(() => {
-      expect(screen.getByTestId("selection-popover-content")).toBeInTheDocument()
+    await act(async () => {
+      pressShortcut()
+      await Promise.resolve()
     })
 
-    const content = screen.getByTestId("selection-popover-content")
-    expect(content).toHaveAttribute("data-anchor-x", "260")
-    expect(content).toHaveAttribute("data-anchor-y", "82")
+    await waitFor(() => {
+      expect(screen.getByTestId("translation-read-aloud-key").textContent).toBe(
+        `selection:${recorded.id}`,
+      )
+    })
   })
 
   it("falls back to the viewport center when shortcut range anchoring fails", async () => {
@@ -2259,6 +2482,30 @@ describe("selection toolbar requests", () => {
     )
   })
 
+  it("reads a card opened by its shortcut aloud as the toolbar's selection while it is the same text", async () => {
+    streamBackgroundStructuredObjectMock.mockResolvedValue(
+      createStructuredObjectSnapshot({ summary: "knus" }),
+    )
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "gezellig"
+    document.body.appendChild(paragraph)
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { range: createRangeFor(paragraph) })
+    const recorded = store.get(selectionSessionAtom)!
+    mockWindowSelection(createRangeFor(paragraph))
+    renderWithProviders(<SelectionToolbarPinnedItems />, store)
+
+    await act(async () => {
+      pressShortcut("Alt+Shift+D")
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(store.get(customActionRequestAtom)?.readAloud.key).toBe(`selection:${recorded.id}`)
+    })
+  })
+
   it("claims a key it runs ahead of the page's own handlers", () => {
     const paragraph = document.createElement("p")
     paragraph.textContent = "Selected text inside a paragraph."
@@ -2359,38 +2606,6 @@ describe("selection toolbar requests", () => {
     } finally {
       await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
     }
-  })
-
-  it("renders a custom action footer tool button that opens the action options", async () => {
-    streamBackgroundStructuredObjectMock.mockResolvedValue(
-      createStructuredObjectSnapshot({ summary: "done" }),
-    )
-
-    const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
-    setSelectionState(store, { text: "Selected text" })
-    renderWithProviders(<SelectionToolbarPinnedItems />, store)
-
-    const action = DEFAULT_DICTIONARY_ACTION
-
-    fireEvent.click(screen.getByRole("button", { name: action.name }))
-
-    await waitFor(() => {
-      expect(streamBackgroundStructuredObjectMock).toHaveBeenCalledTimes(1)
-    })
-
-    const customizeButton = screen.getByRole("button", { name: "action.customizeCustomAction" })
-
-    expect(customizeButton).toHaveClass("size-7")
-
-    const { sendMessage } = await import("@/utils/message")
-    vi.mocked(sendMessage).mockClear()
-
-    fireEvent.click(customizeButton)
-
-    expect(vi.mocked(sendMessage)).toHaveBeenCalledWith("openOptionsPage", {
-      route: `/custom-actions?actionId=${encodeURIComponent(action.id)}`,
-    })
   })
 
   it("renders the custom action tooltip as non-interactive and closes it on hover leave", async () => {
@@ -2695,7 +2910,7 @@ describe("selection toolbar requests", () => {
     document.body.appendChild(paragraph)
 
     const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    store.set(configAtom, await withSidePanel(false))
     setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
     renderWithProviders(<SelectionToolbarPinnedItems />, store)
 

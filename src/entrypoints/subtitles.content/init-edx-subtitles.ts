@@ -1,7 +1,7 @@
 import type { ContentScriptContext } from "#imports"
-import { edxTrackSource, TrackSubtitlesFetcher } from "@/utils/subtitles/fetchers"
 import { getEdxConfig } from "./platforms/edx/config"
 import { markActiveEdxVideo } from "./platforms/edx/dom"
+import { NATIVE_SUBTITLES_SOURCES } from "./platforms/native-fetchers"
 import { pollPlayerSubtitles } from "./poll-player-subtitles"
 import { UniversalVideoAdapter } from "./universal-adapter"
 
@@ -14,7 +14,7 @@ export function initEdxSubtitles(ctx: ContentScriptContext) {
   const config = getEdxConfig()
   const adapter = new UniversalVideoAdapter({
     config,
-    fetchers: { native: () => new TrackSubtitlesFetcher(edxTrackSource) },
+    fetchers: { native: NATIVE_SUBTITLES_SOURCES.edx.createFetcher },
   })
   pollPlayerSubtitles(ctx, {
     adapter,

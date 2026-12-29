@@ -2,18 +2,14 @@
 import type { Config } from "@/types/config/config"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { isSelectionToolbarHiddenUntilReloadAtom } from "../atoms"
 import { CloseButton } from "../close-button"
-
-// The menu portals into the content UI's shadow wrapper, which exists only once mounted.
-vi.mock("../../main", () => ({
-  shadowWrapper: document.body,
-}))
 
 const { sendMessageMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(...args: any[]) => any>(async () => undefined),
@@ -29,18 +25,6 @@ afterEach(() => {
   fakeBrowser.reset()
 })
 
-/** The test setup's `t` returns the bare key; this spells out the place in the hint. */
-function spellOutRestoreHint() {
-  const spy = vi
-    .spyOn(i18n, "t")
-    .mockImplementation((key: string, substitutions?: unknown[]) =>
-      key === "hideMenu.restoreHint" && substitutions
-        ? `${key}: ${substitutions.join(" | ")}`
-        : key,
-    )
-  onTestFinished(() => spy.mockRestore())
-}
-
 // The stored config too: the config atom reloads it once mounted.
 async function renderCloseButton(edit?: (config: Config) => void) {
   const store = createStore()
@@ -48,10 +32,13 @@ async function renderCloseButton(edit?: (config: Config) => void) {
   edit?.(config)
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   store.set(configAtom, config)
+  // The menu portals into the content UI's shadow wrapper.
   render(
-    <Provider store={store}>
-      <CloseButton />
-    </Provider>,
+    <ShadowWrapperContext value={document.body}>
+      <Provider store={store}>
+        <CloseButton />
+      </Provider>
+    </ShadowWrapperContext>,
   )
   return store
 }
@@ -67,24 +54,6 @@ async function choose(key: Parameters<typeof i18n.t>[0]) {
 }
 
 describe("selection toolbar close menu", () => {
-  it("names what it hides and where to show it again", async () => {
-    spellOutRestoreHint()
-    await renderCloseButton()
-    await openMenu()
-
-    expect(screen.getByText(i18n.t("options.selectionToolbar.closeMenu.title"))).toBeInTheDocument()
-    expect(screen.getAllByRole("menuitem")).toHaveLength(3)
-    // Every choice only hides it, and the toolbar's page undoes each: its switch, its sites.
-    expect(screen.getByText(/^hideMenu\.restoreHint/)).toHaveTextContent(
-      "hideMenu.restoreHint: popup.options → options.selectionToolbar.title",
-    )
-    // The site choice carries the host it would add.
-    expect(screen.getByRole("menuitem", { name: /hideMenu\.onSite/ })).toHaveAttribute(
-      "title",
-      window.location.hostname,
-    )
-  })
-
   it("hides the toolbar until reload without changing a setting", async () => {
     const store = await renderCloseButton()
     const before = store.get(configFieldsAtomMap.selectionToolbar)

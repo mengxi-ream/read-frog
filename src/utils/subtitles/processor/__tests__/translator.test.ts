@@ -14,6 +14,8 @@ vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
 }))
 
+vi.mock("@/utils/hash", { spy: true })
+
 vi.mock("@/utils/prompts/subtitles", () => ({
   getSubtitlesTranslatePrompt: getSubtitlesTranslatePromptMock,
 }))
@@ -143,6 +145,24 @@ describe("subtitles translator", () => {
 
     const [aware, unaware] = enqueueRequests().map((request) => request.hash)
     expect(unaware).not.toBe(aware)
+  })
+
+  it("keeps translations made with AI segmentation on and off apart", async () => {
+    const { translateSubtitles } = await import("../translator")
+    const { Sha256Hex } = await import("@/utils/hash")
+    const fragments = [{ text: "hello", start: 0, end: 1_000 }]
+    const videoContext = { videoTitle: "Video title", subtitlesTextContent: "subtitle transcript" }
+
+    await translateSubtitles(fragments, videoContext)
+    await translateSubtitles(fragments, { ...videoContext, aiSegmentation: false })
+    await translateSubtitles(fragments, { ...videoContext, aiSegmentation: true })
+
+    const [unset, off, on] = enqueueRequests().map((request) => request.hash)
+    expect(off).toBe(unset)
+    expect(on).not.toBe(off)
+    // Off adds nothing to the key, so that what is already cached is still found.
+    const parts = vi.mocked(Sha256Hex).mock.calls.flat()
+    expect(parts.filter((part) => /segmentation/i.test(part))).toEqual(["aiSegmentation=true"])
   })
 
   it("scopes the cache key to the video when AI content awareness is off", async () => {
@@ -544,6 +564,22 @@ describe("Microsoft stand-ins for subtitles", () => {
 
     expect(shouldUseMachinePlaceholder(withMicrosoft("off"))).toBe(false)
     expect(shouldUseMachinePlaceholder(withMicrosoft("deleted"))).toBe(false)
+  })
+
+  // Cloud sync or an import can bring the subtitles provider turned off: it
+  // sends nothing, and nothing stands in for it.
+  it("are off for an AI provider that is turned off", async () => {
+    const { isSubtitlesProviderAi, shouldUseMachinePlaceholder } = await import("../translator")
+    const config = withMicrosoft("on")
+    const off = {
+      ...config,
+      providersConfig: config.providersConfig.map((provider) =>
+        provider.id === "openai-default" ? { ...provider, enabled: false } : provider,
+      ),
+    }
+
+    expect(isSubtitlesProviderAi(off)).toBe(false)
+    expect(shouldUseMachinePlaceholder(off)).toBe(false)
   })
 
   it("are off for a translation service, which is fast on its own", async () => {

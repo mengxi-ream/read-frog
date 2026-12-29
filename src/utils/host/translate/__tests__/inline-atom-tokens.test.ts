@@ -5,7 +5,7 @@ import {
   encodeInlineAtomToken,
   hasInlineAtomTokens,
   INLINE_ATOM_TOKEN_DELIMITERS,
-  INLINE_ATOM_TOKEN_SYSTEM_PROMPT,
+  INLINE_ATOM_TOKEN_RULES,
   nextFreeInlineAtomIndex,
 } from "../inline-atom-tokens"
 
@@ -134,10 +134,10 @@ describe("auditInlineAtomTokens", () => {
   })
 })
 
-describe("INLINE_ATOM_TOKEN_SYSTEM_PROMPT", () => {
+describe("INLINE_ATOM_TOKEN_RULES", () => {
   it("names both delimiters and carries no worked example", () => {
-    expect(INLINE_ATOM_TOKEN_SYSTEM_PROMPT).toContain(`\`${open}\``)
-    expect(INLINE_ATOM_TOKEN_SYSTEM_PROMPT).toContain(`\`${close}\``)
-    expect(INLINE_ATOM_TOKEN_SYSTEM_PROMPT).not.toMatch(/\{\{\d+\}\}/)
+    expect(INLINE_ATOM_TOKEN_RULES).toContain(`\`${open}\``)
+    expect(INLINE_ATOM_TOKEN_RULES).toContain(`\`${close}\``)
+    expect(INLINE_ATOM_TOKEN_RULES).not.toMatch(/\{\{\d+\}\}/)
   })
 })

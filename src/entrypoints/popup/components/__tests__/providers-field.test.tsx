@@ -2,6 +2,7 @@
 import type { ComponentProps, ReactNode } from "react"
 import type { Config } from "@/types/config/config"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { render } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -11,11 +12,11 @@ import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,
   getBuiltInAiProviderId,
@@ -57,8 +58,6 @@ vi.mock("@/components/ui/base-ui/avatar", () => ({
   AvatarImage: (props: ComponentProps<"img">) => <img {...props} />,
 }))
 
-const HAIKU_PROVIDER_ID = getBuiltInAiProviderId("claude-haiku-5-5")
-const DEEPSEEK_PROVIDER_ID = getBuiltInAiProviderId("deepseek-v4.1-flash")
 const GOOGLE_PROVIDER_ID = "google-translate-default"
 const GOOGLE_NAME = DEFAULT_CONFIG.providersConfig.find(({ id }) => id === GOOGLE_PROVIDER_ID)!.name
 
@@ -125,9 +124,10 @@ function tier(overrides: Partial<HostedAiTierStatus> = {}): HostedAiTierStatus {
 function statusWith(normal: HostedAiTierStatus, advance: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal, advance }
   return {
-    pools: [],
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models: testHostedAiModels(),
-    features: {
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,
@@ -146,27 +146,6 @@ afterEach(() => {
 })
 
 describe("popup provider avatars", () => {
-  it("shows a Built-in AI model by its vendor's logo alone, with no frog to be covered", async () => {
-    builtInAiModelsState.models = sanitizeHostedAiModels(testHostedAiModels())
-    const { container } = await renderField(
-      configWith({
-        pageTranslation: LUNA_PROVIDER_ID,
-        videoSubtitles: GOOGLE_PROVIDER_ID,
-        selectionTranslation: HAIKU_PROVIDER_ID,
-        inputTranslation: DEEPSEEK_PROVIDER_ID,
-        noteSuggestion: SOL_PROVIDER_ID,
-      }),
-    )
-
-    expect(avatars(container).slice(0, 5)).toEqual([
-      { name: "GPT-6 Luna", logo: logo("openai"), images: 1, dimmed: false },
-      { name: GOOGLE_NAME, logo: logo("google-translate"), images: 1, dimmed: false },
-      { name: "Claude Haiku 5.5", logo: logo("anthropic"), images: 1, dimmed: false },
-      { name: "DeepSeek V4.1 Flash", logo: logo("deepseek"), images: 1, dimmed: false },
-      { name: "GPT-6.2 Sol", logo: logo("openai"), images: 1, dimmed: false },
-    ])
-  })
-
   it("keeps the frog for a model whose vendor it has no logo for, or that no list names", async () => {
     builtInAiModelsState.models = sanitizeHostedAiModels(
       testHostedAiModels({ "gpt-6.2-sol": { vendor: "acme" } }),

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -17,6 +18,7 @@ const {
   toastAddMock,
   sendMessageMock,
   getUpgradePlanMock,
+  resolvedProvider,
 } = vi.hoisted(() => ({
   translate:
     vi.fn<
@@ -42,7 +44,8 @@ const {
   providerAtom: {},
   toastAddMock: vi.fn<(...args: any[]) => any>(),
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
-  getUpgradePlanMock: vi.fn<() => Promise<"free" | "pro" | null>>(),
+  getUpgradePlanMock: vi.fn<() => Promise<BuiltInAiUpgradePlanRead | null>>(),
+  resolvedProvider: { value: {} } as { value: unknown },
 }))
 
 vi.mock("jotai", () => ({ useAtomValue: (atom: object) => (atom === inputAtom ? config : []) }))
@@ -62,12 +65,18 @@ vi.mock("@/utils/analytics", () => ({
 }))
 vi.mock("@/utils/message", () => ({ sendMessage: sendMessageMock }))
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({ getBuiltInAiUpgradePlan: getUpgradePlanMock }))
+// The quota-wall experiment has tests of its own; no account here is in it.
+vi.mock("@/utils/hosted-ai/quota-wall-experiment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/hosted-ai/quota-wall-experiment")>()),
+  getQuotaWallArm: async () => undefined,
+}))
 vi.mock("@/utils/analytics-provider", () => ({
   UNKNOWN_FEATURE_PROVIDER: { provider: "unknown", backend_kind: "unknown" },
   classifyResolvedProvider: () => ({ provider: "openai", backend_kind: "llm" }),
 }))
-vi.mock("@/utils/providers/provider-registry", () => ({
-  resolveProviderRefForCapability: () => ({}),
+vi.mock("@/utils/providers/provider-registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/providers/provider-registry")>()),
+  resolveProviderRefForCapability: () => resolvedProvider.value,
 }))
 
 function textarea(shadowDepth = 0) {
@@ -135,6 +144,7 @@ describe("input translation across editors", () => {
   beforeEach(() => {
     translate.mockReset().mockResolvedValue("Hello")
     trackFeatureUsedMock.mockReset()
+    resolvedProvider.value = {}
     config.enableCycle = false
     sessionStorage.clear()
     Object.defineProperty(document, "execCommand", {
@@ -162,6 +172,54 @@ describe("input translation across editors", () => {
       space(element)
     })
     expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
+  })
+
+  it("asks for a new provider, sending nothing, when the chosen one is turned off or gone", async () => {
+    // The config schema does not check the reference: a provider deleted or
+    // turned off here, or on a synced device, is found where it is used.
+    for (const [provider, title] of [
+      [{ kind: "local", config: { enabled: false } }, "providerDisabled"],
+      [null, "providerUnavailable"],
+    ] as const) {
+      resolvedProvider.value = provider
+      toastAddMock.mockClear()
+      const element = textarea()
+      renderHook(useInputTranslation)
+      await act(async () => {
+        space(element)
+        space(element)
+        space(element)
+      })
+
+      expect(toastAddMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: `options.selectionToolbar.errors.${title}`,
+          description: "configReference.reselectProvider",
+        }),
+      )
+      cleanup()
+    }
+    expect(translate).not.toHaveBeenCalled()
+  })
+
+  it("asks with one toast however often the user tries", async () => {
+    resolvedProvider.value = null
+    toastAddMock.mockClear()
+    const element = textarea()
+    renderHook(useInputTranslation)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await act(async () => {
+        space(element)
+        space(element)
+        space(element)
+      })
+    }
+
+    // base-ui shows the toast of an id again rather than another one.
+    expect(toastAddMock).toHaveBeenCalledTimes(3)
+    for (const [toast] of toastAddMock.mock.calls) {
+      expect(toast).toMatchObject({ id: "provider-needs-reselect" })
+    }
   })
 
   it("takes the typed spaces out of a textarea before translating", async () => {
@@ -427,7 +485,7 @@ describe("input translation when Built-in AI refuses", () => {
     translate.mockReset()
     toastAddMock.mockReset()
     sendMessageMock.mockReset().mockResolvedValue(undefined)
-    getUpgradePlanMock.mockReset().mockResolvedValue("free")
+    getUpgradePlanMock.mockReset().mockResolvedValue({ plan: "free", known: true })
     config.enableCycle = false
     sessionStorage.clear()
     Object.defineProperty(document, "execCommand", {

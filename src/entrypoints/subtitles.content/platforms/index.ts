@@ -38,6 +38,9 @@ export interface PlatformConfig {
 
   getVideoId?: () => string | null
 
+  /** The id a downloaded subtitles file is named with, where `getVideoId` adds more than the page names. */
+  getDownloadVideoId?: () => string | null
+
   /**
    * A link to the video playing now, for a note saved from its subtitles.
    * Needed where the page URL does not name the video (a timeline, a reply's
@@ -51,6 +54,19 @@ export interface PlatformConfig {
 
   /** What a refused live request tells the reader, when it is not "live streams and their replays". */
   liveContentMessage?: () => string
+
+  /**
+   * Whether the video is private. The server fetches a video's audio without signing in, so it
+   * can't open one, and the request is refused before it is sent. Only YouTube reports it; the
+   * refusal's message says how to fix it in YouTube Studio.
+   */
+  isPrivateVideo?: () => Promise<boolean>
+
+  /**
+   * Whether a video without subtitles may be offered AI ones, for a site that knows better on some:
+   * the AI can't take the video, or its subtitles only need a login.
+   */
+  canOfferAiSubtitles?: () => Promise<boolean>
 
   /**
    * When true, the host player is showing an ad. Overlay captions for the main

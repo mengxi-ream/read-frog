@@ -212,4 +212,15 @@ describe("NetflixSubtitlesFetcher", () => {
       POST_MESSAGE_TIMEOUT_MS,
     )
   })
+
+  it("puts the player's captions back as they were once a read of them is done", async () => {
+    respondWith({})
+    await new NetflixSubtitlesFetcher().restorePlayerCaptions()
+
+    expect(postMessageRequest).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ action: "restore" }),
+      POST_MESSAGE_TIMEOUT_MS,
+    )
+  })
 })

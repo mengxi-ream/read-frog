@@ -19,7 +19,10 @@ import {
   HostedAiProviderUnavailableError,
   serializeProviderRef,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { cleanText } from "./utils"
 
 const log = createLogger("content/language")
@@ -108,8 +111,8 @@ export async function detectLanguageWithSource(
     return { code: "und", source: "fallback" }
   }
 
-  // franc answers in ISO 639-3 (`cmn`, `por`, `als`). This is the only place
-  // that code is read; from here on the language is a BCP 47 tag.
+  // franc answers in ISO 639-3 (`cmn`, `por`, `als`); from here on the
+  // language is a BCP 47 tag.
   const francLanguage = resolveLanguage(francResult)
   if (!francLanguage) {
     return { code: "und", source: "fallback" }
@@ -171,7 +174,9 @@ export async function detectLanguageWithLLM(
         globalConfig.providersConfig,
         ldProviderId,
       )
-      if (!resolved) {
+      // Missing, turned off, or unable to detect: detection falls back to the
+      // basic one.
+      if (!isUsableProviderRef(resolved)) {
         log.info("Provider cannot run language detection", { providerId: ldProviderId })
         return null
       }
@@ -200,10 +205,13 @@ export async function detectLanguageWithLLM(
         const response = await sendMessage("backgroundGenerateText", {
           providerRef: ref,
           hostedFeature: "languageDetection",
-          instructions: getLanguageDetectionSystemPrompt(),
+          // One block: the system prompt never changes, so a BYOK Claude
+          // request caches it for the next detection (see `InstructionBlocks`).
+          instructions: [getLanguageDetectionSystemPrompt()],
           prompt: text,
           requestId: getRandomUUID(),
           maxRetries: 0,
+          builtInAiDiagnostics: { contextChars: 0, contentChars: text.length, meta: { v: 1 } },
         })
         const detectedCode = parseDetectedLanguageCode(response.text)
 

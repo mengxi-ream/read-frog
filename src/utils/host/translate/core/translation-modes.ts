@@ -84,6 +84,7 @@ import {
   MAX_WRAPPER_TAMPER_REPAIRS,
   registerBilingualTranslationState,
   registerTranslationOnlyOriginals,
+  registerTranslationOnlyWrapper,
   registerVirtualParagraphGroup,
   registerVirtualParagraphWrapper,
   resetWrapperTamperRepairs,
@@ -436,7 +437,7 @@ export async function translateNodesBilingualMode(
         return
       }
       nodes.forEach((node) => translatingNodes.delete(node))
-      return translateNodesBilingualMode(
+      await translateNodesBilingualMode(
         nodes,
         walkId,
         config,
@@ -444,6 +445,7 @@ export async function translateNodesBilingualMode(
         forceBlockTranslation,
         forceRetranslation,
       )
+      return
     }
 
     // After a translationOnly session, an in-place-swapped paragraph has no
@@ -470,6 +472,36 @@ export async function translateNodesBilingualMode(
     }
     const requestText = atomExtraction.requestText
     const diagnosis = diagnoseParagraph(transNodes, atomExtraction.filterText)
+
+    // Newline-preserving containers render single "\n" as real line breaks
+    // (an X tweet whose lines have no blank-line separators is ONE unit here,
+    // e.g. https://x.com/EpsteinJeffrey0/status/2083709421386080579 — five
+    // lines split by single "\n" that Google merged into one run-on line),
+    // so the provider must not collapse them. The FLOW CONTAINER's white-space
+    // governs how the run's newlines render: for an inline layout source
+    // (e.g. a GitHub inline <code> with its own break-spaces inside a normal
+    // paragraph) the parent's value is authoritative, not the element's own.
+    //
+    // Read before the await below, never after the wrapper goes in. With no
+    // minimum word count, the paragraphs of one intersection batch all come
+    // back from that await in the same task, so a style read after each
+    // insertion makes the browser recompute styles once per paragraph. On a
+    // page whose :has() rules make any insertion restyle the whole document,
+    // that froze the tab for seconds; read here, the batch's reads share one
+    // style pass. A minimum word count (set by the X, Reddit, Stack Overflow
+    // and Amazon site rules, among others) makes the skip check ask the
+    // background once per paragraph, so each comes back in a task of its own,
+    // where a read after the insertion would still restyle whenever no frame
+    // has run since the previous paragraph's. The display the translation's
+    // layout is picked by is read here for the same reason.
+    const flowContainer =
+      isHTMLElement(layoutSource) && isBlockTransNode(layoutSource)
+        ? layoutSource
+        : layoutSource.parentElement
+    const preserveLineBreaks = flowContainer ? isNewlinePreservingElement(flowContainer) : false
+    const layoutSourceDisplay = isHTMLElement(layoutSource)
+      ? window.getComputedStyle(layoutSource).display
+      : undefined
 
     let bilingualState: BilingualTranslationState | undefined
     if (isHTMLElement(layoutSource) && sourceTextBeforeFilter !== null) {
@@ -501,7 +533,7 @@ export async function translateNodesBilingualMode(
       unregisterBilingualTranslationState(bilingualState)
       if (shouldRetry) {
         nodes.forEach((node) => translatingNodes.delete(node))
-        return translateNodesBilingualMode(
+        await translateNodesBilingualMode(
           nodes,
           walkId,
           config,
@@ -561,20 +593,6 @@ export async function translateNodesBilingualMode(
         ? isBilingualTranslationStateCurrent(bilingualState)
         : translatedWrapperNode.isConnected
 
-    // Newline-preserving containers render single "\n" as real line breaks
-    // (an X tweet whose lines have no blank-line separators is ONE unit here,
-    // e.g. https://x.com/EpsteinJeffrey0/status/2083709421386080579 — five
-    // lines split by single "\n" that Google merged into one run-on line),
-    // so the provider must not collapse them. The FLOW CONTAINER's white-space
-    // governs how the run's newlines render: for an inline layout source
-    // (e.g. a GitHub inline <code> with its own break-spaces inside a normal
-    // paragraph) the parent's value is authoritative, not the element's own.
-    const flowContainer =
-      isHTMLElement(layoutSource) && isBlockTransNode(layoutSource)
-        ? layoutSource
-        : layoutSource.parentElement
-    const preserveLineBreaks = flowContainer ? isNewlinePreservingElement(flowContainer) : false
-
     const request = createPageTranslationRequest(atomExtraction, config, "plain", {
       preserveLineBreaks,
       forceRetranslation,
@@ -616,6 +634,7 @@ export async function translateNodesBilingualMode(
       {
         isCurrent,
         layoutSource,
+        layoutSourceDisplay,
         styleSources: transNodes,
         // Wrapper-content integrity snapshot (#1918): armed synchronously at
         // append time so a site rewrite landing during the decorate await can
@@ -742,7 +761,7 @@ async function translateNonMaterializableGiant(
   // paragraphs drops the container's own direct text. Falling back to the
   // single run keeps that text rather than silently losing it here, after the
   // observer already refused to lose it.
-  if (!canSplitGiantWithoutStrandingOwnText(layoutSource)) return false
+  if (!canSplitGiantWithoutStrandingOwnText(layoutSource, config, walkId)) return false
 
   const paragraphs = collectTopLevelParagraphDescendants(layoutSource)
   if (paragraphs.length === 0) return false
@@ -1058,6 +1077,7 @@ async function translateTranslationOnlyRun(
       "translationOnly" satisfies TranslationMode,
     )
     translatedWrapperNode.setAttribute(WALKED_ATTRIBUTE, walkId)
+    registerTranslationOnlyWrapper(translatedWrapperNode)
     translatedWrapperNode.style.display = "contents"
     setTranslationDirAndLang(translatedWrapperNode, config)
     const spinner = createSpinnerInside(translatedWrapperNode)

@@ -17,3 +17,16 @@ export function truncateText(text: string, maxLength: number): string {
     isHighSurrogate(text.charCodeAt(end - 1)) && isLowSurrogate(text.charCodeAt(end))
   return text.slice(0, splitsPair ? end - 1 : end)
 }
+
+/**
+ * `text.slice(start)` with `start` counted from the beginning, except that it
+ * never begins in the middle of a character. A cut inside a pair would keep
+ * its second half alone, which is refused as the first half alone is, so this
+ * drops that half too: the result is one unit shorter.
+ */
+export function sliceTextFrom(text: string, start: number): string {
+  const from = Math.max(0, start)
+  const splitsPair =
+    isHighSurrogate(text.charCodeAt(from - 1)) && isLowSurrogate(text.charCodeAt(from))
+  return text.slice(splitsPair ? from + 1 : from)
+}

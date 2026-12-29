@@ -7,6 +7,15 @@ import type {
 import type { PageTranslateRange } from "@/types/config/translate"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import {
+  DEFAULT_CHAT_PROVIDER_ID,
+  DEFAULT_PROVIDER_CONFIG,
+  DEFAULT_PROVIDER_CONFIG_LIST,
+  getBuiltInAiProviderId,
+  MICROSOFT_TRANSLATE_PROVIDER_ID,
+} from "@read-frog/providers"
+import { DEFAULT_ANKI_CONNECT_URL } from "@/types/config/connected-apps"
+import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
+import {
   buildDictionaryActionLayout,
   buildImproveWritingActionLayout,
   buildSentenceAnalysisActionLayout,
@@ -32,12 +41,7 @@ import {
   DEFAULT_SUBTITLE_TRANSLATE_PROMPTS_CONFIG,
   DEFAULT_TRANSLATE_PROMPTS_CONFIG,
 } from "./prompt"
-import {
-  buildDefaultProviderConfigList,
-  DEFAULT_PROVIDER_CONFIG,
-  DEFAULT_PROVIDER_CONFIG_LIST,
-  MICROSOFT_TRANSLATE_PROVIDER_ID,
-} from "./providers"
+import { buildDefaultProviderConfigList } from "./providers"
 import {
   DEFAULT_ANNOTATION_MODE_SHORTCUT_KEY,
   DEFAULT_SELECTION_ANNOTATION_SHORTCUT_KEY,
@@ -46,6 +50,7 @@ import {
   SELECTION_TOOLBAR_FEATURE_IDS,
 } from "./selection"
 import { DEFAULT_SIDE_CONTENT_WIDTH } from "./side"
+import { DEFAULT_SIDE_PANEL_SHORTCUT_KEYS } from "./side-panel-shortcuts"
 import {
   DEFAULT_BACKGROUND_OPACITY,
   DEFAULT_DISPLAY_MODE,
@@ -78,9 +83,8 @@ export { CONFIG_STORAGE_KEY } from "./config-storage-key"
 export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
-export const THEME_STORAGE_KEY = "theme"
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 140
+export const CONFIG_SCHEMA_VERSION = 161
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -106,7 +110,8 @@ const getBuiltInImproveWritingLayout = memoizeBuiltInLayout(buildImproveWritingA
 
 /**
  * Build the code-owned Dictionary action definition in the current UI locale.
- * Only enabled/provider/Notebase state is persisted; callers merge those mutable
+ * Only the reader's settings for it are persisted
+ * (`selectionToolbarBuiltInActionStateSchema`); callers merge those mutable
  * fields onto this definition at read time. The layout is generated here too
  * (never persisted), so it always follows the current locale's field names.
  */
@@ -131,8 +136,8 @@ export function createDefaultDictionaryAction(): SelectionToolbarCustomAction {
 
 /**
  * The code-owned Sentence Analysis action, built like the Dictionary: from its
- * preset, with `default-` field ids, in the current UI locale, and only its
- * enabled/provider/Notebase state persisted.
+ * preset, with `default-` field ids, in the current UI locale, and only the
+ * reader's settings for it persisted.
  */
 export function createDefaultSentenceAnalysisAction(): SelectionToolbarCustomAction {
   const action = createSentenceAnalysisDefinition(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
@@ -230,8 +235,10 @@ export const DEFAULT_CONFIG: Config = {
     position: DEFAULT_FLOATING_BUTTON_POSITION,
     side: DEFAULT_FLOATING_BUTTON_SIDE,
     disabledFloatingButtonPatterns: [],
-    clickAction: "translate",
-    locked: false,
+    clickAction: "panel",
+    locked: true,
+    order: [...FLOATING_BUTTON_TOOL_IDS],
+    unpinned: [],
   },
   selectionToolbar: {
     enabled: true,
@@ -278,18 +285,14 @@ export const DEFAULT_CONFIG: Config = {
     noteSuggestion: {
       enabled: true,
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
-      // Fresh installs always carry the OpenAI default provider; suggestions
-      // start working the moment the user adds their key, with no hosted plan
-      // requirement attached.
+      // Fresh installs start on Built-in AI instead (`buildFreshDefaultConfig`).
       providerId: DEFAULT_PROVIDER_CONFIG.openai.id,
     },
   },
   sideContent: {
     width: DEFAULT_SIDE_CONTENT_WIDTH,
   },
-  betaExperience: {
-    enabled: false,
-  },
+  betaExperience: {},
   contextMenu: {
     enabled: true,
   },
@@ -316,12 +319,15 @@ export const DEFAULT_CONFIG: Config = {
       udemy: "manual",
       edx: "manual",
       primevideo: "manual",
+      coursera: "manual",
     },
     toggleShortcut: DEFAULT_SUBTITLES_TOGGLE_SHORTCUT_KEY,
     providerId: MICROSOFT_TRANSLATE_PROVIDER_ID,
     style: {
       displayMode: DEFAULT_DISPLAY_MODE,
       translationPosition: DEFAULT_TRANSLATION_POSITION,
+      blurTranslation: false,
+      keepStillWhenControlsAppear: false,
       main: {
         fontFamily: DEFAULT_FONT_FAMILY,
         fontScale: DEFAULT_FONT_SCALE,
@@ -364,6 +370,7 @@ export const DEFAULT_CONFIG: Config = {
     disabledBuiltInRules: [],
   },
   uiLanguage: "auto",
+  theme: "system",
   translationHub: {
     enabled: true,
     shortcut: DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY,
@@ -371,6 +378,7 @@ export const DEFAULT_CONFIG: Config = {
     sourceCode: null,
     targetCode: null,
     promptId: DEFAULT_TRANSLATE_PROMPTS_CONFIG.promptId,
+    noteSuggestion: false,
   },
   glossary: { ...DEFAULT_GLOSSARY_CONFIG },
   builtInAi: { models: {} },
@@ -380,15 +388,32 @@ export const DEFAULT_CONFIG: Config = {
     lookupActionId: BUILT_IN_DICTIONARY_ACTION_ID,
   },
   pdf: { viewerButton: true },
+  fileTranslation: { enabled: true },
   siteIntros: { enabled: true },
+  sidePanel: {
+    enabled: true,
+    followSelection: false,
+    shortcut: DEFAULT_SIDE_PANEL_SHORTCUT_KEYS.panel,
+    translateShortcut: DEFAULT_SIDE_PANEL_SHORTCUT_KEYS.translate,
+  },
+  chat: {
+    providerId: DEFAULT_CHAT_PROVIDER_ID,
+    toolPermissions: {},
+    webAccess: true,
+    imageInput: {},
+  },
+  connectedApps: {
+    anki: { connected: false, url: DEFAULT_ANKI_CONNECT_URL },
+  },
 }
 
 /**
  * A fresh install translates pages, selections, inputs and video subtitles with Built-in AI,
  * on its default model. A guest cannot run it there: the first try asks them to log in, or
- * to switch to a machine translator that needs no account. Note suggestions and language
- * detection keep their defaults. Existing configs never read this: they keep the providers
- * they have.
+ * to switch to a machine translator that needs no account. Note suggestions run on Built-in
+ * AI too, since a fresh install has no API provider; for a guest they skip without a word.
+ * Language detection keeps its default. Existing configs never read this: they keep the
+ * providers they have.
  */
 export function buildFreshDefaultConfig(): Config {
   return {
@@ -430,6 +455,12 @@ export function buildFreshDefaultConfig(): Config {
         },
       },
       customActions: [],
+      noteSuggestion: {
+        ...DEFAULT_CONFIG.selectionToolbar.noteSuggestion,
+        // Claude Haiku 5.5 by choice, not as the default model: a change of
+        // `DEFAULT_BUILT_IN_AI_MODEL_ID` leaves note suggestions on it.
+        providerId: getBuiltInAiProviderId("claude-haiku-5-5"),
+      },
     },
   }
 }

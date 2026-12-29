@@ -7,6 +7,8 @@ import type { LogRecord } from "./logger"
  */
 export const FORWARDING_LOG_CONTEXTS = [
   "content",
+  "in-page-panel",
+  "in-page-popup",
   "offscreen",
   "options",
   "popup",

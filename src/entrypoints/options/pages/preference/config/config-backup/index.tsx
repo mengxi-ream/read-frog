@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react/dist/iconify.js"
+import { IconFileOff, IconPlus } from "@tabler/icons-react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { Button } from "@/components/ui/base-ui/button"
@@ -82,7 +82,7 @@ function Toolbar() {
   return (
     <div className="flex justify-end">
       <Button size="sm" disabled={isBackingUp} onClick={() => backupConfig()}>
-        <Icon icon="tabler:plus" />
+        <IconPlus />
         {i18n.t("options.preference.config.backup.backupNow")}
       </Button>
     </div>
@@ -107,7 +107,7 @@ function EmptyState() {
     <Empty className="border border-dashed">
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <Icon icon="tabler:file-off" />
+          <IconFileOff />
         </EmptyMedia>
         <EmptyTitle>{i18n.t("options.preference.config.backup.empty.title")}</EmptyTitle>
         <EmptyDescription>

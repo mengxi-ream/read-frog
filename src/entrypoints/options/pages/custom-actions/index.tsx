@@ -1,5 +1,6 @@
 import { i18n } from "@/utils/i18n"
 import { PageLayout } from "../../components/page-layout"
+import { ConnectedAppsConfig } from "./connected-apps/connected-apps-config"
 import { CustomActionsConfig } from "./custom-actions-config"
 
 export function CustomActionsPage() {
@@ -10,6 +11,7 @@ export function CustomActionsPage() {
       innerClassName="flex flex-col gap-10"
     >
       <CustomActionsConfig />
+      <ConnectedAppsConfig />
     </PageLayout>
   )
 }

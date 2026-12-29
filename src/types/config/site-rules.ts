@@ -17,9 +17,10 @@ import { MAX_CUSTOM_CSS_LENGTH } from "./translate"
  *
  * This schema is deliberately lenient (structure only): an invalid selector or
  * URL pattern is dropped with a warning at resolve time instead of failing the
- * schema, because a failed config parse falls back to DEFAULT_CONFIG and would
- * destroy the user's entire config (see `getLocalConfig`). Strict validation
- * (size caps, duplicate ids) happens in the options-page editor before save.
+ * schema. Failing it, the config would read as one that needs a repair
+ * (`parseConfig` drops the bad entry), and its next write would keep the
+ * config in the backups. Strict validation (size caps, duplicate ids) happens
+ * in the options-page editor before save.
  */
 export const siteRuleSchema = z.object({
   id: z.string().min(1),
@@ -106,10 +107,10 @@ export const MAX_SITE_RULES_JSON_LENGTH = 65536
 /** Editor-enforced cap on the number of user rules. */
 export const MAX_USER_SITE_RULES = 200
 
-// `.default(...)` is load-bearing: it lets configs stored before this field
-// existed still parse successfully, avoiding the destructive
-// fallback-to-DEFAULT_CONFIG path during the upgrade window (same pattern as
-// `uiLanguage` in config.ts).
+// `.default(...)` is load-bearing: a config stored before this field existed
+// parses as it is during the upgrade window, instead of reading as one that
+// needs a repair (`parseConfig`), which its next write keeps in the backups
+// (same pattern as `uiLanguage` in config.ts).
 export const siteRulesConfigSchema = z
   .object({
     userRules: z.array(siteRuleSchema),

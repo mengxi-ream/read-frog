@@ -1,5 +1,5 @@
 import type { SubtitlesDisplayMode, SubtitlesTranslationPosition } from "@/types/config/subtitles"
-import { Icon } from "@iconify/react"
+import { IconRefresh, IconSettings } from "@tabler/icons-react"
 import { deepmerge } from "deepmerge-ts"
 import { useAtom } from "jotai"
 import { useEffect, useState } from "react"
@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { SliderComfortable } from "@/components/ui/base-ui/slider"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
@@ -31,9 +32,17 @@ export function GeneralSettings() {
   const [videoSubtitlesConfig, setVideoSubtitlesConfig] = useAtom(
     configFieldsAtomMap.videoSubtitles,
   )
-  const { displayMode, translationPosition, container } = videoSubtitlesConfig.style
+  const {
+    displayMode,
+    translationPosition,
+    blurTranslation,
+    keepStillWhenControlsAppear,
+    container,
+  } = videoSubtitlesConfig.style
   const displayModeId = "video-subtitles-display-mode"
   const translationPositionId = "video-subtitles-translation-position"
+  const blurTranslationId = "video-subtitles-blur-translation"
+  const keepStillId = "video-subtitles-keep-still-when-controls-appear"
   const [draftBackgroundOpacity, setDraftBackgroundOpacity] = useState(container.backgroundOpacity)
 
   useEffect(() => {
@@ -53,6 +62,18 @@ export function GeneralSettings() {
     )
   }
 
+  const handleBlurTranslationChange = (checked: boolean) => {
+    void setVideoSubtitlesConfig(
+      deepmerge(videoSubtitlesConfig, { style: { blurTranslation: checked } }),
+    )
+  }
+
+  const handleKeepStillChange = (checked: boolean) => {
+    void setVideoSubtitlesConfig(
+      deepmerge(videoSubtitlesConfig, { style: { keepStillWhenControlsAppear: checked } }),
+    )
+  }
+
   const handleContainerChange = (style: Partial<typeof container>) => {
     void setVideoSubtitlesConfig(deepmerge(videoSubtitlesConfig, { style: { container: style } }))
   }
@@ -63,6 +84,8 @@ export function GeneralSettings() {
         style: {
           displayMode: DEFAULT_DISPLAY_MODE,
           translationPosition: DEFAULT_TRANSLATION_POSITION,
+          blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           container: {
             backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
           },
@@ -75,7 +98,7 @@ export function GeneralSettings() {
     <Card className="p-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Icon icon="tabler:settings" className="size-4" />
+          <IconSettings className="size-4" />
           <Label className="text-sm font-semibold">
             {i18n.t("options.videoSubtitles.style.generalSettings")}
           </Label>
@@ -86,7 +109,7 @@ export function GeneralSettings() {
               <Button variant="ghost" size="sm" className="-mr-2" onClick={resetGeneralConfig} />
             }
           >
-            <Icon icon="tabler:refresh" />
+            <IconRefresh />
           </TooltipTrigger>
           <TooltipContent>{i18n.t("options.videoSubtitles.style.reset")}</TooltipContent>
         </Tooltip>
@@ -145,6 +168,30 @@ export function GeneralSettings() {
             </Select>
           </Field>
         )}
+
+        {displayMode !== "originalOnly" && (
+          <Field orientation="horizontal">
+            <FieldLabel htmlFor={blurTranslationId}>
+              {i18n.t("options.videoSubtitles.style.blurTranslation")}
+            </FieldLabel>
+            <Switch
+              id={blurTranslationId}
+              checked={blurTranslation}
+              onCheckedChange={handleBlurTranslationChange}
+            />
+          </Field>
+        )}
+
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor={keepStillId}>
+            {i18n.t("options.videoSubtitles.style.keepStillWhenControlsAppear")}
+          </FieldLabel>
+          <Switch
+            id={keepStillId}
+            checked={keepStillWhenControlsAppear}
+            onCheckedChange={handleKeepStillChange}
+          />
+        </Field>
 
         <Field orientation="responsive">
           <FieldTitle>{i18n.t("options.videoSubtitles.style.backgroundOpacity")}</FieldTitle>

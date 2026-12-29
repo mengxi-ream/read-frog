@@ -93,6 +93,7 @@ export function HelpAndCommunityPage() {
         settings pages draw under their headings would read as a second, competing line.
       */}
       <ConfigSection
+        id="help"
         title={i18n.t("options.helpAndCommunity.help.title")}
         titleClassName="border-b-0"
       >
@@ -160,6 +161,7 @@ export function HelpAndCommunityPage() {
       </ConfigSection>
 
       <ConfigSection
+        id="troubleshooting"
         title={i18n.t("options.helpAndCommunity.troubleshooting.title")}
         titleClassName="border-b-0"
       >
@@ -198,6 +200,7 @@ export function HelpAndCommunityPage() {
       </ConfigSection>
 
       <ConfigSection
+        id="community"
         title={i18n.t("options.helpAndCommunity.community.title")}
         titleClassName="border-b-0"
       >

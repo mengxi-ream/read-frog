@@ -1,24 +1,37 @@
-import { Icon } from "@iconify/react"
+import { IconChevronsDown, IconChevronsUp } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
 import { Button } from "@/components/ui/base-ui/button"
 import { i18n } from "@/utils/i18n"
-import { selectedProviderIdsAtom, translationCardExpandedStateAtom } from "../atoms"
+import {
+  selectedProviderIdsAtom,
+  shownHubResultViewAtom,
+  translationCardExpandedStateAtom,
+} from "../atoms"
+import { useHubActionProviders } from "./action-results"
 
+/**
+ * Expands or collapses every card the results show: each selected provider's translation, or
+ * each AI model's answer to an action, where the providers that only translate have no card.
+ */
 export function TranslationPanelActions() {
+  const resultView = useAtomValue(shownHubResultViewAtom)
   const selectedProviderIds = useAtomValue(selectedProviderIdsAtom)
+  const { actionProviders } = useHubActionProviders()
   const [expandedById, setExpandedById] = useAtom(translationCardExpandedStateAtom)
+  const cardIds =
+    resultView === "action" ? actionProviders.map((provider) => provider.id) : selectedProviderIds
 
-  if (selectedProviderIds.length === 0) return null
+  if (cardIds.length === 0) return null
 
-  const expandedCount = selectedProviderIds.filter((id) => expandedById[id] ?? true).length
-  const areAllExpanded = expandedCount === selectedProviderIds.length
+  const expandedCount = cardIds.filter((id) => expandedById[id] ?? true).length
+  const areAllExpanded = expandedCount === cardIds.length
   const areAllCollapsed = expandedCount === 0
 
   const setAllCardsExpanded = (expanded: boolean) => {
     setExpandedById((prev) => {
       const next = { ...prev }
 
-      for (const id of selectedProviderIds) {
+      for (const id of cardIds) {
         next[id] = expanded
       }
 
@@ -36,7 +49,7 @@ export function TranslationPanelActions() {
         title={i18n.t("translationHub.expandAllCards")}
         aria-label={i18n.t("translationHub.expandAllCards")}
       >
-        <Icon icon="tabler:chevrons-down" className="size-3.5" />
+        <IconChevronsDown className="size-3.5" />
       </Button>
       <Button
         variant="outline"
@@ -46,7 +59,7 @@ export function TranslationPanelActions() {
         title={i18n.t("translationHub.collapseAllCards")}
         aria-label={i18n.t("translationHub.collapseAllCards")}
       >
-        <Icon icon="tabler:chevrons-up" className="size-3.5" />
+        <IconChevronsUp className="size-3.5" />
       </Button>
     </div>
   )

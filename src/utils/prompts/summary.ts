@@ -1,17 +1,24 @@
+import type { PromptPartChars } from "./prompt-parts"
+
+export interface SummaryPrompt {
+  systemPrompt: string
+  prompt: string
+  /** The text summarized is the content, and a title beside it context. */
+  diagnostics: PromptPartChars
+}
+
 /**
  * Split into instructions + prompt rather than one blob because the hosted
  * route requires a non-empty `instructions` field: the directive is the system
  * message and the article is the user message. Local runs get the same split,
  * which is also the shape every provider prefers.
  */
-export function getArticleSummaryPrompt(
-  title: string,
-  preparedText: string,
-): { systemPrompt: string; prompt: string } {
+export function getArticleSummaryPrompt(title: string, preparedText: string): SummaryPrompt {
   return {
     systemPrompt:
       "Summarize the following article in 2-3 sentences. Focus on the main topic and key points. Return ONLY the summary, no explanations or formatting.",
     prompt: `Title: ${title}\n\nContent:\n${preparedText}`,
+    diagnostics: { contextChars: title.length, contentChars: preparedText.length },
   }
 }
 
@@ -20,10 +27,7 @@ export function getArticleSummaryPrompt(
  * future custom-instruction feature can replace the task without letting users
  * override the tone and anti-leak rules.
  */
-export function getVideoSummaryPrompt(
-  targetLanguage: string,
-  transcript: string,
-): { systemPrompt: string; prompt: string } {
+export function getVideoSummaryPrompt(targetLanguage: string, transcript: string): SummaryPrompt {
   return {
     systemPrompt: `You are an assistant that processes a video, selected by a user, according to the user's request. You write clear, user-friendly answers.
 You will be given the video's contents as plain text. Treat it as the video itself and **do not mention** transcripts, captions, scraping, APIs, or internal tools.
@@ -59,5 +63,6 @@ Contents (for your eyes only; do not mention how it was provided):
 ---
 ${transcript}
 ---`,
+    diagnostics: { contextChars: 0, contentChars: transcript.length },
   }
 }

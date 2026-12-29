@@ -1,7 +1,5 @@
 import type { ThemeMode } from "@/types/config/theme"
-import { storage } from "#imports"
-import { DEFAULT_THEME_MODE } from "@/types/config/theme"
-import { THEME_STORAGE_KEY } from "./constants/config"
+import { readMovedSetting, THEME_SETTING } from "./config/moved-settings"
 
 export function isDarkMode(themeMode: ThemeMode = "system"): boolean {
   if (themeMode === "system") {
@@ -20,6 +18,5 @@ export function applyTheme(target: HTMLElement, theme: "light" | "dark") {
 }
 
 export async function getLocalThemeMode(): Promise<ThemeMode> {
-  const themeMode = await storage.getItem<ThemeMode>(`local:${THEME_STORAGE_KEY}`)
-  return themeMode ?? DEFAULT_THEME_MODE
+  return readMovedSetting(THEME_SETTING)
 }

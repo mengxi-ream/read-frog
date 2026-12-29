@@ -1,6 +1,7 @@
+import type { LLMProviderConfig, TranslateProviderConfig } from "@read-frog/providers"
 import type { SelectionToolbarTranslateRequestSlice } from "../atoms"
 import type { BackgroundTextStreamSnapshot, ThinkingSnapshot } from "@/types/background-stream"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
+import type { PageSource } from "@/utils/page-source"
 import type { SelectionPromptContext } from "@/utils/prompts/selection-context"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import type {
@@ -9,7 +10,13 @@ import type {
   SystemProviderRef,
 } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
-import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
+import {
+  getProviderOptionsWithOverride,
+  getTopLevelReasoning,
+  isLLMProviderConfig,
+  isTranslateProviderConfig,
+  resolveModelId,
+} from "@read-frog/providers"
 import { classifyProviderConfig, classifyResolvedProvider } from "@/utils/analytics-provider"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
@@ -18,29 +25,31 @@ import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { translateTextCore } from "@/utils/host/translate/translate-text"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summary"
+import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
+import { DOCUMENT_PAGE_SOURCE, givenPageContext } from "@/utils/page-source"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
-import { resolveModelId } from "@/utils/providers/model-id"
-import { getProviderOptionsWithOverride } from "@/utils/providers/options"
 import { checkProviderAvailability } from "@/utils/providers/provider-ref"
-import { getTopLevelReasoning } from "@/utils/providers/reasoning"
 
 // The three ways a selection gets translated — hosted Built-in AI, a local
 // LLM, a pure translate provider — shared by the translate button and word
-// annotation, which shows the same translation between the lines. Either
-// caller passes the paragraph(s) the selection sits in, so a word is rendered
-// with the sense it has there.
+// annotation. Either caller passes the paragraph(s) the selection sits in, so a
+// word is rendered with the sense it has there. Annotation, which has little
+// room between the lines, asks for a dictionary's short answer.
 
 /**
- * Page context for the selection prompt. `summaryProviderRef` is the provider
- * the (cached, smart-context-gated) page summary runs on — hosted and local
- * LLM refs both work; pass null to skip the summary while keeping the raw
- * context (pure translate providers, hosted tier unavailable).
+ * Page context for the selection prompt, of `page`: the document the selection is in, or the page
+ * an extension page gives for it (the page beside the side panel). `summaryProviderRef` is the
+ * provider the (cached, smart-context-gated) page summary runs on — hosted and local LLM refs both
+ * work; pass null to skip the summary while keeping the raw context (pure translate providers,
+ * hosted tier unavailable).
  */
 export async function getSelectionWebPagePromptContext(
   summaryProviderRef: PromptableProviderRef | null,
   enableAIContentAware: boolean,
+  page: PageSource,
 ) {
-  const webPageContext = await getOrCreateWebPageContext()
+  const webPageContext =
+    page.kind === "given" ? givenPageContext(page) : await getOrCreateWebPageContext()
   if (!webPageContext) {
     return undefined
   }
@@ -67,6 +76,7 @@ export async function translateWithTextStream({
   providerConfig,
   translateRequest,
   selectionContext,
+  page,
   onChunk,
   registerAbortController,
 }: {
@@ -76,6 +86,7 @@ export async function translateWithTextStream({
   translateRequest: SelectionToolbarTranslateRequestSlice
   /** The paragraph(s) the selection sits in; see utils/prompts/selection-context.ts. */
   selectionContext?: SelectionPromptContext
+  page: PageSource
   onChunk: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }) {
@@ -101,6 +112,7 @@ export async function translateWithTextStream({
   const webPageContext = await getSelectionWebPagePromptContext(
     { kind: "local", config: providerConfig },
     translateRequest.enableAIContentAware,
+    page,
   )
   throwIfAborted()
 
@@ -118,7 +130,7 @@ export async function translateWithTextStream({
     classifyProviderConfig(providerConfig),
   )
 
-  const { systemPrompt, prompt } = getTranslatePromptFromConfig(
+  const { systemPromptBlocks, prompt } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -142,7 +154,7 @@ export async function translateWithTextStream({
     {
       providerKind: "local",
       providerId,
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
       providerOptions,
       reasoning,
@@ -162,6 +174,7 @@ export async function translateWithHostedTextStream({
   provider,
   translateRequest,
   selectionContext,
+  page,
   onChunk,
   registerAbortController,
 }: {
@@ -170,6 +183,7 @@ export async function translateWithHostedTextStream({
   translateRequest: SelectionToolbarTranslateRequestSlice
   /** The paragraph(s) the selection sits in; see utils/prompts/selection-context.ts. */
   selectionContext?: SelectionPromptContext
+  page: PageSource
   onChunk: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }) {
@@ -190,6 +204,7 @@ export async function translateWithHostedTextStream({
   const webPageContext = await getSelectionWebPagePromptContext(
     summaryProviderRef,
     translateRequest.enableAIContentAware,
+    page,
   )
   const glossaryTerms = resolveGlossaryTermsFromCache(
     preparedText,
@@ -206,7 +221,7 @@ export async function translateWithHostedTextStream({
     throw new DOMException("aborted", "AbortError")
   }
 
-  const { systemPrompt, prompt } = getTranslatePromptFromConfig(
+  const { systemPromptBlocks, prompt, diagnostics } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -232,8 +247,9 @@ export async function translateWithHostedTextStream({
       providerId: provider.id,
       requestId: getRandomUUID(),
       hostedFeature: "selectionTranslation",
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
+      builtInAiDiagnostics: getTranslationDiagnostics("selectionTranslation", diagnostics, 1),
     },
     {
       signal: abortController.signal,
@@ -246,10 +262,12 @@ export async function translateWithStandardProvider({
   text,
   provider,
   translateRequest,
+  page,
 }: {
   text: string
   provider: ResolvedProviderRef<TranslateProviderConfig>
   translateRequest: SelectionToolbarTranslateRequestSlice
+  page: PageSource
 }) {
   // This path is reached only for pure translate providers (the dispatch sends
   // system refs to the hosted stream and local LLMs to the text stream), and
@@ -258,6 +276,7 @@ export async function translateWithStandardProvider({
   const webPageContext = await getSelectionWebPagePromptContext(
     null,
     translateRequest.enableAIContentAware,
+    page,
   )
   const translatedText = await translateTextCore({
     text,
@@ -272,6 +291,7 @@ export async function translateWithStandardProvider({
     // break (a <br>, a new block, a pre-wrap newline), so every one is
     // structure. Google's transport collapses unprotected newlines, and on
     // the resulting run-on text its zh-TW model can stop mid-text (#2466).
+    // The one `putWordInSentence` adds has to come back too.
     preserveLineBreaks: true,
   })
 
@@ -298,13 +318,15 @@ export function checkSelectionTranslateProvider(
  * Translates a selection on whichever provider is configured and resolves
  * with the finished text. A hosted or LLM provider streams; `onChunk` sees
  * the stream, and the result is its final output and thinking. A pure
- * translate provider has no thinking: `null`.
+ * translate provider has no thinking: `null`. `page` is the page the prompt
+ * names, the document's unless given.
  */
 export async function translateSelection({
   preparedText,
   provider,
   translateRequest,
   selectionContext,
+  page = DOCUMENT_PAGE_SOURCE,
   onChunk,
   registerAbortController,
 }: {
@@ -312,6 +334,7 @@ export async function translateSelection({
   provider: SelectionTranslationProviderRef
   translateRequest: SelectionToolbarTranslateRequestSlice
   selectionContext?: SelectionPromptContext
+  page?: PageSource
   onChunk?: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }): Promise<{ output: string; thinking: ThinkingSnapshot | null }> {
@@ -322,6 +345,7 @@ export async function translateSelection({
       provider,
       translateRequest,
       selectionContext,
+      page,
       onChunk: handleChunk,
       registerAbortController,
     })
@@ -337,6 +361,7 @@ export async function translateSelection({
       providerConfig,
       translateRequest,
       selectionContext,
+      page,
       onChunk: handleChunk,
       registerAbortController,
     })
@@ -345,6 +370,7 @@ export async function translateSelection({
     text: preparedText,
     provider,
     translateRequest,
+    page,
   })
   return { output, thinking: null }
 }

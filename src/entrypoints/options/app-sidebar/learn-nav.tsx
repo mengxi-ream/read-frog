@@ -1,0 +1,56 @@
+import { useAtomValue } from "jotai"
+import { useLocation } from "react-router"
+import { highlight, notebook, plugConnected } from "@/components/icons/animated/defs"
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+} from "@/components/ui/base-ui/sidebar"
+import { configAtom } from "@/utils/atoms/config"
+import { isShown } from "@/utils/features"
+import { i18n } from "@/utils/i18n"
+import { getPageTitleKey, getRouteFeature } from "./nav-items"
+import { isAt, NavLinkItem } from "./nav-link-item"
+
+/**
+ * Learning words while reading: marking the ones you may not know, the notebases the saved
+ * ones go into and are reviewed from, and the AI assistants that can read and add to them
+ * over MCP.
+ */
+export function LearnNav() {
+  const { pathname } = useLocation()
+  const config = useAtomValue(configAtom)
+  // Simple mode can take it away.
+  const showsDifficultWords = isShown(config, getRouteFeature("/difficult-words"))
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>{i18n.t("options.sidebar.learn")}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {showsDifficultWords && (
+            <NavLinkItem
+              to="/difficult-words"
+              icon={highlight}
+              label={i18n.t(getPageTitleKey("/difficult-words"))}
+              isActive={isAt(pathname, "/difficult-words")}
+            />
+          )}
+          <NavLinkItem
+            to="/notebase"
+            icon={notebook}
+            label={i18n.t(getPageTitleKey("/notebase"))}
+            isActive={isAt(pathname, "/notebase")}
+          />
+          <NavLinkItem
+            to="/mcp"
+            icon={plugConnected}
+            label={i18n.t(getPageTitleKey("/mcp"))}
+            isActive={isAt(pathname, "/mcp")}
+          />
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}

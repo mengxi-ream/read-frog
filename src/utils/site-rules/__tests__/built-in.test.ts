@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest"
 import { validateUserRulesDocument } from "@/entrypoints/options/pages/translation/translation-control/site-rules/validate-user-rules"
 import { siteRuleSchema } from "@/types/config/site-rules"
 import {
+  BLOCK_CONTENT_CLASS,
+  CONTENT_WRAPPER_CLASS,
+  INLINE_CONTENT_CLASS,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+} from "@/utils/constants/dom-labels"
+import {
   STATE_MESSAGE_CLASS,
   SUBTITLES_VIEW_CLASS,
   TRANSLATE_BUTTON_CLASS,
@@ -202,15 +209,21 @@ describe("built-in site rules", () => {
       // +1 selector each: the linkedin rule forces `.update-components-actor__meta-link`
       // (an inline <a> wrapping name + degree + headline) to a block node, so the post
       // actor block stops collapsing into one 16px paragraph. See the dedicated test below.
-      forceBlockNodeSelectors: { rules: 48, selectorStrings: 76 },
+      // zendesk's one selector is node-only, so the style family stays one rule behind.
+      forceBlockNodeSelectors: { rules: 49, selectorStrings: 77 },
       forceBlockStyleSelectors: { rules: 48, selectorStrings: 76 },
       forceInlineStyleSelectors: { rules: 26, selectorStrings: 45 },
-      forceInlineNodeSelectors: { rules: 0, selectorStrings: 0 },
+      // The arxiv and ar5iv rules keep a table header broken over lines in one paragraph,
+      // and the gimp rule the product name in the front page banner.
+      forceInlineNodeSelectors: { rules: 3, selectorStrings: 3 },
     })
   })
 
   it("duplicates every migrated force-block selector into node and style channels", () => {
     for (const rule of RAW_BUILT_IN_SITE_RULES) {
+      // Never migrated: the style half would put the translation of a one-line
+      // message on a line of its own.
+      if (rule.id === "zendesk") continue
       for (const suffix of FORCE_SELECTOR_SUFFIXES) {
         const nodeKey = `forceBlockNodeSelectors${suffix}`
         const styleKey = `forceBlockStyleSelectors${suffix}`
@@ -322,6 +335,60 @@ describe("built-in site rules", () => {
     expect(github.injectedCss).toContain(
       ".repos-list-description:has(.read-frog-translated-content-wrapper) [class*='prc-Truncate-Truncate'] {white-space: normal!important;overflow: visible!important;}",
     )
+  })
+
+  // The headline sits on one nowrap line in a dark pill with a fixed 20px
+  // height, so without both rules the translation is clipped out of sight.
+  it("lets translated X link-card headlines wrap inside their pill", () => {
+    const x = resolveSiteRule("https://x.com/nytimes", BUILT_IN_SITE_RULES, [], [])
+    expect(x.injectedCss).toContain(
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
+    )
+    expect(x.injectedCss).toContain(
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}",
+    )
+  })
+
+  // A quoted post that links an X Article keeps its own text in a column that
+  // the full-width card squeezes to zero width. Unclamped, that text stacks one
+  // word per line, and the row stretches the card to thousands of pixels with
+  // a blank gap under it (issue #2805).
+  it("keeps X's clamp on quoted post text hidden beside a quoted Article card", () => {
+    const x = resolveSiteRule("https://x.com/home", BUILT_IN_SITE_RULES, [], [])
+    const style = document.createElement("style")
+    style.textContent = x.injectedCss ?? ""
+    document.head.append(style)
+    document.body.innerHTML = `
+      <div>
+        <div>
+          <div>
+            <div data-testid="article-cover-image"></div>
+            <div><div dir="auto" id="article-preview" style="-webkit-line-clamp: 4"><span>Most bot teams get more expensive with every bot.</span></div></div>
+          </div>
+        </div>
+        <div data-testid="testCondensedMedia"><div></div></div>
+        <div><div><div data-testid="tweetText" id="hidden-quote-text" style="-webkit-line-clamp: 5"><span>20 Grok Bots that cost less to run than 3</span></div></div></div>
+      </div>
+      <div>
+        <div data-testid="testCondensedMedia"><div><img alt=""></div></div>
+        <div><div><div data-testid="tweetText" id="condensed-quote-text" style="-webkit-line-clamp: 5"><span>A quoted post with a photo beside its text</span></div></div></div>
+      </div>
+    `
+
+    const unclampSelectors = [...style.sheet!.cssRules]
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule &&
+          rule.style.getPropertyValue("-webkit-line-clamp") === "unset",
+      )
+      .map((rule) => rule.selectorText)
+    const unclamped = ["article-preview", "hidden-quote-text", "condensed-quote-text"].filter(
+      (id) => unclampSelectors.some((selector) => document.getElementById(id)!.matches(selector)),
+    )
+    style.remove()
+    document.body.innerHTML = ""
+
+    expect(unclamped).toEqual(["article-preview", "condensed-quote-text"])
   })
 
   it("lets JavDB titles and their inline translations wrap instead of clipping", () => {
@@ -645,6 +712,81 @@ describe("built-in site rules", () => {
     expect(resolved.injectedCss).toContain("yt-formatted-string.ytd-watch-metadata")
   })
 
+  // A translation is added at the end of its text, which is the part YouTube
+  // folds away.
+  it("unfolds YouTube's comments, search snippets and Shorts titles where they hold a translation", () => {
+    const youtube = resolveSiteRule(
+      "https://www.youtube.com/watch?v=video-id",
+      BUILT_IN_SITE_RULES,
+      [],
+      [],
+    )
+    const style = document.createElement("style")
+    style.textContent = `
+      .metadata-snippet-container-one-line.ytd-video-renderer { white-space: nowrap; }
+      .ytShortsVideoTitleViewModelShortsVideoTitle { -webkit-line-clamp: 1; }
+      ${youtube.injectedCss}
+    `
+    document.head.append(style)
+    const limitsAround = (added: string) => {
+      const text = `Some text<span class="${CONTENT_WRAPPER_CLASS}">${added}</span>`
+      const buttons = `<button id="less"></button><button id="more"></button>`
+      // YouTube sets an expander's limit inline, so only !important beats it.
+      document.body.innerHTML = `
+        <ytd-expander class="comment" should-use-number-of-lines style="--ytd-expander-max-lines: 4">
+          <div id="content-text">${text}</div>${buttons}
+        </ytd-expander>
+        <ytd-expander class="post-card"><div id="content-text">${text}</div>${buttons}</ytd-expander>
+        <ytd-expander class="channel-video" should-use-number-of-lines disable-toggle style="--ytd-expander-max-lines: 7">
+          <div>${text}</div>${buttons}
+        </ytd-expander>
+        <div class="metadata-snippet-container-one-line ytd-video-renderer">${text}</div>
+        <h1 class="ytShortsVideoTitleViewModelShortsVideoTitle">${text}</h1>
+      `
+      const styleOf = (selector: string, property: string) =>
+        window.getComputedStyle(document.querySelector(selector)!).getPropertyValue(property)
+      const expander = (selector: string) => [
+        styleOf(selector, "--ytd-expander-max-lines"),
+        styleOf(`${selector} > #more`, "display"),
+        styleOf(`${selector} > #less`, "display"),
+      ]
+      return {
+        comment: expander(".comment"),
+        // Folds by height, which the rule doesn't undo.
+        postCard: expander(".post-card"),
+        // A preview: its Read more links to the video.
+        channelVideo: expander(".channel-video"),
+        snippet: styleOf(".metadata-snippet-container-one-line", "white-space"),
+        shorts: styleOf(".ytShortsVideoTitleViewModelShortsVideoTitle", "-webkit-line-clamp"),
+      }
+    }
+
+    const folded = limitsAround(`<span class="${SPINNER_CLASS}"></span>`)
+    const unfolded = [
+      INLINE_CONTENT_CLASS,
+      BLOCK_CONTENT_CLASS,
+      TRANSLATION_ERROR_CONTAINER_CLASS,
+    ].map((name) => limitsAround(`<span class="${name}">Çeviri</span>`))
+    style.remove()
+    document.body.innerHTML = ""
+
+    expect(folded).toEqual({
+      comment: ["4", "inline-block", "inline-block"],
+      postCard: ["", "inline-block", "inline-block"],
+      channelVideo: ["7", "inline-block", "inline-block"],
+      snippet: "nowrap",
+      shorts: "1",
+    })
+    for (const limits of unfolded) {
+      expect(limits).toEqual({
+        ...folded,
+        comment: ["1000", "none", "none"],
+        snippet: "normal",
+        shorts: "none",
+      })
+    }
+  })
+
   it("excludes the hltv.org navigation whose overflow handler loops on width changes (#1831)", () => {
     const resolved = resolveSiteRule(
       "https://www.hltv.org/matches/2395002/furia-vs-falcons-iem-cologne-major-2026",
@@ -851,6 +993,79 @@ describe("built-in site rules", () => {
       BUILT_IN_SITE_RULES,
       [],
       ["gamefaqs-guides"],
+    )
+    expect(disabled.dontWalkTags).toBeNull()
+  })
+
+  // Stock Bugzilla renders every comment as <pre class="bz_comment_text">, so
+  // the PRE block left a bug page's comments untranslated on instances using
+  // that markup (#2686). bugzilla.mozilla.org and bugs.webkit.org render
+  // comments as <div> and already translated. The rule matches show_bug.cgi on
+  // any host; bugs.gentoo.org is listed too because its page script rewrites
+  // every bug page's address to /<id>.
+  it("un-blocks only the comment <pre> on Bugzilla bug pages, on any host", () => {
+    for (const url of [
+      "https://bugs.gentoo.org/988058",
+      "https://bugs.gentoo.org/988058#c1",
+      "https://bugs.gentoo.org/show_bug.cgi?id=988058",
+      "https://bugzilla.kernel.org/show_bug.cgi?id=213143",
+      "https://bugzilla.redhat.com/show_bug.cgi?id=2000000",
+      "https://bugs.kde.org/show_bug.cgi?id=500000",
+      "https://bugzilla.gnome.org/show_bug.cgi?id=700000",
+      "https://gcc.gnu.org/bugzilla/show_bug.cgi?id=100000",
+      "https://sourceware.org/bugzilla/show_bug.cgi?id=30000",
+      "https://bugzilla.mozilla.org/show_bug.cgi?id=1500000",
+      "http://bugzilla.example.internal/tracker/bugs/show_bug.cgi?id=7",
+    ]) {
+      const resolved = resolveSiteRule(url, BUILT_IN_SITE_RULES, [], [])
+
+      expect(resolved.matchedRuleIds).toContain("bugzilla-comments")
+      expect(resolved.dontWalkTags).not.toBeNull()
+      expect(resolved.dontWalkTags!.has("PRE")).toBe(false)
+      expect(resolved.dontWalkTags!.has("SCRIPT")).toBe(true)
+    }
+
+    for (const url of [
+      "https://bugzilla.kernel.org/",
+      "https://bugzilla.kernel.org/buglist.cgi?product=Drivers",
+      "https://bugzilla.redhat.com/attachment.cgi?id=1234",
+      "https://gcc.gnu.org/bugzilla/",
+      "https://example.com/blog/show_bug.cgi.html",
+    ]) {
+      expect(resolveSiteRule(url, BUILT_IN_SITE_RULES, [], []).matchedRuleIds).not.toContain(
+        "bugzilla-comments",
+      )
+    }
+
+    const { excludeSelector } = resolveSiteRule(
+      "https://bugzilla.mozilla.org/show_bug.cgi?id=1500000",
+      BUILT_IN_SITE_RULES,
+      [],
+      [],
+    )
+    expect(excludeSelector).not.toBeNull()
+
+    document.body.innerHTML = `
+      <pre class="bz_comment_text" id="comment">The system fails to boot.</pre>
+      <pre class="bz_comment_text collapsed" id="collapsed">Marked as obsolete.</pre>
+      <pre id="user-story">As a user, I want…</pre>
+      <pre id="commit-urls">https://commits.webkit.org/1@main</pre>
+      <div class="comment-text markdown-body"><pre id="fenced"><code>const x = 1</code></pre></div>
+    `
+    const matches = (id: string) => document.getElementById(id)!.matches(excludeSelector!)
+
+    expect(matches("comment")).toBe(false)
+    expect(matches("collapsed")).toBe(false)
+    expect(matches("user-story")).toBe(true)
+    expect(matches("commit-urls")).toBe(true)
+    expect(matches("fenced")).toBe(true)
+    document.body.innerHTML = ""
+
+    const disabled = resolveSiteRule(
+      "https://bugzilla.kernel.org/show_bug.cgi?id=213143",
+      BUILT_IN_SITE_RULES,
+      [],
+      ["bugzilla-comments"],
     )
     expect(disabled.dontWalkTags).toBeNull()
   })

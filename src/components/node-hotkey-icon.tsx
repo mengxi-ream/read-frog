@@ -3,8 +3,8 @@ import { IconKeyboard, IconPointer } from "@tabler/icons-react"
 import { HOTKEY_ICONS } from "@/utils/constants/hotkeys"
 import { cn } from "@/utils/styles/utils"
 
-// Drawn a size down and thinner than the default, to weigh what the key symbols beside them do.
-const DRAWN_ICON_PROPS = { className: "size-3.5", stroke: 1.75 }
+// Drawn a size down, to weigh what the key symbols beside them do.
+const DRAWN_ICON_PROPS = { className: "size-3.5" }
 
 /**
  * The symbol of a hover translation hotkey, in a box one icon wide so the labels after it

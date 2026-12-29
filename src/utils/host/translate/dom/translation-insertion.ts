@@ -35,6 +35,14 @@ interface TranslationInsertionContext {
    * the final content.
    */
   renderTranslatedContent?: (translatedNode: HTMLElement, translatedText: string) => void
+  /**
+   * The layout source's computed display, when the caller read it before
+   * putting anything into the page. Read here otherwise, which comes right
+   * after the spinner is taken out: on a page whose :has() rules make any
+   * change restyle the whole document, that read costs a full restyle for
+   * each paragraph that lands in the same task.
+   */
+  layoutSourceDisplay?: string
 }
 
 function sourceRunMatchesSelector(sources: readonly TransNode[], selector: string | null): boolean {
@@ -148,6 +156,7 @@ export async function insertTranslatedNodeIntoWrapper(
     isCurrent,
     onContentInserted,
     renderTranslatedContent,
+    layoutSourceDisplay: knownLayoutSourceDisplay,
   }: TranslationInsertionContext,
   translatedText: string,
   translationNodeStyle: TranslationNodeStyleConfig,
@@ -160,7 +169,7 @@ export async function insertTranslatedNodeIntoWrapper(
   const ownerDoc = getOwnerDocument(translatedWrapperNode)
   const translatedNode = ownerDoc.createElement("span")
   const layoutSourceDisplay = isHTMLElement(layoutSource)
-    ? window.getComputedStyle(layoutSource).display
+    ? (knownLayoutSourceDisplay ?? window.getComputedStyle(layoutSource).display)
     : undefined
   const { forceBlockStyleSelector, forceInlineStyleSelector } = getDocumentSiteRule(config)
   const wrapperStyleSources = styleSources ?? [layoutSource]

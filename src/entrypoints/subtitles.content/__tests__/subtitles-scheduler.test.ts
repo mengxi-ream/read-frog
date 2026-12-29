@@ -3,6 +3,7 @@ import {
   adPlayingAtom,
   currentSubtitleAtom,
   currentTimeMsAtom,
+  noSubtitlesPromptAtom,
   subtitlesStateAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -26,6 +27,7 @@ describe("subtitles scheduler", () => {
     subtitlesStore.set(currentTimeMsAtom, 0)
     subtitlesStore.set(adPlayingAtom, false)
     subtitlesStore.set(videoLoadingAtom, false)
+    subtitlesStore.set(noSubtitlesPromptAtom, null)
   })
 
   it("syncs currentTimeMsAtom on start without waiting for timeupdate", () => {
@@ -122,6 +124,22 @@ describe("subtitles scheduler", () => {
     expect(subtitlesStore.get(subtitlesStateAtom)?.state).toBe("error")
 
     vi.advanceTimersByTime(5_000)
+    expect(subtitlesStore.get(subtitlesStateAtom)).toBeNull()
+  })
+
+  it("keeps the AI subtitles offer longer, and while the reader is on it", () => {
+    vi.useFakeTimers()
+    let inUse = true
+    subtitlesStore.set(noSubtitlesPromptAtom, { matches: () => inUse } as unknown as HTMLElement)
+
+    const scheduler = new SubtitlesScheduler({ videoElement: createVideo() })
+    scheduler.setState("error", { message: "none", offersAiSubtitles: true })
+
+    vi.advanceTimersByTime(15_000)
+    expect(subtitlesStore.get(subtitlesStateAtom)?.offersAiSubtitles).toBe(true)
+
+    inUse = false
+    vi.advanceTimersByTime(2_000)
     expect(subtitlesStore.get(subtitlesStateAtom)).toBeNull()
   })
 

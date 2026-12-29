@@ -62,7 +62,8 @@ export function WordLookupCard() {
   }
   // Each new lookup places the card at its word and remounts it, unless the
   // card is pinned when the lookup arrives: then only its content changes, and
-  // unpinning later leaves it where it is.
+  // unpinning later leaves it where it is. A card opened while another window
+  // is pinned opens in that window's place instead, and takes its pin.
   const [placement, setPlacement] = useState<{
     seenSessionKey: number
     mountKey: number

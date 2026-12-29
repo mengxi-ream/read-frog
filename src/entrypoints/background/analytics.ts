@@ -4,8 +4,10 @@ import type {
   AnalyticsFailureReason,
   AnalyticsFeature,
   BuiltInAiPromptEvent,
+  DifficultWordsLevelEvent,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
+  SidePanelAnalyticsEvent,
   SiteIntroEvent,
   SurfaceByFeature,
 } from "@/types/analytics"
@@ -22,11 +24,20 @@ import {
   BUILT_IN_AI_PROMPT_KINDS,
   BUILT_IN_AI_PROMPT_PRESENTATIONS,
   BUILT_IN_AI_PROMPT_TRIGGERS,
+  BUILT_IN_AI_PROMPT_VARIANTS,
+  CHAT_FOLLOW_UP_CARDS,
+  DIFFICULT_WORDS_LEVEL_DISMISS_METHODS,
   NOTE_SAVE_PATHS,
+  READ_ALOUD_LANGUAGE_SOURCES,
+  REVIEW_START_SURFACES,
+  SIDE_PANEL_ANALYTICS_TOOLS,
+  SIDE_PANEL_TOOL_OPEN_VIA,
 } from "@/types/analytics"
+import { SAVE_DESTINATIONS, type SaveDestination } from "@/types/config/connected-apps"
 import { translationModeSchema } from "@/types/config/translate"
 import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
 import {
+  ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT,
   ANALYTICS_ENABLED_STORAGE_KEY,
   ANALYTICS_FEATURE_USED_EVENT,
   ANALYTICS_INSTALL_ID_STORAGE_KEY,
@@ -34,6 +45,7 @@ import {
 } from "@/utils/constants/analytics"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
+import { isVocabLang } from "@/utils/difficult-words/types"
 import { createLogger, type Logger } from "@/utils/logging/logger"
 import { getAnalyticsSiteDomain } from "@/utils/url"
 import {
@@ -87,9 +99,12 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
     "shortcut",
     "video_subtitles",
     "difficult_words",
+    "translation_hub",
+    "side_panel",
+    "website",
   ],
   input_translation: ["input_translation"],
-  translation_hub: ["translation_hub"],
+  translation_hub: ["translation_hub", "side_panel"],
   video_subtitles: ["video_subtitles", "video_subtitles_auto", "shortcut"],
   text_to_speech: [
     "selection_toolbar",
@@ -97,13 +112,15 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
     "shortcut",
     "tts_settings",
     "translation_hub",
+    "side_panel",
     "video_subtitles",
   ],
-  note_suggestion: ["selection_toolbar"],
-  note_save: ["selection_toolbar", "video_subtitles"],
+  note_suggestion: ["selection_toolbar", "translation_hub", "side_panel"],
+  note_save: ["selection_toolbar", "video_subtitles", "translation_hub", "side_panel", "website"],
   glossary: ["page_translation", "video_subtitles", "selection_toolbar", "input_translation"],
-  word_annotation: ["selection_toolbar", "shortcut", "annotation_mode"],
-  difficult_words: ["popup", "floating_button", "shortcut"],
+  word_annotation: ["selection_toolbar", "shortcut", "annotation_mode", "website"],
+  difficult_words: ["popup", "floating_button", "shortcut", "website"],
+  chat: ["side_panel"],
 })
 
 /** The tab a feature was used in, as reported by the message sender. */
@@ -125,14 +142,20 @@ const FEATURES_BYPASSING_DAILY_FEATURE_CACHE = new Set<AnalyticsFeature>([
 ])
 
 /**
- * Custom actions keep the daily throttle per outcome and failure reason rather
- * than per feature: a day's first success would otherwise hide every later
- * failure, while one event per attempt would send a hostname for every run.
+ * Custom actions and Chat keep the daily throttle per outcome and failure
+ * reason rather than per feature: a day's first success would otherwise hide
+ * every later failure, while one event per attempt would send a hostname for
+ * every run.
  */
+const FEATURES_THROTTLED_BY_OUTCOME = new Set<AnalyticsFeature>([
+  ANALYTICS_FEATURE.CUSTOM_AI_ACTION,
+  ANALYTICS_FEATURE.CHAT,
+])
+
 function getDailyFeatureCacheKey(
   properties: BackgroundFeatureUsedEventProperties,
 ): FeatureUsageCacheKey {
-  if (properties.feature !== ANALYTICS_FEATURE.CUSTOM_AI_ACTION) {
+  if (!FEATURES_THROTTLED_BY_OUTCOME.has(properties.feature)) {
     return properties.feature
   }
 
@@ -403,6 +426,11 @@ function isCharCount(value: unknown): value is number {
 const FAILURE_REASONS: ReadonlySet<string> = new Set(ANALYTICS_FAILURE_REASONS)
 const NOTE_SAVE_SURFACE_VALUES: ReadonlySet<string> = new Set(NOTE_SAVE_SURFACES)
 const NOTE_SAVE_PATH_VALUES: ReadonlySet<string> = new Set(NOTE_SAVE_PATHS)
+const SAVE_DESTINATION_VALUES: ReadonlySet<string> = new Set(SAVE_DESTINATIONS)
+
+function isSaveDestination(value: unknown): value is SaveDestination {
+  return typeof value === "string" && SAVE_DESTINATION_VALUES.has(value)
+}
 
 function isFailureReason(value: unknown): value is AnalyticsFailureReason {
   return typeof value === "string" && FAILURE_REASONS.has(value)
@@ -558,7 +586,15 @@ function normalizeFeatureUsedEvent(
       }
     })
     .with({ feature: "note_save", action_id: "save_requested" }, (event) => {
-      if (!isNoteSaveSurface(event.save_source) || !isCharCount(event.note_count)) return null
+      if (
+        !isNoteSaveSurface(event.save_source) ||
+        !isCharCount(event.note_count) ||
+        !isCharCount(event.edited_note_count) ||
+        event.edited_note_count > event.note_count ||
+        !isSaveDestination(event.destination)
+      ) {
+        return null
+      }
       return {
         ...common,
         ...siteProperties,
@@ -567,6 +603,8 @@ function normalizeFeatureUsedEvent(
         action_id: event.action_id,
         save_source: event.save_source,
         note_count: event.note_count,
+        edited_note_count: event.edited_note_count,
+        destination: event.destination,
       }
     })
     .with({ feature: "note_save", action_id: "save_completed" }, (event) => {
@@ -574,7 +612,8 @@ function normalizeFeatureUsedEvent(
         !isNoteSaveSurface(event.save_source) ||
         !isCharCount(event.note_count) ||
         !NOTE_SAVE_PATH_VALUES.has(event.path) ||
-        typeof event.is_guide !== "boolean"
+        typeof event.is_guide !== "boolean" ||
+        !isSaveDestination(event.destination)
       ) {
         return null
       }
@@ -588,6 +627,8 @@ function normalizeFeatureUsedEvent(
         note_count: event.note_count,
         path: event.path,
         is_guide: event.is_guide,
+        destination: event.destination,
+        ...(event.duplicate === true && { duplicate: true as const }),
       }
     })
     .with({ feature: "word_annotation" }, (event) => {
@@ -601,11 +642,26 @@ function normalizeFeatureUsedEvent(
         target_language: event.target_language,
       }
     })
+    .with({ feature: "chat" }, (event) => {
+      if (!isCharCount(event.step_count) || !isCharCount(event.tool_call_count)) return null
+      return {
+        ...common,
+        ...siteProperties,
+        feature: event.feature,
+        surface: event.surface,
+        step_count: event.step_count,
+        tool_call_count: event.tool_call_count,
+      }
+    })
     .with({ feature: "text_to_speech" }, (event) => ({
       ...common,
       ...siteProperties,
       feature: event.feature,
       surface: event.surface,
+      ...(isOneOf(READ_ALOUD_LANGUAGE_SOURCES, event.language_source)
+        ? { language_source: event.language_source }
+        : {}),
+      ...(isLanguageCode(event.speech_language) ? { speech_language: event.speech_language } : {}),
     }))
     .exhaustive(() => null)
 }
@@ -616,35 +672,116 @@ function isOneOf<const T extends string>(values: readonly T[], value: unknown): 
 
 /**
  * Picks only the documented fields of a Built-in AI prompt event, and drops one with a
- * value this version doesn't know, such as from a newer content script.
+ * value this version doesn't know, such as from a newer content script. `variant` is
+ * optional: only an account in the quota-wall experiment sends one. `credit_pack` is kept
+ * only when true: a prompt that offered no credit pack leaves it off.
  */
 export function normalizeBuiltInAiPromptEvent(
   input: BuiltInAiPromptEvent,
 ): BuiltInAiPromptEvent | null {
-  const { feature, kind, presentation, trigger } = input.properties
+  const { feature, kind, presentation, trigger, variant, credit_pack } = input.properties
   if (
     !isOneOf(ANALYTICS_FEATURES, feature) ||
     !isOneOf(BUILT_IN_AI_PROMPT_KINDS, kind) ||
     !isOneOf(BUILT_IN_AI_PROMPT_PRESENTATIONS, presentation) ||
-    !isOneOf(BUILT_IN_AI_PROMPT_TRIGGERS, trigger)
+    !isOneOf(BUILT_IN_AI_PROMPT_TRIGGERS, trigger) ||
+    (variant !== undefined && !isOneOf(BUILT_IN_AI_PROMPT_VARIANTS, variant))
   ) {
     return null
   }
+  const common = {
+    feature,
+    kind,
+    presentation,
+    trigger,
+    ...(variant ? { variant } : {}),
+    ...(credit_pack === true ? { credit_pack } : {}),
+  }
 
   return match(input)
-    .with({ event: "built_in_ai_prompt_shown" }, ({ event }) => ({
-      event,
-      properties: { feature, kind, presentation, trigger },
-    }))
+    .with({ event: "built_in_ai_prompt_shown" }, ({ event }) => ({ event, properties: common }))
     .with({ event: "built_in_ai_prompt_action" }, ({ event, properties }) => {
       if (!isOneOf(BUILT_IN_AI_PROMPT_ACTIONS, properties.action)) return null
-      return {
-        event,
-        properties: { feature, kind, presentation, trigger, action: properties.action },
-      }
+      return { event, properties: { ...common, action: properties.action } }
     })
     .otherwise(() => null)
 }
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+}
+
+/**
+ * Picks only the documented fields of a side panel event, and drops one with a value this
+ * version doesn't know. `due_count` goes only with Review, and `action_id` only with a follow-up
+ * asked under an AI action's card, which must have one.
+ */
+export function normalizeSidePanelEvent(
+  input: SidePanelAnalyticsEvent,
+): SidePanelAnalyticsEvent | null {
+  return match(input)
+    .with({ event: "side_panel_tool_opened" }, ({ event, properties }) => {
+      const { tool, via, due_count } = properties
+      if (!isOneOf(SIDE_PANEL_ANALYTICS_TOOLS, tool) || !isOneOf(SIDE_PANEL_TOOL_OPEN_VIA, via)) {
+        return null
+      }
+      if (due_count !== undefined && (tool !== "review" || !isCount(due_count))) return null
+      return { event, properties: { tool, via, ...(due_count === undefined ? {} : { due_count }) } }
+    })
+    .with({ event: "chat_review_summary_shown" }, ({ event, properties }) =>
+      isCount(properties.due_count)
+        ? { event, properties: { due_count: properties.due_count } }
+        : null,
+    )
+    .with({ event: "review_start_clicked" }, ({ event, properties }) =>
+      isOneOf(REVIEW_START_SURFACES, properties.surface) && isCount(properties.due_count)
+        ? { event, properties: { surface: properties.surface, due_count: properties.due_count } }
+        : null,
+    )
+    .with({ event: "chat_follow_up_sent" }, ({ event, properties }) => {
+      const { card, action_id, shown } = properties
+      if (!isOneOf(CHAT_FOLLOW_UP_CARDS, card) || typeof shown !== "boolean") return null
+      if (card === "action") {
+        return typeof action_id === "string" && action_id
+          ? { event, properties: { card, action_id, shown } }
+          : null
+      }
+      return action_id === undefined ? { event, properties: { card, shown } } : null
+    })
+    .with({ event: "chat_highlights_opened" }, ({ event, properties }) =>
+      isCount(properties.count) && typeof properties.shown === "boolean"
+        ? { event, properties: { count: properties.count, shown: properties.shown } }
+        : null,
+    )
+    .otherwise(() => null)
+}
+
+/**
+ * Picks only the documented fields of a level picker event, and drops one with a language or
+ * a method this version doesn't know.
+ */
+export function normalizeDifficultWordsLevelEvent(
+  input: DifficultWordsLevelEvent,
+): DifficultWordsLevelEvent | null {
+  const { lang } = input.properties
+  if (!isVocabLang(lang)) return null
+
+  return match(input)
+    .with(
+      { event: "difficult_words_level_shown" },
+      { event: "difficult_words_level_picked" },
+      ({ event }) => ({ event, properties: { lang } }),
+    )
+    .with({ event: "difficult_words_level_dismissed" }, ({ event, properties: { method } }) =>
+      isOneOf(DIFFICULT_WORDS_LEVEL_DISMISS_METHODS, method)
+        ? { event, properties: { lang, method } }
+        : null,
+    )
+    .otherwise(() => null)
+}
+
+/** The day Chat's review summary was last counted as shown, in the daily throttle's days. */
+const CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY = "local:analyticsChatReviewSummaryShownDay"
 
 export function createBackgroundAnalytics(
   runtime: BackgroundAnalyticsRuntime = createDefaultRuntime(),
@@ -652,6 +789,7 @@ export function createBackgroundAnalytics(
   let clientPromise: Promise<BackgroundAnalyticsClient | null> | null = null
   let missingConfigWarned = false
   const featureCaptureQueues = new Map<AnalyticsFeature, Promise<void>>()
+  let chatReviewSummaryCaptureQueue: Promise<void> = Promise.resolve()
 
   async function isAnalyticsEnabled(): Promise<boolean> {
     const enabled = await runtime.getStorageItem(`local:${ANALYTICS_ENABLED_STORAGE_KEY}`)
@@ -758,13 +896,23 @@ export function createBackgroundAnalytics(
     }
   }
 
-  async function captureFeatureUsedEventWithCache(
-    properties: BackgroundFeatureUsedEventProperties,
-    featureUsageCache: FeatureUsageCache,
+  /**
+   * The daily throttle: `capture` runs unless one under `cacheKey` went out today. A build
+   * without the cache runs it every time.
+   */
+  async function captureOnceADay(
+    feature: AnalyticsFeature,
+    cacheKey: FeatureUsageCacheKey,
+    capture: () => Promise<boolean>,
   ): Promise<void> {
-    await runFeatureCaptureSerially(properties.feature, async () => {
+    const { featureUsageCache } = runtime
+    if (!featureUsageCache) {
+      await capture()
+      return
+    }
+
+    await runFeatureCaptureSerially(feature, async () => {
       const currentDay = getFeatureUsageDay(runtime.getCurrentDate())
-      const cacheKey = getDailyFeatureCacheKey(properties)
       let lastReportedDay: string | undefined
 
       try {
@@ -777,7 +925,7 @@ export function createBackgroundAnalytics(
         return
       }
 
-      if (!(await captureFeatureUsedEvent(properties))) {
+      if (!(await capture())) {
         return
       }
 
@@ -811,15 +959,16 @@ export function createBackgroundAnalytics(
     // accepted), so they skip the once-per-day adoption throttle, which would
     // drop the second same-day event. Their volume follows deliberate user
     // actions; see FEATURES_BYPASSING_DAILY_FEATURE_CACHE.
-    if (
-      !runtime.featureUsageCache ||
-      FEATURES_BYPASSING_DAILY_FEATURE_CACHE.has(normalizedProperties.feature)
-    ) {
+    if (FEATURES_BYPASSING_DAILY_FEATURE_CACHE.has(normalizedProperties.feature)) {
       await captureFeatureUsedEvent(normalizedProperties)
       return
     }
 
-    await captureFeatureUsedEventWithCache(normalizedProperties, runtime.featureUsageCache)
+    await captureOnceADay(
+      normalizedProperties.feature,
+      getDailyFeatureCacheKey(normalizedProperties),
+      () => captureFeatureUsedEvent(normalizedProperties),
+    )
   }
 
   /**
@@ -846,6 +995,92 @@ export function createBackgroundAnalytics(
     } catch (error) {
       runtime.warn(`Failed to capture ${normalized.event} in background`, { error })
     }
+  }
+
+  /**
+   * The side panel's events. Each tool opened, each Start review, each follow-up question sent
+   * to Chat and each Ask Chat from annotation mode counts, like the Built-in AI prompt's. Chat's
+   * review summary counts once a day (the daily throttle's day), as someone who saw it rather
+   * than every time a new conversation shows it. Off with the rest of analytics.
+   */
+  async function captureSidePanelEventInBackground(input: SidePanelAnalyticsEvent): Promise<void> {
+    if (!(await isAnalyticsEnabled())) {
+      return
+    }
+
+    const normalized = normalizeSidePanelEvent(input)
+    if (!normalized) {
+      runtime.warn("Dropped an incomplete side panel event")
+      return
+    }
+
+    if (normalized.event !== ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT) {
+      await captureEvent(normalized)
+      return
+    }
+
+    // One at a time: two panels reporting together would both read the day before and both count.
+    const current = chatReviewSummaryCaptureQueue
+      .catch(() => undefined)
+      .then(() => captureChatReviewSummaryOnceADay(normalized))
+    chatReviewSummaryCaptureQueue = current
+    await current
+  }
+
+  async function captureChatReviewSummaryOnceADay(event: SidePanelAnalyticsEvent): Promise<void> {
+    const day = getFeatureUsageDay(runtime.getCurrentDate())
+    try {
+      if ((await runtime.getStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY)) === day) return
+    } catch (error) {
+      runtime.warn("Failed to read the day Chat's review summary was last counted", { error })
+    }
+
+    if (!(await captureEvent(event))) return
+
+    try {
+      await runtime.setStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY, day)
+    } catch (error) {
+      runtime.warn("Failed to keep the day Chat's review summary was counted", { error })
+    }
+  }
+
+  /** Whether it went to PostHog. */
+  async function captureEvent(
+    event: SidePanelAnalyticsEvent | DifficultWordsLevelEvent,
+  ): Promise<boolean> {
+    try {
+      const client = await getPostHogClient()
+      if (!client) return false
+      client.capture(event.event, event.properties)
+      return true
+    } catch (error) {
+      runtime.warn(`Failed to capture ${event.event} in background`, { error })
+      return false
+    }
+  }
+
+  /**
+   * The difficult-words level picker's events, each at most once a day for a language: a picker
+   * left up comes up again on every page the tab loads. Off with the rest of analytics.
+   */
+  async function captureDifficultWordsLevelEventInBackground(
+    input: DifficultWordsLevelEvent,
+  ): Promise<void> {
+    if (!(await isAnalyticsEnabled())) {
+      return
+    }
+
+    const normalized = normalizeDifficultWordsLevelEvent(input)
+    if (!normalized) {
+      runtime.warn("Dropped an incomplete difficult-words level event")
+      return
+    }
+
+    await captureOnceADay(
+      ANALYTICS_FEATURE.DIFFICULT_WORDS,
+      `${ANALYTICS_FEATURE.DIFFICULT_WORDS}:${normalized.event}:${normalized.properties.lang}`,
+      () => captureEvent(normalized),
+    )
   }
 
   /**
@@ -877,6 +1112,8 @@ export function createBackgroundAnalytics(
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
+    captureSidePanelEventInBackground,
+    captureDifficultWordsLevelEventInBackground,
   }
 }
 
@@ -886,4 +1123,6 @@ export const {
   captureFeatureUsedEventInBackground,
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
+  captureSidePanelEventInBackground,
+  captureDifficultWordsLevelEventInBackground,
 } = backgroundAnalytics

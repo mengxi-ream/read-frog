@@ -4,6 +4,7 @@ import type {
   SelectionToolbarCustomAction,
 } from "@/types/config/selection-toolbar"
 import type { BuiltInActionId } from "@/utils/constants/custom-action"
+import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import {
   createDefaultDictionaryAction,
   createDefaultImproveWritingAction,
@@ -30,8 +31,8 @@ const BUILT_IN_ACTION_DEFINITIONS: Record<BuiltInActionId, () => SelectionToolba
 }
 
 // A built-in action as it reads: its code-owned definition in the current UI
-// language, with the persisted enabled/provider/Notebase/shortcut state merged
-// on. A state without a shortcut has the action's default key.
+// language, with the persisted enabled/provider/Notebase/shortcut and save
+// destination state merged on. A state without a shortcut has the action's default key.
 export function getBuiltInAction(
   selectionToolbar: SelectionToolbarConfig,
   id: BuiltInActionId,
@@ -47,6 +48,9 @@ export function getBuiltInAction(
     providerId: state.providerId,
     shortcut: state.shortcut ?? BUILT_IN_ACTION_DEFAULT_SHORTCUTS[id],
     ...(state.notebaseConnection ? { notebaseConnection: state.notebaseConnection } : {}),
+    ...(state.saveDestination ? { saveDestination: state.saveDestination } : {}),
+    ...(state.anki ? { anki: state.anki } : {}),
+    ...(state.maimemo ? { maimemo: state.maimemo } : {}),
   }
 }
 
@@ -99,17 +103,23 @@ function resolveLookupAction(
   return action && action.enabled !== false ? action : getBuiltInDictionaryAction(selectionToolbar)
 }
 
+/**
+ * The action the save suggestion runs, or null when the one picked no longer
+ * exists (deleted, or dropped on another device and synced) or cannot run
+ * (its parts disagree, see `isCustomActionConsistent`). Checked here, where it
+ * is used, rather than by the config schema: the suggestion then waits until
+ * the action is fixed or another is picked on the options page, which marks a
+ * gone action to be picked again and one that cannot run as needing a fix,
+ * and nothing else is affected.
+ */
 export function resolveNoteSuggestionAction(
   selectionToolbar: SelectionToolbarConfig,
-): SelectionToolbarCustomAction {
-  const actionId = selectionToolbar.noteSuggestion.actionId
-  const action = findSelectionToolbarAction(selectionToolbar, actionId)
-  if (!action) {
-    throw new Error(
-      `Note suggestion action "${actionId}" is missing from the validated configuration.`,
-    )
-  }
-  return action
+): SelectionToolbarCustomAction | null {
+  const action = findSelectionToolbarAction(
+    selectionToolbar,
+    selectionToolbar.noteSuggestion.actionId,
+  )
+  return action && isCustomActionConsistent(action) ? action : null
 }
 
 // A state without a key reads as the action's default key, and is written
@@ -131,6 +141,17 @@ function toBuiltInState(
     notebaseConnection: action.notebaseConnection && {
       skippedFieldIds: undefined,
       ...action.notebaseConnection,
+    },
+    saveDestination: action.saveDestination,
+    anki: action.anki && {
+      createdModelFields: undefined,
+      skippedFieldIds: undefined,
+      ...action.anki,
+    },
+    maimemo: action.maimemo && {
+      notepadId: undefined,
+      wordFieldId: undefined,
+      ...action.maimemo,
     },
     ...(keepsDefaultKey ? {} : { shortcut: action.shortcut }),
   }
@@ -163,7 +184,16 @@ export function patchSelectionToolbarAction(
   selectionToolbar: SelectionToolbarConfig,
   actionId: string,
   patch: Partial<
-    Pick<SelectionToolbarCustomAction, "enabled" | "providerId" | "notebaseConnection" | "shortcut">
+    Pick<
+      SelectionToolbarCustomAction,
+      | "enabled"
+      | "providerId"
+      | "notebaseConnection"
+      | "shortcut"
+      | "saveDestination"
+      | "anki"
+      | "maimemo"
+    >
   >,
 ): SelectionToolbarConfig {
   const action = findSelectionToolbarAction(selectionToolbar, actionId)

@@ -6,10 +6,8 @@ import type {
   VocabLangVersion,
   VocabSeen,
 } from "@read-frog/api-contract"
-import type { Browser } from "#imports"
 import type {
   DifficultWordSeen,
-  DifficultWordsAccess,
   DifficultWordsFailure,
   DifficultWordsThresholdChange,
 } from "@/utils/difficult-words/types"
@@ -19,16 +17,15 @@ import {
   VOCAB_JUDGE_MAX_LANGS,
   VOCAB_SEEN_MAX_WORDS,
 } from "@read-frog/api-contract"
-import { GATED_FEATURES } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
-import { env } from "@/env"
-import { digest, readSessionCookies } from "@/utils/auth/safari-session"
+import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
+import { getPageTranslationOriginScope } from "@/utils/url"
 
-// The server side of difficult words, for every tab: whether the account may
-// use them, and the queue of what the reader did with marked words.
+// The server side of difficult words, for every tab: whether the reader
+// is signed in, and the queue of what they did with marked words.
 //
 // The queue is kept in memory and in local storage, so a record made just
 // before a tab closes, the browser quits or the service worker is torn down
@@ -48,23 +45,29 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 //
 // The reader's answers to spot-checks, the words a page asks them about, are
 // records like the rest, and go the same way.
+//
+// Marking stays on in a tab, as page translation does: each page the tab
+// loads on the site it was switched on for starts marking again, until the
+// reader switches it off or the tab leaves the site.
+//
+// And the background passes on what the page's marking, in the top frame, and
+// the book sections of the readfrog.app ebook reader, frames of the page that
+// mark their own words, say to each other: content scripts in two frames of a
+// tab cannot message each other directly.
 
 const log = createLogger("background/difficult-words")
 
 const OUTBOX_KEY = "local:difficultWordsOutbox" as const
 const SEEN_TODAY_KEY = "session:difficultWordsSeenToday" as const
-const ACCESS_CACHE_KEY = "session:difficultWordsAccess" as const
+const SIGNED_OUT_KEY = "session:difficultWordsSignedOut" as const
 /** The session the state here was kept for: a digest of its cookies, never their values. */
 const ACCOUNT_KEY = "local:difficultWordsAccount" as const
 /** Every page the content runtime runs in, local files included. */
 const PAGE_URLS = ["http://*/*", "https://*/*", "file:///*"]
+const TAB_MARKING_KEY_PREFIX = "session:difficultWordsMarking" as const
 
-/**
- * Every page with the floating button asks, and so does the popup each time it
- * opens, so the verdict is kept a while: a change of account clears it, the
- * settings page asks afresh, and the judge's own refusal replaces it.
- */
-const ACCESS_TTL_MS = 60 * 60_000
+/** A refusal as signed out counts this long, unless the auth cookie changes first. */
+const SIGNED_OUT_TTL_MS = 60 * 60_000
 /** A card closing records its word and judges the paragraphs on screen right after: one request for both. */
 const FLUSH_DELAY_MS = 300
 /** After these, the records wait for the next request the pages make. */
@@ -456,11 +459,6 @@ export class DifficultWordsOutbox {
   }
 }
 
-interface CachedAccess {
-  access: Exclude<DifficultWordsAccess, "unknown">
-  cachedAt: number
-}
-
 /**
  * The latest version of the reader's threshold in each language, as the
  * answers give it. Within one account a version only goes up, so a higher
@@ -490,7 +488,51 @@ export class ThresholdVersions {
   }
 }
 
-let accessInflight: Promise<DifficultWordsAccess> | null = null
+/** Marking on in a tab: the site it was switched on for, none for a page with no origin (a local file). */
+interface TabMarking {
+  origin: string | null
+}
+
+function tabMarkingKey(tabId: number): `${typeof TAB_MARKING_KEY_PREFIX}.${number}` {
+  return `${TAB_MARKING_KEY_PREFIX}.${tabId}`
+}
+
+/** Whether marking switched on for `marking`'s site stays on at `url`: a page with no origin keeps it only until the tab loads another. */
+export function isTabMarkingInScope(marking: TabMarking, url: string) {
+  return marking.origin !== null && marking.origin === getPageTranslationOriginScope(url)
+}
+
+async function getTabMarking(tabId: number): Promise<TabMarking | null> {
+  try {
+    return await storage.getItem<TabMarking>(tabMarkingKey(tabId))
+  } catch (error) {
+    log.warn("Failed to read the tab's marking", { error })
+    return null
+  }
+}
+
+/** The last step taken on each tab's marking, while one is under way. */
+const tabMarkingSteps = new Map<number, Promise<void>>()
+
+/**
+ * Runs `step` on a tab's marking once the steps before it are done. A page
+ * and a navigation of the tab can come at once: going Back to a page the
+ * browser kept, the page says it still marks as the tab's commit is cleaned
+ * up, and the cleanup must not read the record before and remove it after.
+ */
+function inTabOrder<T>(tabId: number, step: () => Promise<T>): Promise<T> {
+  const result = (tabMarkingSteps.get(tabId) ?? Promise.resolve()).then(step)
+  const done = result.then(
+    () => {},
+    () => {},
+  )
+  tabMarkingSteps.set(tabId, done)
+  void done.then(() => {
+    if (tabMarkingSteps.get(tabId) === done) tabMarkingSteps.delete(tabId)
+  })
+  return result
+}
+
 let activeOutbox: DifficultWordsOutbox | null = null
 let activeVersions: ThresholdVersions | null = null
 
@@ -521,58 +563,22 @@ export async function resetDifficultWordsAccount(): Promise<void> {
   await tellPages({ kind: "account" })
 }
 
-/** Drops the verdict: the auth cookie changed, so the account may have. */
-export async function clearDifficultWordsAccessCache(): Promise<void> {
+/** Forgets that a scan was refused as signed out: the auth cookie changed, so the reader may have signed in. */
+export async function clearDifficultWordsSignedOut(): Promise<void> {
   try {
-    await storage.removeItem(ACCESS_CACHE_KEY)
+    await storage.removeItem(SIGNED_OUT_KEY)
   } catch (error) {
-    log.warn("Failed to clear the access cache", { error })
+    log.warn("Failed to clear the signed-out note", { error })
   }
 }
 
-async function readCachedAccess(): Promise<DifficultWordsAccess | null> {
+async function wasRefusedAsSignedOut(): Promise<boolean> {
   try {
-    const cached = await storage.getItem<CachedAccess>(ACCESS_CACHE_KEY)
-    return cached && Date.now() - cached.cachedAt <= ACCESS_TTL_MS ? cached.access : null
+    const refusedAt = await storage.getItem<number>(SIGNED_OUT_KEY)
+    return refusedAt !== null && Date.now() - refusedAt <= SIGNED_OUT_TTL_MS
   } catch {
-    return null
+    return false
   }
-}
-
-/**
- * The session cookies a request to the API would carry. Without host access to
- * the API they can't be read, and the request wouldn't carry them either.
- *
- * Any session cookie counts, whatever its prefix: the API names it
- * `<prefix>.session_token`, and staging and preview APIs set their own prefix
- * in place of the default `better-auth`. A cookie of something else that
- * happens to match only means the server is asked.
- *
- * `null` when there is no telling: the cookies can't be read (Firefox with
- * first-party isolation wants a `firstPartyDomain`). Safari sends the session
- * cookies it can read itself, so they are the answer there; it reads none
- * without access to the site, since reading them would ask the user for it.
- */
-async function readApiSessionCookies(): Promise<Browser.cookies.Cookie[] | null> {
-  if (import.meta.env.BROWSER === "safari") return await readSessionCookies()
-  try {
-    const cookies = await browser.cookies.getAll({ url: env.WXT_API_URL })
-    return cookies.filter((cookie) => cookie.name.endsWith(".session_token"))
-  } catch (error) {
-    log.warn("Could not read the session cookie", { error })
-    return null
-  }
-}
-
-/**
- * Whether a request to the API could go out signed in. Without a session
- * cookie for it, the server could only answer that the reader is signed out,
- * so that is the answer, with no request: most readers who ask are signed out.
- * `true` when the cookies can't be read.
- */
-async function mayBeSignedIn(): Promise<boolean> {
-  const cookies = await readApiSessionCookies()
-  return cookies === null || cookies.length > 0
 }
 
 let lookingAtAccount: Promise<void> = Promise.resolve()
@@ -583,18 +589,6 @@ function lookAtAccount(look: () => Promise<void>): Promise<void> {
     .then(look)
     .catch((error) => log.error("Failed to look at the account", { error }))
   return lookingAtAccount
-}
-
-/** The session the API sees, as a digest of its cookies; `null` when they can't be read. */
-async function readSession(): Promise<string | null> {
-  const cookies = await readApiSessionCookies()
-  if (cookies === null) return null
-  return await digest(
-    cookies
-      .map((cookie) => cookie.value)
-      .sort()
-      .join("\n"),
-  )
 }
 
 /**
@@ -609,7 +603,7 @@ async function readSession(): Promise<string | null> {
  */
 export function noteDifficultWordsAccount(): Promise<void> {
   return lookAtAccount(async () => {
-    const session = await readSession()
+    const session = await readApiSession()
     if (session === null) {
       await resetDifficultWordsAccount()
       return
@@ -629,46 +623,18 @@ export function noteDifficultWordsAccount(): Promise<void> {
 function keepFirstSession(): Promise<void> {
   return lookAtAccount(async () => {
     if ((await storage.getItem<string>(ACCOUNT_KEY)) !== null) return
-    const session = await readSession()
+    const session = await readApiSession()
     if (session !== null) await storage.setItem(ACCOUNT_KEY, session)
   })
 }
 
-async function checkAccess(): Promise<DifficultWordsAccess> {
-  if (!(await mayBeSignedIn())) return "signedOut"
-  try {
-    const status = await backgroundOrpcClient.featureAccess.status({
-      featureKey: GATED_FEATURES.difficult_words,
-    })
-    return status.allowed ? "allowed" : "denied"
-  } catch (error) {
-    if (error instanceof ORPCError && (error.code === "UNAUTHORIZED" || error.status === 401)) {
-      return "signedOut"
-    }
-    // The server no longer knows the key: the feature left the gated list
-    // when it opened to everyone.
-    if (error instanceof ORPCError && error.code === "BAD_REQUEST") return "allowed"
-    log.warn("Access check failed", { error })
-    return "unknown"
-  }
+/** The server refused a scan as signed out, which the session cookie alone may not tell. */
+async function noteSignedOut() {
+  await storage.setItem<number>(SIGNED_OUT_KEY, Date.now()).catch(() => {})
 }
 
-function fetchAccess(): Promise<DifficultWordsAccess> {
-  accessInflight ??= checkAccess()
-    .then(async (access) => {
-      if (access !== "unknown") await cacheAccess(access)
-      return access
-    })
-    .finally(() => {
-      accessInflight = null
-    })
-  return accessInflight
-}
-
-async function cacheAccess(access: Exclude<DifficultWordsAccess, "unknown">) {
-  await storage
-    .setItem<CachedAccess>(ACCESS_CACHE_KEY, { access, cachedAt: Date.now() })
-    .catch(() => {})
+async function isSignedIn(): Promise<boolean> {
+  return !(await wasRefusedAsSignedOut()) && (await mayBeSignedIn())
 }
 
 export function setupDifficultWordsHandlers() {
@@ -691,10 +657,7 @@ export function setupDifficultWordsHandlers() {
   activeOutbox = outbox
   outbox.start()
 
-  onMessage("getDifficultWordsAccess", async (message) => {
-    if (message.data?.fresh) return await fetchAccess()
-    return (await readCachedAccess()) ?? (await fetchAccess())
-  })
+  onMessage("getDifficultWordsSignedIn", () => isSignedIn())
 
   onMessage("judgeDifficultWords", async (message) => {
     const { own, blocks, events: newEvents, ask } = message.data
@@ -719,9 +682,7 @@ export function setupDifficultWordsHandlers() {
       const failure = toDifficultWordsFailure(error)
       outbox.settle(events, { failure })
       outbox.settleSeen(false)
-      // The judge is the fresher verdict: the controls that ask for access hide with it.
-      if (failure.kind === "signedOut") await cacheAccess("signedOut")
-      else if (failure.kind === "restricted") await cacheAccess("denied")
+      if (failure.kind === "signedOut") await noteSignedOut()
       return { ok: false as const, failure }
     }
   })
@@ -746,5 +707,104 @@ export function setupDifficultWordsHandlers() {
   // A level picked, in a page or the settings, marks its language anew in every page.
   onMessage("broadcastDifficultWordsLevel", async (message) => {
     await tellPages({ kind: "level", ...message.data })
+  })
+
+  setupTabMarking()
+  setupFrameRelay((events) => outbox.add(events))
+}
+
+/**
+ * Marking on in a tab stays on for the pages it loads on the same site, as
+ * page translation does: the top frame of each asks, and starts marking again.
+ * Switched off by the reader, or the tab gone to another site or closed, it
+ * is forgotten.
+ */
+function setupTabMarking() {
+  onMessage("getDifficultWordsTabMarking", async (message) => {
+    const tabId = message.sender?.tab?.id
+    if (tabId === undefined || message.sender?.frameId !== 0) return false
+    return inTabOrder(tabId, async () => (await getTabMarking(tabId)) !== null)
+  })
+
+  onMessage("setDifficultWordsTabMarking", async (message) => {
+    const tabId = message.sender?.tab?.id
+    if (tabId === undefined || message.sender?.frameId !== 0) return
+    const key = tabMarkingKey(tabId)
+    const url = message.sender?.url ?? message.sender?.tab?.url
+    try {
+      await inTabOrder(tabId, async () => {
+        if (!message.data.enabled) {
+          await storage.removeItem(key)
+          return
+        }
+        await storage.setItem<TabMarking>(key, {
+          origin: url ? getPageTranslationOriginScope(url) : null,
+        })
+      })
+    } catch (error) {
+      log.warn("Failed to save the tab's marking", { error })
+    }
+  })
+
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void inTabOrder(tabId, () => storage.removeItem(tabMarkingKey(tabId))).catch(() => {})
+  })
+
+  browser.webNavigation?.onCommitted.addListener((details) => {
+    if (details.frameId !== 0) return
+    void inTabOrder(details.tabId, async () => {
+      const marking = await getTabMarking(details.tabId)
+      if (!marking || isTabMarkingInScope(marking, details.url)) return
+      await storage.removeItem(tabMarkingKey(details.tabId))
+    }).catch((error) => log.warn("Failed to clear the tab's marking", { error }))
+  })
+}
+
+/**
+ * Passes on what the page's marking, in a tab's top frame, and the book
+ * sections that mark their own words, frames of it, say to each other (see
+ * utils/difficult-words/frames.ts). A frame the page names that is no longer
+ * there is gone: the page hears so, in case the frame's own goodbye was lost.
+ * An undo sent with a word marked again in it is recorded here instead, as
+ * the reader may undo "I know it" just after leaving the section.
+ */
+function setupFrameRelay(record: (events: VocabEvent[]) => Promise<void>) {
+  onMessage("sendDifficultWordsFrameEvent", (message) => {
+    const tabId = message.sender?.tab?.id
+    const frameId = message.sender?.frameId
+    if (tabId === undefined || frameId === undefined || frameId === 0) return
+    void sendMessage(
+      "difficultWordsFrameEvent",
+      { frameId, ...message.data },
+      { tabId, frameId: 0 },
+    ).catch(() => {})
+  })
+
+  onMessage("sendDifficultWordsFrameCommand", (message) => {
+    const tabId = message.sender?.tab?.id
+    if (tabId === undefined || message.sender?.frameId !== 0) return
+    const { target, command } = message.data
+    if (!target) {
+      void sendMessage("difficultWordsFrameCommand", { command }, tabId).catch(() => {})
+      return
+    }
+    void sendMessage(
+      "difficultWordsFrameCommand",
+      { instance: target.instance, command },
+      { tabId, frameId: target.frameId },
+    ).catch(() => {
+      const events =
+        command.kind === "showLemma" || command.kind === "refreshVisible"
+          ? command.events
+          : undefined
+      if (events?.length) {
+        record(events).catch((error) => log.warn("Failed to record an undo", { error }))
+      }
+      void sendMessage(
+        "difficultWordsFrameEvent",
+        { ...target, event: { kind: "gone" } },
+        { tabId, frameId: 0 },
+      ).catch(() => {})
+    })
   })
 }

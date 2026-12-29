@@ -1,11 +1,12 @@
-// Chrome refuses to load a content script file that holds a Unicode
-// noncharacter (U+FDD0–U+FDEF, or a code point ending in FFFE or FFFF),
-// reporting it "isn't UTF-8 encoded". The minifier writes the U+FFFF escape
-// in Temml's lexer as the character itself. These helpers write such
-// characters back as escapes, which mean the same in every string, template
-// and regular expression; a noncharacter cannot be part of an identifier.
-// Other characters are left as they are: escaping all non-ASCII text would
-// grow the content scripts by up to a third.
+// Chrome refuses to load a content script, or a file for
+// scripting.executeScript, that holds a Unicode noncharacter (U+FDD0–U+FDEF,
+// or a code point ending in FFFE or FFFF), reporting it "isn't UTF-8 encoded".
+// The minifier writes the U+FFFF escape in Temml's lexer as the character
+// itself; Defuddle, which reads pages for Chat, bundles a Temml too. These
+// helpers write such characters back as escapes, which mean the same in every
+// string, template and regular expression; a noncharacter cannot be part of an
+// identifier. Other characters are left as they are: escaping all non-ASCII
+// text would grow the content scripts by up to a third.
 
 // A string, not a regex literal, so that no formatter writes the escapes as
 // the characters themselves.
@@ -22,6 +23,10 @@ export function escapeNoncharacters(code: string): string {
     const hex = codePoint.toString(16)
     return codePoint > 0xffff ? `\\u{${hex}}` : `\\u${hex.padStart(4, "0")}`
   })
+}
+
+export function holdsNoncharacter(code: string): boolean {
+  return escapeNoncharacters(code) !== code
 }
 
 interface OutputChunk {

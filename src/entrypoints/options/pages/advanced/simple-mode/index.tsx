@@ -4,7 +4,13 @@ import { useLocation } from "react-router"
 import { FeatureSwitch } from "@/components/feature-switch"
 import { configAtom } from "@/utils/atoms/config"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import { childrenOf, isFeatureOn, parentOf, TOP_LEVEL_FEATURES } from "@/utils/features"
+import {
+  childrenOf,
+  hasFeatureSwitch,
+  isFeatureOn,
+  parentOf,
+  TOP_LEVEL_FEATURES,
+} from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { getSimpleModeRowId, SIMPLE_MODE_SECTION_ID } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
@@ -21,6 +27,8 @@ import { SiteIntrosItem } from "./site-intros"
  * the top-level features only.
  */
 export function SimpleModePage() {
+  const features = TOP_LEVEL_FEATURES.filter((id) => hasFeatureSwitch(id))
+
   return (
     <PageLayout
       title={i18n.t("options.simpleMode.title")}
@@ -33,7 +41,7 @@ export function SimpleModePage() {
         title={i18n.t("options.simpleMode.features.title")}
         className="scroll-mt-8"
       >
-        {TOP_LEVEL_FEATURES.map((id) => (
+        {features.map((id) => (
           <FeatureRow key={id} id={id} />
         ))}
       </ConfigSection>

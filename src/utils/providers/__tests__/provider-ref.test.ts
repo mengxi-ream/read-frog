@@ -1,14 +1,16 @@
+import type { LLMProviderConfig, TranslateProviderConfig } from "@read-frog/providers"
 import type {
   ProviderAvailability,
   PromptableProviderRef,
   SerializableProviderRef,
 } from "../provider-ref"
 import type { ResolvedProviderRef, SystemProviderRef } from "../provider-registry"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
+import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
@@ -23,10 +25,17 @@ vi.mock("@/utils/message", () => ({
 }))
 
 // The plan decides whether a spent pool offers an upgrade; it is read from billing.
-const getBuiltInAiUpgradePlan = vi.fn<() => Promise<"free" | "pro" | null>>()
+const getBuiltInAiUpgradePlan = vi.fn<() => Promise<BuiltInAiUpgradePlanRead | null>>()
 
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: () => getBuiltInAiUpgradePlan(),
+}))
+
+// Ultra has no plan above it: whether it may buy a credit pack decides what it is offered.
+const canBuyCreditPack = vi.fn<(pack: string) => Promise<boolean>>()
+
+vi.mock("@/utils/credit-packs", () => ({
+  canBuyCreditPack: (pack: string) => canBuyCreditPack(pack),
 }))
 
 const {
@@ -78,13 +87,14 @@ function status(
 ): HostedAiStatus {
   const advance = tier({ modelRevision: "advance-r4" })
   return {
-    pools: [],
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models,
-    features: {
+    featureStatus: {
       pageTranslation: { normal, advance },
       videoSubtitles: { normal, advance },
       languageDetection: { normal, advance },
-    } as unknown as HostedAiStatus["features"],
+    },
   }
 }
 
@@ -235,9 +245,13 @@ describe("serializeProviderRef per model", () => {
     vi.mocked(formatUiAlternatives).mockClear()
   })
 
-  it("files the ref under the model's revision and the level the user picked for it", async () => {
+  it("files the ref under the model's revision and the level picked for the feature on it", async () => {
     await fakeBrowser.storage.local.set({
-      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "high" } } } },
+      config: {
+        builtInAi: {
+          models: { "gpt-6.2-sol": { reasoning: { pageTranslation: "high", chat: "medium" } } },
+        },
+      },
     })
     hostedAiStatus.mockResolvedValue(status())
 
@@ -251,9 +265,38 @@ describe("serializeProviderRef per model", () => {
     })
   })
 
-  it("files a level the model does not take under the model's default", async () => {
+  it("runs a feature with no level picked at the model's lowest level", async () => {
     await fakeBrowser.storage.local.set({
-      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "none" } } } },
+      config: { builtInAi: { models: { "gpt-6-luna": { reasoning: { chat: "high" } } } } },
+    })
+    hostedAiStatus.mockResolvedValue(status())
+
+    await expect(serializeProviderRef(SYSTEM_PROVIDER, "inputTranslation")).resolves.toMatchObject({
+      reasoning: "none",
+    })
+    await expect(serializeProviderRef(SOL_PROVIDER, "inputTranslation")).resolves.toMatchObject({
+      reasoning: "low",
+    })
+  })
+
+  it("runs subtitle segmentation at the level picked for video subtitles", async () => {
+    await fakeBrowser.storage.local.set({
+      config: {
+        builtInAi: { models: { "gpt-6.2-sol": { reasoning: { videoSubtitles: "high" } } } },
+      },
+    })
+    hostedAiStatus.mockResolvedValue(status())
+
+    await expect(
+      serializeProviderRef(SOL_PROVIDER, "videoSubtitlesSegmentation"),
+    ).resolves.toMatchObject({ reasoning: "high" })
+  })
+
+  it("files a level the model does not take under the feature's default", async () => {
+    await fakeBrowser.storage.local.set({
+      config: {
+        builtInAi: { models: { "gpt-6.2-sol": { reasoning: { pageTranslation: "none" } } } },
+      },
     })
     hostedAiStatus.mockResolvedValue(status())
 
@@ -264,7 +307,9 @@ describe("serializeProviderRef per model", () => {
 
   it("asks for no level for language detection", async () => {
     await fakeBrowser.storage.local.set({
-      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "high" } } } },
+      config: {
+        builtInAi: { models: { "gpt-6.2-sol": { reasoning: { languageDetection: "high" } } } },
+      },
     })
     hostedAiStatus.mockResolvedValue(status())
 
@@ -335,9 +380,9 @@ describe("serializeProviderRef per model", () => {
     })
     hostedAiStatus.mockResolvedValue({
       ...status(),
-      features: {
+      featureStatus: {
         pageTranslation: { normal: tier(), advance: wall },
-      } as unknown as HostedAiStatus["features"],
+      },
     })
 
     await expect(checkProviderAvailability(SOL_PROVIDER, "pageTranslation")).resolves.toEqual({
@@ -358,9 +403,9 @@ describe("serializeProviderRef per model", () => {
     })
     hostedAiStatus.mockResolvedValue({
       ...status(),
-      features: {
+      featureStatus: {
         pageTranslation: { normal: guestWall, advance: guestWall },
-      } as unknown as HostedAiStatus["features"],
+      },
     })
 
     await expect(checkProviderAvailability(SYSTEM_PROVIDER, "pageTranslation")).resolves.toEqual({
@@ -376,14 +421,14 @@ describe("serializeProviderRef per model", () => {
     const spent = tier({ available: false, unavailableReason: "quota_exhausted" })
     hostedAiStatus.mockResolvedValue({
       ...status(),
-      features: {
+      featureStatus: {
         [feature]: { normal: spent, advance: spent },
-      } as unknown as HostedAiStatus["features"],
+      },
     })
   }
 
   it("offers a spent pool below Ultra the upgrade, named after the feature that ran dry", async () => {
-    getBuiltInAiUpgradePlan.mockResolvedValue("free")
+    getBuiltInAiUpgradePlan.mockResolvedValue({ plan: "free", known: true })
     spendPool("videoSubtitles")
 
     const availability = await checkProviderAvailability(
@@ -400,8 +445,27 @@ describe("serializeProviderRef per model", () => {
     expect(url.searchParams.get("feature")).toBe("video_subtitles")
   })
 
-  it("offers Ultra's spent pool nothing: no plan sits above it", async () => {
+  it("offers Ultra's spent pool the AI credit pack when it may buy one", async () => {
     getBuiltInAiUpgradePlan.mockResolvedValue(null)
+    canBuyCreditPack.mockResolvedValue(true)
+    spendPool("pageTranslation")
+
+    const availability = await checkProviderAvailability(SYSTEM_PROVIDER, "pageTranslation")
+
+    expect(canBuyCreditPack).toHaveBeenCalledWith("aiCredit")
+    expect(availability).toMatchObject({
+      available: false,
+      reason: "quota_exhausted",
+      action: {
+        label: "action.buyAiCreditPack",
+        url: "https://www.readfrog.app/billing/credit-packs?pack=aiCredit&entry=extension_quota_exhausted&feature=page_translation",
+      },
+    })
+  })
+
+  it("offers Ultra's spent pool nothing when it may not buy a pack: no plan sits above it", async () => {
+    getBuiltInAiUpgradePlan.mockResolvedValue(null)
+    canBuyCreditPack.mockResolvedValue(false)
     spendPool("pageTranslation")
 
     await expect(checkProviderAvailability(SYSTEM_PROVIDER, "pageTranslation")).resolves.toEqual(

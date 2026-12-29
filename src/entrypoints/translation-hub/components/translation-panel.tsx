@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconLanguageOff } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import {
   Empty,
@@ -8,10 +8,11 @@ import {
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
 import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
 import { selectedProviderIdsAtom, translationCardExpandedStateAtom } from "../atoms"
 import { TranslationCard } from "./translation-card"
 
-export function TranslationPanel() {
+export function TranslationPanel({ className }: { className?: string } = {}) {
   const selectedProviderIds = useAtomValue(selectedProviderIdsAtom)
   const expandedById = useAtomValue(translationCardExpandedStateAtom)
   const setExpandedById = useSetAtom(translationCardExpandedStateAtom)
@@ -21,7 +22,7 @@ export function TranslationPanel() {
       <Empty className="py-16">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <Icon icon="tabler:language-off" className="size-6" />
+            <IconLanguageOff className="size-6" />
           </EmptyMedia>
           <EmptyTitle>{i18n.t("translationHub.noServicesSelected")}</EmptyTitle>
           <EmptyDescription>{i18n.t("translationHub.noServicesDescription")}</EmptyDescription>
@@ -31,7 +32,7 @@ export function TranslationPanel() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4", className)}>
       {selectedProviderIds.map((id) => (
         <TranslationCard
           key={id}

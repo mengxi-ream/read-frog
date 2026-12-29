@@ -12,6 +12,25 @@ import { defaultRequestRetryPolicy } from "./retry-policy"
  */
 export class RequestQueueTimeoutError extends Error {}
 
+/** A task's failed send that the queue is about to make again. */
+export interface RequestRetry {
+  /** What the send failed with. */
+  error: unknown
+  /** Which send of the task failed: 1 for its first. */
+  attempt: number
+  /** How long that send ran before it failed. */
+  elapsedMs: number
+  /** How long the queue waits before the next send. */
+  delayMs: number
+}
+
+export interface RequestTaskOptions {
+  /** See `RequestTask.extraTimeoutMs`. */
+  extraTimeoutMs?: number
+  /** Told each time the queue is about to send the task again, before it waits. */
+  onRetry?: (retry: RequestRetry) => void
+}
+
 export interface RequestTask {
   id: string
   thunk: (signal?: AbortSignal) => Promise<any>
@@ -29,6 +48,7 @@ export interface RequestTask {
   // need proportionally more than single requests. Added when each attempt
   // starts, so a timeout change also reaches tasks already queued or retrying.
   extraTimeoutMs?: number
+  onRetry?: RequestTaskOptions["onRetry"]
 }
 
 type QueuedRequestTask = RequestTask & {
@@ -81,7 +101,7 @@ export class RequestQueue {
     scheduleAt: number,
     hash: string,
     scopes?: readonly string[],
-    taskOptions?: { extraTimeoutMs?: number },
+    taskOptions?: RequestTaskOptions,
   ): Promise<T> {
     const duplicateTask = this.duplicateTask(hash)
     if (duplicateTask) {
@@ -114,6 +134,7 @@ export class RequestQueue {
       rateLimitRetryCount: 0,
       drained: false,
       extraTimeoutMs: taskOptions?.extraTimeoutMs,
+      onRetry: taskOptions?.onRetry,
       cancelScopes: scopes?.length ? new Set(scopes) : null,
     }
 
@@ -280,6 +301,7 @@ export class RequestQueue {
   private async executeTask(task: QueuedRequestTask) {
     // console.info(`🏃 Starting execution of task ${task.id} (attempt ${task.retryCount + 1}) at ${Date.now()}`)
 
+    const startedAt = Date.now()
     let timeoutId: NodeJS.Timeout | null = null
     const abortController = new AbortController()
     task.abortController = abortController
@@ -331,6 +353,7 @@ export class RequestQueue {
       }
 
       const now = Date.now()
+      const attempt = task.retryCount + task.rateLimitRetryCount + 1
       const decision = this.retryPolicy.decide(error, {
         retryCount: task.retryCount,
         maxRetries: this.options.maxRetries,
@@ -353,6 +376,7 @@ export class RequestQueue {
         this.waitingTasks.set(task.hash, task)
         this.waitingQueue.push(task, retryAt)
         this.schedule()
+        task.onRetry?.({ error, attempt, elapsedMs: now - startedAt, delayMs: decision.delayMs })
       } else if (decision.action === "pause-and-retry") {
         // Rate limited: pause dispatching and re-enqueue the task instead of
         // draining the backlog. Count one pause per pause WINDOW, not per
@@ -373,6 +397,12 @@ export class RequestQueue {
         this.waitingTasks.set(task.hash, task)
         this.waitingQueue.push(task, task.scheduleAt)
         this.schedule()
+        task.onRetry?.({
+          error,
+          attempt,
+          elapsedMs: now - startedAt,
+          delayMs: this.pausedUntil - now,
+        })
       } else {
         // Max retries exceeded, reject the promise
         // console.error(`💀 Task ${task.id} failed permanently after ${this.options.maxRetries} retries`)

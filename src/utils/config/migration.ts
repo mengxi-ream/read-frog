@@ -1,10 +1,12 @@
 import type { MigrationFunction } from "./migration-scripts/types"
+import type { ConfigParseResult } from "./repair"
 import type { Config } from "@/types/config/config"
-import { configSchema } from "@/types/config/config"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { CONFIG_SCHEMA_VERSION } from "../constants/config"
 import { ConfigVersionTooNewError } from "./errors"
+import { keepMovedSettings, MOVED_SETTINGS_SCHEMA_VERSION } from "./moved-settings"
+import { describeConfigRepairs, parseConfig, partsMissing } from "./repair"
 
 const log = createLogger("config/migration")
 
@@ -107,10 +109,24 @@ export async function runMigration(version: number, config: any): Promise<any> {
   return migrationFn(config)
 }
 
-export async function migrateConfig(
+/**
+ * A config from elsewhere (an imported file, a backup, Google Drive) brought
+ * to this version: migrated, given this browser's value of the settings a
+ * config from before v144 does not hold (`keepMovedSettings`), then parsed
+ * with each part that fails validation repaired on its own (`parseConfig`).
+ * `repairs` lists them; a caller that writes the result keeps the original
+ * first (`backUpConfigBeforeRepairWrite`).
+ *
+ * Refuses a config from a newer version (`ConfigVersionTooNewError`): this
+ * version cannot know what its newer parts mean, so it neither repairs nor
+ * resets it. Refuses too a value that is not a config, or is only a piece of
+ * one (`partsMissing`): the parts it lacks would be read as the defaults, and
+ * replace what the user has.
+ */
+export async function migrateConfigWithRepairs(
   originalConfig: unknown,
   originalConfigSchemaVersion: number,
-): Promise<Config> {
+): Promise<ConfigParseResult> {
   if (originalConfigSchemaVersion > CONFIG_SCHEMA_VERSION) {
     throw new ConfigVersionTooNewError(i18n.t("options.configMigration.versionTooNew"))
   }
@@ -123,13 +139,28 @@ export async function migrateConfig(
       currentVersion = nextVersion
     }
   }
-
-  const parseResult = configSchema.safeParse(originalConfig)
-  if (!parseResult.success) {
-    throw new Error(
-      `${i18n.t("options.configMigration.validationError")}: ${parseResult.error.message}`,
-    )
+  if (originalConfigSchemaVersion < MOVED_SETTINGS_SCHEMA_VERSION) {
+    originalConfig = await keepMovedSettings(originalConfig)
   }
 
-  return parseResult.data
+  const result = parseConfig(originalConfig)
+  const missing = partsMissing(originalConfig, result.repairs)
+  if (missing.length > 0) {
+    throw new Error(
+      `${i18n.t("options.configMigration.validationError")}: ${missing.map((path) => path || "config").join(", ")}`,
+    )
+  }
+  if (result.repairs.length > 0) {
+    log.warn("Migrated config needed repairs", {
+      repairs: describeConfigRepairs(result.repairs),
+    })
+  }
+  return result
+}
+
+export async function migrateConfig(
+  originalConfig: unknown,
+  originalConfigSchemaVersion: number,
+): Promise<Config> {
+  return (await migrateConfigWithRepairs(originalConfig, originalConfigSchemaVersion)).config
 }

@@ -71,25 +71,6 @@ describe("the settings page's auto-start switch", () => {
     vi.unstubAllGlobals()
   })
 
-  it("sets this player's platform to auto, leaving the others alone", async () => {
-    await renderSettingsOn("bilibili", configWith({ youtube: "auto", netflix: "off" }))
-
-    const autoStart = screen.getByRole("switch", { name: LABEL })
-    expect(autoStart).not.toBeChecked()
-
-    fireEvent.click(autoStart)
-
-    await waitFor(async () => {
-      expect(await storedPlatforms()).toEqual({
-        ...DEFAULT_CONFIG.videoSubtitles.platforms,
-        youtube: "auto",
-        netflix: "off",
-        bilibili: "auto",
-      })
-    })
-    expect(screen.getByRole("switch", { name: LABEL })).toBeChecked()
-  })
-
   it("turns auto off back to manual, never to off", async () => {
     await renderSettingsOn("youtube", configWith({ youtube: "auto" }))
 

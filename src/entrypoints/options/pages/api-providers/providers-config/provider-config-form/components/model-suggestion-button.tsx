@@ -1,6 +1,7 @@
-import type { ProtocolCompatibleLLMProviderConfig } from "@/types/config/provider"
+import type { ProtocolCompatibleLLMProviderConfig } from "@read-frog/providers"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
-import { Icon } from "@iconify/react"
+import { getProviderConnectionURL, getProviderModelsURL } from "@read-frog/providers"
+import { IconAlertCircle, IconList, IconListSearch } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import LoadingDots from "@/components/loading-dots"
 import { Button } from "@/components/ui/base-ui/button"
@@ -14,8 +15,6 @@ import {
 } from "@/components/ui/base-ui/combobox"
 import { extractErrorMessage } from "@/utils/error/extract-message"
 import { i18n } from "@/utils/i18n"
-import { getProviderConnectionURL } from "@/utils/providers/connection-url"
-import { getProviderModelsURL } from "@/utils/providers/models-url"
 
 interface ModelsResponse {
   object: string
@@ -69,7 +68,7 @@ export function ModelSuggestionButton({
   if (mutation.isIdle) {
     return (
       <Button type="button" variant="outline" size="xs" onClick={handleFetch} disabled={isDisabled}>
-        <Icon icon="tabler:list-search" className="size-3.5" />
+        <IconListSearch className="size-3.5" />
         {i18n.t("options.apiProviders.form.models.fetchModels")}
       </Button>
     )
@@ -95,7 +94,7 @@ export function ModelSuggestionButton({
         onClick={handleFetch}
         className="text-red-500 hover:text-red-500"
       >
-        <Icon icon="tabler:alert-circle" className="size-3.5" />
+        <IconAlertCircle className="size-3.5" />
         {i18n.t("options.apiProviders.form.models.clickToRetry")}
       </Button>
     )
@@ -108,7 +107,7 @@ export function ModelSuggestionButton({
     if (models.length === 0) {
       return (
         <Button type="button" variant="outline" size="xs" onClick={handleFetch}>
-          <Icon icon="tabler:list" />
+          <IconList />
           {i18n.t("options.apiProviders.form.models.noModels")}
         </Button>
       )
@@ -123,7 +122,7 @@ export function ModelSuggestionButton({
         }}
       >
         <ComboboxPrimitive.Trigger render={<Button type="button" variant="outline" size="xs" />}>
-          <Icon icon="tabler:list" />
+          <IconList />
           {i18n.t("options.apiProviders.form.models.selectModel")}
         </ComboboxPrimitive.Trigger>
         <ComboboxContent align="end" className="w-64">

@@ -1,5 +1,5 @@
+import type { ProvidersConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { ProvidersConfig } from "@/types/config/provider"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import type { BuiltInAiModelList, ProviderCapability } from "@/utils/providers/provider-registry"
 import { useAtomValue } from "jotai"
@@ -140,9 +140,16 @@ export default function ProvidersField() {
           {i18n.t("popup.providers.title")}
           <HelpTooltip>{i18n.t("popup.providers.description")}</HelpTooltip>
         </span>
+        {/* Pulled out by its padding and border, so the logos end where the
+            switches below do and only the hover fill reaches past them. */}
         <DrawerTrigger
           render={
-            <Button type="button" variant="ghost" aria-label={i18n.t("popup.providers.open")} />
+            <Button
+              type="button"
+              variant="ghost"
+              className="-me-[11px]"
+              aria-label={i18n.t("popup.providers.open")}
+            />
           }
         >
           <ProviderAvatarSummary slots={selectedProviders} />

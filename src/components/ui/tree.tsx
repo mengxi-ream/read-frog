@@ -163,17 +163,9 @@ function TreeItemLabel<T = any>({
       {item.isFolder() &&
         (toggleIconType === "plus-minus" ? (
           item.isExpanded() ? (
-            <IconSquareMinus
-              className="size-3.5 text-muted-foreground"
-              stroke="currentColor"
-              strokeWidth="1"
-            />
+            <IconSquareMinus className="size-3.5 text-muted-foreground" />
           ) : (
-            <IconSquarePlus
-              className="size-3.5 text-muted-foreground"
-              stroke="currentColor"
-              strokeWidth="1"
-            />
+            <IconSquarePlus className="size-3.5 text-muted-foreground" />
           )
         ) : (
           <IconChevronDown className="size-4 text-muted-foreground in-aria-[expanded=false]:-rotate-90" />

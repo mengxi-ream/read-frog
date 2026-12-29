@@ -1,6 +1,6 @@
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 
 const getLocalConfigMock = vi.fn<(...args: any[]) => any>()
 const sendMessageMock = vi.fn<(...args: any[]) => any>()
@@ -28,7 +28,7 @@ vi.mock("@/utils/providers/provider-ref", async () => {
 
 const GOOGLE = DEFAULT_PROVIDER_CONFIG["google-translate"]
 
-function configWithProvider(provider: { id: string }) {
+function configWithProvider(provider: { id: string; enabled?: boolean }) {
   return {
     ...DEFAULT_CONFIG,
     providersConfig: [provider],
@@ -74,8 +74,22 @@ describe("subtitles task requirements", () => {
     } as never
 
     await expect(resolveSubtitlesProvider(config, "summary")).resolves.toEqual({
-      status: "none",
+      status: "unusable",
+      provider: null,
     })
+  })
+
+  it("treats a provider that is turned off as one that is gone", async () => {
+    // The config schema does not check the reference: a provider switched off
+    // here, or on a synced device, is found where it is used.
+    const { resolveSubtitlesProvider } = await import("../translator")
+    const config = configWithProvider({ ...GOOGLE, enabled: false }) as never
+
+    await expect(resolveSubtitlesProvider(config, "lineTranslation")).resolves.toEqual({
+      status: "unusable",
+      provider: expect.objectContaining({ kind: "local", id: GOOGLE.id }),
+    })
+    expect(serializeProviderRefMock).not.toHaveBeenCalled()
   })
 
   it("degrades a generation task silently — no toast, no message", async () => {

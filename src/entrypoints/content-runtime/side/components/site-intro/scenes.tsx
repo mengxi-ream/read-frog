@@ -240,7 +240,7 @@ function Notebase() {
         </div>
       </Win>
       <Badge className="b-pop top-0 right-0.5" style={at(1150)}>
-        <IconCheck stroke={3} />
+        <IconCheck />
       </Badge>
     </Stage>
   )

@@ -1,9 +1,12 @@
+import type {
+  HostedAiModel,
+  LLMProviderConfig,
+  TranslateProviderConfig,
+} from "@read-frog/providers"
 import type { ResolvedProviderRef, SystemProviderRef } from "./provider-registry"
 import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { ErrorAction } from "@/utils/error-action"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type { HostedAiModelVerdict } from "@/utils/hosted-ai/status"
 import type {
   HostedAiFeature,
@@ -12,19 +15,16 @@ import type {
   HostedAiStatus,
   HostedAiUnavailableReason,
 } from "@/utils/hosted-ai/types"
-import { isLLMProviderConfig } from "@/types/config/provider"
-import { logInAction, upgradeAction } from "@/utils/error-action"
+import { findHostedAiModel, isLLMProviderConfig } from "@read-frog/providers"
+import { canBuyCreditPack } from "@/utils/credit-packs"
+import { creditPackAction, logInAction, upgradeAction } from "@/utils/error-action"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
 import {
   chooseHostedAiModelAction,
   getHostedAiModelUnavailableMessage,
 } from "@/utils/hosted-ai/model-errors"
-import {
-  findHostedAiModel,
-  getRequestedHostedAiReasoning,
-  readHostedAiReasoningChoice,
-  readStoredHostedAiModels,
-} from "@/utils/hosted-ai/models"
+import { readHostedAiReasoningChoice, readStoredHostedAiModels } from "@/utils/hosted-ai/models"
+import { getRequestedHostedAiReasoningForUse } from "@/utils/hosted-ai/reasoning"
 import {
   getHostedAiCreditForFeature,
   getHostedAiModelVerdict,
@@ -55,9 +55,10 @@ export interface SystemSerializableProviderRef {
   /** Changes when the model's output would. */
   modelRevision: string
   /**
-   * The reasoning level the request asks for (see
-   * `getRequestedHostedAiReasoning`). Null asks for none: language detection,
-   * or a model this client knows nothing about with no level picked.
+   * The reasoning level the request asks for: the one picked for this feature
+   * on the model, or the feature's default (`getRequestedHostedAiReasoningForUse`).
+   * Null asks for none: language detection, or a model this client knows
+   * nothing about with no level picked.
    */
   reasoning: HostedAiReasoning | null
 }
@@ -262,8 +263,8 @@ function createModelUnavailableError(
 
 /**
  * What someone refused by the server's status can do about it: a guest can log in, and an
- * account whose pool is spent can upgrade, unless it is on Ultra, which has nothing above
- * it. The upgrade link names the feature that ran dry.
+ * account whose pool is spent can upgrade. Ultra, which has nothing above it, can buy an
+ * AI credit pack instead, if it may now. The link names the feature that ran dry.
  */
 async function getHostedAiRefusalAction(
   reason: HostedAiUnavailableReason | undefined,
@@ -272,10 +273,15 @@ async function getHostedAiRefusalAction(
   switch (reason) {
     case "authentication_required":
       return logInAction()
-    case "quota_exhausted":
-      return (await getBuiltInAiUpgradePlan()) === null
-        ? undefined
-        : upgradeAction("extension_quota_exhausted", getAnalyticsFeatureForHostedFeature(feature))
+    case "quota_exhausted": {
+      const analyticsFeature = getAnalyticsFeatureForHostedFeature(feature)
+      if ((await getBuiltInAiUpgradePlan()) !== null) {
+        return upgradeAction("extension_quota_exhausted", analyticsFeature)
+      }
+      return (await canBuyCreditPack("aiCredit"))
+        ? creditPackAction("aiCredit", "extension_quota_exhausted", analyticsFeature)
+        : undefined
+    }
     default:
       return undefined
   }
@@ -292,6 +298,34 @@ async function findKnownHostedAiModel(
   return verdict.kind === "usable"
     ? verdict.model
     : findHostedAiModel(await readStoredHostedAiModels(), modelId)
+}
+
+/**
+ * Asks whether this account can run the model for `feature` now, and throws the reason where the
+ * server says it cannot.
+ */
+export async function requireHostedAiModel(
+  provider: SystemProviderRef,
+  feature: HostedAiFeature,
+): Promise<HostedAiModelVerdict> {
+  const status = await fetchHostedAiStatus()
+  const verdict = getHostedAiModelVerdict(status, feature, provider.model)
+
+  if (verdict.kind === "blocked") {
+    const reason = verdict.tierStatus.unavailableReason ?? undefined
+    throw new HostedAiProviderUnavailableError(
+      provider,
+      getHostedAiTierDescription(verdict.tierStatus, {
+        credit: getHostedAiCreditForFeature(status, feature),
+      }) ?? i18n.t("hostedAi.availability.serviceUnavailable"),
+      await getHostedAiRefusalAction(reason, feature),
+      reason,
+    )
+  }
+  if (verdict.kind === "unavailable") {
+    throw createModelUnavailableError(provider, verdict)
+  }
+  return verdict
 }
 
 /**
@@ -321,28 +355,12 @@ export async function serializeProviderRef(
     return { kind: "local", config: provider.config }
   }
 
-  const status = await fetchHostedAiStatus()
-  const verdict = getHostedAiModelVerdict(status, feature, provider.model)
-
-  if (verdict.kind === "blocked") {
-    const reason = verdict.tierStatus.unavailableReason ?? undefined
-    throw new HostedAiProviderUnavailableError(
-      provider,
-      getHostedAiTierDescription(verdict.tierStatus, {
-        credit: getHostedAiCreditForFeature(status, feature),
-      }) ?? i18n.t("hostedAi.availability.serviceUnavailable"),
-      await getHostedAiRefusalAction(reason, feature),
-      reason,
-    )
-  }
-  if (verdict.kind === "unavailable") {
-    throw createModelUnavailableError(provider, verdict)
-  }
-
-  const languageDetection = feature === "languageDetection"
+  const verdict = await requireHostedAiModel(provider, feature)
   const [model, choice] = await Promise.all([
     findKnownHostedAiModel(verdict, provider.model),
-    languageDetection ? undefined : readHostedAiReasoningChoice(provider.model),
+    feature === "languageDetection"
+      ? undefined
+      : readHostedAiReasoningChoice(provider.model, feature),
   ])
 
   return {
@@ -351,7 +369,7 @@ export async function serializeProviderRef(
     model: provider.model,
     modelTier: model?.tier ?? "normal",
     modelRevision: model?.modelRevision ?? UNKNOWN_MODEL_REVISION,
-    reasoning: getRequestedHostedAiReasoning(model, choice, { languageDetection }) ?? null,
+    reasoning: getRequestedHostedAiReasoningForUse(model, feature, choice) ?? null,
   }
 }
 

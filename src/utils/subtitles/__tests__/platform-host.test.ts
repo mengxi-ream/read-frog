@@ -17,6 +17,7 @@ describe("getSubtitlesPlatformForHostname", () => {
     expect(getSubtitlesPlatformForHostname("www.primevideo.com")).toBe("primevideo")
     // The loader only goes into these stores under `/gp/video`.
     expect(getSubtitlesPlatformForHostname("www.amazon.co.jp")).toBe("primevideo")
+    expect(getSubtitlesPlatformForHostname("www.coursera.org")).toBe("coursera")
   })
 
   it("names no platform for other hosts, lookalikes included", () => {
@@ -24,6 +25,7 @@ describe("getSubtitlesPlatformForHostname", () => {
     expect(getSubtitlesPlatformForHostname("notyoutube.com")).toBeNull()
     expect(getSubtitlesPlatformForHostname("learning.edx.org")).toBeNull()
     expect(getSubtitlesPlatformForHostname("www.amazon.fr")).toBeNull()
+    expect(getSubtitlesPlatformForHostname("blog.coursera.org")).toBeNull()
   })
 })
 
@@ -36,6 +38,7 @@ describe("isSubtitlesOffOnHost", () => {
     udemy: "manual",
     edx: "manual",
     primevideo: "manual",
+    coursera: "manual",
   } as const
 
   it("goes by the mode of the host's platform", () => {

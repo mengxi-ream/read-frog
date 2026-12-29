@@ -1,12 +1,12 @@
+import type { APIProviderConfig, BuiltInAiProviderId } from "@read-frog/providers"
 import type { AutosaveController } from "@/components/form/autosave-controller"
-import type { APIProviderConfig } from "@/types/config/provider"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
-import type { BuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import type { HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
-import { Icon } from "@iconify/react"
+import { findHostedAiModel, isLLMProvider } from "@read-frog/providers"
+import { IconChevronRight } from "@tabler/icons-react"
 import { useSelector } from "@tanstack/react-store"
 import { useAtomValue, useSetAtom } from "jotai"
-import { createContext, use, useState } from "react"
+import { createContext, use, useId, useState } from "react"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
 import { useAutosave } from "@/components/form/use-autosave"
 import { ModelIcon } from "@/components/llm-providers/model-icon"
@@ -31,17 +31,16 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/base-ui/collapsible"
 import { Switch } from "@/components/ui/base-ui/switch"
-import { isLLMProvider } from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import {
   buildFeatureProviderPatch,
-  FEATURE_KEYS,
   FEATURE_PROVIDER_DEFS,
+  getAvailableFeatureKeys,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
 import { API_PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { getSelectionToolbarActions, patchSelectionToolbarAction } from "@/utils/custom-actions"
-import { findHostedAiModel } from "@/utils/hosted-ai/models"
 import { i18n } from "@/utils/i18n"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,
@@ -51,6 +50,7 @@ import {
 import { providerSupportsTranslationOnlyMode } from "@/utils/providers/translation-only-gate"
 import { cn } from "@/utils/styles/utils"
 import { APIKeyField } from "./provider-config-form/api-key-field"
+import { ChatImagesField } from "./provider-config-form/chat-images-field"
 import { AdvancedOptionsSection } from "./provider-config-form/components/advanced-options-section"
 import { ConfigHeader as ProviderConfigHeader } from "./provider-config-form/config-header"
 import { formOpts, useAppForm } from "./provider-config-form/form"
@@ -317,6 +317,11 @@ function NameField() {
       name="name"
       validators={{
         onChange: ({ value }) => {
+          // Two providers may have one name (sync keeps both of two made
+          // alike on two devices), and every save runs this check: only a
+          // name the user gives this provider here is checked.
+          const stored = providersConfig.find((provider) => provider.id === providerId)
+          if (value === stored?.name) return undefined
           const providerWithSameName = providersConfig.find(
             (provider) => provider.name === value && provider.id !== providerId,
           )
@@ -368,6 +373,11 @@ function TranslationModelFields() {
   )
 }
 
+/** What Chat sends the provider's model: whether that takes images. */
+function ChatFields() {
+  return <ChatImagesField form={useApiProviderForm()} />
+}
+
 function AdvancedFields() {
   const form = useApiProviderForm()
   return (
@@ -382,23 +392,25 @@ function AdvancedFields() {
 function Assignments({
   children,
   defaultOpen = false,
+  className,
 }: {
   children: React.ReactNode
   defaultOpen?: boolean
+  /** For the list of rows. */
+  className?: string
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <CollapsibleTrigger className="flex cursor-pointer items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
-        <Icon
-          icon="tabler:chevron-right"
+        <IconChevronRight
           className={cn("size-4 transition-transform duration-200", isOpen && "rotate-90")}
         />
         <span>{i18n.t("options.apiProviders.featureProviders.title")}</span>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-3">{children}</div>
+        <div className={cn("flex flex-col gap-3", className)}>{children}</div>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -410,22 +422,40 @@ function AssignmentRow({
   disabled = false,
   upgradeTo,
   onCheckedChange,
+  renderTrailing,
 }: {
   checked: boolean
   children: React.ReactNode
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
   onCheckedChange: (checked: boolean) => void
+  /**
+   * A control at the row's end, such as the use's reasoning level. Given the
+   * id of the row's name, so the control can be named after the row.
+   */
+  renderTrailing?: (nameId: string) => React.ReactNode
 }) {
-  return (
-    // A wrapping label gives the switch its accessible name and makes the text
-    // itself a click target. The badge is a sibling of the label text rather
-    // than part of it, so the row's text node stays exactly the feature name.
+  const nameId = useId()
+  // A wrapping label gives the switch its accessible name and makes the text
+  // itself a click target. The badge is a sibling of the label text rather
+  // than part of it, so the row's text node stays exactly the feature name.
+  const label = (
     <label className="flex w-fit items-center gap-2">
       <Switch checked={checked} disabled={checked || disabled} onCheckedChange={onCheckedChange} />
-      <span className="text-sm">{children}</span>
+      <span id={nameId} className="text-sm">
+        {children}
+      </span>
       {upgradeTo && <UpgradePlanBadge plan={upgradeTo} />}
     </label>
+  )
+  if (renderTrailing === undefined) {
+    return label
+  }
+  return (
+    <div className="flex items-center justify-between gap-3">
+      {label}
+      {renderTrailing(nameId)}
+    </div>
   )
 }
 
@@ -442,30 +472,32 @@ function CompatibleFeatureAssignments() {
     return null
   }
 
-  return FEATURE_KEYS.filter(
-    (featureKey) =>
-      FEATURE_PROVIDER_DEFS[featureKey].isProvider(providerType) &&
-      // While translationOnly page mode is active, providers without markup
-      // support cannot take the page-translate assignment (translation-only-gate.ts).
-      !(
-        featureKey === "pageTranslation" &&
-        config.pageTranslation.mode === "translationOnly" &&
-        !providerSupportsTranslationOnlyMode(providerType)
-      ),
-  ).map((featureKey) => {
-    const isAssigned = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config) === providerId
-    return (
-      <AssignmentRow
-        key={featureKey}
-        checked={isAssigned}
-        onCheckedChange={(checked) => {
-          if (checked) void actions.assignFeature(featureKey)
-        }}
-      >
-        {i18n.t(getFeatureLabelI18nKey(featureKey))}
-      </AssignmentRow>
+  return getAvailableFeatureKeys(config)
+    .filter(
+      (featureKey) =>
+        FEATURE_PROVIDER_DEFS[featureKey].isProvider(providerType) &&
+        // While translationOnly page mode is active, providers without markup
+        // support cannot take the page-translate assignment (translation-only-gate.ts).
+        !(
+          featureKey === "pageTranslation" &&
+          config.pageTranslation.mode === "translationOnly" &&
+          !providerSupportsTranslationOnlyMode(providerType)
+        ),
     )
-  })
+    .map((featureKey) => {
+      const isAssigned = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config) === providerId
+      return (
+        <AssignmentRow
+          key={featureKey}
+          checked={isAssigned}
+          onCheckedChange={(checked) => {
+            if (checked) void actions.assignFeature(featureKey)
+          }}
+        >
+          {i18n.t(getFeatureLabelI18nKey(featureKey))}
+        </AssignmentRow>
+      )
+    })
 }
 
 function LanguageDetectionAssignment({
@@ -517,10 +549,13 @@ function FeatureAssignment({
   featureKey,
   disabled = false,
   upgradeTo,
+  renderTrailing,
 }: {
   featureKey: FeatureKey
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
+  /** Shown at the row's end while the feature runs on this provider; see AssignmentRow. */
+  renderTrailing?: (nameId: string) => React.ReactNode
 }) {
   const {
     state: {
@@ -539,6 +574,7 @@ function FeatureAssignment({
       onCheckedChange={(checked) => {
         if (checked) void actions.assignFeature(featureKey)
       }}
+      renderTrailing={renderTrailing && ((nameId) => (isAssigned ? renderTrailing(nameId) : null))}
     >
       {i18n.t(getFeatureLabelI18nKey(featureKey))}
     </AssignmentRow>
@@ -548,9 +584,12 @@ function FeatureAssignment({
 function CustomActionAssignments({
   disabled = false,
   upgradeTo,
+  renderTrailing,
 }: {
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
+  /** Shown at the end of the row of an action that runs on this provider; see AssignmentRow. */
+  renderTrailing?: (actionId: string, nameId: string) => React.ReactNode
 }) {
   const {
     state: {
@@ -559,12 +598,17 @@ function CustomActionAssignments({
     actions,
   } = useProviderEditor()
   const config = useAtomValue(configAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
 
   if (providerType && !isLLMProvider(providerType)) {
     return null
   }
 
-  return getSelectionToolbarActions(config.selectionToolbar).map((action) => {
+  // Not one a newer build changed: this build does not change it (`locked.ts`).
+  const assignable = getSelectionToolbarActions(config.selectionToolbar).filter(
+    (action) => !isLockedAction(lockedRecords, action.id),
+  )
+  return assignable.map((action) => {
     const isAssigned = action.providerId === providerId
     return (
       <AssignmentRow
@@ -575,6 +619,9 @@ function CustomActionAssignments({
         onCheckedChange={(checked) => {
           if (checked) void actions.assignCustomAction(action.id)
         }}
+        renderTrailing={
+          renderTrailing && ((nameId) => (isAssigned ? renderTrailing(action.id, nameId) : null))
+        }
       >
         {action.name}
       </AssignmentRow>
@@ -632,6 +679,7 @@ export const ProviderEditor = {
   ConnectionFields,
   ProviderSpecificFields,
   TranslationModelFields,
+  ChatFields,
   AdvancedFields,
   Assignments,
   AssignmentRow,

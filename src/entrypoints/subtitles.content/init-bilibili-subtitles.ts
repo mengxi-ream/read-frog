@@ -1,11 +1,8 @@
 import type { ContentScriptContext } from "#imports"
-import {
-  bilibiliTrackSource,
-  TrackSubtitlesFetcher,
-  watchBilibiliTrackChoices,
-} from "@/utils/subtitles/fetchers"
+import { watchBilibiliTrackChoices } from "@/utils/subtitles/fetchers"
 import { aiFetcherFactories } from "./platforms/ai-fetcher"
 import { getBilibiliConfig } from "./platforms/bilibili/config"
+import { NATIVE_SUBTITLES_SOURCES } from "./platforms/native-fetchers"
 import { pollPlayerSubtitles } from "./poll-player-subtitles"
 import { UniversalVideoAdapter } from "./universal-adapter"
 
@@ -19,7 +16,7 @@ export function initBilibiliSubtitles(ctx: ContentScriptContext) {
   const adapter = new UniversalVideoAdapter({
     config,
     fetchers: {
-      native: () => new TrackSubtitlesFetcher(bilibiliTrackSource),
+      native: NATIVE_SUBTITLES_SOURCES.bilibili.createFetcher,
       ...aiFetcherFactories(config),
     },
   })

@@ -21,7 +21,6 @@ vi.mock("@/utils/atoms/storage-adapter", () => ({
     set: vi.fn<(key: string, config: Config) => Promise<void>>(async (_key, config) => {
       persisted.value = structuredClone(config)
     }),
-    setMeta: vi.fn<() => Promise<void>>(async () => {}),
     watch: () => () => {},
   },
 }))

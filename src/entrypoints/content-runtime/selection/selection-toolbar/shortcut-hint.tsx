@@ -3,15 +3,18 @@ import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
 
 // A toolbar button's tooltip: its name, then its keys as key caps when it has
-// a key.
+// a key. `parts` are the caps already made, for keys that aren't Read Frog's own.
 export function ShortcutTooltipLabel({
   label,
   shortcut,
+  parts,
 }: {
   label: string
-  shortcut: string | undefined
+  shortcut?: string | undefined
+  parts?: string[]
 }) {
-  if (isShortcutEmpty(shortcut)) {
+  const caps = parts ?? (isShortcutEmpty(shortcut) ? [] : formatHotkeyParts(shortcut!))
+  if (caps.length === 0) {
     return label
   }
 
@@ -19,7 +22,7 @@ export function ShortcutTooltipLabel({
     <span className="inline-flex items-center gap-2">
       <span>{label}</span>
       <KbdGroup>
-        {formatHotkeyParts(shortcut!).map((part) => (
+        {caps.map((part) => (
           <Kbd key={part}>{part}</Kbd>
         ))}
       </KbdGroup>

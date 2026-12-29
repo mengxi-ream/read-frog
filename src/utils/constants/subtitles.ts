@@ -17,6 +17,13 @@ export const TRACK_FETCH_RETRY_DELAY_MS = 500
 // Segmentation constants
 export const MAX_WORDS = 15
 export const MAX_CHARS_CJK = 30
+// The longest cue AI segmentation may leave. Also the length it may recut AI subtitles to: their
+// server gives a whole sentence one cue up to 122 columns, or 46 Chinese, Japanese or Korean
+// characters, so a lower limit would cut sentences the server had kept whole. Thai, Lao, Khmer
+// and Burmese put no spaces between words either, but take one column a character.
+export const LONGEST_CUE_WORDS = 24
+export const LONGEST_CUE_CHARS_CJK = 46
+export const LONGEST_CUE_CHARS_THAI = 122
 export const SENTENCE_END_PATTERN = /[,.。?？！!；;…؟۔\n]$/
 export const MIN_STANDALONE_CUE_DURATION_MS = 1000
 
@@ -74,6 +81,8 @@ export const WAIT_TIMEDTEXT_RESPONSE_TYPE = "READ_FROG_TIMEDTEXT_READY"
 export const TIMEDTEXT_WAIT_TIMEOUT_MS = 5000
 export const ENSURE_SUBTITLES_REQUEST_TYPE = "READ_FROG_ENSURE_SUBTITLES"
 export const ENSURE_SUBTITLES_RESPONSE_TYPE = "READ_FROG_ENSURE_SUBTITLES_DONE"
+export const TURN_OFF_SUBTITLES_REQUEST_TYPE = "READ_FROG_TURN_OFF_SUBTITLES"
+export const TURN_OFF_SUBTITLES_RESPONSE_TYPE = "READ_FROG_TURN_OFF_SUBTITLES_DONE"
 export const POST_MESSAGE_TIMEOUT_MS = 6000
 
 // TextTrack mechanism
@@ -162,6 +171,21 @@ export const EDX_NATIVE_SUBTITLES_SELECTOR = `${EDX_ACTIVE_VIDEO_SELECTOR} .clos
 export const EDX_ACTIVE_LANGUAGE_SELECTOR = ".langs-list .is-active[data-lang-code]"
 export const EDX_LAST_LINE_DURATION_MS = 3000
 
+// Coursera specific
+export const COURSERA_PLAYER_SELECTOR = "[data-testid='playerContainer']"
+export const COURSERA_ACTIVE_PLAYER_ATTRIBUTE = "data-read-frog-coursera-player"
+export const COURSERA_ACTIVE_PLAYER_SELECTOR = `[${COURSERA_ACTIVE_PLAYER_ATTRIBUTE}]`
+export const COURSERA_ACTIVE_VIDEO_SELECTOR = `${COURSERA_ACTIVE_PLAYER_SELECTOR} video`
+// How long subtitles stay with a player that has lost its <video>: Coursera takes one out only to
+// put in the next, so one gone for longer than two polls is gone for good.
+export const COURSERA_VIDEO_SWAP_GRACE_MS = 2 * PLAYER_WATCH_POLL_INTERVAL_MS
+// The player holds this attribute while its controls show; the bar itself only fades out.
+export const COURSERA_CONTROLS_VISIBLE_ATTRIBUTE = "data-controls-visible"
+export const COURSERA_CONTROL_BAR_SELECTOR = "[data-testid='video-control-bar']"
+export const COURSERA_SETTINGS_BUTTON_SELECTOR = "[data-testid='videoSettingsMenuButton']"
+export const COURSERA_SETTINGS_MENU_OPTION_SELECTOR =
+  "[data-testid='settingsMenuPopup'] [role='menuitemradio']"
+
 // Udemy specific
 export const UDEMY_PLAYER_SELECTOR = "[data-purpose='shaka-video-player']"
 export const UDEMY_CONTROLS_SELECTOR = "[data-purpose='video-controls']"
@@ -238,7 +262,9 @@ export const DEFAULT_BACKGROUND_OPACITY = 75
 export const DEFAULT_FONT_FAMILY = "system" as const
 export const DEFAULT_SUBTITLE_COLOR = "#FFFFFF"
 export const DEFAULT_DISPLAY_MODE = "bilingual" as const
-export const DEFAULT_TRANSLATION_POSITION = "above" as const
+// The original on top, where people select a word or click one to look it up. Installs from
+// before this default kept "above": no migration moves them.
+export const DEFAULT_TRANSLATION_POSITION = "below" as const
 export const DEFAULT_CONTROLS_HEIGHT = 60
 export const MAX_CONTROLS_HEIGHT_RATIO = 0.25
 export const DEFAULT_SUBTITLE_POSITION = { percent: 10, anchor: "bottom" } as const
@@ -305,4 +331,5 @@ export const SUBTITLES_PLATFORM_NAMES = {
   udemy: "Udemy",
   edx: "edX",
   primevideo: "Prime Video",
+  coursera: "Coursera",
 } as const satisfies Record<SubtitlesPlatform, string>

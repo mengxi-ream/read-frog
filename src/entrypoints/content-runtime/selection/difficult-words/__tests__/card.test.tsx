@@ -61,12 +61,4 @@ describe("difficultWordCard", () => {
     rerender(card(true, 2))
     expect(popover.root?.pinned).toBe(false)
   })
-
-  it("keeps the pin from one word to the next while the card stays open", () => {
-    const { rerender } = render(card(true, 1))
-    act(() => popover.root?.onPinnedChange(true))
-
-    rerender(card(true, 2))
-    expect(popover.root?.pinned).toBe(true)
-  })
 })

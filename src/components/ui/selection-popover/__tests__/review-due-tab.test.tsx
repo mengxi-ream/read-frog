@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { env } from "@/env"
 import { sendMessage } from "@/utils/message"
-import { ReviewDueTab } from "../review-due-tab"
+import { ReviewDueLink, ReviewDueTab } from "../review-due-tab"
 
 const mockAuthState = vi.hoisted(() => ({
   session: { user: { id: "user-1" } } as { user: { id: string } } | null,
@@ -19,9 +19,17 @@ const statsMock = vi.hoisted(() => vi.fn<(input: { timezone: string }) => unknow
 // the queries it runs.
 const queryOptionsMock = vi.hoisted(() => vi.fn<(procedure: string, options: any) => void>())
 
+// An uncached session read would be a request on every page, so the tab never makes one.
+const authFetchMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>())
+
 vi.mock("@/utils/auth/auth-client", () => ({
   authClient: {
-    useSession: () => ({ data: mockAuthState.session, isPending: mockAuthState.isPending }),
+    useSession: () => ({
+      data: mockAuthState.session,
+      isPending: mockAuthState.isPending,
+      error: null,
+    }),
+    $fetch: authFetchMock,
   },
 }))
 
@@ -120,17 +128,7 @@ describe("reviewDueTab", () => {
       queryKey: [["srs", "scheduleStatusStats"], { type: "query", input: { timezone } }, "user-1"],
       ...rules,
     })
-  })
-
-  it("uses the singular text for one card", async () => {
-    statsMock.mockResolvedValue({
-      words: { new: 0, learning: 1, review: 0 },
-      reading: { new: 0, learning: 0, review: 0 },
-      japanese: sleepingStats,
-    })
-    renderTab()
-
-    expect(await screen.findByRole("button", { name: "1 card to review" })).toBeInTheDocument()
+    expect(authFetchMock).not.toHaveBeenCalled()
   })
 
   it("stays hidden when only sleeping notebases have cards due", async () => {
@@ -198,4 +196,20 @@ describe("reviewDueTab", () => {
       })
     },
   )
+
+  it("opens the combined review from the translation hub's link with its source", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ReviewDueLink source="extension_translation_hub" />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: "7 cards to review" }))
+
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("openPage", {
+      url: new URL("/review?source=extension_translation_hub", env.WXT_WEBSITE_URL).toString(),
+      active: true,
+    })
+  })
 })

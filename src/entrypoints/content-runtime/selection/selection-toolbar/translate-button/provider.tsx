@@ -1,10 +1,13 @@
+import type { NoteOriginInput } from "@read-frog/definitions"
 import type { ComponentProps, ReactNode } from "react"
 import type { NoteSuggestionProviderRef, SelectionSession } from "../atoms"
 import type { ContextMenuSelection } from "../use-selection-open-request"
 import type { SelectionPopoverActions } from "@/components/ui/selection-popover"
 import type { SelectionToolbarInlineError } from "@/components/ui/selection-popover/inline-error"
 import type { ThinkingSnapshot } from "@/types/background-stream"
+import type { PageSource } from "@/utils/page-source"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import { useAtomValue, useSetAtom } from "jotai"
 import {
   createContext,
@@ -17,10 +20,15 @@ import {
   useState,
 } from "react"
 import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-to-notebase-dialog-atom"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
+import { NoteSuggestionCard } from "@/components/note-suggestion/note-suggestion-card"
+import { useNoteSuggestion } from "@/components/note-suggestion/use-note-suggestion"
+import { ReadAloudSourceContext } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
+import { useSelectionFollowUpOn } from "@/components/ui/selection-popover/follow-up"
 import {
   createSelectionToolbarPrecheckError,
   createSelectionToolbarRuntimeError,
@@ -33,30 +41,34 @@ import {
   SelectionToolbarProviderSelect,
 } from "@/components/ui/selection-popover/selection-toolbar-footer-content"
 import { SelectionToolbarTitleContent } from "@/components/ui/selection-popover/selection-toolbar-title-content"
+import {
+  EDITED_SOURCE_REGENERATE_CLASS_NAME,
+  useSourceTextEdit,
+} from "@/components/ui/selection-popover/source-text-edit"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
-import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
-import { onMessage } from "@/utils/message"
+import { i18n } from "@/utils/i18n"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
-import { shadowWrapper } from "../../main"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { notifySelectionLookup } from "../../selection-lookups"
+import { getPageSourceTitle, useSelectionSurface } from "../../selection-surface"
 import { normalizeSelectedText } from "../../utils"
 import {
+  findRecordedSelection,
+  getSelectionReadAloudSource,
   isSelectionToolbarOpenAtom,
   noteSuggestionProviderAtom,
   selectionSessionAtom,
   selectionToolbarTranslateRequestAtom,
 } from "../atoms"
-import { NoteSuggestionCard } from "../note-suggestion/note-suggestion-card"
-import { useNoteSuggestion } from "../note-suggestion/use-note-suggestion"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
 import { checkSelectionTranslateProvider, translateSelection } from "./dispatch"
@@ -71,6 +83,13 @@ interface SelectionTranslatePendingOpenRequest {
     | typeof ANALYTICS_SURFACE.CONTEXT_MENU
     | typeof ANALYTICS_SURFACE.SHORTCUT
 }
+
+interface CardPage {
+  page: PageSource
+  noteOrigin: NoteOriginInput | null
+}
+
+const NO_CARD_PAGE: CardPage = { page: DOCUMENT_PAGE_SOURCE, noteOrigin: null }
 
 /**
  * Keeps the hosted-status hook inside SelectionPopover.Content, which stays
@@ -125,6 +144,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     | typeof ANALYTICS_SURFACE.SHORTCUT
   >(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
   const [activeSession, setActiveSession] = useState<SelectionSession | null>(null)
+  // The text the reader fixed and ran on Regenerate, in place of the
+  // selection's; null while it runs on the selection as selected.
+  const [sourceText, setSourceText] = useState<string | null>(null)
+  const [readAloudSource, setReadAloudSource] = useState(() => getSelectionReadAloudSource(null))
+  // The page the card's text is from, and where a note saved from it links back to, read as
+  // the card opens on a selection.
+  const [cardPage, setCardPage] = useState<CardPage>(NO_CARD_PAGE)
+  const selectionSurface = useSelectionSurface()
+  const shadowWrapper = use(ShadowWrapperContext)
   const selectionSession = useAtomValue(selectionSessionAtom)
   const translateRequest = useAtomValue(selectionToolbarTranslateRequestAtom)
   const noteSuggestionProvider = useAtomValue(noteSuggestionProviderAtom)
@@ -140,17 +168,14 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const runIdRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
-  const selectionText = activeSession?.selectionSnapshot.text ?? null
+  const selectionText = sourceText ?? activeSession?.selectionSnapshot.text ?? null
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
+  // A fixed text keeps the passage only while the passage still holds it.
   const selectionContext = useMemo(
-    () =>
-      toSelectionPromptContext(
-        activeSession?.contextSnapshot.paragraphs,
-        activeSession?.selectionSnapshot.text ?? "",
-      ),
-    [activeSession],
+    () => toSelectionPromptContext(activeSession?.contextSnapshot.paragraphs, selectionText ?? ""),
+    [activeSession, selectionText],
   )
-  const titleText = getSourceDocumentTitle() || null
+  const titleText = getPageSourceTitle(cardPage.page) || null
   // This provider mounts on every page and in every frame, so status is asked
   // for only once the popover opens. Closed, the stored list is enough: it only
   // names the models, and a model resolves without it.
@@ -167,6 +192,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     [providersConfig, builtInAiModels, selectedTranslateProviderId],
   )
   const translateRequestKey = useMemo(() => JSON.stringify(translateRequest), [translateRequest])
+  const followUpOn = useSelectionFollowUpOn()
   const isSaveToNotebaseDialogOpen = useAtomValue(isSaveToNotebaseDialogOpenAtom)
   const {
     suggestion: noteSuggestion,
@@ -174,13 +200,21 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     cancel: cancelNoteSuggestion,
     resetSession: resetNoteSuggestionSession,
     markShownOnce: markNoteSuggestionShownOnce,
-  } = useNoteSuggestion()
+  } = useNoteSuggestion("selectionToolbar.translate.noteSuggestion")
 
   // Suggestion identity must change whenever a translation re-run would produce
   // different notes (target language / provider change bumps translateRequestKey;
   // regenerate bumps rerunNonce). Keying only on popoverSessionKey would leave a
   // stale old-language suggestion rendered after the new translation.
   const noteSuggestionSessionKey = `${popoverSessionKey}:${translateRequestKey}:${rerunNonce}`
+  // The reader's fix of the selected text ends with a regenerate (which runs
+  // it) or a new selection or popover. Unlike the note suggestion's key, this
+  // one leaves out translateRequestKey: a language or provider change reruns
+  // the old text and keeps the fix.
+  const sourceEdit = useSourceTextEdit(
+    selectionText,
+    `${popoverSessionKey}:${rerunNonce}:${activeSession?.id ?? ""}`,
+  )
 
   const fireNoteSuggestion = useEffectEvent(
     (preparedText: string, provider: NoteSuggestionProviderRef) => {
@@ -193,6 +227,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         paragraphsText: paragraphsText ?? preparedText,
         targetLangName: LANGUAGE_ENGLISH_NAMES[translateRequest.language.targetCode],
         webTitle: titleText ?? "",
+        page: cardPage.page,
         provider,
       })
     },
@@ -200,6 +235,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
   const resetPopoverSession = useCallback((options?: { clearAnchor?: boolean }) => {
     setActiveSession(null)
+    setSourceText(null)
+    setReadAloudSource(getSelectionReadAloudSource(null))
+    setCardPage(NO_CARD_PAGE)
     if (options?.clearAnchor) {
       setAnchor(null)
     }
@@ -237,11 +275,25 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
     const session = pendingRequest?.session ?? selectionSession
     setActiveSession(session)
+    setSourceText(null)
+    setCardPage({
+      page: selectionSurface.pageSource(session),
+      noteOrigin: selectionSurface.noteOrigin(session),
+    })
+    // A shortcut reports the selection anew. While it is the toolbar's, it is
+    // read aloud as that one, in the language picked for it, as the speak key
+    // reads it.
+    setReadAloudSource(
+      getSelectionReadAloudSource(
+        (session && findRecordedSelection(selectionSession, session.selectionSnapshot.text)) ??
+          session,
+      ),
+    )
     notifySelectionLookup(session)
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)
     pendingOpenRequestRef.current = null
-  }, [selectionSession, setIsSelectionToolbarOpen])
+  }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen])
 
   const handleProviderChange = useCallback(
     (providerId: string) => {
@@ -250,10 +302,13 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     [setConfig],
   )
 
+  const nextSourceText = sourceEdit.next
   const handleRegenerate = useCallback(() => {
     cancelCurrentTranslation()
+    // Runs on the reader's fix, when there is one.
+    if (nextSourceText !== null) setSourceText(nextSourceText)
     setRerunNonce((prev) => prev + 1)
-  }, [cancelCurrentTranslation])
+  }, [cancelCurrentTranslation, nextSourceText])
 
   const runTranslation = useCallback(
     async (runId: number) => {
@@ -309,6 +364,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           provider,
           translateRequest,
           selectionContext,
+          page: cardPage.page,
           onChunk: (data) => {
             if (runIdRef.current === runId) {
               setTranslatedText(data.output)
@@ -355,7 +411,14 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         }
       }
     },
-    [resetTranslationState, selectionContext, selectionText, sourceSurface, translateRequest],
+    [
+      cardPage.page,
+      resetTranslationState,
+      selectionContext,
+      selectionText,
+      sourceSurface,
+      translateRequest,
+    ],
   )
 
   const startTranslation = useEffectEvent((runId: number) => {
@@ -561,11 +624,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     },
   )
 
-  useEffect(() => {
-    return onMessage("openSelectionTranslationFromContextMenu", (message) => {
-      openFromContextMenu(message.data)
-    })
-  }, [openFromContextMenu])
+  useEffect(
+    () => selectionSurface.menu.translate(openFromContextMenu),
+    [openFromContextMenu, selectionSurface],
+  )
 
   const contextValue = useMemo<SelectionTranslationContextValue>(
     () => ({
@@ -593,7 +655,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           finalFocus={false}
         >
           <SelectionPopover.Header className="border-b">
-            <SelectionToolbarTitleContent title="Translation" icon="ri:translate" />
+            <SelectionToolbarTitleContent
+              title={i18n.t("action.translation")}
+              icon={<TranslateIcon />}
+            />
             <div className="flex items-center gap-1">
               <TargetLanguageSelector />
               <SelectionPopover.Pin />
@@ -602,13 +667,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           </SelectionPopover.Header>
 
           <SelectionPopover.Body key={`${popoverSessionKey}:${activeSession?.id ?? 0}`}>
-            <TranslationContent
-              selectionContent={selectionText}
-              translatedText={translatedText}
-              targetLanguage={translateRequest.language.targetCode}
-              isTranslating={isTranslating}
-              thinking={thinking}
-            />
+            <ReadAloudSourceContext value={readAloudSource}>
+              <TranslationContent
+                sourceEdit={sourceEdit}
+                translatedText={translatedText}
+                targetLanguage={translateRequest.language.targetCode}
+                isTranslating={isTranslating}
+                thinking={thinking}
+              />
+            </ReadAloudSourceContext>
             {!isTranslating &&
               !!translatedText &&
               !error &&
@@ -617,7 +684,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                   key={noteSuggestion.sessionKey}
                   suggestion={noteSuggestion}
                   markShownOnce={markNoteSuggestionShownOnce}
-                  noteOrigin={activeSession?.noteOrigin ?? null}
+                  noteOrigin={cardPage.noteOrigin}
+                  feature="selectionToolbar.translate.noteSuggestion"
+                  surface={ANALYTICS_SURFACE.SELECTION_TOOLBAR}
+                  className="mx-4 mb-4"
                 />
               )}
             <SelectionToolbarErrorAlert error={error} className="-mt-3" />
@@ -631,9 +701,31 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                 onChange={handleProviderChange}
               />
             }
+            followUp={
+              followUpOn
+                ? {
+                    pending: isTranslating,
+                    sessionKey: `${popoverSessionKey}:${activeSession?.id ?? 0}`,
+                    getCard: () => ({
+                      source: { kind: "translation" },
+                      name: i18n.t("action.translation"),
+                      targetCode: translateRequest.language.targetCode,
+                      selection: selectionText ?? "",
+                      answer: !error && translatedText ? translatedText : null,
+                      provider:
+                        translateProviders.find(
+                          (provider) => provider.id === translateRequest.provider?.id,
+                        )?.name ?? "",
+                    }),
+                  }
+                : undefined
+            }
             paragraphsText={paragraphsText}
             titleText={titleText}
             onRegenerate={handleRegenerate}
+            regenerateClassName={
+              nextSourceText === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
+            }
           />
         </SelectionPopover.Content>
       </SelectionPopover.Root>

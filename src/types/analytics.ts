@@ -1,5 +1,7 @@
+import type { VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
-import type { AllProviderTypes } from "@/types/config/provider"
+import type { AllProviderTypes } from "@read-frog/providers"
+import type { SaveDestination } from "@/types/config/connected-apps"
 import type { TranslationMode } from "@/types/config/translate"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
@@ -16,6 +18,11 @@ export const ANALYTICS_FEATURE = {
   GLOSSARY: "glossary",
   WORD_ANNOTATION: "word_annotation",
   DIFFICULT_WORDS: "difficult_words",
+  /**
+   * The side panel's Chat. A turn sends one event; under the daily throttle a
+   * day's first success and its first failure of each kind are recorded.
+   */
+  CHAT: "chat",
 } as const
 
 export type AnalyticsFeature = (typeof ANALYTICS_FEATURE)[keyof typeof ANALYTICS_FEATURE]
@@ -32,6 +39,8 @@ export const ANALYTICS_SURFACE = {
   SELECTION_TOOLBAR: "selection_toolbar",
   INPUT_TRANSLATION: "input_translation",
   TRANSLATION_HUB: "translation_hub",
+  /** The tools in the side panel, the browser's own or the one in the page: Translate and Chat. */
+  SIDE_PANEL: "side_panel",
   VIDEO_SUBTITLES: "video_subtitles",
   VIDEO_SUBTITLES_AUTO: "video_subtitles_auto",
   PAGE_TRANSLATION: "page_translation",
@@ -40,11 +49,18 @@ export const ANALYTICS_SURFACE = {
   ANNOTATION_MODE: "annotation_mode",
   /** A click on a word marked as difficult. */
   DIFFICULT_WORDS: "difficult_words",
+  /** A page of readfrog.app, with a button or marks of its own (utils/page-tools.ts). */
+  WEBSITE: "website",
 } as const
 
 export type AnalyticsSurface = (typeof ANALYTICS_SURFACE)[keyof typeof ANALYTICS_SURFACE]
 
 export type AnalyticsOutcome = "success" | "failure"
+
+/** How read aloud chose its language: see src/utils/read-aloud/language.ts. */
+export const READ_ALOUD_LANGUAGE_SOURCES = ["picked", "context", "detected", "fallback"] as const
+
+export type ReadAloudLanguageSource = (typeof READ_ALOUD_LANGUAGE_SOURCES)[number]
 
 /** Why a failed attempt failed, so a broken setup can be told from a provider outage. */
 export const ANALYTICS_FAILURE_REASONS = [
@@ -61,6 +77,11 @@ export const ANALYTICS_FAILURE_REASONS = [
   "note_limit",
   "not_found",
   "validation",
+  // Video subtitles: the video's own caption track could not be loaded.
+  "no_subtitles",
+  "video_not_found",
+  "timeout",
+  "track_load_failed",
   // The user closed the save dialog without saving or logging in.
   "dismissed",
   "unknown",
@@ -107,8 +128,11 @@ export interface SurfaceByFeature {
     | "shortcut"
     | "video_subtitles"
     | "difficult_words"
+    | "translation_hub"
+    | "side_panel"
+    | "website"
   input_translation: "input_translation"
-  translation_hub: "translation_hub"
+  translation_hub: "translation_hub" | "side_panel"
   video_subtitles: "video_subtitles" | "video_subtitles_auto" | "shortcut"
   text_to_speech:
     | "selection_toolbar"
@@ -116,12 +140,14 @@ export interface SurfaceByFeature {
     | "shortcut"
     | "tts_settings"
     | "translation_hub"
+    | "side_panel"
     | "video_subtitles"
-  note_suggestion: "selection_toolbar"
-  note_save: "selection_toolbar" | "video_subtitles"
+  note_suggestion: "selection_toolbar" | "translation_hub" | "side_panel"
+  note_save: "selection_toolbar" | "video_subtitles" | "translation_hub" | "side_panel" | "website"
   glossary: "page_translation" | "video_subtitles" | "selection_toolbar" | "input_translation"
-  word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode"
-  difficult_words: "popup" | "floating_button" | "shortcut"
+  word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode" | "website"
+  difficult_words: "popup" | "floating_button" | "shortcut" | "website"
+  chat: "side_panel"
 }
 
 export type FeatureUsageContext<F extends AnalyticsFeature = AnalyticsFeature> = {
@@ -141,22 +167,45 @@ export interface ObservedByFeature {
   input_translation: { char_count: number; target_language: LanguageTag }
   translation_hub: { char_count: number; target_language: LanguageTag }
   video_subtitles: { target_language: LanguageTag }
-  text_to_speech: unknown
+  text_to_speech: {
+    /** Which step of the read-aloud rule chose the language. Absent for a voice sample. */
+    language_source?: ReadAloudLanguageSource
+    /** The language read in; absent for the default voice. */
+    speech_language?: LanguageTag
+  }
   note_suggestion:
     | { action_id: "suggestion_shown" }
     | { action_id: "suggestion_accepted"; action_name: string }
   note_save:
-    | { action_id: "save_requested"; save_source: NoteSaveSurface; note_count: number }
+    | {
+        action_id: "save_requested"
+        save_source: NoteSaveSurface
+        note_count: number
+        /** How many of the notes were edited before saving. */
+        edited_note_count: number
+        destination: SaveDestination
+      }
     | {
         action_id: "save_completed"
         save_source: NoteSaveSurface
         note_count: number
         path: NoteSavePath
         is_guide: boolean
+        destination: SaveDestination
+        /**
+         * Set for a save to an app that added no note but already had some; it
+         * refused any others.
+         */
+        duplicate?: true
       }
   glossary: { target_language: LanguageTag }
   word_annotation: { char_count: number; target_language: LanguageTag }
   difficult_words: { target_language: LanguageTag }
+  /**
+   * A turn: the steps that finished in it, and the tool calls in them. A stopped
+   * or cut-off step is not counted, nor the call that writes a summary.
+   */
+  chat: { step_count: number; tool_call_count: number }
 }
 
 export interface FeatureUsedEventBase extends FeatureProviderAnalytics {
@@ -177,7 +226,8 @@ export type FeatureUsedEventProperties = {
 
 /**
  * The prompt someone gets when Built-in AI refuses a feature they ran: `log_in` for a
- * guest, `upgrade` for a spent pool. Ultra has no plan above it and gets no prompt.
+ * guest, `upgrade` for a spent pool, also on Ultra, whose prompt offers only the credit
+ * pack.
  */
 export const BUILT_IN_AI_PROMPT_KINDS = ["upgrade", "log_in"] as const
 
@@ -196,6 +246,7 @@ export type BuiltInAiPromptTrigger = (typeof BUILT_IN_AI_PROMPT_TRIGGERS)[number
 /** What someone did with the prompt. `dismissed` is the dialog's only: a toast just times out. */
 export const BUILT_IN_AI_PROMPT_ACTIONS = [
   "upgrade",
+  "buy_credit_pack",
   "log_in",
   "machine_translation",
   "dismissed",
@@ -203,11 +254,24 @@ export const BUILT_IN_AI_PROMPT_ACTIONS = [
 
 export type BuiltInAiPromptAction = (typeof BUILT_IN_AI_PROMPT_ACTIONS)[number]
 
+/**
+ * The arm of the quota-wall experiment (experiment A) an account is in: `control` keeps
+ * the upgrade prompt as it was, `upgrade_first` leads with what Pro gives the feature,
+ * and `checkout` is that same prompt with its button going straight to Stripe.
+ */
+export const BUILT_IN_AI_PROMPT_VARIANTS = ["control", "upgrade_first", "checkout"] as const
+
+export type BuiltInAiPromptVariant = (typeof BUILT_IN_AI_PROMPT_VARIANTS)[number]
+
 export interface BuiltInAiPromptShownEventProperties {
   feature: AnalyticsFeature
   kind: BuiltInAiPromptKind
   presentation: BuiltInAiPromptPresentation
   trigger: BuiltInAiPromptTrigger
+  /** Only on the prompt of an account in the quota-wall experiment. */
+  variant?: BuiltInAiPromptVariant
+  /** Only on a prompt that offered an AI credit pack. */
+  credit_pack?: true
 }
 
 /** The prompt's own `presentation` and `trigger` come along, so actions split the same way. */
@@ -242,4 +306,93 @@ export type SiteIntroEvent =
   | {
       event: "site_intro_dismissed"
       properties: SiteIntroEventProperties & { method: Exclude<SiteIntroAction, "open"> }
+    }
+
+/** The side panel's tools, as its rail lists them. */
+export const SIDE_PANEL_ANALYTICS_TOOLS = ["chat", "translate", "review"] as const
+
+export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
+
+/**
+ * How a tool came up: its rail button, a keyboard shortcut that asked for it,
+ * a question asked under a selection toolbar card, which Chat answers,
+ * annotation mode's Ask Chat, which opens Chat for the page's highlights, or a
+ * question a page of readfrog.app sent to Chat.
+ */
+export const SIDE_PANEL_TOOL_OPEN_VIA = [
+  "rail",
+  "shortcut",
+  "follow_up",
+  "annotation",
+  "website",
+] as const
+
+export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
+
+/** Where a Start review that opens the website's review was clicked. */
+export const REVIEW_START_SURFACES = ["side_panel_review", "chat_summary"] as const
+
+export type ReviewStartSurface = (typeof REVIEW_START_SURFACES)[number]
+
+/** The selection toolbar cards a question can be asked under: Translation, or a custom AI action. */
+export const CHAT_FOLLOW_UP_CARDS = ["translation", "action"] as const
+
+export type ChatFollowUpCard = (typeof CHAT_FOLLOW_UP_CARDS)[number]
+
+/**
+ * The side panel's events. Reviews happen on the website, which records the session
+ * (`review_session_started`, from the `source` the link carries): the review events say how
+ * people got there, and `due_count` is the cards due as the panel saw them.
+ * `chat_follow_up_sent` and `chat_highlights_opened` are Chat's: a question asked under a selection
+ * toolbar card, and Chat opened from annotation mode's pill.
+ */
+export type SidePanelAnalyticsEvent =
+  | {
+      event: "side_panel_tool_opened"
+      /** `due_count` only on Review, for a signed-in user. */
+      properties: { tool: SidePanelAnalyticsTool; via: SidePanelToolOpenVia; due_count?: number }
+    }
+  | {
+      /** Chat's review summary was on screen; once a day per install. */
+      event: "chat_review_summary_shown"
+      properties: { due_count: number }
+    }
+  | {
+      event: "review_start_clicked"
+      properties: { surface: ReviewStartSurface; due_count: number }
+    }
+  | {
+      /**
+       * A question asked under a selection toolbar card went to Chat. `shown`: the side panel
+       * showed it at once; where no panel could open, the answer waits in Chat for it.
+       */
+      event: "chat_follow_up_sent"
+      properties: { card: ChatFollowUpCard; action_id?: string; shown: boolean }
+    }
+  | {
+      /**
+       * Annotation mode's Ask Chat opened Chat for the page's highlights. `count` is the
+       * annotations drawn on it: a page of readfrog.app can have more for Chat. `shown` as for a
+       * follow-up.
+       */
+      event: "chat_highlights_opened"
+      properties: { count: number; shown: boolean }
+    }
+
+/** How the level picker was closed unanswered: its ×, or marking switched off while it was up. */
+export const DIFFICULT_WORDS_LEVEL_DISMISS_METHODS = ["close", "scan_off"] as const
+
+export type DifficultWordsLevelDismissMethod =
+  (typeof DIFFICULT_WORDS_LEVEL_DISMISS_METHODS)[number]
+
+/**
+ * The difficult-words level picker's events, `lang` being the language asked. The level
+ * picked is not sent.
+ */
+export type DifficultWordsLevelEvent =
+  | { event: "difficult_words_level_shown"; properties: { lang: VocabLang } }
+  | { event: "difficult_words_level_picked"; properties: { lang: VocabLang } }
+  | {
+      event: "difficult_words_level_dismissed"
+      properties: { lang: VocabLang; method: DifficultWordsLevelDismissMethod }
     }

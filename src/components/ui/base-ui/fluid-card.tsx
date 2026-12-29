@@ -45,10 +45,7 @@ const STRETCHED_TARGET =
  */
 const { exit: fastExit, ...fastEnter } = spring.fast
 
-/**
- * Any icon component that takes a `className`. Sized and weighted through Tailwind like
- * the rest of base-ui, so tabler / lucide / remix icons are interchangeable in these slots.
- */
+/** Any icon component that takes a `className`, sized through Tailwind like the rest of base-ui. */
 type FluidCardIcon = React.ComponentType<{ className?: string }>
 
 type FluidCardOrientation = "card" | "inline"
@@ -511,7 +508,7 @@ function FluidCard({
             aria-label="Dismiss"
             className="absolute top-2 right-2 z-30 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-[80ms] outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none"
           >
-            <IconX className="size-4 stroke-[1.5]" />
+            <IconX className="size-4" />
           </button>
         )}
       </div>
@@ -715,7 +712,7 @@ function FluidCardMedia({ logo, logoAlt, icon: Icon, size = 22, className }: Flu
           wrap,
         )}
       >
-        <Icon className="size-4.5 stroke-[1.5] text-muted-foreground" />
+        <Icon className="size-4.5 text-muted-foreground" />
       </span>
     )
   }
@@ -789,7 +786,7 @@ interface FluidCardFeatureProps {
 function FluidCardFeature({ icon: Icon, title, description }: FluidCardFeatureProps) {
   return (
     <div data-slot="fluid-card-feature" className="flex items-start gap-2.5">
-      {Icon && <Icon className="mt-0.5 size-4 shrink-0 stroke-[1.5] text-muted-foreground" />}
+      {Icon && <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[13px] font-medium text-foreground [text-box:trim-both_cap_alphabetic]">
           {title}
@@ -842,18 +839,14 @@ function FluidCardButton({
 }: FluidCardButtonProps) {
   const position = iconPosition ?? (external ? "end" : "start")
 
-  const glyph = Icon ? (
-    <Icon className="size-3.5 shrink-0 stroke-[1.5] transition-[stroke-width] duration-[80ms] group-hover/fluid-card-action:stroke-2 motion-reduce:transition-none" />
-  ) : null
+  const glyph = Icon ? <Icon className="size-3.5 shrink-0" /> : null
 
   const inner = (
     <>
       {position === "start" && glyph}
       <span className="[text-box:trim-both_cap_alphabetic]">{children}</span>
       {position === "end" && glyph}
-      {external && (
-        <IconArrowUpRight className="size-3.5 shrink-0 stroke-[1.5] transition-[stroke-width] duration-[80ms] group-hover/fluid-card-action:stroke-2 motion-reduce:transition-none" />
-      )}
+      {external && <IconArrowUpRight className="size-3.5 shrink-0" />}
     </>
   )
 

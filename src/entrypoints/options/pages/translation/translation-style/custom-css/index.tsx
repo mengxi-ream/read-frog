@@ -2,7 +2,8 @@ import { useState } from "react"
 import { i18n } from "@/utils/i18n"
 import { ConfigDetailSection } from "../../../../components/config-detail-section"
 import { PageLayout } from "../../../../components/page-layout"
-import { PREVIEW_TEXT, StylePreview } from "../style-preview"
+import { getPreviewReading } from "../../../../components/preview-passage"
+import { StylePreview } from "../style-preview"
 import { CSSEditor } from "./css-editor"
 import { PreviewControls } from "./preview-controls"
 
@@ -15,9 +16,9 @@ import { PreviewControls } from "./preview-controls"
  * controls further down, so the state for those lives here rather than beside them.
  */
 export function CustomCssPage() {
-  const [language, setLanguage] = useState("zh-Hans")
+  const [language, setLanguage] = useState<string>(() => getPreviewReading().translation.lang)
   const [dir, setDir] = useState<"ltr" | "rtl">("ltr")
-  const [text, setText] = useState(PREVIEW_TEXT)
+  const [text, setText] = useState(() => getPreviewReading().translation.text)
 
   return (
     <PageLayout

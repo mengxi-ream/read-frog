@@ -1,6 +1,7 @@
 import type {
   FeatureProviderAnalytics,
   FeatureUsageContext,
+  ObservedByFeature,
   SurfaceByFeature,
 } from "@/types/analytics"
 import type { TTSConfig } from "@/types/config/tts"
@@ -10,6 +11,7 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeFailure } from "@/types/tts-synthesize"
+import type { ReadAloudLanguage } from "@/utils/read-aloud/language"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
@@ -32,11 +34,18 @@ import {
 
 const log = createLogger("use-text-to-speech")
 
+type TextToSpeechAnalytics = FeatureUsageContext<"text_to_speech"> & FeatureProviderAnalytics
+
+/** The language to read in, or how to find it once the run starts. */
+export type SpeechLanguage = ReadAloudLanguage | (() => Promise<ReadAloudLanguage>)
+
 interface PlayAudioParams {
   text: string
   ttsConfig: TTSConfig
-  analyticsContext: FeatureUsageContext<"text_to_speech"> & FeatureProviderAnalytics
+  analyticsContext: TextToSpeechAnalytics
   forcedVoice?: string
+  // Without it (or a forced voice) the language is detected in the text.
+  language?: SpeechLanguage
   // A run nobody pressed for (a layout reading a field as the answer arrives)
   // fails without a toast; pressing the trigger tries again and reports it.
   quiet?: boolean
@@ -113,20 +122,13 @@ export function selectTTSVoice(
   return ttsConfig.defaultVoice
 }
 
-async function resolveVoiceForText(
+async function resolveSpeechLanguage(
   text: string,
-  ttsConfig: TTSConfig,
+  language: SpeechLanguage | undefined,
   enableLLM: boolean,
-  forcedVoice?: string,
-): Promise<string> {
-  if (forcedVoice) {
-    log.debug("Using forced voice for text", {
-      text,
-      forcedVoice,
-    })
-    return forcedVoice
-  }
-
+): Promise<ReadAloudLanguage> {
+  if (typeof language === "function") return language()
+  if (language) return language
   const detectedLanguage = await detectLanguage(text, {
     minLength: 0,
     enableLLM,
@@ -134,13 +136,16 @@ async function resolveVoiceForText(
     // what happened and how to choose a working detection mode.
     llmFallbackToastContext: "speak",
   })
-  log.debug("Resolving voice for text", {
-    text,
-    detectedLanguage,
-    enableLLM,
-  })
+  return detectedLanguage
+    ? { language: detectedLanguage, source: "detected" }
+    : { language: null, source: "fallback" }
+}
 
-  return selectTTSVoice(ttsConfig, detectedLanguage)
+function toLanguageAnalytics({
+  language,
+  source,
+}: ReadAloudLanguage): ObservedByFeature["text_to_speech"] {
+  return { language_source: source, ...(language && { speech_language: language }) }
 }
 
 function getTTSFriendlyErrorDescription(error: Error): string | undefined {
@@ -265,7 +270,7 @@ export function useTextToSpeech(
     meta: {
       suppressToast: true,
     },
-    mutationFn: async ({ text, ttsConfig, analyticsContext, forcedVoice, replay }) => {
+    mutationFn: async ({ text, ttsConfig, analyticsContext, forcedVoice, language, replay }) => {
       stop()
       shouldStopRef.current = false
 
@@ -276,29 +281,38 @@ export function useTextToSpeech(
       // must also check that it is still the active request; otherwise it
       // would resume, start its audio over the newer one and flip its state.
       const isSuperseded = () => shouldStopRef.current || activeRequestIdRef.current !== requestId
+      // A voice sample names its voice, not a language.
+      let analytics: TextToSpeechAnalytics & ObservedByFeature["text_to_speech"] = analyticsContext
       try {
-        await runPlayback(requestId, isSuperseded, {
-          text,
-          ttsConfig,
-          analyticsContext,
-          forcedVoice,
-        })
+        let voice = forcedVoice
+        if (!voice) {
+          const resolved = await resolveSpeechLanguage(
+            text,
+            language,
+            languageDetection.mode === "llm",
+          )
+          log.debug("Resolved the language to read in", { text, ...resolved })
+          analytics = { ...analyticsContext, ...toLanguageAnalytics(resolved) }
+          voice = selectTTSVoice(ttsConfig, resolved.language)
+        }
+        if (isSuperseded()) return
+        await runPlayback(requestId, isSuperseded, { text, ttsConfig, voice, analytics })
       } catch (error) {
         // A run the user already stopped or replaced reports nothing.
         if (isSuperseded()) return
         // The failed run may have left its audio playing.
         activeRequestIdRef.current = null
         stopPlayback({ requestId })
+        void trackFeatureUsed({
+          ...analytics,
+          outcome: "failure",
+          failure_reason: classifyFailureReason(error),
+        })
         throw error
       }
     },
     onError: (error, variables) => {
       log.warn("Text-to-speech playback failed", { error })
-      void trackFeatureUsed({
-        ...variables.analyticsContext,
-        outcome: "failure",
-        failure_reason: classifyFailureReason(error),
-      })
       if (!variables.quiet) {
         toastManager.add({
           type: "error",
@@ -340,19 +354,20 @@ export function useTextToSpeech(
   async function runPlayback(
     requestId: string,
     isSuperseded: () => boolean,
-    { text, ttsConfig, analyticsContext, forcedVoice }: PlayAudioParams,
+    {
+      text,
+      ttsConfig,
+      voice: selectedVoice,
+      analytics,
+    }: {
+      text: string
+      ttsConfig: TTSConfig
+      voice: string
+      analytics: TextToSpeechAnalytics & ObservedByFeature["text_to_speech"]
+    },
   ) {
     let didStartPlayback = false
 
-    const selectedVoice = await resolveVoiceForText(
-      text,
-      ttsConfig,
-      languageDetection.mode === "llm",
-      forcedVoice,
-    )
-    if (isSuperseded()) {
-      return
-    }
     const chunks = splitTextByUtf8Bytes(text)
     setTotalChunks(chunks.length)
     await preparePlayback()
@@ -442,7 +457,7 @@ export function useTextToSpeech(
 
     if (didStartPlayback) {
       void trackFeatureUsed({
-        ...analyticsContext,
+        ...analytics,
         outcome: "success",
       })
     }
@@ -455,6 +470,7 @@ export function useTextToSpeech(
     ttsConfig: TTSConfig,
     options?: {
       forcedVoice?: string
+      language?: SpeechLanguage
       surface?: SurfaceByFeature["text_to_speech"]
       quiet?: boolean
       // False where the caller shows only the runs it starts itself: the
@@ -469,6 +485,7 @@ export function useTextToSpeech(
       text,
       ttsConfig,
       forcedVoice: options?.forcedVoice,
+      language: options?.language,
       quiet: options?.quiet,
       readAgainOnSwitch: options?.readAgainOnSwitch,
       analyticsContext: {

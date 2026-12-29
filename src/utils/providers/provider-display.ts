@@ -1,4 +1,4 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import type { Theme } from "@/types/config/theme"
 import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
@@ -22,10 +22,47 @@ export interface SystemProviderSelectorItem {
   available?: boolean
   disabled?: boolean
   /**
-   * The cheapest plan this account would need to run the option, shown as a
-   * badge. Absent when it can run it already, or a plan would not help.
+   * The cheapest plan this account would need to run the option, shown as an
+   * upgrade badge. Absent when it can run it already, or a plan would not help.
    */
   upgradeTo?: HostedAiUpgradePlan
+  /**
+   * How fast the model uses credit, as a multiple of another listed model's
+   * rate (`baselineName`). Absent when the list does not say, or names a
+   * model it does not list.
+   */
+  creditRate?: BuiltInAiCreditRate
+}
+
+export interface BuiltInAiCreditRate {
+  /** Already rounded to one decimal by the server. */
+  multiple: number
+  baselineName: string
+}
+
+/**
+ * The badge at the end of an option's menu row, or null for none: the plan the
+ * account lacks for it, which leads to pricing, or else how many times as fast
+ * as the baseline model it uses credit, when that is more than once. A model
+ * the account can already run gets no plan badge, whatever its tier.
+ */
+export type ProviderOptionBadge =
+  | { kind: "upgrade"; plan: HostedAiUpgradePlan }
+  | ({ kind: "creditRate" } & BuiltInAiCreditRate)
+
+export function getProviderOptionBadge(
+  provider: ProviderSelectorOption,
+): ProviderOptionBadge | null {
+  if (!isSystemProviderSelectorItem(provider)) {
+    return null
+  }
+  if (provider.upgradeTo) {
+    return { kind: "upgrade", plan: provider.upgradeTo }
+  }
+  if (provider.creditRate && provider.creditRate.multiple > 1) {
+    return { kind: "creditRate", ...provider.creditRate }
+  }
+  return null
 }
 
 export type ProviderSelectorOption = ProviderConfig | SystemProviderSelectorItem

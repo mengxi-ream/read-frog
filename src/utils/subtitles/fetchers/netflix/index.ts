@@ -7,8 +7,11 @@ import {
   NETFLIX_SUBTITLES_RESPONSE_TYPE,
   POST_MESSAGE_TIMEOUT_MS,
 } from "@/utils/constants/subtitles"
-import { i18n } from "@/utils/i18n"
-import { NoSubtitlesError, OverlaySubtitlesError } from "@/utils/subtitles/errors"
+import {
+  NoSubtitlesError,
+  SubtitlesTimeoutError,
+  TrackFileNotLoadedError,
+} from "@/utils/subtitles/errors"
 import { postMessageRequest } from "../post-message-request"
 import { parseTtml } from "../ttml"
 
@@ -68,14 +71,14 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
 
     // No reply, or a player that never became ready: either way the wait ran out.
     if (!response || response.movieId === null) {
-      throw new OverlaySubtitlesError(i18n.t("subtitles.errors.fetchSubTimeout"))
+      throw new SubtitlesTimeoutError()
     }
     if (!response.translatable) {
       throw new NoSubtitlesError()
     }
     // The video has a usable track, but its subtitle file never reached the page script.
     if (!response.ttml) {
-      throw new OverlaySubtitlesError(i18n.t("subtitles.errors.trackFileNotLoaded"))
+      throw new TrackFileNotLoadedError()
     }
 
     const parsed = parseTtml(response.ttml)
@@ -124,6 +127,12 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
 
   showNativeSubtitles(): void {
     void requestNetflixSubtitles("restore")
+  }
+
+  // Puts back the track the latest load in this tab switched away from, the subtitles
+  // feature's load included: the page keeps one such record a tab.
+  async restorePlayerCaptions(): Promise<void> {
+    await requestNetflixSubtitles("restore")
   }
 
   cleanup(): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { truncateText } from "../truncate-text"
+import { sliceTextFrom, truncateText } from "../truncate-text"
 
 // One emoji, two UTF-16 units: "😀".
 const EMOJI = "😀"
@@ -41,5 +41,33 @@ describe("truncateText", () => {
     expect(truncateText("abc", 0)).toBe("")
     expect(truncateText("abc", -1)).toBe("")
     expect(truncateText(EMOJI, 1)).toBe("")
+  })
+})
+
+describe("sliceTextFrom", () => {
+  it("cuts like slice when the cut falls between characters", () => {
+    expect(sliceTextFrom("abcdefghij", 4)).toBe("efghij")
+    expect(sliceTextFrom(`ab${EMOJI}cd`, 2)).toBe(`${EMOJI}cd`)
+    expect(sliceTextFrom(`ab${EMOJI}cd`, 4)).toBe("cd")
+  })
+
+  it("drops an emoji the cut would split in half", () => {
+    const cut = sliceTextFrom(`ab${EMOJI}cd`, 3)
+
+    expect(cut).toBe("cd")
+    expect(cut.isWellFormed()).toBe(true)
+  })
+
+  it("splits no emoji wherever it starts", () => {
+    const text = `a${EMOJI}${EMOJI}b${EMOJI}`
+
+    for (let start = -1; start <= text.length + 1; start++) {
+      const cut = sliceTextFrom(text, start)
+      expect(cut.isWellFormed()).toBe(true)
+      expect(text.endsWith(cut)).toBe(true)
+      expect(text.slice(Math.max(0, start)).length - cut.length).toBeLessThanOrEqual(1)
+    }
+    expect(sliceTextFrom(text, 0)).toBe(text)
+    expect(sliceTextFrom(text, text.length)).toBe("")
   })
 })

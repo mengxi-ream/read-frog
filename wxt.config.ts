@@ -1,19 +1,29 @@
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 import process from "node:process"
 import ViteYaml from "@modyfi/vite-plugin-yaml"
 import { defineConfig } from "wxt"
 import { z } from "zod"
-import { escapeNoncharactersPlugin } from "./scripts/escape-noncharacters"
+import { escapeNoncharactersPlugin, holdsNoncharacter } from "./scripts/escape-noncharacters"
 import {
   createExtensionClientEnvSchema,
   isLocalPackagesEnabled,
   LOCAL_PACKAGES_DEDUPE,
   resolveExtensionEnv,
 } from "./src/env/shared"
+import { CONTENT_LOADER_SCRIPT_FILE } from "./src/utils/content-runtime/parts"
 
 const WXT_API_KEY_PATTERN = /^WXT_.*API_KEY/
 // entrypoints/content-runtime, the ES module behind every page's content scripts
 const CONTENT_RUNTIME_NAME = "content-runtime"
+// Entrypoints whose files run in a page. Chrome refuses to inject a file with a
+// Unicode noncharacter in it (see escape-noncharacters); only the content
+// runtime's, which are imported, could have one.
+const IN_PAGE_ENTRYPOINT_TYPES = new Set(["content-script", "unlisted-script"])
+// The most a script that goes into every iframe of a page may weigh, as a news
+// page has hundreds of them. An import that reached Zod once took the iframe
+// selection trigger from 8 to 108 KB, and nobody noticed (#2428).
+const EVERY_IFRAME_SCRIPT_MAX_BYTES = 30_000
 const ALLOWED_BUNDLED_API_KEYS = new Set(["WXT_POSTHOG_API_KEY"])
 const useLocalPackages = isLocalPackagesEnabled(process.env)
 const shouldSkipEnvValidation = process.env.WXT_SKIP_ENV_VALIDATION === "true"
@@ -36,6 +46,7 @@ export default defineConfig({
         "@read-frog/definitions": path.resolve(monorepoRoot, "packages/definitions/src"),
         "@read-frog/api-contract": path.resolve(monorepoRoot, "packages/api-contract/src"),
         "@read-frog/layout-engine": path.resolve(monorepoRoot, "packages/layout-engine/src"),
+        "@read-frog/providers": path.resolve(monorepoRoot, "packages/providers/src"),
       }
     : {},
   manifest: ({ mode, browser }) => ({
@@ -89,6 +100,17 @@ export default defineConfig({
         resources: [`${CONTENT_RUNTIME_NAME}.js`, `${CONTENT_RUNTIME_NAME}/*`],
         matches: ["*://*/*", "file:///*"],
       },
+      // The side panel's page as the page shows it, where the browser has no panel of its own
+      // to open (utils/in-page-panel.ts).
+      {
+        resources: ["in-page-panel.html"],
+        matches: ["*://*/*", "file:///*"],
+      },
+      // The popup's page as the floating button's gear shows it beside itself (utils/in-page-popup.ts).
+      {
+        resources: ["in-page-popup.html"],
+        matches: ["*://*/*", "file:///*"],
+      },
     ],
     // Firefox-specific settings for MV3
     ...(browser === "firefox" && {
@@ -119,8 +141,46 @@ export default defineConfig({
     "zip:start": () => {
       if (useLocalPackages) throw new Error("Do not zip a build made with local packages")
     },
+    // On the files themselves, as it is the bundler that decides how a character is written:
+    // a new version of it left Chat unable to read any page (1.71.0), with every test passing.
+    "build:done": async (wxt, output) => {
+      for (const { entrypoints, chunks } of output.steps) {
+        const built = [entrypoints].flat()
+        if (!built.some(({ type }) => IN_PAGE_ENTRYPOINT_TYPES.has(type))) continue
+        const runsInAllFrames = built.some(
+          (entrypoint) =>
+            entrypoint.type === "content-script" &&
+            entrypoint.options.allFrames &&
+            entrypoint.options.matches?.includes("*://*/*"),
+        )
+        for (const { fileName } of chunks) {
+          if (!/\.(?:js|css)$/.test(fileName)) continue
+          const code = await readFile(path.join(wxt.config.outDir, fileName), "utf8")
+          if (holdsNoncharacter(code)) {
+            throw new Error(`${fileName} holds a Unicode noncharacter, so Chrome will not load it`)
+          }
+          // The background puts the loader into the iframes of a translated page. Not
+          // checked on the dev server, whose files are unminified and carry an inline
+          // source map.
+          const goesIntoEveryIframe =
+            runsInAllFrames || `/${fileName}` === CONTENT_LOADER_SCRIPT_FILE
+          if (
+            goesIntoEveryIframe &&
+            wxt.config.command === "build" &&
+            code.length > EVERY_IFRAME_SCRIPT_MAX_BYTES
+          ) {
+            throw new Error(
+              `${fileName} goes into every iframe of a page, so it may weigh ${EVERY_IFRAME_SCRIPT_MAX_BYTES} bytes at most, not ${code.length}`,
+            )
+          }
+        }
+      }
+    },
     "vite:build:extendConfig": (entrypoints, viteConfig) => {
       const entrypoint = entrypoints.length === 1 ? entrypoints[0] : undefined
+      if (entrypoint && IN_PAGE_ENTRYPOINT_TYPES.has(entrypoint.type)) {
+        viteConfig.plugins = [...(viteConfig.plugins ?? []), escapeNoncharactersPlugin()]
+      }
       if (entrypoint?.type === "unlisted-script" && entrypoint.name === CONTENT_RUNTIME_NAME) {
         // WXT builds every script as one IIFE. The content runtime is imported
         // as an ES module instead, so it can leave code (such as the locales
@@ -140,10 +200,6 @@ export default defineConfig({
         return
       }
       if (entrypoint?.type !== "content-script") return
-
-      // Chrome loads a content script file only if it holds no Unicode
-      // noncharacter, which Temml's lexer has (see escape-noncharacters).
-      viteConfig.plugins = [...(viteConfig.plugins ?? []), escapeNoncharactersPlugin()]
 
       const output = viteConfig.build?.rollupOptions?.output
       if (!output) return

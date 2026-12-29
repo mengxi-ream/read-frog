@@ -9,7 +9,7 @@ import {
   getPageTranslationEnabled,
   getPageTranslationState,
   isPageTranslationStateInUrlScope,
-} from "./page-translation-state"
+} from "@/utils/page-translation-state"
 import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/browser-action-icon")

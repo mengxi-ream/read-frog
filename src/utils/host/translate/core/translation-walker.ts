@@ -9,13 +9,11 @@ import {
   WALKED_ATTRIBUTE,
 } from "../../../constants/dom-labels"
 import {
-  isBlockTransNode,
   isHTMLElement,
   isNaturalBlockTransNode,
   isSiteRuleForceBlockStyleElement,
-  isTextNode,
-  isTransNode,
 } from "../../dom/filter"
+import { endsParagraphRun } from "../../dom/traversal"
 import { translateNodes } from "./translation-modes"
 import { getTranslationOnlyAnchorState } from "./translation-state"
 
@@ -73,13 +71,13 @@ export async function translateWalkedElement(
   const promises: Promise<void>[] = []
 
   if (element.hasAttribute(PARAGRAPH_ATTRIBUTE)) {
-    let hasBlockNodeChild = false
+    let hasRunEndingChild = false
     let hasBlockLayoutChild = false
 
     for (const child of element.childNodes) {
       if (isHTMLElement(child)) {
-        if (child.hasAttribute(BLOCK_ATTRIBUTE)) {
-          hasBlockNodeChild = true
+        if (endsParagraphRun(child, config, walkId)) {
+          hasRunEndingChild = true
         }
         if (
           isNaturalBlockTransNode(child) ||
@@ -93,14 +91,14 @@ export async function translateWalkedElement(
     const computedStyle = window.getComputedStyle(element)
     const isFlexParent = computedStyle.display.includes("flex")
 
-    if (!hasBlockNodeChild) {
+    if (!hasRunEndingChild) {
       promises.push(translateNodes([element], walkId, toggle, config, false, forceRetranslation))
     } else {
       // prevent children change during iteration
       const children = [...element.childNodes]
       let consecutiveInlineNodes: ChildNode[] = []
       for (const child of children) {
-        if (isTransNode(child) && isBlockTransNode(child) && !isTextNode(child)) {
+        if (endsParagraphRun(child, config, walkId)) {
           // A Node-only forced block may split the translation run without
           // changing wrapper layout. Natural block children and the combined
           // Node+Style shape produced by legacy force-block migration retain

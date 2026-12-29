@@ -30,7 +30,11 @@ export function DifficultWordCard({
 }: {
   open: boolean
   anchor: SelectionPopoverPosition | null
-  /** A new word remounts the card at its place. */
+  /**
+   * A new word remounts the card: at the word, or, while a window is pinned
+   * (this card or another one, whose place and pin it then takes), in that
+   * window's place.
+   */
   mountKey: number
   onClose: () => void
   onKnown: () => void
@@ -71,7 +75,7 @@ export function DifficultWordCard({
           <CustomActionPanel.Footer onSave={onSave}>
             <Button
               type="button"
-              variant="outline"
+              variant="accent"
               size="sm"
               className={cn("min-w-0", SELECTION_TOOLBAR_FOOTER_COMPACT_CLASSES.button)}
               title={i18n.t("difficultWords.knownDescription")}

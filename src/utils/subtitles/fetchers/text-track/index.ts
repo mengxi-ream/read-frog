@@ -13,6 +13,8 @@ interface TextTrackFetcherOptions {
   resolveVideo: () => HTMLVideoElement | null
   getVideoId: () => string | null
   isSourceTrack?: (track: TextTrack) => boolean
+  // A track the player shows that the reader chose there; it is read whatever `isSourceTrack` says.
+  isPlayerPick?: (track: TextTrack) => boolean
   // A track that may count from a broadcast hour; only these are moved back onto the video.
   isBroadcastTimed?: (track: TextTrack) => boolean
 }
@@ -23,6 +25,8 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   private subtitles: SubtitlesFragment[] = []
   private sourceLanguage = ""
   private cachedTrackHash: string | null = null
+  // Kept after a failed load, so a track poll does not load the same track again on every tick.
+  private attemptedTrackHash: string | null = null
   private playerModes = new Map<TextTrack, TextTrackMode>()
   private rehideTimer: ReturnType<typeof setTimeout> | null = null
   private watchedTracks: TextTrackList | null = null
@@ -45,6 +49,7 @@ export class TextTrackFetcher implements SubtitlesFetcher {
     }
 
     const track = this.selectTrack(video)
+    this.attemptedTrackHash = track ? this.buildTrackHash(track) : null
     if (!track) {
       throw new NoSubtitlesError()
     }
@@ -92,10 +97,13 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   }
 
   async shouldUseSameTrack(): Promise<boolean> {
+    // A video missing for a moment is no track change; a navigation or a leave handles one gone.
+    if (!this.options.resolveVideo()) return true
+    const picked = this.pickedTrackHash()
+    // Cues still held from another track are not this one's, so that track is loaded again.
     return (
-      this.subtitles.length > 0 &&
-      !!this.cachedTrackHash &&
-      this.pickedTrackHash() === this.cachedTrackHash
+      picked === this.attemptedTrackHash &&
+      (this.cachedTrackHash === null || this.cachedTrackHash === picked)
     )
   }
 
@@ -127,6 +135,7 @@ export class TextTrackFetcher implements SubtitlesFetcher {
     this.subtitles = []
     this.sourceLanguage = ""
     this.cachedTrackHash = null
+    this.attemptedTrackHash = null
   }
 
   private buildTrackHash(track: TextTrack): string {
@@ -140,13 +149,19 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   }
 
   private selectTrack(video: HTMLVideoElement): TextTrack | null {
-    const { isSourceTrack } = this.options
-    const candidates = Array.from(video.textTracks).filter(
-      (track) => SUBTITLE_KINDS.has(track.kind) && (!isSourceTrack || isSourceTrack(track)),
+    const { isSourceTrack, isPlayerPick } = this.options
+    const subtitleTracks = Array.from(video.textTracks).filter((track) =>
+      SUBTITLE_KINDS.has(track.kind),
     )
+    // A track the player shows is still its pick once we hide it under our overlay.
+    const isShown = (track: TextTrack) => (this.playerModes.get(track) ?? track.mode) === "showing"
+    const candidates = subtitleTracks.filter((track) => !isSourceTrack || isSourceTrack(track))
+    const playerPick = isPlayerPick
+      ? subtitleTracks.find((track) => isShown(track) && isPlayerPick(track))
+      : undefined
     return (
-      // A track the player shows is still its pick once we hide it under our overlay.
-      candidates.find((track) => (this.playerModes.get(track) ?? track.mode) === "showing") ??
+      playerPick ??
+      candidates.find(isShown) ??
       candidates.find((track) => track.kind === "subtitles") ??
       candidates[0] ??
       null

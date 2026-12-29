@@ -9,7 +9,7 @@ import type {
 } from "@/types/config/selection-toolbar"
 import type { GuideDictionaryNotebaseTracking } from "@/utils/guide/dictionary-notebase"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useAtom, useSetAtom, useStore } from "jotai"
+import { useSetAtom, useStore } from "jotai"
 import { useRef, useState } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
@@ -26,10 +26,7 @@ import { sendMessage } from "@/utils/message"
 import { buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { trackNoteSaveCompleted, trackNoteSaveRequested } from "@/utils/note-save/analytics"
 import {
-  classifyConnectedNotebaseOwnership,
   createNotebaseConnectedAccountSnapshot,
-  isConnectedNotebaseInList,
-  refreshNotebaseConnectionAccountSnapshot,
   sanitizeCustomActionNotebaseConnection,
 } from "@/utils/notebase/connection"
 import {
@@ -39,11 +36,11 @@ import {
   isORPCUnauthorizedError,
   isORPCValidationError,
 } from "@/utils/notebase/errors"
+import { openLinkedNotebase } from "@/utils/notebase/linked-notebase"
 import {
   buildNotebaseRowCells,
   getUndecidedOutputFields,
   skipNotebaseFields,
-  validateNotebaseMappings,
 } from "@/utils/notebase/mapping"
 import {
   createPendingConnectedNotebaseSave,
@@ -51,7 +48,10 @@ import {
   getNotebaseDetailUrl,
 } from "@/utils/notebase/pending-save"
 import { orpc, orpcClient } from "@/utils/orpc/client"
-import { showNotebaseLimitExceededToast } from "./notebase-limit-toast"
+import {
+  showNotebaseConnectionInvalidToast,
+  showNotebaseLimitExceededToast,
+} from "./notebase-toasts"
 import { saveToNotebaseDialogAtom } from "./save-to-notebase-dialog-atom"
 
 export type SaveToNotebaseOutcome = "saved" | "dialog_opened" | "failed"
@@ -60,6 +60,8 @@ export interface SaveToNotebaseRequest {
   action: SelectionToolbarCustomAction
   /** One record per note, keyed by output-field name. */
   results: Array<Record<string, unknown>>
+  /** How many of `results` the reader edited before saving. */
+  editedNoteCount?: number
   analyticsSource?: SaveToNotebaseAnalyticsSource
   surface?: SurfaceByFeature["note_save"]
   /**
@@ -94,9 +96,7 @@ function toNoteSaveContext(attempt: DirectNoteSaveAttempt) {
  * multi-result requests batch rows through `notebaseRow.createMany`.
  */
 export function useSaveToNotebase() {
-  const [selectionToolbarConfig, setSelectionToolbarConfig] = useAtom(
-    configFieldsAtomMap.selectionToolbar,
-  )
+  const setSelectionToolbarConfig = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const setSaveToNotebaseDialog = useSetAtom(saveToNotebaseDialogAtom)
   const queryClient = useQueryClient()
   const { data: session } = authClient.useSession()
@@ -194,15 +194,20 @@ export function useSaveToNotebase() {
           },
         },
         data: {
-          secondaryAction: {
-            children: i18n.t("action.saveToNotebaseGoConfigure"),
-            onClick: () => {
-              toastManager.close(warningToastId)
-              void sendMessage("openOptionsPage", {
-                route: buildCustomActionOptionsRoute(undecided.actionId, { tab: "notebase" }),
-              })
+          secondaryActions: [
+            {
+              children: i18n.t("action.saveToNotebaseGoConfigure"),
+              onClick: () => {
+                toastManager.close(warningToastId)
+                void sendMessage("openOptionsPage", {
+                  route: buildCustomActionOptionsRoute(undecided.actionId, {
+                    tab: "save",
+                    card: "notebase",
+                  }),
+                })
+              },
             },
-          },
+          ],
         },
       })
       return
@@ -218,25 +223,6 @@ export function useSaveToNotebase() {
           void sendMessage("openPage", {
             url: notebaseUrl,
             active: true,
-          })
-        },
-      },
-    })
-  }
-
-  const buildConnectionInvalidToast = (
-    actionId: string,
-    title = i18n.t("action.saveToNotebaseConnectionInvalid"),
-  ) => {
-    const toastId = toastManager.add({
-      type: "error",
-      title,
-      actionProps: {
-        children: i18n.t("action.openCustomActions"),
-        onClick: () => {
-          toastManager.close(toastId)
-          void sendMessage("openOptionsPage", {
-            route: buildCustomActionOptionsRoute(actionId, { tab: "notebase" }),
           })
         },
       },
@@ -344,7 +330,12 @@ export function useSaveToNotebase() {
 
     const startedAt = Date.now()
     const saveSource: NoteSaveSurface = analyticsSource ?? "custom_action"
-    trackNoteSaveRequested({ surface, saveSource, noteCount: results.length })
+    trackNoteSaveRequested({
+      surface,
+      saveSource,
+      noteCount: results.length,
+      editedNoteCount: request.editedNoteCount ?? 0,
+    })
 
     // A failure before the row write ends the request here, so it reports a
     // completion too: a request without one should only mean an abandoned login.
@@ -413,7 +404,7 @@ export function useSaveToNotebase() {
     // reader to log in for it, or call the connection out of date.
     if (connection.mappings.length === 0) {
       trackFailedBeforeWrite("validation")
-      buildConnectionInvalidToast(action.id, i18n.t("action.saveToNotebaseNoFieldSaved"))
+      showNotebaseConnectionInvalidToast(action.id, i18n.t("action.saveToNotebaseNoFieldSaved"))
       return "failed"
     }
 
@@ -449,54 +440,34 @@ export function useSaveToNotebase() {
 
     setIsPreparingSave(true)
     try {
-      const notebases = await orpcClient.notebase.list({})
-      const ownership = classifyConnectedNotebaseOwnership({
-        connection,
-        currentAccount,
-        isOwned: isConnectedNotebaseInList(connection, notebases),
-      })
+      const linked = await openLinkedNotebase(store, action, connection, currentAccount)
 
-      if (ownership.kind === "notebase_unavailable") {
+      if (linked.kind === "notebase_unavailable") {
         return await openCreateOrConnectDialog()
       }
 
-      if (ownership.kind === "foreign_account") {
+      if (linked.kind === "foreign_account") {
         return await openForeignConnectionDialog(connection.connectedAccount)
       }
 
-      const schema = await orpcClient.notebase.getSchema({ id: connection.notebaseId })
-      const refreshedConnection = refreshNotebaseConnectionAccountSnapshot(
-        connection,
-        currentAccount,
-        schema.name,
-      )
-      await setSelectionToolbarConfig({
-        ...patchSelectionToolbarAction(selectionToolbarConfig, action.id, {
-          notebaseConnection: refreshedConnection,
-        }),
-      })
-
-      const actionWithRefreshedConnection = {
-        ...action,
-        notebaseConnection: refreshedConnection,
-      }
-      const mappingValidation = validateNotebaseMappings(actionWithRefreshedConnection, schema)
-      if (mappingValidation.kind !== "valid") {
+      if (linked.kind === "mappings_invalid") {
         trackFailedBeforeWrite("validation")
-        buildConnectionInvalidToast(action.id)
+        showNotebaseConnectionInvalidToast(action.id)
         return "failed"
       }
 
+      const { action: linkedAction, schema } = linked
+      const { notebaseConnection } = linkedAction
       const cellsList = results.map(
-        (result) => buildNotebaseRowCells(actionWithRefreshedConnection, schema, result).cells,
+        (result) => buildNotebaseRowCells(linkedAction, schema, result).cells,
       )
-      savingNotebaseNameRef.current = refreshedConnection.notebaseNameSnapshot
-      const undecidedFields = getUndecidedOutputFields(actionWithRefreshedConnection)
+      savingNotebaseNameRef.current = notebaseConnection.notebaseNameSnapshot
+      const undecidedFields = getUndecidedOutputFields(linkedAction)
       savingUndecidedFieldsRef.current =
         undecidedFields.length > 0
           ? {
               actionId: action.id,
-              notebaseId: refreshedConnection.notebaseId,
+              notebaseId: notebaseConnection.notebaseId,
               fieldIds: undecidedFields.map((field) => field.id),
               fieldNames: undecidedFields.map((field) => field.name),
             }
@@ -518,7 +489,7 @@ export function useSaveToNotebase() {
         if (cellsList.length === 1 && firstCells) {
           await saveMutation.mutateAsync({
             input: {
-              notebaseId: refreshedConnection.notebaseId,
+              notebaseId: notebaseConnection.notebaseId,
               data: {
                 cells: firstCells,
                 ...originField,
@@ -529,7 +500,7 @@ export function useSaveToNotebase() {
         } else {
           await saveManyMutation.mutateAsync({
             input: {
-              notebaseId: refreshedConnection.notebaseId,
+              notebaseId: notebaseConnection.notebaseId,
               rows: cellsList.map((cells) => ({ cells, ...originField })),
             },
             attempt,
@@ -541,10 +512,6 @@ export function useSaveToNotebase() {
 
       return "saved"
     } catch (error) {
-      if (isORPCNotFoundError(error)) {
-        return await openCreateOrConnectDialog()
-      }
-
       trackFailedBeforeWrite(classifyFailureReason(error))
       if (isORPCUnauthorizedError(error)) {
         toastManager.add({
@@ -560,7 +527,7 @@ export function useSaveToNotebase() {
       }
 
       if (isORPCValidationError(error)) {
-        buildConnectionInvalidToast(action.id)
+        showNotebaseConnectionInvalidToast(action.id)
         return "failed"
       }
 

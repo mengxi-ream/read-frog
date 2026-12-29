@@ -150,21 +150,24 @@
     ],
     "includeSelectors": [
       "[data-testid='tweetText']",
-      "[style*='-webkit-line-clamp']",
+      "[style*='-webkit-line-clamp']:not([data-testid=socialContext])",
       ".tweet-text",
       "[data-testid='tweet'] [class='css-175oi2r r-13awgt0 r-eqz5dr r-iphfwy r-3o4zer r-ttdzmv']",
-      "[data-testid='tweet'] .css-175oi2r span",
+      "[data-testid='article-cover-image'] + div [dir=auto]",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]",
+      "[data-testid='cardPoll'] [role=radio] div[dir=ltr]",
       ".js-quoted-tweet-text",
       "[data-testid='card.layoutSmall.detail'] > div:nth-child(2)",
       "[data-testid='developerBuiltCardContainer'] > div:nth-child(2)",
       "[data-testid='card.layoutLarge.detail'] > div:nth-child(2)",
-      "[data-testid='cellInnerDiv'] div[data-testid='UserCell'] > div> div:nth-child(2)",
+      "[data-testid='UserCell'] > div > div:nth-child(2) > [dir=auto]",
       "[data-testid='UserDescription']",
       "[data-testid='HoverCard'] div[dir=auto]",
       "[data-testid='HoverCard'] span[dir=auto]",
       "[data-testid='HoverCard'] [role='dialog'] div[dir=ltr]",
       "[data-testid='birdwatch-pivot'] div[dir=ltr]",
-      "[data-testid='twitterArticleReadView']",
+      "[data-testid='twitter-article-title']",
+      "[data-testid='twitterArticleRichTextView']",
       "[aria-label='Grok']",
       "[role=dialog]",
       "[class='css-175oi2r r-1awozwy r-13awgt0 r-1rnoaur r-13qz1uu']",
@@ -211,6 +214,7 @@
       "[data-testid=videoComponent]",
       "[dir=auto].whitespace-pre-wrap > button",
       ".x-article-code",
+      "[data-testid='markdown-code-block']",
       "[data-article-part='body'] article .x-middot-group",
       "[data-article-part='body'] article [data-engagement-action]"
     ],
@@ -227,11 +231,12 @@
     "injectedCss.add": [
       "[data-testid='card.layoutLarge.detail'] > div:nth-child(2) {-webkit-line-clamp: unset!important;}",
       "[data-testid='card.layoutSmall.detail'] > div:nth-child(2) {-webkit-line-clamp: unset!important;}",
-      "[data-testid='tweetText'],[style*='-webkit-line-clamp'] {-webkit-line-clamp: unset!important;}",
-      "[role=dialog] [style*='webkit-line-clamp'] {-webkit-line-clamp: unset!important;}",
+      "[data-testid='tweetText']:not(div:has([data-testid='article-cover-image']) + [data-testid='testCondensedMedia'] + div *),[style*='-webkit-line-clamp']:not(div:has([data-testid='article-cover-image']) + [data-testid='testCondensedMedia'] + div *) {-webkit-line-clamp: unset!important;}",
       ".r-h9hxbl{width:unset;}",
       "[aria-label=Grok] [data-testid=ScrollSnap-SwipeableList] [role=presentation] > div > div { max-height: unset !important; }",
-      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}"
+      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}"
     ]
   },
   {
@@ -783,6 +788,7 @@
   },
   {
     "id": "youtube",
+    "description": "YouTube folds long comments and posts, the title in the Shorts player and the snippets in search results, which hides a translation added at their end. Unfold the ones that hold a translation or an error. Comments and posts are found by the id of their text, because YouTube renames the components around them and folds other texts with the same expander, such as the description of a channel's featured video, which must stay short. Hide Read more and Show less too: YouTube leaves one on a text opened before its translation came, where it does nothing. An expander that folds by height is not unfolded, so it keeps them",
     "matches": "www.youtube.com",
     "includeSelectors": [
       "yt-formatted-string[slot=content].ytd-comment-renderer",
@@ -813,7 +819,7 @@
     "injectedCss.add": [
       "yt-formatted-string.ytd-watch-metadata {-webkit-line-clamp: unset !important;max-height: unset !important;}"
     ],
-    "injectedCss": ".read-frog-translated-content-wrapper img { width: 16px; height: 16px }\n.metadata-snippet-container {max-height: unset !important;}\n.read-frog-translated-content-wrapper {text-align: left;}\n.read-frog-translated-content-wrapper[dir=rtl] {text-align: right;}\n#commentCanvas .cmt {display:flex;flex-direction: column;}\n#commentCanvas .cmt font br {display: none;}\n#video-title,h1.ytd-watch-metadata,.ytd-video-renderer,.yt-lockup-metadata-view-model-wiz__title {-webkit-line-clamp: unset !important;max-height: unset !important;}\nyt-formatted-string#video-title,.ShortsLockupViewModelHostOutsideMetadataTitle {-webkit-line-clamp: unset !important;max-height: unset !important;}\nytd-expander.ytd-comment-renderer {--ytd-expander-max-lines: 1000;}\n.page-header-view-model-wiz__page-header-title--page-header-title-large {-webkit-line-clamp: unset !important;max-height: unset !important;}\n#title,#video-title,.yt-lockup-metadata-view-model__title,.ytLockupMetadataViewModelTitle,.shortsLockupViewModelHostOutsideMetadataTitle,h1.ytd-watch-metadata,.ytwFeedAdMetadataViewModelHostTextsStyleStandardHeadline {-webkit-line-clamp: unset !important;max-height: unset !important;}",
+    "injectedCss": ".read-frog-translated-content-wrapper img { width: 16px; height: 16px }\n.metadata-snippet-container {max-height: unset !important;}\n.read-frog-translated-content-wrapper {text-align: left;}\n.read-frog-translated-content-wrapper[dir=rtl] {text-align: right;}\n#commentCanvas .cmt {display:flex;flex-direction: column;}\n#commentCanvas .cmt font br {display: none;}\n#video-title,h1.ytd-watch-metadata,.ytd-video-renderer,.yt-lockup-metadata-view-model-wiz__title {-webkit-line-clamp: unset !important;max-height: unset !important;}\nyt-formatted-string#video-title,.ShortsLockupViewModelHostOutsideMetadataTitle {-webkit-line-clamp: unset !important;max-height: unset !important;}\nytd-expander[should-use-number-of-lines]:has(#content-text :is(.read-frog-translated-inline-content,.read-frog-translated-block-content,.read-frog-translation-error-container)) {--ytd-expander-max-lines: 1000 !important;}\nytd-expander[should-use-number-of-lines]:has(#content-text :is(.read-frog-translated-inline-content,.read-frog-translated-block-content,.read-frog-translation-error-container)) > :is(#more,#less) {display: none !important;}\n.metadata-snippet-container-one-line:has(.read-frog-translated-inline-content,.read-frog-translated-block-content,.read-frog-translation-error-container) {white-space: normal !important;}\n.ytShortsVideoTitleViewModelShortsVideoTitle:has(.read-frog-translated-inline-content,.read-frog-translated-block-content,.read-frog-translation-error-container) {-webkit-line-clamp: unset !important;}\n.page-header-view-model-wiz__page-header-title--page-header-title-large {-webkit-line-clamp: unset !important;max-height: unset !important;}\n#title,#video-title,.yt-lockup-metadata-view-model__title,.ytLockupMetadataViewModelTitle,.shortsLockupViewModelHostOutsideMetadataTitle,h1.ytd-watch-metadata,.ytwFeedAdMetadataViewModelHostTextsStyleStandardHeadline {-webkit-line-clamp: unset !important;max-height: unset !important;}",
     "excludeSelectors.add": [
       ".ytp-caption-window-container",
       "text",
@@ -1322,8 +1328,22 @@
   },
   {
     "id": "typora",
+    "description": "The feature cards have a fixed height, so a translation inside one runs under the image of the card below. Let them grow while a translation is on the page",
     "matches": "typora.io",
-    "excludeSelectors": [".tab-slider--nav"]
+    "excludeSelectors": [".tab-slider--nav"],
+    "injectedCss": ".feature-box { height: auto !important; min-height: 200px; }"
+  },
+  {
+    "id": "gimp",
+    "description": "The front page banner is an inline-block with the product name broken over two lines and the download links under it. As a card, each line is translated on its own and the banner no longer fits beside the logo. Keep it inline",
+    "matches": "www.gimp.org",
+    "forceInlineNodeSelectors": [".introInfo"]
+  },
+  {
+    "id": "gutenberg",
+    "description": "The front page shows three lines of each book title, which hides a translation inside it. Lift the limit for a translation or an error, but not for the loading spinner: translation-only mode takes the spinner out again when the text arrives, so the rows would grow and shrink back",
+    "matches": "www.gutenberg.org",
+    "injectedCss": ".library .h5:has(.read-frog-translated-inline-content, .read-frog-translated-block-content, .read-frog-translation-error-container) { -webkit-line-clamp: unset !important; }"
   },
   {
     "id": "startme",
@@ -2053,8 +2073,10 @@
       "[data-test-id*=subject]",
       "[data-test-id*=content] > span",
       ".zd-comment",
-      ".title"
-    ]
+      ".title",
+      "[data-test-id=omni-log-item-message]"
+    ],
+    "forceBlockNodeSelectors.add": ["[data-test-id*=content] > span"]
   },
   {
     "id": "migadu",
@@ -3323,8 +3345,10 @@
   },
   {
     "id": "arxiv",
+    "description": "LaTeXML writes a table header broken over lines as an inline-block with one block per line. Keep it inline so the lines are translated as one phrase. A box of real paragraphs in a cell has an inline width and still splits",
     "matches": ["https://browse.arxiv.org", "https://arxiv.org/html/*"],
     "reflowLatexmlTextBoxes": true,
+    "forceInlineNodeSelectors.add": [":is(td, th) > .ltx_inline-block:not([style*='width'])"],
     "injectedCss.add": [
       ".ltx_title .read-frog-translated-inline-content, .ltx_title .read-frog-translated-block-content { line-height: 1.5; }"
     ],
@@ -3338,8 +3362,10 @@
   },
   {
     "id": "ar5iv",
+    "description": "The table header selector is explained in the arxiv rule",
     "matches": "ar5iv.labs.arxiv.org",
     "reflowLatexmlTextBoxes": true,
+    "forceInlineNodeSelectors.add": [":is(td, th) > .ltx_inline-block:not([style*='width'])"],
     "excludeSelectors.add": [
       ".ltx_bibliography",
       ".ltx_tag.ltx_tag_item",
@@ -4616,6 +4642,13 @@
     "description": "GameFAQs serves a text guide as an HTML page whose entire body is a run of <pre id=\"faqspan-N\"> blocks (about 50k characters each) under #faqtext. PRE is hard-blocked by default for authored code, and readfrog-plain-text-document only covers plain-text and markdown documents, so the guide was never walked while the page around it translated. Limited to guide pages, where a <pre> holds the author's prose; its blank lines then split it into one translation per paragraph",
     "matches": "gamefaqs.gamespot.com/*/faqs/*",
     "dontWalkTags.remove": ["PRE"]
+  },
+  {
+    "id": "bugzilla-comments",
+    "description": "Stock Bugzilla renders every comment on a bug page, the description included, as <pre class=\"bz_comment_text\">. PRE is hard-blocked by default for authored code, so the comments were never walked while the page around them translated. Matches show_bug.cgi on any host, at the root or under a path such as /bugzilla/, so every Bugzilla instance is covered without a host list; the query string is not part of the match. bugs.gentoo.org is listed as well because its page script rewrites the address of every bug page to the short /<id> form, and rules resolve against the current address. Only the comment <pre> is walked: every other <pre> (attachment and patch views, the user story on bugzilla.mozilla.org, code blocks in markdown comments) stays excluded. bugzilla.mozilla.org and bugs.webkit.org render comments as <div> and already translated",
+    "matches": ["*/show_bug.cgi", "*/*/show_bug.cgi", "bugs.gentoo.org"],
+    "dontWalkTags.remove": ["PRE"],
+    "excludeSelectors": ["pre:not(.bz_comment_text)"]
   },
   {
     "id": "readfrog-x-chat",

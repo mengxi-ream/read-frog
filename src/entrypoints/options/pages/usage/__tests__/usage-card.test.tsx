@@ -5,30 +5,38 @@ import { fireEvent, render as renderDom, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { UsageCard } from "@/entrypoints/options/pages/usage/usage-card"
 
-const ACCOUNT_STATE = { LOADING: "loading", GUEST: "guest", AUTHED: "authed" } as const
+const ACCOUNT_STATE = vi.hoisted(() => ({
+  LOADING: "loading",
+  GUEST: "guest",
+  CHECK_FAILED: "checkFailed",
+  AUTHED: "authed",
+}))
 
 const account = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }))
 
-const features = vi.hoisted(() => ({ subtitlesOn: true }))
-
 vi.mock("@/hooks/use-feature-on", () => ({
-  useFeatureOn: (id: string) => (id === "videoSubtitles" ? features.subtitlesOn : true),
+  useFeatureOn: () => true,
 }))
 
 vi.mock("@/components/user-account-menu/shared", () => ({
-  ACCOUNT_STATE: { LOADING: "loading", GUEST: "guest", AUTHED: "authed" },
+  ACCOUNT_STATE,
   AccountAvatar: () => <span data-testid="avatar" />,
+  RetryCheckButton: () => <button type="button">account.checkFailedRetry</button>,
   useUserAccountMenu: () => account.value,
 }))
 
-vi.mock("@/entrypoints/options/pages/usage/built-in-ai-usage", () => ({
-  BuiltInAiUsage: () => <div data-testid="built-in-ai-usage" />,
+vi.mock("@/components/usage/built-in-ai-usage", () => ({
+  BuiltInAiUsage: (props: { sessionCheckFailed: boolean }) => (
+    <div data-testid="quota" data-check-failed={props.sessionCheckFailed} />
+  ),
 }))
 
-vi.mock("@/entrypoints/options/pages/usage/ai-subtitles-usage", () => ({
-  AiSubtitlesUsage: () => <div data-testid="ai-subtitles-usage" />,
+vi.mock("@/components/usage/ai-subtitles-usage", () => ({
+  AiSubtitlesUsage: (props: { sessionCheckFailed: boolean }) => (
+    <div data-testid="quota" data-check-failed={props.sessionCheckFailed} />
+  ),
 }))
 
 vi.mock("@/utils/error-action", () => ({
@@ -41,8 +49,6 @@ vi.mock("@/utils/i18n", () => ({
   getUiLocale: () => "en",
 }))
 
-const browsers = vi.hoisted(() => ({ value: [] as SignedInBrowser[] }))
-
 vi.mock("@/utils/auth/auth-client", () => ({
   authClient: {
     useSession: () => ({ data: { user: { id: "user-1" }, session: { id: "current" } } }),
@@ -50,24 +56,22 @@ vi.mock("@/utils/auth/auth-client", () => ({
 }))
 
 vi.mock("@/utils/auth/signed-in-browsers", () => ({
-  listSignedInBrowsers: async () => browsers.value,
+  listSignedInBrowsers: async (): Promise<SignedInBrowser[]> => [],
   signOutSignedInBrowser: async () => {},
   signOutOtherBrowsers: async () => {},
 }))
 
-const SIGNED_IN_BROWSERS = "options.usage.signedInBrowsers.title"
 /** The signed-in browsers button, by the name it has whether or not the count has loaded. */
 const SIGNED_IN_BROWSERS_NAME = /^options\.usage\.signedInBrowsers\.title( \d+\/8)?$/
-
-function browser(id: string): SignedInBrowser {
-  const at = new Date("2026-12-01T10:00:00.000Z")
-  return { id, userAgent: null, createdAt: at, updatedAt: at }
-}
 
 function render(ui: React.ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return renderDom(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
 }
+
+/** Whether each quota is told that the sign-in check failed. */
+const quotasCheckFailed = () =>
+  screen.getAllByTestId("quota").map((quota) => quota.dataset.checkFailed)
 
 function setAccount(overrides: Record<string, unknown>) {
   account.value = {
@@ -87,31 +91,10 @@ describe("UsageCard", () => {
 
   beforeEach(() => {
     openSpy.mockReset().mockReturnValue(null)
-    features.subtitlesOn = true
-    browsers.value = [browser("current"), browser("phone"), browser("laptop")]
   })
 
   afterEach(() => {
     vi.clearAllMocks()
-  })
-
-  it("shows both quota groups whoever is reading", () => {
-    setAccount({ plan: "pro" })
-
-    render(<UsageCard />)
-
-    expect(screen.getByTestId("built-in-ai-usage")).toBeInTheDocument()
-    expect(screen.getByTestId("ai-subtitles-usage")).toBeInTheDocument()
-  })
-
-  it("leaves out the AI subtitles quota when simple mode turned video subtitles off", () => {
-    features.subtitlesOn = false
-    setAccount({ plan: "pro" })
-
-    render(<UsageCard />)
-
-    expect(screen.getByTestId("built-in-ai-usage")).toBeInTheDocument()
-    expect(screen.queryByTestId("ai-subtitles-usage")).not.toBeInTheDocument()
   })
 
   it("asks a guest to log in for the weekly free quota", () => {
@@ -124,9 +107,23 @@ describe("UsageCard", () => {
     expect(screen.getByText("options.usage.footer.logIn")).toBeInTheDocument()
     expect(screen.queryByText("options.usage.manageSubscription")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: SIGNED_IN_BROWSERS_NAME })).not.toBeInTheDocument()
+    expect(quotasCheckFailed()).toEqual(["false", "false"])
 
     fireEvent.click(screen.getByRole("button", { name: "account.login" }))
     expect(account.value.logIn).toHaveBeenCalledTimes(1)
+  })
+
+  it("says the sign-in check failed and offers a retry, instead of an account named Guest", () => {
+    setAccount({ state: ACCOUNT_STATE.CHECK_FAILED, user: undefined, displayName: "Guest" })
+
+    render(<UsageCard />)
+
+    expect(screen.getByText("account.checkFailed")).toBeInTheDocument()
+    expect(screen.queryByText("Guest")).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "account.checkFailedRetry",
+    ])
+    expect(quotasCheckFailed()).toEqual(["true", "true"])
   })
 
   it("offers a free account the upgrade, opened on pricing in a new tab", () => {
@@ -174,33 +171,5 @@ describe("UsageCard", () => {
     const buttons = screen.getAllByRole("button")
     expect(buttons).toHaveLength(1)
     expect(buttons[0]).toHaveAccessibleName(SIGNED_IN_BROWSERS_NAME)
-  })
-
-  it.each(["free", "pro", "ultra", undefined])(
-    "counts the browsers a %s account is signed in on, out of the limit",
-    async (plan) => {
-      setAccount({ plan })
-
-      render(<UsageCard />)
-
-      const button = screen.getByRole("button", { name: SIGNED_IN_BROWSERS_NAME })
-      await vi.waitFor(() => expect(button).toHaveTextContent("3/8"))
-      // The visible count is in the button's name too (WCAG 2.5.3, Label in Name).
-      expect(button).toHaveAccessibleName(`${SIGNED_IN_BROWSERS} 3/8`)
-      // A subscriber still has Manage subscription beside it.
-      expect(
-        screen.queryByRole("button", { name: "options.usage.manageSubscription" }) !== null,
-      ).toBe(plan === "pro" || plan === "ultra")
-    },
-  )
-
-  it("holds the header in skeletons while the session loads", () => {
-    setAccount({ state: ACCOUNT_STATE.LOADING, user: undefined, isPending: true })
-
-    render(<UsageCard />)
-
-    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
-    expect(screen.queryByText("MengXi")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })

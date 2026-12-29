@@ -4,6 +4,14 @@ export type RequestErrorKind =
   | "network"
   | "bad-request"
   | "access-denied"
+  // The model stopped at its output cap. The same request would be cut short the
+  // same way, and a hosted server has already settled its id.
+  | "output-length-limit"
+  // A hosted server is still answering an earlier send of this request, under
+  // the same id. It says how long to wait before asking again (a poll, not the
+  // time the send has left). The retry counts against the ordinary retry
+  // limit: with none left, the request fails like any other.
+  | "in-flight"
   | "unknown"
 
 export interface RequestErrorMeta {
@@ -170,6 +178,10 @@ export function isRateLimitRequestError(error: unknown): boolean {
   return meta.kind === "rate-limit" || meta.statusCode === 429
 }
 
+export function isOutputLengthLimitError(error: unknown): boolean {
+  return getRequestErrorMeta(error).kind === "output-length-limit"
+}
+
 const MAX_CAUSE_DEPTH = 5
 
 /**
@@ -237,7 +249,10 @@ export const defaultRequestRetryPolicy: RequestRetryPolicy = {
       return { action: "fail" }
     }
 
-    const baseDelayMs = context.baseRetryDelayMs * 2 ** context.retryCount
+    // A request the server is still answering goes again when the server says
+    // the earlier send should be done, not on the backoff.
+    const retryAfterMs = meta.kind === "in-flight" ? getRetryAfterMs(meta, context.now) : undefined
+    const baseDelayMs = retryAfterMs ?? context.baseRetryDelayMs * 2 ** context.retryCount
     const delayMs = clampRetryDelay(withJitter(baseDelayMs, false))
 
     return { action: "retry", delayMs }
@@ -267,11 +282,20 @@ function isRetryableRequestErrorMeta(meta: RequestErrorMeta): boolean {
     return meta.isRetryable
   }
 
-  if (meta.kind === "bad-request" || meta.kind === "access-denied") {
+  if (
+    meta.kind === "bad-request" ||
+    meta.kind === "access-denied" ||
+    meta.kind === "output-length-limit"
+  ) {
     return false
   }
 
-  if (meta.kind === "rate-limit" || meta.kind === "timeout" || meta.kind === "network") {
+  if (
+    meta.kind === "rate-limit" ||
+    meta.kind === "timeout" ||
+    meta.kind === "network" ||
+    meta.kind === "in-flight"
+  ) {
     return true
   }
 
@@ -399,6 +423,8 @@ function normalizeKind(value: unknown): RequestErrorKind | undefined {
     value === "network" ||
     value === "bad-request" ||
     value === "access-denied" ||
+    value === "output-length-limit" ||
+    value === "in-flight" ||
     value === "unknown"
     ? value
     : undefined

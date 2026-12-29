@@ -1,20 +1,26 @@
+import type { BuiltInTranslatePrompt } from "../constants/prompt"
 import type { BatchFormat } from "./batch-format"
+import type { InstructionBlocks } from "./instructions"
+import type { PromptPartChars, PromptTokenReplacement } from "./prompt-parts"
 import type { Config } from "@/types/config/config"
 import type { WebPagePromptContext } from "@/types/content"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { SelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getLocalConfig } from "@/utils/config/storage"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
-import { appendGlossaryToSystemPrompt } from "@/utils/glossary/prompt"
+import { renderGlossaryPromptBlock } from "@/utils/glossary/prompt"
 import {
   HTML_ATTRIBUTE_MARKER,
   parseHtmlAttributeMarkers,
 } from "@/utils/host/translate/html-attribute-markers"
 import {
   hasInlineAtomTokens,
-  INLINE_ATOM_TOKEN_SYSTEM_PROMPT,
+  INLINE_ATOM_TOKEN_RULES,
 } from "@/utils/host/translate/inline-atom-tokens"
-import { appendSelectionContextToSystemPrompt } from "@/utils/prompts/selection-context"
+import {
+  getSelectionContextPassage,
+  renderSelectionContextPromptBlock,
+} from "@/utils/prompts/selection-context"
 import { DEFAULT_CONFIG } from "../constants/config"
 import {
   BATCH_SEPARATOR,
@@ -30,6 +36,8 @@ import {
   WEB_TITLE,
 } from "../constants/prompt"
 import { SEPARATED_BATCH_FORMAT } from "./batch-format"
+import { joinInstructions, joinPromptSections } from "./instructions"
+import { replacePromptTokens, sumPromptPartChars } from "./prompt-parts"
 
 /**
  * Page batches keep `%%` lines between paragraphs; subtitles number theirs
@@ -38,7 +46,7 @@ import { SEPARATED_BATCH_FORMAT } from "./batch-format"
  */
 export const PAGE_BATCH_FORMAT: BatchFormat = SEPARATED_BATCH_FORMAT
 
-const HTML_ATTRIBUTE_MARKER_SYSTEM_PROMPT = `## Protected HTML Marker Rules
+const HTML_ATTRIBUTE_MARKER_RULES = `## Protected HTML Marker Rules
 These mandatory rules override any conflicting instructions above:
 1. Within each input segment (segments are separated by a standalone ${BATCH_SEPARATOR} line when present), preserve every \`${HTML_ATTRIBUTE_MARKER}\` attribute occurrence and its value exactly once in that segment's output.
 2. Never add, remove, change, duplicate, rename, renumber, or move a marker to another segment.
@@ -65,15 +73,122 @@ export interface TranslatePromptOptions<TContext = unknown> {
 }
 
 export interface TranslatePromptResult {
+  /**
+   * The system prompt in cache order (see `InstructionBlocks`): first the rules,
+   * with a batch's rules after them, which are the same for every request into
+   * one language; then, for a built-in prompt, the page's title and summary.
+   * A custom prompt's own system prompt is one block, since where its tokens sit
+   * is the user's to say. The rules only some requests need follow as one more
+   * block, with no cache mark (see `placeRequestBlocks`).
+   */
+  systemPromptBlocks: InstructionBlocks
+  /** `systemPromptBlocks` joined, as the API joins them: what a cache key covers. */
   systemPrompt: string
+  /** The user message: the template's own prompt with the text to translate. */
   prompt: string
+  /** What the prompt carries, for a Built-in AI request's diagnostics. */
+  diagnostics: TranslatePromptDiagnostics
 }
 
-export function resolvePromptReplacementValue(
+export interface TranslatePromptDiagnostics extends PromptPartChars {
+  customPrompt: boolean
+  /** A summary of the page or the video is in the prompt, not just switched on. */
+  smartContext: boolean
+  glossaryTerms: number
+  selectionContext: boolean
+}
+
+/**
+ * A context token's replacement: the page's own value, which is context, or
+ * when it has none the stand-in, which is part of the instructions.
+ */
+export function getContextTokenReplacement(
+  token: string,
   value: string | null | undefined,
   fallback: string,
-): string {
-  return typeof value === "string" && value.trim() !== "" ? value : fallback
+): PromptTokenReplacement {
+  const given = typeof value === "string" && value.trim() !== ""
+  return given
+    ? { token: getTokenCellText(token), value, part: "context" }
+    : { token: getTokenCellText(token), value: fallback }
+}
+
+/**
+ * A prompt template's three parts in send order: the rules, the metadata of the
+ * page or video, and the user message. A built-in prompt keeps them apart (see
+ * `BuiltInTranslatePrompt`). A custom prompt's system prompt stays whole as its
+ * rules: the user wrote it in one piece and may have put a page's title in the
+ * middle of it, and moving our batch rules into it could let the user's later
+ * text override them.
+ */
+export function getPromptTemplateParts(
+  builtInPrompt: BuiltInTranslatePrompt | undefined,
+  selectedPrompt: { systemPrompt: string; prompt: string },
+): { rules: string; metadata: string; prompt: string } {
+  return builtInPrompt
+    ? { rules: builtInPrompt.rules, metadata: builtInPrompt.metadata, prompt: builtInPrompt.prompt }
+    : { rules: selectedPrompt.systemPrompt, metadata: "", prompt: selectedPrompt.prompt }
+}
+
+/**
+ * The system prompt's blocks with their tokens replaced, an empty one left out,
+ * and how many of their characters are context and content. A block the text to
+ * translate went into (a custom system prompt with `{{input}}`) changes with
+ * every request, so it goes without a cache mark (`UncachedInstructionBlock`).
+ */
+export function renderSystemPromptBlocks(
+  blocks: readonly string[],
+  replacements: readonly PromptTokenReplacement[],
+): PromptPartChars & { blocks: InstructionBlocks } {
+  const rendered = blocks.map((block) => replacePromptTokens(block, replacements))
+  return {
+    blocks: rendered
+      .filter((block) => block.text.trim() !== "")
+      .map((block) =>
+        block.contentChars > 0 ? { text: block.text, cache: false as const } : block.text,
+      ),
+    ...sumPromptPartChars(rendered),
+  }
+}
+
+/**
+ * The finished prompt, with the blocks that only some requests carry (the
+ * protected marker and placeholder rules, the glossary, a selection's passage)
+ * as the last block of the system prompt, for every template. The user message
+ * stays the template's own.
+ *
+ * Not in the user message: there a model made only to translate (Hy-MT3) took
+ * the rules for text, and on a batch with its `%%` lines returned them and the
+ * "Translate to …:" line, translated, ahead of the first paragraph. With the
+ * rules in the system prompt it left that line alone (#2794). A custom user
+ * message is also often the bare text (`{{input}}`), which after the blocks
+ * would read as their last line, and a selection as the end of its passage.
+ *
+ * Last, because the start of the system prompt is what a prompt cache reuses:
+ * a block one batch has and the next lacks would end the match for everything
+ * after it. The glossary terms and the passage change with nearly every
+ * request, so the block goes without a cache mark (`UncachedInstructionBlock`).
+ * It also keeps a custom prompt with an empty system prompt from sending no
+ * instructions, which Built-in AI refuses.
+ *
+ * A null block is left out, so a request without it is byte-identical to one
+ * built before the block existed. That is load-bearing, because the finished
+ * prompt is part of the translation cache key
+ * (host/translate/translate-text.ts): a user who owns a glossary that matched
+ * nothing must get the same key as a user without one. Every builder places its
+ * blocks here and nowhere else.
+ */
+export function placeRequestBlocks(
+  systemPromptBlocks: InstructionBlocks,
+  prompt: string,
+  blocks: readonly (string | null)[],
+): Pick<TranslatePromptResult, "systemPromptBlocks" | "systemPrompt" | "prompt"> {
+  const requestBlock = joinPromptSections(...blocks)
+  const system =
+    requestBlock === ""
+      ? systemPromptBlocks
+      : [...systemPromptBlocks, { text: requestBlock, cache: false as const }]
+  return { systemPromptBlocks: system, systemPrompt: joinInstructions(system), prompt }
 }
 
 export function getTranslatePromptFromConfig(
@@ -94,82 +209,87 @@ export function getTranslatePromptFromConfig(
   const customPrompt = patterns.find((pattern) => pattern.id === resolvedPromptId)
   const selectedPrompt =
     builtInPrompt ?? customPrompt ?? BUILT_IN_PAGE_TRANSLATE_PROMPTS[DEFAULT_TRANSLATE_PROMPT_ID]
+  const template = getPromptTemplateParts(
+    builtInPrompt ??
+      (customPrompt ? undefined : BUILT_IN_PAGE_TRANSLATE_PROMPTS[DEFAULT_TRANSLATE_PROMPT_ID]),
+    selectedPrompt,
+  )
 
-  let { systemPrompt, prompt } = selectedPrompt
-
-  // For batch mode, append batch rules to system prompt. The batch block is the
-  // `%%` one (subtitles use the numbered block instead) — the marker appears only
-  // in the sentinel rule that follows, never inside the format example (see
-  // DEFAULT_SENTINEL_TRANSLATE_PROMPT).
-  // The sentinel rule is appended ONLY here: batch prompts are built exclusively
+  // A batch's rules follow the template's rules, ahead of the page's metadata,
+  // so the first block is the same for every batch into one language. The batch
+  // block is the `%%` one (subtitles use the numbered block instead) — the
+  // marker appears only in the sentinel rule that follows, never inside the
+  // format example (see DEFAULT_SENTINEL_TRANSLATE_PROMPT).
+  // The sentinel rule is added ONLY here: batch prompts are built exclusively
   // for the background translation pipeline, whose results all return through
   // translateTextCore where the sentinel is mapped — the selection-toolbar
   // streaming path never sees this instruction and can never render the marker raw.
-  if (options?.isBatch) {
-    systemPrompt = `${systemPrompt}
+  const rules = options?.isBatch
+    ? joinPromptSections(
+        template.rules,
+        PAGE_BATCH_FORMAT.prompt,
+        DEFAULT_SENTINEL_TRANSLATE_PROMPT,
+      )
+    : template.rules
 
-${PAGE_BATCH_FORMAT.prompt}
-
-${DEFAULT_SENTINEL_TRANSLATE_PROMPT}`
-  }
-
-  if (parseHtmlAttributeMarkers(input).length > 0) {
-    systemPrompt = `${systemPrompt}
-
-${HTML_ATTRIBUTE_MARKER_SYSTEM_PROMPT}`
-  }
-
-  // Inline-atom placeholders ({{n}}) stand for formulas cloned back after
-  // translation. The rule is appended only when the input carries one, so the
-  // system prompt — and with it the LLM cache hash — is untouched otherwise.
-  if (hasInlineAtomTokens(input)) {
-    systemPrompt = `${systemPrompt}
-
-${INLINE_ATOM_TOKEN_SYSTEM_PROMPT}`
-  }
-
-  // Build title and summary replacement values
-  const title = resolvePromptReplacementValue(options?.context?.webTitle, "No title available")
-  const description = resolvePromptReplacementValue(
-    options?.context?.webDescription,
-    "No description available",
-  )
-  const contentText = resolvePromptReplacementValue(
-    options?.context?.webContent,
-    "No content available",
-  )
-  const summary = resolvePromptReplacementValue(
-    options?.context?.webSummary,
+  const context = options?.context
+  const summary = getContextTokenReplacement(
+    WEB_SUMMARY,
+    context?.webSummary,
     "No summary available",
   )
-
-  // Replace tokens in both prompts
-  const replaceTokens = (text: string) =>
-    text
-      .replaceAll(getTokenCellText(TARGET_LANGUAGE), targetLang)
-      .replaceAll(getTokenCellText(INPUT), input)
-      .replaceAll(getTokenCellText(WEB_TITLE), title)
-      .replaceAll(getTokenCellText(WEB_DESCRIPTION), description)
-      .replaceAll(getTokenCellText(WEB_CONTENT), contentText)
-      .replaceAll(getTokenCellText(WEB_SUMMARY), summary)
-
-  // The glossary block is appended AFTER token replacement, and that ordering is
-  // load-bearing: a term is arbitrary user text that may contain a `{{input}}`-
-  // shaped substring, and assembling it earlier would let a user's own glossary
-  // rewrite the prompt around it. `renderGlossaryPromptBlock` returns null when
-  // nothing matched, so a user whose glossary missed this paragraph produces a
-  // prompt byte-identical to a user with no glossary — merely owning a glossary
-  // must not orphan the cache.
-  // The passage block follows the glossary block for the same reason, and
-  // `appendSelectionContextToSystemPrompt` likewise returns its input
-  // byte-identical when there is no passage.
-  return {
-    systemPrompt: appendSelectionContextToSystemPrompt(
-      appendGlossaryToSystemPrompt(replaceTokens(systemPrompt), options?.glossaryTerms ?? []),
-      options?.selectionContext,
+  const replacements: PromptTokenReplacement[] = [
+    { token: getTokenCellText(TARGET_LANGUAGE), value: targetLang },
+    { token: getTokenCellText(INPUT), value: input, part: "content" },
+    getContextTokenReplacement(WEB_TITLE, context?.webTitle, "No title available"),
+    getContextTokenReplacement(
+      WEB_DESCRIPTION,
+      context?.webDescription,
+      "No description available",
     ),
-    prompt: replaceTokens(prompt),
+    getContextTokenReplacement(WEB_CONTENT, context?.webContent, "No content available"),
+    summary,
+  ]
+  const system = renderSystemPromptBlocks([rules, template.metadata], replacements)
+  const user = replacePromptTokens(template.prompt, replacements)
+  const glossaryTerms = options?.glossaryTerms ?? []
+  const passage = getSelectionContextPassage(options?.selectionContext)
+
+  // The request's own blocks are added AFTER token replacement, and that
+  // ordering is load-bearing: a glossary term or a passage is arbitrary user
+  // or page text that may contain a `{{input}}`-shaped substring, and adding it
+  // earlier would let it rewrite the prompt around it.
+  // The marker rules are added only when the input carries a marker, and the
+  // placeholder rules ({{n}} stands for a formula cloned back after
+  // translation) only when it carries a placeholder.
+  return {
+    ...placeRequestBlocks(system.blocks, user.text, [
+      parseHtmlAttributeMarkers(input).length > 0 ? HTML_ATTRIBUTE_MARKER_RULES : null,
+      hasInlineAtomTokens(input) ? INLINE_ATOM_TOKEN_RULES : null,
+      renderGlossaryPromptBlock(glossaryTerms),
+      renderSelectionContextPromptBlock(options?.selectionContext, targetLang),
+    ]),
+    diagnostics: {
+      contextChars:
+        system.contextChars +
+        user.contextChars +
+        (passage === null
+          ? 0
+          : passage.length + (options?.selectionContext?.sentence?.length ?? 0)),
+      contentChars: system.contentChars + user.contentChars,
+      customPrompt: builtInPrompt === undefined && customPrompt !== undefined,
+      smartContext: summary.part === "context" && hasToken(selectedPrompt, summary.token),
+      glossaryTerms: glossaryTerms.length,
+      selectionContext: passage !== null,
+    },
   }
+}
+
+export function hasToken(
+  template: { systemPrompt: string; prompt: string },
+  tokenCell: string,
+): boolean {
+  return template.systemPrompt.includes(tokenCell) || template.prompt.includes(tokenCell)
 }
 
 export async function getTranslatePrompt(

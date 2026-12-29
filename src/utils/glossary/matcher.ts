@@ -214,8 +214,8 @@ export function createGlossaryMatcher(entries: readonly GlossaryEntry[]): Glossa
 
       // Ordered by identity, not by where the text mentioned them, so the same
       // SET of terms always renders the same block. That block lands in the
-      // system prompt, which is itself part of the translation cache key
-      // (host/translate/translate-text.ts:146) — a per-paragraph ordering would
+      // prompt, which is itself part of the translation cache key
+      // (host/translate/translate-text.ts) — a per-paragraph ordering would
       // fragment the cache for no reason.
       return [...hits.values()].sort((a, b) => a.matchKey.localeCompare(b.matchKey))
     },

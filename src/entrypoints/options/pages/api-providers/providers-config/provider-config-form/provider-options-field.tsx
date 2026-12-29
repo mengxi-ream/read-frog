@@ -1,11 +1,13 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import {
+  getRecommendedProviderOptionsMatch,
+  isLLMProviderConfig,
+  resolveModelId,
+} from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { useCallback } from "react"
 import { HelpTooltip } from "@/components/help-tooltip"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
-import { resolveModelId } from "@/utils/providers/model-id"
-import { getRecommendedProviderOptions } from "@/utils/providers/options"
 import { AutosavedJsonCodeEditorField } from "./components/autosaved-json-code-editor-field"
 import { withForm } from "./form"
 
@@ -45,7 +47,10 @@ export const ProviderOptionsField = withForm({
 
     const modelId = resolveModelId(providerConfig.model)
     const placeholderText = (() => {
-      const recommendedOptions = getRecommendedProviderOptions(modelId ?? "")
+      const recommendedOptions = getRecommendedProviderOptionsMatch(
+        modelId ?? "",
+        providerConfig.provider,
+      )?.options
       return recommendedOptions
         ? JSON.stringify(recommendedOptions, null, 2)
         : JSON.stringify({ field: "value" }, null, 2)

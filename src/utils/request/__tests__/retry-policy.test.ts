@@ -4,6 +4,7 @@ import {
   defaultRequestRetryPolicy,
   getRequestErrorMeta,
   getRequestErrorMetaChain,
+  isOutputLengthLimitError,
   isPermanentRequestError,
   isRateLimitRequestError,
   MAX_CONSECUTIVE_RATE_LIMIT_PAUSES,
@@ -85,6 +86,36 @@ describe("request retry policy", () => {
       failQueue: true,
     })
     expect(isRateLimitRequestError(error)).toBe(false)
+  })
+
+  describe("output cut short at the length limit", () => {
+    // How the background stream tags the error, explicit flag included.
+    const tagged = () =>
+      attachRequestErrorMeta(new Error("The AI output reached the length limit."), {
+        kind: "output-length-limit",
+        isRetryable: false,
+      })
+    // With neither the symbol nor the flag: the kind alone still stops retries.
+    const kindOnly = () =>
+      Object.assign(new Error("The AI output reached the length limit."), {
+        kind: "output-length-limit",
+      })
+
+    it.each([
+      { name: "tagged", error: tagged },
+      { name: "kind only", error: kindOnly },
+    ])("never sends the same request again ($name)", ({ error }) => {
+      expect(isOutputLengthLimitError(error())).toBe(true)
+      expect(defaultRequestRetryPolicy.decide(error(), retryContext)).toEqual({ action: "fail" })
+    })
+
+    it("leaves other untagged errors retryable as before", () => {
+      const error = new Error("The AI output reached the length limit.")
+      expect(isOutputLengthLimitError(error)).toBe(false)
+      expect(defaultRequestRetryPolicy.decide(error, retryContext)).toEqual(
+        expect.objectContaining({ action: "retry" }),
+      )
+    })
   })
 
   describe("OpenAI insufficient_quota", () => {
@@ -268,6 +299,64 @@ describe("request retry policy", () => {
       const error = attachRequestErrorMeta(new Error("slow down"), { kind: "rate-limit" })
       const decision = defaultRequestRetryPolicy.decide(error, retryContext)
       expect(decision.action).toBe("pause-and-retry")
+    })
+  })
+
+  // REA-99: a Built-in AI request id the server has seen before.
+  describe("a request id the server has seen before", () => {
+    function inFlightError(retryAfterMs: number) {
+      return attachRequestErrorMeta(errorWithStatus(409), {
+        statusCode: 409,
+        isRetryable: true,
+        kind: "in-flight",
+        retryAfterMs,
+      })
+    }
+
+    it("fails at once when marked not retryable, where a 409 alone still retries", () => {
+      const refused = attachRequestErrorMeta(errorWithStatus(409), { isRetryable: false })
+
+      expect(defaultRequestRetryPolicy.decide(refused, retryContext)).toEqual({ action: "fail" })
+      expect(defaultRequestRetryPolicy.decide(errorWithStatus(409), retryContext).action).toBe(
+        "retry",
+      )
+    })
+
+    it("retries a request still in flight after the wait the server names, not the backoff", () => {
+      // The backoff would be 100 ms (baseRetryDelayMs) for the first retry.
+      const decision = defaultRequestRetryPolicy.decide(inFlightError(7_000), retryContext)
+
+      expect(decision.action).toBe("retry")
+      if (decision.action !== "retry") return
+      expect(decision.delayMs).toBeGreaterThanOrEqual(7_000)
+      expect(decision.delayMs).toBeLessThanOrEqual(7_700)
+    })
+
+    it("caps the wait for a request still in flight", () => {
+      const decision = defaultRequestRetryPolicy.decide(inFlightError(60 * 60_000), retryContext)
+
+      expect(decision).toEqual({ action: "retry", delayMs: MAX_RETRY_AFTER_MS })
+    })
+
+    it("spends the ordinary retry budget on a request still in flight", () => {
+      expect(
+        defaultRequestRetryPolicy.decide(inFlightError(1_000), {
+          ...retryContext,
+          retryCount: retryContext.maxRetries,
+        }),
+      ).toEqual({ action: "fail" })
+    })
+
+    it("reads the in-flight kind from a relayed error's own fields", () => {
+      const relayed = Object.assign(new Error("Hosted AI request ID has already been used."), {
+        statusCode: 409,
+        kind: "in-flight",
+        retryAfterMs: 2_000,
+      })
+
+      expect(getRequestErrorMeta(relayed)).toEqual(
+        expect.objectContaining({ statusCode: 409, kind: "in-flight", retryAfterMs: 2_000 }),
+      )
     })
   })
 })

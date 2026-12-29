@@ -20,11 +20,11 @@ describe("getBuiltInAiUpgradePlan", () => {
   })
 
   it.each(["free", "pro"] as const)(
-    "returns %s, which has a bigger plan above it",
+    "returns %s, which has a bigger plan above it, as read",
     async (plan) => {
       mockBillingStatus.mockResolvedValue({ plan })
 
-      await expect(getBuiltInAiUpgradePlan()).resolves.toBe(plan)
+      await expect(getBuiltInAiUpgradePlan()).resolves.toEqual({ plan, known: true })
     },
   )
 
@@ -34,10 +34,10 @@ describe("getBuiltInAiUpgradePlan", () => {
     await expect(getBuiltInAiUpgradePlan()).resolves.toBeNull()
   })
 
-  it("counts a plan it can't read as Free", async () => {
+  it("counts a plan it can't read as Free, and says it couldn't read it", async () => {
     mockBillingStatus.mockRejectedValue(new Error("Failed to fetch"))
 
-    await expect(getBuiltInAiUpgradePlan()).resolves.toBe("free")
+    await expect(getBuiltInAiUpgradePlan()).resolves.toEqual({ plan: "free", known: false })
   })
 
   it("reads the plan once for refusals that arrive together or within a minute", async () => {
@@ -48,8 +48,11 @@ describe("getBuiltInAiUpgradePlan", () => {
     vi.advanceTimersByTime(59_000)
     const later = await getBuiltInAiUpgradePlan()
 
-    expect(together).toEqual(["pro", "pro"])
-    expect(later).toBe("pro")
+    expect(together).toEqual([
+      { plan: "pro", known: true },
+      { plan: "pro", known: true },
+    ])
+    expect(later).toEqual({ plan: "pro", known: true })
     expect(mockBillingStatus).toHaveBeenCalledOnce()
 
     // After a minute it reads again: the account may have upgraded.

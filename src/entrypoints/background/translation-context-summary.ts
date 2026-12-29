@@ -6,6 +6,7 @@ import { cleanText } from "@/utils/content/utils"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { db } from "@/utils/db/dexie/db"
 import { Sha256Hex } from "@/utils/hash"
+import { logFirstBuiltInAiRetry } from "@/utils/hosted-ai/retry-log"
 import { validateProviderHostedFeature } from "@/utils/hosted-ai/routing"
 import { createLogger } from "@/utils/logging/logger"
 import { getProviderCacheIdentity } from "@/utils/providers/provider-ref"
@@ -75,7 +76,9 @@ export async function getOrGenerateTranslationContextSummary(
   }
 
   try {
-    const summary = await requestQueue.enqueue(thunk, Date.now(), cacheKey)
+    const summary = await requestQueue.enqueue(thunk, Date.now(), cacheKey, undefined, {
+      onRetry: logFirstBuiltInAiRetry(log, hostedRequestId),
+    })
     return summary || null
   } catch (error) {
     log.warn("Failed to get/generate summary", { error })

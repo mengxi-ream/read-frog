@@ -20,8 +20,10 @@ interface HideMenuItemsProps {
    * list of sites undo every choice here.
    */
   settingsLocation: string
-  onHideUntilReload: () => void
-  onHideOnSite: (hostname: string) => void
+  /** Left out where there is no page to reload, as in the side panel. */
+  onHideUntilReload?: () => void
+  /** Left out where there is no site, as in the side panel. */
+  onHideOnSite?: (hostname: string) => void
   onHideOnAllSites: () => void
   onItemMouseDown?: (event: React.MouseEvent) => void
 }
@@ -34,7 +36,8 @@ interface HideMenuItemsProps {
  * turns a feature off. The first changes no setting, so the × can simply close
  * the control. The other two save a setting, and the note under them says
  * where to undo that: once they apply, the control that opened this menu is
- * gone.
+ * gone. Where there is no page to reload or site to name, as in the side
+ * panel, only all sites is offered.
  */
 export function HideMenuItems({
   title,
@@ -57,11 +60,13 @@ export function HideMenuItems({
           <IconEyeOff className="size-3.5 shrink-0" />
           {title}
         </DropdownMenuLabel>
-        <DropdownMenuItem onMouseDown={onItemMouseDown} onClick={onHideUntilReload}>
-          <IconRefresh className="text-muted-foreground" />
-          {i18n.t("hideMenu.untilReload")}
-        </DropdownMenuItem>
-        {hostname && (
+        {onHideUntilReload && (
+          <DropdownMenuItem onMouseDown={onItemMouseDown} onClick={onHideUntilReload}>
+            <IconRefresh className="text-muted-foreground" />
+            {i18n.t("hideMenu.untilReload")}
+          </DropdownMenuItem>
+        )}
+        {onHideOnSite && hostname && (
           <DropdownMenuItem
             title={hostname}
             onMouseDown={onItemMouseDown}

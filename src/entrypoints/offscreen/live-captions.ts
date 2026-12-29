@@ -6,10 +6,10 @@ import type {
 import { match } from "ts-pattern"
 import { browser } from "#imports"
 import { env } from "@/env"
+import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { chunkDbfs, createStreamClock, summarizeLag } from "@/utils/live-captions/metrics"
 import { LIVE_AUDIO } from "@/utils/live-captions/protocol"
 import { createLogger } from "@/utils/logging/logger"
-import { onMessage, sendMessage } from "@/utils/message"
 
 const log = createLogger("offscreen/live-captions")
 
@@ -114,7 +114,7 @@ async function startCapture({
   let serverReceivedMs: number | null = null
 
   const report = (event: LiveCaptionsEvent) => {
-    void sendMessage("liveCaptionsRelay", { tabId, event }).catch(() => {})
+    void sendLiveCaptionsMessage("liveCaptionsRelay", { tabId, event }).catch(() => {})
   }
 
   socket.addEventListener("message", ({ data }: MessageEvent<string>) => {
@@ -183,7 +183,7 @@ async function startCapture({
 }
 
 export function setupLiveCaptionsCapture() {
-  onMessage("liveCaptionsOffscreenStart", async ({ data }) => {
+  onLiveCaptionsMessage("liveCaptionsOffscreenStart", async ({ data }) => {
     try {
       sessions.get(data.tabId)?.stop("restarted")
       sessions.set(data.tabId, await startCapture(data))
@@ -193,11 +193,11 @@ export function setupLiveCaptionsCapture() {
     }
   })
 
-  onMessage("liveCaptionsOffscreenStop", ({ data }) => {
+  onLiveCaptionsMessage("liveCaptionsOffscreenStop", ({ data }) => {
     sessions.get(data.tabId)?.stop("stopped")
   })
 
-  onMessage("liveCaptionsOffscreenStats", async () =>
+  onLiveCaptionsMessage("liveCaptionsOffscreenStats", async () =>
     [...sessions.values()].map((session) => session.stats()),
   )
 }

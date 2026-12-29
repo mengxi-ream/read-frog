@@ -1,6 +1,7 @@
+import type { TablerIcon } from "@tabler/icons-react"
 import type { ComponentProps } from "react"
 import type { ThemeMode } from "@/types/config/theme"
-import { Icon } from "@iconify/react"
+import { IconDeviceDesktop, IconMoon, IconSun } from "@tabler/icons-react"
 import { useTheme } from "@/components/providers/theme-provider"
 import {
   Select,
@@ -13,10 +14,10 @@ import {
 import { themeModes } from "@/types/config/theme"
 import { i18n } from "@/utils/i18n"
 
-const MODE_ICON: Record<ThemeMode, string> = {
-  system: "tabler:device-desktop",
-  light: "tabler:sun",
-  dark: "tabler:moon",
+const MODE_ICON: Record<ThemeMode, TablerIcon> = {
+  system: IconDeviceDesktop,
+  light: IconSun,
+  dark: IconMoon,
 }
 
 const MODE_LABEL_KEY = {
@@ -24,6 +25,11 @@ const MODE_LABEL_KEY = {
   light: "options.preference.appearanceAndLanguage.theme.light",
   dark: "options.preference.appearanceAndLanguage.theme.dark",
 } as const
+
+function ModeIcon({ mode }: { mode: ThemeMode }) {
+  const Icon = MODE_ICON[mode]
+  return <Icon className="size-4" />
+}
 
 /**
  * Bare theme-mode control. Callers own the surrounding label/layout, including width:
@@ -43,7 +49,7 @@ export function ThemeModeSelect({
       <SelectTrigger className={className} size={size}>
         <SelectValue render={<span />}>
           <span className="flex items-center gap-2">
-            <Icon icon={MODE_ICON[themeMode]} className="size-4" />
+            <ModeIcon mode={themeMode} />
             {i18n.t(MODE_LABEL_KEY[themeMode])}
           </span>
         </SelectValue>
@@ -53,7 +59,7 @@ export function ThemeModeSelect({
           {themeModes.map((mode) => (
             <SelectItem key={mode} value={mode}>
               <span className="flex items-center gap-2">
-                <Icon icon={MODE_ICON[mode]} className="size-4" />
+                <ModeIcon mode={mode} />
                 {i18n.t(MODE_LABEL_KEY[mode])}
               </span>
             </SelectItem>

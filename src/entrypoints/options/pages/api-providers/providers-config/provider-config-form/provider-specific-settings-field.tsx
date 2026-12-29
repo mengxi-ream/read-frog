@@ -1,4 +1,9 @@
-import type { APIProviderConfig, ProviderSpecificSettingField } from "@/types/config/provider"
+import type { APIProviderConfig, ProviderSpecificSettingField } from "@read-frog/providers"
+import {
+  getProviderSpecificSettingFields,
+  isLLMProvider,
+  PROVIDER_SPECIFIC_SETTINGS_SCHEMAS,
+} from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { useMemo } from "react"
 import { useAutosaveContext } from "@/components/form/use-autosave"
@@ -12,11 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import {
-  getProviderSpecificSettingFields,
-  isLLMProvider,
-  PROVIDER_SPECIFIC_SETTINGS_SCHEMAS,
-} from "@/types/config/provider"
 import { compactObject } from "@/types/utils"
 import { i18n } from "@/utils/i18n"
 import { withForm } from "./form"

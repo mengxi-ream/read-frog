@@ -26,11 +26,11 @@ let sessionCounter = 0
  */
 let currentSessionProviderRef: SerializableProviderRef | null = null
 /**
- * The reasoning choice stored for the model when that ref was made. The
- * reasoning level is a user setting, not status, so it must not stay frozen:
- * a paragraph whose stored choice differs makes a new ref. The ref can't be
- * compared directly, because its level already falls back to the model's
- * default when the choice is unset or not one the model offers.
+ * The reasoning choice stored for page translation on the model when that ref
+ * was made. The reasoning level is a user setting, not status, so it must not
+ * stay frozen: a paragraph whose stored choice differs makes a new ref. The ref
+ * can't be compared directly, because its level already falls back to page
+ * translation's default when the choice is unset or not one the model offers.
  */
 let currentSessionReasoningChoice: HostedAiReasoning | undefined
 

@@ -1,4 +1,10 @@
-import type { APIProviderConfig, ProvidersConfig } from "@/types/config/provider"
+import type { APIProviderConfig, ProvidersConfig } from "@read-frog/providers"
+import {
+  isAPIProviderConfig,
+  isLLMProvider,
+  isNonAPIProvider,
+  isTranslateProvider,
+} from "@read-frog/providers"
 import { dequal } from "dequal"
 import { useAtomValue, useSetAtom, useStore } from "jotai"
 import { useEffect, useState } from "react"
@@ -9,20 +15,16 @@ import {
 import { toAutosaveSession } from "@/components/form/use-autosave"
 import { useHostedAiStatus } from "@/components/llm-providers/use-hosted-ai-status"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import {
-  isAPIProviderConfig,
-  isLLMProvider,
-  isNonAPIProvider,
-  isTranslateProvider,
-} from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { patchProviderConfigAtom } from "@/utils/atoms/entity-config"
 import { providerConfigAtom } from "@/utils/atoms/provider"
+import { configSyncLockedAtom } from "@/utils/config-sync/locked"
 import {
   computeLanguageDetectionFallbackAfterDeletion,
   computeProviderFallbacksAfterDeletion,
   computeSelectionToolbarCustomActionFallbacksAfterDeletion,
   findFeatureMissingProvider,
+  getActionsMovedByProviderDeletion,
 } from "@/utils/config/helpers"
 import {
   buildFeatureProviderPatch,
@@ -30,7 +32,6 @@ import {
   FEATURE_PROVIDER_DEFS,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
-import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { EntityEditor } from "../../../../components/entity-editor"
 import { selectedProviderIdAtom } from "../atoms"
@@ -70,6 +71,7 @@ function EditableProviderConfig({ providerConfig }: { providerConfig: APIProvide
   const setAllProvidersConfig = useSetAtom(configFieldsAtomMap.providersConfig)
   const setConfig = useSetAtom(writeConfigAtom)
   const config = useAtomValue(configAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   // Decides which built-in tiers count as usable below. Unknown status reads as
   // usable, so an unreachable status endpoint never traps someone with a
   // credential they want gone.
@@ -132,10 +134,10 @@ function EditableProviderConfig({ providerConfig }: { providerConfig: APIProvide
       config,
       updatedAllProviders,
       hostedAiStatus,
+      lockedRecords,
     )
-    const hasAffectedCustomActions = getSelectionToolbarActions(config.selectionToolbar).some(
-      (action) => action.providerId === providerConfig.id,
-    )
+    const hasAffectedCustomActions =
+      getActionsMovedByProviderDeletion(providerConfig.id, config, lockedRecords).length > 0
 
     if (hasAffectedCustomActions && !updatedSelectionToolbar) {
       toastManager.add({
@@ -210,6 +212,7 @@ function EditableProviderConfig({ providerConfig }: { providerConfig: APIProvide
               <ProviderEditor.ConnectionFields />
               <ProviderEditor.ProviderSpecificFields />
               {hasTranslationModelFields && <ProviderEditor.TranslationModelFields />}
+              {hasAdvancedFields && <ProviderEditor.ChatFields />}
               {hasAssignments && (
                 <ProviderEditor.Assignments>
                   <ProviderEditor.CompatibleFeatureAssignments />

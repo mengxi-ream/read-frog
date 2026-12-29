@@ -1,5 +1,5 @@
 import type { SupportedUiLocale } from "@/utils/i18n/locales"
-import { Icon } from "@iconify/react"
+import { IconPlayerPlay } from "@tabler/icons-react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   Dialog,
@@ -30,7 +30,7 @@ export function IntroVideoButton() {
   return (
     <Dialog>
       <DialogTrigger render={<Button type="button" variant="outline" size="xs" />}>
-        <Icon icon="tabler:player-play" />
+        <IconPlayerPlay />
         {i18n.t("options.selectionToolbar.customActions.introVideo.trigger")}
       </DialogTrigger>
       <DialogContent className="sm:max-w-3xl">

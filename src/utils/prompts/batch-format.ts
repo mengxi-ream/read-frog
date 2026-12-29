@@ -6,11 +6,13 @@ import {
 } from "@/utils/constants/prompt"
 
 /**
- * How a batch of texts travels as one model request: the rules appended to the
- * system prompt, how the texts are joined into one input, and how the reply is
- * split back into one translation per text. The three only work together, so
- * they live together; a pipeline picks one format for its prompt builder and
- * its queue alike (`PAGE_BATCH_FORMAT`, `SUBTITLE_BATCH_FORMAT`).
+ * How a batch of texts travels as one model request: the rules the system prompt
+ * carries, right after the template's own rules and ahead of the page's or
+ * video's metadata, so its first block stays the same for every batch; how the
+ * texts are joined into one input; and how the reply is split back into one
+ * translation per text. The three only work together, so they live together; a
+ * pipeline picks one format for its prompt builder and its queue alike
+ * (`PAGE_BATCH_FORMAT`, `SUBTITLE_BATCH_FORMAT`).
  *
  * `parse` does not need to be strict about the count: BatchQueue refuses a
  * reply with the wrong number of segments, retries the batch and then sends

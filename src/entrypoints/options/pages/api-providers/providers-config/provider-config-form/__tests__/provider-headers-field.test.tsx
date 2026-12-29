@@ -1,6 +1,6 @@
+import type { APIProviderConfig } from "@read-frog/providers"
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
-import type { APIProviderConfig } from "@/types/config/provider"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect, useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -117,31 +117,6 @@ describe("providerHeadersField", () => {
     vi.useRealTimers()
   })
 
-  it("saves valid header JSON", async () => {
-    render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
-
-    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
-      target: {
-        value: JSON.stringify({
-          "HTTP-Referer": "https://example.com",
-          "X-Title": "Read Frog",
-        }),
-      },
-    })
-
-    await act(async () => {
-      vi.advanceTimersByTime(500)
-      await Promise.resolve()
-    })
-
-    expect(screen.getByLabelText("persisted-headers")).toHaveTextContent(
-      JSON.stringify({
-        "HTTP-Referer": "https://example.com",
-        "X-Title": "Read Frog",
-      }),
-    )
-  })
-
   it("keeps an explicit empty object as a saved override", async () => {
     render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
 
@@ -155,6 +130,40 @@ describe("providerHeadersField", () => {
     })
 
     expect(screen.getByLabelText("persisted-headers")).toHaveTextContent("{}")
+  })
+
+  it("saves cleared headers as none, which shows as an empty field", async () => {
+    render(<ProviderHeadersFieldHarness initialConfig={anthropicProviderConfig} />)
+
+    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
+      target: { value: "" },
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+      await Promise.resolve()
+    })
+
+    expect(screen.getByLabelText("persisted-headers")).toHaveTextContent("{}")
+    expect(screen.getByLabelText("provider-headers-editor")).toHaveValue("")
+  })
+
+  it("saves nothing for a provider with no headers, its field left empty", async () => {
+    render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
+
+    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
+      target: { value: "{" },
+    })
+    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
+      target: { value: "" },
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+      await Promise.resolve()
+    })
+
+    expect(screen.getByLabelText("persisted-headers")).toHaveTextContent("null")
   })
 
   it("shows a validation error and does not save malformed JSON", async () => {

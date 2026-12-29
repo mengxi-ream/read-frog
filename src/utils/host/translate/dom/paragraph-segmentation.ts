@@ -1,7 +1,6 @@
 import type { VirtualParagraphSourceSnapshot } from "../core/translation-state"
 import type { Config } from "@/types/config/config"
 import {
-  isBlockTransNode,
   isDontWalkIntoAndDontTranslateAsChildElement,
   isDontWalkIntoButTranslateAsChildElement,
   isHTMLElement,
@@ -9,6 +8,7 @@ import {
   isTranslatedContentNode,
   isTranslatedWrapperNode,
 } from "../../dom/filter"
+import { endsParagraphRun } from "../../dom/traversal"
 
 const PRESERVED_NEWLINE_WHITE_SPACE = new Set(["pre", "pre-wrap", "pre-line", "break-spaces"])
 
@@ -36,13 +36,14 @@ export function isNewlinePreservingElement(element: HTMLElement): boolean {
  * structure. Such containers must be observed whole so the virtual-paragraph
  * plan provides the split instead.
  *
- * The refusal is deliberately limited to the ALL-inline shape, judged by the
- * same effective (post-site-rule) block marker the translation walker splits
- * on: only then does observing the container whole guarantee the walker takes
- * the single-node path where the virtual-paragraph plan runs. With any block
- * descendant present the walker would take the per-child branch instead —
- * refusing the split there would lose viewport gating without gaining the
- * container-level plan.
+ * The refusal is deliberately limited to the shape where no descendant ends a
+ * run, judged by the same test the translation walker splits on
+ * (`endsParagraphRun`: the effective, post-site-rule block marker, or in
+ * translationOnly an in-text button): only then does observing the container
+ * whole guarantee the walker takes the single-node path where the
+ * virtual-paragraph plan runs. With such a descendant present the walker would
+ * take the per-child branch instead — refusing the split there would lose
+ * viewport gating without gaining the container-level plan.
  *
  * The refusal is also conditioned on the plan actually segmenting the
  * container: a newline-preserving giant with only single-newline lines and
@@ -63,9 +64,12 @@ export function canSplitParagraphIntoDescendants(
   element: HTMLElement,
   descendantParagraphs: readonly HTMLElement[],
   config: Config,
+  walkId: string,
 ): boolean {
   if (!isNewlinePreservingElement(element)) return true
-  if (descendantParagraphs.some((paragraph) => isBlockTransNode(paragraph))) return true
+  if (descendantParagraphs.some((paragraph) => endsParagraphRun(paragraph, config, walkId))) {
+    return true
+  }
 
   const plan = buildVirtualParagraphPlan(element, config)
   if (plan.units.length < 2) return true

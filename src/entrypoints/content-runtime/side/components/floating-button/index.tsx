@@ -1,7 +1,7 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
-import { IconLock, IconLockOpen, IconSettings, IconX } from "@tabler/icons-react"
+import { IconCheck, IconLock, IconLockOpen, IconX } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { addSitePattern, HideMenuItems } from "@/components/hide-menu-items"
@@ -17,10 +17,11 @@ import { createFeatureUsageContext } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
+import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
-import { hasSidePanel } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import {
@@ -30,16 +31,17 @@ import {
 } from "../../atoms"
 import { shadowWrapper } from "../../main"
 import HiddenButton from "./components/hidden-button"
-import DifficultWordsButton from "./difficult-words-button"
-import TranslateButton from "./translate-button"
+import { SettingsButton } from "./settings-popover"
+import { ToolkitButton } from "./toolkit"
+import { useFloatingButtonTools } from "./use-floating-button-tools"
 
 const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 const LONG_PRESS_DELAY_MS = 350
 const DRAG_START_DISTANCE_PX = 6
 const MIN_FLOATING_CONTAINER_TOP_PX = 30
 const FLOATING_CONTAINER_BOTTOM_CLEARANCE_PX = 200
-const FIREFOX_SIDEBAR_USER_ACTION_TOAST_ID = "firefox-sidebar-user-action"
 const PAGE_TRANSLATION_OFF_TOAST_ID = "page-translation-off"
+const SIDE_PANEL_CANNOT_OPEN_TOAST_ID = "side-panel-cannot-open"
 
 interface DragPoint {
   x: number
@@ -76,22 +78,6 @@ const floatingButtonControlOffsetClassNames = {
     expanded: "-right-6",
   },
 } satisfies Record<FloatingButtonSide, { collapsed: string; expanded: string }>
-
-function FirefoxSidebarHelpToast() {
-  return (
-    <span>
-      {i18n.t("sidePanel.firefoxUserActionHint")}{" "}
-      <a
-        href={i18n.t("sidePanel.firefoxUserActionHelpUrl")}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary underline underline-offset-2"
-      >
-        {i18n.t("sidePanel.firefoxUserActionHelpText")}
-      </a>
-    </span>
-  )
-}
 
 function getFloatingButtonSide(side: string | undefined): FloatingButtonSide {
   return side === "left" ? "left" : "right"
@@ -136,17 +122,21 @@ export default function FloatingButton() {
   const translationState = useAtomValue(enablePageTranslationAtom)
   const [isDraggingButton, setIsDraggingButton] = useAtom(isDraggingButtonAtom)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const [isToolkitOpen, setIsToolkitOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isHitAreaExpanded, setIsHitAreaExpanded] = useState(false)
   const [dragPreviewPosition, setDragPreviewPosition] = useState<DragPoint | null>(null)
   const isFullscreen = useIsFullscreen()
   const isHiddenUntilReload = useAtomValue(isFloatingButtonHiddenUntilReloadAtom)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mainButtonRef = useRef<HTMLDivElement | null>(null)
+  const stackRef = useRef<HTMLDivElement | null>(null)
   const pendingDragRef = useRef<PendingDragState | null>(null)
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
   const isFloatingButtonLocked = floatingButton.locked
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
-  const isFloatingButtonExpanded = isHitAreaExpanded || isDropdownOpen
+  const isFloatingButtonExpanded =
+    isHitAreaExpanded || isDropdownOpen || isToolkitOpen || isSettingsOpen
   const isMainButtonAttached = isFloatingButtonLocked || isFloatingButtonExpanded
 
   useEffect(() => {
@@ -189,6 +179,8 @@ export default function FloatingButton() {
     setIsDraggingButton(false)
     setIsHitAreaExpanded(false)
     setIsDropdownOpen(false)
+    setIsToolkitOpen(false)
+    setIsSettingsOpen(false)
   }, [isFullscreen, setIsDraggingButton])
 
   // A click set to translate the page, while simple mode has page translation off, says so
@@ -215,43 +207,60 @@ export default function FloatingButton() {
     })
   }
 
-  const handleFloatingButtonClick = () => {
-    // Without a side panel, the button translates whatever its click action says.
-    if (floatingButton.clickAction === "translate" || !hasSidePanel()) {
-      if (!isFeatureOn(config, "pageTranslation")) {
-        showPageTranslationOffToast()
-        return
-      }
+  // The click stays on the panel where it can't open, and says so, instead of doing something else:
+  // where the page can't show it, as in a tab from before the extension was updated.
+  const showSidePanelCannotOpenToast = () => {
+    if (!mainButtonRef.current) return
 
-      const nextEnabled = !translationState.enabled
-      void sendMessage("tryToSetEnablePageTranslationOnContentScript", {
-        enabled: nextEnabled,
-        analyticsContext: nextEnabled
-          ? createFeatureUsageContext(
-              ANALYTICS_FEATURE.PAGE_TRANSLATION,
-              ANALYTICS_SURFACE.FLOATING_BUTTON,
-            )
-          : undefined,
-      })
+    anchoredToastManager.add({
+      id: SIDE_PANEL_CANNOT_OPEN_TOAST_ID,
+      positionerProps: {
+        anchor: mainButtonRef.current,
+        side: floatingButtonSide === "right" ? "left" : "right",
+        sideOffset: 8,
+      },
+      type: "info",
+      title: i18n.t("options.floatingButton.sidePanelCannotOpen"),
+    })
+  }
+
+  // Sent before anything is awaited: Chrome and Edge open their panel only while the click is
+  // being handled.
+  const toggleSidePanel = () => {
+    void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then(
+      (result) => {
+        if (result && !result.ok) showSidePanelCannotOpenToast()
+      },
+      () => showSidePanelCannotOpenToast(),
+    )
+  }
+
+  const tools = useFloatingButtonTools({ toggleSidePanel })
+
+  const togglePageTranslation = () => {
+    if (!isFeatureOn(config, "pageTranslation")) {
+      showPageTranslationOffToast()
       return
     }
 
-    void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then((result) => {
-      if (result && !result.ok && result.reason === "requires-extension-user-action") {
-        if (!mainButtonRef.current) return
-
-        anchoredToastManager.add({
-          id: FIREFOX_SIDEBAR_USER_ACTION_TOAST_ID,
-          positionerProps: {
-            anchor: mainButtonRef.current,
-            side: floatingButtonSide === "right" ? "left" : "right",
-            sideOffset: 8,
-          },
-          type: "info",
-          title: <FirefoxSidebarHelpToast />,
-        })
-      }
+    const nextEnabled = !translationState.enabled
+    void sendMessage("tryToSetEnablePageTranslationOnContentScript", {
+      enabled: nextEnabled,
+      analyticsContext: nextEnabled
+        ? createFeatureUsageContext(
+            ANALYTICS_FEATURE.PAGE_TRANSLATION,
+            ANALYTICS_SURFACE.FLOATING_BUTTON,
+          )
+        : undefined,
     })
+  }
+
+  const handleFloatingButtonClick = () => {
+    if (getFrogClickAction(config) === "panel") {
+      toggleSidePanel()
+      return
+    }
+    togglePageTranslation()
   }
 
   const startActiveDrag = () => {
@@ -264,6 +273,8 @@ export default function FloatingButton() {
     setDragPreviewPosition(nextPreviewPosition)
     setIsHitAreaExpanded(false)
     setIsDropdownOpen(false)
+    setIsToolkitOpen(false)
+    setIsSettingsOpen(false)
     setIsDraggingButton(true)
   }
 
@@ -376,7 +387,7 @@ export default function FloatingButton() {
   }
 
   const handleMouseLeave = () => {
-    if (!isDropdownOpen && !isDraggingButton) {
+    if (!isDropdownOpen && !isToolkitOpen && !isSettingsOpen && !isDraggingButton) {
       setIsHitAreaExpanded(false)
     }
   }
@@ -402,10 +413,50 @@ export default function FloatingButton() {
         }
       : {
           left: floatingButtonSide === "left" ? "0px" : undefined,
+          // Clear of the side panel in the page (in-page-panel.ts) while it is open.
           right:
-            floatingButtonSide === "right" ? "var(--removed-body-scroll-bar-size, 0px)" : undefined,
+            floatingButtonSide === "right"
+              ? `calc(var(--removed-body-scroll-bar-size, 0px) + var(${IN_PAGE_PANEL_WIDTH_VAR}, 0px))`
+              : undefined,
           top: `${floatingButton.position * 100}vh`,
+          // Taller than the room below its top (a short window, or tools added
+          // since it was put there), the column moves up until its bottom is on
+          // screen. A percentage in translateY is of the column's own height.
+          transform: `translateY(min(0px, calc(${100 - floatingButton.position * 100}vh - 100%)))`,
         }
+
+  // Locked, the tools stay out with the frog. The gear still waits for the
+  // pointer to come over them: until it fades in, its place is the page's.
+  const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded
+  const restingClassName = isFloatingButtonExpanded ? undefined : "opacity-60"
+  const settingsClassName = isFloatingButtonLocked
+    ? isFloatingButtonExpanded
+      ? "opacity-100"
+      : "opacity-0"
+    : undefined
+
+  // A menu or panel closed from inside itself, which is outside the column, or
+  // gone with its button: no mouseleave will come to fold the column back.
+  const foldUnlessHovered = () => {
+    if (!containerRef.current?.matches(":hover")) {
+      setIsHitAreaExpanded(false)
+    }
+  }
+
+  const handleDropdownOpenChange = (open: boolean) => {
+    setIsDropdownOpen(open)
+    if (!open) foldUnlessHovered()
+  }
+
+  const handleToolkitOpenChange = (open: boolean) => {
+    setIsToolkitOpen(open)
+    if (!open) foldUnlessHovered()
+  }
+
+  const handleSettingsOpenChange = (open: boolean) => {
+    setIsSettingsOpen(open)
+    if (!open) foldUnlessHovered()
+  }
 
   return (
     <div
@@ -426,72 +477,109 @@ export default function FloatingButton() {
       style={containerStyle}
       onMouseLeave={handleMouseLeave}
     >
-      {!isDraggingButton && (
-        <DifficultWordsButton side={floatingButtonSide} expanded={isFloatingButtonExpanded} />
-      )}
-      {/* Translating the page goes with page translation when simple mode turns it off. */}
-      {!isDraggingButton && isFeatureOn(config, "pageTranslation") && (
-        <TranslateButton side={floatingButtonSide} expanded={isFloatingButtonExpanded} />
-      )}
-      <div className="relative">
-        <div
-          ref={mainButtonRef}
-          data-testid="floating-main-button"
-          className={cn(
-            "pointer-events-auto relative flex h-10 items-center border-border bg-white shadow-lg transition-transform duration-300 dark:bg-neutral-900",
-            isDraggingButton
-              ? "w-10 cursor-grabbing touch-none justify-center rounded-full border opacity-100"
-              : floatingButtonSide === "right"
-                ? "w-11 justify-start rounded-l-full border border-r-0"
-                : "w-11 justify-end rounded-r-full border border-l-0",
-            !isDraggingButton &&
-              (isMainButtonAttached
-                ? "translate-x-0"
-                : floatingButtonSide === "right"
-                  ? "translate-x-6"
-                  : "-translate-x-6"),
-            !isDraggingButton && (isFloatingButtonExpanded ? "opacity-100" : "opacity-60"),
-            !isDraggingButton && "cursor-pointer",
-          )}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
-          onMouseEnter={handleMouseEnter}
-        >
-          <img
-            src={readFrogLogoUrl}
-            alt={APP_NAME}
-            className={cn(
-              "h-8 w-8 rounded-full",
-              !isDraggingButton && (floatingButtonSide === "right" ? "ml-1" : "mr-1"),
-            )}
-          />
-        </div>
-
-        {!isDraggingButton && (
-          <>
-            <FloatingButtonCloseMenu
-              expanded={isFloatingButtonExpanded}
-              side={floatingButtonSide}
-              onDropdownOpenChange={setIsDropdownOpen}
-            />
-            <FloatingButtonLockControl
-              expanded={isFloatingButtonExpanded}
-              side={floatingButtonSide}
-            />
-          </>
+      <div
+        ref={stackRef}
+        data-testid="floating-button-stack"
+        className={cn(
+          "flex flex-col gap-2",
+          isDraggingButton
+            ? "items-center"
+            : floatingButtonSide === "right"
+              ? "items-end"
+              : "items-start",
+          // The gaps between the buttons count as the column too.
+          isFloatingButtonLocked && !isDraggingButton && "pointer-events-auto",
         )}
+        onMouseEnter={handleMouseEnter}
+      >
+        {!isDraggingButton &&
+          tools
+            .filter((tool) => tool.pinned)
+            .map((tool) => (
+              <HiddenButton
+                key={tool.id}
+                side={floatingButtonSide}
+                expanded={areToolsOut}
+                className={restingClassName}
+                icon={<tool.Icon className="size-5" />}
+                label={tool.label}
+                shortcutParts={tool.shortcutParts}
+                onClick={tool.run}
+              >
+                {tool.on && (
+                  <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
+                )}
+              </HiddenButton>
+            ))}
+        {!isDraggingButton && (
+          <ToolkitButton
+            side={floatingButtonSide}
+            expanded={areToolsOut}
+            className={restingClassName}
+            open={isToolkitOpen}
+            onOpenChange={handleToolkitOpenChange}
+            panelAnchor={stackRef}
+            tools={tools}
+          />
+        )}
+        <div className="relative">
+          <div
+            ref={mainButtonRef}
+            data-testid="floating-main-button"
+            className={cn(
+              "pointer-events-auto relative flex h-10 items-center border-border bg-white shadow-lg transition-transform duration-300 dark:bg-neutral-900",
+              isDraggingButton
+                ? "w-10 cursor-grabbing touch-none justify-center rounded-full border opacity-100"
+                : floatingButtonSide === "right"
+                  ? "w-11 justify-start rounded-l-full border border-r-0"
+                  : "w-11 justify-end rounded-r-full border border-l-0",
+              !isDraggingButton &&
+                (isMainButtonAttached
+                  ? "translate-x-0"
+                  : floatingButtonSide === "right"
+                    ? "translate-x-6"
+                    : "-translate-x-6"),
+              !isDraggingButton && (isFloatingButtonExpanded ? "opacity-100" : "opacity-60"),
+              !isDraggingButton && "cursor-pointer",
+            )}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+          >
+            <img
+              src={readFrogLogoUrl}
+              alt={APP_NAME}
+              className={cn(
+                "h-8 w-8 rounded-full",
+                !isDraggingButton && (floatingButtonSide === "right" ? "ml-1" : "mr-1"),
+              )}
+            />
+          </div>
+
+          {!isDraggingButton && (
+            <>
+              <FloatingButtonCloseMenu
+                expanded={isFloatingButtonExpanded}
+                side={floatingButtonSide}
+                onDropdownOpenChange={handleDropdownOpenChange}
+              />
+              <FloatingButtonLockControl
+                expanded={isFloatingButtonExpanded}
+                side={floatingButtonSide}
+              />
+            </>
+          )}
+        </div>
       </div>
       {!isDraggingButton && (
-        <HiddenButton
+        <SettingsButton
           side={floatingButtonSide}
-          expanded={isFloatingButtonExpanded}
-          icon={<IconSettings className="h-5 w-5" />}
-          label={i18n.t("options.floatingButton.tooltips.settings")}
-          onClick={() => {
-            void sendMessage("openOptionsPage", undefined)
-          }}
+          expanded={areToolsOut}
+          shown={isFloatingButtonExpanded}
+          className={settingsClassName}
+          open={isSettingsOpen}
+          onOpenChange={handleSettingsOpenChange}
         />
       )}
     </div>
@@ -521,6 +609,10 @@ function FloatingButtonCloseMenu({
     setOpen(nextOpen)
     onDropdownOpenChange(nextOpen)
   }
+
+  // The menu closes with its button, whatever takes the button away.
+  const closeWithButton = useEffectEvent(() => onDropdownOpenChange(false))
+  useEffect(() => () => closeWithButton(), [])
 
   const handleHideOnSite = (hostname: string) => {
     void setFloatingButton({
@@ -553,7 +645,7 @@ function FloatingButtonCloseMenu({
           />
         }
       >
-        <IconX className="h-3 w-3" strokeWidth={3} />
+        <IconX className="h-3 w-3" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         container={shadowWrapper}
@@ -606,11 +698,7 @@ function FloatingButtonLockControl({ expanded, side }: FloatingButtonLockControl
       )}
       onClick={handleToggleLocked}
     >
-      {locked ? (
-        <IconLock className="h-3 w-3" strokeWidth={3} />
-      ) : (
-        <IconLockOpen className="h-3 w-3" strokeWidth={3} />
-      )}
+      {locked ? <IconLock className="h-3 w-3" /> : <IconLockOpen className="h-3 w-3" />}
     </button>
   )
 }

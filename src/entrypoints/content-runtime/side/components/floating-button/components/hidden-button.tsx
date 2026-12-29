@@ -1,10 +1,30 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
 import { cn } from "@/utils/styles/utils"
+import { ShortcutTooltipLabel } from "../../../../selection/selection-toolbar/shortcut-hint"
 import { FloatingButtonTooltip } from "./floating-button-tooltip"
+
+/** A round button of the floating button's column, slid out from the edge or tucked into it. */
+export function getHiddenButtonClassName({
+  side,
+  expanded,
+  className,
+}: {
+  side: FloatingButtonSide
+  expanded: boolean
+  className?: string
+}) {
+  return cn(
+    "relative cursor-pointer rounded-full border border-border bg-white p-1.5 text-neutral-600 shadow-lg transition-[translate,opacity] duration-300 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800",
+    side === "right" ? "mr-2" : "ml-2",
+    expanded ? "translate-x-0" : side === "right" ? "translate-x-12" : "-translate-x-12",
+    className,
+  )
+}
 
 export default function HiddenButton({
   icon,
   label,
+  shortcutParts,
   onClick,
   children,
   className,
@@ -13,6 +33,8 @@ export default function HiddenButton({
 }: {
   icon: React.ReactNode
   label: string
+  /** Its keys as key caps, shown after the label in the tooltip. */
+  shortcutParts?: string[]
   onClick: () => void
   children?: React.ReactNode
   className?: string
@@ -21,18 +43,13 @@ export default function HiddenButton({
 }) {
   return (
     <FloatingButtonTooltip
-      content={label}
+      content={<ShortcutTooltipLabel label={label} parts={shortcutParts} />}
       side={side}
       render={
         <button
           type="button"
           aria-label={label}
-          className={cn(
-            "cursor-pointer rounded-full border border-border bg-white p-1.5 text-neutral-600 shadow-lg transition-transform duration-300 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800",
-            side === "right" ? "mr-2" : "ml-2",
-            expanded ? "translate-x-0" : side === "right" ? "translate-x-12" : "-translate-x-12",
-            className,
-          )}
+          className={getHiddenButtonClassName({ side, expanded, className })}
           onClick={onClick}
         />
       }

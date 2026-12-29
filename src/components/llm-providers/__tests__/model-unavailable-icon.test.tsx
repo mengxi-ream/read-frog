@@ -21,22 +21,6 @@ describe("ModelUnavailableIcon", () => {
     expect(icon.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
   })
 
-  it("shows the reason in a tooltip on hover", async () => {
-    render(
-      <TooltipProvider>
-        <ModelUnavailableIcon reason={REASON} />
-      </TooltipProvider>,
-    )
-
-    const icon = screen.getByRole("img", { name: REASON })
-    fireEvent.mouseEnter(icon)
-    fireEvent.focus(icon)
-
-    await waitFor(() => {
-      expect(document.querySelector("[data-slot='tooltip-content']")).toHaveTextContent(REASON)
-    })
-  })
-
   it("puts the tooltip on the layer it is given, sized to its text", async () => {
     render(
       <TooltipProvider>

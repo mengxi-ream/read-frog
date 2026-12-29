@@ -1,3 +1,4 @@
+import { isLLMProvider } from "@read-frog/providers"
 import { useAtom, useAtomValue } from "jotai"
 import { getPageTranslatePromptSelectItems } from "@/components/prompt-configurator/built-in-prompts"
 import {
@@ -8,14 +9,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import { isLLMProvider } from "@/types/config/provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
 import { selectedProvidersAtom } from "../atoms"
 import { getHubPromptConfig } from "../prompt"
 
-export function PromptSelector() {
+/** `className` goes to the trigger, the select's only box. */
+export function PromptSelector({ className }: { className?: string } = {}) {
   const selectedProviders = useAtomValue(selectedProvidersAtom)
   const [hubConfig, setHubConfig] = useAtom(configFieldsAtomMap.translationHub)
   const translateConfig = useAtomValue(configFieldsAtomMap.pageTranslation)
@@ -43,7 +45,7 @@ export function PromptSelector() {
         void setHubConfig({ promptId: value ?? DEFAULT_TRANSLATE_PROMPT_ID })
       }}
     >
-      <SelectTrigger className="w-36 min-w-0">
+      <SelectTrigger className={cn("w-36 min-w-0", className)}>
         <SelectValue className="min-w-0" placeholder={i18n.t("translatePrompt.title")}>
           <span className="truncate">
             {selectedItem?.label ?? i18n.t("options.translation.personalizedPrompts.default")}

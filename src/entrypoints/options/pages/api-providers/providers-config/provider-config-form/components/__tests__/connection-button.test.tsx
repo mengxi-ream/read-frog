@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { ConnectionTestButton } from "../connection-button"
 
 const mutationMock = vi.hoisted(() => ({

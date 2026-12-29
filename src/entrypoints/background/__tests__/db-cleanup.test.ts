@@ -2,7 +2,7 @@ import type { LogRecord } from "@/utils/logging/logger"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loggedError, logRecord } from "@/utils/logging/testing"
 
-const { alarms, cacheTables, requestTable } = vi.hoisted(() => {
+const { alarms, cacheTables, requestTable, pruneChatImages } = vi.hoisted(() => {
   function createTableMock() {
     const deleteEntries = vi.fn<() => Promise<number>>()
     const below = vi.fn<(cutoff: Date) => { delete: typeof deleteEntries }>()
@@ -14,6 +14,7 @@ const { alarms, cacheTables, requestTable } = vi.hoisted(() => {
   const toArray = vi.fn<() => Promise<{ key: string }[]>>()
   const limit = vi.fn<(count: number) => { toArray: typeof toArray }>()
   return {
+    pruneChatImages: vi.fn<() => Promise<number>>(),
     alarms: {
       get: vi.fn<(name: string) => Promise<{ name: string } | null>>(),
       create: vi.fn<(name: string, schedule: object) => Promise<void>>(),
@@ -42,6 +43,9 @@ vi.mock("wxt/browser", () => ({ browser: { alarms } }))
 vi.mock("@/utils/db/dexie/db", () => ({
   db: { ...cacheTables, batchRequestRecord: requestTable },
 }))
+vi.mock("@/utils/chat/image-store", () => ({ pruneChatImages }))
+
+const CHAT_IMAGE_ALARM = "chat-image-cleanup"
 
 const caches = [
   {
@@ -101,6 +105,7 @@ describe("database cleanup", () => {
     requestTable.limit.mockReturnValue({ toArray: requestTable.toArray })
     requestTable.orderBy.mockReturnValue({ limit: requestTable.limit })
     requestTable.bulkDelete.mockResolvedValue(undefined)
+    pruneChatImages.mockResolvedValue(0)
   })
 
   afterEach(() => vi.useRealTimers())
@@ -108,7 +113,7 @@ describe("database cleanup", () => {
   it("creates daily alarms with a one-minute delay without running cleanup on setup", async () => {
     await setUpAlarmListener()
 
-    expect(alarms.create).toHaveBeenCalledTimes(4)
+    expect(alarms.create).toHaveBeenCalledTimes(5)
     expect(alarms.onAlarm.addListener).toHaveBeenCalledTimes(1)
     for (const { alarm, table } of jobs) {
       expect(alarms.create).toHaveBeenCalledWith(alarm, {
@@ -117,7 +122,12 @@ describe("database cleanup", () => {
       })
       expect(table.where).not.toHaveBeenCalled()
     }
+    expect(alarms.create).toHaveBeenCalledWith(CHAT_IMAGE_ALARM, {
+      delayInMinutes: 1,
+      periodInMinutes: 1440,
+    })
     expect(requestTable.count).not.toHaveBeenCalled()
+    expect(pruneChatImages).not.toHaveBeenCalled()
   })
 
   it("registers the listener before awaiting existing alarms", async () => {
@@ -157,6 +167,7 @@ describe("database cleanup", () => {
       expect(job.table.clear).not.toHaveBeenCalled()
     }
     expect(requestTable.count).toHaveBeenCalledTimes(table === requestTable ? 1 : 0)
+    expect(pruneChatImages).not.toHaveBeenCalled()
   })
 
   it("ignores unrelated alarms", async () => {
@@ -167,6 +178,35 @@ describe("database cleanup", () => {
       expect(table.where).not.toHaveBeenCalled()
     }
     expect(requestTable.count).not.toHaveBeenCalled()
+    expect(pruneChatImages).not.toHaveBeenCalled()
+  })
+
+  it("lets go of the Chat images no message names, and only those, on their alarm", async () => {
+    pruneChatImages.mockResolvedValueOnce(3)
+    const listener = await setUpAlarmListener()
+    await listener({ name: CHAT_IMAGE_ALARM })
+
+    expect(pruneChatImages).toHaveBeenCalledTimes(1)
+    for (const { table } of jobs) expect(table.where).not.toHaveBeenCalled()
+    expect(logs).toContainEqual(
+      logRecord("info", "Deleted Chat images no message names", { deletedCount: 3 }),
+    )
+
+    // Nothing to let go of: nothing is logged.
+    await listener({ name: CHAT_IMAGE_ALARM })
+    expect(logs.filter((record) => record.level === "info")).toHaveLength(1)
+  })
+
+  it("logs a failure to let go of Chat images without rejecting the alarm handler", async () => {
+    pruneChatImages.mockRejectedValueOnce(new Error("Database unavailable"))
+    const listener = await setUpAlarmListener()
+
+    await expect(listener({ name: CHAT_IMAGE_ALARM })).resolves.toBeUndefined()
+    expect(logs.filter((record) => record.level === "error")).toEqual([
+      logRecord("error", "Failed to delete Chat images no message names", {
+        error: loggedError("Database unavailable"),
+      }),
+    ])
   })
 
   it.each(caches)(

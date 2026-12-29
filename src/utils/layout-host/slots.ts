@@ -159,3 +159,15 @@ export function buildImproveWritingActionLayout(outputSchema: readonly Field[]):
     source: cardSource(outputSchema, IMPROVE_WRITING_SOURCE_ID_RE),
   })
 }
+
+/**
+ * Whether the field holds a card's annotations: a JSON list of quotes the
+ * layout marks up, which reads as raw JSON anywhere else (an Anki card, say).
+ */
+export function isAnnotationField(field: Pick<Field, "id">): boolean {
+  return (
+    DICTIONARY_SLOT_ID_RE.exec(field.id)?.[1] === "context-term" ||
+    SENTENCE_ANALYSIS_SLOT_ID_RE.exec(field.id)?.[1] === "annotations" ||
+    IMPROVE_WRITING_SLOT_ID_RE.exec(field.id)?.[1] === "annotations"
+  )
+}

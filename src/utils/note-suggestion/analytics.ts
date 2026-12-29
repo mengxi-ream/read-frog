@@ -1,9 +1,10 @@
-import type { FeatureProviderAnalytics } from "@/types/analytics"
-import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
+import type { FeatureProviderAnalytics, SurfaceByFeature } from "@/types/analytics"
+import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 
 type NoteSuggestionAnalyticsInput = {
+  surface: SurfaceByFeature["note_suggestion"]
   startedAt?: number
   provider?: FeatureProviderAnalytics
 } & ({ action_id: "suggestion_shown" } | { action_id: "suggestion_accepted"; action_name: string })
@@ -11,7 +12,7 @@ type NoteSuggestionAnalyticsInput = {
 export function trackNoteSuggestionEvent(input: NoteSuggestionAnalyticsInput) {
   const context = createFeatureUsageContext(
     ANALYTICS_FEATURE.NOTE_SUGGESTION,
-    ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+    input.surface,
     input.startedAt ?? Date.now(),
   )
   const provider = input.provider ?? UNKNOWN_FEATURE_PROVIDER

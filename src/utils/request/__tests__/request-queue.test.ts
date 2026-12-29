@@ -1,3 +1,4 @@
+import type { RequestRetry } from "../request-queue"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { RequestQueue } from "../request-queue"
 
@@ -1014,6 +1015,62 @@ describe("requestQueue – retry policy and queue fail-fast drain", () => {
 
     expect(attempts).toBe(2)
     await expect(promise).resolves.toBe("success")
+  })
+})
+
+describe("requestQueue – onRetry", () => {
+  it("reports each retry with the failed send, how long it ran and the wait, but not a final failure", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, "random").mockReturnValue(0) // backoff without jitter
+    const q = new RequestQueue({ ...baseConfig, rate: 10, maxRetries: 2, baseRetryDelayMs: 1_000 })
+    const onRetry = vi.fn<(retry: RequestRetry) => void>()
+    const errors = [new Error("first"), new Error("second"), new Error("third")]
+    let attempts = 0
+
+    const promise = q.enqueue(
+      () => new Promise((_, reject) => setTimeout(reject, 300, errors[attempts++])),
+      Date.now(),
+      "on-retry",
+      undefined,
+      { onRetry },
+    )
+    promise.catch(() => {})
+
+    await vi.advanceTimersByTimeAsync(300 + 1_000 + 300 + 2_000 + 300)
+    await expect(promise).rejects.toBe(errors[2])
+
+    expect(attempts).toBe(3)
+    expect(onRetry.mock.calls.map(([retry]) => retry)).toEqual([
+      { error: errors[0], attempt: 1, elapsedMs: 300, delayMs: 1_000 },
+      { error: errors[1], attempt: 2, elapsedMs: 300, delayMs: 2_000 },
+    ])
+  })
+
+  it("reports a rate-limit pause as a retry", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, "random").mockReturnValue(0)
+    const q = new RequestQueue({ ...baseConfig, rate: 10, maxRetries: 2 })
+    const onRetry = vi.fn<(retry: RequestRetry) => void>()
+    const rateLimited = Object.assign(new Error("Too Many Requests"), { statusCode: 429 })
+    let attempts = 0
+
+    const promise = q.enqueue(
+      () => (attempts++ === 0 ? Promise.reject(rateLimited) : Promise.resolve("done")),
+      Date.now(),
+      "on-retry-429",
+      undefined,
+      { onRetry },
+    )
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    await expect(promise).resolves.toBe("done")
+    expect(onRetry).toHaveBeenCalledOnce()
+    expect(onRetry).toHaveBeenCalledWith({
+      error: rateLimited,
+      attempt: 1,
+      elapsedMs: 0,
+      delayMs: 5_000,
+    })
   })
 })
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   buildSelectionToolbarCustomActionSystemPrompt,
+  countSelectionToolbarCustomActionPromptParts,
   replaceSelectionToolbarCustomActionPromptTokens,
   truncateContextTextForCustomAction,
 } from "../custom-action-prompt"
@@ -39,6 +40,21 @@ describe("replaceSelectionToolbarCustomActionPromptTokens", () => {
     const result = replaceSelectionToolbarCustomActionPromptTokens("plain text", baseTokens)
 
     expect(result).toBe("plain text")
+  })
+
+  it("puts a selection that holds tokens in as it is (Featurebase #4434)", () => {
+    const tokens = {
+      ...baseTokens,
+      selection: "Use {{webTitle}}, {{webUrl}} and {{webContent}} in a prompt",
+      paragraphs: "Around it: {{selection}} and {{targetLanguage}}",
+    }
+
+    const result = replaceSelectionToolbarCustomActionPromptTokens(
+      "Explain {{selection}} from {{paragraphs}} in {{targetLanguage}}",
+      tokens,
+    )
+
+    expect(result).toBe(`Explain ${tokens.selection} from ${tokens.paragraphs} in English`)
   })
 })
 
@@ -106,6 +122,16 @@ describe("buildSelectionToolbarCustomActionSystemPrompt", () => {
     expect(result).toContain("    Explain in English based on hello world paragraph")
   })
 
+  it("fills a field description's tokens once, leaving those in the selection", () => {
+    const tokens = { ...baseTokens, selection: "{{webContent}}" }
+    const result = buildSelectionToolbarCustomActionSystemPrompt("system", tokens, [
+      { name: "Term", type: "string", description: "The term in {{selection}}" },
+    ])
+
+    expect(result).toContain("    The term in {{webContent}}")
+    expect(result).not.toContain(baseTokens.webContent)
+  })
+
   it("preserves multiline field description in yaml block", () => {
     const result = buildSelectionToolbarCustomActionSystemPrompt(
       "system={{paragraphs}}",
@@ -131,6 +157,44 @@ describe("buildSelectionToolbarCustomActionSystemPrompt", () => {
 
     expect(result).toContain("## Structured Output Contract")
     expect(result).not.toContain("system=")
+  })
+})
+
+describe("countSelectionToolbarCustomActionPromptParts", () => {
+  const tokens = {
+    selection: "hello",
+    paragraphs: "hello world paragraph",
+    targetLanguage: "English",
+    webTitle: "Test Page",
+    webUrl: "https://example.com/article?id=1",
+    webContent: "Test page content",
+  }
+
+  it("counts the selection as content and the page's values as context, in every text", () => {
+    expect(
+      countSelectionToolbarCustomActionPromptParts(
+        [
+          "Explain {{selection}} in {{targetLanguage}} using {{paragraphs}}",
+          "Field from {{webTitle}} at {{webUrl}}",
+          "{{selection}}: {{webContent}}",
+        ],
+        tokens,
+      ),
+    ).toEqual({
+      contextChars:
+        tokens.paragraphs.length +
+        tokens.webTitle.length +
+        tokens.webUrl.length +
+        tokens.webContent.length,
+      contentChars: 2 * tokens.selection.length,
+    })
+  })
+
+  it("counts nothing for texts without tokens", () => {
+    expect(countSelectionToolbarCustomActionPromptParts(["Plain", ""], tokens)).toEqual({
+      contextChars: 0,
+      contentChars: 0,
+    })
   })
 })
 

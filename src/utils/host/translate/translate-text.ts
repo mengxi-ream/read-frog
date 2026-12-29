@@ -1,8 +1,8 @@
 import type { LanguageTag, LangLevel } from "@read-frog/definitions"
+import type { LLMProviderConfig, TranslateProviderConfig } from "@read-frog/providers"
 import type { ParagraphDiagnosis } from "./paragraph-diagnosis"
 import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { WebPagePromptContext } from "@/types/content"
 import type { MatchedTerm } from "@/utils/glossary/types"
@@ -10,8 +10,8 @@ import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { ResolvedProviderRef, SystemProviderRef } from "@/utils/providers/provider-registry"
 import { isSameLanguage, LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { isAPIProviderConfig, isLLMProviderConfig } from "@read-frog/providers"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { isAPIProviderConfig, isLLMProviderConfig } from "@/types/config/provider"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
 import { detectLanguage } from "@/utils/content/language"
@@ -22,7 +22,10 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
 import { getProviderCacheIdentity, serializeProviderRef } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { TranslationCancelledError } from "@/utils/request/cancellation"
 import { Sha256Hex } from "../../hash"
 import { sendMessage } from "../../message"
@@ -243,7 +246,9 @@ export async function resolvePageProviderRef(
   // session snapshot was made from. Read here, before any ref is made below;
   // see setPageTranslationSessionProviderRef.
   const reasoningChoice =
-    feature === "pageTranslation" ? await readHostedAiReasoningChoice(provider.model) : undefined
+    feature === "pageTranslation"
+      ? await readHostedAiReasoningChoice(provider.model, "pageTranslation")
+      : undefined
 
   // The feature is part of the key: two features on the same model gate on
   // different tier statuses, so they must not share an in-flight fetch. The
@@ -467,6 +472,32 @@ function toDisplayedResult(result: string, diagnosis: ParagraphDiagnosis | undef
   return result
 }
 
+/**
+ * Says a feature's chosen provider is gone or turned off (see `isUsableProviderRef`), with
+ * the same words the selection toolbar uses.
+ */
+export function providerNeedsReselectTitle(provider: ResolvedProviderRef | null | undefined) {
+  return i18n.t(
+    provider
+      ? "options.selectionToolbar.errors.providerDisabled"
+      : "options.selectionToolbar.errors.providerUnavailable",
+  )
+}
+
+/**
+ * Asks for a new provider for a feature whose chosen one is gone or turned off
+ * (`providerNeedsReselectTitle`). One toast however often the user tries (the
+ * hotkey, say): base-ui shows the toast of an id again rather than another one.
+ */
+export function toastProviderNeedsReselect(provider: ResolvedProviderRef | null | undefined) {
+  toastManager.add({
+    id: "provider-needs-reselect",
+    type: "error",
+    title: providerNeedsReselectTitle(provider),
+    description: i18n.t("configReference.reselectProvider"),
+  })
+}
+
 export function validateTranslationConfigAndToast(
   config: Pick<Config, "providersConfig" | "pageTranslation" | "language">,
 ): boolean {
@@ -476,7 +507,9 @@ export function validateTranslationConfigAndToast(
     providersConfig,
     translateConfig.providerId,
   )
-  if (!provider) {
+  if (!isUsableProviderRef(provider)) {
+    toastProviderNeedsReselect(provider)
+    log.info("Page translation not started: the provider is missing or turned off")
     return false
   }
 

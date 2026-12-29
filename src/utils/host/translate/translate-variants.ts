@@ -1,8 +1,8 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { TranslateProviderConfig } from "@read-frog/providers"
 import type { ParagraphDiagnosis } from "./paragraph-diagnosis"
 import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config, InputTranslationLang } from "@/types/config/config"
-import type { TranslateProviderConfig } from "@/types/config/provider"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { getDetectedCodeFromStorage, getFinalSourceCode } from "@/utils/config/languages"
@@ -12,7 +12,10 @@ import {
   HostedAiProviderUnavailableError,
   resolvePageTranslationProvider,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { getLocalConfig } from "../../config/storage"
 import { shouldSkipAsTargetLanguage } from "./target-language-skip"
 import { prepareTranslationText } from "./text-preparation"
@@ -249,7 +252,7 @@ export async function translateTextForInput(
     config.providersConfig,
     config.inputTranslation.providerId,
   )
-  if (!resolved) {
+  if (!isUsableProviderRef(resolved)) {
     throw new Error(`No input translation provider for id "${config.inputTranslation.providerId}"`)
   }
 

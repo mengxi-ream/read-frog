@@ -3,6 +3,7 @@ import type {
   HostedAiRateLimitErrorData,
   PublicAppErrorCode,
 } from "@read-frog/api-contract"
+import type { HostedAiModel, TranslateProviderConfig } from "@read-frog/providers"
 import type { Browser } from "#imports"
 import type { BackgroundGenerateTextPayload } from "@/types/background-generate-text"
 import type {
@@ -24,9 +25,8 @@ import type {
   StreamRuntimeOptions,
   ThinkingSnapshot,
 } from "@/types/background-stream"
-import type { TranslateProviderConfig } from "@/types/config/provider"
 import type { ErrorAction } from "@/utils/error-action"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
+import type { HostedAiReasoningUse } from "@/utils/hosted-ai/reasoning"
 import type { HostedAiModelTier, HostedAiReasoning } from "@/utils/hosted-ai/types"
 import {
   HostedAiModelUnavailableDataSchema,
@@ -39,37 +39,42 @@ import {
   HostedAiStreamTextInputSchema,
   HostedAiTierRestrictedDataSchema,
 } from "@read-frog/api-contract"
+import {
+  buildLocalGenerateTextParams,
+  findHostedAiModel,
+  getBuiltInAiModelId,
+  getHostedAiModelName,
+  isLLMProviderConfig,
+  llmProviderConfigItemSchema,
+} from "@read-frog/providers"
+import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { generateText, Output, parsePartialJson, streamText } from "ai"
 import { z } from "zod"
 import { BACKGROUND_STREAM_PORTS } from "@/types/background-stream"
-import { isLLMProviderConfig, llmProviderConfigItemSchema } from "@/types/config/provider"
 import { createStructuredObjectSchema } from "@/utils/ai/structured-object-schema"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
-import { getBuiltInAiModelId } from "@/utils/constants/provider-ids"
+import { PROVIDER_ATTRIBUTION } from "@/utils/constants/providers"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
-import { logInAction, upgradeAction } from "@/utils/error-action"
+import { creditPackAction, logInAction, upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
+import { buildHostedAiDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import {
   chooseHostedAiModelAction,
   getHostedAiModelBusyMessage,
   getHostedAiModelUnavailableMessage,
 } from "@/utils/hosted-ai/model-errors"
-import {
-  findHostedAiModel,
-  getHostedAiModelName,
-  getRequestedHostedAiReasoning,
-  readHostedAiReasoningChoice,
-  readStoredHostedAiModels,
-} from "@/utils/hosted-ai/models"
+import { readHostedAiReasoningChoice, readStoredHostedAiModels } from "@/utils/hosted-ai/models"
+import { getRequestedHostedAiReasoningForUse } from "@/utils/hosted-ai/reasoning"
 import { getBuiltInAiRequestId, withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { hostedTextStreamRouteSchema, requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
-import { buildLocalGenerateTextParams } from "@/utils/providers/generate-params"
-import { getLanguageModelForConfig, getModelById } from "@/utils/providers/model"
+import { toHostedAiInstructions } from "@/utils/prompts/instructions"
+import { getModelById } from "@/utils/providers/model"
+import { toModelInstructions } from "@/utils/providers/prompt-cache"
 import { getHostedFeatureForRoute } from "@/utils/providers/provider-ref"
 import { isBuiltInAiProviderId } from "@/utils/providers/provider-registry"
 import { attachRequestErrorMeta } from "@/utils/request/retry-policy"
@@ -93,7 +98,7 @@ function createStreamAbortError(message: string) {
   return new DOMException(message, "AbortError")
 }
 
-function isAbortLikeError(error: unknown) {
+export function isAbortLikeError(error: unknown) {
   return (
     (error instanceof DOMException && error.name === "AbortError") ||
     (error instanceof Error && error.name === "AbortError")
@@ -351,7 +356,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
-class BackgroundStreamError extends Error {
+export class BackgroundStreamError extends Error {
   constructor(
     readonly code: string,
     message: string,
@@ -371,7 +376,8 @@ function withRequestErrorMeta<T extends Error>(
   meta: {
     statusCode?: number
     isRetryable: boolean
-    kind: "rate-limit" | "bad-request" | "access-denied"
+    kind?: "rate-limit" | "bad-request" | "access-denied" | "output-length-limit" | "in-flight"
+    retryAfterMs?: number
   },
 ): T {
   // Keep enumerable top-level fields as well as the symbol metadata. This is
@@ -460,6 +466,41 @@ function getHostedAiRateLimitAction(
   return alternative ? chooseHostedAiModelAction(alternative) : undefined
 }
 
+/**
+ * What a server that holds a request id says when that id comes again while its
+ * first send is still being answered (REA-99): how long to wait before asking
+ * again.
+ * The contract does not declare it, so it is read here; anything else in
+ * `data`, such as the request id, is left alone.
+ */
+const HostedAiRequestInFlightDataSchema = z.object({
+  reason: z.literal("in_flight"),
+  retryAfterMs: z.number().nonnegative(),
+})
+
+/**
+ * A request id the server has seen before. Sending it again gets the same 409,
+ * so the queue stops here, unless the server is still answering the earlier
+ * send: then it waits as long as the server says and asks again under the same
+ * id. A server that predates `reason` never says that.
+ */
+function withHostedAiConflictMeta(error: Error): Error {
+  const inFlight = HostedAiRequestInFlightDataSchema.safeParse(
+    isRecord(error) ? error.data : undefined,
+  )
+  return withRequestErrorMeta(
+    error,
+    inFlight.success
+      ? {
+          statusCode: 409,
+          isRetryable: true,
+          kind: "in-flight",
+          retryAfterMs: inFlight.data.retryAfterMs,
+        }
+      : { statusCode: 409, isRetryable: false },
+  )
+}
+
 // Pinned with `satisfies` so a code renamed in the contract fails this build
 // instead of silently falling through to the generic error path.
 const HOSTED_AI_TIER_RESTRICTED = "HOSTED_AI_TIER_RESTRICTED" satisfies PublicAppErrorCode
@@ -507,23 +548,24 @@ function createHostedAiModelUnavailableError(
 
 /**
  * Every pool but Ultra's has a bigger plan above it, so running one dry offers
- * the upgrade. Ultra is the top of the ladder: pricing has nothing to sell a
- * subscriber there, so the message stands alone. A payload that fails to parse
- * still offers it — nearly everyone who hits a wall is below Ultra.
+ * the upgrade. Ultra is the top of the ladder: it is offered an AI credit pack
+ * instead. Unlike the content runtime, this does not first ask whether the
+ * account may buy one now, since the error is built synchronously; the pack page
+ * tells an account on a trial or with an unpaid renewal why not and what to do.
+ * A payload that fails to parse still offers the upgrade — nearly everyone who
+ * hits a wall is below Ultra.
  */
 function getHostedAiQuotaExhaustedAction(
   error: unknown,
   context: HostedAiErrorContext,
-): ErrorAction | undefined {
+): ErrorAction {
   const parsed = HostedAiQuotaExhaustedDataSchema.safeParse(
     isRecord(error) ? error.data : undefined,
   )
+  const feature = context.feature && getAnalyticsFeatureForHostedFeature(context.feature)
   return parsed.success && parsed.data.policyId === "ultra-weekly-v1"
-    ? undefined
-    : upgradeAction(
-        "extension_quota_exhausted",
-        context.feature && getAnalyticsFeatureForHostedFeature(context.feature),
-      )
+    ? creditPackAction("aiCredit", "extension_quota_exhausted", feature)
+    : upgradeAction("extension_quota_exhausted", feature)
 }
 
 /**
@@ -541,7 +583,7 @@ function getHostedAiTierRestrictedMessage(error: unknown): string {
 }
 
 /** What a hosted request named, for its errors to name back. */
-interface HostedAiErrorContext {
+export interface HostedAiErrorContext {
   model?: string
   models: HostedAiModelCatalog
   /** The feature the request bills against; an upgrade link names it. */
@@ -550,7 +592,7 @@ interface HostedAiErrorContext {
 
 const NO_HOSTED_AI_ERROR_CONTEXT: HostedAiErrorContext = { models: null }
 
-function normalizeHostedAiError(
+export function normalizeHostedAiError(
   error: unknown,
   context: HostedAiErrorContext = NO_HOSTED_AI_ERROR_CONTEXT,
 ): unknown {
@@ -593,6 +635,11 @@ function normalizeHostedAiError(
         ),
         { isRetryable: false, kind: "access-denied" },
       )
+    case "CONFLICT":
+      if (error instanceof Error) {
+        return withHostedAiConflictMeta(error)
+      }
+      break
     default:
       break
   }
@@ -645,7 +692,7 @@ async function* normalizeHostedPartStreamErrors(
   }
 }
 
-interface HostedModelRequest {
+export interface HostedModelRequest {
   /** The fields every hosted request carries about its model. */
   fields: { model: string; modelTier: HostedAiModelTier; reasoning?: HostedAiReasoning }
   errorContext: HostedAiErrorContext
@@ -658,13 +705,16 @@ interface HostedModelRequest {
  * - `modelTier`, the model's tier in the last list this extension saw, for a
  *   server that reads tiers only (one that knows models goes by `model`);
  * - `reasoning`, the level a provider ref resolved for the cache entry this
- *   request fills, or, for a request no cache keeps, the level the user picked
- *   for the model. Language detection never carries one.
+ *   request fills, or, for a request without one, the level picked for its use
+ *   on the model (`use`: the feature, an AI action's id, or the Translation
+ *   Hub's own use), else the use's default. Language detection never carries
+ *   one.
  */
-async function resolveHostedModelRequest(
+export async function resolveHostedModelRequest(
   providerId: string,
   feature: HostedAiFeature,
   resolvedReasoning: HostedAiReasoning | null | undefined,
+  use: HostedAiReasoningUse = feature,
 ): Promise<HostedModelRequest> {
   const modelId = getBuiltInAiModelId(providerId)
   if (modelId === null) {
@@ -676,14 +726,14 @@ async function resolveHostedModelRequest(
     readStoredHostedAiModels(),
     languageDetection || resolvedReasoning !== undefined
       ? undefined
-      : readHostedAiReasoningChoice(modelId),
+      : readHostedAiReasoningChoice(modelId, use),
   ])
   const model = findHostedAiModel(models, modelId)
   const reasoning = languageDetection
     ? undefined
     : resolvedReasoning !== undefined
       ? (resolvedReasoning ?? undefined)
-      : getRequestedHostedAiReasoning(model, choice, { languageDetection })
+      : getRequestedHostedAiReasoningForUse(model, use, choice)
 
   return {
     fields: {
@@ -716,7 +766,10 @@ function validateFinishedStream(hasFinish: boolean, finishReason: string | undef
   }
 
   if (finishReason === "length") {
-    throw new BackgroundStreamError("output_validation_failed", aiOutputLengthLimitErrorMessage)
+    throw withRequestErrorMeta(
+      new BackgroundStreamError("output_validation_failed", aiOutputLengthLimitErrorMessage),
+      { isRetryable: false, kind: "output-length-limit" },
+    )
   }
 }
 
@@ -900,17 +953,19 @@ async function createLocalTextPartStream(
     providerKind: _providerKind,
     providerId,
     providerConfig,
+    instructions,
     ...streamTextParams
   } = serializablePayload
   const { signal, onError } = options
 
   const model = providerConfig
-    ? getLanguageModelForConfig(providerConfig)
+    ? getLanguageModelForConfig(providerConfig, PROVIDER_ATTRIBUTION)
     : await getModelById(providerId)
   const result = streamText({
     ...(streamTextParams as Parameters<typeof streamText>[0]),
     ...(providerConfig ? buildLocalGenerateTextParams(providerConfig) : {}),
     model,
+    instructions: toModelInstructions(instructions, model),
     abortSignal: signal,
     onError: ({ error }) => {
       onError?.(error)
@@ -950,20 +1005,28 @@ async function createHostedTextPartStream(
   const { providerId, prompt, instructions, temperature, requestId, hostedFeature } =
     serializablePayload
   const route = requireHostedFeature(hostedFeature)
+  const feature = getHostedFeatureForRoute(route)
   const { fields, errorContext } = await resolveHostedModelRequest(
     providerId,
-    getHostedFeatureForRoute(route),
+    feature,
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
+  const diagnostics = await buildHostedAiDiagnostics(feature, {
+    instructions,
+    prompt,
+    diagnostics: serializablePayload.builtInAiDiagnostics,
+  })
 
   // The contract schema is the same one the server parses with, so a payload
   // it rejects fails here as invalid_request instead of a round trip to a 400.
   const input = HostedAiStreamTextInputSchema.safeParse({
-    instructions,
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     temperature,
     ...fields,
     requestId,
+    ...(diagnostics && { diagnostics }),
   })
   if (!input.success) {
     throw new BackgroundStreamError("invalid_request", "Invalid hosted AI request")
@@ -1011,6 +1074,7 @@ export async function generateTextForProviderRef(
           providerKind: "system",
           providerId: providerRef.providerId,
           builtInAiReasoning: providerRef.reasoning,
+          builtInAiDiagnostics: payload.builtInAiDiagnostics,
           requestId: hostedRequestId,
           hostedFeature: requireHostedFeature(hostedFeature),
           instructions,
@@ -1040,10 +1104,10 @@ export async function generateTextForProviderRef(
   // pair a model from the current row with reasoning/temperature/providerOptions
   // computed from the snapshot the caller captured — and would fail outright
   // for a row deleted from another tab while the config was already in hand.
-  const model = getLanguageModelForConfig(providerRef.config)
+  const model = getLanguageModelForConfig(providerRef.config, PROVIDER_ATTRIBUTION)
   const { text } = await generateText({
     model,
-    instructions,
+    instructions: toModelInstructions(instructions, model),
     prompt,
     // maxRetries: 0 — retries belong to the RequestQueue, which meters them
     // against the token bucket; ai-sdk's hidden default (2) would issue extra
@@ -1089,13 +1153,19 @@ async function createLocalStructuredObjectPartStream<TOutput extends Record<stri
   objectSchema: z.ZodType<TOutput>,
   options: StreamRuntimeOptions<BackgroundStructuredObjectStreamSnapshot> = {},
 ): Promise<AsyncIterable<unknown>> {
-  const { providerId, outputSchema: _outputSchema, ...streamParams } = serializablePayload
+  const {
+    providerId,
+    outputSchema: _outputSchema,
+    instructions,
+    ...streamParams
+  } = serializablePayload
   const { signal, onError } = options
 
   const model = await getModelById(providerId)
   const result = streamText({
     ...(streamParams as Parameters<typeof streamText>[0]),
     model,
+    instructions: toModelInstructions(instructions, model),
     output: Output.object({
       schema: objectSchema,
     }),
@@ -1118,18 +1188,25 @@ async function createHostedStructuredObjectPartStream(
     providerId,
     "customAction",
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
+  const diagnostics = await buildHostedAiDiagnostics("customAction", {
+    instructions,
+    prompt,
+    diagnostics: serializablePayload.builtInAiDiagnostics,
+  })
 
   // Contract-schema parse converges the hosted-only constraints (field-name
   // length, field count) the transport check deliberately leaves loose for
   // BYOK, and fails locally instead of as a server 400.
   const input = HostedAiStreamStructuredObjectInputSchema.safeParse({
-    instructions,
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     outputSchema,
     temperature,
     ...fields,
     requestId,
+    ...(diagnostics && { diagnostics }),
   })
   if (!input.success) {
     throw new BackgroundStreamError("invalid_request", "Invalid hosted AI request")
@@ -1187,14 +1264,21 @@ async function createHostedNoteSuggestionPartStream(
     providerId,
     "noteSuggestion",
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
+  const diagnostics = await buildHostedAiDiagnostics("noteSuggestion", {
+    instructions,
+    prompt,
+    diagnostics: serializablePayload.builtInAiDiagnostics,
+  })
 
   const input = HostedAiNoteSuggestionStreamInputSchema.safeParse({
-    instructions,
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     temperature,
     ...fields,
     requestId,
+    ...(diagnostics && { diagnostics }),
   })
   if (!input.success) {
     throw new BackgroundStreamError("invalid_request", "Invalid hosted AI request")

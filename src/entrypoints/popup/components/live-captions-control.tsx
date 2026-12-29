@@ -5,8 +5,8 @@ import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { i18n } from "@/utils/i18n"
+import { sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { LIVE_CAPTIONS_LOCALES } from "@/utils/live-captions/protocol"
-import { sendMessage } from "@/utils/message"
 
 /**
  * Starts and stops live captions on the tab the popup opened over. It lives in
@@ -24,7 +24,7 @@ export function LiveCaptionsControl() {
   useEffect(() => {
     void (async () => {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
-      const captures = await sendMessage("liveCaptionsStats")
+      const captures = await sendLiveCaptionsMessage("liveCaptionsStats")
       setTabId(tab?.id ?? null)
       setCapturing(captures.some((capture) => capture.tabId === tab?.id))
     })()
@@ -34,17 +34,17 @@ export function LiveCaptionsControl() {
 
   const toggle = async () => {
     if (capturing) {
-      await sendMessage("liveCaptionsStop", { tabId })
+      await sendLiveCaptionsMessage("liveCaptionsStop", { tabId })
       setCapturing(false)
       return
     }
-    const result = await sendMessage("liveCaptionsStart", { tabId, locale, transcribe })
+    const result = await sendLiveCaptionsMessage("liveCaptionsStart", { tabId, locale, transcribe })
     if (!result.ok) toastManager.add({ type: "error", title: result.error })
     setCapturing(result.ok)
   }
 
   return (
-    <div className="flex w-full items-center gap-2">
+    <div className="flex w-full flex-wrap items-center gap-2">
       <select
         aria-label={i18n.t("popup.liveCaptions.language")}
         className="h-8 rounded-md border bg-background px-2 text-sm"
@@ -82,7 +82,11 @@ export function LiveCaptionsControl() {
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulateOld")}
             onClick={() =>
-              void sendMessage("liveCaptionsSimulate", { mode: "commitThenTranslate" }, tabId)
+              void sendLiveCaptionsMessage(
+                "liveCaptionsSimulate",
+                { mode: "commitThenTranslate" },
+                tabId,
+              )
             }
           >
             <IconPlayerPlay />
@@ -93,7 +97,7 @@ export function LiveCaptionsControl() {
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulateNew")}
             onClick={() =>
-              void sendMessage(
+              void sendLiveCaptionsMessage(
                 "liveCaptionsSimulate",
                 { mode: "twoLayer", variant: "throttled" },
                 tabId,
@@ -108,7 +112,7 @@ export function LiveCaptionsControl() {
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulateNoThrottle")}
             onClick={() =>
-              void sendMessage(
+              void sendLiveCaptionsMessage(
                 "liveCaptionsSimulate",
                 { mode: "twoLayer", variant: "noThrottle" },
                 tabId,
@@ -123,7 +127,7 @@ export function LiveCaptionsControl() {
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulateWaitSentence")}
             onClick={() =>
-              void sendMessage(
+              void sendLiveCaptionsMessage(
                 "liveCaptionsSimulate",
                 { mode: "twoLayer", variant: "waitSentence" },
                 tabId,
@@ -138,7 +142,7 @@ export function LiveCaptionsControl() {
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulateAzure")}
             onClick={() =>
-              void sendMessage("liveCaptionsSimulate", { mode: "azureBuiltin" }, tabId)
+              void sendLiveCaptionsMessage("liveCaptionsSimulate", { mode: "azureBuiltin" }, tabId)
             }
           >
             <IconPlayerPlay />
@@ -149,7 +153,7 @@ export function LiveCaptionsControl() {
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulatePunct")}
             onClick={() =>
-              void sendMessage(
+              void sendLiveCaptionsMessage(
                 "liveCaptionsSimulate",
                 { mode: "twoLayer", variant: "waitSentence", fixture: "truetext" },
                 tabId,

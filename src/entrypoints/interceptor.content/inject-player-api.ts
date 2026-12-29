@@ -6,6 +6,8 @@ import {
   PLAYER_DATA_RESPONSE_TYPE,
   PLAYER_RESPONSE_PENDING_ERROR,
   TIMEDTEXT_WAIT_TIMEOUT_MS,
+  TURN_OFF_SUBTITLES_REQUEST_TYPE,
+  TURN_OFF_SUBTITLES_RESPONSE_TYPE,
   WAIT_TIMEDTEXT_REQUEST_TYPE,
   WAIT_TIMEDTEXT_RESPONSE_TYPE,
 } from "@/utils/constants/subtitles"
@@ -135,15 +137,50 @@ function handleMessage(event: MessageEvent): void {
 
   if (event.data?.type === ENSURE_SUBTITLES_REQUEST_TYPE) {
     const { requestId, videoId } = event.data
-    ensureSubtitlesEnabled(videoId)
+    const stickyCaptions = readStickyCaptions()
+    const turnedOn = ensureSubtitlesEnabled(videoId)
     window.postMessage(
       {
         type: ENSURE_SUBTITLES_RESPONSE_TYPE,
         requestId,
+        turnedOn,
+        // What the player remembered of the reader's choice before, for a caller that turns them off again.
+        ...(turnedOn && { stickyCaptions }),
       },
       window.location.origin,
     )
   }
+
+  if (event.data?.type === TURN_OFF_SUBTITLES_REQUEST_TYPE) {
+    const { requestId, videoId, stickyCaptions } = event.data
+    turnOffSubtitles(videoId, stickyCaptions)
+    window.postMessage(
+      { type: TURN_OFF_SUBTITLES_RESPONSE_TYPE, requestId },
+      window.location.origin,
+    )
+  }
+}
+
+/**
+ * Where the player keeps whether the reader last turned captions on or off,
+ * for the next video. Unset, YouTube decides by the video, as for one in
+ * another language than the reader's.
+ */
+const STICKY_CAPTIONS_KEY = "yt-player-sticky-caption"
+
+function readStickyCaptions(): string | null {
+  try {
+    return localStorage.getItem(STICKY_CAPTIONS_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeStickyCaptions(value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(STICKY_CAPTIONS_KEY)
+    else localStorage.setItem(STICKY_CAPTIONS_KEY, value)
+  } catch {}
 }
 
 function getPlayerData(request: PlayerDataRequest): PlayerDataResponse {
@@ -186,6 +223,7 @@ function getPlayerData(request: PlayerDataRequest): PlayerDataResponse {
         ),
         cachedTimedtextUrl: getCachedTimedtextUrl(videoId),
         isLiveContent: !!playerResponse?.videoDetails?.isLiveContent,
+        isPrivate: !!playerResponse?.videoDetails?.isPrivate,
       },
     }
   } catch (e) {
@@ -193,20 +231,48 @@ function getPlayerData(request: PlayerDataRequest): PlayerDataResponse {
   }
 }
 
-function ensureSubtitlesEnabled(videoId?: string): void {
-  const player = findYoutubePlayer(videoId)
-  // Every player carries its own CC button, and the preview's may be pressed when ours is not.
-  const button =
-    player?.querySelector(".ytp-subtitles-button") ??
-    document.querySelector(".ytp-subtitles-button")
-  if (!button) return
-
-  if (button.getAttribute("aria-pressed") === "true") return
-
+/** Presses or releases the player's CC button, the way the player itself would. */
+function toggleSubtitles(player: YouTubePlayer | null, button: Element): void {
   if (player?.toggleSubtitles) {
     player.toggleSubtitles()
   } else if (button instanceof HTMLElement) {
     button.click()
+  }
+}
+
+function findSubtitlesButton(player: YouTubePlayer | null): Element | null {
+  // Every player carries its own CC button, and the preview's may be pressed when ours is not.
+  return (
+    player?.querySelector(".ytp-subtitles-button") ??
+    document.querySelector(".ytp-subtitles-button")
+  )
+}
+
+/** Turns on the player's captions; true when they were off and this turned them on. */
+function ensureSubtitlesEnabled(videoId?: string): boolean {
+  const player = findYoutubePlayer(videoId)
+  const button = findSubtitlesButton(player)
+  if (!button) return false
+
+  if (button.getAttribute("aria-pressed") === "true") return false
+
+  toggleSubtitles(player, button)
+  return true
+}
+
+/**
+ * Turns off the player's captions, for a caller that turned them on only to be
+ * given them, and puts back what the player remembered before: the reader
+ * chose nothing.
+ */
+function turnOffSubtitles(videoId: string | undefined, stickyCaptions: unknown): void {
+  const player = findYoutubePlayer(videoId)
+  const button = findSubtitlesButton(player)
+  if (button?.getAttribute("aria-pressed") !== "true") return
+
+  toggleSubtitles(player, button)
+  if (typeof stickyCaptions === "string" || stickyCaptions === null) {
+    writeStickyCaptions(stickyCaptions)
   }
 }
 

@@ -111,7 +111,8 @@ describe("v102 to v103 migration", () => {
     }
   })
 
-  // A layout past the cap fails the schema, which would reset the whole config.
+  // A layout past the cap fails the schema, and the repair would take it out of the action
+  // (`parseConfig`).
   it("gives the plain layout to an action whose speak list would outgrow the cap", () => {
     const outputSchema = Array.from({ length: 1000 }, (_, index) =>
       storedField(`speaking-${String(index).padStart(4, "0")}-${"x".repeat(30)}`, true),

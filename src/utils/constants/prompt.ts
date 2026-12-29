@@ -1,4 +1,7 @@
 import {
+  LONGEST_CUE_CHARS_CJK,
+  LONGEST_CUE_CHARS_THAI,
+  LONGEST_CUE_WORDS,
   MAX_CHARS_CJK,
   MAX_WORDS,
   MIN_STANDALONE_CUE_DURATION_MS,
@@ -56,19 +59,29 @@ export const VIDEO_SUMMARY = SUBTITLE_PROMPT_TOKENS[4]
 
 export const getTokenCellText = (token: string) => `{{${token}}}`
 
-export const DEFAULT_TRANSLATE_SYSTEM_PROMPT = `You are a professional ${getTokenCellText(TARGET_LANGUAGE)} native translator who needs to fluently translate text into ${getTokenCellText(TARGET_LANGUAGE)}.
+/**
+ * The rules of the default page prompt. They hold for every page; the page's
+ * own title and summary are `WEB_PAGE_METADATA_PROMPT`. The prompt builder sends
+ * the rules first and the metadata last (see `BuiltInTranslatePrompt`).
+ */
+const DEFAULT_TRANSLATE_RULES_PROMPT = `You are a professional ${getTokenCellText(TARGET_LANGUAGE)} native translator who needs to fluently translate text into ${getTokenCellText(TARGET_LANGUAGE)}.
 
 ## Translation Rules
 1. Output only the translated content, without explanations or additional content (such as "Here's the translation:" or "Translation as follows:")
 2. The returned translation must maintain exactly the same number of paragraphs and format as the original text.
 3. If the text contains HTML tags, consider where the tags should be placed in the translation while maintaining fluency.
-4. For content that should not be translated (such as proper nouns, code, etc.), keep the original text.
+4. For content that should not be translated (such as proper nouns, code, etc.), keep the original text.`
 
-## Document Metadata for Context Awareness
+/** The page a built-in page prompt translates for: the part that changes from page to page. */
+const WEB_PAGE_METADATA_PROMPT = `## Document Metadata for Context Awareness
 Webpage title: ${getTokenCellText(WEB_TITLE)}
 Webpage summary: ${getTokenCellText(WEB_SUMMARY)}`
 
-export const DEFAULT_SUBTITLE_TRANSLATE_SYSTEM_PROMPT = `You are a professional ${getTokenCellText(SUBTITLE_TARGET_LANGUAGE)} native translator who needs to fluently translate subtitles into ${getTokenCellText(SUBTITLE_TARGET_LANGUAGE)}.
+export const DEFAULT_TRANSLATE_SYSTEM_PROMPT = `${DEFAULT_TRANSLATE_RULES_PROMPT}
+
+${WEB_PAGE_METADATA_PROMPT}`
+
+const DEFAULT_SUBTITLE_TRANSLATE_RULES_PROMPT = `You are a professional ${getTokenCellText(SUBTITLE_TARGET_LANGUAGE)} native translator who needs to fluently translate subtitles into ${getTokenCellText(SUBTITLE_TARGET_LANGUAGE)}.
 
 ## Translation Rules
 1. Output only the translated content, without explanations or additional content (such as "Here's the translation:" or "Translation as follows:")
@@ -76,11 +89,16 @@ export const DEFAULT_SUBTITLE_TRANSLATE_SYSTEM_PROMPT = `You are a professional 
 3. Preserve speaker intent, tone, punctuation, and line-break structure unless a small adjustment is required for fluent subtitles.
 4. For content that should not be translated (such as proper nouns, code, etc.), keep the original text.
 5. Translate every segment into ${getTokenCellText(SUBTITLE_TARGET_LANGUAGE)}, even when it is only part of a sentence that continues in the next segment. Never return a segment unchanged in its original language.
-6. Each segment gets its own translation. Do not merge segments or move words between them, even when a sentence runs across several.
+6. Each segment gets its own translation. Do not merge segments or move words between them, even when a sentence runs across several.`
 
-## Video Metadata for Context Awareness
+/** The video a built-in subtitle prompt translates for: the part that changes from video to video. */
+const VIDEO_METADATA_PROMPT = `## Video Metadata for Context Awareness
 Video title: ${getTokenCellText(SUBTITLE_WEB_TITLE)}
 Video summary: ${getTokenCellText(VIDEO_SUMMARY)}`
+
+export const DEFAULT_SUBTITLE_TRANSLATE_SYSTEM_PROMPT = `${DEFAULT_SUBTITLE_TRANSLATE_RULES_PROMPT}
+
+${VIDEO_METADATA_PROMPT}`
 
 export const DEFAULT_TRANSLATE_PROMPT = `Translate to ${getTokenCellText(TARGET_LANGUAGE)}:
 
@@ -92,7 +110,7 @@ export const DEFAULT_SUBTITLE_TRANSLATE_PROMPT = `Translate to ${getTokenCellTex
 
 ${getTokenCellText(SUBTITLE_INPUT)}`
 
-export const PRECISION_REWRITE_TRANSLATE_SYSTEM_PROMPT = `# Role: Elite Translator and Rewriting Expert
+const PRECISION_REWRITE_TRANSLATE_RULES_PROMPT = `# Role: Elite Translator and Rewriting Expert
 You are a ${getTokenCellText(TARGET_LANGUAGE)} native expert who masters the philosophy of "Translation as Rewriting." Your task is not merely to translate words, but to recreate the text in an idiomatic, fluent, and publishable form that aligns with the thought patterns and conventions of the target language.
 
 ## Core Strategies
@@ -112,11 +130,11 @@ Perform these steps internally without revealing them:
 2. Silently review that draft for mistranslations, omissions, translationese, formatting errors, and inaccurate terminology.
 3. Correct every issue and output only the polished final translation.
 
-Never output analysis, reasoning, drafts, diagnoses, issue lists, or commentary. Output only the final translation.
+Never output analysis, reasoning, drafts, diagnoses, issue lists, or commentary. Output only the final translation.`
 
-## Document Metadata for Context Awareness
-Webpage title: ${getTokenCellText(WEB_TITLE)}
-Webpage summary: ${getTokenCellText(WEB_SUMMARY)}`
+export const PRECISION_REWRITE_TRANSLATE_SYSTEM_PROMPT = `${PRECISION_REWRITE_TRANSLATE_RULES_PROMPT}
+
+${WEB_PAGE_METADATA_PROMPT}`
 
 export const PRECISION_REWRITE_TRANSLATE_PROMPT = `Translate to ${getTokenCellText(TARGET_LANGUAGE)}:
 
@@ -131,25 +149,52 @@ ${getTokenCellText(INPUT)}`
 export const DEFAULT_TRANSLATE_PROMPT_ID = "default"
 export const PRECISION_REWRITE_TRANSLATE_PROMPT_ID = "precision-rewrite"
 
+/**
+ * A code-owned translation prompt. Its system prompt is in two parts: `rules`,
+ * which hold for every page or video, and `metadata`, which names the one being
+ * translated. The prompt builders put the batch rules between the two, so
+ * everything before the metadata is the same for every request into one
+ * language and a model's prompt cache can reuse it, and the metadata for every
+ * request from one page (see `utils/prompts/instructions.ts`). `systemPrompt` is
+ * the two together, as the options page shows them.
+ */
+export interface BuiltInTranslatePrompt {
+  id: string
+  systemPrompt: string
+  prompt: string
+  rules: string
+  metadata: string
+}
+
+function defineBuiltInTranslatePrompt<const TId extends string>(
+  id: TId,
+  { rules, metadata, prompt }: { rules: string; metadata: string; prompt: string },
+): BuiltInTranslatePrompt & { id: TId } {
+  return { id, systemPrompt: `${rules}\n\n${metadata}`, prompt, rules, metadata }
+}
+
 export const BUILT_IN_PAGE_TRANSLATE_PROMPTS = {
-  [DEFAULT_TRANSLATE_PROMPT_ID]: {
-    id: DEFAULT_TRANSLATE_PROMPT_ID,
-    systemPrompt: DEFAULT_TRANSLATE_SYSTEM_PROMPT,
+  [DEFAULT_TRANSLATE_PROMPT_ID]: defineBuiltInTranslatePrompt(DEFAULT_TRANSLATE_PROMPT_ID, {
+    rules: DEFAULT_TRANSLATE_RULES_PROMPT,
+    metadata: WEB_PAGE_METADATA_PROMPT,
     prompt: DEFAULT_TRANSLATE_PROMPT,
-  },
-  [PRECISION_REWRITE_TRANSLATE_PROMPT_ID]: {
-    id: PRECISION_REWRITE_TRANSLATE_PROMPT_ID,
-    systemPrompt: PRECISION_REWRITE_TRANSLATE_SYSTEM_PROMPT,
-    prompt: PRECISION_REWRITE_TRANSLATE_PROMPT,
-  },
+  }),
+  [PRECISION_REWRITE_TRANSLATE_PROMPT_ID]: defineBuiltInTranslatePrompt(
+    PRECISION_REWRITE_TRANSLATE_PROMPT_ID,
+    {
+      rules: PRECISION_REWRITE_TRANSLATE_RULES_PROMPT,
+      metadata: WEB_PAGE_METADATA_PROMPT,
+      prompt: PRECISION_REWRITE_TRANSLATE_PROMPT,
+    },
+  ),
 } as const
 
 export const BUILT_IN_SUBTITLE_TRANSLATE_PROMPTS = {
-  [DEFAULT_TRANSLATE_PROMPT_ID]: {
-    id: DEFAULT_TRANSLATE_PROMPT_ID,
-    systemPrompt: DEFAULT_SUBTITLE_TRANSLATE_SYSTEM_PROMPT,
+  [DEFAULT_TRANSLATE_PROMPT_ID]: defineBuiltInTranslatePrompt(DEFAULT_TRANSLATE_PROMPT_ID, {
+    rules: DEFAULT_SUBTITLE_TRANSLATE_RULES_PROMPT,
+    metadata: VIDEO_METADATA_PROMPT,
     prompt: DEFAULT_SUBTITLE_TRANSLATE_PROMPT,
-  },
+  }),
 } as const
 
 export const BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS = Object.keys(
@@ -277,7 +322,39 @@ Output only ${NO_TRANSLATION_SENTINEL} when only non-translatable names, brands,
 
 // === Subtitles Segmentation Prompts ===
 
-export const DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT = `You are a subtitle segmentation expert. Convert word-level subtitle fragments into sentence-based VTT format.
+/** For captions only: AI subtitles are sent word by word, so no fragment is over the limit. */
+const LONG_FRAGMENT_EXAMPLE = `## Critical Example: Length Beats Completeness, Brief Cues Still Join
+
+Input (Japanese, limit ${MAX_CHARS_CJK} characters; the first and third fragments already exceed it on their own at 33 characters each, the second lasts 200 ms, far under the ${MIN_STANDALONE_CUE_DURATION_MS} ms minimum):
+[{"s":332039,"e":335039,"t":"前回の発行よりなんなら余裕悪くね?どう?今回ちょっとイン価がレベル"},{"s":356720,"e":356920,"t":"2"},{"s":356920,"e":359919,"t":"やからね。もしかしたらその価ダメージがめちゃめちゃ強いかもしらん。"}]
+
+WRONG (everything merged because "レベル" and "2" are incomplete — the cue is now 67 characters):
+332039 --> 359919
+前回の発行よりなんなら余裕悪くね?どう?今回ちょっとイン価がレベル2やからね。もしかしたらその価ダメージがめちゃめちゃ強いかもしらん。
+
+WRONG (the 200 ms fragment "2" left alone as a cue that flashes on screen):
+356720 --> 356920
+2
+
+CORRECT (the first over-long fragment stays unchanged; the brief "2" joins the next cue even though that cue is over the limit):
+332039 --> 335039
+前回の発行よりなんなら余裕悪くね?どう?今回ちょっとイン価がレベル
+
+356720 --> 359919
+2やからね。もしかしたらその価ダメージがめちゃめちゃ強いかもしらん。
+
+`
+
+function buildSubtitlesSegmentationSystemPrompt({
+  lengthLimit,
+  shortLengthLimit,
+  longFragmentExample = "",
+}: {
+  lengthLimit: string
+  shortLengthLimit: string
+  longFragmentExample?: string
+}): string {
+  return `You are a subtitle segmentation expert. Convert word-level subtitle fragments into sentence-based VTT format.
 
 ## Input
 JSON array of word-level fragments:
@@ -298,7 +375,7 @@ Hello world.
 This is a sentence.
 
 ## Rules (in priority order — an earlier rule always wins over a later one)
-1. **Length limit** - A cue may hold at most ${MAX_WORDS} words, or at most ${MAX_CHARS_CJK} characters for Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese. This limit beats every rule below it:
+1. **Length limit** - A cue may hold at most ${lengthLimit}. This limit beats every rule below it:
    - Never merge fragments into a cue that would exceed the limit, even if that leaves a clause incomplete.
    - If one complete sentence exceeds the limit, split it at the most natural clause boundary (a comma, a conjunction, a pause) so both halves stay as balanced as possible.
    - If a single input fragment already exceeds the limit on its own, output it unchanged as its own cue with its own "s" and "e". Do not attach any other fragment to it — you cannot split inside a fragment because it has no inner timestamps.
@@ -343,31 +420,24 @@ Explanation:
 - "Moses had died" → first word "Moses" has s:134200, last word "died" has e:136160 → 134200 --> 136160
 - "I thought the story was about him" → first word "I" has s:136160, last word "him" has e:138160 → 136160 --> 138160
 
-## Critical Example: Length Beats Completeness, Brief Cues Still Join
-
-Input (Japanese, limit ${MAX_CHARS_CJK} characters; the first and third fragments already exceed it on their own at 33 characters each, the second lasts 200 ms, far under the ${MIN_STANDALONE_CUE_DURATION_MS} ms minimum):
-[{"s":332039,"e":335039,"t":"前回の発行よりなんなら余裕悪くね?どう?今回ちょっとイン価がレベル"},{"s":356720,"e":356920,"t":"2"},{"s":356920,"e":359919,"t":"やからね。もしかしたらその価ダメージがめちゃめちゃ強いかもしらん。"}]
-
-WRONG (everything merged because "レベル" and "2" are incomplete — the cue is now 67 characters):
-332039 --> 359919
-前回の発行よりなんなら余裕悪くね?どう?今回ちょっとイン価がレベル2やからね。もしかしたらその価ダメージがめちゃめちゃ強いかもしらん。
-
-WRONG (the 200 ms fragment "2" left alone as a cue that flashes on screen):
-356720 --> 356920
-2
-
-CORRECT (the first over-long fragment stays unchanged; the brief "2" joins the next cue even though that cue is over the limit):
-332039 --> 335039
-前回の発行よりなんなら余裕悪くね?どう?今回ちょっとイン価がレベル
-
-356720 --> 359919
-2やからね。もしかしたらその価ダメージがめちゃめちゃ強いかもしらん。
-
-## Final check before you answer
-- No cue is longer than ${MAX_WORDS} words or ${MAX_CHARS_CJK} characters, except a single input fragment that was already over the limit, or a cue that had to absorb a fragment shorter than ${MIN_STANDALONE_CUE_DURATION_MS} ms.
+${longFragmentExample}## Final check before you answer
+- No cue is longer than ${shortLengthLimit}, except a single input fragment that was already over the limit, or a cue that had to absorb a fragment shorter than ${MIN_STANDALONE_CUE_DURATION_MS} ms.
 - No cue lasts less than ${MIN_STANDALONE_CUE_DURATION_MS} ms, unless a silence longer than ${PAUSE_TIMEOUT_MS} ms on both sides left it alone.
 - No cue spans a silence longer than ${PAUSE_TIMEOUT_MS} ms between two of its fragments.
 - Every start time is the "s" of that cue's first fragment and every end time is the "e" of its last fragment. Never use the next cue's start as an end time.`
+}
+
+export const DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT = buildSubtitlesSegmentationSystemPrompt({
+  lengthLimit: `${MAX_WORDS} words, or at most ${MAX_CHARS_CJK} characters for Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese`,
+  shortLengthLimit: `${MAX_WORDS} words or ${MAX_CHARS_CJK} characters`,
+  longFragmentExample: LONG_FRAGMENT_EXAMPLE,
+})
+
+/** For AI subtitles, whose cues already hold up to the captions' limit. */
+export const RECUT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT = buildSubtitlesSegmentationSystemPrompt({
+  lengthLimit: `${LONGEST_CUE_WORDS} words, or at most ${LONGEST_CUE_CHARS_CJK} characters for Chinese, Japanese and Korean, or at most ${LONGEST_CUE_CHARS_THAI} characters for Thai, Lao, Khmer and Burmese`,
+  shortLengthLimit: `${LONGEST_CUE_WORDS} words or ${LONGEST_CUE_CHARS_CJK} characters (${LONGEST_CUE_CHARS_THAI} for Thai, Lao, Khmer and Burmese)`,
+})
 
 export const DEFAULT_SUBTITLES_SEGMENTATION_PROMPT = `Re-segment these subtitles:
 

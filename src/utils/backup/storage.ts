@@ -61,17 +61,37 @@ export async function isSameAsLatestBackup(
 }
 
 /**
+ * Whether a backup, the newest or an older one, holds exactly `config` written
+ * in `configSchemaVersion`.
+ */
+export async function isInBackups(config: Config, configSchemaVersion: number): Promise<boolean> {
+  const backups = await getAllBackupsWithMetadata()
+  return backups.some(
+    (backup) => backup.schemaVersion === configSchemaVersion && dequal(backup.config, config),
+  )
+}
+
+/**
  * Add a new backup to storage
  * Automatically removes oldest backup if limit is exceeded
- * Skips backup if config is identical to the latest backup
+ *
+ * `schemaVersion` is the version `config` was written in. A config kept as it
+ * was found (one about to be repaired, say) can be an older one, or not pass
+ * the schema at all. Restoring it migrates it, and repairs a broken part, like
+ * any other; a value that is not a config, or lacks a whole part of one, is
+ * refused (`migrateConfigWithRepairs`).
  */
-export async function addBackup(config: Config, extensionVersion: string): Promise<void> {
+export async function addBackup(
+  config: Config,
+  extensionVersion: string,
+  schemaVersion: number = CONFIG_SCHEMA_VERSION,
+): Promise<void> {
   try {
     const timestamp = Date.now()
     const backupId = generateBackupId(timestamp)
 
     const backup: ConfigBackup = {
-      schemaVersion: CONFIG_SCHEMA_VERSION,
+      schemaVersion,
       config,
     }
 

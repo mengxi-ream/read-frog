@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   partId: null as string | null,
   part: null as { bvid: string; cid: number; p: number } | null,
   video: null as { duration: number } | null,
+  needsLogin: false,
 }))
 
 vi.mock("@/utils/subtitles/video-id", () => ({ getBilibiliPartId: () => mocks.partId }))
@@ -15,8 +16,12 @@ vi.mock("@/utils/subtitles/fetchers/bilibili/playing-part", () => ({
   requestBilibiliPlayingPart: async () => mocks.part,
 }))
 
+vi.mock("@/utils/subtitles/fetchers/bilibili", () => ({
+  bilibiliSubtitlesNeedLogin: async () => mocks.needsLogin,
+}))
+
 describe("bilibili AI subtitles", () => {
-  const { createAiSubtitlesContext } = getBilibiliConfig()
+  const { createAiSubtitlesContext, canOfferAiSubtitles } = getBilibiliConfig()
 
   beforeEach(() => {
     mocks.partId = `${BVID}:4`
@@ -32,6 +37,14 @@ describe("bilibili AI subtitles", () => {
       durationSec: 660,
       mediaId: String(CID),
     })
+  })
+
+  it("offers no AI subtitles on a video whose own only need a login", async () => {
+    mocks.needsLogin = true
+    await expect(canOfferAiSubtitles?.()).resolves.toBe(false)
+
+    mocks.needsLogin = false
+    await expect(canOfferAiSubtitles?.()).resolves.toBe(true)
   })
 
   it("sends an av page's part under its BV page", async () => {

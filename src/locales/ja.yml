@@ -10,6 +10,8 @@ account:
   grantAccess: アクセスを許可
   grantAccessHint: readfrog.app へのアクセスが必要です
   grantAccessError: アクセスの許可に失敗しました。もう一度お試しください。
+  checkFailed: ログイン状態を確認できません
+  checkFailedRetry: 再試行
 dataTypes:
   string: テキスト
   number: 数値
@@ -19,9 +21,234 @@ contextMenu:
   readAloudSelection: 「%s」を読み上げ
   showOriginal: 原文を表示
 sidePanel:
-  firefoxUserActionHint: Firefox では、ブラウザーのサイドバーから Read Frog を開いてください。
-  firefoxUserActionHelpText: Firefox サイドバーの開き方を見る
-  firefoxUserActionHelpUrl: https://support.mozilla.org/ja/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "ツール"
+    chat: "チャット"
+    translate: "翻訳"
+    review: "復習"
+  settings: "設定"
+  close: "サイドパネルを閉じる"
+  openFullPage: "フルページで開く"
+  followSelection: "ページで選択したテキストを翻訳"
+  chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  review:
+    dueLabel: "今日の復習"
+    cardUnitOne: "枚"
+    cardUnitOther: "枚"
+    breakdown:
+      new: "新規 $1"
+      learning: "学習中 $1"
+      review: "復習予定 $1"
+    start: "復習を始める"
+    backlog: "約 $1 日分の復習がたまっています。ウェブサイトの復習ページで、この先の数日に分散できます。"
+    answersToday: "今日の復習"
+    answerUnitOne: "回"
+    answerUnitOther: "回"
+    minutesToday: "今日の学習時間"
+    minuteUnit: "分"
+    masteredOne: "習得 $1 枚"
+    masteredOther: "習得 $1 枚"
+    masteredHelp: "記憶モデルの予測で、21 日後も 90% の確率で思い出せるカードを習得済みとします。"
+    thisWeek: "今週 $1"
+    goal: "目標 $1"
+    chartLabel: "登録以来、各日の終わりに習得していたカード数。"
+    chartToday: "今日"
+    streakOne: "$1 日連続"
+    streakOther: "$1 日連続"
+    streakNext: "今日復習すれば $1 日連続"
+    week: "今週"
+    dayReviewed: "復習済み"
+    dayNotReviewed: "未復習"
+    weekdayLetters: "月 火 水 木 金 土 日"
+    weekdayNames: "月曜日,火曜日,水曜日,木曜日,金曜日,土曜日,日曜日"
+    doneTitle: "今日は終わりました"
+    nothingDueTitle: "今日復習するカードはありません"
+    signedOut:
+      title: "ログインして復習を確認"
+      description: "保存した単語と復習の記録は Read Frog アカウントにあります。ログインすると、今日復習するカードの枚数がここに表示されます。"
+      logIn: "ログイン"
+    noNotebase:
+      title: "まだ復習するカードがありません"
+      description: "ページで単語を選んで調べ、Notebase に保存すると最初のカードができます。"
+      create: "ウェブサイトで Notebase を作成"
+    asleep:
+      title: "すべての Notebase がスリープ中です"
+      description: "ウェブサイトのホームで Notebase を起こすと復習できます。"
+      wake: "ウェブサイトのホームを開く"
+    error:
+      title: "復習データを読み込めませんでした"
+      retry: "再試行"
+  chat:
+    newChat: "新しいチャット"
+    history: "履歴"
+    historyEmpty: "まだ会話はありません"
+    deleteConversation: "会話を削除"
+    placeholder: "このページについて質問"
+    placeholderNoPage: "なんでも質問"
+    send: "送信"
+    stop: "停止"
+    retry: "再試行"
+    stopped: "この回答を停止しました"
+    scrollRight: "右へスクロール"
+    plusMenu: "画像とウェブアクセス"
+    model: "モデル"
+    reasoning: "推論 · $1"
+    scrollToEnd: "最新のメッセージへスクロール"
+    empty:
+      title: "何を読んでいますか？"
+    reviewSummary:
+      dueOne: "復習待ち $1 枚"
+      dueOther: "復習待ち $1 枚"
+      answersOne: "今日 $1 回復習"
+      answersOther: "今日 $1 回復習"
+      review: "復習"
+    suggestions:
+      summarize: "このページを要約して"
+      explainSelection: "選択したテキストを説明して"
+      keyWords: "このページから覚える価値のある単語を選んで"
+      reviewNotes: "最近保存した単語をクイズにして"
+      defineTerm: "ここでの「$1」の意味は？"
+      saveTerm: "「$1」を Notebase に保存して"
+      simplifySelection: "選択したテキストをもっとやさしい言葉で言い換えて"
+      quizPage: "このページの内容をクイズにして"
+      summarizeVideo: "この動画を要約して"
+      videoWords: "この動画から覚える価値のある単語を選んで"
+      quizVideo: "この動画で話されている内容をクイズにして"
+      saveHighlightsOne: "注釈した単語を Notebase に保存して"
+      saveHighlightsOther: "注釈した $1 語を Notebase に保存して"
+      explainHighlightsOne: "注釈した単語はここでどういう意味？"
+      explainHighlightsOther: "注釈した $1 語はここでどういう意味？"
+      quizHighlightsOne: "注釈した単語でクイズを出して"
+      quizHighlightsOther: "注釈した $1 語でクイズを出して"
+    context:
+      attachPage: "このページを添付"
+      detachPage: "このページを添付しない"
+      detachSelection: "選択したテキストを添付しない"
+      highlightsOne: "注釈 $1 件"
+      highlightsOther: "注釈 $1 件"
+      goesWithMessage: "メッセージと一緒に送信"
+      detachHighlights: "注釈を添付しない"
+      detachHighlight: "「$1」を添付しない"
+    webAccess:
+      label: "ウェブアクセス"
+    steps:
+      countOne: "$1 ステップ"
+      countOther: "$1 ステップ"
+      sourcesOne: "ソース $1 件"
+      sourcesOther: "ソース $1 件"
+      failedOne: "$1 件失敗"
+      failedOther: "$1 件失敗"
+      needYouOne: "$1 件は操作が必要"
+      needYouOther: "$1 件は操作が必要"
+      parts: "パート $1–$2"
+      empty: "見つかりませんでした"
+    tools:
+      readPage: "ページを読みました"
+      readPagePart: "ページのパート $1 を読みました"
+      readingPage: "ページを読んでいます"
+      searchedPage: "ページ内で「$1」を検索しました"
+      searchingPage: "ページ内で「$1」を検索しています"
+      readSite: "$1 を読みました"
+      readSitePart: "$1 のパート $2 を読みました"
+      readingSite: "$1 を読んでいます"
+      searchedSite: "$1 で「$2」を検索しました"
+      searchingSite: "$1 で「$2」を検索しています"
+      readWebPage: "ウェブページを読みました"
+      readingWebPage: "ウェブページを読んでいます"
+      allowSite: "$1 へのアクセスを許可"
+      siteAllowed: "許可しました。もう一度質問すると、このページを読めます。"
+      allowSiteInBrowser: "Read Frog に $1 を読ませるには、ブラウザーの拡張機能の設定でこのサイトへのアクセスを許可してから、もう一度質問してください。"
+      searchedWeb: "ウェブを検索しました"
+      searchingWeb: "ウェブを検索しています"
+      searchedWebFor: "ウェブで「$1」を検索しました"
+      searchingWebFor: "ウェブで「$1」を検索しています"
+      searchedWebForMore: "ウェブで「$1」ほか $2 件を検索しました"
+      searchingWebForMore: "ウェブで「$1」ほか $2 件を検索しています"
+      readTranscript: "動画の文字起こしを読みました"
+      readTranscriptPart: "動画の文字起こしのパート $1 を読みました"
+      readTranscriptRange: "文字起こしの $1〜$2 を読みました"
+      readTranscriptFrom: "文字起こしの $1 以降を読みました"
+      readingTranscript: "動画の文字起こしを読んでいます"
+      searchedTranscript: "文字起こし内で「$1」を検索しました"
+      searchingTranscript: "文字起こし内で「$1」を検索しています"
+      page:
+        readPage: "ページを読む"
+        readTranscript: "動画の文字起こしを読む"
+      web:
+        readUrl: "アドレスでウェブページを読む"
+        webSearch: "ウェブを検索"
+      notebook:
+        listNotebases: "Notebase の一覧を確認"
+        getNotebaseSchema: "Notebase のフィールドを確認"
+        listNotes: "ノートを検索"
+        getNote: "ノートを確認"
+        listCards: "カードの一覧を確認"
+        getCard: "カードを確認"
+        getStudyStats: "学習の統計を確認"
+        getReviewBacklog: "たまっている復習を確認"
+        listReviewHistory: "復習履歴を確認"
+        getStudySettings: "学習設定を確認"
+        createNotebase: "Notebase を作成"
+        createNotes: "ノートを保存"
+        updateNotes: "ノートを変更"
+        deleteNotes: "ノートを削除"
+        setCardSuspended: "カードを一時停止または再開"
+        recordReview: "復習を記録"
+        undoReview: "復習を取り消す"
+    imageTitle: "画像"
+    images:
+      choose: "画像を選択"
+      countOne: "画像 $1 枚"
+      countOther: "画像 $1 枚"
+      unsupported: "選択中のモデルは画像を読めません。画像を読めるモデルを選んでください。"
+      unsupportedOwn: "画像を読めるモデルなら、設定で「$1」をオンにしてください。"
+      openSettings: "モデルの設定を開く"
+      dropHere: "ここに画像をドロップ"
+      preparing: "画像を準備中"
+      remove: "画像を削除"
+      removeAll: "すべての画像を削除"
+      tooLarge: "大きすぎて読み込めません"
+      unreadable: "この画像は読み込めません"
+      tooMany: "1 つのメッセージには画像が多すぎます。いくつか削除してから送信してください。"
+      view: "画像を表示"
+      missing: "この画像はこのデバイスにもうありません"
+      retryWithout: "画像なしでもう一度試す"
+      close: "閉じる"
+    approval:
+      deleteNotesOne: "ノートを $1 件削除"
+      deleteNotesOther: "ノートを $1 件削除"
+      updateNotesOne: "ノートを $1 件編集"
+      updateNotesOther: "ノートを $1 件編集"
+      createNotesOne: "ノートを $1 件保存"
+      createNotesOther: "ノートを $1 件保存"
+      suspendCard: "カードを一時停止"
+      resumeCard: "カードを再開"
+      inNotebase: "Notebase：$1"
+      moreOne: "ほか $1 件"
+      moreOther: "ほか $1 件"
+      irreversible: "削除したノートは元に戻せません。カードと復習履歴も一緒に削除されます。"
+      allowOnce: "今回だけ許可"
+      allowAlways: "常に許可"
+      deny: "許可しない"
+      declined: "許可しませんでした：$1"
+      alwaysAllowed: "今後は確認せずに実行：$1"
+      changeSetting: "変更"
+      waiting: "確認待ち"
+    compaction:
+      running: "コンテキストを圧縮しています"
+      done: "コンテキストを圧縮しました"
+      images: "上の画像はモデルに送られなくなりました"
+    errors:
+      noModel: "先にチャットのモデルを選択してください。"
+      tooLong: "この会話はモデルには長すぎます。新しいチャットを始めてください。"
+      cutOff: "モデルの回答が途中で打ち切られました。もう一度試すか、一度に頼む量を減らしてください。"
+      tooManySteps: "この回答は手順が多すぎたため停止しました。もう一度試すと続きから進みます。一度に頼む量を減らすこともできます。"
+      disconnected: "Read Frog との接続が切れました。もう一度お試しください。"
+      imagesDropped: "モデルに画像が送られませんでした。画像なしでもう一度試すか、画像を読めるモデルを選んでください。"
+  tooNarrow:
+    title: "パネルの幅が狭すぎます"
+    description: "端をドラッグして幅を広げてください。"
+    widenWindow: "使うには、ウィンドウの幅を広げてください。"
 popup:
   theme: テーマ
   autoLang: 自動検出
@@ -51,10 +278,29 @@ popup:
         action: クリックしてバイリンガルへ切り替え
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
+  usage:
+    builtInAi: 組み込み AI
+    aiSubtitles: AI字幕
+    needsPro: Pro が必要
+    unavailable: 取得できません
+    openUsagePage: 使用量ページを開く
   blog:
     notification: Read Frog の最新情報
   aiSmartContext: AI スマートコンテキスト
   aiSmartContextDescription: ウェブページのコンテキストを使用して翻訳品質を向上させます。LLM プロバイダーが必要です。
+  aiSmartContextNotice:
+    upgrade: "この機能を使うには、有料プランへのアップグレードか、自分で設定した LLM が必要です"
+    noLlm:
+      title: "一部の機能では効きません"
+      description: "$1では LLM が選ばれていないため、AI スマートコンテキストは効きません。"
+      action: "設定を開く"
+  tiles:
+    difficultWords:
+      signedOut: "ログインすると、知らなそうな単語をハイライトできます"
+  translationSettings:
+    title: "翻訳設定"
+    tooltip: "このサイトとページ翻訳のスイッチ"
+    thisSite: "このサイト"
   storeReview:
     title: Read Frog はいかがですか？
     description: ストアでのレビューが、他の読者に見つけてもらう助けになります。
@@ -73,6 +319,11 @@ popup:
     joinWechat: WeChatグループに参加
     starGithub: Githubでスター
     rateUs: レビューを書く
+configSync:
+  accountSwitched: "このアカウントの設定に切り替えました。以前の設定は設定のバックアップにあります。"
+  dismiss: "了解"
+  locked: "アップデート後に利用可能"
+  lockedDescription: "新しいバージョンの拡張機能で作られた項目です。編集するには拡張機能をアップデートしてください。"
 errorRecovery:
   title: 問題が発生しました
   description: 復旧モードが有効です。現在の設定をバックアップとしてエクスポートし、設定をリセットして再試行してください。
@@ -108,24 +359,97 @@ options:
     open: 設定を検索
   sidebar:
     toggle: サイドバーを切り替え
+    readAndTranslate: "閲覧と翻訳"
+    tools: "ツール"
+    learn: "学習"
     settings: 設定
-    features: 機能
-    translation: 翻訳
     product: 製品
+  fileTranslation:
+    title: "ファイル翻訳"
+    pageDescription: "Read Frog のウェブサイトで、PDF と EPUB の電子書籍を翻訳したり読んだりできます。"
+    settings: "設定"
   pdf:
     title: "PDF"
-    pageDescription: "Read Frog のウェブサイトで、PDF を翻訳したり、Read Frog のツールで読んだりできます。"
-    demoImageAlt: "ブラウザ内蔵の PDF ビューアー。右上に「Read Frog で開く」ボタンがあります"
-    open: "開く"
+    description: "数式・表・画像をそのままに PDF 全体を翻訳し、原文と並べて読めます。パソコンの PDF を開いて、選択したテキストを翻訳することもできます。"
+    demoImageAlt: "Read Frog のウェブサイトで PDF の原文と翻訳を左右に並べて表示し、選択した単語を辞書で調べているところ"
     translate:
       title: "PDF を翻訳"
-      description: "数式・表・画像をそのままに PDF 全体を翻訳し、オンラインで原文と並べて読めます。"
     read:
       title: "PDF を読む"
-      description: "パソコンの PDF を Read Frog の PDF リーダーで開くと、テキストを選択して翻訳できます。PDF はブラウザ内にだけ保存され、アップロードされません。"
       viewerButton:
-        title: "ブラウザ内蔵の PDF ビューアーに「Read Frog で開く」ボタンを表示"
-        description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
+        title: "ブラウザ内蔵の PDF ビューアーに「翻訳｜読む」ボタンを表示"
+        description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。「翻訳」で同じ PDF を Read Frog の PDF 翻訳に送り、「読む」で Read Frog の PDF リーダーで開けます。"
+  ebooks:
+    title: "電子書籍"
+    description: "EPUB の本を、各段落の下に訳文を付けて読めます。読んだ位置は自動で保存されます。"
+    demoImageAlt: "Read Frog のリーダーで開いた電子書籍。各段落の下に訳文がある"
+    library:
+      progress: "$1% 読了"
+      continue: "続きを読む"
+      start: "読み始める"
+      open: "ライブラリを開く"
+      upload: "本をアップロード"
+    translation:
+      title: "本の中の翻訳"
+      description: "リーダーでの段落翻訳と選択範囲の翻訳には、ウェブページと同じ設定が使われます。"
+  notebase:
+    title: "Notebase"
+    pageDescription: "読みながら保存した単語や解説は Notebase に入ります。Read Frog がそれをカードにして、忘れる前に復習できるよう予定を組みます。"
+    demoImageAlt: "Read Frog のウェブサイトにある、記事から保存した単語の Notebase と、そのうち 1 語の復習カード"
+    yours:
+      title: "あなたの Notebase"
+    review:
+      title: "復習"
+      description: "すべての Notebase のカードをまとめて復習します。"
+      dueOne: "今日復習するカードが $1 枚あります。"
+      dueOther: "今日復習するカードが $1 枚あります。"
+      start: "復習を始める"
+    manage:
+      title: "Notebase を管理"
+      description: "保存した単語を見たり、Notebase を作ったり、フィールドやカードテンプレートを編集したりできます。"
+      open: "開く"
+    save:
+      title: "単語の保存方法"
+      selection:
+        title: "読みながら保存"
+        description: "辞書や構文解析などの AI アクションの結果カードに「Notebase に保存」があり、ワンクリックで保存できます。"
+      assistant:
+        title: "AI アシスタントに保存してもらう"
+        description: "ChatGPT や Claude を接続して記事を送り、難しい単語を保存するよう頼めます。"
+  mcp:
+    title: "AI アシスタントを接続"
+    pageDescription: "ChatGPT や Claude などの AI アシスタントが、Read Frog の Notebase を読み書きできるようになります。単語の保存、クイズ、復習の計画に使えます。この機能は MCP で動き、どのプランでも使えます。"
+    demoImageAlt: "AI アシスタントが記事の難しい単語を Read Frog の Notebase に保存している様子"
+    connect:
+      title: "接続"
+      chatgpt:
+        description: "Read Frog は ChatGPT のアプリディレクトリに掲載されています。追加したら、案内に従って Read Frog アカウントにログインしてください。"
+        action: "ChatGPT で接続"
+      claude:
+        description: "Read Frog は Claude のコネクタディレクトリに掲載されています。追加したら、案内に従って Read Frog アカウントにログインしてください。"
+        action: "Claude で接続"
+      other:
+        title: "その他のクライアント"
+        description: "Codex、Claude Code、Cursor などリモート MCP サーバーに対応したクライアントでは、このサーバーアドレスを追加し、初めて使うときにログインして許可します。"
+        serverUrl: "MCP サーバーアドレス"
+        guide: "接続ガイド"
+    prompts:
+      title: "こんなふうに頼んでみる"
+      saveWords: "この記事の難しい単語を Read Frog に保存して"
+      quiz: "今週保存した単語で 4 択問題を 5 問出して"
+      dueToday: "今日復習するカードは何枚？どれくらい時間がかかる？"
+      needs: "必要な権限：$1"
+      grantSeparator: "、"
+      grants:
+        notebasesRead: "ノートベースとフィールド · 読み取り"
+        notesWrite: "ノートの内容 · 読み取りと書き込み"
+        notesRead: "ノートの内容 · 読み取り"
+        studyRead: "復習と学習履歴 · 読み取り"
+      more: "ほかの使い方"
+    manage:
+      title: "管理"
+      description: "接続済みのアプリ、それぞれの権限、今日のツール呼び出し回数はウェブサイトで確認でき、接続の解除もそこでできます。"
+      open: "開く"
   tools:
     translationHub: 翻訳ハブ
   helpAndCommunity:
@@ -198,7 +522,6 @@ options:
     builtInProvider: 組み込みモデル
     thirdPartyProviders: サードパーティのプロバイダー
     builtInModel:
-      reasoningDescription: "$1 が回答する前にどれだけ考えるかです。レベルが高いほど難しい文章をうまく扱えますが、回答が遅くなり、クォータの消費も増えます。"
       reasoningDefault: "デフォルト"
       reasoningLevels:
         none: "オフ"
@@ -212,6 +535,7 @@ options:
         removed: "$1 は提供が終了しました"
       unavailableDescription: "利用できない間、これを使う機能はエラーになります。引き続き使うには、それらの機能を $1 に切り替えてください。"
       unavailableDescriptionNoAlternatives: "利用できない間、これを使う機能はエラーになります。引き続き使うには、それらの機能を別のプロバイダーに切り替えてください。"
+      advanceQuotaWarning: "標準モデルよりクォータを大幅に多く消費します。"
     builtInAiUsage:
       title: 組み込み AI クォータ
       remaining: "残り $1%"
@@ -220,6 +544,7 @@ options:
       daily: 日次クォータ
       weekly: 週間クォータ
       oneTime: ボーナスクォータ
+      creditPack: "クレジットパック"
       expiresAt: "$1 に期限切れ"
       features:
         pageTranslation: ページ翻訳
@@ -230,15 +555,14 @@ options:
         inputTranslation: 入力翻訳
         languageDetection: 言語検出
         pdfTranslation: PDF 翻訳
+        chat: チャット
     sponsorCta: 高速で高コスパのAIを入手
-    sponsorCtaJalapenoCloud: "ブラックフライデー、DS4.1 Flash 50% オフ"
     sponsorCtaIfapi: 初回チャージ +10%・コード READFROG
     setApiKeyWarning:
       message: API キーは $1 ページで設定してください
     badges:
       featureCount: $1 件の機能
       sponsor: スポンサー
-      sponsorJalapenoCloud: "1$$ + 60%増"
       sponsorIfapi: モデル 90% オフ
     dialog:
       title: 新しいプロバイダーを追加
@@ -300,6 +624,9 @@ options:
       temperatureHint: 応答のランダム性を制御します。低い値（0）はより決定的で、高い値はより創造的です。範囲はプロバイダーによって異なります。空欄の場合はプロバイダーのデフォルト値を使用します。
       reasoning:
         title: Reasoning
+      chatImages:
+        title: "チャットで画像を読める"
+        hint: "チャットで添付した画像をこのモデルに送ります。モデルが画像を読める場合のみオンにしてください。"
       headers: ヘッダー
       headersHint: AIプロバイダークライアント作成時に送信するカスタムHTTPヘッダー。空欄の場合はプロバイダーのデフォルトを使用し、{} でデフォルトを無効化します。
       providerOptions: プロバイダーオプション
@@ -317,7 +644,7 @@ options:
         customResponses: カスタム Responses
       attribution:
         builtInAi: Read Frog がホストする標準モデルです。ログインすると週間クォータの範囲で無料で使えます。
-        builtInAiAdvance: Read Frog がホストする高性能モデルで、Ultra メンバー専用です。標準モデルよりクォータの消費が速くなります。
+        builtInAiAdvance: Read Frog がホストする高性能モデルで、Ultra メンバー専用です。
       description:
         openai: GPT モデルを提供する OpenAI 公式 API
         azure: Azure のデプロイ経由で OpenAI モデルを利用
@@ -328,7 +655,7 @@ options:
         anthropic: 安全性と推論能力に優れたClaudeモデル
         xai: リアルタイムデータアクセス可能なGrokモデルを提供するイーロン・マスクのAI企業
         atlascloud: DeepSeek、Kimi、Qwen、Doubao、GLMなどの新しめのモデルにOpenAI互換でアクセスできる統合プラットフォーム
-        jalapenocloud: "GLM-5.3 40% オフ"
+        jalapenocloud: GLM、DeepSeek、Kimi、Qwen、MiniMaxなどのモデルにOpenAI互換でアクセスできるプラットフォーム
         ifapi: GPT・Claude・Gemini など主要モデルを公式価格の最大 90% オフで
         siliconflow: 中国および国際モデル向けの高性能推論プラットフォーム
         tensdaq: 革命的入札型AI MaaSプラットフォーム、市場の需給で価格が決まり高コスト固定料金を排除
@@ -371,12 +698,14 @@ options:
         inputTranslation: 入力翻訳
         videoSubtitles: 動画字幕
         noteSuggestion: ノートの提案
+        chat: チャット
       descriptions:
         pageTranslation: ページ全体を対訳または置き換えで翻訳します。
         selectionTranslation: "選択したテキストを翻訳します。単語注釈の意味にも使われます。"
         inputTranslation: 入力欄に書いた文章を、送信する前に翻訳します。
         videoSubtitles: 動画プレーヤーに表示される字幕を翻訳します。
         noteSuggestion: 選択テキストを翻訳した後、Notebase に保存する価値のある単語を提案します。
+        chat: "サイドパネルのチャットで、ページについての質問に答えます。"
     languageDetection:
       title: 言語検出
       description: 自動翻訳の言語検出と読み上げの音声選択精度に影響します。
@@ -437,10 +766,37 @@ options:
       patterns:
         enterUrlPattern: URLパターンを入力（例：example.com）
         urlPattern: URLパターン
+    shortcuts:
+      manage: "ショートカットを管理"
     config:
       title: 設定
+      cloudSync:
+        title: "クラウド自動同期"
+        description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API プロバイダーの API キーはこのデバイスにだけ残り、アップロードされません。"
+        signInHint: "ログインすると使えます。"
+        signIn: "ログイン"
+        upgradeTooltip: "クラウド自動同期は Pro 以上のプランで使えます"
+        lastSync: "最終同期：$1"
+        never: "まだ同期していません"
+        syncNow: "今すぐ同期"
+        syncing: "同期中..."
+        result:
+          synced: "同期しました"
+          failed: "同期に失敗しました。しばらくすると自動で再試行します。"
+          signedOut: "同期するにはログインしてください。"
+          subscription: "クラウド自動同期は Pro 以上のプランで使えます。"
+          rateLimited: "同期の回数が多すぎます。少し後でもう一度行います。"
+          outdated: "このバージョンでは同期できなくなりました。拡張機能をアップデートしてください。"
+        status:
+          retry: "同期に失敗しました。次の再試行：$1"
+          rateLimited: "一時停止中。次の同期：$1"
+          outdated: "このバージョンの拡張機能では同期できなくなりました。アップデートすると同期を続けます。"
+          signedOut: "ログアウトされています。もう一度ログインすると同期を続けます。"
+          limit: "同期できる内容の上限に達したため、一部は同期されていません。"
+          tooLarge: "大きすぎて同期できない項目があります。"
+          locked: "$1 件の項目は新しいバージョンの拡張機能が必要です。"
       googleDrive:
-        title: Google Driveクラウド同期
+        title: Google Drive 同期
         description: リモートが新しい場合はダウンロード、ローカルが新しい場合はアップロード。用語集は専用のファイルで同期され、まるごと置き換えではなく用語ごとに統合されます。
         sync: Google Driveに同期
         syncing: 同期中...
@@ -516,9 +872,12 @@ options:
             moreConflicts: "ほかに $1 件の相違は一覧にありません。いずれもマージの判断に従います。"
             confirm: 同期
             cancel: キャンセル
+      manualSyncPage:
+        title: "手動同期"
+        description: "Google Drive または設定ファイルで、好きなときに設定と用語集を同期します"
       manualSync:
-        title: 手動設定同期
-        description: 設定を手動でインポート・エクスポートします。用語集も一緒に含まれます
+        title: "設定ファイル同期"
+        description: "設定をファイルにエクスポート、またはファイルからインポートします。用語集も一緒に含まれます"
         import: インポート
         export: エクスポート
         importSuccess: 設定のインポートが完了しました
@@ -534,7 +893,7 @@ options:
         glossaryCapExceeded: "そのファイルの用語集データは上限 $2 件を $1 件超えています。何も変更していません。"
         exportOptions:
           title: エクスポートオプションを選択
-          description: エクスポートする設定にAPIキーを含めるかどうかを選択してください。APIキーを含めると機密情報が漏洩する可能性があるため、安全な環境でのみ使用することをお勧めします。
+          description: エクスポートする設定にプロバイダーのAPIキーを含めるかどうかを選択してください。プロバイダーのAPIキーを含めると機密情報が漏洩する可能性があるため、安全な環境でのみ使用することをお勧めします。
           includeAPIKeys: APIキーを含める
           excludeAPIKeys: APIキーを含めない
           cancel: キャンセル
@@ -572,20 +931,18 @@ options:
         title: 設定をリセット
         description: すべての設定を既定値に戻します。用語集は影響を受けません
         dialog:
+          syncNote: "クラウド自動同期がオンのため、このリセットはほかのデバイスにも同期されます。"
           title: 設定をリセット
           trigger: 設定をリセット
           confirm: 確認
           cancel: キャンセル
           description: この操作はすべてのカスタム設定を消去し、既定値に戻します。用語集は保持されます — 削除する場合は用語集ページから行ってください。確認してください。
-    userExperience:
-      title: ユーザー体験
-      beta:
-        title: Beta 体験
-        description: まだ不安定な可能性がある実験的機能を有効にします
-      analytics:
-        title: ユーザー体験の改善に協力する
-        tooltip: 有効にすると、Read Frog は匿名の利用シグナルを送信し、不具合の発見、機能の安定性確認、性能や UX の改善、今後優先すべき機能の判断に役立てます。
-        description: バグの特定や UI レイアウトの改善などを通じて Read Frog をより良くします
+    betaExperience:
+      title: Beta 体験
+      description: まだ不安定な可能性がある実験的機能を有効にします
+      empty:
+        title: "現在テスト中の機能はありません"
+        description: "新しい機能のテストが始まると、ここに表示されます。今後の予定はロードマップで確認できます。"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。
@@ -629,6 +986,14 @@ options:
     actions:
       title: "AI アクション"
       description: "選択したテキストに AI アクションを実行します。カスタムアクションには最初はショートカットがないので、ここで設定してください。"
+    sidePanel:
+      title: "サイドパネル"
+      panel:
+        title: "サイドパネルを開く"
+        description: "サイドパネルをチャットで開きます。もう一度押すと閉じます。"
+      translate:
+        title: "サイドパネルで翻訳"
+        description: "サイドパネルを翻訳で開きます。"
     turnedOff: "この機能はオフのため、オンに戻すまでこのキーは何もしません。"
     turnOn: "オンにする"
     clash: "「$1」と同じキーです。どちらかを変更してください。"
@@ -636,8 +1001,9 @@ options:
   overlayTools:
     title: オーバーレイツール
   inputTranslation:
-    title: 入力翻訳
+    title: "入力欄"
     pageDescription: 入力欄に書いた内容を、送信する前に翻訳します。
+    demoImageAlt: "顧客とのチャット：自分の言語で書いた返信が、送信前に顧客の言語に変わります"
     trigger:
       title: トリガー
       description: 任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します。
@@ -686,12 +1052,29 @@ options:
     closeMenu:
       title: フローティングボタンを非表示
     pageTranslationOff: "ページ翻訳はシンプルモードでオフになっています"
+    sidePanelCannotOpen: "ここではサイドパネルを開けません"
     tooltips:
       togglePageTranslation: ページ翻訳を切り替え
+      toggleSidePanel: "サイドパネルを切り替え"
       floatingButtonOptions: フローティングボタンのオプション
       lockPosition: 位置を固定
       unlockPosition: 位置の固定を解除
       settings: 設定
+    toolkit:
+      title: "ツールキット"
+      tools:
+        sidePanel: "サイドパネル"
+        difficultWords: "難しい単語"
+        translate: "ページを翻訳"
+      pin: "ページに固定"
+      unpin: "ページから外す"
+      keepOnScreen:
+        title: "ボタンを常に表示"
+        description: "画面の端に隠さず、ボタンを表示したままにします。"
+      frogClick:
+        title: "カエルをクリック"
+        translate: "ページを翻訳"
+        panel: "サイドパネルを開く"
   selectionToolbar:
     title: 選択ツールバー
     pageDescription: テキストを選択したときに表示するアクションと、ツールバーを表示するサイトを設定します。
@@ -741,6 +1124,8 @@ options:
       customActionFailed: カスタムアクションに失敗しました
       customActionFailedFallback: カスタムアクションのリクエストに失敗しました
       actionUnavailable: 選択したアクションは利用できません
+      actionInvalid: このアクションの設定に矛盾があるため実行できません。設定ページで開いて修正してください。
+      actionNeedsUpdate: "新しいバージョンの拡張機能で作られた項目です。使ったり編集したりするには拡張機能をアップデートしてください。"
       missingSelection: 選択されたテキストがありません
       providerDisabled: 選択したプロバイダーは無効です
       providerUnavailable: 選択したプロバイダーは利用できません
@@ -759,7 +1144,7 @@ options:
       noEnabledLlmProvider: カスタム AI アクションを作成する前に、少なくとも1つのLLMプロバイダーを有効化してください
       tabs:
         config: 設定
-        notebase: Notebase
+        saveTo: "保存先"
         hasErrors: エラーがあります
         connected: 接続済み
         needsAttention: 要確認
@@ -857,8 +1242,8 @@ options:
             condition: フィールドに値があるときだけ中身を表示します。
             loop: すべてのフィールドについて順に繰り返します。f.name、f.value、f.type が使えます。
             speak: data-speak を付けた要素は、回答の完了後にその値（空なら要素自身のテキスト）を読み上げます。
-            speakLang: data-speak-lang で読み上げる言語（es、en-US など）を指定すると、その言語の音声で読み上げます。指定しない場合は言語を自動判定しますが、単語だけだとよく外れます。
-            speakAutoplay: data-speak-autoplay を付けた要素は、回答の完了後に自動で読み上げます。再生されるのは最初の 1 つだけです。
+            speakLang: data-speak-lang で読み上げる言語（es、en-US など）を指定すると、その言語の音声で読み上げます。指定しない場合は選択したテキストの言語で読み上げます。翻訳先の言語の文字でしか書けないテキストと、30 文字以上（選択したテキストの言語が不明な場合は 200 文字以上）で翻訳先の言語と判定されたテキストは、翻訳先の言語で読み上げます。
+            speakAutoplay: data-speak-autoplay を付けた要素は、回答の完了後に自動で読み上げます。複数ある場合は並んでいる順に 1 つずつ再生されます。
             status: 状態ごとにスタイルを設定します。ホストの data-status は streaming、done、error のいずれかです。
             filters: newline_to_br は改行を保持します（最後に置いてください）。lines はテキストを行のリストに分けます。
             styles: <style> ブロックの CSS はこの結果の中だけに適用されます。--rf-* の色はライト／ダークテーマに追従します。
@@ -878,9 +1263,25 @@ options:
             mathFilterInAttribute: 属性値の中では $1 を使わないでください。描画した数式に含まれる引用符で属性が終わってしまいます。
             mediaFilterNotLast: media は出力の最後のフィルターとしてのみ機能します。
             mediaFilterInAttribute: 属性値の中では media を使わないでください。描画した画像や音声に含まれる引用符で属性が終わってしまいます。
+            cssTooComplex: この CSS は複雑すぎて適用できません（$1）。レイアウトの <style> の CSS はすべて無効になります。
+            typeAnswerFilterNotLast: type_answer は出力の最後のフィルターとしてのみ機能します。
+            typeAnswerFilterInAttribute: 属性値の中では type_answer を使わないでください。描画する解答欄に含まれる引用符で属性が終わってしまいます。
+            typeAnswerUnsupported: ここでは type_answer は何も表示しません。このレイアウトでは解答を入力できません。
             tooLong: このレイアウトは $1 文字を超えているため保存できません。
             fieldNotShown: 「$1」はこのレイアウトに表示されません。
             reservedFieldName: フィールド名「$1」はレイアウトの予約名です。フィールドの名前を変更してください。
+          cssLimit:
+            blockDepth: ブロックの入れ子が $1 段を超えています
+            parenDepth: 括弧の入れ子が $1 段を超えています
+            selectorProduct: 入れ子のルールが $1 個を超えるセレクターに展開されます
+            nestedSelectors: 入れ子のルールが合計 $1 個を超えるセレクターに展開されます
+            stringLength: 1 つの宣言で引用符内の文字が $1 文字を超えています
+            counters: counters() が $1 回を超えて使われています
+            has: ":has() が $1 回を超えて使われています"
+            nthOf: ":nth-child(… of …) が $1 回を超えて使われています"
+            shadowLayers: 1 つの影のレイヤーが $1 個を超えています
+            filterFunctions: 1 つのフィルターの関数が $1 個を超えています
+            keyframeSelectors: キーフレームのステップが合計 $1 個を超えています
         notebase:
           title: Notebase 接続
           description: このアクションの構造化された結果をリモート Notebase に保存します。
@@ -1138,6 +1539,15 @@ options:
   advanced:
     title: 詳細設定
     pageDescription: 普段は使わない、強力な設定です。
+    otherSettings:
+      title: その他の設定
+      pageDescription: プライバシーや製品改善に関するその他の拡張機能設定です。
+      userExperience:
+        title: ユーザー体験
+        analytics:
+          title: ユーザー体験の改善に協力する
+          tooltip: 有効にすると、Read Frog は匿名の利用シグナルを送信し、不具合の発見、機能の安定性確認、性能や UX の改善、今後優先すべき機能の判断に役立てます。
+          description: バグの特定や UI レイアウトの改善などを通じて Read Frog をより良くします
     glossary:
       title: 用語集
       pageDescription: 大切な言葉に決まった訳語を指定し、それぞれの用語集を適用する範囲を選びます。
@@ -1247,9 +1657,7 @@ options:
   difficultWords:
     title: 難しい単語
     pageDescription: ページ上で知らない可能性が高い単語をハイライトします。クリックすると意味を調べられ、知っている単語をマークすると次からハイライトされなくなります。
-    enable:
-      title: 難しい単語を有効化
-      description: ポップアップとフローティングボタンにスキャンボタンを表示し、ショートカットを有効にします
+    demoImageAlt: "知らない可能性が高い単語がハイライトされたウェブページと、そのうち 1 語を「知っている」とマークしようとしているところ"
     usage:
       title: 使い方
     lookupAction:
@@ -1267,7 +1675,7 @@ options:
     pageDescription: ブラウザーの右クリックメニューに表示される Read Frog の項目を設定します。
     demoImageAlt: コンテキストメニューデモ
   translation:
-    title: ページ翻訳
+    title: "ウェブページ"
     pageDescription: ページ翻訳の方法を設定します。モード、範囲、プロンプト、リクエスト制限など。
     preference:
       title: 基本設定
@@ -1476,6 +1884,25 @@ options:
       searchPlaceholder: id、説明、URL パターンで検索
       showMore: さらに表示
       count: $2 件中 $1 件のルールを表示
+  chat:
+    title: "チャット"
+    description: "サイドパネルの AI チャットです。"
+    demoImageAlt: "動画を開いたページの横のサイドパネルで、AI が文字起こしを読み、内容を 3 点に要約しているところ"
+    tools:
+      title: "ツールの権限"
+      description: "AI が各ツールを使う前にあなたに確認するかどうか。ノートを編集・削除するツールは、既定で毎回確認します。"
+      loading: "ツールを読み込み中…"
+      unreachable: "Read Frog に接続できないため、Notebase のツールを表示できません。"
+      signedOut: "ログインすると、Notebase のツールもここで設定できます。"
+      defaultIs: "既定：$1"
+      permission:
+        allow: "確認せずに実行"
+        ask: "毎回確認"
+        off: "AI に使わせない"
+      effect:
+        change: "編集・削除"
+        create: "作成"
+        read: "読み取りのみ"
   tts:
     title: テキスト読み上げ
     pageDescription: 選択したテキストを自然な音声で読み上げます。
@@ -1483,8 +1910,12 @@ options:
       title: ボイス
       selectPlaceholder: ボイスを選択
       noVoicesFound: ボイスが見つかりません
+      preview: "$1 を試聴"
+      stopPreview: "$1 の試聴を停止"
+      previewFailed: "$1 を再生できませんでした。もう一度試す"
       readFrog:
         title: Read Frog の音声を使う
+        description: オンのときは Read Frog、オフのときは Microsoft Edge の音声サービスで読み上げます。
       language:
         title: 言語別ボイス
         description: 言語を選び、その言語を読み上げるボイスを指定します。リセットすると Read Frog がその言語に選ぶボイスに戻ります。
@@ -1506,7 +1937,7 @@ options:
         description: ボイス本来の大きさからどれだけ大きく、または小さく読むか。-100 から 100 パーセント。
       error: $1 から $2 までの整数を入力してください
   videoSubtitles:
-    title: 動画字幕
+    title: "動画"
     pageDescription: 視聴しながら字幕を翻訳します。プロバイダー・スタイル・リクエスト設定は個別に指定できます。
     preference:
       title: 基本設定
@@ -1533,6 +1964,7 @@ options:
       pools:
         subscription: 月間クォータ
         launchBonus: リリース記念ギフト
+        creditPack: "字幕パック"
       resetsOn: $1 にリセット
       expiresOn: $1 に失効
       loadError: 利用枠を読み込めませんでした。しばらくしてから再試行してください。
@@ -1551,6 +1983,8 @@ options:
         title: 翻訳の位置
         above: 上
         below: 下
+      blurTranslation: 訳文をぼかす
+      keepStillWhenControlsAppear: コントロールバー表示時も動かさない
       generalSettings: 一般設定
       mainSubtitle: メイン字幕
       translationSubtitle: 翻訳字幕
@@ -1684,9 +2118,21 @@ options:
       translationHub:
         title: "翻訳ハブ"
         description: "複数の翻訳モデルで同時にテキストを翻訳"
+        noteSuggestion:
+          title: "ノートの提案"
+          description: "翻訳ハブで翻訳するたびに、Notebase に保存する単語を提案します"
       glossary:
         title: "用語集"
         description: "大切な言葉を、決めた訳語で翻訳します"
+      fileTranslation:
+        title: "ファイル翻訳"
+        description: "Read Frog のウェブサイトで PDF を翻訳し、電子書籍を読みます"
+      sidePanel:
+        title: "サイドパネル"
+        description: "ページの横のパネルでチャットや翻訳をします"
+      difficultWords:
+        title: "難しい単語"
+        description: "ページ上の知らなそうな単語をハイライトします"
   gift:
     title: "友だちに Pro を贈る"
     pageDescription: "友だちに Pro を 1 か月お試しで贈れます。友だちがお試し後に支払うと、あなたに 1,000 万トークン。"
@@ -1738,6 +2184,7 @@ options:
   whatsNew:
     title: 新機能
     postType:
+      guide: ガイド
       promotion: キャンペーン
       update: アップデート
   rateUs:
@@ -1760,7 +2207,6 @@ translateService:
   configureAPI: API設定
 translatePrompt:
   title: AI翻訳スタイル
-  description: 翻訳時に使用するプロンプトを選択できます。オプションページでカスタムプロンプトを追加または変更できます
 languageLevel: ソース言語のレベル
 languageLevels:
   beginner: 初級
@@ -1774,6 +2220,10 @@ noAPIKeyConfig:
     firstOnThe: する必要があります（
     optionsPage: オプションページ
     page: ）
+configReference:
+  reselect: もう一度選択してください
+  reselectProvider: 設定ページでプロバイダーを選び直してください。
+  actionNeedsFix: 要修正
 languageDetection:
   llmFailed: LLM言語検出に失敗しました。基本検出にフォールバックしました
 translation:
@@ -1790,6 +2240,8 @@ pageDiagnosis:
   hint: "理由をクリックすると、該当する段落をページ上で囲んで表示します。"
   close: "閉じる"
   unavailable: "このページでは Read Frog を実行できません"
+  refreshNeeded: "このページを再読み込みすると Read Frog が動作します"
+  refresh: "再読み込み"
   reasons:
     noProse: "翻訳する文字がありません"
     tooShort: "短すぎるため翻訳しません"
@@ -1812,7 +2264,15 @@ annotation:
   markOnly: "マークしました。この行間には意味を表示する余白がありません。"
   failed: "意味を取得できませんでした"
   remove: "注釈を削除"
+  askChat: "チャットで質問"
+  chatWaiting: "注釈した単語についてチャットするには、Read Frog のサイドパネルを開いてください。"
+  chatWaitingShortcut: "注釈した単語についてチャットするには、Read Frog のサイドパネルを開くか $1 を押してください。"
+  chatFailed: "チャットを開けませんでした。もう一度お試しください。"
 speak:
+  readAloudIn: 読み上げ言語
+  auto: 自動
+  fallbackVoice: フォールバックボイス
+  moreLanguages: その他の言語…
   languageDetectionFallback: ローカルの言語検出に切り替えました
   languageDetectionSettingsHint: 設定で利用可能なLLMに変更するか、ローカル検出を選んでください。
   fetchingAudio: 音声を生成しています...
@@ -1827,13 +2287,18 @@ speak:
   openaiNotConfigured: OpenAIプロバイダーが設定されていないか有効になっていません
   openaiApiKeyNotConfigured: OpenAI APIキーが設定されていません
 pdfViewerButton:
-  open: "Read Frog で開く"
+  translate: "翻訳"
+  read: "読む"
   opening: "開いています…"
   hide: "このページで非表示"
   openReader: "PDF リーダーを開く"
+  openTranslation: "PDF 翻訳を開く"
   readerHint: "Read Frog の PDF リーダーでは、テキストを選択すると翻訳、辞書、構文解析、読み上げが使えます。"
+  translateHint: "PDF をまるごと翻訳します。数式・表・図は元の位置のまま、原文と並べて読めます。"
   failed: "この PDF はここでは読み込めません。ダウンロードしてから PDF リーダーで開いてください。"
   tooLarge: "この PDF は 100 MB を超えています。ダウンロードしてから PDF リーダーで開いてください。"
+  translateFailed: "この PDF はここでは読み込めません。ダウンロードしてから PDF 翻訳にアップロードしてください。"
+  translateTooLarge: "この PDF は 50 MB を超えているため、まるごと翻訳できません。PDF リーダーでは読めます。"
 siteIntro:
   close: "閉じる"
   neverShow: "非表示"
@@ -1901,6 +2366,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: ログイン後、Read Frog は可能であれば接続済み Notebase に保存します。このアカウントで利用できない場合は、新しい Notebase を作成して保存します。
   upgrade: アップグレード
   updatePayment: 支払いを更新
+  buyAiCreditPack: "AI クレジットパックを購入"
+  buySubtitleMinutePack: "字幕パックを購入"
+  upgradeToUltra: "Ultra にアップグレード"
   openCustomActions: Custom AI Actions を開く
   openNotebase: Notebase を開く
   reviewDueOne: "$1 枚のカードが復習待ち"
@@ -1915,11 +2383,37 @@ action:
   unpinFromToolbar: ツールバーから固定解除
   dragToReorder: ドラッグして並べ替え
   addCustomAction: カスタム AI アクションを追加
+  askFollowUp: 追加で質問
+  followUpPlaceholder: 追加の質問を入力
+  followUpSend: チャットで質問
+  followUpBack: 戻る
+  followUpWaiting: チャットに送信しました。Read Frog のサイドパネルを開くと回答を確認できます。
+  followUpWaitingShortcut: "チャットに送信しました。Read Frog のサイドパネルを開くか $1 を押すと回答を確認できます。"
+  followUpFailed: 質問をチャットに送信できませんでした。もう一度お試しください。
+noteEdit:
+  edit: 保存前に編集
+  hintDone: 完了
+  hintNewLine: 改行
+  cancel: キャンセル
+sourceEdit:
+  edit: 原文を編集
+  done: 完了
+  cancel: キャンセル
 noteSuggestion:
   title: 保存におすすめ
-  description: Notebase に保存したい単語を選んで、いつでも復習できます。
+  description:
+    notebase: Notebase に保存したい単語を選んで、いつでも復習できます。
+    anki: "Anki に保存したい単語を選んで、いつでも復習できます。"
+    maimemo: "Maimemo に保存したい単語を選んで、いつでも復習できます。"
   save: 保存
-  saved: 保存済み
+  savingTo:
+    notebase: "Notebase に保存中…"
+    anki: "Anki に保存中…"
+    maimemo: "Maimemo に保存中…"
+  savedTo:
+    notebase: "Notebase に保存済み"
+    anki: "Anki に保存済み"
+    maimemo: "Maimemo に保存済み"
   staleSuggestion: この提案は古くなっています
   toggleLabel: ノートの提案を表示
 thinking:
@@ -1948,8 +2442,21 @@ subtitles:
       retry: 再試行
       emptyTitle: 表示できる字幕がありません
       backToCurrent: 現在位置へ戻る
-  loadingAiSubtitles: AI字幕を読み込み中…（推定3分）
-  aiSubtitlesHint: 先進的なAI音声認識により正確な字幕を生成。公式字幕がない動画でも利用できます。
+  loadingAiSubtitles: "AI字幕を生成中…"
+  aiSubtitlesWait:
+    aboutSeconds: "AI字幕を生成中・約$1秒"
+    aboutMinutes: "AI字幕を生成中・約$1分"
+    almostReady: "AI字幕を生成中・まもなく完了"
+    longerThanUsual: "AI字幕を生成中・いつもより時間がかかっています"
+  aiSubtitlesEstimate:
+    seconds: "約$1秒"
+    minutes: "約$1分"
+  aiSubtitlesHint: "先進的なAI音声認識により正確な字幕を生成。公式字幕がない動画でも利用できます。生成中も動画を見続けられます。字幕は準備ができ次第表示されます。"
+  noSubtitlesPrompt:
+    none: "字幕がありません"
+    tryAi: "字幕なし・AIで生成できます"
+    transcribe: "AIで生成"
+    quotaUsedUp: "AI字幕の利用枠を使い切りました"
   requestAiSubtitles: AI字幕をリクエスト
   usingAiSubtitles: AI字幕を使用中
   settings: 字幕設定
@@ -1994,6 +2501,7 @@ subtitles:
     aiVideoMismatch: この動画は元の投稿と一致しません。投稿のページを開いてもう一度お試しください
     aiLiveReplayUnsupported: ライブ配信とそのアーカイブはまだAI字幕に対応していません
     aiLiveStreamUnsupported: 配信中のライブはまだAI字幕に対応していません。アーカイブの公開後にリクエストしてください
+    aiPrivateVideoUnsupported: 非公開動画にはAI字幕を作成できません。YouTube Studio で公開設定を「限定公開」に変更し、このページを再読み込みしてからもう一度お試しください
     aiStillProcessing: 文字起こしは進行中です。数分後にもう一度クリックしてください
     aiRequestFailed: AI字幕のリクエストに失敗しました。しばらくしてから再試行してください
     aiNoResponse: AIサービスが応答しませんでした。原文を表示します
@@ -2004,6 +2512,8 @@ hostedAi:
   planBadge:
     pro: Pro または Ultra プランへの加入が必要です · バッジをクリックしてプランを取得
     ultra: Ultra プランへの加入が必要です · バッジをクリックしてプランを取得
+  creditRate:
+    tooltip: "$2 の $1 倍の速さで利用枠を消費します。"
   availability:
     authenticationRequired: ログインすると利用できます
     ultraRequired: Ultra プランが必要です
@@ -2036,9 +2546,34 @@ hostedAi:
     upgradeTitle: "今週の組み込み AI を使い切りました"
     upgradeDescription: "Pro なら毎月約 3,000 件、Ultra なら約 10,000 件のウェブページを翻訳できます。"
     upgradeDescriptionPro: "Ultra なら毎月約 10,000 件のウェブページを翻訳できます。"
+    creditPackDescription: "リセットを待てない場合は、AI クレジットパックで使い続けられます。1 パックで約 $1 トークン、購入から 12 か月有効です。"
+    creditPackDescriptionPro: "Ultra なら毎月約 10,000 件のウェブページを翻訳できます。数日分だけ足りない場合は、AI クレジットパック（1 パック約 $1 トークン）も購入できます。"
     useMachineTranslation: "機械翻訳を使う"
     switched: "$1は $2 を使うようになりました。"
     switchFailed: "機械翻訳に切り替えられませんでした。もう一度お試しください。"
+    upgradeToPro: "Pro にアップグレード"
+    sharedQuotaNote: "この利用枠は組み込み AI のすべての機能で共有され、7 日ごとにリセットされます。数はこの機能だけを使った場合の目安です。"
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro にアップグレードすると、字幕の AI 翻訳をすぐに続けられます。"
+        benefit1: "動画字幕は毎月約 200 時間、無料プランでは約 3 時間"
+        benefit2: "AI 字幕は毎月 300 分、字幕のない動画も見られます"
+        benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
+      pageTranslation:
+        description: "Pro にアップグレードすると、このページの AI 翻訳をすぐに続けられます。"
+        benefit1: "ウェブページは毎月約 3,000 件、無料プランでは約 50 件"
+        benefit2: "PDF 翻訳は毎月約 5,000 ページ、数式や表は元の位置のまま"
+        benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
+      selectionTranslation:
+        description: "Pro にアップグレードすると、選択テキストの AI 翻訳をすぐに続けられます。"
+        benefit1: "選択テキストの翻訳は毎月約 6 万回、無料プランでは約 1,000 回"
+        benefit2: "調べた単語はすべてノートに保存でき、復習も無制限"
+        benefit3: "カスタム AI アクションは毎月約 1.3 万回"
+      inputTranslation:
+        description: "Pro にアップグレードすると、入力欄の AI 翻訳をすぐに続けられます。"
+        benefit1: "入力欄の翻訳は毎月約 4 万回、無料プランでは約 700 回"
+        benefit2: "カスタム AI アクションは毎月約 1.3 万回、書き直しや推敲にも"
+        benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
 hotkey:
   control: Ctrl
   alt: Option
@@ -2067,13 +2602,20 @@ translationHub:
   translationFailed: 翻訳に失敗しました
   translationFailedFallback: 翻訳に失敗しました
   retryTranslation: 翻訳を再試行
+  results: "結果"
+  translationTab: "翻訳"
+  selectionActions: "選択したテキストの操作"
+  aiModels: "AI モデル"
+  selectAiModels: "AI モデルを選択"
+  translationOnlyProviders: "翻訳のみのため、ここには表示されません：$1"
+  noAiModels: "AI モデルが選択されていません"
+  noAiModelsDescription: "AI アクションは AI モデルで実行されます。上の「AI モデル」から選んでください。"
+  noteSuggestionDescription: "翻訳のあと、原文から Notebase に保存する価値のある単語を選びます"
 difficultWords:
   name: 難しい単語
-  scan: 単語をスキャン
-  clear: クリア
   clearCount: 難しい単語 $1 件をクリア
-  scanTooltip: このページで知らない可能性が高い単語をハイライトします
-  clearTooltip: このページのハイライトを消します
+  scanTooltip: 知らなそうな単語をハイライトし続けます
+  clearTooltip: ハイライトを消して停止します
   translationOnlyUnavailable: 「翻訳のみ」モードではページに原文が残らないため、使えません
   unavailableHere: このページでは Read Frog が有効になっていません
   unavailableHereHint: Read Frog のインストールや更新より前から開いていたページなら、再読み込みしてもう一度お試しください。
@@ -2110,3 +2652,176 @@ difficultWords:
       C1: 長く複雑な、事実に基づく文章や文学作品を、文体の違いを味わいながら読める。専門外の専門的な記事や長い技術的な説明書
       C2: 抽象的で構成も言葉も複雑な文章を含む、ほぼあらゆる書き言葉。マニュアル、専門的な記事、文学作品など
       unsure: A2 として扱います。低めから始めるのがおすすめです。ハイライトが多すぎても知っている単語をマークすればすぐ直りますが、少なすぎるとクリックするものがありません。
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Anki に保存"
+    maimemo: "Maimemo に保存"
+  menu:
+    label: "今回だけ保存先を変える"
+    goConnect: "接続する"
+    goEnable: "オンにする"
+    changeDefault: "既定の保存先を変更"
+  maimemoNotepadBrief: "Read Frog で保存した単語"
+  maimemoNotepadCreated: "Maimemo に単語帳「$1」を作成しました"
+  maimemoNotepadLimit: "Maimemo の単語帳が上限に達しているため、新しく作れません。既存の単語帳を選んでください。"
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "出典"
+  toast:
+    notSaved: "保存されていません。"
+    retry: "再試行"
+    goSettings: "設定を開く"
+    saveToNotebaseInstead: "Notebase に保存する"
+    skipUndecided: "すべて保存しない"
+    goConfigure: "設定へ"
+    anki:
+      saved: "Anki に保存しました"
+      savedDeck: "デッキ「$1」"
+      savedDeckCreatedModel: "デッキ「$1」。初回の保存なので、ノートタイプ「$2」を作成しました。"
+      savedUndecided: "Anki に保存しました。次のフィールドは保存するかまだ決まっていません"
+      partlySaved: "$1 件は Anki に保存されませんでした。残りは保存済みです"
+      duplicate: "この単語はすでに Anki にあります"
+      unavailable: "Anki が開いていません"
+      unavailableDescription: "保存されていません。Anki を開いてから再試行してください。"
+      busy: "Anki が処理中です"
+      busyDescription: "保存されていません。Anki が同期中かもしれません。少し待ってから再試行してください。"
+      notReady: "Anki の準備ができていません"
+      notReadyDescription: "保存されていません。Anki がプロファイルの選択画面のままか、同期中かもしれません。準備ができてから再試行してください。"
+      needsSetup: "Anki の設定の変更が必要です"
+      notConnected: "Anki が接続されていません"
+      notConnectedDescription: "保存されていません。先に設定で Anki を接続してください。"
+      badKeyDescription: "保存されていません。AnkiConnect の API キーが違います。"
+      permissionDeniedDescription: "保存されていません。Anki が Read Frog の接続を許可しませんでした。"
+      addonOutdatedDescription: "保存されていません。AnkiConnect が古いバージョンです。更新してから再試行してください。"
+      modelMissingDescription: "保存されていません。Anki にノートタイプ「$1」がありません。"
+      modelFieldMissingDescription: "保存されていません。ノートタイプ「$1」にフィールド「$2」がありません。"
+      firstFieldUnmapped: "Anki に保存されていません：フィールドが未対応です"
+      firstFieldUnmappedDescription: "最初のフィールド「$1」に対応するフィールドがまだありません。"
+      rejected: "Anki がこのノートを受け付けませんでした"
+      emptyFieldDescription: "最初のフィールド「$1」が空です。"
+      rejectedMessage: "保存されていません。Anki のメッセージ：$1"
+    maimemo:
+      saved: "Maimemo に保存しました"
+      savedNotepad: "単語帳「$1」"
+      duplicate: "この単語はすでに Maimemo の単語帳にあります"
+      unavailable: "今は Maimemo に保存できません"
+      unavailableDescription: "保存されていません。少し待ってから再試行してください。"
+      notConnected: "Maimemo が接続されていません"
+      notConnectedDescription: "保存されていません。設定で Maimemo をもう一度接続してください。"
+      rejected: "Maimemo がこの単語を受け付けませんでした"
+      forbidden: "Maimemo が Read Frog のリクエストを拒否しました"
+      emptyFieldDescription: "「$1」が空です。"
+      rejectedMessage: "保存されていません。Maimemo のメッセージ：$1"
+      unknownWord: "Maimemo の辞書に「$1」がありません"
+      notepadMissing: "単語帳「$1」に保存できません"
+      notepadMissingDescription: "保存されていません。削除されたか、いま接続している Maimemo のアカウントにない可能性があります。設定で別の単語帳を選んでください。"
+  settings:
+    title: "接続したアプリ"
+    description: "アクションの結果を Notebase ではなく、ほかの単語学習アプリに保存します。"
+    connected: "接続済み"
+    connect: "接続"
+    disconnect: "接続を解除"
+    disconnectTitle: "$1 との接続を解除しますか？"
+    disconnectDefaults: "「$1」は今 $2 に保存する設定です。接続を解除すると Notebase に保存します。"
+    disconnectKept: "各アクションの設定は残るので、再接続すればまた使えます。"
+    cancel: "キャンセル"
+    connectFor: "接続すると「$1」の結果を $2 に保存できます。"
+    defaultBadge: "既定"
+    setDefault: "既定の保存先にする"
+    adjustInSaveTo: "「保存先」で調整"
+    anki:
+      notFound: "起動中の Anki が見つかりません"
+      notRunningAt: "$1 で起動中の Anki が見つかりません"
+      probing: "このコンピューターの Anki を探しています…"
+      busy: "Anki が処理中で、時間内に応答しませんでした。少し待ってからもう一度確認してください"
+      retry: "もう一度探す"
+      needs: "このコンピューターで Anki を開き、AnkiConnect アドオンを入れておく必要があります。"
+      stepOpen: "このコンピューターで Anki を開く"
+      stepInstall: "ツール → アドオン → アドオンを入手で、コード $1 を入力して AnkiConnect を入れる"
+      stepRestart: "Anki を再起動し、開いたままにする"
+      permissionDenied: "Anki が Read Frog の接続を許可しませんでした。AnkiConnect の設定で許可してから再試行してください。"
+      outdated: "AnkiConnect が古いバージョンです。Anki の「ツール → アドオン」で更新を確認してから再試行してください"
+      refused: "AnkiConnect の応答：$1。AnkiConnect を更新してから再試行してください"
+      badKey: "AnkiConnect に API キーが必要です"
+      wrongKey: "AnkiConnect の API キーが違います"
+      keyFromSettings: "AnkiConnect の設定にある API キー"
+      notDefaultAddress: "AnkiConnect が既定のアドレスにありませんか？"
+      settingsTitle: "AnkiConnect のアドレスと API キー"
+      settingsDescription: "AnkiConnect の設定を変えた場合だけ必要です。新しい設定で接続できたら保存されます。"
+      url: "AnkiConnect のアドレス"
+      badUrl: "http://127.0.0.1:8765 のような形式で入力してください"
+      key: "API キー（任意）"
+      keyPlaceholder: "設定していなければ空欄のまま"
+      saveAndReconnect: "保存して再接続"
+      actionsTitle: "Anki に保存できるアクション"
+      actionsHint: "アクションをオンにすると、保存ボタンのメニューに Anki が出ます。"
+      rowSummary: "デッキ「$1」· ノートタイプ「$2」"
+      rowSummaryCreated: "デッキ「$1」· ノートタイプ「$2」（初回の保存時に作成）"
+      fixMapping: "フィールドを対応付ける"
+      problemFirstFieldEmpty: "「$1」に対応するフィールドがまだないため、Anki に保存できません"
+      problemNothingMapped: "フィールドがまだ対応付けられていないため、Anki に保存できません"
+      problemFieldMissing: "ノートタイプにフィールド「$1」がないため、Anki に保存できません"
+      problemUndecided: "$1 は Anki に保存されません"
+      problemUndecidedCount: "$1 個のフィールドは Anki に保存されません"
+      skipUndecidedOne: "このフィールドは保存しない"
+      skipUndecidedMany: "これらは保存しない"
+    maimemo:
+      connectHelp: "新しいタブで Maimemo の認可ページを開きます。そこで Read Frog を許可してから、ここに戻ってください。接続は Read Frog アカウントに保存され、ログインしたどのブラウザでも使えます。"
+      needsAccount: "Maimemo の接続には Read Frog へのログインが必要です。「接続」を押すと、先にログイン画面が開きます。"
+      disconnectEverywhere: "Maimemo への Read Frog のアクセス許可が取り消され、このアカウントでログインしているすべてのブラウザで切断されます。"
+      disconnectFailed: "Maimemo を切断できませんでした。少し待ってから再試行してください。"
+      actionsTitle: "Maimemo に保存できるアクション"
+      actionsHint: "Maimemo に保存されるのは単語だけです。ほかのフィールドは保存されません。"
+      rowSummary: "単語帳「$1」· 単語は「$2」から"
+      pickWordField: "このアクションには見出し語のフィールドがありません。どのフィールドを単語にしますか？"
+      pickWordFieldPlaceholder: "フィールドを選択"
+      problemNoWordField: "単語にするフィールドを選ぶと Maimemo に保存できます"
+      problemNoNotepad: "単語帳が未選択のため、Maimemo に保存できません"
+      pickNotepad: "単語帳を選ぶ"
+      turnOnFailed: "オンにできませんでした：いま Maimemo に接続できません。しばらくしてからお試しください。"
+      turnOnRefused: "オンにできませんでした。Maimemo のメッセージ：$1"
+  editor:
+    defaultLabel: "既定の保存先"
+    notebaseNotConnected: "未接続"
+    notebaseSummary: "$1 · 保存 $2 · 保存しない $3"
+    notConnected: "未接続"
+    notEnabled: "このアクションではオフ"
+    goConnect: "接続する"
+    anki:
+      connectFirst: "下の「接続したアプリ」で Anki を接続すると、このアクションの結果を保存できます。"
+      turnOnHint: "オンにすると、このアクションの結果を Anki に保存できます。"
+      deck: "デッキ"
+      noteType: "ノートタイプ"
+      createNoteType: "新規作成「$1」"
+      offline: "Anki に接続できません。ほかのデッキやノートタイプを選ぶには Anki を開いてください。"
+      fieldsHint: "フィールドごとに Anki のフィールドを 1 つ作ります。表面には最初のフィールド、裏面には残りが表示されます。自分のノートタイプを選ぶと、フィールドを 1 つずつ対応付けられます。"
+      undecidedHint: "これらのフィールドはまだノートタイプにありません。Read Frog は Anki のノートタイプを変更しません。フィールドを変えると、次の同期で Anki がコレクション全体をアップロードするためです。"
+      mappingAction: "アクションのフィールド"
+      mappingAnki: "Anki での保存先"
+      skip: "保存しない"
+      undecided: "未設定"
+      joinHint: "同じ Anki のフィールドに保存するフィールドは、上の順に改行でつなげます。"
+      duplicateHint: "Anki は最初のフィールドだけで重複を判断します。"
+      firstFieldEmpty: "最初のフィールド「$1」に対応するフィールドがまだありません。Anki は最初のフィールドが空のノートを作りません。"
+    maimemo:
+      connectFirst: "下の「接続したアプリ」で Maimemo を接続すると、このアクションの単語を保存できます。"
+      turnOnHint: "オンにすると、このアクションの単語を Maimemo に保存できます。"
+      notepad: "単語帳"
+      createNotepad: "新規作成「$1」"
+      wordField: "単語を取るフィールド"
+      pickWordField: "このアクションには見出し語のフィールドがありません。どのフィールドを単語にしますか？"
+      pickWordFieldPlaceholder: "フィールドを選択"
+      offline: "今は Maimemo に接続できません。"
+      notepadsRefused: "Maimemo が単語帳の一覧を返しませんでした。Maimemo のメッセージ：$1"
+      pickNotepadPlaceholder: "単語帳を選択"
+      notepadPlaceholder: "検索、または名前を入力して作成"
+      notepadCreatedOn: "$1 に作成"
+      noNotepad: "単語帳が未選択のため、Maimemo に保存できません。単語帳を選ぶか、名前を入力して作成してください。"
+      noNotepadSummary: "単語帳が未選択"
+      notepadMissing: "いま接続している Maimemo のアカウントに「$1」が見つかりません。別の単語帳を選ぶか、新しく作成してください。"
+      createFailed: "単語帳を作成できませんでした。Maimemo のメッセージ：$1"
+      wordOnly: "Maimemo に保存されるのは単語だけです。ほかのフィールドは保存されません。"

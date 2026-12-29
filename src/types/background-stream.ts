@@ -1,26 +1,41 @@
 import type { HostedAiFeature } from "@read-frog/api-contract"
+import type {
+  AISDKReasoning,
+  BuiltInAiProviderId,
+  HostedAiReasoning,
+  LLMProviderConfig,
+} from "@read-frog/providers"
 import type { JSONValue, StreamTextOnErrorCallback } from "ai"
 import type { Browser } from "#imports"
 import type { AnalyticsFailureReason } from "@/types/analytics"
-import type { AISDKReasoning, LLMProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
-import type { BuiltInAiProviderId, HostedAiReasoning } from "@/utils/constants/provider-ids"
 import type { ErrorAction } from "@/utils/error-action"
+import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import type { NoteSuggestionEnvelope } from "@/utils/note-suggestion/types"
+import type { PromptInstructions } from "@/utils/prompts/instructions"
 
 interface BaseBackgroundStreamSerializablePayload {
   providerId: string
   /**
    * Built-in AI only: the reasoning level a provider ref resolved together with
    * the cache identity this request's output is filed under, so the entry holds
-   * what that level wrote. Null asks for none. Left out by a request no cache
-   * keeps, for which the background asks for the level the user picked for the
-   * model.
+   * what that level wrote. Null asks for none. Where it is left out, the
+   * background asks for the level picked for the request's use on the model
+   * (`builtInAiReasoningUse`), else the use's default.
    */
   builtInAiReasoning?: HostedAiReasoning | null
+  /**
+   * Built-in AI only: the use whose level a request without `builtInAiReasoning`
+   * runs at (`HostedAiReasoningUse`): an AI action's id, or the Translation
+   * Hub's own use. Left out, the request's feature.
+   */
+  builtInAiReasoningUse?: string
+  /** Built-in AI only: what the prompt was made of, for the request's ledger row. */
+  builtInAiDiagnostics?: BuiltInAiPromptDiagnostics
   /** Hosted billing idempotency key. Ignored by local/BYOK providers. */
   requestId?: string
-  instructions?: string
+  /** Blocks get Claude cache breakpoints on a BYOK request; see `InstructionBlocks`. */
+  instructions?: PromptInstructions
   prompt?: string
   messages?: JSONValue[]
   temperature?: number

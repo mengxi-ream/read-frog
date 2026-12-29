@@ -1,5 +1,6 @@
 import type { ContentScriptContext } from "#imports"
 import { initBilibiliSubtitles } from "./init-bilibili-subtitles"
+import { initCourseraSubtitles } from "./init-coursera-subtitles"
 import { initEdxSubtitles } from "./init-edx-subtitles"
 import { initNetflixSubtitles } from "./init-netflix-subtitles"
 import { initPrimeVideoSubtitles } from "./init-primevideo-subtitles"
@@ -24,4 +25,5 @@ export function bootstrapSubtitlesRuntime(ctx: ContentScriptContext) {
   initEdxSubtitles(ctx)
   initPrimeVideoSubtitles(ctx)
   setupLiveCaptions()
+  initCourseraSubtitles(ctx)
 }

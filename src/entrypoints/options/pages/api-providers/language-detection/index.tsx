@@ -34,8 +34,8 @@ export function LanguageDetectionConfig() {
       ),
     [providersConfig, builtInAiModels, selectedProviderId],
   )
-  // Adds the Ultra badge and grays out tiers this account cannot run, matching
-  // every other provider dropdown.
+  // Turns a plan this account lacks into an upgrade badge and grays out those
+  // tiers, matching every other provider dropdown.
   const providerOptions = useHostedAiProviderOptions("languageDetection", selectableProviders)
   const { status } = useHostedAiStatus()
 

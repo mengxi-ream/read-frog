@@ -1,4 +1,5 @@
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import { LAYOUT_FILTER_NAMES } from "@read-frog/layout-engine/contract"
 import { compileLayout, renderLayoutHtml } from "@read-frog/layout-engine/core"
 import { lintLayout } from "@read-frog/layout-engine/editor"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
@@ -155,6 +156,14 @@ describe("buildAiConfigHelperPrompt", () => {
     expect(prompt).not.toContain("user-1")
   })
 
+  it("names the editor's tabs as the editor has them", () => {
+    const prompt = buildAiConfigHelperPrompt({ ...input, action: createAction() })
+
+    expect(prompt).toContain("two tabs: Config (every setting below, in this order) and Save to.")
+    expect(prompt).toContain("### Save to tab")
+    expect(prompt).not.toMatch(/Notebase tab|and Notebase\./)
+  })
+
   it("maps the English labels it uses to the interface's, except in English", () => {
     const action = createAction()
     const localized = buildAiConfigHelperPrompt({ ...input, action })
@@ -176,6 +185,18 @@ describe("buildAiConfigHelperPrompt", () => {
 
     expect(localized).toContain(`In the editor, "${key}" (${key}@en) adds a field`)
     expect(english).toContain(`In the editor, "${key}@en" adds a field`)
+  })
+
+  it("lists the filters that do something in a custom action, and none of the others", () => {
+    // No media is drawn in a custom action's layout, and no typed answer taken.
+    const unused = ["media", "strip_media_refs", "type_answer", "type_compare"]
+    const prompt = buildAiConfigHelperPrompt({ ...input, action: createAction() })
+    const filters = /^- Filters: (.*)\.$/m.exec(prompt)?.[1]?.split(", ")
+
+    expect(filters).toEqual(
+      LAYOUT_FILTER_NAMES.filter((name) => !unused.includes(name)).map((name) => `\`${name}\``),
+    )
+    expect(filters).toEqual(expect.arrayContaining(["`math`", "`annotate`", "`newline_to_br`"]))
   })
 
   it("names the target language the {{targetLanguage}} token fills in", () => {

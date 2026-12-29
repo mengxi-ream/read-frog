@@ -39,6 +39,29 @@ function SelectRow({ label, children }: { label: string; children: ReactNode }) 
   )
 }
 
+function SwitchRow({
+  id,
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  id: string
+  label: string
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  return (
+    // Laid out like SelectRow, but the label wraps: a switch is narrow, and the site name in
+    // the auto-start label is what tells that row apart from a general setting.
+    <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-1.5">
+      <label htmlFor={id} className="min-w-0 cursor-pointer text-xs leading-5">
+        {label}
+      </label>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  )
+}
+
 /**
  * Whether this site's videos start translated: moves the site between "manual" and "auto".
  * "Off" is left to the options page, since it takes away the button this panel opens from.
@@ -47,33 +70,25 @@ function SelectRow({ label, children }: { label: string; children: ReactNode }) 
 function AutoStartRow() {
   const { platform } = useSubtitlesUI()
   const [config, setConfig] = useAtom(configFieldsAtomMap.videoSubtitles, { store: subtitlesStore })
-  const switchId = "read-frog-subtitles-auto-start"
-  const label = i18n.t("subtitles.autoStartOnPlatform", [SUBTITLES_PLATFORM_NAMES[platform]])
 
   return (
-    // Laid out like SelectRow, but the label wraps: a switch is narrow, and the site name in
-    // the label is what tells this row apart from a general setting.
-    <div className="flex items-center justify-between gap-2 border border-transparent px-2 py-1.5">
-      <label htmlFor={switchId} className="min-w-0 cursor-pointer text-xs leading-5">
-        {label}
-      </label>
-      <Switch
-        id={switchId}
-        checked={config.platforms[platform] === "auto"}
-        onCheckedChange={(checked) => {
-          void setConfig((current) => ({
-            platforms: { ...current.platforms, [platform]: checked ? "auto" : "manual" },
-          }))
-        }}
-      />
-    </div>
+    <SwitchRow
+      id="read-frog-subtitles-auto-start"
+      label={i18n.t("subtitles.autoStartOnPlatform", [SUBTITLES_PLATFORM_NAMES[platform]])}
+      checked={config.platforms[platform] === "auto"}
+      onCheckedChange={(checked) => {
+        void setConfig((current) => ({
+          platforms: { ...current.platforms, [platform]: checked ? "auto" : "manual" },
+        }))
+      }}
+    />
   )
 }
 
 export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) {
   const [config, setConfig] = useAtom(configFieldsAtomMap.videoSubtitles, { store: subtitlesStore })
   const portalContainer = use(ShadowWrapperContext)
-  const { displayMode, translationPosition } = config.style
+  const { displayMode, translationPosition, blurTranslation } = config.style
 
   const updateStyle = (patch: Partial<SubtitlesStyle>) => {
     void setConfig(deepmerge(config, { style: patch }))
@@ -141,6 +156,15 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
         )}
 
         <AutoStartRow />
+
+        {displayMode !== "originalOnly" && (
+          <SwitchRow
+            id="read-frog-subtitles-blur-translation"
+            label={i18n.t("options.videoSubtitles.style.blurTranslation")}
+            checked={blurTranslation}
+            onCheckedChange={(checked) => updateStyle({ blurTranslation: checked })}
+          />
+        )}
 
         <SubpageLink id="style" onNavigate={onNavigate} />
       </div>

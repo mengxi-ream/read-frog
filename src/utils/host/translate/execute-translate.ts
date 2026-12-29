@@ -1,23 +1,23 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { PromptResolver } from "./api/ai"
 import type { Config } from "@/types/config/config"
-import type { ProviderConfig } from "@/types/config/provider"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
-import { isLLMProviderConfig, isNonAPIProvider, isPureAPIProvider } from "@/types/config/provider"
-import { aiTranslate } from "./api/ai"
-import { deeplTranslate } from "./api/deepl"
-import { deeplxTranslate } from "./api/deeplx"
-import { googleTranslate } from "./api/google"
+import { isLLMProviderConfig, isNonAPIProvider, isPureAPIProvider } from "@read-frog/providers"
 import {
+  deeplTranslate,
+  deeplxTranslate,
+  googleTranslate,
+  microsoftTranslate,
+  normalizeTranslationOutput,
   toGoogleLanguageCode,
   toGoogleSourceCode,
   toMicrosoftLanguageCode,
   toMicrosoftSourceCode,
-} from "./api/language-codes"
-import { microsoftTranslate } from "./api/microsoft"
+} from "@read-frog/providers/translate"
+import { aiTranslate } from "./api/ai"
 import { prepareTranslationText } from "./text-preparation"
-import { normalizeTranslationOutput } from "./translation-output-normalization"
 
 export async function executeTranslate<TContext>(
   text: string,

@@ -223,8 +223,9 @@ describe("v123 to v124 migration", () => {
   })
 
   it("keeps every v123 example valid with old selectors in both custom CSS fields", async () => {
-    // A config that fails the schema after migrating is replaced with defaults, so this is the
-    // difference between rewritten selectors and a wiped profile — the over-long case included.
+    // A custom CSS that fails the schema after migrating (one past the length cap, say) is
+    // repaired to its default (`parseConfig`), and the user's CSS is lost: the rewritten
+    // selectors must keep both fields valid, the over-long case included.
     const overLong = `[lang="zh"] {}/*${"x".repeat(MAX_CUSTOM_CSS_LENGTH - 18)}*/`
     expect(overLong).toHaveLength(MAX_CUSTOM_CSS_LENGTH)
 

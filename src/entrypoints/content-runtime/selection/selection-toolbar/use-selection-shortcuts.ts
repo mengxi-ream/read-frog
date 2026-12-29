@@ -2,10 +2,10 @@ import type { HotkeyChord } from "@tanstack/hotkeys"
 import type { SelectionSession } from "./atoms"
 import { matchesKeyboardEvent } from "@tanstack/hotkeys"
 import { useAtomValue } from "jotai"
-import { useEffect, useEffectEvent } from "react"
+import { use, useEffect, useEffectEvent } from "react"
 import { SELECTION_SHORTCUT_CLAIMED_EVENT } from "@/utils/constants/selection"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { isShortcutEmpty, isValidShortcut } from "@/utils/shortcut"
-import { shadowWrapper } from "../main"
 import { buildContextSnapshot, readSelectionSnapshot } from "../utils"
 import { createSelectionSession, selectionSessionAtom } from "./atoms"
 
@@ -18,14 +18,20 @@ function isEditable(element: Element | null) {
   )
 }
 
-// Whether a node is in the extension's own UI, through any shadow root nested
-// in it (a custom action's card renders in one).
-function isInOwnUi(node: Node | null) {
-  const ownRoot = shadowWrapper?.getRootNode()
+// Whether a node is in the toolbar's own UI, through any shadow root nested in
+// that UI, as a custom action's card renders in one. On a page the UI is the
+// shadow root `wrapper` is in; in the side panel, which is the extension's own
+// page, the UI is drawn in the panel's document, all of it under `wrapper`.
+function isInOwnUi(node: Node | null, wrapper: HTMLElement | null) {
+  if (!wrapper) {
+    return false
+  }
+  const ownRoot = wrapper.getRootNode()
+  const inShadowRoot = ownRoot instanceof ShadowRoot
   let current = node
   while (current) {
     const root = current.getRootNode()
-    if (root === ownRoot) {
+    if (inShadowRoot ? root === ownRoot : wrapper.contains(current)) {
       return true
     }
     current = root instanceof ShadowRoot ? root.host : null
@@ -33,16 +39,18 @@ function isInOwnUi(node: Node | null) {
   return false
 }
 
-// Typing in a field of the extension's own UI (a dialog over the page, say):
+// Typing in a field of the toolbar's own UI (a dialog over the page, say):
 // the page's selection is still held there, but the keys are the user's text.
 // The field can sit in a shadow root nested in that UI (a custom action's
 // card), where the root's own activeElement is only the nested host.
-function isTypingInOwnUi() {
-  const root = shadowWrapper?.getRootNode()
-  if (!(root instanceof ShadowRoot)) {
-    return false
-  }
-  let focused = root.activeElement
+function isTypingInOwnUi(wrapper: HTMLElement | null) {
+  const root = wrapper?.getRootNode()
+  let focused =
+    root instanceof ShadowRoot
+      ? root.activeElement
+      : wrapper?.contains(document.activeElement)
+        ? document.activeElement
+        : null
   while (focused?.shadowRoot?.activeElement) {
     focused = focused.shadowRoot.activeElement
   }
@@ -51,10 +59,10 @@ function isTypingInOwnUi() {
 
 // The page's selection as it is when the key is pressed. The toolbar records one only on
 // mouseup, so a selection made or changed with the keyboard (Shift+Arrow, Ctrl+A) is read
-// here. A selection in the extension's own UI is not the page's: null.
-function readLiveSelectionSession(): SelectionSession | null {
+// here. A selection in the toolbar's own UI is not the page's: null.
+function readLiveSelectionSession(wrapper: HTMLElement | null): SelectionSession | null {
   const selection = window.getSelection()
-  if (isInOwnUi(selection?.anchorNode ?? null)) {
+  if (isInOwnUi(selection?.anchorNode ?? null, wrapper)) {
     return null
   }
   const snapshot = readSelectionSnapshot(selection)
@@ -69,7 +77,8 @@ function readLiveSelectionSession(): SelectionSession | null {
  * switched off) the page gets the key as if Read Frog had no shortcut on it, which keeps a
  * clash with a site's own shortcut to the moments the user meant ours. The keys also work in
  * the page's text fields — a selection made there is one to act on too (Improve Writing is
- * mostly used on it) — but not in the extension's own.
+ * mostly used on it) — and in the side panel's (Chat's and Translate's boxes), but not in the
+ * toolbar's own (its cards and dialogs).
  *
  * The selection is the one on the page when the key is pressed, however it was made; when
  * there is none (the toolbar's own popup took the focus, say), the one the toolbar last
@@ -85,9 +94,11 @@ export function useSelectionShortcuts(
   run: (id: string, session: SelectionSession | null) => boolean,
 ) {
   const recordedSession = useAtomValue(selectionSessionAtom)
+  const wrapper = use(ShadowWrapperContext)
   const onRun = useEffectEvent((id: string) =>
-    run(id, readLiveSelectionSession() ?? recordedSession),
+    run(id, readLiveSelectionSession(wrapper) ?? recordedSession),
   )
+  const isTyping = useEffectEvent(() => isTypingInOwnUi(wrapper))
   const bindings = Object.entries(shortcuts).filter(
     (entry): entry is [string, string] => !isShortcutEmpty(entry[1]) && isValidShortcut(entry[1]!),
   )
@@ -115,7 +126,7 @@ export function useSelectionShortcuts(
         return
       }
       claimed = null
-      if (isTypingInOwnUi()) {
+      if (isTyping()) {
         return
       }
       const binding = keyBindings.find(([, shortcut]) =>

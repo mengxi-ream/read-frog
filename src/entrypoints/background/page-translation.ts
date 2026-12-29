@@ -1,8 +1,8 @@
 import type { WebPagePromptContext } from "@/types/content"
 import type TranslationCache from "@/utils/db/dexie/tables/translation-cache"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import { browser } from "#imports"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
 import { cleanText } from "@/utils/content/utils"
 import { db } from "@/utils/db/dexie/db"
@@ -75,6 +75,17 @@ function describeProvider(providerRef: SerializableProviderRef): Record<string, 
 /** Register handlers synchronously while queue initialization runs in the background. */
 export function setupPageTranslationHandlers(): void {
   const { queuesPromise, cancelledScopes } = createWebPageTranslationQueues()
+
+  onMessage("getCachedTranslation", async ({ data }) => {
+    return (await db.translationCache.get(data.hash))?.translation ?? null
+  })
+  onMessage("cacheTranslation", async ({ data }) => {
+    await db.translationCache.put({
+      key: data.hash,
+      translation: data.translation,
+      createdAt: new Date(),
+    })
+  })
 
   onMessage("enqueueTranslateRequest", async (message) => {
     const routing = getQueuedTranslationRouting(message.data)

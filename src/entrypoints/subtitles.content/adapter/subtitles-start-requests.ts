@@ -3,7 +3,7 @@ import type { SubtitlesSwitch } from "./subtitles-switch"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { createFeatureUsageContext } from "@/utils/analytics"
+import { createFeatureUsageContext, startFeatureAttempt } from "@/utils/analytics"
 import { getLocalConfig } from "@/utils/config/storage"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { isFeatureOn } from "@/utils/features"
@@ -37,7 +37,7 @@ export class SubtitlesStartRequests {
   private readonly getScheduler: SubtitlesStartRequestsDeps["getScheduler"]
   private readonly subtitlesSwitch: SubtitlesStartRequestsDeps["subtitlesSwitch"]
   private firstPlayStartAbortController: AbortController | null = null
-  // AI requests still in their access and live checks, before the switch starts the load.
+  // AI requests still in their access, live and private checks, before the switch starts the load.
   private pendingAiRequestChecks = 0
   // Moves on whenever the reader turns subtitles off, which drops an AI request still in its checks.
   private readonly turnOffGeneration = createOperationGeneration()
@@ -92,10 +92,12 @@ export class SubtitlesStartRequests {
     if (source !== "auto") this.cancelFirstPlayStart()
     if (!enabled) this.turnOffGeneration.next()
     this.subtitlesSwitch.handleToggleSubtitles(enabled, {
-      analyticsContext: enabled
-        ? createFeatureUsageContext(
-            ANALYTICS_FEATURE.VIDEO_SUBTITLES,
-            TOGGLE_SOURCE_SURFACE[source],
+      attempt: enabled
+        ? startFeatureAttempt(
+            createFeatureUsageContext(
+              ANALYTICS_FEATURE.VIDEO_SUBTITLES,
+              TOGGLE_SOURCE_SURFACE[source],
+            ),
           )
         : undefined,
       // Only an automatic start goes quiet: a reader who asked still hears why nothing came.
@@ -112,10 +114,20 @@ export class SubtitlesStartRequests {
     this.pendingAiRequestChecks++
     try {
       if (!(await ensureAiSubtitlesAccess())) return
-      if (await this.config.isLiveContent?.()) {
+      // Asked side by side, so a player that never answers costs one wait, not two.
+      const [live, privateVideo] = await Promise.all([
+        this.config.isLiveContent?.(),
+        this.config.isPrivateVideo?.(),
+      ])
+      if (live) {
         showAiSubtitlesWallToast(
           this.config.liveContentMessage?.() ?? i18n.t("subtitles.errors.aiLiveReplayUnsupported"),
         )
+        return
+      }
+      // The server can't open a private video, and the job would fail only after minutes.
+      if (privateVideo) {
+        showAiSubtitlesWallToast(i18n.t("subtitles.errors.aiPrivateVideoUnsupported"))
         return
       }
     } finally {

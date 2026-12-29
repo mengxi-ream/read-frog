@@ -1,9 +1,9 @@
 import { Entity } from "dexie"
 
 /**
- * A PDF on its way from the browser's own PDF viewer to the website's reader
- * (entrypoints/background/pdf-reader-handoff.ts). Kept for minutes, never past
- * its first delivery.
+ * A PDF on its way from the browser's own PDF viewer to the website's reader or
+ * PDF translation (entrypoints/background/pdf-reader-handoff.ts). Kept for
+ * minutes, never past its first delivery.
  */
 export default class PdfReaderHandoff extends Entity {
   /** Random, from crypto.randomUUID(); the reader's URL carries it in the fragment. */

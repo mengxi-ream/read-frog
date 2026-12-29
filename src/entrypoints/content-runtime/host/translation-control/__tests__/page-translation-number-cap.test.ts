@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
 
+import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  getBuiltInAiProviderId,
+  GOOGLE_TRANSLATE_PROVIDER_ID,
+} from "@read-frog/providers"
 /**
  * Number-only changes in translationOnly, through the whole content-script
  * pipeline.
@@ -15,11 +20,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import {
-  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-  getBuiltInAiProviderId,
-} from "@/utils/constants/provider-ids"
-import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import { reportPageTranslationRequestFailed } from "@/utils/host/translate/translation-session"
 import { PageTranslationManager } from "../page-translation"
 

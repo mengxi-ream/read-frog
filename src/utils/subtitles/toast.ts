@@ -21,6 +21,7 @@ const WALL_TOAST_ID = "read-frog-subtitles-wall"
 const WALL_TOAST_TIMEOUT_MS = 10_000
 
 let aiRequestAnchor: HTMLElement | null = null
+let playerAnchor: HTMLElement | null = null
 
 /**
  * The "Request AI subtitles" control, registered by the panel item that owns
@@ -32,6 +33,14 @@ export function setAiSubtitlesToastAnchor(element: HTMLElement | null): void {
   aiRequestAnchor = element
 }
 
+/**
+ * A spot inside the player for a refusal whose control is gone, as the "no subtitles" prompt's is
+ * once loading starts. The page corner is not painted while a site has its player in fullscreen.
+ */
+export function setAiSubtitlesPlayerToastAnchor(element: HTMLElement | null): void {
+  playerAnchor = element
+}
+
 function isAnchorVisible(element: HTMLElement | null): boolean {
   if (!element?.isConnected) {
     return false
@@ -40,8 +49,17 @@ function isAnchorVisible(element: HTMLElement | null): boolean {
   return width > 0 && height > 0
 }
 
+// The player can be scrolled away by the time a job of minutes fails.
+function isOnScreen(element: HTMLElement): boolean {
+  const { top, bottom } = element.getBoundingClientRect()
+  return bottom > 0 && top < window.innerHeight
+}
+
 function usableAnchor(): HTMLElement | null {
-  return isAnchorVisible(aiRequestAnchor) ? aiRequestAnchor : null
+  if (isAnchorVisible(aiRequestAnchor)) return aiRequestAnchor
+  return playerAnchor && isAnchorVisible(playerAnchor) && isOnScreen(playerAnchor)
+    ? playerAnchor
+    : null
 }
 
 function show(title: string, action: ErrorAction | undefined, anchor: HTMLElement | null) {
@@ -78,12 +96,12 @@ export function showSubtitlesErrorToast(title: string, action?: ErrorAction): vo
 }
 
 /**
- * The same toast, raised over the control the reader just pressed. Only the AI
- * subtitles request uses it: the docked corner is a long way from the player
- * and easy to miss when you are looking at the panel you just clicked in.
+ * The same toast, raised over the panel's request control while that shows, and
+ * otherwise inside the player. Only the AI subtitles request uses it: the docked
+ * corner is a long way from the player and easy to miss.
  *
- * Falls back to the docked corner when that control is off screen — a refusal
- * arriving after the panel closed still has to be seen.
+ * Falls back to the docked corner when the player is off screen, or is one that
+ * lets nothing over its video be pressed.
  */
 export function showAiSubtitlesWallToast(title: string, action?: ErrorAction): void {
   show(title, action, usableAnchor())

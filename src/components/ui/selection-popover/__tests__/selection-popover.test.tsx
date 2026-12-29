@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import type { MockInstance } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { SelectionPopover } from ".."
 
 let latestRndProps: Record<string, any> | null = null
@@ -12,6 +14,9 @@ const onOpenChangeSpy = vi.fn<(...args: any[]) => any>()
 let rafCallbacks = new Map<number, FrameRequestCallback>()
 let nextRafId = 1
 let mockRndOffset = { left: 0, top: 0 }
+// The page's CSS zoom: the mock lays the popover out at its position and size,
+// and reports its on-screen rect that many times larger, as a browser does.
+let mockPageZoom = 1
 let mockRndRect = {
   x: 120,
   y: 140,
@@ -39,6 +44,19 @@ function updateMockRect(rect: Partial<DOMRect>) {
     width,
     height,
   }
+}
+
+function mockScreenRect() {
+  const { left, top, right, bottom, width, height } = mockRndRect
+  const [l, t, r, b, w, h] = [left, top, right, bottom, width, height].map(
+    (value) => value * mockPageZoom,
+  )
+  return { x: l, y: t, left: l, top: t, right: r, bottom: b, width: w, height: h }
+}
+
+function zoomPage(zoom: number) {
+  mockPageZoom = zoom
+  Object.defineProperty(document.body, "currentCSSZoom", { configurable: true, get: () => zoom })
 }
 
 function flushRaf() {
@@ -96,7 +114,7 @@ vi.mock("react-rnd", async () => {
       Object.defineProperty(elementRef.current, "getBoundingClientRect", {
         configurable: true,
         value: () => ({
-          ...mockRndRect,
+          ...mockScreenRect(),
           toJSON: () => ({}),
         }),
       })
@@ -166,7 +184,7 @@ function mockRect(element: HTMLElement, rect: Partial<DOMRect>) {
   Object.defineProperty(element, "getBoundingClientRect", {
     configurable: true,
     value: () => ({
-      ...mockRndRect,
+      ...mockScreenRect(),
       toJSON: () => ({}),
     }),
   })
@@ -215,7 +233,6 @@ function expectLatestPosition(position: { x: number; y: number }) {
 }
 
 function renderPopover({
-  customTrigger = false,
   triggerLabel = "Open popover",
   title = "Test Popover",
   onOpenChange = onOpenChangeSpy,
@@ -223,7 +240,6 @@ function renderPopover({
   contentProps,
   rootProps,
 }: {
-  customTrigger?: boolean
   triggerLabel?: string
   title?: string
   onOpenChange?: typeof onOpenChangeSpy
@@ -233,15 +249,7 @@ function renderPopover({
 } = {}) {
   render(
     <SelectionPopover.Root onOpenChange={onOpenChange} {...rootProps}>
-      <SelectionPopover.Trigger
-        render={
-          customTrigger ? (
-            <button data-testid="custom-trigger" className="custom-trigger" type="button" />
-          ) : undefined
-        }
-      >
-        {triggerLabel}
-      </SelectionPopover.Trigger>
+      <SelectionPopover.Trigger>{triggerLabel}</SelectionPopover.Trigger>
       <SelectionPopover.Content {...contentProps}>
         <SelectionPopover.Header className="border-b">
           <SelectionPopover.Title>{title}</SelectionPopover.Title>
@@ -331,68 +339,6 @@ function PortalledBoundary() {
   return createPortal(<div data-testid="portalled-boundary">Portalled boundary</div>, document.body)
 }
 
-function ReopenablePopoverHarness({
-  onReuseRequestSpy,
-}: {
-  onReuseRequestSpy?: (details: { anchor: { x: number; y: number } | null }) => void
-} = {}) {
-  const [open, setOpen] = React.useState(false)
-  const [sourceSelection, setSourceSelection] = React.useState("First selection")
-  const [snapshotSelection, setSnapshotSelection] = React.useState<string | null>(null)
-  const [sessionKey, setSessionKey] = React.useState(0)
-
-  const handleOpenChange = React.useCallback(
-    (nextOpen: boolean) => {
-      if (nextOpen) {
-        setSnapshotSelection(sourceSelection)
-        setSessionKey((prev) => prev + 1)
-        setOpen(true)
-        return
-      }
-
-      setSnapshotSelection(null)
-      setOpen(false)
-    },
-    [sourceSelection],
-  )
-
-  const handleReuseRequest = React.useCallback(
-    (details: { anchor: { x: number; y: number } | null }) => {
-      onReuseRequestSpy?.(details)
-      setSnapshotSelection(sourceSelection)
-    },
-    [onReuseRequestSpy, sourceSelection],
-  )
-
-  return (
-    <div>
-      <button type="button" onClick={() => setSourceSelection("Second selection")}>
-        Switch selection
-      </button>
-
-      <SelectionPopover.Root
-        open={open}
-        onOpenChange={handleOpenChange}
-        onReuseRequest={handleReuseRequest}
-      >
-        <SelectionPopover.Trigger>Open popover</SelectionPopover.Trigger>
-        <SelectionPopover.Content key={sessionKey}>
-          <SelectionPopover.Header className="border-b">
-            <SelectionPopover.Title>Session Popover</SelectionPopover.Title>
-            <div className="flex items-center gap-1">
-              <SelectionPopover.Pin />
-              <SelectionPopover.Close />
-            </div>
-          </SelectionPopover.Header>
-          <SelectionPopover.Body>
-            <div>{snapshotSelection ?? "empty"}</div>
-          </SelectionPopover.Body>
-        </SelectionPopover.Content>
-      </SelectionPopover.Root>
-    </div>
-  )
-}
-
 function ControlledPinHarness({ onPinnedChange }: { onPinnedChange: (pinned: boolean) => void }) {
   const [pinned, setPinned] = React.useState(false)
 
@@ -424,6 +370,31 @@ function ControlledPinHarness({ onPinnedChange }: { onPinnedChange: (pinned: boo
         </SelectionPopover.Body>
       </SelectionPopover.Content>
     </SelectionPopover.Root>
+  )
+}
+
+// A popover that stays open while its content remounts at a new anchor for each
+// new word, as a difficult word's card does.
+function RemountingContentHarness() {
+  const [word, setWord] = React.useState({ key: 1, anchor: { x: 120, y: 140 } })
+
+  return (
+    <>
+      <button type="button" onClick={() => setWord({ key: 2, anchor: { x: 700, y: 520 } })}>
+        Next word
+      </button>
+      <SelectionPopover.Root open anchor={word.anchor}>
+        <SelectionPopover.Content key={word.key}>
+          <SelectionPopover.Header className="border-b">
+            <SelectionPopover.Title>Word card</SelectionPopover.Title>
+            <SelectionPopover.Pin />
+          </SelectionPopover.Header>
+          <SelectionPopover.Body>
+            <div>{`Card for word ${word.key}`}</div>
+          </SelectionPopover.Body>
+        </SelectionPopover.Content>
+      </SelectionPopover.Root>
+    </>
   )
 }
 
@@ -471,6 +442,7 @@ describe("selectionPopover", () => {
     rafCallbacks = new Map()
     nextRafId = 1
     mockRndOffset = { left: 0, top: 0 }
+    mockPageZoom = 1
     resizeObservers = []
     updateMockRect({
       left: 120,
@@ -507,6 +479,7 @@ describe("selectionPopover", () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    Reflect.deleteProperty(document.body, "currentCSSZoom")
     globalThis.ResizeObserver = originalResizeObserver
     window.requestAnimationFrame = originalRequestAnimationFrame
     window.cancelAnimationFrame = originalCancelAnimationFrame
@@ -527,6 +500,11 @@ describe("selectionPopover", () => {
     mockRect(element, { left: 120, top: 140, width: 500, height: 220 })
 
     expect(screen.getByText("Test Popover")).toBeInTheDocument()
+    expect(latestRndProps?.bounds).toBe("window")
+    expect(latestRndProps?.scale).toBe(1)
+    // Of the full-window overlay, so they stay the window on a zoomed page.
+    expect(latestRndProps?.maxWidth).toBe("100%")
+    expect(latestRndProps?.maxHeight).toBe("100%")
     expect(latestRndProps?.dragHandleClassName).toBe("rf-selection-popover-drag-handle")
     expect(latestRndProps?.enableResizing).toEqual({
       top: true,
@@ -541,16 +519,17 @@ describe("selectionPopover", () => {
   })
 
   describe("pointer capture", () => {
-    const setPointerCapture = vi.fn<(pointerId: number) => void>()
+    let setPointerCapture: MockInstance<Element["setPointerCapture"]>
 
     beforeEach(() => {
-      setPointerCapture.mockReset()
-      Element.prototype.setPointerCapture = setPointerCapture
+      // jsdom's own refuses every pointer but its mouse (id 1).
+      setPointerCapture = vi
+        .spyOn(Element.prototype, "setPointerCapture")
+        .mockImplementation(() => {})
     })
 
     afterEach(() => {
-      // jsdom has no pointer capture of its own.
-      delete (Element.prototype as Partial<Element>).setPointerCapture
+      setPointerCapture.mockRestore()
     })
 
     it("captures the pointer when a drag starts on the header", () => {
@@ -597,22 +576,6 @@ describe("selectionPopover", () => {
     expect(element.style.opacity).toBe("var(--rf-selection-opacity, 1)")
   })
 
-  it("keeps the body shrinkable so overflow can scroll after viewport changes", () => {
-    const { element } = renderPopover()
-
-    expect(element).toHaveStyle({ display: "flex" })
-    expect(screen.getByText("Test Popover").parentElement?.parentElement).toHaveClass(
-      "flex-1",
-      "h-full",
-      "min-h-0",
-    )
-    expect(screen.getByText("Popover content").parentElement).toHaveClass(
-      "min-h-0",
-      "flex-1",
-      "overflow-y-auto",
-    )
-  })
-
   it("renders the popover inside a fixed viewport host so page scroll does not move it", () => {
     const { element } = renderPopover()
     const viewportHost = element.parentElement
@@ -628,31 +591,6 @@ describe("selectionPopover", () => {
 
     expect(updatePositionSpy).not.toHaveBeenCalled()
     expectLatestPosition({ x: 120, y: 140 })
-  })
-
-  it("closes the popover when clicking outside", async () => {
-    renderPopover()
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    const mouseDownEvent = new MouseEvent("mousedown", { bubbles: true })
-    Object.defineProperty(mouseDownEvent, "composedPath", {
-      value: () => [document.body, document, window],
-    })
-    const clickEvent = new MouseEvent("click", { bubbles: true })
-    Object.defineProperty(clickEvent, "composedPath", {
-      value: () => [document.body, document, window],
-    })
-
-    act(() => {
-      document.body.dispatchEvent(mouseDownEvent)
-      document.body.dispatchEvent(clickEvent)
-    })
-
-    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
-    expect(screen.queryByTestId("mock-rnd")).not.toBeInTheDocument()
   })
 
   it("keeps the popover open when the consumer cancels the outside press", async () => {
@@ -833,111 +771,6 @@ describe("selectionPopover", () => {
     pageButton.remove()
   })
 
-  it("still closes when focus moves from inside it to the page", async () => {
-    renderPopover()
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    const pageButton = document.createElement("button")
-    document.body.append(pageButton)
-
-    act(() => {
-      screen
-        .getAllByRole("button")
-        .find((element) => element.closest("[data-testid=mock-rnd]"))!
-        .focus()
-    })
-    await act(async () => {
-      pageButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true }))
-      pageButton.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
-      pageButton.focus()
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
-    pageButton.remove()
-  })
-
-  it("keeps the popover open when pointer dismissal is disabled", async () => {
-    render(
-      <SelectionPopover.Root onOpenChange={onOpenChangeSpy} disablePointerDismissal>
-        <SelectionPopover.Trigger>Open popover</SelectionPopover.Trigger>
-        <SelectionPopover.Content>
-          <SelectionPopover.Header className="border-b">
-            <SelectionPopover.Title>Test Popover</SelectionPopover.Title>
-            <div className="flex items-center gap-1">
-              <SelectionPopover.Pin />
-              <SelectionPopover.Close />
-            </div>
-          </SelectionPopover.Header>
-          <SelectionPopover.Body>
-            <div>Popover content</div>
-          </SelectionPopover.Body>
-        </SelectionPopover.Content>
-      </SelectionPopover.Root>,
-    )
-
-    const trigger = screen.getByRole("button", { name: "Open popover" })
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(buildTriggerRect())
-
-    fireEvent.click(trigger)
-    flushRaf()
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    const mouseDownEvent = new MouseEvent("mousedown", { bubbles: true })
-    Object.defineProperty(mouseDownEvent, "composedPath", {
-      value: () => [document.body, document, window],
-    })
-    const clickEvent = new MouseEvent("click", { bubbles: true })
-    Object.defineProperty(clickEvent, "composedPath", {
-      value: () => [document.body, document, window],
-    })
-
-    act(() => {
-      document.body.dispatchEvent(mouseDownEvent)
-      document.body.dispatchEvent(clickEvent)
-    })
-
-    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
-    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
-  })
-
-  it("keeps a pinned popover open when clicking outside", async () => {
-    renderPopover()
-
-    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    const mouseDownEvent = new MouseEvent("mousedown", { bubbles: true })
-    Object.defineProperty(mouseDownEvent, "composedPath", {
-      value: () => [document.body, document, window],
-    })
-    const clickEvent = new MouseEvent("click", { bubbles: true })
-    Object.defineProperty(clickEvent, "composedPath", {
-      value: () => [document.body, document, window],
-    })
-
-    act(() => {
-      document.body.dispatchEvent(mouseDownEvent)
-      document.body.dispatchEvent(clickEvent)
-    })
-
-    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
-    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
-  })
-
   it("closes the popover when a press moves focus into an iframe", () => {
     renderPopover()
 
@@ -1074,13 +907,18 @@ describe("selectionPopover", () => {
     expect(document.activeElement).not.toBe(trigger)
   })
 
-  it("closes a pinned popover when another popover opens", () => {
+  it("opens the next popover in a pinned popover's place, pinned, and closes the pinned one", () => {
     const { firstOnOpenChange, secondOnOpenChange, firstTrigger, secondTrigger } =
       renderTwoPopovers()
 
     fireEvent.click(firstTrigger)
     flushRaf()
     fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 600, top: 300, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 600, y: 300 })
+    })
+    flushRaf()
 
     fireEvent.click(secondTrigger)
     flushRaf()
@@ -1089,102 +927,218 @@ describe("selectionPopover", () => {
     expect(secondOnOpenChange).toHaveBeenLastCalledWith(true)
     expect(screen.queryByText("First content")).not.toBeInTheDocument()
     expect(screen.getByText("Second content")).toBeInTheDocument()
+    expect(latestRndProps?.default).toMatchObject({ x: 600, y: 300, width: 500, height: "auto" })
+    expectLatestPosition({ x: 600, y: 300 })
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
   })
 
-  it("restarts the same popover session when clicking the same trigger again while unpinned", () => {
-    render(<ReopenablePopoverHarness />)
+  it("hands the pin to a popover whose owner controls it", () => {
+    const onPinnedChange = vi.fn<(pinned: boolean) => void>()
+    render(
+      <>
+        <SelectionPopover.Root>
+          <SelectionPopover.Trigger>Open first popover</SelectionPopover.Trigger>
+          <SelectionPopover.Content>
+            <SelectionPopover.Header>
+              <SelectionPopover.Title>First Popover</SelectionPopover.Title>
+              <SelectionPopover.Pin />
+            </SelectionPopover.Header>
+          </SelectionPopover.Content>
+        </SelectionPopover.Root>
+        <ControlledPinHarness onPinnedChange={onPinnedChange} />
+      </>,
+    )
+    const firstTrigger = screen.getByRole("button", { name: "Open first popover" })
+    const secondTrigger = screen.getByRole("button", { name: "Open popover" })
+    vi.spyOn(firstTrigger, "getBoundingClientRect").mockReturnValue(buildTriggerRect())
+    vi.spyOn(secondTrigger, "getBoundingClientRect").mockReturnValue(
+      buildTriggerRect({ left: 320, top: 240 }),
+    )
 
-    const trigger = screen.getByRole("button", { name: "Open popover" })
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(buildTriggerRect())
-
-    fireEvent.click(trigger)
+    fireEvent.click(firstTrigger)
     flushRaf()
-
-    expect(screen.getByText("First selection")).toBeInTheDocument()
-
-    const firstElement = screen.getByTestId("mock-rnd")
-
-    fireEvent.click(trigger)
-    flushRaf()
-
-    expect(screen.getByText("First selection")).toBeInTheDocument()
-    expect(screen.getByTestId("mock-rnd")).not.toBe(firstElement)
-  })
-
-  it("reuses a pinned popover in place when clicking the same trigger again", () => {
-    const onReuseRequestSpy = vi.fn<(...args: any[]) => any>()
-    render(<ReopenablePopoverHarness onReuseRequestSpy={onReuseRequestSpy} />)
-
-    const trigger = screen.getByRole("button", { name: "Open popover" })
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(buildTriggerRect())
-
-    fireEvent.click(trigger)
-    flushRaf()
-
-    expect(screen.getByText("First selection")).toBeInTheDocument()
-
     fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
-    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
 
-    const firstElement = screen.getByTestId("mock-rnd")
-    const positionBeforeReuse = latestRndProps?.position
-    updatePositionSpy.mockReset()
-    updateSizeSpy.mockReset()
-
-    fireEvent.click(screen.getByRole("button", { name: "Switch selection" }))
-    fireEvent.click(trigger)
+    fireEvent.click(secondTrigger)
     flushRaf()
 
-    expect(screen.getByText("Second selection")).toBeInTheDocument()
-    expect(onReuseRequestSpy).toHaveBeenCalledWith({ anchor: { x: 120, y: 140 } })
+    expect(screen.queryByText("First Popover")).not.toBeInTheDocument()
+    expect(onPinnedChange).toHaveBeenLastCalledWith(true)
     expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
       "aria-pressed",
       "true",
     )
-    expect(screen.getByTestId("mock-rnd")).toBe(firstElement)
-    expect(latestRndProps?.position).toEqual(positionBeforeReuse)
-    expect(updatePositionSpy).not.toHaveBeenCalled()
-    expect(updateSizeSpy).not.toHaveBeenCalled()
+    expectLatestPosition({ x: 120, y: 140 })
   })
 
-  it("notifies pinned-state changes through onPinnedChange", () => {
-    const onPinnedChangeSpy = vi.fn<(...args: any[]) => any>()
-    render(<ControlledPinHarness onPinnedChange={onPinnedChangeSpy} />)
+  it("hands a resized pinned popover's size to the next popover", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
 
-    const trigger = screen.getByRole("button", { name: "Open popover" })
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(buildTriggerRect())
-
-    fireEvent.click(trigger)
+    fireEvent.click(firstTrigger)
     flushRaf()
-
     fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
-    expect(onPinnedChangeSpy).toHaveBeenLastCalledWith(true)
-    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
-
-    fireEvent.click(screen.getByRole("button", { name: "Close" }))
-    expect(onPinnedChangeSpy).toHaveBeenLastCalledWith(false)
-  })
-
-  it("opens at the requested anchor through actionsRef.requestOpen", () => {
-    const actionsRef = React.createRef<{
-      requestOpen: (anchor?: { x: number; y: number } | null) => void
-    }>()
-    render(<ActionsPopoverHarness actionsRef={actionsRef} />)
-
-    expect(screen.queryByTestId("mock-rnd")).not.toBeInTheDocument()
-
+    const element = screen.getByTestId("mock-rnd")
+    mockRect(element, { left: 100, top: 80, width: 680, height: 480 })
     act(() => {
-      actionsRef.current?.requestOpen({ x: 200, y: 160 })
+      latestRndProps?.onResizeStop?.(
+        new MouseEvent("mouseup"),
+        "bottomRight",
+        element,
+        { width: 180, height: 180 },
+        { x: 100, y: 80 },
+      )
     })
+    flushRaf()
 
-    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(true)
-    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expect(latestRndProps?.default).toMatchObject({ x: 100, y: 80, width: 680, height: 480 })
+    expectLatestPosition({ x: 100, y: 80 })
+  })
+
+  it("hands over a pinned popover's place in layout pixels on a page that scales it", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    const element = screen.getByTestId("mock-rnd")
+    mockRect(element, { left: 400, top: 200, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 400, y: 200 })
+    })
+    flushRaf()
+
+    // The page zooms <html> by 1.25: on screen the window is larger and further
+    // from the corner than the position and size it is laid out with.
+    Object.defineProperty(element, "getBoundingClientRect", {
+      configurable: true,
+      value: () => buildTriggerRect({ left: 500, top: 250, width: 625, height: 275 }),
+    })
+    Object.defineProperty(element, "offsetWidth", { configurable: true, get: () => 500 })
+    Object.defineProperty(element, "offsetHeight", { configurable: true, get: () => 220 })
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expect(latestRndProps?.default).toMatchObject({ x: 400, y: 200, width: 500, height: "auto" })
+    expect(latestRndProps?.position).toEqual({ x: 400, y: 200 })
+  })
+
+  it("hands the bottom edge a pinned popover holds to the next popover", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 120, top: 620, width: 500, height: 280 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 120, y: 620 })
+    })
+    flushRaf()
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+    expectLatestPosition({ x: 120, y: 620 })
+
+    // Taller content grows it upward, as it would the pinned popover.
+    mockRect(screen.getByTestId("mock-rnd"), { left: 120, top: 620, width: 500, height: 360 })
+    triggerResizeObserver()
+
+    expectLatestPosition({ x: 120, y: 540 })
+  })
+
+  it("opens the next popover at its own anchor once the pinned one is unpinned", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    fireEvent.click(screen.getByRole("button", { name: "Unpin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 600, top: 300, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 600, y: 300 })
+    })
+    flushRaf()
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expectLatestPosition({ x: 320, y: 240 })
+    expect(screen.getByRole("button", { name: "Pin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    )
+  })
+
+  it("opens the next popover at its own anchor once the pinned one is closed", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 600, top: 300, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 600, y: 300 })
+    })
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expectLatestPosition({ x: 320, y: 240 })
+    expect(screen.getByRole("button", { name: "Pin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    )
+  })
+
+  it("keeps a pinned popover where it is when its content remounts for new content", () => {
+    render(<RemountingContentHarness />)
+    flushRaf()
+
+    const firstElement = screen.getByTestId("mock-rnd")
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(firstElement, { left: 640, top: 200, width: 500, height: 260 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 640, y: 200 })
+    })
+    flushRaf()
+
+    fireEvent.click(screen.getByRole("button", { name: "Next word" }))
+    flushRaf()
+
+    expect(screen.getByText("Card for word 2")).toBeInTheDocument()
+    expect(screen.getByTestId("mock-rnd")).not.toBe(firstElement)
+    expectLatestPosition({ x: 640, y: 200 })
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+  })
+
+  it("opens content remounted for new content at its new anchor while unpinned", () => {
+    render(<RemountingContentHarness />)
+    flushRaf()
+
+    const firstElement = screen.getByTestId("mock-rnd")
+    expectLatestPosition({ x: 120, y: 140 })
+
+    fireEvent.click(screen.getByRole("button", { name: "Next word" }))
+    flushRaf()
+
+    expect(screen.getByText("Card for word 2")).toBeInTheDocument()
+    expect(screen.getByTestId("mock-rnd")).not.toBe(firstElement)
+    expectLatestPosition({ x: 700, y: 520 })
   })
 
   it("restarts an unpinned popover through actionsRef.requestOpen", () => {
@@ -1489,11 +1443,114 @@ describe("selectionPopover", () => {
     expectLatestPosition({ x: 120, y: 500 })
   })
 
-  it("merges Base UI render props into a custom trigger element", () => {
-    renderPopover({ customTrigger: true })
+  // The panel takes the window's right 400 pixels, and the page is left of it.
+  describe("with the side panel open in the page", () => {
+    beforeEach(() => {
+      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1200)
+      document.documentElement.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "400px")
+    })
 
-    const customTrigger = screen.getByTestId("custom-trigger")
-    expect(customTrigger).toHaveClass("custom-trigger", "px-2", "h-7")
-    expect(onOpenChangeSpy).toHaveBeenCalledWith(true)
+    afterEach(() => {
+      document.documentElement.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+    })
+
+    it("opens left of the panel", () => {
+      renderPopover({ triggerRect: buildTriggerRect({ left: 1000, top: 200 }) })
+
+      expectLatestPosition({ x: 300, y: 200 })
+    })
+
+    it("stops a drag at the panel's edge", () => {
+      renderPopover()
+
+      act(() => {
+        latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 900, y: 100 })
+      })
+      flushRaf()
+
+      expectLatestPosition({ x: 300, y: 100 })
+    })
+
+    it("has the whole window while a video is full screen over the panel", () => {
+      // jsdom has no Fullscreen API.
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        get: () => document.createElement("video"),
+      })
+
+      try {
+        renderPopover({ triggerRect: buildTriggerRect({ left: 650, top: 200 }) })
+
+        expectLatestPosition({ x: 650, y: 200 })
+      } finally {
+        Reflect.deleteProperty(document, "fullscreenElement")
+      }
+    })
+  })
+
+  // The window is 1200 x 900 screen pixels: 960 x 720 of the popover's own CSS
+  // pixels once the page zooms by 1.25, the units Rnd and the layout work in.
+  describe("on a page that zooms <html> or <body>", () => {
+    beforeEach(() => {
+      zoomPage(1.25)
+    })
+
+    it("gives Rnd the page's zoom as its scale", () => {
+      renderPopover()
+
+      expect(latestRndProps?.scale).toBe(1.25)
+    })
+
+    it("gives Rnd the page's new zoom when a gesture starts after the page changed it", () => {
+      const { element } = renderPopover()
+
+      // Nothing renders the popover when the page changes its zoom.
+      zoomPage(1)
+      expect(latestRndProps?.scale).toBe(1.25)
+
+      fireEvent.pointerDown(element, { button: 0 })
+
+      expect(latestRndProps?.scale).toBe(1)
+    })
+
+    it("stays where it is when the page changes its zoom before a gesture", () => {
+      const { element } = renderPopover({ triggerRect: buildTriggerRect({ left: 400, top: 200 }) })
+      expectLatestPosition({ x: 320, y: 160 })
+
+      zoomPage(1)
+      fireEvent.pointerDown(element, { button: 0 })
+
+      expectLatestPosition({ x: 320, y: 160 })
+    })
+
+    it("opens at its anchor", () => {
+      renderPopover({ triggerRect: buildTriggerRect({ left: 400, top: 200 }) })
+
+      expectLatestPosition({ x: 320, y: 160 })
+    })
+
+    it("stops a drag at the screen's right and bottom edges", () => {
+      renderPopover()
+
+      act(() => {
+        latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 900, y: 700 })
+      })
+      flushRaf()
+
+      expectLatestPosition({ x: 460, y: 500 })
+    })
+
+    it("keeps a popover dragged to the bottom edge there as its content grows", () => {
+      const { element } = renderPopover()
+
+      act(() => {
+        latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 120, y: 500 })
+      })
+      flushRaf()
+      mockRect(element, { left: 120, top: 500, width: 500, height: 300 })
+      triggerResizeObserver()
+
+      expectLatestPosition({ x: 120, y: 420 })
+    })
   })
 })

@@ -1,12 +1,13 @@
 import { langLevel } from "@read-frog/definitions"
-import { z } from "zod"
 import {
-  BUILT_IN_ACTION_IDS,
-  BUILT_IN_ACTION_KEYS,
-  BUILT_IN_DICTIONARY_ACTION_ID,
-  isBuiltInActionId,
-} from "@/utils/constants/custom-action"
-import { FEATURE_KEYS, FEATURE_PROVIDER_DEFS } from "@/utils/constants/feature-providers"
+  DEFAULT_CHAT_PROVIDER_ID,
+  providersConfigSchema,
+  storedProviderIdListSchema,
+  storedProviderIdSchema,
+} from "@read-frog/providers"
+import { z } from "zod"
+import { TOOL_PERMISSIONS } from "@/utils/chat/permissions"
+import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import {
   DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
   INPUT_TRANSLATION_HOTKEYS,
@@ -17,18 +18,14 @@ import {
 } from "@/utils/constants/selection"
 import { MIN_SIDE_CONTENT_WIDTH } from "@/utils/constants/side"
 import { DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY } from "@/utils/constants/translation-hub"
-import {
-  doesProviderSupportsCapability,
-  getProviderIdsForCapability,
-} from "@/utils/providers/provider-registry"
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
+import { betaExperienceSchema } from "./beta-experience"
 import { builtInAiConfigSchema } from "./built-in-ai"
+import { connectedAppsSchema } from "./connected-apps"
 import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
 import { storedLanguageTagSchema } from "./language-tag"
-import { providersConfigSchema } from "./provider"
-import { storedProviderIdListSchema, storedProviderIdSchema } from "./provider-id"
 import {
   selectionToolbarBuiltInActionsSchema,
   selectionToolbarCustomActionsSchema,
@@ -37,6 +34,7 @@ import {
 import { shortcutSchema } from "./shortcut"
 import { siteRulesConfigSchema } from "./site-rules"
 import { videoSubtitlesSchema } from "./subtitles"
+import { DEFAULT_THEME_MODE, themeModeSchema } from "./theme"
 import { translateConfigSchema } from "./translate"
 import { ttsConfigSchema } from "./tts"
 // Language schema
@@ -118,20 +116,6 @@ const selectionToolbarSchema = z
       providerId: storedProviderIdSchema,
     }),
   })
-  .superRefine((selectionToolbar, ctx) => {
-    const actionId = selectionToolbar.noteSuggestion.actionId
-    const actionExists =
-      isBuiltInActionId(actionId) ||
-      selectionToolbar.customActions.some((action) => action.id === actionId)
-
-    if (!actionExists) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Note suggestion action "${actionId}" not found.`,
-        path: ["noteSuggestion", "actionId"],
-      })
-    }
-  })
   // Every parse brings `order` and `unpinned` in step with the actions there
   // are, so adding or deleting an action never has to update them itself.
   .transform((selectionToolbar) => normalizeSelectionToolbarLists(selectionToolbar))
@@ -141,7 +125,8 @@ const selectionToolbarSchema = z
 // that load ahead of the background migration.
 const difficultWordsSchema = z
   .object({
-    // Shows the ways to start marking: the popup, the floating button, the key.
+    // Shows the ways to start marking: the popup, the floating button, the key,
+    // and the button a page of readfrog.app has for it.
     enabled: z.boolean(),
     // Missing means the default key (see getDifficultWordsShortcut); empty
     // means the user cleared it. Optional rather than defaulted, for the
@@ -157,11 +142,20 @@ const difficultWordsSchema = z
 // load ahead of the background migration.
 const pdfSchema = z
   .object({
-    // Whether the browser's own PDF viewer shows the "Open in Read Frog" button,
-    // which hands the PDF to the website's PDF reader.
+    // Whether the browser's own PDF viewer shows the Translate | Read button,
+    // which hands the PDF to the website's PDF translation or PDF reader.
     viewerButton: z.boolean(),
   })
   .default({ viewerButton: true })
+
+// Simple mode's switch for File Translation: the popup's tile, the button over the browser's
+// PDF viewer and the options page. `.default()` lets a config stored before v155 parse in UI
+// contexts that load ahead of the background migration.
+const fileTranslationSchema = z
+  .object({
+    enabled: z.boolean(),
+  })
+  .default({ enabled: true })
 
 // Cards on certain websites that say what Read Frog can do there. `.default()` lets a config
 // stored before v137 parse in UI contexts that load ahead of the background migration.
@@ -176,10 +170,10 @@ const sideContentSchema = z.object({
   width: z.number().min(MIN_SIDE_CONTENT_WIDTH),
 })
 
-// Translation Hub schema. `.default()` mirrors `uiLanguageSchema`: it lets a
-// config stored before this field existed still parse in UI contexts that load
-// ahead of the background migration, instead of falling back to DEFAULT_CONFIG
-// and writing that over the user's settings.
+// Translation Hub schema. `.default()` mirrors `uiLanguageSchema`: a config
+// stored before this field existed parses as it is in UI contexts that load
+// ahead of the background migration, instead of reading as one that needs a
+// repair (`parseConfig`), which its next write keeps in the backups.
 const translationHubSchema = z
   .object({
     // Simple mode's translation hub switch (src/utils/features.ts).
@@ -191,6 +185,9 @@ const translationHubSchema = z
     // A missing ID in a pre-migration config must stay unset until v102 copies
     // the page prompt; another UI context may write this config first.
     promptId: z.string().min(1).nullable().default(null),
+    // The hub's own 猜你想存 switch, apart from the selection popover's. `.default()` lets a
+    // config stored before v156 parse until the migration runs.
+    noteSuggestion: z.boolean().default(false),
   })
   .default({
     enabled: true,
@@ -199,12 +196,8 @@ const translationHubSchema = z
     sourceCode: null,
     targetCode: null,
     promptId: null,
+    noteSuggestion: false,
   })
-
-// beta experience schema
-const betaExperienceSchema = z.object({
-  enabled: z.boolean(),
-})
 
 // context menu schema
 const contextMenuSchema = z.object({
@@ -257,121 +250,96 @@ const siteControlSchema = z.object({
 // Interface language for the extension UI, independent of the browser language.
 // "auto" follows the browser UI language; explicit values are the supported locales.
 // MUST stay in sync with SUPPORTED_UI_LOCALES in `@/utils/i18n/resources` and `src/locales/`.
-// `.default("auto")` is load-bearing: it lets configs stored before this field existed still
-// parse successfully, avoiding the destructive fallback-to-DEFAULT_CONFIG path in
-// `writeConfigAtom` / `initializeConfig` during the upgrade window.
+// `.default("auto")` is load-bearing: a config stored before this field existed parses as it is
+// in UI contexts that load ahead of the background migration, instead of reading as one that
+// needs a repair (`parseConfig`), which its next write keeps in the backups.
 const uiLanguageSchema = z
   .enum(["auto", "az", "en", "es", "ja", "ko", "ru", "tr", "vi", "zh-CN", "zh-TW"])
   .default("auto")
 export type UiLanguage = z.infer<typeof uiLanguageSchema>
 
-// Complete config schema
-export const configSchema = z
+// The side panel. `.default()` lets a config stored before v144 parse in UI
+// contexts that load ahead of the background migration.
+const sidePanelSchema = z
   .object({
-    language: languageSchema,
-    providersConfig: providersConfigSchema,
-    pageTranslation: translateConfigSchema,
-    languageDetection: languageDetectionConfigSchema,
-    tts: ttsConfigSchema,
-    floatingButton: floatingButtonSchema,
-    selectionToolbar: selectionToolbarSchema,
-    sideContent: sideContentSchema,
-    betaExperience: betaExperienceSchema,
-    contextMenu: contextMenuSchema,
-    customActions: customActionsSchema,
-    inputTranslation: inputTranslationSchema,
-    videoSubtitles: videoSubtitlesSchema,
-    siteControl: siteControlSchema,
-    siteRules: siteRulesConfigSchema,
-    uiLanguage: uiLanguageSchema,
-    translationHub: translationHubSchema,
-    glossary: glossaryConfigSchema,
-    builtInAi: builtInAiConfigSchema,
-    difficultWords: difficultWordsSchema,
-    pdf: pdfSchema,
-    siteIntros: siteIntrosSchema,
+    // Simple mode's switch. `.default()` for a config stored before v155, when the
+    // panel was a beta feature (`betaExperience.sidePanel`).
+    enabled: z.boolean().default(true),
+    // The Translate tool translates each new selection on the page.
+    followSelection: z.boolean(),
+    // The keys that open the panel, and open it on Translate (see getSidePanelShortcuts).
+    // Missing means the default key; empty means the user cleared it. Optional rather than
+    // defaulted, for the reason given on the speak feature's key.
+    shortcut: shortcutSchema.optional(),
+    translateShortcut: shortcutSchema.optional(),
   })
-  .superRefine((data, ctx) => {
-    for (const featureKey of FEATURE_KEYS) {
-      const def = FEATURE_PROVIDER_DEFS[featureKey]
-      const providerId = def.getProviderId(data)
+  .default({ enabled: true, followSelection: false })
 
-      if (
-        !doesProviderSupportsCapability(featureKey, data.providersConfig, providerId, {
-          requireEnable: true,
-        })
-      ) {
-        ctx.addIssue({
-          code: "invalid_value",
-          values: getProviderIdsForCapability(featureKey, data.providersConfig, {
-            requireEnable: true,
-          }),
-          message: `Invalid provider id "${providerId}".`,
-          path: [...def.configPath],
-        })
-        continue
-      }
-    }
-
-    // Validate languageDetection: when mode is "llm", providerId must be a valid enabled LLM provider
-    if (data.languageDetection.mode === "llm") {
-      const ldProviderId = data.languageDetection.providerId
-      if (!ldProviderId) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Language detection mode is "llm" but no providerId is configured.`,
-          path: ["languageDetection", "providerId"],
-        })
-      } else if (
-        // Capability-based, like the FEATURE_KEYS loop above, rather than a
-        // providersConfig lookup: Built-in AI is never a row in
-        // providersConfig, so requiring one there is what used to make a
-        // hosted provider fail validation and reset the whole config.
-        !doesProviderSupportsCapability("languageDetection", data.providersConfig, ldProviderId, {
-          requireEnable: true,
-        })
-      ) {
-        ctx.addIssue({
-          code: "invalid_value",
-          values: getProviderIdsForCapability("languageDetection", data.providersConfig, {
-            requireEnable: true,
-          }),
-          message: `Invalid provider id "${ldProviderId}".`,
-          path: ["languageDetection", "providerId"],
-        })
-      }
-    }
-
-    const actionProviderEntries = [
-      ...BUILT_IN_ACTION_IDS.map((id) => {
-        const key = BUILT_IN_ACTION_KEYS[id]
-        return {
-          providerId: data.selectionToolbar.builtInActions[key].providerId,
-          path: ["selectionToolbar", "builtInActions", key, "providerId"] as const,
-        }
-      }),
-      ...data.selectionToolbar.customActions.map((action, index) => ({
-        providerId: action.providerId,
-        path: ["selectionToolbar", "customActions", index, "providerId"] as const,
-      })),
-    ]
-
-    actionProviderEntries.forEach(({ providerId, path }) => {
-      if (
-        !doesProviderSupportsCapability("customAction", data.providersConfig, providerId, {
-          requireEnable: true,
-        })
-      ) {
-        ctx.addIssue({
-          code: "invalid_value",
-          values: getProviderIdsForCapability("customAction", data.providersConfig, {
-            requireEnable: true,
-          }),
-          message: `Invalid provider id "${providerId}".`,
-          path: [...path],
-        })
-      }
-    })
+// The AI Chat in the side panel. `.default()` lets a config stored before v147
+// parse in UI contexts that load ahead of the background migration.
+const chatSchema = z
+  .object({
+    // The model Chat runs on: a Built-in AI model or one of the user's own LLM providers.
+    providerId: storedProviderIdSchema,
+    // What the user chose for a tool, by its name: run its calls, ask first,
+    // or keep it from the model. A tool not here goes by what it does
+    // (utils/chat/permissions.ts). `.default()` for a config stored before v150.
+    toolPermissions: z.record(z.string(), z.enum(TOOL_PERMISSIONS)).default({}),
+    // Whether Chat may read web pages by their address and search the web
+    // (`read_url`, `web_search`). `.default()` is load-bearing, as the object's:
+    // a config stored before v151 parses ahead of the migration.
+    webAccess: z.boolean().default(true),
+    // Whether Chat sends images to one of the user's own models, as the user set
+    // it in the provider's settings, by provider id. A provider left out is taken
+    // as its model is known (src/utils/chat/image-input.ts). `.default()` for a
+    // config stored before v152.
+    imageInput: z.record(z.string(), z.boolean()).default({}),
   })
+  .default({
+    providerId: DEFAULT_CHAT_PROVIDER_ID,
+    toolPermissions: {},
+    webAccess: true,
+    imageInput: {},
+  })
+
+// Complete config schema. Each part is checked on its own: a reference from
+// one part to another (a feature's provider, an action's provider, the action
+// the save suggestion runs) is checked where it is used, not here, so a
+// reference that points at nothing affects that one feature, which then asks
+// for a new choice. A part that fails its own check falls back to its default,
+// or its record is dropped, by `parseConfig` (src/utils/config/repair.ts),
+// and the rest of the config is kept as it is.
+export const configSchema = z.object({
+  language: languageSchema,
+  providersConfig: providersConfigSchema,
+  pageTranslation: translateConfigSchema,
+  languageDetection: languageDetectionConfigSchema,
+  tts: ttsConfigSchema,
+  floatingButton: floatingButtonSchema,
+  selectionToolbar: selectionToolbarSchema,
+  sideContent: sideContentSchema,
+  betaExperience: betaExperienceSchema,
+  contextMenu: contextMenuSchema,
+  customActions: customActionsSchema,
+  inputTranslation: inputTranslationSchema,
+  videoSubtitles: videoSubtitlesSchema,
+  siteControl: siteControlSchema,
+  siteRules: siteRulesConfigSchema,
+  uiLanguage: uiLanguageSchema,
+  // `.default()` for the same reason as `sidePanel`'s. Until v144 the theme and
+  // `sidePanel.followSelection` were storage items of their own
+  // (src/utils/config/moved-settings.ts).
+  theme: themeModeSchema.default(DEFAULT_THEME_MODE),
+  translationHub: translationHubSchema,
+  glossary: glossaryConfigSchema,
+  builtInAi: builtInAiConfigSchema,
+  difficultWords: difficultWordsSchema,
+  pdf: pdfSchema,
+  fileTranslation: fileTranslationSchema,
+  siteIntros: siteIntrosSchema,
+  sidePanel: sidePanelSchema,
+  chat: chatSchema,
+  connectedApps: connectedAppsSchema,
+})
 
 export type Config = z.infer<typeof configSchema>

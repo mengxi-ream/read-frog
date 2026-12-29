@@ -8,10 +8,10 @@ import {
   VOCAB_SEEN_MAX_WORDS,
 } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
 
-const statusMock = vi.fn<(...args: any[]) => any>()
 const judgeMock = vi.fn<(...args: any[]) => any>()
 const sendMessageMock = vi.fn<(...args: any[]) => Promise<unknown>>(() => Promise.resolve())
 type Handler = (message: { data?: unknown; sender?: unknown }) => Promise<unknown>
@@ -19,7 +19,6 @@ const handlers = new Map<string, Handler>()
 
 vi.mock("@/utils/orpc/background-client", () => ({
   backgroundOrpcClient: {
-    featureAccess: { status: (...args: any[]) => statusMock(...args) },
     vocab: { judge: (...args: any[]) => judgeMock(...args) },
   },
 }))
@@ -34,7 +33,7 @@ vi.mock("@/utils/message", () => ({
 const {
   DifficultWordsOutbox,
   ThresholdVersions,
-  clearDifficultWordsAccessCache,
+  clearDifficultWordsSignedOut,
   noteDifficultWordsAccount,
   resetDifficultWordsAccount,
   setupDifficultWordsHandlers,
@@ -44,7 +43,7 @@ const {
 const OUTBOX_KEY = "local:difficultWordsOutbox"
 const ACCOUNT_KEY = "local:difficultWordsAccount"
 const SEEN_TODAY_KEY = "session:difficultWordsSeenToday"
-const ACCESS_TTL_MS = 60 * 60_000
+const SIGNED_OUT_TTL_MS = 60 * 60_000
 
 /** Stands in for extension storage, cloning as it does. */
 const store = new Map<string, unknown>()
@@ -497,85 +496,57 @@ describe("difficult words handlers", () => {
     vi.unstubAllEnvs()
   })
 
-  describe("getDifficultWordsAccess", () => {
-    it("asks the server once, then answers from the cache until it ages out", async () => {
-      const start = Date.now()
-      const now = vi.spyOn(Date, "now").mockReturnValue(start)
-      statusMock.mockResolvedValue({ allowed: true })
+  describe("getDifficultWordsSignedIn", () => {
+    const blocks = [{ id: "b1", text: "The ubiquitous cat." }]
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      statusMock.mockResolvedValue({ allowed: false })
-      now.mockReturnValue(start + ACCESS_TTL_MS)
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
-
-      now.mockReturnValue(start + ACCESS_TTL_MS + 1)
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("denied")
-      expect(statusMock).toHaveBeenCalledTimes(2)
-      expect(statusMock).toHaveBeenCalledWith({ featureKey: "difficult_words" })
-    })
-
-    it("asks afresh when told to, and after the account may have changed", async () => {
-      statusMock.mockResolvedValue({ allowed: true })
-      await ask("getDifficultWordsAccess")
-
-      await ask("getDifficultWordsAccess", { fresh: true })
-      expect(statusMock).toHaveBeenCalledTimes(2)
-
-      await clearDifficultWordsAccessCache()
-      await ask("getDifficultWordsAccess")
-      expect(statusMock).toHaveBeenCalledTimes(3)
-    })
-
-    it("tells a signed-out reader from a failed check, and keeps only the verdicts", async () => {
-      statusMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      expect(statusMock).toHaveBeenCalledTimes(1)
-
-      await clearDifficultWordsAccessCache()
-      statusMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("unknown")
-      statusMock.mockResolvedValueOnce({ allowed: true })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(3)
-    })
-
-    it("answers signed out without asking the server while the browser has no session cookie", async () => {
+    it("answers from the session cookie", async () => {
       getCookiesMock.mockResolvedValue([
         { name: "better-auth.session_data" } as Browser.cookies.Cookie,
       ])
-
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      await expect(ask("getDifficultWordsAccess", { fresh: true })).resolves.toBe("signedOut")
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
       expect(getCookiesMock).toHaveBeenCalledWith({ url: env.WXT_API_URL })
-      expect(statusMock).not.toHaveBeenCalled()
 
-      // Signing in sets the cookie, and the cookie listener clears the cache.
       getCookiesMock.mockResolvedValue([sessionCookie])
-      await clearDifficultWordsAccessCache()
-      statusMock.mockResolvedValue({ allowed: true })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
 
     // Staging and preview APIs name the cookie with their own prefix.
-    it("asks the server for a session cookie of any prefix", async () => {
+    it("takes a session cookie of any prefix", async () => {
       getCookiesMock.mockResolvedValue([
         { name: "__Secure-readfrog-staging.session_token" } as Browser.cookies.Cookie,
       ])
-      statusMock.mockResolvedValue({ allowed: true })
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
 
-    it("asks the server when the cookies can't be read", async () => {
+    it("leaves it to the scan when the cookies can't be read", async () => {
       getCookiesMock.mockRejectedValue(new Error("First-Party Isolation is enabled"))
-      statusMock.mockResolvedValue({ allowed: true })
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
+      judgeMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
+      await ask("judgeDifficultWords", { blocks })
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
+    })
+
+    it("remembers a scan refused as signed out until the auth cookie changes", async () => {
+      judgeMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
+      await ask("judgeDifficultWords", { blocks })
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
+
+      await clearDifficultWordsSignedOut()
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
+    })
+
+    it("lets the reader try again an hour after a scan was refused as signed out", async () => {
+      const start = Date.now()
+      const now = vi.spyOn(Date, "now").mockReturnValue(start)
+      judgeMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
+      await ask("judgeDifficultWords", { blocks })
+
+      now.mockReturnValue(start + SIGNED_OUT_TTL_MS)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
+      now.mockReturnValue(start + SIGNED_OUT_TTL_MS + 1)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
 
     // Reading the cookies of a site Safari hasn't been allowed on asks the user,
@@ -584,12 +555,11 @@ describe("difficult words handlers", () => {
       vi.stubEnv("BROWSER", "safari")
       browser.permissions.contains = vi.fn<() => Promise<boolean>>(async () => false)
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
       expect(getCookiesMock).not.toHaveBeenCalled()
-      expect(statusMock).not.toHaveBeenCalled()
     })
 
-    it("in Safari, asks the server while the API's site is allowed and has a session cookie", async () => {
+    it("in Safari, finds the session cookie in the store of the tabs", async () => {
       vi.stubEnv("BROWSER", "safari")
       browser.permissions.contains = vi.fn<() => Promise<boolean>>(async () => true)
       // As Safari has them: the extension's own store first, which no tab uses,
@@ -603,37 +573,9 @@ describe("difficult words handlers", () => {
       getCookiesMock.mockImplementation(async (details) =>
         details.storeId === "persistent-2" ? [sessionCookie] : [],
       )
-      statusMock.mockResolvedValue({ allowed: true })
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
       expect(getCookiesMock).toHaveBeenCalledWith({ url: env.WXT_API_URL, storeId: "persistent-2" })
-      expect(statusMock).toHaveBeenCalledTimes(1)
-    })
-
-    it("counts the feature as open once the server no longer gates it", async () => {
-      statusMock.mockRejectedValueOnce(new ORPCError("BAD_REQUEST"))
-
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-    })
-
-    it("asks the server once for pages asking together", async () => {
-      let answer!: (status: { allowed: boolean }) => void
-      statusMock.mockReturnValue(
-        new Promise((resolve) => {
-          answer = resolve
-        }),
-      )
-
-      const asks = Promise.all([
-        ask("getDifficultWordsAccess"),
-        ask("getDifficultWordsAccess", { fresh: true }),
-      ])
-      // Both are waiting on the one request.
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      answer({ allowed: true })
-
-      await expect(asks).resolves.toEqual(["allowed", "allowed"])
-      expect(statusMock).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -786,20 +728,14 @@ describe("difficult words handlers", () => {
       })
     })
 
-    it("answers a failure the page can act on, and keeps the verdict it gives", async () => {
+    it("answers a refusal the page can act on, which is not taken for signed out", async () => {
       judgeMock.mockRejectedValue(new ORPCError("VOCAB_BETA_RESTRICTED", { status: 403 }))
 
       await expect(ask("judgeDifficultWords", { blocks })).resolves.toEqual({
         ok: false,
         failure: { kind: "restricted" },
       })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("denied")
-      expect(statusMock).not.toHaveBeenCalled()
-
-      judgeMock.mockRejectedValue(new ORPCError("UNAUTHORIZED"))
-      await ask("judgeDifficultWords", { blocks })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      expect(statusMock).not.toHaveBeenCalled()
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
   })
 
@@ -1015,6 +951,171 @@ describe("difficult words handlers", () => {
 
       expect(store.get(OUTBOX_KEY)).toEqual([])
       expect(accountChanges()).toBe(1)
+    })
+  })
+
+  describe("the tab's marking", () => {
+    const KEY = "session:difficultWordsMarking.5"
+    /** A message from the tab's frame `frameId` on `url`. */
+    const from = (url: string, frameId = 0) => ({ tab: { id: 5, url }, url, frameId })
+    const committed = (url: string, frameId = 0) =>
+      ({ tabId: 5, frameId, url, parentFrameId: -1, timeStamp: 0 }) as any
+
+    it("is remembered for the site the top frame switched it on on, and forgotten when switched off", async () => {
+      expect(await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/1"))).toBe(
+        false,
+      )
+
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      expect(store.get(KEY)).toEqual({ origin: "https://a.example" })
+      expect(await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/2"))).toBe(
+        true,
+      )
+      // A frame of the page has no say.
+      expect(
+        await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/2", 3)),
+      ).toBe(false)
+      await ask("setDifficultWordsTabMarking", { enabled: false }, from("https://a.example/2", 3))
+      expect(store.has(KEY)).toBe(true)
+
+      await ask("setDifficultWordsTabMarking", { enabled: false }, from("https://a.example/2"))
+      expect(store.has(KEY)).toBe(false)
+    })
+
+    it("stays on while the tab stays on the site, and is forgotten once it leaves the site or closes", async () => {
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("https://a.example/2"))
+      // A frame of the page going elsewhere is not the tab leaving.
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("https://b.example/", 3))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(store.has(KEY)).toBe(true)
+
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("https://b.example/"))
+      await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
+
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      await fakeBrowser.tabs.onRemoved.trigger(5, { windowId: 1, isWindowClosing: false })
+      await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
+    })
+
+    // Back to a page the browser kept, from another site the tab marked too: the
+    // page says it marks as the commit that brought it back is cleaned up.
+    it("keeps what a page says as the tab comes back to it, whatever the cleanup read before", async () => {
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://b.example/1"))
+
+      const cleanup = fakeBrowser.webNavigation.onCommitted.trigger(
+        committed("https://a.example/1"),
+      )
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      await cleanup
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.get(KEY)).toEqual({ origin: "https://a.example" })
+      expect(await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/2"))).toBe(
+        true,
+      )
+    })
+
+    it("on a page with no site, a local file, lasts until the tab loads another page", async () => {
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("file:///tmp/book.html"))
+      expect(
+        await ask("getDifficultWordsTabMarking", undefined, from("file:///tmp/book.html")),
+      ).toBe(true)
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("file:///tmp/book.html"))
+      await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
+    })
+  })
+
+  describe("between a page and its book sections", () => {
+    const top = { tab: { id: 5 }, frameId: 0 }
+
+    it("passes what a section says to the page's top frame, naming the frame it came from", async () => {
+      await ask(
+        "sendDifficultWordsFrameEvent",
+        { instance: "a", event: { kind: "hello" } },
+        { tab: { id: 5 }, frameId: 12 },
+      )
+      expect(sendMessageMock).toHaveBeenCalledWith(
+        "difficultWordsFrameEvent",
+        { frameId: 12, instance: "a", event: { kind: "hello" } },
+        { tabId: 5, frameId: 0 },
+      )
+
+      // The top frame is no section.
+      sendMessageMock.mockClear()
+      await ask("sendDifficultWordsFrameEvent", { instance: "b", event: { kind: "hello" } }, top)
+      expect(sendMessageMock).not.toHaveBeenCalled()
+    })
+
+    it("passes what the page says to one section, or to every frame, from the top frame only", async () => {
+      const ping = { target: { frameId: 12, instance: "a" }, command: { kind: "ping" } }
+      await ask("sendDifficultWordsFrameCommand", ping, top)
+      await ask(
+        "sendDifficultWordsFrameCommand",
+        { target: null, command: { kind: "announce" } },
+        top,
+      )
+      await ask("sendDifficultWordsFrameCommand", ping, { tab: { id: 5 }, frameId: 12 })
+
+      expect(sendMessageMock.mock.calls).toEqual([
+        [
+          "difficultWordsFrameCommand",
+          { instance: "a", command: { kind: "ping" } },
+          { tabId: 5, frameId: 12 },
+        ],
+        ["difficultWordsFrameCommand", { command: { kind: "announce" } }, 5],
+      ])
+    })
+
+    it("tells the page of a section it can no longer reach", async () => {
+      sendMessageMock.mockRejectedValueOnce(new Error("Could not establish connection."))
+      await ask(
+        "sendDifficultWordsFrameCommand",
+        { target: { frameId: 12, instance: "a" }, command: { kind: "ping" } },
+        top,
+      )
+
+      await vi.waitFor(() =>
+        expect(sendMessageMock).toHaveBeenLastCalledWith(
+          "difficultWordsFrameEvent",
+          { frameId: 12, instance: "a", event: { kind: "gone" } },
+          { tabId: 5, frameId: 0 },
+        ),
+      )
+    })
+
+    // The reader said "I know it" in a section, then left it before pressing Undo.
+    it("records the undo it could not take to a section, which goes with the word marked again", async () => {
+      vi.useFakeTimers()
+      judgeMock.mockImplementation(async (input: VocabJudgeInput) => ({
+        acked: input.events?.map((entry) => entry.id) ?? [],
+        blocks: [],
+        needsLevel: [],
+      }))
+      const target = { frameId: 12, instance: "a" }
+      const [shown, refreshed] = [undoOf(event()), undoOf(event())]
+      const commands = [
+        { kind: "showLemma", lang: "en", lemma: "ubiquitous", events: [shown] },
+        { kind: "refreshVisible", events: [refreshed] },
+      ]
+
+      for (const command of commands) {
+        sendMessageMock.mockRejectedValueOnce(new Error("Could not establish connection."))
+        await ask("sendDifficultWordsFrameCommand", { target, command }, top)
+        await vi.advanceTimersByTimeAsync(300)
+      }
+
+      expect(judgeMock.mock.calls.map(([input]) => input)).toEqual([
+        { events: [shown] },
+        { events: [refreshed] },
+      ])
+      // The page hears it is gone all the same.
+      const gone = sendMessageMock.mock.calls.filter(
+        ([type, data]) =>
+          type === "difficultWordsFrameEvent" &&
+          (data as { event: { kind: string } }).event.kind === "gone",
+      )
+      expect(gone).toHaveLength(2)
     })
   })
 })

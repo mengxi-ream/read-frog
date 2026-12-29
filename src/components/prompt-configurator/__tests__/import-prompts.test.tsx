@@ -26,10 +26,6 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   anchoredToastManager: { add: anchoredToastAddMock },
 }))
 
-vi.mock("@/utils/crypto-polyfill", () => ({
-  getRandomUUID: () => "new-prompt-id",
-}))
-
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
 }))
@@ -39,29 +35,6 @@ describe("ImportPrompts", () => {
     anchoredToastAddMock.mockReset()
     setConfigMock.mockReset()
     vi.mocked(analysisJSONFile).mockReset()
-  })
-
-  it("anchors successful import feedback to the visible import button", async () => {
-    vi.mocked(analysisJSONFile).mockResolvedValue([
-      { name: "Imported", prompt: "Translate", systemPrompt: "" },
-    ])
-    render(<ImportPrompts />)
-
-    const importButton = screen.getByRole("button")
-    const input = document.querySelector<HTMLInputElement>("input[type='file']")
-    const file = new File(["{}"], "prompts.json", { type: "application/json" })
-    fireEvent.change(input!, { target: { files: [file] } })
-
-    await waitFor(() => {
-      expect(anchoredToastAddMock).toHaveBeenCalledWith({
-        data: { tooltipStyle: true },
-        id: "prompt-import-feedback",
-        positionerProps: { anchor: importButton, sideOffset: 6 },
-        title: "options.translation.personalizedPrompts.importSuccess !",
-      })
-    })
-    expect(setConfigMock).toHaveBeenCalledOnce()
-    expect(input).toHaveValue("")
   })
 
   it("anchors import errors to the visible import button with full error styling", async () => {

@@ -1,5 +1,25 @@
-import { afterEach, vi } from "vitest"
+import { afterAll, afterEach, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 import { resetLogging } from "@/utils/logging/logger"
+
+type Members = Map<object, Record<string, unknown>>
+
+/** The members of an API and of the objects inside it, as they are now. */
+function membersOf(api: object, depth = 2, into: Members = new Map()): Members {
+  into.set(api, { ...api })
+  if (depth > 0) {
+    for (const member of Object.values(api)) {
+      if (member !== null && typeof member === "object") membersOf(member, depth - 1, into)
+    }
+  }
+  return into
+}
+
+// A worker has one fake browser for all its files. reset() empties its storage and
+// listeners but leaves a function a test assigned onto it, so those go back by hand.
+const FAKE_BROWSER_MEMBERS = Symbol.for("read-frog.fake-browser-members")
+const worker = globalThis as { [FAKE_BROWSER_MEMBERS]?: Members }
+const fakeBrowserMembers = (worker[FAKE_BROWSER_MEMBERS] ??= membersOf(fakeBrowser))
 
 // jest-dom's matchers only make sense against a DOM, and every file that uses them
 // declares the jsdom environment. Loading it (with @testing-library/dom, aria-query
@@ -7,6 +27,14 @@ import { resetLogging } from "@/utils/logging/logger"
 // only jsdom files pay for it.
 if (typeof document !== "undefined") {
   await import("@testing-library/jest-dom/vitest")
+
+  // Testing Library is loaded once per worker, where it binds `screen` to the document
+  // of the first file and registers its cleanup for that file alone.
+  const { cleanup, getQueriesForElement, screen } = await import("@testing-library/react")
+  Object.assign(screen, getQueriesForElement(document.body))
+  afterEach(() => {
+    cleanup()
+  })
 }
 
 // Keep test output quiet by default. Individual tests can still spy on these
@@ -91,6 +119,12 @@ vi.mock("@/utils/i18n/locale-boundary", () => ({
   LocaleBoundary: ({ children }: { children: unknown }) => children,
 }))
 
+// Cloud sync reads the default provider descriptions straight from the bundled YAML
+// resources, which no test loads (see above). No default description, then.
+vi.mock("@/utils/config-sync/default-descriptions", () => ({
+  defaultProviderDescriptions: () => new Set<string>(),
+}))
+
 // Iconify's <Icon> fetches icon data from api.iconify.design on mount and schedules
 // retry timers when that fetch stalls (common in CI). Those Node timers outlive the
 // test file's jsdom environment and crash React with "window is not defined" as an
@@ -105,6 +139,7 @@ vi.mock("@iconify/react", async () => {
     _api: {
       setFetch: () => {},
     },
+    addCollection: () => true,
   }
 })
 
@@ -292,3 +327,36 @@ if (typeof Element !== "undefined") {
     },
   })
 }
+
+// Without isolation a worker keeps its modules, timers, stubs, spies and globals from one
+// file to the next. Each file hands the worker back the way this setup left it.
+const globalsBefore = Object.getOwnPropertyDescriptors(globalThis)
+
+function restoreGlobals() {
+  for (const key of Reflect.ownKeys(globalThis)) {
+    const before = Reflect.getOwnPropertyDescriptor(globalsBefore, key)?.value as
+      | PropertyDescriptor
+      | undefined
+    const now = Reflect.getOwnPropertyDescriptor(globalThis, key)
+    if (now?.configurable !== true) continue
+    if (before === undefined) {
+      Reflect.deleteProperty(globalThis, key)
+    } else if (now.value !== before.value || now.get !== before.get || now.set !== before.set) {
+      Object.defineProperty(globalThis, key, before)
+    }
+  }
+}
+
+afterAll(() => {
+  for (const [api, members] of fakeBrowserMembers) Object.assign(api, members)
+  fakeBrowser.reset()
+  vi.resetModules()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+  restoreGlobals()
+  // WXT's setup installs these again for each file. Left in place, they become permanent.
+  Reflect.deleteProperty(globalThis, "chrome")
+  Reflect.deleteProperty(globalThis, "browser")
+})

@@ -1,6 +1,6 @@
 import type { Browser } from "#imports"
 import { browser } from "#imports"
-import { onMessage, sendMessage } from "@/utils/message"
+import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 
 const OFFSCREEN_DOCUMENT_PATH = "/offscreen.html" as const
 // USER_MEDIA keeps the document for as long as a capture runs. AUDIO_PLAYBACK is
@@ -14,7 +14,7 @@ const OFFSCREEN_JUSTIFICATION =
  * opens. One that speech opened is replaced, unless a capture is running in it.
  */
 async function ensureCaptureDocument() {
-  const running = await sendMessage("liveCaptionsOffscreenStats").catch(() => [])
+  const running = await sendLiveCaptionsMessage("liveCaptionsOffscreenStats").catch(() => [])
   if (running.length > 0) return
   await browser.offscreen.closeDocument().catch(() => {})
   await browser.offscreen.createDocument({
@@ -25,30 +25,32 @@ async function ensureCaptureDocument() {
 }
 
 function stopCapture(tabId: number) {
-  return sendMessage("liveCaptionsOffscreenStop", { tabId }).catch(() => {})
+  return sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { tabId }).catch(() => {})
 }
 
 export function setupLiveCaptionsMessageHandlers() {
-  onMessage("liveCaptionsStart", async ({ data }) => {
+  onLiveCaptionsMessage("liveCaptionsStart", async ({ data }) => {
     try {
       // Chrome hands out no second stream for a tab it is already capturing.
       await stopCapture(data.tabId)
       // Granted only for a tab the reader invoked the extension on, as activeTab is.
       const streamId = await browser.tabCapture.getMediaStreamId({ targetTabId: data.tabId })
       await ensureCaptureDocument()
-      return await sendMessage("liveCaptionsOffscreenStart", { ...data, streamId })
+      return await sendLiveCaptionsMessage("liveCaptionsOffscreenStart", { ...data, streamId })
     } catch (error) {
       return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
     }
   })
 
-  onMessage("liveCaptionsStop", ({ data }) => {
+  onLiveCaptionsMessage("liveCaptionsStop", ({ data }) => {
     void stopCapture(data.tabId)
   })
 
-  onMessage("liveCaptionsStats", () => sendMessage("liveCaptionsOffscreenStats").catch(() => []))
+  onLiveCaptionsMessage("liveCaptionsStats", () =>
+    sendLiveCaptionsMessage("liveCaptionsOffscreenStats").catch(() => []),
+  )
 
-  onMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {
-    void sendMessage("liveCaptionsEvent", event, tabId).catch(() => {})
+  onLiveCaptionsMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {
+    void sendLiveCaptionsMessage("liveCaptionsEvent", event, tabId).catch(() => {})
   })
 }

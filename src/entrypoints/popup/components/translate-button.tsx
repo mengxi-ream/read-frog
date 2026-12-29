@@ -1,5 +1,4 @@
 import { useAtom, useAtomValue } from "jotai"
-import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
@@ -14,6 +13,7 @@ import { cn } from "@/utils/styles/utils"
 import { isPageTranslatedAtom } from "../atoms/auto-translate"
 import { isIgnoreTabAtom } from "../atoms/ignore"
 import { isCurrentSiteInBlacklistAtom, isCurrentSiteInWhitelistAtom } from "../atoms/site-control"
+import { popupHost } from "../host"
 
 export default function TranslateButton({ className }: { className?: string }) {
   const [isPageTranslated, setIsPageTranslated] = useAtom(isPageTranslatedAtom)
@@ -24,15 +24,12 @@ export default function TranslateButton({ className }: { className?: string }) {
   const isCurrentSiteInBlacklist = useAtomValue(isCurrentSiteInBlacklistAtom)
 
   const toggleTranslation = async () => {
-    const [currentTab] = await browser.tabs.query({
-      active: true,
-      currentWindow: true,
-    })
+    const tab = await popupHost().readTab()
 
-    if (currentTab!.id) {
+    if (tab) {
       const nextEnabled = !isPageTranslated
       void sendMessage("tryToSetEnablePageTranslationByTabId", {
-        tabId: currentTab!.id,
+        tabId: tab.id,
         enabled: nextEnabled,
         analyticsContext: nextEnabled
           ? createFeatureUsageContext(ANALYTICS_FEATURE.PAGE_TRANSLATION, ANALYTICS_SURFACE.POPUP)
@@ -50,16 +47,9 @@ export default function TranslateButton({ className }: { className?: string }) {
     : formatHotkeyParts(translateConfig.page.shortcut)
 
   const label = isPageTranslated ? i18n.t("popup.showOriginal") : i18n.t("popup.translate")
-  // `data-fit-label`: the difficult-words button beside it gives up its label
-  // before this one is cut short (see difficult-words-button.tsx).
-  const content = (
-    <span data-fit-label className="min-w-0 truncate">
-      {label}
-    </span>
-  )
+  const content = <span className="min-w-0 truncate">{label}</span>
 
-  // The key sits in the tooltip, as on the Translation Hub button: on the
-  // button it left no room for the difficult-words button beside it.
+  // The key sits in the tooltip, as on the Translation Hub button.
   if (shortcutParts.length === 0) {
     return (
       <Button

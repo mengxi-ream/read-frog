@@ -1,5 +1,5 @@
 import type Glossary from "@/utils/db/dexie/tables/glossary"
-import { Icon } from "@iconify/react"
+import { IconChevronRight } from "@tabler/icons-react"
 import { Link } from "react-router"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { i18n } from "@/utils/i18n"
@@ -67,7 +67,7 @@ export function GlossaryListItem({
             onClick={(event) => event.stopPropagation()}
             onCheckedChange={(enabled) => setEnabled({ id: glossary.id, enabled })}
           />
-          <Icon icon="tabler:chevron-right" className="size-4 text-muted-foreground" />
+          <IconChevronRight className="size-4 text-muted-foreground" />
         </div>
       </ConfigItem>
     </div>

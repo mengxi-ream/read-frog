@@ -17,7 +17,7 @@ import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { filterLanguage, getLanguageItems } from "./language-combobox-options"
 
-function AutoBadge() {
+export function AutoBadge() {
   return <span className="rounded-full bg-neutral-200 px-1 text-xs dark:bg-neutral-800">auto</span>
 }
 
@@ -87,8 +87,13 @@ export function LanguageCombobox<T extends string = LanguageTag | "auto">({
         <ComboboxValue placeholder={placeholder ?? i18n.t("translationHub.searchLanguages")}>
           {(item: LanguageItem<T> | null) => (
             <>
+              {/* The name alone ("English", not "English (English)"): the endonym in brackets
+                  doubles every trigger's width, and the list below still shows both. */}
               <span className="min-w-0 flex-1 truncate text-left">
-                {item?.label ?? placeholder ?? i18n.t("translationHub.searchLanguages")}
+                {item?.name ??
+                  item?.label ??
+                  placeholder ??
+                  i18n.t("translationHub.searchLanguages")}
               </span>
               {/* The auto row is named after a real language, so without the badge the
                   trigger reads exactly like that language pinned by hand. */}

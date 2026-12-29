@@ -25,9 +25,13 @@ export const MAX_ANIMATED_SPINNERS = 60
  * Animation created for each spinner, kept so teardown can cancel it directly.
  * Element.getAnimations() gets expensive when the document holds thousands of
  * live animations (10% of CPU samples in the #1881 trace); the stored handle
- * makes cancellation O(1).
+ * makes cancellation O(1). A spinner made without an animation (past the cap,
+ * or with reduced motion) is recorded as null: getAnimations() brings the
+ * page's styles up to date first, and on a page where each inserted
+ * translation restyles the whole document that cost a full restyle per
+ * paragraph, only to find nothing to cancel.
  */
-const spinnerAnimations = new WeakMap<HTMLElement, Animation>()
+const spinnerAnimations = new WeakMap<HTMLElement, Animation | null>()
 let activeSpinnerAnimationCount = 0
 
 /**
@@ -36,11 +40,13 @@ let activeSpinnerAnimationCount = 0
  * so every teardown path must call this before dropping the spinner.
  */
 export function cancelSpinnerAnimation(spinner: HTMLElement): void {
-  const animation = spinnerAnimations.get(spinner)
-  if (animation) {
+  if (spinnerAnimations.has(spinner)) {
+    const animation = spinnerAnimations.get(spinner)
     spinnerAnimations.delete(spinner)
-    activeSpinnerAnimationCount = Math.max(0, activeSpinnerAnimationCount - 1)
-    animation.cancel()
+    if (animation) {
+      activeSpinnerAnimationCount = Math.max(0, activeSpinnerAnimationCount - 1)
+      animation.cancel()
+    }
     return
   }
   // Fallback for spinners created before this registry existed (or if the
@@ -105,6 +111,7 @@ export function createLightweightSpinner(ownerDoc: Document): HTMLElement {
     // keep a static muted segment so the loading state stays visible
     // without requiring animation.
     spinner.style.borderTopColor = "var(--read-frog-muted-foreground)"
+    spinnerAnimations.set(spinner, null)
   }
 
   return spinner

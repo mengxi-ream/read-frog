@@ -1,5 +1,3 @@
-import type { Config } from "@/types/config/config"
-import type { LanguageDetectionMode } from "@/types/config/language-detection"
 import type {
   APIProviderConfig,
   LLMProviderConfig,
@@ -8,7 +6,9 @@ import type {
   ProvidersConfig,
   PureAPIProviderConfig,
   TranslateProviderConfig,
-} from "@/types/config/provider"
+} from "@read-frog/providers"
+import type { Config } from "@/types/config/config"
+import type { LanguageDetectionMode } from "@/types/config/language-detection"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import {
@@ -17,7 +17,8 @@ import {
   isNonAPIProviderConfig,
   isPureAPIProviderConfig,
   isTranslateProviderConfig,
-} from "@/types/config/provider"
+} from "@read-frog/providers"
+import { isLockedAction } from "@/utils/config-sync/locked"
 import { FEATURE_KEYS, FEATURE_PROVIDER_DEFS } from "@/utils/constants/feature-providers"
 import { getSelectionToolbarActions, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import {
@@ -200,7 +201,24 @@ export function findFeatureMissingProvider(
 }
 
 /**
- * Reassign selection toolbar actions that reference the deleted provider.
+ * The selection toolbar actions a provider's delete moves to another provider: those on it,
+ * but one a newer build changed (`lockedRecords`). This build does not change that one, and
+ * it asks for a new provider where it runs, as on a device the delete reaches by sync.
+ */
+export function getActionsMovedByProviderDeletion(
+  deletedProviderId: string,
+  config: Config,
+  lockedRecords: ReadonlySet<string> = new Set(),
+) {
+  return getSelectionToolbarActions(config.selectionToolbar).filter(
+    (action) =>
+      action.providerId === deletedProviderId && !isLockedAction(lockedRecords, action.id),
+  )
+}
+
+/**
+ * Reassign selection toolbar actions that reference the deleted provider
+ * (`getActionsMovedByProviderDeletion`).
  * Fallback target must be the first enabled LLM provider.
  * Returns null when no action is affected or when no fallback exists.
  */
@@ -209,9 +227,12 @@ export function computeSelectionToolbarCustomActionFallbacksAfterDeletion(
   config: Config,
   remainingProviders: ProvidersConfig,
   status?: HostedAiStatus,
+  lockedRecords: ReadonlySet<string> = new Set(),
 ): Config["selectionToolbar"] | null {
-  const affectedActions = getSelectionToolbarActions(config.selectionToolbar).filter(
-    (action) => action.providerId === deletedProviderId,
+  const affectedActions = getActionsMovedByProviderDeletion(
+    deletedProviderId,
+    config,
+    lockedRecords,
   )
 
   if (affectedActions.length === 0) {

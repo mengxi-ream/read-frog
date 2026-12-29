@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconFileExport, IconFileImport } from "@tabler/icons-react"
 import { useState } from "react"
 import {
   AlertDialog,
@@ -165,7 +165,7 @@ export function GlossaryImportExport({
         <Button variant="outline" size="sm" className="p-0" disabled={isPending}>
           {/* The label fills the button so the whole control opens the picker. */}
           <Label htmlFor={IMPORT_INPUT_ID} className="w-full gap-1 px-2.5 text-[length:inherit]">
-            <Icon icon="tabler:file-import" />
+            <IconFileImport />
             {i18n.t("options.advanced.glossary.import")}
           </Label>
         </Button>
@@ -186,7 +186,7 @@ export function GlossaryImportExport({
         />
 
         <Button variant="outline" size="sm" onClick={() => void handleExport()}>
-          <Icon icon="tabler:file-export" />
+          <IconFileExport />
           {i18n.t("options.advanced.glossary.export")}
         </Button>
 

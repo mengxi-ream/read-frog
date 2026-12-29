@@ -37,19 +37,15 @@ Follow these steps:
      ```
 
    - Changeset summary should use conventional commit style and should match the descriptive PR title
-   - **Versioning rules:**
-     - `patch` (0.0.x) — Users barely notice
-       - Bug fixes
-       - Small feature enhancements (e.g., drag-and-drop reordering)
-       - UI tweaks, performance optimizations
-       - Refactors, code cleanup
-       - i18n additions
-       - Adding a single config toggle
-     - `minor` (0.x.0) — Users can clearly perceive "something new"
-       - Independent, complete new features (e.g., subtitle translation, TTS)
-       - New AI provider support
-       - Major UI overhaul (new pages/panels)
-       - New user-facing configuration system (not just a single toggle)
+   - **Versioning rules:** the size of the change decides the bump, not the `feat:` prefix. Most `feat:` changesets are `patch`. One `minor` changeset makes the whole release a minor version (1.69.3 → 1.70.0), so a release of small features must not carry one.
+     - `minor` (0.x.0) — A big, truly new feature: something users could not do with Read Frog before, big enough to lead a release under its own name ("Read Frog now has …"). Most releases have none.
+       - Examples: Chat in the side panel, subtitle translation, read aloud (TTS), PDF translation, Difficult words
+     - `patch` (0.0.x) — Everything else, including most new features
+       - Bug fixes, UI tweaks, performance work, refactors, i18n
+       - Additions to an existing feature, however useful: a new button, menu, shortcut, setting, options page, supported site, language, AI provider or model, or a new thing Chat can do (e.g., the reasoning slider in Chat, sending images to Chat, the popup's row of tiles, Bilibili subtitles)
+       - A redesign of an existing page or panel
+       - Taking a feature out of beta or turning it on by default: the feature's size decides, not how many people newly see it. The Toolkit leaving beta is `patch`.
+     - When unsure between `patch` and `minor`, use `patch`.
      - `major` (x.0.0) — Users need to pay attention / adapt. **Almost never use. Must ask user for explicit approval before using.**
        - Config format incompatibility (cannot auto-migrate)
        - Removal of existing features

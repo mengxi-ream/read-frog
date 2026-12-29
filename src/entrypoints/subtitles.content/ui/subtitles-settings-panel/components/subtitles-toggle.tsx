@@ -8,7 +8,7 @@ import { useSubtitlesUI } from "../../subtitles-ui-context"
 import { SubtitlesSettingsItem } from "./subtitles-settings-item"
 
 export function SubtitlesToggle() {
-  const title = `${APP_NAME} ${i18n.t("options.videoSubtitles.title")}`
+  const title = `${APP_NAME} ${i18n.t("options.simpleMode.features.videoSubtitles.title")}`
   const switchId = "read-frog-subtitles-toggle"
 
   const isVisible = useAtomValue(subtitlesVisibleAtom)

@@ -1,8 +1,9 @@
+import type { PlatformConfig } from "../platforms"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import {
   subtitlesStore,
   TranslatedDownloadPhase,
@@ -56,6 +57,7 @@ function createDownloader(
   fragments: SubtitlesFragment[],
   preSegmented = true,
   trackLanguage = "en",
+  platformConfig: Partial<PlatformConfig> = {},
 ) {
   const fetcher = {
     fetch: vi.fn<(...args: any[]) => any>().mockResolvedValue(fragments),
@@ -76,6 +78,7 @@ function createDownloader(
       },
       events: {},
       getVideoId: () => "video-id",
+      ...platformConfig,
     }),
     fetcher,
   }
@@ -439,10 +442,21 @@ describe("translatedSubtitlesDownloader", () => {
 
     await createDownloader(source, false).downloader.download()
 
+    const captions = { recut: false }
     expect(mocks.aiSegmentBlock).toHaveBeenCalledTimes(3)
-    expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(1, source, expect.any(Object))
-    expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(2, [source[0]], expect.any(Object))
-    expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(3, [source[1]], expect.any(Object))
+    expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(1, source, expect.any(Object), captions)
+    expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(
+      2,
+      [source[0]],
+      expect.any(Object),
+      captions,
+    )
+    expect(mocks.aiSegmentBlock).toHaveBeenNthCalledWith(
+      3,
+      [source[1]],
+      expect.any(Object),
+      captions,
+    )
     expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledWith(
       expect.objectContaining({
         subtitles: [
@@ -527,6 +541,16 @@ describe("translatedSubtitlesDownloader", () => {
           { text: `zh:${followUpText}`, start: 500, end: 3500 },
         ],
       }),
+    )
+  })
+
+  it("names the file by the platform's download id when it has one", async () => {
+    await createDownloader(lines(1), true, "en", {
+      getDownloadVideoId: () => "course/item",
+    }).downloader.download()
+
+    expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledWith(
+      expect.objectContaining({ videoId: "course/item" }),
     )
   })
 

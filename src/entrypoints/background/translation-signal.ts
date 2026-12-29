@@ -1,6 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
+import { resolveLanguage } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
@@ -10,18 +11,19 @@ import { getDetectedCodeStateKey, getTranslationStateKey } from "@/utils/constan
 import { shouldEnableAutoTranslation } from "@/utils/host/translate/auto-translation"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
-import { getPageTranslationOriginScope } from "@/utils/url"
-import {
-  injectHostContentIntoCurrentTabIframesAfterNodeTranslation,
-  injectHostContentIntoTabIframes,
-} from "./iframe-injection"
 import {
   getPageTranslationEnabled,
   getPageTranslationState,
   isAutoTranslationSuppressed,
   isPageTranslationStateInUrlScope,
   setPageTranslationEnabled,
-} from "./page-translation-state"
+} from "@/utils/page-translation-state"
+import { recordPageLanguage } from "@/utils/read-aloud/storage"
+import { getPageTranslationOriginScope } from "@/utils/url"
+import {
+  injectHostContentIntoCurrentTabIframesAfterNodeTranslation,
+  injectHostContentIntoTabIframes,
+} from "./iframe-injection"
 import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/translation-signal")
@@ -59,6 +61,20 @@ function notifyDetectedCodeChanged(detectedCode: LanguageTag) {
     .catch(() => {})
 }
 
+// The page each tab last recorded the language of. Switching back to a tab
+// detects its page again, and that is not another page opened.
+const recordedPageUrls = new Map<number, string>()
+
+// Read aloud suggests the languages of the pages read lately.
+function rememberPageLanguage(tabId: number, url: string, detectedCodeOrUnd: string) {
+  const language = resolveLanguage(detectedCodeOrUnd)
+  if (!language || recordedPageUrls.get(tabId) === url) return
+  recordedPageUrls.set(tabId, url)
+  void recordPageLanguage(language).catch((error) =>
+    log.debug("Failed to record the page language", { error }),
+  )
+}
+
 async function isActiveCurrentWindowTab(tabId: number): Promise<boolean> {
   const [activeTab] = await queryTabsWithoutAccessPrompt({ active: true, currentWindow: true })
   return activeTab?.id === tabId
@@ -81,11 +97,6 @@ async function publishAndRefreshActiveTab(tabId: number): Promise<void> {
 }
 
 export function translationMessage() {
-  onMessage("getEnablePageTranslationByTabId", async (msg) => {
-    const { tabId } = msg.data
-    return await getTranslationState(tabId)
-  })
-
   onMessage("getEnablePageTranslationFromContentScript", async (msg) => {
     const tabId = msg.sender?.tab?.id
     if (typeof tabId === "number") {
@@ -132,6 +143,7 @@ export function translationMessage() {
     if (typeof tabId === "number") {
       const detectedCode = normalizeDetectedCode(detectedCodeOrUnd)
       await storage.setItem<LanguageTag>(getDetectedCodeStateKey(tabId), detectedCode)
+      rememberPageLanguage(tabId, url, detectedCodeOrUnd)
 
       if (await isActiveCurrentWindowTab(tabId)) {
         notifyDetectedCodeChanged(detectedCode)
@@ -248,6 +260,7 @@ export function translationMessage() {
 
   // === Cleanup ===
   browser.tabs.onRemoved.addListener(async (tabId) => {
+    recordedPageUrls.delete(tabId)
     await storage.removeItem(getTranslationStateKey(tabId))
     await storage.removeItem(getDetectedCodeStateKey(tabId))
   })

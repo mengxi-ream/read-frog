@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconFileExport, IconFileImport } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useState } from "react"
@@ -20,7 +20,8 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { useExportConfig } from "@/hooks/use-export-config"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { addBackup } from "@/utils/backup/storage"
-import { migrateConfig } from "@/utils/config/migration"
+import { migrateConfigWithRepairs } from "@/utils/config/migration"
+import { backUpConfigBeforeRepairWrite } from "@/utils/config/storage"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
 import { MAX_GLOSSARIES, MAX_GLOSSARY_TERMS } from "@/utils/constants/glossary"
@@ -98,7 +99,10 @@ function ImportConfig() {
         throw new TypeError("Missing config payload")
       }
 
-      const newConfig = await migrateConfig(parsed.config, importConfigSchemaVersion)
+      const { config: newConfig, repairs } = await migrateConfigWithRepairs(
+        parsed.config,
+        importConfigSchemaVersion,
+      )
 
       // Read BEFORE anything is written: a file carrying a glossary this build
       // cannot read, or one over the cap, must not land a half import that
@@ -127,6 +131,13 @@ function ImportConfig() {
       }
 
       await addBackup(currentConfig, EXTENSION_VERSION)
+      // A file with parts this version had to repair is kept as it was too.
+      await backUpConfigBeforeRepairWrite(
+        parsed.config,
+        importConfigSchemaVersion,
+        repairs,
+        "importConfig",
+      )
       await setConfig(newConfig)
 
       if (!glossary?.ok) return { glossaryTerms: null }
@@ -209,7 +220,7 @@ function ImportConfig() {
       {/* The label fills the button so the whole thing opens the file picker; it inherits the
           button's own font size instead of `Label`'s fixed `text-sm`. */}
       <Label htmlFor="import-config-file" className="w-full gap-1 px-2.5 text-[length:inherit]">
-        <Icon icon="tabler:file-import" />
+        <IconFileImport />
         {i18n.t("options.preference.config.manualSync.import")}
       </Label>
       <Input
@@ -235,7 +246,7 @@ function ExportConfig() {
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={isExporting} />}>
-        <Icon icon="tabler:file-export" />
+        <IconFileExport />
         {i18n.t("options.preference.config.manualSync.export")}
       </AlertDialogTrigger>
 

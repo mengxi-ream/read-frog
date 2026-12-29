@@ -1,4 +1,4 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { useAtom } from "jotai"
 import { useEffect, useState } from "react"

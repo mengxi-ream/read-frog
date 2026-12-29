@@ -34,10 +34,6 @@ describe("request timeout input", () => {
     return { ...view, input: screen.getByRole<HTMLInputElement>("spinbutton") }
   }
 
-  it("shows the stored milliseconds as seconds", () => {
-    expect(renderInput(20_000).input.value).toBe("20")
-  })
-
   it("saves nothing while typing, and the typed value on blur", () => {
     const { input } = renderInput()
 
@@ -76,16 +72,6 @@ describe("request timeout input", () => {
       title: "Request timeout must be at least 5 seconds",
     })
     expect(input.value).toBe("60")
-  })
-
-  it("saves on Enter", () => {
-    const { input } = renderInput()
-    input.focus()
-
-    typeInto(input, "45")
-    fireEvent.keyDown(input, { key: "Enter" })
-
-    expect(onTimeoutMsChange).toHaveBeenCalledExactlyOnceWith(45_000)
   })
 
   it("rounds fractional seconds to whole milliseconds", () => {

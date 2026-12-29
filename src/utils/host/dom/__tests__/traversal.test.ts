@@ -24,6 +24,10 @@ function configWithSiteRule(rule: Omit<SiteRule, "id" | "matches">) {
   return config
 }
 
+function setUrl(url: string) {
+  Object.defineProperty(window, "location", { value: new URL(url), writable: true })
+}
+
 function fixture(markup: string): HTMLElement {
   const host = document.createElement("main")
   host.innerHTML = markup
@@ -459,6 +463,169 @@ describe("site rule node selectors", () => {
     expect(unruled.querySelector(".dropdown")).not.toHaveAttribute(WALKED_ATTRIBUTE)
     expect(unruled.querySelector("#item")).not.toHaveAttribute(PARAGRAPH_ATTRIBUTE)
     unruled.remove()
+  })
+})
+
+describe("buttons", () => {
+  // The shape of a Jira Cloud comment: the @mention is a profile-card <button>
+  // placed in the paragraph's text, styled `all: unset; display: inline`.
+  it.each([
+    {
+      name: "mention mid-sentence",
+      markup: `<p id="paragraph">Hi <button type="button" id="button" style="display:inline"><span data-mention-id="1"><span>@Alex Kim</span></span></button> is today the first time you have seen this?</p>`,
+    },
+    {
+      name: "mention starting the sentence",
+      markup: `<p id="paragraph"><button type="button" id="button"><span>@Alex Kim</span></button> can you check this?</p>`,
+    },
+    {
+      name: "icon button in a sentence",
+      markup: `<p id="paragraph">Copy the token <button type="button" id="button" aria-label="Copy"><svg></svg></button> and paste it here.</p>`,
+    },
+  ])("keeps a button in a line of text inside the paragraph: $name", ({ markup }) => {
+    const host = fixture(markup)
+    walkAndLabelElement(host, "walk-inline-button", DEFAULT_CONFIG)
+
+    const paragraph = host.querySelector("#paragraph")!
+    const button = host.querySelector<HTMLElement>("#button")!
+    expect(paragraph).toHaveAttribute(PARAGRAPH_ATTRIBUTE)
+    expect(button).not.toHaveAttribute(BLOCK_ATTRIBUTE)
+    expect(paragraph.querySelector(`[${BLOCK_ATTRIBUTE}]`)).toBeNull()
+    host.remove()
+  })
+
+  it.each([
+    {
+      name: "toolbar",
+      markup: `<div><button id="button">Save</button> <button>Cancel</button></div>`,
+    },
+    {
+      name: "separator without letters",
+      markup: `<div><button id="button">Previous</button> | <button>Next</button></div>`,
+    },
+    {
+      name: "full-width button after text",
+      markup: `<div>Ready to go on? <button id="button" style="display:block">Continue</button></div>`,
+    },
+  ])("keeps a control button a block: $name", ({ markup }) => {
+    const host = fixture(markup)
+    walkAndLabelElement(host, "walk-block-button", DEFAULT_CONFIG)
+
+    expect(host.querySelector("#button")).toHaveAttribute(BLOCK_ATTRIBUTE)
+    host.remove()
+  })
+})
+
+describe("inline-block elements", () => {
+  it.each([
+    {
+      name: "definition lists in a multi-column section",
+      markup: `<div id="row">
+        <dl style="display:inline-block"><dt>Arch Linux</dt><dd>Overview of Arch Linux.</dd></dl>
+        <dl style="display:inline-block"><dt>FAQ</dt><dd>Notable questions.</dd></dl>
+      </div>`,
+      paragraphs: ["Arch Linux", "Overview of Arch Linux.", "FAQ", "Notable questions."],
+    },
+    {
+      name: "cards with an inner wrapper",
+      markup: `<div id="row">
+        <div style="display:inline-block"><div><div>Word Count</div><div>See how large it is.</div></div></div>
+        <div style="display:inline-block"><div><div>Auto Pair</div><div>Complete brackets.</div></div></div>
+      </div>`,
+      paragraphs: ["Word Count", "See how large it is.", "Auto Pair", "Complete brackets."],
+    },
+    {
+      name: "a card with a single text among them",
+      markup: `<div id="row">
+        <div style="display:inline-block"><div>Word Count</div><div>See how large it is.</div></div>
+        <div style="display:inline-block"><div>Dark mode</div></div>
+        <a style="display:inline-block">Learn more</a>
+      </div>`,
+      paragraphs: ["Word Count", "See how large it is.", "Dark mode", "Learn more"],
+    },
+    {
+      name: "table",
+      markup: `<div id="row"><table style="display:inline-block"><tbody><tr><td>Name</td><td>Size</td></tr></tbody></table></div>`,
+      paragraphs: ["Name", "Size"],
+    },
+  ])("translates each paragraph of a container on its own: $name", ({ markup, paragraphs }) => {
+    const host = fixture(markup)
+    walkAndLabelElement(host, "walk-inline-block-container", DEFAULT_CONFIG)
+
+    expect(host.querySelector("#row > *")).toHaveAttribute(BLOCK_ATTRIBUTE)
+    const labeled = [...host.querySelectorAll(`[${PARAGRAPH_ATTRIBUTE}]`)]
+    expect(labeled.map((element) => element.textContent)).toEqual(paragraphs)
+    host.remove()
+  })
+
+  it.each([
+    {
+      name: "one label",
+      markup: `<div id="row"><span id="target" style="display:inline-block"><div>New</div></span> <a>Release notes</a></div>`,
+    },
+    {
+      name: "words animated one by one",
+      markup: `<div id="row"><div id="target" style="display:inline-block"><div style="display:inline-block">Write</div></div> <div style="display:inline-block">faster</div></div>`,
+    },
+    {
+      name: "icon font beside a label",
+      markup: `<div id="row"><a id="target" style="display:inline-block"><i style="font-family:'Material Icons'">home</i><div>Home</div></a> <a>About</a></div>`,
+    },
+    {
+      name: "svg title beside a label",
+      markup: `<div id="row"><a id="target" style="display:inline-block"><svg><title>Home icon</title></svg><div>Home</div></a> <a>About</a></div>`,
+    },
+    {
+      name: "svg title one level deeper",
+      markup: `<div id="row"><a id="target" style="display:inline-block"><div><svg><title>Cart icon</title></svg></div><div>Cart</div></a> <a>About</a></div>`,
+    },
+    {
+      name: "logical float beside a label",
+      markup: `<div id="row"><span id="target" style="display:inline-block"><div style="float:inline-end">New</div><div>Reports</div></span> <a>Docs</a></div>`,
+    },
+    {
+      name: "label with a tooltip",
+      markup: `<div id="row"><span id="target" style="display:inline-block">API<div style="position:absolute">Application interface</div></span> <a>Docs</a></div>`,
+    },
+    {
+      name: "rotating words in a sentence",
+      markup: `<p id="row">Build <span id="target" style="display:inline-block"><span style="display:block">faster</span><span style="display:block">better</span></span> apps</p>`,
+    },
+    {
+      name: "rotating words between words in their own elements",
+      markup: `<p id="row"><span>Build</span> <span id="target" style="display:inline-block"><span style="display:block">faster</span><span style="display:block">better</span></span> <span>apps</span></p>`,
+    },
+    {
+      name: "heading broken into lines",
+      markup: `<h2 id="row"><span id="target" style="display:inline-block"><div>Opus</div><div>and Sonnet</div></span></h2>`,
+    },
+  ])("keeps a piece of a line inline: $name", ({ markup }) => {
+    const host = fixture(markup)
+    walkAndLabelElement(host, "walk-inline-block-piece", DEFAULT_CONFIG)
+
+    expect(host.querySelector("#row")).toHaveAttribute(PARAGRAPH_ATTRIBUTE)
+    expect(host.querySelector("#target")).toHaveAttribute(INLINE_ATTRIBUTE)
+    expect(host.querySelector("#target")).not.toHaveAttribute(BLOCK_ATTRIBUTE)
+    host.remove()
+  })
+
+  it("keeps a table header broken over lines whole on arXiv, but splits a box of paragraphs", () => {
+    const originalUrl = window.location.href
+    setUrl("https://arxiv.org/html/2307.09288v2")
+    const host = fixture(`<table><tbody><tr>
+      <td><span class="ltx_inline-block"><span class="ltx_p" style="display:block">Power</span><span class="ltx_p" style="display:block">Consumption (W)</span></span></td>
+      <td><span class="ltx_inline-block" style="width:200pt"><span class="ltx_p" style="display:block">First paragraph.</span><span class="ltx_p" style="display:block">Second paragraph.</span></span></td>
+    </tr></tbody></table>`)
+    for (const box of host.querySelectorAll<HTMLElement>(".ltx_inline-block")) {
+      box.style.display = "inline-block"
+    }
+    walkAndLabelElement(host, "walk-arxiv-table", structuredClone(DEFAULT_CONFIG))
+
+    const [header, paragraphs] = host.querySelectorAll("td")
+    expect(header).toHaveAttribute(PARAGRAPH_ATTRIBUTE)
+    expect(paragraphs).not.toHaveAttribute(PARAGRAPH_ATTRIBUTE)
+    host.remove()
+    setUrl(originalUrl)
   })
 })
 

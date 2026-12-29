@@ -1,0 +1,1474 @@
+<!doctype html>
+<!--
+  The top banner of the Chinese README files: readmes/README.zh-CN.md and readmes/README.zh-TW.md.
+  The Chinese version of en.html, with the same size, layout and look, rendered at 2x by
+  scripts/readme-banners/hero.mjs. The reader is a Chinese speaker learning English: the interface
+  text is Simplified Chinese, and the content being learned is English with Chinese translations
+  and definitions. Brand and site names stay as they are.
+  Strings, from the website's messages (apps/www/messages/zh.json in the monorepo, English
+  originals from en.json): app_name; home_title; nav_features_*; landing_youtube_demo_subtitle
+  (_translation); landing_translation_demo_sentence_1/3 (en/zh); landing_actions_demo_dict_*;
+  landing_flashcards_demo_word_1/phonetic_1/def_1/interval_1 and word_2/def_2; notebase_review_*.
+  Some are shortened. From the extension's src/locales/zh-CN.yml: action.saveToNotebase and
+  action.saveToNotebaseSuccess. Written for this image: the badge, the AI assistants card's
+  subtitle and chat, and the works-with caption. The selection actions are the same as in en.html.
+  Logos and the frog: as in en.html. The WEB, PDF and EPUB document icons are inline SVG.
+  The wordmark 陪读蛙 uses assets/rf-wordmark.woff2, the website's Noto Sans SC subset (glyphs
+  陪读蛙讀, apps/www/src/assets/fonts in the monorepo), under the SIL Open Font License in
+  assets/OFL.txt.
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Read Frog banner (Chinese)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      @font-face {
+        font-family: "RF Wordmark";
+        src: url("assets/rf-wordmark.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+8B80, U+86D9, U+8BFB, U+966A;
+      } /* 讀 蛙 读 陪 */
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: #050505;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      .fg-root {
+        --fg: #fff;
+        --fg-5: rgb(255 255 255 / 5%);
+        --fg-10: rgb(255 255 255 / 10%);
+        --fg-40: rgb(255 255 255 / 40%);
+        --fg-60: rgb(255 255 255 / 60%);
+        --accent: #5e8bf9;
+        --accent-rgb: 94 139 249; /* Read Frog's UI accent, cornflower-450 (packages/ui theme.css) */
+        --good: #59d499;
+        --good-rgb: 89 212 153; /* green means the Good rating and nothing else */
+        position: relative;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        isolation: isolate;
+        background: #050505;
+        color: var(--fg);
+        font-family: Inter, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+        font-size: 13px;
+        line-height: normal;
+        font-feature-settings:
+          "liga" 1,
+          "calt" 1,
+          "kern" 1,
+          "ss03" 1;
+        font-synthesis: none;
+        font-optical-sizing: none;
+        -webkit-font-smoothing: antialiased;
+      }
+      svg.i {
+        display: block;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* Raycast's baked-in effects, rebuilt */
+      .glow-w {
+        filter: drop-shadow(0 0 2px rgb(255 255 255 / 0.75))
+          drop-shadow(0 0 9px rgb(255 255 255 / 0.35));
+      }
+      .glow-line {
+        filter: drop-shadow(0 0 1.5px rgb(220 225 255 / 0.8))
+          drop-shadow(0 0 6px rgb(200 210 255 / 0.35));
+      }
+      .haze {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(18px);
+        pointer-events: none;
+      }
+
+      .spotlight {
+        position: absolute;
+        top: 50%;
+        left: 58%;
+        width: 1100px;
+        height: 825px;
+        transform: translate(-50%, -50%);
+        border-radius: 9999px;
+        filter: blur(36px);
+        background: radial-gradient(#48484866 0%, #30303033 40%, #19191914 70%, #0a0a0a00 100%);
+      }
+
+      /* ---------- left: the frog, name, one line, badge ---------- */
+      .content {
+        position: absolute;
+        z-index: 2;
+        left: 64px;
+        top: 0;
+        bottom: 0;
+        width: 284px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .mark {
+        display: block;
+        width: 56px;
+        height: auto;
+        margin: 0 0 20px;
+        filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.5));
+      }
+      h1 {
+        margin: 0;
+        font-family: "RF Wordmark", Inter, sans-serif;
+        font-size: 64px;
+        font-weight: 600;
+        line-height: 1;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        color: #ffffffa6;
+        background: linear-gradient(90deg, #fff 14.77%, #ccc 86.25%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        text-shadow: 0.5px 0.5px #0006;
+      }
+      .sub {
+        margin: 18px 0 0;
+        max-width: 284px;
+        font-size: 22px;
+        line-height: 1.4;
+        color: var(--fg-60);
+        text-shadow: 0 4px 10px #0006;
+      }
+      .badge {
+        margin-top: 22px;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        height: 30px;
+        padding: 0 13px;
+        border-radius: 9999px;
+        background: rgb(var(--accent-rgb) / 12%);
+        color: var(--accent);
+        font-size: 16px;
+        font-weight: 500;
+      }
+
+      /* ---------- right: the grid ---------- */
+      .grid {
+        position: absolute;
+        z-index: 1;
+        left: 376px;
+        top: 32px;
+        width: 856px;
+        height: 576px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .card {
+        position: relative;
+        overflow: hidden;
+        border-radius: 12px;
+        background-image: radial-gradient(
+          70% 70% at 50% 30%,
+          #2c2c2c 0%,
+          #202020 50%,
+          #0e0e0e 100%
+        );
+        box-shadow:
+          inset 0 1px 1px var(--fg-10),
+          inset 0 -1px 1px var(--fg-5),
+          0 2px 8px #00000040,
+          0 8px 24px #0000001f;
+      }
+      .card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        opacity: 0.05;
+        background-size: 100%;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      }
+      .card > .bd {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        border-radius: inherit;
+        border: 1px solid #0000;
+        background: linear-gradient(to bottom, var(--fg-10), transparent) border-box;
+        -webkit-mask:
+          linear-gradient(#fff 0 0) padding-box,
+          linear-gradient(#fff 0 0) border-box;
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+      }
+      .c-sub {
+        grid-column: 1 / span 2;
+        grid-row: 1;
+      }
+      .c-page {
+        grid-column: 3;
+        grid-row: 1;
+      }
+      .c-save {
+        grid-column: 4;
+        grid-row: 1;
+      }
+      .c-rev {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .c-chat {
+        grid-column: 2;
+        grid-row: 2;
+      }
+      .c-wall {
+        grid-column: 3 / span 2;
+        grid-row: 2;
+      }
+      .hd {
+        position: absolute;
+        z-index: 2;
+        left: 16px;
+        right: 16px;
+        top: 17px;
+      } /* 15px in en.html; PingFang's text box is taller than Inter's */
+      .hd b {
+        display: block;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 22px;
+        letter-spacing: -0.005em;
+        white-space: nowrap;
+      }
+      .hd p {
+        margin: 3px 0 0;
+        font-size: 14px;
+        line-height: 19px;
+        color: var(--fg-60);
+        white-space: nowrap;
+      }
+      .vis {
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        top: 72px;
+        bottom: 0;
+      }
+      .dust {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+      }
+
+      /* dual subtitles: a raised greyscale still (Raycast's Spotify album treatment: a 6px soft
+         shadow, no rim); the subtitle is the hot element. The still is a dark grey, so its overlay
+         grain is .3 rather than .5: overlay grain shows most on midtones. */
+      .c-sub .frame {
+        position: absolute;
+        z-index: 1;
+        left: 16px;
+        right: 16px;
+        top: 72px;
+        bottom: 16px;
+        border-radius: 9px;
+        overflow: hidden;
+        background: #5a5a5a;
+        box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+      }
+      .c-sub .photo {
+        position: absolute;
+        left: 0;
+        top: 0;
+        filter: grayscale(1) contrast(1.05);
+      }
+      .c-sub .pgrain {
+        position: absolute;
+        left: 0;
+        top: 0;
+        opacity: 0.3;
+        mix-blend-mode: overlay;
+      }
+      .c-sub .shade {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 84px;
+        background: linear-gradient(#0000, rgb(0 0 0 / 0.42));
+      }
+      .c-sub .subs {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+      }
+      .c-sub .subs span {
+        padding: 0 8px;
+        border-radius: 4px;
+        background: rgb(0 0 0 / 0.62);
+        color: #fff;
+        line-height: 1.4;
+        white-space: nowrap;
+      }
+      .c-sub .subs .o {
+        font-size: 19px;
+      }
+      .c-sub .subs .t {
+        font-size: 15px;
+      }
+      /* the current word: hot core, coloured halo (a near-white tint of the accent, then three
+         layers in the accent) */
+      .c-sub .subs .w {
+        font-style: normal;
+        color: #dee9fe;
+        filter: drop-shadow(0 0 1px rgb(94 139 249 / 0.85))
+          drop-shadow(0 0 4px rgb(94 139 249 / 0.3)) drop-shadow(0 0 9px rgb(94 139 249 / 0.1));
+      }
+      .c-sub .ctl {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 9px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .c-sub .ctl svg {
+        width: 11px;
+        height: 11px;
+        flex: none;
+        fill: #fff;
+      }
+      .c-sub .prog {
+        position: relative;
+        flex: 1;
+        height: 2px;
+        border-radius: 2px;
+        background: rgb(255 255 255 / 0.35);
+      }
+      .c-sub .prog i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 38%;
+        border-radius: 2px;
+        background: #fff;
+      }
+      /* playhead: a dot's two-layer halo */
+      .c-sub .prog b {
+        position: absolute;
+        left: 38%;
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        margin: -4px 0 0 -4px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow:
+          0 0 3px rgb(255 255 255 / 0.9),
+          0 0 10px rgb(255 255 255 / 0.55);
+      }
+
+      /* page translation: a page running off the edge, the floating button */
+      .v-page .sheet {
+        position: absolute;
+        left: 16px;
+        top: 10px;
+        width: 226px;
+        height: 230px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: linear-gradient(#1c1c1c, #151515);
+        box-shadow:
+          inset 0 0 0 1px rgb(255 255 255 / 0.09),
+          inset 0 1px 0 rgb(255 255 255 / 0.06),
+          0 10px 24px rgb(0 0 0 / 0.45);
+      }
+      .v-page .bar {
+        height: 20px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 9px;
+        background: rgb(255 255 255 / 0.035);
+      }
+      .v-page .bar i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: rgb(255 255 255 / 0.18);
+      }
+      .v-page .body {
+        padding: 12px 50px 0 12px;
+        -webkit-mask-image: linear-gradient(#000 0 96px, #0000 140px);
+        mask-image: linear-gradient(#000 0 96px, #0000 140px);
+      }
+      .v-page p {
+        margin: 0;
+        white-space: nowrap;
+      }
+      .v-page .o {
+        font-size: 14px;
+        line-height: 1.5;
+        color: #fff;
+      }
+      .v-page .t {
+        margin: 5px 0 12px;
+        padding-left: 8px;
+        border-left: 2px solid rgb(255 255 255 / 0.3);
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--fg-60);
+      }
+      .v-page .fbtn {
+        position: absolute;
+        right: 0;
+        top: 166px;
+        width: 34px;
+        height: 32px;
+        border-radius: 16px 0 0 16px;
+        background: #2a2a2a;
+        box-shadow:
+          inset 0 0 0 1px rgb(255 255 255 / 0.12),
+          0 6px 14px rgb(0 0 0 / 0.55);
+      }
+      .v-page .fbtn img {
+        position: absolute;
+        left: 4px;
+        top: 4px;
+        width: 24px;
+        height: 24px;
+      }
+
+      /* save words: the light-leak menu with a lit row and depth of field, fitted to this 202×208
+         art box, which also holds the sentence and the dictionary entry. The icons glow like
+         Raycast's marks: a near-white core, the colour in a tight saturated layer and a faint wide
+         one. --ic and --ic-halo pick the colour. */
+      .v-save {
+        --ic: #dee9fe;
+        --ic-halo: drop-shadow(0 0 1px rgb(94 139 249 / 0.85))
+          drop-shadow(0 0 4px rgb(94 139 249 / 0.3)) drop-shadow(0 0 9px rgb(94 139 249 / 0.1));
+      }
+      .v-save .sent {
+        position: absolute;
+        left: 16px;
+        top: 0;
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.35;
+        white-space: nowrap;
+      }
+      .v-save mark {
+        color: #fff;
+        background: rgb(196 182 112 / 0.32);
+        border-radius: 3px;
+        box-shadow: 0 0 0 2px rgb(196 182 112 / 0.32);
+      }
+      .v-save .menu-leak {
+        /* the leak spills past the panel */
+        position: absolute;
+        left: -22.5px;
+        top: -2px;
+        width: 200px;
+        height: 160px;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgb(78 73 46 / 0.18), rgb(78 73 46 / 0));
+        filter: blur(10px);
+      }
+      .v-save .menu {
+        /* the warm panel is the light */
+        position: absolute;
+        left: 24px;
+        top: 46px;
+        width: 280px;
+        height: 280px;
+        border-radius: 10px;
+        background: radial-gradient(
+          circle at 0 0,
+          rgb(78 73 46 / 0.8) 0,
+          rgb(78 73 46 / 0.71) 87px,
+          rgb(75 71 48 / 0.54) 123px,
+          rgb(71 69 51 / 0.39) 149px,
+          rgb(51 51 41 / 0.1) 209px,
+          rgb(51 51 41 / 0) 255px
+        );
+        box-shadow: inset 0.5px 0.5px 0 rgb(255 255 255 / 0.1); /* faint top-left rim */
+      }
+      .v-save .mh {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 9px 14px 0;
+      }
+      .v-save .mh b {
+        font-size: 19px;
+        font-weight: 500;
+        line-height: 1.15;
+      }
+      .v-save .mh span {
+        font-size: 11px;
+        line-height: 1.3;
+        color: var(--fg-60);
+      }
+      .v-save .md {
+        margin: 3px 0 0;
+        padding: 0 116px 0 14px;
+        font-size: 10.5px;
+        line-height: 1.4;
+        color: var(--fg-60);
+        white-space: nowrap;
+      }
+      /* the one lit row: opaque, brightest a third of the way in, overhanging the panel's left edge
+         (8px here, so it starts at the card's 16px inset), running off the card's right edge and
+         crumbling over its last ~12px (dissolve set by the script at the end) */
+      .v-save .hl {
+        position: absolute;
+        z-index: 1;
+        left: 16px;
+        right: 0;
+        top: 115px;
+        height: 30px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding-left: 12px;
+        background: linear-gradient(
+          90deg,
+          #3e3b2f 4%,
+          #595543 28%,
+          #48453b 61%,
+          #2a2927 87%,
+          #20201f 96%
+        );
+        font-size: 13px;
+        color: #fff;
+        white-space: nowrap;
+      }
+      .v-save .mi {
+        position: absolute;
+        left: 38px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 20px;
+        margin-top: -10px; /* top = row centre */
+        font-size: 13px;
+        color: rgb(255 255 255 / 0.58);
+        white-space: nowrap;
+      }
+      /* depth of field, measured: opacity 1 / .86 / .46 / .15, blur 0 / 0 / .65px / 1px; rows 23px
+         apart, so the third is cut by the card's bottom */
+      .v-save .mi.d1 {
+        top: 161px;
+      }
+      .v-save .mi.d2 {
+        top: 184px;
+        opacity: 0.86;
+      }
+      .v-save .mi.d3 {
+        top: 207px;
+        opacity: 0.46;
+        filter: blur(0.65px);
+      }
+      .v-save svg.i {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        color: var(--ic);
+        filter: var(--ic-halo);
+      } /* 1.33px strokes */
+
+      /* flashcard review: the card, four grades */
+      .v-rev .stack {
+        position: absolute;
+        left: 26px;
+        right: 26px;
+        top: 26px;
+        height: 100px;
+      }
+      .v-rev .stack i {
+        position: absolute;
+        inset: 0;
+        border-radius: 10px;
+        background: linear-gradient(#2a2a2a, #1c1c1c);
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 0.08),
+          inset 0 0 0 1px rgb(255 255 255 / 0.09),
+          0 6px 14px rgb(0 0 0 / 0.35);
+      }
+      .v-rev .stack i:nth-child(1) {
+        transform: translateY(-21px) scale(0.82);
+        opacity: 0.55;
+      }
+      .v-rev .stack i:nth-child(2) {
+        transform: translateY(-10.5px) scale(0.91);
+        opacity: 0.85;
+      }
+      .v-rev .fc {
+        position: absolute;
+        inset: 0;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        background: radial-gradient(90% 100% at 50% 15%, #313131, #1e1e1e);
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 0.12),
+          inset 0 0 0 1px rgb(255 255 255 / 0.08),
+          0 14px 28px rgb(0 0 0 / 0.55);
+      }
+      .v-rev .fc b {
+        font-size: 26px;
+        font-weight: 500;
+        line-height: 1.1;
+      }
+      .v-rev .fc em {
+        margin-top: 3px;
+        font-style: normal;
+        font-size: 12px;
+        color: rgb(255 255 255 / 0.75);
+      }
+      .v-rev .fc span {
+        font-size: 11.5px;
+        color: var(--fg-60);
+      }
+      .v-rev .grades {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        top: 152px;
+        display: grid;
+        grid-template-columns: 1.6fr 1fr 1fr 1fr;
+        gap: 5px;
+      }
+      .v-rev .grades span {
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border-radius: 7px;
+        font-size: 11px;
+        color: var(--fg-60);
+        background: rgb(255 255 255 / 0.06);
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+      }
+      .v-rev .grades .on {
+        color: #062c1a;
+        font-weight: 600;
+        background: radial-gradient(100% 100% at 50% 0%, #8ee6bb 0%, #59d499 100%);
+        box-shadow:
+          0 0 6px rgb(var(--good-rgb) / 0.7),
+          0 0 20px rgb(var(--good-rgb) / 0.4),
+          inset 0 1px 1px #ffffff50;
+      }
+
+      /* the interval the landing demo shows on an answered card, over the lit rating */
+      .v-rev .due {
+        position: absolute;
+        left: 131px;
+        top: 131px;
+        transform: translateX(-50%);
+        height: 18px;
+        padding: 0 7px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        font-size: 10.5px;
+        color: rgb(255 255 255 / 0.75);
+        background: rgb(255 255 255 / 0.08);
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+        white-space: nowrap;
+      }
+
+      /* AI assistants (MCP): a quiz recorded as a review, and a word saved from the same chat (the
+         docs' recipes "Review inside the conversation" and "Save a word from the conversation").
+         The save chip is the lit mark: a near-white icon with the accent halo over a faint pool;
+         the Good chip steps down so the card keeps one focal point. */
+      .v-chat .msgs {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        top: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .v-chat .me {
+        align-self: flex-end;
+        padding: 6px 11px;
+        border-radius: 13px 13px 4px 13px;
+        text-align: left;
+        background: rgb(255 255 255 / 0.1);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+        font-size: 12px;
+        line-height: 1.35;
+        white-space: nowrap;
+      }
+      .v-chat .ai {
+        align-self: flex-start;
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: rgb(255 255 255 / 0.9);
+        white-space: nowrap;
+      }
+      .v-chat .ai b {
+        font-size: 15px;
+        font-weight: 500;
+        color: #fff;
+      }
+      .v-chat .tool {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 24px;
+        padding: 0 9px 0 7px;
+        border-radius: 7px;
+        font-size: 11px;
+        color: rgb(255 255 255 / 0.75);
+        background: rgb(var(--good-rgb) / 10%);
+        box-shadow: inset 0 0 0 1px rgb(var(--good-rgb) / 22%);
+        white-space: nowrap;
+      }
+      .v-chat .tool svg {
+        width: 12px;
+        height: 12px;
+        flex: none;
+        color: var(--good);
+        stroke-width: 2.6;
+      }
+      .v-chat .tool.good {
+        opacity: 0.86;
+      }
+      .v-chat .tool.lit {
+        color: #fff;
+        background: rgb(var(--accent-rgb) / 12%);
+        box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 30%);
+      }
+      .v-chat .tool.lit svg {
+        color: #dee9fe;
+        stroke-width: 2.2;
+        filter: drop-shadow(0 0 1px rgb(94 139 249 / 0.85))
+          drop-shadow(0 0 4px rgb(94 139 249 / 0.3)) drop-shadow(0 0 9px rgb(94 139 249 / 0.1));
+      }
+      .v-chat .pool {
+        position: absolute;
+        width: 76px;
+        height: 76px;
+        margin: -38px 0 0 -38px;
+        border-radius: 50%;
+        filter: blur(8px);
+        background: radial-gradient(closest-side, rgb(94 139 249 / 0.16), rgb(94 139 249 / 0));
+      }
+
+      /* works with: the icon wall. Every supported site is legible (opacity .65 or more, blur .3px
+         or less): the 7 subtitle platforms, the 3 file types and the 2 assistants, 12 tiles. An
+         even count can't sit symmetrically in staggered rows, so they are a brick, two rows of six
+         with the second offset half a column, centred as a block; only empty tiles sit in the faded
+         outer ring. The tiles are 54px, 62px apart, rows 60px apart. */
+      .c-wall .backdrop {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse 260px 95px at 50% 104px,
+          rgb(2 2 2 / 0.93) 0,
+          rgb(3 3 3 / 0.85) 45%,
+          rgb(5 5 5 / 0.5) 75%,
+          rgb(8 8 8 / 0.2) 100%,
+          rgb(8 8 8 / 0) 135%
+        );
+      }
+      .c-wall .tile {
+        position: absolute;
+        z-index: 1;
+        width: 54px;
+        height: 54px;
+        margin: -27px 0 0 -27px; /* position by centre */
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(#131418, #0d0e0f 20%, #111111 60%, #151514);
+        /* rims, measured: top ~25% white, sides ~12%, bottom a faint lift */
+        box-shadow:
+          inset 0 0.5px 0 rgb(255 255 255 / 0.25),
+          inset 0.5px 0 0 rgb(255 255 255 / 0.12),
+          inset -0.5px 0 0 rgb(255 255 255 / 0.12),
+          inset 0 -0.5px 0 rgb(255 255 255 / 0.06),
+          0 10px 24px rgb(0 0 0 / 0.55);
+      }
+      .c-wall .tile img {
+        display: block;
+      }
+      .c-wall .tile svg.doc {
+        display: block;
+        width: 34px;
+        height: 41px;
+      }
+      /* rings, measured: centre 1; next ring .65 and barely soft; outer .28 (~3.5px), empty tiles
+         only */
+      .c-wall .r1 {
+        opacity: 0.65;
+        filter: blur(0.3px);
+      }
+      .c-wall .r3 {
+        opacity: 0.28;
+        filter: blur(3.5px);
+      }
+      .c-wall .cap {
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        bottom: 20px;
+        text-align: center;
+      }
+      .c-wall .cap b {
+        display: block;
+        font-size: 17px;
+        font-weight: 500;
+        line-height: 22px;
+      }
+      .c-wall .cap p {
+        margin: 3px 0 0;
+        font-size: 14px;
+        line-height: 19px;
+        color: var(--fg-60);
+      }
+
+      .bottom-fade {
+        position: absolute;
+        z-index: 2;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 60px;
+        background: linear-gradient(#0000, #050505);
+        pointer-events: none;
+      }
+      .grain {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        pointer-events: none;
+      }
+      .grain svg {
+        display: block;
+        opacity: 0.075;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="fg-root">
+      <div class="spotlight" aria-hidden="true"></div>
+
+      <div class="content">
+        <img class="mark" src="assets/frog.png" alt="" />
+        <h1>陪读蛙</h1>
+        <p class="sub">用你喜欢的内容学习语言</p>
+        <span class="badge">开源</span>
+      </div>
+
+      <div class="grid">
+        <!-- dual subtitles (2 columns) -->
+        <div class="card c-sub">
+          <div class="bd"></div>
+          <div class="hd">
+            <b>视频双语字幕</b>
+            <p>YouTube、Netflix、B 站等 7 个网站，没字幕也能 AI 转写</p>
+          </div>
+          <div class="frame">
+            <svg class="photo" width="388" height="192" viewBox="0 0 388 192" aria-hidden="true">
+              <defs>
+                <linearGradient id="ph-sky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#4f4f4f" />
+                  <stop offset=".55" stop-color="#6c6c6c" />
+                  <stop offset="1" stop-color="#7a7a7a" />
+                </linearGradient>
+                <radialGradient id="ph-sun" cx=".7" cy=".3" r=".3">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".42" />
+                  <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="ph-mist" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity="0" />
+                  <stop offset=".5" stop-color="#fff" stop-opacity=".14" />
+                  <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                </linearGradient>
+                <filter id="ph-b3" x="-.1" y="-.3" width="1.2" height="1.6">
+                  <feGaussianBlur stdDeviation="2.4" />
+                </filter>
+                <filter id="ph-b2" x="-.1" y="-.3" width="1.2" height="1.6">
+                  <feGaussianBlur stdDeviation="1.5" />
+                </filter>
+                <filter id="ph-b1" x="-.1" y="-.3" width="1.2" height="1.6">
+                  <feGaussianBlur stdDeviation=".8" />
+                </filter>
+              </defs>
+              <rect width="388" height="192" fill="url(#ph-sky)" />
+              <rect width="388" height="192" fill="url(#ph-sun)" />
+              <path
+                d="M118 40l5 3.2l5 -3.2M131 47l4 2.6l4 -2.6"
+                fill="none"
+                stroke="#262626"
+                stroke-width="1.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                filter="url(#ph-b3)"
+                fill="#5e5e5e"
+                d="M-10 104 C30 92 52 86 84 94 C118 102 140 80 176 82 C214 84 236 100 270 96 C306 92 330 78 360 84 C380 88 392 92 400 94 V200 H-10Z"
+              />
+              <rect y="86" width="388" height="42" fill="url(#ph-mist)" />
+              <path
+                filter="url(#ph-b2)"
+                fill="#464646"
+                d="M-10 124 C26 110 58 104 92 116 C126 128 150 108 190 110 C228 112 250 126 286 120 C320 114 346 104 400 112 V200 H-10Z"
+              />
+              <rect y="110" width="388" height="38" fill="url(#ph-mist)" opacity=".8" />
+              <path
+                filter="url(#ph-b1)"
+                fill="#303030"
+                d="M-10 142 C40 128 70 126 110 136 C150 146 180 130 220 132 C260 134 290 148 330 142 C360 138 380 132 400 134 V200 H-10Z"
+              />
+              <path
+                fill="#181818"
+                d="M-10 162 C44 150 96 156 140 160 C190 164 230 150 280 154 C330 158 360 166 400 160 V200 H-10Z"
+              />
+            </svg>
+            <svg class="pgrain" width="388" height="192" aria-hidden="true">
+              <filter id="pg" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="5" />
+                <feColorMatrix type="saturate" values="0" />
+              </filter>
+              <rect width="100%" height="100%" filter="url(#pg)" />
+            </svg>
+            <div class="shade"></div>
+            <div class="subs">
+              <span class="o" lang="en">Tiny habits <em class="w">compound</em> over time.</span
+              ><span class="t">微小的习惯会随时间不断累积。</span>
+            </div>
+            <div class="ctl">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z"
+                />
+                <path
+                  d="M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z"
+                />
+              </svg>
+              <div class="prog"><i></i><b></b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- page translation -->
+        <div class="card c-page">
+          <div class="bd"></div>
+          <div class="hd">
+            <b>网页翻译</b>
+            <p>整页双语对照</p>
+          </div>
+          <div class="vis v-page">
+            <div class="sheet">
+              <div class="bar"><i></i><i></i><i></i></div>
+              <div class="body">
+                <p class="o" lang="en">As long as you’re alive,<br />there’s no bad ending.</p>
+                <p class="t">只要你还活着，<br />就没有真正的结局。</p>
+                <p class="o" lang="en">Even the days you spent aimlessly</p>
+              </div>
+            </div>
+            <div class="fbtn"><img src="../../../src/assets/icons/read-frog.png" alt="" /></div>
+          </div>
+        </div>
+
+        <!-- save words -->
+        <div class="card c-save">
+          <div class="bd"></div>
+          <div class="hd">
+            <b>笔记库</b>
+            <p>生词和原句一起存下来</p>
+          </div>
+          <div class="vis v-save">
+            <p class="sent" lang="en">It was pure <mark>serendipity</mark><br />that we met.</p>
+            <div class="menu-leak"></div>
+            <div class="menu">
+              <div class="mh">
+                <b lang="en">serendipity</b><span lang="en">/ˌserənˈdɪpəti/</span>
+              </div>
+              <p class="md">不经意间遇见美好事物的运气。</p>
+            </div>
+            <div class="hl" id="save-hl">
+              <svg class="i" viewBox="0 0 24 24">
+                <path
+                  d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18"
+                />
+                <path d="M13 8l2 0" />
+                <path d="M13 12l2 0" /></svg
+              >保存到笔记库
+            </div>
+            <div class="mi d1">
+              <svg class="i" viewBox="0 0 24 24">
+                <path d="M15 8a5 5 0 0 1 0 8" />
+                <path d="M17.7 5a9 9 0 0 1 0 14" />
+                <path
+                  d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"
+                /></svg
+              >朗读
+            </div>
+            <div class="mi d2">
+              <svg class="i" viewBox="0 0 24 24">
+                <path
+                  d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"
+                /></svg
+              >讲语法
+            </div>
+            <div class="mi d3">
+              <svg class="i" viewBox="0 0 24 24">
+                <path d="M9 6.371c0 4.418 -2.239 6.629 -5 6.629" />
+                <path d="M4 6.371h7" />
+                <path d="M5 9c0 2.144 2.252 3.908 6 4" />
+                <path d="M12 20l4 -9l4 9" />
+                <path d="M19.1 18h-6.2" />
+                <path d="M6.694 3l.793 .582" /></svg
+              >翻译
+            </div>
+          </div>
+        </div>
+
+        <!-- flashcard review -->
+        <div class="card c-rev">
+          <div class="bd"></div>
+          <div class="hd">
+            <b>闪卡复习</b>
+            <p>在你快忘的时候安排复习</p>
+          </div>
+          <div class="vis v-rev">
+            <svg class="dust" width="202" height="40" aria-hidden="true">
+              <g fill="#fff">
+                <circle cx="19.6" cy="18.4" r="0.61" opacity="0.47" />
+                <circle cx="162.9" cy="31.6" r="0.56" opacity="0.32" />
+                <circle cx="38.2" cy="11.4" r="0.55" opacity="0.35" />
+                <circle cx="178.5" cy="29.0" r="0.67" opacity="0.44" />
+                <circle cx="16.1" cy="6.2" r="0.54" opacity="0.25" />
+                <circle cx="186.0" cy="9.0" r="0.6" opacity="0.38" />
+              </g>
+            </svg>
+            <div
+              class="haze"
+              style="
+                left: 96px;
+                top: 140px;
+                width: 80px;
+                height: 50px;
+                background: rgb(89 212 153 / 0.3);
+              "
+            ></div>
+            <div class="stack">
+              <i></i><i></i>
+              <div class="fc">
+                <b lang="en">ephemeral</b><span lang="en">/ɪˈfemərəl/</span
+                ><em>短暂的；转瞬即逝的。</em>
+              </div>
+            </div>
+            <div class="due">3 天后复习</div>
+            <div class="grades">
+              <span>再来一次</span><span>困难</span><span class="on">良好</span><span>简单</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI assistants (MCP) -->
+        <div class="card c-chat">
+          <div class="bd"></div>
+          <div class="hd">
+            <b>AI 助手接入（MCP）</b>
+            <p>在对话里测验、存生词</p>
+          </div>
+          <div class="vis v-chat">
+            <div class="pool" style="left: 27px; top: 166px"></div>
+            <div class="msgs">
+              <div class="me">考考我的单词</div>
+              <div class="ai"><b lang="en">resilient</b> 是什么意思？</div>
+              <div class="me">有韧性的。<br />也帮我存一下 <span lang="en">nuance</span></div>
+              <div class="tool good">
+                <svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10" /></svg>已记为「良好」
+              </div>
+              <div class="tool lit">
+                <svg class="i" viewBox="0 0 24 24">
+                  <path
+                    d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18"
+                  />
+                  <path d="M13 8l2 0" />
+                  <path d="M13 12l2 0" /></svg
+                ><span>已保存到笔记库 · <span lang="en">nuance</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- works with (2 columns) -->
+        <div class="card c-wall">
+          <div class="bd"></div>
+          <div class="backdrop"></div>
+          <!-- top row: X, the file types, the assistants; bottom row: the video sites, offset half
+               a column. Empty tiles at each end fade out (x: -22 / 412 on top, 9 / 443 below). -->
+          <span class="tile r3" style="left: -22px; top: 64px"></span>
+          <span class="tile r1" style="left: 40px; top: 64px"
+            ><img src="assets/x.svg" style="width: 19px; height: 19px" alt="X"
+          /></span>
+          <span class="tile" style="left: 102px; top: 64px">
+            <svg
+              class="doc"
+              width="40"
+              height="48"
+              viewBox="0 0 40 48"
+              overflow="visible"
+              role="img"
+              aria-label="WEB"
+            >
+              <defs>
+                <linearGradient id="dp-aweb" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#42464f" />
+                  <stop offset="1" stop-color="#25282e" />
+                </linearGradient>
+                <linearGradient id="df-aweb" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#70757f" />
+                  <stop offset="1" stop-color="#474b54" />
+                </linearGradient>
+                <linearGradient id="dr-aweb" x1="0" y1="0" x2=".7" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".5" />
+                  <stop offset=".55" stop-color="#fff" stop-opacity=".08" />
+                  <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="db-aweb" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#6aa0ff" />
+                  <stop offset="1" stop-color="#2f69e4" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M10 1H28L37 10V43Q37 47 33 47H10Q6 47 6 43V5Q6 1 10 1Z"
+                fill="url(#dp-aweb)"
+              />
+              <path
+                d="M10 1H28L37 10V43Q37 47 33 47H10Q6 47 6 43V5Q6 1 10 1Z"
+                fill="none"
+                stroke="url(#dr-aweb)"
+                stroke-width="1"
+              />
+              <path d="M28 1V7Q28 10 31 10H37Z" fill="url(#df-aweb)" />
+              <rect x="11" y="12" width="13" height="2" rx="1" fill="#fff" fill-opacity=".26" />
+              <rect x="11" y="17" width="20" height="2" rx="1" fill="#fff" fill-opacity=".18" />
+              <g
+                style="
+                  filter: drop-shadow(0 0 1.5px rgb(80 140 255 / 0.7))
+                    drop-shadow(0 0 7px rgb(80 140 255 / 0.5));
+                "
+              >
+                <rect x="1" y="24" width="34" height="16" rx="4" fill="url(#db-aweb)" />
+                <rect
+                  x="1.5"
+                  y="24.5"
+                  width="33"
+                  height="15"
+                  rx="3.5"
+                  fill="none"
+                  stroke="#fff"
+                  stroke-opacity=".28"
+                  stroke-width="1"
+                />
+              </g>
+              <text
+                x="18"
+                y="35.74"
+                text-anchor="middle"
+                font-family="Inter, sans-serif"
+                font-weight="800"
+                font-size="10.4"
+                letter-spacing="0.3"
+                fill="#fff"
+              >
+                WEB
+              </text>
+            </svg>
+          </span>
+          <span class="tile" style="left: 164px; top: 64px">
+            <svg
+              class="doc"
+              width="40"
+              height="48"
+              viewBox="0 0 40 48"
+              overflow="visible"
+              role="img"
+              aria-label="PDF"
+            >
+              <defs>
+                <linearGradient id="dp-apdf" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#42464f" />
+                  <stop offset="1" stop-color="#25282e" />
+                </linearGradient>
+                <linearGradient id="df-apdf" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#70757f" />
+                  <stop offset="1" stop-color="#474b54" />
+                </linearGradient>
+                <linearGradient id="dr-apdf" x1="0" y1="0" x2=".7" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".5" />
+                  <stop offset=".55" stop-color="#fff" stop-opacity=".08" />
+                  <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="db-apdf" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#ff7466" />
+                  <stop offset="1" stop-color="#d8352b" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M10 1H28L37 10V43Q37 47 33 47H10Q6 47 6 43V5Q6 1 10 1Z"
+                fill="url(#dp-apdf)"
+              />
+              <path
+                d="M10 1H28L37 10V43Q37 47 33 47H10Q6 47 6 43V5Q6 1 10 1Z"
+                fill="none"
+                stroke="url(#dr-apdf)"
+                stroke-width="1"
+              />
+              <path d="M28 1V7Q28 10 31 10H37Z" fill="url(#df-apdf)" />
+              <rect x="11" y="12" width="13" height="2" rx="1" fill="#fff" fill-opacity=".26" />
+              <rect x="11" y="17" width="20" height="2" rx="1" fill="#fff" fill-opacity=".18" />
+              <g
+                style="
+                  filter: drop-shadow(0 0 1.5px rgb(255 92 80 / 0.7))
+                    drop-shadow(0 0 7px rgb(255 92 80 / 0.5));
+                "
+              >
+                <rect x="1" y="24" width="34" height="16" rx="4" fill="url(#db-apdf)" />
+                <rect
+                  x="1.5"
+                  y="24.5"
+                  width="33"
+                  height="15"
+                  rx="3.5"
+                  fill="none"
+                  stroke="#fff"
+                  stroke-opacity=".28"
+                  stroke-width="1"
+                />
+              </g>
+              <text
+                x="18"
+                y="35.74"
+                text-anchor="middle"
+                font-family="Inter, sans-serif"
+                font-weight="800"
+                font-size="10.4"
+                letter-spacing="0.3"
+                fill="#fff"
+              >
+                PDF
+              </text>
+            </svg>
+          </span>
+          <span class="tile" style="left: 226px; top: 64px">
+            <svg
+              class="doc"
+              width="40"
+              height="48"
+              viewBox="0 0 40 48"
+              overflow="visible"
+              role="img"
+              aria-label="EPUB"
+            >
+              <defs>
+                <linearGradient id="dp-aepub" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#42464f" />
+                  <stop offset="1" stop-color="#25282e" />
+                </linearGradient>
+                <linearGradient id="df-aepub" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#70757f" />
+                  <stop offset="1" stop-color="#474b54" />
+                </linearGradient>
+                <linearGradient id="dr-aepub" x1="0" y1="0" x2=".7" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".5" />
+                  <stop offset=".55" stop-color="#fff" stop-opacity=".08" />
+                  <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="db-aepub" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#45d3a6" />
+                  <stop offset="1" stop-color="#17a078" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M10 1H28L37 10V43Q37 47 33 47H10Q6 47 6 43V5Q6 1 10 1Z"
+                fill="url(#dp-aepub)"
+              />
+              <path
+                d="M10 1H28L37 10V43Q37 47 33 47H10Q6 47 6 43V5Q6 1 10 1Z"
+                fill="none"
+                stroke="url(#dr-aepub)"
+                stroke-width="1"
+              />
+              <path d="M28 1V7Q28 10 31 10H37Z" fill="url(#df-aepub)" />
+              <rect x="11" y="12" width="13" height="2" rx="1" fill="#fff" fill-opacity=".26" />
+              <rect x="11" y="17" width="20" height="2" rx="1" fill="#fff" fill-opacity=".18" />
+              <g
+                style="
+                  filter: drop-shadow(0 0 1.5px rgb(52 205 150 / 0.7))
+                    drop-shadow(0 0 7px rgb(52 205 150 / 0.5));
+                "
+              >
+                <rect x="1" y="24" width="34" height="16" rx="4" fill="url(#db-aepub)" />
+                <rect
+                  x="1.5"
+                  y="24.5"
+                  width="33"
+                  height="15"
+                  rx="3.5"
+                  fill="none"
+                  stroke="#fff"
+                  stroke-opacity=".28"
+                  stroke-width="1"
+                />
+              </g>
+              <text
+                x="18"
+                y="35.17"
+                text-anchor="middle"
+                font-family="Inter, sans-serif"
+                font-weight="800"
+                font-size="8.8"
+                letter-spacing="0.3"
+                fill="#fff"
+              >
+                EPUB
+              </text>
+            </svg>
+          </span>
+          <span class="tile" style="left: 288px; top: 64px"
+            ><img src="assets/openai.svg" style="width: 22px; height: 22px" alt="ChatGPT"
+          /></span>
+          <span class="tile r1" style="left: 350px; top: 64px"
+            ><img src="../icons/ai/claude-color.svg" style="width: 22px; height: 22px" alt="Claude"
+          /></span>
+          <span class="tile r3" style="left: 412px; top: 64px"></span>
+          <span class="tile r3" style="left: 9px; top: 124px"></span>
+          <span class="tile r1" style="left: 71px; top: 124px"
+            ><img src="assets/udemy.svg" style="height: 24px" alt="Udemy"
+          /></span>
+          <span class="tile" style="left: 133px; top: 124px"
+            ><img src="assets/youtube.svg" style="height: 19px" alt="YouTube"
+          /></span>
+          <span class="tile" style="left: 195px; top: 124px"
+            ><img src="assets/bilibili.svg" style="height: 24px" alt="Bilibili"
+          /></span>
+          <span class="tile" style="left: 257px; top: 124px"
+            ><img src="assets/netflix.svg" style="height: 24px" alt="Netflix"
+          /></span>
+          <span class="tile" style="left: 319px; top: 124px"
+            ><img
+              src="../../../src/assets/icons/prime-video.png"
+              style="height: 27px; border-radius: 22%"
+              alt="Prime Video"
+          /></span>
+          <span class="tile r1" style="left: 381px; top: 124px"
+            ><img src="assets/edx.svg" style="height: 22px" alt="edX"
+          /></span>
+          <span class="tile r3" style="left: 443px; top: 124px"></span>
+          <div class="cap">
+            <b>在你阅读和观看的地方都能用</b>
+            <p>视频、网页、PDF、电子书和 AI 聊天</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-fade" aria-hidden="true"></div>
+
+      <div class="grain" aria-hidden="true">
+        <svg width="100%" height="100%">
+          <filter
+            id="fg-grain"
+            x="0"
+            y="0"
+            width="100%"
+            height="100%"
+            color-interpolation-filters="sRGB"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.72"
+              numOctaves="4"
+              seed="23"
+              stitchTiles="stitch"
+              result="noise"
+            />
+            <feComponentTransfer in="noise">
+              <feFuncR type="linear" slope="1.5" intercept="-0.25" />
+              <feFuncG type="linear" slope="1.5" intercept="-0.25" />
+              <feFuncB type="linear" slope="1.5" intercept="-0.25" />
+            </feComponentTransfer>
+          </filter>
+          <rect width="100%" height="100%" filter="url(#fg-grain)" />
+        </svg>
+      </div>
+    </div>
+    <script>
+      /* Dithered dissolve: the lit row crumbles over its last ~12px, so the fade starts at 90% of
+         the row's width. */
+      function dissolve(w, h, o) {
+        const grad = `<linearGradient id='g' x1='${o.linear[0]}' y1='0' x2='${o.linear[1]}' y2='0'><stop offset='0' stop-color='#fff'/><stop offset='1' stop-color='#000'/></linearGradient>`
+        const s = o.spread,
+          k = o.slope
+        const svg =
+          `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs>${grad}` +
+          `<filter id='d' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'>` +
+          `<feTurbulence type='fractalNoise' baseFrequency='${o.freq}' numOctaves='2' seed='${o.seed}' result='n'/>` +
+          `<feColorMatrix in='SourceGraphic' type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0' result='a'/>` +
+          `<feColorMatrix in='n' type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0' result='b'/>` +
+          `<feComposite in='a' in2='b' operator='arithmetic' k1='0' k2='1' k3='${s}' k4='${-s / 2}'/>` +
+          `<feComponentTransfer><feFuncA type='linear' slope='${k}' intercept='${-k * 0.5 + 0.5}'/></feComponentTransfer>` +
+          `</filter></defs><rect width='100%' height='100%' fill='url(#g)' filter='url(#d)'/></svg>`
+        return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+      }
+      const hl = document.getElementById("save-hl")
+      const r = hl.getBoundingClientRect()
+      const m = dissolve(Math.round(r.width), Math.round(r.height), {
+        linear: [0.9, 1.02],
+        freq: 0.9,
+        seed: 3,
+        spread: 0.9,
+        slope: 4,
+      })
+      for (const p of ["maskImage", "webkitMaskImage"]) hl.style[p] = m
+      for (const p of ["maskSize", "webkitMaskSize"]) hl.style[p] = "100% 100%"
+      for (const p of ["maskRepeat", "webkitMaskRepeat"]) hl.style[p] = "no-repeat"
+    </script>
+  </body>
+</html>

@@ -1,8 +1,8 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { useCallback } from "react"
 import { HelpTooltip } from "@/components/help-tooltip"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
 import { AutosavedJsonCodeEditorField } from "./components/autosaved-json-code-editor-field"
 import { withForm } from "./form"
@@ -35,7 +35,7 @@ function parseHeadersJson(
 }
 
 function toJson(headers: APIProviderConfig["headers"]) {
-  return headers ? JSON.stringify(headers, null, 2) : ""
+  return headers && Object.keys(headers).length > 0 ? JSON.stringify(headers, null, 2) : ""
 }
 
 const EXAMPLE_HEADERS_PLACEHOLDER = {
@@ -48,9 +48,13 @@ export const ProviderHeadersField = withForm({
     const providerConfig = useSelector(form.store, (state) => state.values)
     const isLLMProvider = isLLMProviderConfig(providerConfig)
 
+    // The field commits nothing (undefined) only once cleared of headers the
+    // provider had: they are saved as none ({}), a value Google Drive sync
+    // carries to the user's other browsers, where headers left out of a
+    // provider are not taken away.
     const handleHeadersCommit = useCallback(
       (value: Record<string, unknown> | undefined) => {
-        form.setFieldValue("headers", value)
+        form.setFieldValue("headers", value ?? {})
       },
       [form],
     )

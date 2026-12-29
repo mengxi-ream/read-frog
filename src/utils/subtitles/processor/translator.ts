@@ -9,12 +9,12 @@ import type { SubtitlePromptContext } from "@/types/content"
 import type { ErrorAction } from "@/utils/error-action"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
+import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { DEFAULT_PROVIDER_CONFIG, isLLMProviderConfig } from "@read-frog/providers"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { classifySerializedProvider } from "@/utils/analytics-provider"
 import { getLocalConfig } from "@/utils/config/storage"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { TRANSLATION_BATCH_SIZE } from "@/utils/constants/subtitles"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { cleanText } from "@/utils/content/utils"
@@ -23,7 +23,11 @@ import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { Sha256Hex } from "@/utils/hash"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
-import { normalizePromptContextValue } from "@/utils/host/translate/translate-text"
+import {
+  normalizePromptContextValue,
+  providerNeedsReselectTitle,
+  toastProviderNeedsReselect,
+} from "@/utils/host/translate/translate-text"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -36,7 +40,10 @@ import {
   HostedAiProviderUnavailableError,
   serializeProviderRef,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { getRequestErrorMetaChain } from "@/utils/request/retry-policy"
 
 const log = createLogger("subtitles/processor/translator")
@@ -122,6 +129,8 @@ export interface SubtitlesVideoContext {
   videoDescription?: string | null
   subtitlesTextContent: string
   summary?: string | null
+  /** Whether AI segmentation cut the lines: the switch as it was then, which it may not be now. */
+  aiSegmentation?: boolean
 }
 
 /**
@@ -165,7 +174,10 @@ async function buildSubtitleHashComponents(
     targetCode: Config["language"]["targetCode"]
   },
   enableAIContentAware: boolean,
-  subtitlesTextContent: string,
+  {
+    subtitlesTextContent,
+    aiSegmentation,
+  }: Pick<SubtitlesVideoContext, "subtitlesTextContent" | "aiSegmentation">,
   glossaryTerms: readonly MatchedTerm[],
 ): Promise<string[]> {
   const preparedText = prepareTranslationText(text)
@@ -214,6 +226,13 @@ async function buildSubtitleHashComponents(
     hashComponents.push(`transcript:${transcriptIdentity}`)
   }
 
+  // A line is translated in a batch with the lines around it, and those are other lines once AI
+  // segmentation cuts them: a line cut in the middle of its sentence comes back holding words of
+  // the next. Added only when on, so what is cached for everyone else is kept.
+  if (aiSegmentation) {
+    hashComponents.push("aiSegmentation=true")
+  }
+
   return hashComponents
 }
 
@@ -244,7 +263,7 @@ async function translateSingleSubtitle(
     providerRef,
     { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
     enableAIContentAware,
-    videoContext.subtitlesTextContent,
+    videoContext,
     glossaryTerms,
   )
 
@@ -273,7 +292,18 @@ export type SubtitlesProviderResolution<
       error: HostedAiProviderUnavailableError
     }
   | { status: "notPromptable" }
+  /** Gone or turned off (`isUsableProviderRef`): `provider` is what the id resolves to, if anything. */
+  | { status: "unusable"; provider: ResolvedProviderRef | null }
   | { status: "none" }
+
+/**
+ * The subtitles provider is gone or turned off (`isUsableProviderRef`), here or on a synced
+ * device. Every batch would fail the same way until the reader chooses again, so translation
+ * holds rather than taking the cues for translated (`TranslationCoordinator`).
+ */
+export class SubtitlesProviderNeedsReselectError extends Error {
+  override name = "SubtitlesProviderNeedsReselectError"
+}
 
 /** Reports without announcing, so callers can tell a plan/quota refusal from "nothing selected". */
 export async function resolveSubtitlesProvider(
@@ -297,8 +327,10 @@ export async function resolveSubtitlesProvider(
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  if (!resolved) {
-    return { status: "none" }
+  // Missing or turned off: line translation asks for a new choice
+  // (`translateSubtitles`), and the summary panel asks for a model.
+  if (!isUsableProviderRef(resolved)) {
+    return { status: "unusable", provider: resolved }
   }
   try {
     if (task !== "lineTranslation") {
@@ -380,14 +412,17 @@ function announceSubtitlesProviderResolution(
   return resolution.status === "ok" ? resolution.ref : null
 }
 
-/** Whether the subtitles provider is an AI (an LLM or Built-in AI) rather than a translation service. */
+/**
+ * Whether the subtitles provider is an AI (an LLM or Built-in AI) rather than a translation
+ * service. Not one that is turned off: it serves nothing (`resolveSubtitlesProvider`).
+ */
 export function isSubtitlesProviderAi(config: Config): boolean {
   const resolved = resolveProviderRefForCapability(
     "videoSubtitles",
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  return !!resolved && canResolvedProviderRefGenerateText(resolved)
+  return isUsableProviderRef(resolved) && canResolvedProviderRefGenerateText(resolved)
 }
 
 /**
@@ -442,7 +477,7 @@ export async function translateSubtitleWithMachine(text: string): Promise<string
     MACHINE_PLACEHOLDER_PROVIDER_REF,
     { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
     false,
-    "",
+    { subtitlesTextContent: "" },
     [],
   )
   return await sendMessage("translateSubtitleWithMachine", {
@@ -504,7 +539,8 @@ export async function translateSubtitles(
   }
 
   // A guest or a spent pool is thrown rather than blanked: the cues stay untranslated
-  // instead of passing as translated, and the caller asks to log in or upgrade.
+  // instead of passing as translated, and the caller asks to log in, upgrade or buy a credit
+  // pack.
   const resolution = await resolveSubtitlesProvider(config, "lineTranslation")
   if (resolution.status === "hostedUnavailable" && getBuiltInAiRefusalKind(resolution.error)) {
     throw resolution.error
@@ -515,6 +551,13 @@ export async function translateSubtitles(
   // translated, and nothing short of a reload would ask for them again.
   if (resolution.status === "hostedUnavailable") {
     throw resolution.error
+  }
+  // Gone or turned off: it asks for a new choice, as page and input translation do, and is
+  // thrown for the same reason. Blanked, the cues would pass as translated, and choosing
+  // again would not bring them back.
+  if (resolution.status === "unusable") {
+    toastProviderNeedsReselect(resolution.provider)
+    throw new SubtitlesProviderNeedsReselectError(providerNeedsReselectTitle(resolution.provider))
   }
   if (!providerRef) {
     return fragments.map((f) => ({ ...f, translation: "" }))
@@ -618,7 +661,7 @@ export async function streamTranslateSubtitleLine(
       providerRef,
       { sourceCode: langConfig.sourceCode, targetCode: langConfig.targetCode },
       config.pageTranslation.enableAIContentAware,
-      videoContext.subtitlesTextContent,
+      videoContext,
       glossaryTerms,
     )),
   )

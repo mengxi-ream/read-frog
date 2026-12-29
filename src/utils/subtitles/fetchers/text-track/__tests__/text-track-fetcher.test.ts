@@ -224,6 +224,88 @@ describe("TextTrackFetcher", () => {
     await expect(fetcher.fetch()).resolves.toEqual([{ text: "hello", start: 0, end: 1000 }])
   })
 
+  it("reads the reader's pick in the player over the caller's source tracks, while it shows", async () => {
+    const source = new FakeTrack("subtitles", "English", "en", "disabled")
+    source.loadCues("hello")
+    const translation = new FakeTrack("subtitles", "Español", "es", "showing")
+    translation.loadCues("hola")
+    const fetcher = new TextTrackFetcher({
+      resolveVideo: () => videoWith(source, translation),
+      getVideoId: () => "1",
+      isSourceTrack: (track) => track.language === "en",
+      isPlayerPick: (track) => track.language === "es",
+    })
+
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hola", start: 0, end: 1000 }])
+
+    translation.mode = "disabled"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hello", start: 0, end: 1000 }])
+  })
+
+  it("counts a track that gave no cues as the same track, until the reader picks another", async () => {
+    const empty = new FakeTrack("subtitles", "English", "en", "showing")
+    const spanish = new FakeTrack("subtitles", "Español", "es", "disabled")
+    const fetcher = createFetcher(videoWith(empty, spanish))
+
+    const load = fetcher.fetch().catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(TEXT_TRACK_CUE_WAIT_TIMEOUT_MS)
+    await expect(load).resolves.toBeInstanceOf(Error)
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+
+    empty.mode = "disabled"
+    spanish.mode = "showing"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+  })
+
+  it("does not take a video missing for a moment for a track change", async () => {
+    const track = new FakeTrack("subtitles", "English", "en", "showing")
+    track.loadCues("hello")
+    let video: HTMLVideoElement | null = videoWith(track)
+    const fetcher = new TextTrackFetcher({ resolveVideo: () => video, getVideoId: () => "1" })
+    await fetcher.fetch()
+
+    video = null
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+  })
+
+  it("does not pass one track's cues for another whose load failed", async () => {
+    const english = new FakeTrack("subtitles", "English", "en", "showing")
+    english.loadCues("hello")
+    const empty = new FakeTrack("subtitles", "Español", "es", "disabled")
+    const fetcher = createFetcher(videoWith(english, empty))
+    await fetcher.fetch()
+
+    english.mode = "disabled"
+    empty.mode = "showing"
+    const load = fetcher.fetch().catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(TEXT_TRACK_CUE_WAIT_TIMEOUT_MS)
+    await load
+
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+  })
+
+  it("hides the track the reader switches to again after a reload cleaned up", () => {
+    const english = new FakeTrack("subtitles", "English", "en", "showing")
+    const spanish = new FakeTrack("subtitles", "Español", "es", "disabled")
+    const video = videoWith(english, spanish)
+    const tracks = video.textTracks as unknown as FakeTrackList
+    const fetcher = createFetcher(video)
+    fetcher.hideNativeSubtitles()
+
+    english.mode = "disabled"
+    spanish.mode = "showing"
+    tracks.emit("change")
+    fetcher.cleanup()
+    expect(spanish.mode).toBe("showing")
+
+    fetcher.hideNativeSubtitles()
+    expect(spanish.mode).toBe("hidden")
+    spanish.mode = "showing"
+    tracks.emit("change")
+    expect(spanish.mode).toBe("hidden")
+  })
+
   it("leaves captions on that the reader turned on while the check found none", async () => {
     const track = new FakeTrack("subtitles", "English", "en", "disabled")
     const fetcher = createFetcher(videoWith(track))

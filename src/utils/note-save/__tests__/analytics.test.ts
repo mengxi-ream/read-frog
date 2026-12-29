@@ -23,8 +23,18 @@ describe("createNoteSaveCompletedEvent", () => {
       note_count: 1,
       path: "create_notebase",
       is_guide: true,
+      destination: "notebase",
       outcome: "success",
     })
+  })
+
+  it("names the app a save went to, and says when the app already had the note", () => {
+    expect(
+      createNoteSaveCompletedEvent({ ...COMPLETION, destination: "anki", duplicate: true }),
+    ).toMatchObject({ destination: "anki", duplicate: true })
+    expect(
+      createNoteSaveCompletedEvent({ ...COMPLETION, destination: "maimemo", duplicate: false }),
+    ).not.toHaveProperty("duplicate")
   })
 
   it("carries the failure reason of a save that did not", () => {

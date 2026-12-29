@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { canSplitGiantWithoutStrandingOwnText, walkAndLabelElement } from "../traversal"
@@ -29,13 +30,13 @@ describe("canSplitGiantWithoutStrandingOwnText", () => {
         `Since the light from your flash is instantaneous<i>as long as you are at sync speed</i>`,
     )
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(false)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(false)
   })
 
   it("allows the split when the container owns no text at all (docs.docker.com)", () => {
     const root = walked(`<p>First paragraph</p><em>2026-08-17</em><p>Second paragraph</p>`)
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(true)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(true)
   })
 
   it("allows the split when only whitespace sits between block children", () => {
@@ -44,7 +45,7 @@ describe("canSplitGiantWithoutStrandingOwnText", () => {
       <p>Second paragraph</p>
     `)
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(true)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(true)
   })
 
   it("allows the split when the container owns prose but has no block child", () => {
@@ -52,7 +53,22 @@ describe("canSplitGiantWithoutStrandingOwnText", () => {
     // translate path takes its single-node branch without a block child.
     const root = walked(`bare sentence one<span>an inline fragment</span>bare sentence two`)
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(true)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(true)
+  })
+
+  it("refuses in translationOnly when an in-text button ends a run", () => {
+    // translationOnly translates the button on its own, so the walker takes its
+    // run path there and translates the container's own text with it.
+    const root = walked(
+      `Thanks <button>@Alex</button> for the report<span>an inline fragment</span> and the rest.`,
+    )
+    const translationOnlyConfig: Config = {
+      ...DEFAULT_CONFIG,
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
+    }
+
+    expect(canSplitGiantWithoutStrandingOwnText(root, translationOnlyConfig, "walk-1")).toBe(false)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(true)
   })
 
   it.each([
@@ -64,13 +80,13 @@ describe("canSplitGiantWithoutStrandingOwnText", () => {
   ])("allows the split when the only own text is %s", (_label, stray) => {
     const root = walked(`<p>First paragraph</p>${stray}<p>Second paragraph</p>`)
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(true)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(true)
   })
 
   it("refuses for CJK own text, which carries no ASCII letters", () => {
     const root = walked(`<p>First paragraph</p>这是正文，不能被拆掉<p>Second paragraph</p>`)
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(false)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(false)
   })
 
   it("ignores script and style bodies, which are never bare text children", () => {
@@ -79,6 +95,6 @@ describe("canSplitGiantWithoutStrandingOwnText", () => {
         `<style>.a { color: red }</style><p>Second paragraph</p>`,
     )
 
-    expect(canSplitGiantWithoutStrandingOwnText(root)).toBe(true)
+    expect(canSplitGiantWithoutStrandingOwnText(root, DEFAULT_CONFIG, "walk-1")).toBe(true)
   })
 })

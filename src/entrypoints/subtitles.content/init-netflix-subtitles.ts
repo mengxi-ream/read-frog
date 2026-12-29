@@ -3,9 +3,9 @@ import {
   NETFLIX_PLAYER_SELECTOR,
   NETFLIX_WATCH_POLL_INTERVAL_MS,
 } from "@/utils/constants/subtitles"
-import { NetflixSubtitlesFetcher } from "@/utils/subtitles/fetchers"
 import { getNetflixMovieId } from "@/utils/subtitles/video-id"
 import { bindSubtitlesToggleShortcut } from "./bind-subtitles-toggle-shortcut"
+import { NATIVE_SUBTITLES_SOURCES } from "./platforms/native-fetchers"
 import { getNetflixConfig } from "./platforms/netflix/config"
 import {
   mountNetflixTranslateButton,
@@ -24,7 +24,7 @@ export function initNetflixSubtitles(ctx: ContentScriptContext) {
   const config = getNetflixConfig()
   const adapter = new UniversalVideoAdapter({
     config,
-    fetchers: { native: () => new NetflixSubtitlesFetcher() },
+    fetchers: { native: NATIVE_SUBTITLES_SOURCES.netflix.createFetcher },
   })
   let initPromise: Promise<void> | null = null
   let initialized = false

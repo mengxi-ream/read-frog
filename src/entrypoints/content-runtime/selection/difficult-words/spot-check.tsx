@@ -1,5 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { SpotCheckView } from "./session"
+import type { SubscribeActivityElsewhere } from "@/hooks/use-user-settled"
 import { IconX } from "@tabler/icons-react"
 import { useEffect, useEffectEvent, useId } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -11,6 +12,7 @@ import {
   UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
+import { CLEAR_OF_IN_PAGE_PANEL, readInPagePanelLeft } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
 
 // The top right corner, where the level picker shows too.
@@ -24,7 +26,7 @@ const POINTER_MARGIN = 24
 /** Whether a pointer at (x, y) is where the card would show, or close to it. */
 function isOverSpotCheck(x: number, y: number): boolean {
   return (
-    x >= window.innerWidth - CARD_EDGE - CARD_WIDTH - POINTER_MARGIN &&
+    x >= (readInPagePanelLeft() ?? window.innerWidth) - CARD_EDGE - CARD_WIDTH - POINTER_MARGIN &&
     y <= CARD_EDGE + CARD_MAX_HEIGHT + POINTER_MARGIN
   )
 }
@@ -33,9 +35,17 @@ function isOverSpotCheck(x: number, y: number): boolean {
  * Mounted while words wait to be asked about: calls `onSettled` once the
  * reader has settled on the page (`useUserSettled`). A card that came up
  * under the pointer could be answered by a press meant for the page.
+ * `subscribeActivity` tells of reading in the book of the ebook reader,
+ * frames of the page the window does not hear.
  */
-export function SpotCheckStart({ onSettled }: { onSettled: () => void }) {
-  const settled = useUserSettled(true, isOverSpotCheck)
+export function SpotCheckStart({
+  onSettled,
+  subscribeActivity,
+}: {
+  onSettled: () => void
+  subscribeActivity?: SubscribeActivityElsewhere
+}) {
+  const settled = useUserSettled(true, isOverSpotCheck, subscribeActivity)
   const start = useEffectEvent(onSettled)
   useEffect(() => {
     if (settled) start()
@@ -98,7 +108,7 @@ export function SpotCheck({
         "pointer-events-auto fixed top-4 right-4 w-[min(20rem,calc(100vw-2rem))] animate-in shadow-md duration-200 fade-in-0 slide-in-from-top-2 motion-reduce:animate-none print:hidden",
       )}
       // It came up on its own: a word card the reader opens draws over it.
-      style={{ zIndex: UNASKED_CARD_Z_INDEX }}
+      style={{ zIndex: UNASKED_CARD_Z_INDEX, marginRight: CLEAR_OF_IN_PAGE_PANEL }}
       onKeyDown={handleKeyDown}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
     >

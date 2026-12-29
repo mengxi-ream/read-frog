@@ -1,15 +1,24 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig, ProvidersConfig } from "@read-frog/providers"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
-import { describe, expect, it } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  DEFAULT_PROVIDER_CONFIG,
+  isAPIProviderConfig,
+  sanitizeHostedAiModels,
+} from "@read-frog/providers"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { buildFreshDefaultConfig, DEFAULT_CONFIG } from "@/utils/constants/config"
+import {
+  buildFeatureProviderPatch,
+  getAvailableFeatureKeys,
+  getShownFeatureKeys,
+} from "@/utils/constants/feature-providers"
+import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { isSystemProviderSelectorItem } from "@/utils/providers/provider-display"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,
@@ -20,11 +29,18 @@ import {
   computeProviderFallbacksAfterDeletion,
   computeSelectionToolbarCustomActionFallbacksAfterDeletion,
   findFeatureMissingProvider,
+  getActionsMovedByProviderDeletion,
   resolveLanguageDetectionConfigForModeChange,
 } from "../helpers"
 
+// The default providers, each set up with a key: a preset with none is no
+// provider a feature falls back to (`lacksItsKey`).
+const SET_UP_PROVIDERS: ProvidersConfig = DEFAULT_CONFIG.providersConfig.map((provider) =>
+  isAPIProviderConfig(provider) ? { ...provider, apiKey: "sk-test" } : provider,
+)
+
 function getProviderById(id: string): ProviderConfig {
-  const provider = DEFAULT_CONFIG.providersConfig.find((item) => item.id === id)
+  const provider = SET_UP_PROVIDERS.find((item) => item.id === id)
   if (!provider) throw new Error(`Provider "${id}" not found in DEFAULT_CONFIG.providersConfig`)
   return provider
 }
@@ -33,9 +49,10 @@ function getProviderById(id: string): ProviderConfig {
 function statusWithAllTiers(tier: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal: tier, advance: tier }
   return {
-    pools: [],
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models: testHostedAiModels(),
-    features: {
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,
@@ -92,6 +109,49 @@ describe("feature providers", () => {
             },
           },
         },
+      })
+    })
+  })
+
+  describe("the features a provider can be assigned to", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+    })
+
+    const sidePanelOn = DEFAULT_CONFIG
+    const sidePanelOff = {
+      ...DEFAULT_CONFIG,
+      sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: false },
+    }
+
+    it("has Chat only while the side panel is on", () => {
+      expect(getAvailableFeatureKeys(sidePanelOff)).not.toContain("chat")
+      expect(getShownFeatureKeys(sidePanelOff)).not.toContain("chat")
+      expect(getAvailableFeatureKeys(sidePanelOn)).toContain("chat")
+      expect(getShownFeatureKeys(sidePanelOn)).toContain("chat")
+    })
+
+    it("has no Chat on a phone, which has no side panel, whatever the switch says", () => {
+      vi.stubGlobal("navigator", {
+        userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/146.0.0.0 Mobile Safari/537.36",
+      })
+      expect(getAvailableFeatureKeys(sidePanelOn)).not.toContain("chat")
+    })
+
+    it("keeps a feature that is switched off, which only the shown list drops", () => {
+      const subtitlesOff = {
+        ...sidePanelOn,
+        videoSubtitles: { ...sidePanelOn.videoSubtitles, enabled: false },
+      }
+      expect(getAvailableFeatureKeys(subtitlesOff)).toContain("videoSubtitles")
+      expect(getShownFeatureKeys(subtitlesOff)).not.toContain("videoSubtitles")
+      expect(getShownFeatureKeys(subtitlesOff)).toContain("chat")
+    })
+
+    it("writes Chat's provider where the message box's model menu reads it", () => {
+      expect(buildFeatureProviderPatch({ chat: LUNA_PROVIDER_ID })).toEqual({
+        chat: { providerId: LUNA_PROVIDER_ID },
       })
     })
   })
@@ -185,7 +245,7 @@ describe("feature providers", () => {
       const fallbacks = computeProviderFallbacksAfterDeletion(
         "deleted-provider",
         config,
-        DEFAULT_CONFIG.providersConfig,
+        SET_UP_PROVIDERS,
       )
 
       expect(fallbacks.pageTranslation).toBe("google-translate-default")
@@ -270,6 +330,28 @@ describe("feature providers", () => {
       ])
 
       expect(fallbacks).toEqual({ noteSuggestion: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+    })
+
+    it("moves Chat off a deleted provider, to another of the user's LLM providers first", () => {
+      const config = {
+        ...DEFAULT_CONFIG,
+        chat: { ...DEFAULT_CONFIG.chat, providerId: "deleted-provider" },
+      }
+
+      expect(
+        computeProviderFallbacksAfterDeletion("deleted-provider", config, [
+          getProviderById("google-translate-default"),
+          getProviderById("openai-default"),
+        ]),
+      ).toEqual({ chat: "openai-default" })
+      // A translator cannot chat: with no LLM provider left, Chat goes back to
+      // Built-in AI, on the model Chat starts with, which is not the other features'.
+      expect(
+        computeProviderFallbacksAfterDeletion("deleted-provider", config, [
+          getProviderById("google-translate-default"),
+        ]),
+      ).toEqual({ chat: LUNA_PROVIDER_ID })
+      expect(DEFAULT_CONFIG.chat.providerId).toBe(LUNA_PROVIDER_ID)
     })
   })
 
@@ -393,7 +475,7 @@ describe("feature providers", () => {
           upgradeTo: null,
           modelRevision: "r1",
         })
-        languageDetectionWalledOff.features.languageDetection = {
+        languageDetectionWalledOff.featureStatus.languageDetection = {
           normal: walledOffTier,
           advance: walledOffTier,
         }
@@ -526,6 +608,51 @@ describe("feature providers", () => {
       ])
     })
 
+    // A newer build changed it: this build does not change it (`locked.ts`). It asks for a
+    // new provider where it runs, as on a device the delete reaches by sync.
+    it("leaves an action that needs an update on the deleted provider", () => {
+      const action = (id: string) => ({
+        id,
+        name: id,
+        enabled: true,
+        icon: "tabler:sparkles",
+        providerId: "deleted-provider",
+        systemPrompt: "",
+        prompt: "{{selection}}",
+        outputSchema: [],
+      })
+      const config = {
+        ...DEFAULT_CONFIG,
+        selectionToolbar: {
+          ...DEFAULT_CONFIG.selectionToolbar,
+          customActions: [action("open"), action("locked")],
+        },
+      }
+      const locked = new Set(["ai_action/locked"])
+
+      const result = computeSelectionToolbarCustomActionFallbacksAfterDeletion(
+        "deleted-provider",
+        config,
+        [getProviderById("jalapenocloud-default")],
+        undefined,
+        locked,
+      )
+
+      expect(result?.customActions).toEqual([
+        expect.objectContaining({ id: "open", providerId: "jalapenocloud-default" }),
+        expect.objectContaining({ id: "locked", providerId: "deleted-provider" }),
+      ])
+      expect(
+        getActionsMovedByProviderDeletion("deleted-provider", config, locked).map(({ id }) => id),
+      ).toEqual(["open"])
+      // With only it on the provider, nothing moves, and nothing stops the delete.
+      const onlyLocked = {
+        ...config,
+        selectionToolbar: { ...config.selectionToolbar, customActions: [action("locked")] },
+      }
+      expect(getActionsMovedByProviderDeletion("deleted-provider", onlyLocked, locked)).toEqual([])
+    })
+
     it("falls back to built-in AI when no enabled llm provider is available", () => {
       const config = {
         ...DEFAULT_CONFIG,
@@ -580,7 +707,7 @@ describe("feature providers", () => {
       const result = resolveLanguageDetectionConfigForModeChange(
         DEFAULT_CONFIG.languageDetection,
         "llm",
-        DEFAULT_CONFIG.providersConfig,
+        SET_UP_PROVIDERS,
       )
 
       expect(result).toEqual({
@@ -596,13 +723,33 @@ describe("feature providers", () => {
           providerId: "jalapenocloud-default",
         },
         "llm",
-        DEFAULT_CONFIG.providersConfig,
+        SET_UP_PROVIDERS,
       )
 
       expect(result).toEqual({
         mode: "llm",
         providerId: "jalapenocloud-default",
       })
+    })
+
+    // IF API sends a request without a key rather than fail: a user who added it
+    // and has not set its key yet detects on Built-in AI instead of handing the
+    // text to a service never set up.
+    it("passes over a preset provider with no key", () => {
+      const fresh = buildFreshDefaultConfig()
+      const ifapi = { ...DEFAULT_PROVIDER_CONFIG.ifapi, id: "ifapi-1" }
+      const result = resolveLanguageDetectionConfigForModeChange(fresh.languageDetection, "llm", [
+        ...fresh.providersConfig,
+        ifapi,
+      ])
+
+      expect(result).toEqual({ mode: "llm", providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+      expect(
+        resolveLanguageDetectionConfigForModeChange(fresh.languageDetection, "llm", [
+          ...fresh.providersConfig,
+          { ...ifapi, apiKey: "sk-test" },
+        ]),
+      ).toEqual({ mode: "llm", providerId: "ifapi-1" })
     })
 
     it("falls back to Built-in AI when no enabled local llm provider remains", () => {
@@ -648,7 +795,7 @@ describe("feature providers", () => {
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: SOL_PROVIDER_ID },
           "llm",
-          DEFAULT_CONFIG.providersConfig,
+          SET_UP_PROVIDERS,
           undefined,
         )
 
@@ -659,7 +806,7 @@ describe("feature providers", () => {
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: "read-frog-ai:retired-model" },
           "llm",
-          DEFAULT_CONFIG.providersConfig,
+          SET_UP_PROVIDERS,
           statusWithAllTiers(allowedTier),
         )
 
@@ -668,12 +815,12 @@ describe("feature providers", () => {
 
       it("replaces a model whose tier the account cannot run", () => {
         const status = statusWithAllTiers(allowedTier)
-        status.features.languageDetection = { normal: allowedTier, advance: walledOffTier }
+        status.featureStatus.languageDetection = { normal: allowedTier, advance: walledOffTier }
 
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: SOL_PROVIDER_ID },
           "llm",
-          DEFAULT_CONFIG.providersConfig,
+          SET_UP_PROVIDERS,
           status,
         )
 

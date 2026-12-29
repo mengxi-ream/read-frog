@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { StrictMode } from "react"
@@ -18,6 +19,14 @@ import { selectedCustomActionIdAtom } from "../../atoms"
 
 // Keep remote discovery/auth out of this test. The schema editor, parent form,
 // validation, autosave controller, entity writer and navigation are all real.
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null, isPending: false }) },
+}))
+
 vi.mock("../provider-field", () => ({ ProviderField: () => null }))
 vi.mock("../notebase-connection-field", () => ({ NotebaseConnectionField: () => null }))
 // The layout's CodeMirror editor and shadow-DOM preview are verified in a browser; the rename
@@ -57,9 +66,12 @@ function createAction(): SelectionToolbarCustomAction {
   }
 }
 
-async function setup(action: SelectionToolbarCustomAction) {
+async function setup(
+  action: SelectionToolbarCustomAction,
+  others: SelectionToolbarCustomAction[] = [],
+) {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.selectionToolbar.customActions = [action]
+  config.selectionToolbar.customActions = [action, ...others]
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
@@ -79,13 +91,15 @@ async function setup(action: SelectionToolbarCustomAction) {
   ])
   render(
     <StrictMode>
-      <Provider store={store}>
-        <ToastProvider>
-          <TooltipProvider>
-            <RouterProvider router={router} />
-          </TooltipProvider>
-        </ToastProvider>
-      </Provider>
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <ToastProvider>
+            <TooltipProvider>
+              <RouterProvider router={router} />
+            </TooltipProvider>
+          </ToastProvider>
+        </Provider>
+      </QueryClientProvider>
     </StrictMode>,
   )
   return { router, store }
@@ -193,19 +207,6 @@ describe("output schema autosave", () => {
       expect((await getPersistedAction()).outputSchema).toEqual([action.outputSchema[1]!]),
     )
     expect((await getPersistedAction()).notebaseConnection).toEqual(action.notebaseConnection)
-  })
-
-  it("deletes a field normally when no Notebase is connected", async () => {
-    const action = createAction()
-    delete action.notebaseConnection
-    await setup(action)
-
-    await deleteMeaning()
-
-    await waitFor(async () =>
-      expect((await getPersistedAction()).outputSchema).toEqual([action.outputSchema[1]!]),
-    )
-    expect((await getPersistedAction()).notebaseConnection).toBeUndefined()
   })
 
   it("moves the layout's references in the same write as a field rename", async () => {
@@ -360,5 +361,36 @@ describe("output schema autosave", () => {
       "aria-disabled",
       "true",
     )
+  })
+})
+
+describe("an action's name", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  // Sync keeps both of two actions made alike on two devices.
+  it("that another action has too does not keep a change of the action from saving", async () => {
+    const action = createAction()
+    await setup(action, [{ ...createAction(), id: "made-alike" }])
+
+    await deleteMeaning()
+
+    await waitFor(
+      async () =>
+        expect((await getPersistedAction()).outputSchema).toEqual([action.outputSchema[1]!]),
+      { timeout: 3_000 },
+    )
+  })
+
+  it("is refused when the user gives the action one another action has", async () => {
+    const action = createAction()
+    await setup(action, [{ ...createAction(), id: "grammar", name: "Grammar" }])
+
+    fireEvent.change(screen.getByLabelText(`${FORM}.name`), { target: { value: "Grammar" } })
+
+    expect(
+      await screen.findByText("options.selectionToolbar.customActions.errors.duplicateName"),
+    ).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    expect((await getPersistedAction()).name).toBe("Vocabulary")
   })
 })

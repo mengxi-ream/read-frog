@@ -11,6 +11,7 @@ import {
 } from "@/utils/host/translate/paragraph-diagnosis"
 import { getPageTranslationSessionId } from "@/utils/host/translate/translation-session"
 import { i18n } from "@/utils/i18n"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 
 // Outlines must read on any site, so they carry their own colors rather than the theme's.
 export const REASON_COLORS: Record<UntranslatedReason, string> = {
@@ -205,7 +206,7 @@ export function PageDiagnosisPanel({ onClose }: { onClose: () => void }) {
       <aside
         aria-label={i18n.t("pageDiagnosis.title")}
         className="fixed top-4 right-4 flex w-80 flex-col gap-3 rounded-xl border bg-background p-4 text-sm text-foreground shadow-lg"
-        style={{ zIndex: TOP_LAYER }}
+        style={{ zIndex: TOP_LAYER, marginRight: CLEAR_OF_IN_PAGE_PANEL }}
       >
         <header className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{i18n.t("pageDiagnosis.title")}</h2>

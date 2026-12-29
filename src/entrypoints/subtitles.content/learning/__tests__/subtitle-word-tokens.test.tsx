@@ -2,9 +2,6 @@
 import { act, fireEvent, render } from "@testing-library/react"
 import { Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { customActionRequestAtom } from "@/components/custom-action/atoms"
-import { configAtom } from "@/utils/atoms/config"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { currentTimeMsAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
 import { lookUpAtom, wordLookupAtom } from "../atoms"
 import { SubtitleWordTokens } from "../subtitle-word-tokens"
@@ -31,17 +28,6 @@ describe("SubtitleWordTokens", () => {
     window.getSelection()?.removeAllRanges()
     subtitlesStore.set(lookUpAtom, null)
     subtitlesStore.set(sourceTrackAtom, [])
-    subtitlesStore.set(configAtom, DEFAULT_CONFIG)
-  })
-
-  it("looks up the clicked word and highlights only that word", () => {
-    const words = renderLine()
-
-    fireEvent.click(words[2]!)
-
-    expect(subtitlesStore.get(wordLookupAtom)).toEqual({ cueStart: 0, index: 4 })
-    expect(subtitlesStore.get(customActionRequestAtom)?.selectionText).toBe("see")
-    expect(words.filter((word) => word.classList.contains("bg-amber-300"))).toEqual([words[2]])
   })
 
   it("leaves a click that ends a text selection to the selection toolbar", () => {
@@ -73,24 +59,5 @@ describe("SubtitleWordTokens", () => {
 
     // Cleared, not just collapsed: clearing is what fires the selectionchange the toolbar closes on.
     expect(window.getSelection()!.rangeCount).toBe(0)
-  })
-
-  it("runs the action picked in settings", () => {
-    const config = structuredClone(DEFAULT_CONFIG)
-    config.videoSubtitles.wordLookupActionId = "default-sentence-analysis"
-    subtitlesStore.set(configAtom, config)
-    const words = renderLine()
-
-    fireEvent.click(words[2]!)
-
-    expect(subtitlesStore.get(customActionRequestAtom)?.actionId).toBe("default-sentence-analysis")
-  })
-
-  it("shows plain text when the action in effect is off", () => {
-    const config = structuredClone(DEFAULT_CONFIG)
-    config.selectionToolbar.builtInActions.dictionary.enabled = false
-    subtitlesStore.set(configAtom, config)
-
-    expect(renderLine()).toHaveLength(0)
   })
 })

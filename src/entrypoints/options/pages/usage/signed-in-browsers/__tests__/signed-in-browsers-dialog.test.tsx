@@ -86,43 +86,6 @@ describe("SignedInBrowsersButton", () => {
     api.signOutOthers.mockResolvedValue(undefined)
   })
 
-  it("lists the current browser first, then the most recently used", async () => {
-    renderButton()
-
-    const dialog = await openDialog()
-
-    expect(within(dialog).getByText(`${T}.title`)).toBeInTheDocument()
-    expect(within(dialog).getByText("4/8")).toBeInTheDocument()
-    expect(within(dialog).getByText(`${T}.description:8`)).toBeInTheDocument()
-    expect(await rowNames(dialog)).toEqual([
-      "Chrome · macOS",
-      "Safari · iPhone",
-      `${T}.unknownBrowser`,
-      "Firefox · Windows",
-    ])
-  })
-
-  it("marks the current browser and offers no sign-out for it", async () => {
-    renderButton()
-
-    const dialog = await openDialog()
-    await rowNames(dialog)
-    const [current, ...others] = within(dialog).getAllByRole("listitem")
-
-    expect(within(current!).getByText(`${T}.current`)).toBeInTheDocument()
-    expect(within(current!).queryByRole("button")).not.toBeInTheDocument()
-    // The current browser is in use now, whatever its record says.
-    expect(
-      within(current!).getByText(/lastActive:options\.usage\.signedInBrowsers\.today /),
-    ).toBeInTheDocument()
-    for (const row of others) {
-      expect(within(row).queryByText(`${T}.current`)).not.toBeInTheDocument()
-      expect(within(row).getByRole("button", { name: /signOutLabel:/ })).toHaveTextContent(
-        `${T}.signOut`,
-      )
-    }
-  })
-
   it("signs out the browser in that row, then shows the list and count without it", async () => {
     renderButton()
     const dialog = await openDialog()

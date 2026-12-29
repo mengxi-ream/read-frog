@@ -1,8 +1,8 @@
 /**
  * CodeMirror extensions for the custom action Layout editor: the layout
- * engine's Liquid + HTML language, linter and field pills
- * (@read-frog/layout-engine/codemirror) in the extension's words, and the
- * length cap.
+ * engine's Liquid + HTML completion, linter and field pills
+ * (@read-frog/layout-engine/codemirror) in the extension's words and for what
+ * a custom action draws, and the length cap.
  *
  * Only liquid-code-editor.tsx (lazy-loaded on the options page) and its tests
  * import this: @codemirror/lang-liquid drags in lang-html, lang-css and
@@ -10,14 +10,31 @@
  */
 
 import type { Extension } from "@codemirror/state"
-import type { LayoutField, LayoutLintCode } from "@read-frog/layout-engine/contract"
+import type { LayoutCompletionSource } from "@read-frog/layout-engine/codemirror"
+import type {
+  LayoutCssBudgetLimit,
+  LayoutField,
+  LayoutLintCode,
+} from "@read-frog/layout-engine/contract"
 import type { LayoutDiagnostic } from "@read-frog/layout-engine/editor"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
+import { closePercentBrace, liquid } from "@codemirror/lang-liquid"
+import { linter } from "@codemirror/lint"
 import { EditorState } from "@codemirror/state"
-import { fieldPills, layoutLanguage, layoutLinter } from "@read-frog/layout-engine/codemirror"
+import {
+  createLayoutCompletionSource,
+  fieldPills,
+  toLayoutEditorDiagnostics,
+} from "@read-frog/layout-engine/codemirror"
+import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
+import { analyzeLayout, lintLayout } from "@read-frog/layout-engine/editor"
 import { ExternalChange } from "@uiw/react-codemirror"
 import { i18n } from "@/utils/i18n"
-import { createCustomActionLayoutHost, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
+import {
+  createCustomActionLayoutHost,
+  CUSTOM_ACTION_LAYOUT_HOST,
+  CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS,
+} from "@/utils/layout-host/host"
 
 // A custom action output field, as the editor completes and lints it.
 export interface LiquidEditorField extends LayoutField {
@@ -31,8 +48,39 @@ function describeField(field: LayoutField): string {
   return i18n.t(`dataTypes.${field.type as SelectionToolbarCustomActionOutputType}`)
 }
 
+// The engine's completion, without the filters that do nothing in a custom
+// action (CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS).
+function customActionCompletionSource(
+  getFields: () => readonly LiquidEditorField[],
+): LayoutCompletionSource {
+  const complete = createLayoutCompletionSource({
+    host: CUSTOM_ACTION_LAYOUT_HOST,
+    getFields,
+    describeField,
+  })
+  return (context) => {
+    const result = complete(context)
+    if (!result) return result
+    const options = result.options.filter(
+      (option) =>
+        option.type !== "function" ||
+        !(CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS as ReadonlySet<string>).has(option.label),
+    )
+    return options.length > 0 ? { ...result, options } : null
+  }
+}
+
+// lang-liquid with that completion in place of its stock one, as the engine's
+// layoutLanguage puts its own: by position in liquid()'s support.
 export function liquidLayoutLanguage(getFields: () => readonly LiquidEditorField[]): Extension {
-  return layoutLanguage({ host: CUSTOM_ACTION_LAYOUT_HOST, getFields, describeField })
+  const support = liquid()
+  const completion = support.language.data.of({
+    autocomplete: customActionCompletionSource(getFields),
+  })
+  const parts = support.support
+  return Array.isArray(parts) && parts.length === 4 && parts[3] === closePercentBrace
+    ? [support.language, parts[0], completion, parts[2], parts[3]]
+    : [support, completion]
 }
 
 // ---------------------------------------------------------------------------
@@ -54,6 +102,15 @@ const LINT_KEY = "options.selectionToolbar.customActions.form.layout.lint"
 
 const CTX_KEYS = CUSTOM_ACTION_LAYOUT_HOST.ctxKeys
 
+// The complexity limit CSS went over (cssTooComplex's params), in words.
+function describeCssLimit(limit: string, max: string): string {
+  if (!Object.hasOwn(LAYOUT_CSS_BUDGET, limit)) return limit
+  return i18n.t(
+    `options.selectionToolbar.customActions.form.layout.cssLimit.${limit as LayoutCssBudgetLimit}`,
+    [max],
+  )
+}
+
 const LINT_MESSAGES: Record<LayoutLintCode, (params: string[]) => string> = {
   parseError: ([message = ""]) => i18n.t(`${LINT_KEY}.parseError`, [message]),
   unknownField: ([name = ""]) => i18n.t(`${LINT_KEY}.unknownField`, [name]),
@@ -71,6 +128,11 @@ const LINT_MESSAGES: Record<LayoutLintCode, (params: string[]) => string> = {
   mathFilterInAttribute: ([filter = ""]) => i18n.t(`${LINT_KEY}.mathFilterInAttribute`, [filter]),
   mediaFilterNotLast: () => i18n.t(`${LINT_KEY}.mediaFilterNotLast`),
   mediaFilterInAttribute: () => i18n.t(`${LINT_KEY}.mediaFilterInAttribute`),
+  cssTooComplex: ([limit = "", max = ""]) =>
+    i18n.t(`${LINT_KEY}.cssTooComplex`, [describeCssLimit(limit, max)]),
+  typeAnswerFilterNotLast: () => i18n.t(`${LINT_KEY}.typeAnswerFilterNotLast`),
+  typeAnswerFilterInAttribute: () => i18n.t(`${LINT_KEY}.typeAnswerFilterInAttribute`),
+  typeAnswerUnsupported: () => i18n.t(`${LINT_KEY}.typeAnswerUnsupported`),
   tooLong: ([maxLength = ""]) => i18n.t(`${LINT_KEY}.tooLong`, [maxLength]),
   fieldNotShown: ([name = ""]) => i18n.t(`${LINT_KEY}.fieldNotShown`, [name]),
   reservedFieldName: ([name = ""]) => i18n.t(`${LINT_KEY}.reservedFieldName`, [name]),
@@ -84,19 +146,44 @@ function getLayoutDiagnosticMessage(diagnostic: LayoutDiagnostic): string {
 // next to the editor instead of a squiggle at offset 0.
 const OFF_TEXT_CODES: readonly LayoutLintCode[] = ["fieldNotShown"]
 
+// A custom action never takes a typed answer, so `type_answer` draws nothing
+// in its layout, even right after a field, where the engine leaves the report
+// to the host (it reports every other place itself).
+function lintTypeAnswerAfterField(source: string): LayoutDiagnostic[] {
+  const analysis = analyzeLayout(source)
+  if (analysis.parseError) return []
+  return analysis.values.flatMap((value): LayoutDiagnostic[] => {
+    const [first] = value.filters
+    if (value.kind !== "output" || value.field === null || first?.name !== "type_answer") {
+      return []
+    }
+    return [{ code: "typeAnswerUnsupported", severity: "warning", from: first.from, to: first.to }]
+  })
+}
+
 export function liquidLayoutLinter(options: {
   getFields: () => readonly LiquidEditorField[]
   maxLength: number
 }): Extension {
-  return layoutLinter({
-    host:
-      options.maxLength === CUSTOM_ACTION_LAYOUT_HOST.maxSourceLength
-        ? CUSTOM_ACTION_LAYOUT_HOST
-        : createCustomActionLayoutHost(options.maxLength),
-    getFields: options.getFields,
-    message: getLayoutDiagnosticMessage,
-    ignore: OFF_TEXT_CODES,
-  })
+  const host =
+    options.maxLength === CUSTOM_ACTION_LAYOUT_HOST.maxSourceLength
+      ? CUSTOM_ACTION_LAYOUT_HOST
+      : createCustomActionLayoutHost(options.maxLength)
+  // As the engine's layoutLinter, with the custom action's own type_answer report.
+  return linter(
+    (view) => {
+      const doc = view.state.doc.toString()
+      const diagnostics = [
+        ...lintLayout(doc, host, options.getFields()),
+        ...lintTypeAnswerAfterField(doc),
+      ].sort((a, b) => a.from - b.from || a.to - b.to)
+      return toLayoutEditorDiagnostics(diagnostics, doc.length, {
+        message: getLayoutDiagnosticMessage,
+        ignore: OFF_TEXT_CODES,
+      })
+    },
+    { delay: 300 },
+  )
 }
 
 // ---------------------------------------------------------------------------

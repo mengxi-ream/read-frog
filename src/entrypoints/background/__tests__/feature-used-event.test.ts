@@ -13,6 +13,8 @@ const captureMock =
     (properties: FeatureUsedEventProperties, tab?: { id?: number; url?: string }) => Promise<void>
   >()
 
+const captureLevelEventMock = vi.fn<(event: unknown) => Promise<void>>()
+
 vi.mock("@/utils/message", () => ({
   onMessage: (key: string, handler: Handler) => {
     handlers.set(key, handler)
@@ -28,6 +30,7 @@ vi.mock("../analytics", () => ({
     properties: FeatureUsedEventProperties,
     tab?: { id?: number; url?: string },
   ) => captureMock(properties, tab),
+  captureDifficultWordsLevelEventInBackground: (event: unknown) => captureLevelEventMock(event),
 }))
 
 const { setupFeatureUsedEventHandlers } = await import("../feature-used-event")
@@ -81,6 +84,8 @@ describe("setupFeatureUsedEventHandlers", () => {
         action_id: "save_requested",
         save_source: "custom_action",
         note_count: 1,
+        edited_note_count: 0,
+        destination: "notebase",
         outcome: "success",
       },
     })
@@ -108,6 +113,14 @@ describe("setupFeatureUsedEventHandlers", () => {
     await send("success")
 
     expect(captureMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("reports a level picker event without counting an active day", async () => {
+    const event = { event: "difficult_words_level_picked", properties: { lang: "en" } }
+    await handlers.get("trackDifficultWordsLevelEvent")!({ data: event as never })
+
+    expect(captureLevelEventMock).toHaveBeenCalledExactlyOnceWith(event)
+    expect(recordFeatureActiveDayMock).not.toHaveBeenCalled()
   })
 
   it("hands the sender tab to analytics without interpreting it", async () => {

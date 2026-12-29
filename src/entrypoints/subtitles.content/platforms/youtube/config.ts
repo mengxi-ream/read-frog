@@ -35,7 +35,12 @@ function videoInPlayer(player: string): string {
 }
 
 function createYoutubeAiSubtitlesContext(videoSelector: string) {
-  // YouTube's claim is never checked against the transcript, so an ad's length here is harmless.
+  // The same video element plays the ads, so a request made during one claims the ad's length.
+  // Billing is untouched (the server bills the length it measures and never checks a YouTube
+  // claim), and the wait shown to the reader reads the player's length once the ad is over. The
+  // claim still sets the poll's deadline (`pollTimeoutMs`), and create's length and quota
+  // pre-checks see it, so during an ad a long video can time out early, and a refusal those
+  // checks would give comes later, as the job's failure.
   return async () =>
     resolveAiSubtitlesContext({
       url: location.href,
@@ -43,17 +48,23 @@ function createYoutubeAiSubtitlesContext(videoSelector: string) {
     })
 }
 
-async function isYoutubeLiveContent(): Promise<boolean> {
+// A player that doesn't answer lets the request through: the server still decides, as it did
+// before these checks existed.
+async function readPlayerDataFlag(flag: "isLiveContent" | "isPrivate"): Promise<boolean> {
   const videoId = getYoutubeVideoId()
   if (!videoId) {
     return false
   }
   const response = await requestPlayerData(videoId)
-  return response.data?.isLiveContent ?? false
+  return response.data?.[flag] ?? false
 }
 
+const isYoutubeLiveContent = () => readPlayerDataFlag("isLiveContent")
+
+const isYoutubePrivateVideo = () => readPlayerDataFlag("isPrivate")
+
 /** YouTube marks mid-rolls / pre-rolls on the html5 player with these classes. */
-function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
+export function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
   return (
     playerContainer.classList.contains("ad-showing") ||
     playerContainer.classList.contains("ad-interrupting")
@@ -88,6 +99,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 
   embed: {
@@ -116,6 +128,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 
   shorts: {
@@ -144,6 +157,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(SHORTS_ACTIVE_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 }
 

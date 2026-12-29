@@ -15,6 +15,34 @@ export interface SelectionContextMenuItem {
   title: string
 }
 
+/** An item of a selection's right-click menu picked on `selectionText`, the menu's text for it. */
+export type SelectionMenuAction =
+  | { kind: "translate"; selectionText: string }
+  | { kind: "readAloud"; selectionText: string }
+  | { kind: "customAction"; actionId: string; selectionText: string }
+
+/**
+ * What the item picked asks for, or null for the page's item and for a menu with no text: the
+ * browser's text for the selection, trimmed.
+ */
+export function getSelectionMenuAction(
+  menuItemId: string | number,
+  selectionText: string | undefined,
+): SelectionMenuAction | null {
+  const text = selectionText?.trim()
+  if (!text) return null
+  if (menuItemId === MENU_ID_SELECTION_TRANSLATE) return { kind: "translate", selectionText: text }
+  if (menuItemId === MENU_ID_SELECTION_READ_ALOUD) return { kind: "readAloud", selectionText: text }
+  if (
+    typeof menuItemId === "string" &&
+    menuItemId.startsWith(MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX)
+  ) {
+    const actionId = menuItemId.slice(MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX.length)
+    return actionId ? { kind: "customAction", actionId, selectionText: text } : null
+  }
+  return null
+}
+
 /**
  * What the page item, "Translate", needs on in simple mode: the context menu, and page
  * translation, which it toggles.

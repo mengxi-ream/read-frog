@@ -1,5 +1,5 @@
+import { isAPIProvider } from "@read-frog/providers"
 import { defineContentScript } from "#imports"
-import { isAPIProvider } from "@/types/config/provider"
 import {
   PARTNER_BRIDGE_OPEN_PROVIDER_CONFIG,
   PARTNER_BRIDGE_ORIGINS,

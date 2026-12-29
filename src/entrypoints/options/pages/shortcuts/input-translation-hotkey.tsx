@@ -81,8 +81,8 @@ export function InputTranslationHotkey() {
   )
 }
 
-// Drawn a size down and thinner, as hover translation's hotkey icons are.
-const ICON_PROPS = { className: "size-3.5", stroke: 1.75 }
+// Drawn a size down, as hover translation's hotkey icons are.
+const ICON_PROPS = { className: "size-3.5" }
 
 function HotkeyOption({ hotkey }: { hotkey: Hotkey }) {
   return (

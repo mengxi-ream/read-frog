@@ -1,7 +1,11 @@
+import {
+  PDF_READER_HANDOFF_MAX_BYTES,
+  PDF_TRANSLATION_MAX_SOURCE_BYTES,
+} from "@read-frog/definitions"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { base64ToBytes } from "@/utils/base64"
 import { PDF_READER_HANDOFF_CHUNK_BYTES } from "@/utils/pdf-reader-handoff/read-pdf"
-import { handOffThisPdf, isBrowserPdfViewer, openInReader } from "../hand-off"
+import { handOffThisPdf, isBrowserPdfViewer, openHandoff } from "../hand-off"
 import { getPdfViewerButtonTop } from "../index"
 
 const { sendMessageMock, readPdfMock } = vi.hoisted(() => ({
@@ -63,9 +67,12 @@ describe("handOffThisPdf", () => {
     const bytes = Uint8Array.from({ length: size }, (_, i) => i % 251)
     readPdfMock.mockResolvedValue({ ok: true, bytes, fileName: "1706.03762v7.pdf" })
 
-    await expect(handOffThisPdf(PDF_URL)).resolves.toEqual({ ok: true, handoffId: "handoff-1" })
+    await expect(handOffThisPdf("read", PDF_URL)).resolves.toEqual({
+      ok: true,
+      handoffId: "handoff-1",
+    })
 
-    expect(readPdfMock).toHaveBeenCalledWith(PDF_URL)
+    expect(readPdfMock).toHaveBeenCalledWith(PDF_URL, { maxBytes: PDF_READER_HANDOFF_MAX_BYTES })
     expect(messagesOfType("beginPdfReaderHandoff")).toEqual([
       { fileName: "1706.03762v7.pdf", size },
     ])
@@ -82,10 +89,23 @@ describe("handOffThisPdf", () => {
     expect(sendMessageMock.mock.calls.at(-1)?.[0]).toBe("finishPdfReaderHandoff")
   })
 
+  it("reads no more than PDF translation takes when the PDF is for it", async () => {
+    readPdfMock.mockResolvedValue({ ok: false, reason: "too_large" })
+
+    await expect(handOffThisPdf("translate", PDF_URL)).resolves.toEqual({
+      ok: false,
+      reason: "too_large",
+    })
+    expect(readPdfMock).toHaveBeenCalledWith(PDF_URL, {
+      maxBytes: PDF_TRANSLATION_MAX_SOURCE_BYTES,
+    })
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
   it("passes on why the PDF couldn't be read, without telling the background", async () => {
     for (const reason of ["too_large", "not_pdf", "failed"]) {
       readPdfMock.mockResolvedValueOnce({ ok: false, reason })
-      await expect(handOffThisPdf(PDF_URL)).resolves.toEqual({ ok: false, reason })
+      await expect(handOffThisPdf("read", PDF_URL)).resolves.toEqual({ ok: false, reason })
     }
     expect(sendMessageMock).not.toHaveBeenCalled()
   })
@@ -98,24 +118,27 @@ describe("handOffThisPdf", () => {
       return undefined
     })
 
-    await expect(handOffThisPdf(PDF_URL)).resolves.toEqual({ ok: false, reason: "failed" })
+    await expect(handOffThisPdf("read", PDF_URL)).resolves.toEqual({
+      ok: false,
+      reason: "failed",
+    })
   })
 
   it("leaves a local file to the background, which can read file:// URLs", async () => {
     sendMessageMock.mockResolvedValue({ ok: true, handoffId: "local-1" })
 
-    await expect(handOffThisPdf("file:///Users/me/paper.pdf")).resolves.toEqual({
+    await expect(handOffThisPdf("translate", "file:///Users/me/paper.pdf")).resolves.toEqual({
       ok: true,
       handoffId: "local-1",
     })
-    expect(sendMessageMock.mock.calls).toEqual([["handOffLocalPdf", undefined]])
+    expect(sendMessageMock.mock.calls).toEqual([["handOffLocalPdf", { target: "translate" }]])
     expect(readPdfMock).not.toHaveBeenCalled()
   })
 
   it("fails when the background can't be reached for a local file", async () => {
     sendMessageMock.mockRejectedValue(new Error("Extension context invalidated"))
 
-    await expect(handOffThisPdf("file:///Users/me/paper.pdf")).resolves.toEqual({
+    await expect(handOffThisPdf("read", "file:///Users/me/paper.pdf")).resolves.toEqual({
       ok: false,
       reason: "failed",
     })
@@ -137,17 +160,19 @@ describe("getPdfViewerButtonTop", () => {
   })
 })
 
-describe("openInReader", () => {
-  it("sends the tab to the reader with the handoff id in the fragment", () => {
+describe("openHandoff", () => {
+  it("sends the tab to the reader or PDF translation with the handoff id in the fragment", () => {
     const assign = vi.fn<(url: string) => void>()
     vi.stubGlobal("window", { location: { assign } })
     try {
-      openInReader("handoff-1")
+      openHandoff("read", "handoff-1")
+      openHandoff("translate", "handoff-2")
     } finally {
       vi.unstubAllGlobals()
     }
-    expect(assign).toHaveBeenCalledWith(
-      "https://www.readfrog.app/pdf-reader/open#handoff=handoff-1",
-    )
+    expect(assign.mock.calls).toEqual([
+      ["https://www.readfrog.app/pdf-reader/open#handoff=handoff-1"],
+      ["https://www.readfrog.app/pdf-translation#handoff=handoff-2"],
+    ])
   })
 })

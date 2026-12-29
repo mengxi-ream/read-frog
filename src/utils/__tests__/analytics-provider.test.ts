@@ -1,4 +1,4 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import {
   BUILT_IN_AI_FEATURE_PROVIDER,

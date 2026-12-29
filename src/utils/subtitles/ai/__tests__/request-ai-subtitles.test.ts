@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const create = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const get = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const getSubtitles = vi.fn<(...args: unknown[]) => Promise<unknown>>()
+const canBuyCreditPack = vi.fn<(pack: string) => Promise<boolean>>()
 
 vi.mock("@/env", () => ({
   env: { WXT_WEBSITE_URL: "https://readfrog.app" },
@@ -17,6 +18,10 @@ vi.mock("@/utils/orpc/client", () => ({
       getSubtitles: (...args: unknown[]) => getSubtitles(...args),
     },
   },
+}))
+
+vi.mock("@/utils/credit-packs", () => ({
+  canBuyCreditPack: (pack: string) => canBuyCreditPack(pack),
 }))
 
 const { requestAiSubtitles } = await import("../request-ai-subtitles")
@@ -37,6 +42,8 @@ describe("requestAiSubtitles", () => {
     create.mockReset()
     get.mockReset()
     getSubtitles.mockReset()
+    canBuyCreditPack.mockReset()
+    canBuyCreditPack.mockResolvedValue(false)
   })
 
   afterEach(() => {
@@ -68,6 +75,20 @@ describe("requestAiSubtitles", () => {
         { text: "world", start: 2000, end: 4000 },
       ],
     })
+  })
+
+  it("gives whole milliseconds, so recut lines do not overlap the cue after them", async () => {
+    create.mockResolvedValue({ id: "job-1", status: "completed", detectedLanguage: "en" })
+    getSubtitles.mockResolvedValue({
+      id: "job-1",
+      detectedLanguage: "en",
+      // 1.001 * 1000 is 1000.9999999999999.
+      segments: [{ start: 1.001, end: 2.002, text: "hello" }],
+    })
+
+    const { segments } = await requestAiSubtitles(ctx)
+
+    expect(segments).toEqual([{ text: "hello", start: 1001, end: 2002 }])
   })
 
   it("polls get until the job is completed", async () => {
@@ -133,6 +154,23 @@ describe("requestAiSubtitles", () => {
 
     await expect(requestAiSubtitles(ctx, { signal: controller.signal })).rejects.toThrow("Aborted")
     expect(create).not.toHaveBeenCalled()
+  })
+
+  // A video longer than the minutes left is refused here, never by the pre-flight, and the
+  // plan isn't known here: a minute pack the account may buy says it is on Ultra.
+  it("offers the minute pack instead when the account may buy one", async () => {
+    canBuyCreditPack.mockResolvedValue(true)
+    create.mockRejectedValue(new ORPCError("VIDEO_TRANSCRIPTION_QUOTA_EXCEEDED", { defined: true }))
+
+    await expect(rejection(requestAiSubtitles(ctx))).resolves.toMatchObject({
+      name: "ToastSubtitlesError",
+      message: "subtitles.errors.aiQuotaExceeded",
+      action: {
+        label: "action.buySubtitleMinutePack",
+        url: "https://readfrog.app/billing/credit-packs?pack=subtitleMinutes&entry=extension_video_quota&feature=video_subtitles",
+      },
+    })
+    expect(canBuyCreditPack).toHaveBeenCalledWith("subtitleMinutes")
   })
 
   it("converts a quota error into a toast offering the upgrade", async () => {

@@ -1,18 +1,18 @@
 import { useAtom, useAtomValue } from "jotai"
 import { Button } from "@/components/ui/base-ui/button"
-import { Switch } from "@/components/ui/base-ui/switch"
 import { openLogIn } from "@/components/user-account-menu/shared"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   getSelectionToolbarActions,
   resolveDifficultWordLookupAction,
 } from "@/utils/custom-actions"
-import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
+import { useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
 import { ActionSelect } from "../../components/action-select"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
+import { DifficultWordsPreview } from "./difficult-words-preview"
 import { LevelsSection } from "./levels-section"
 
 export function DifficultWordsPage() {
@@ -22,8 +22,8 @@ export function DifficultWordsPage() {
       description={i18n.t("options.difficultWords.pageDescription")}
       innerClassName="flex flex-col gap-10"
     >
-      <AccessNotice />
-      <EnableItem />
+      <DifficultWordsPreview />
+      <SignInNotice />
       <ConfigSection title={i18n.t("options.difficultWords.usage.title")}>
         <LookupActionItem />
       </ConfigSection>
@@ -32,43 +32,17 @@ export function DifficultWordsPage() {
   )
 }
 
-/** The page is reachable by link while the feature is in testing: say so to whom it is not open. */
-function AccessNotice() {
-  const access = useDifficultWordsAccess(true, { fresh: true })
-  if (access.data !== "signedOut" && access.data !== "denied") return null
+function SignInNotice() {
+  const { data: signedIn } = useDifficultWordsSignedIn(true)
+  if (signedIn !== false) return null
 
   return (
     <div className="flex flex-col items-start gap-2.5 rounded-xl border border-border bg-muted/40 p-4">
-      <p className="text-sm text-muted-foreground">
-        {access.data === "signedOut"
-          ? i18n.t("difficultWords.signInRequired")
-          : i18n.t("difficultWords.restricted")}
-      </p>
-      {access.data === "signedOut" && (
-        <Button variant="outline" size="sm" onClick={openLogIn}>
-          {i18n.t("account.login")}
-        </Button>
-      )}
+      <p className="text-sm text-muted-foreground">{i18n.t("difficultWords.signInRequired")}</p>
+      <Button variant="outline" size="sm" onClick={openLogIn}>
+        {i18n.t("account.login")}
+      </Button>
     </div>
-  )
-}
-
-function EnableItem() {
-  const [difficultWords, setDifficultWords] = useAtom(configFieldsAtomMap.difficultWords)
-
-  return (
-    <ConfigItem
-      id="difficult-words-enable"
-      title={i18n.t("options.difficultWords.enable.title")}
-      description={i18n.t("options.difficultWords.enable.description")}
-    >
-      <Switch
-        checked={difficultWords.enabled}
-        onCheckedChange={(enabled) => {
-          void setDifficultWords({ enabled })
-        }}
-      />
-    </ConfigItem>
   )
 }
 

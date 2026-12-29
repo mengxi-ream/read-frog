@@ -3,6 +3,7 @@ import type { ViewId } from "./ui/subtitles-settings-panel/views"
 import type { SectionId } from "./ui/subtitles-sidebar/sections"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { CaptionDisplayLine } from "@/utils/live-captions/caption-display"
+import type { AiSubtitlesWaitStart } from "@/utils/subtitles/fetchers"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { atom, createStore } from "jotai"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -27,6 +28,9 @@ export const adPlayingAtom = atom<boolean>(false)
 
 /** True while the video has no media, as on a part switch; the overlay then shows nothing. */
 export const videoLoadingAtom = atom<boolean>(false)
+
+/** The AI transcription the reader is waiting on, which the loading message counts down; null when none is. */
+export const aiSubtitlesWaitAtom = atom<AiSubtitlesWaitStart | null>(null)
 
 /** Scheduler’s current *translated* cue only (null when no translated cue covers now). */
 export const currentSubtitleAtom = atom<SubtitlesFragment | null>(null)
@@ -87,6 +91,9 @@ export const subtitlesSourceAtom = atom<SubtitlesSource>(SUBTITLES_SOURCE.NATIVE
 export const subtitlesSettingsPanelOpenAtom = atom<boolean>(false)
 
 export const subtitlesSettingsPanelViewAtom = atom<ViewId>(ROOT_VIEW)
+
+/** The "no subtitles" prompt while it is on the player, so the scheduler can see it is in use. */
+export const noSubtitlesPromptAtom = atom<HTMLElement | null>(null)
 
 export const subtitlesTranslateButtonAtom = atom<HTMLElement | null>(null)
 

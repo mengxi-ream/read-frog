@@ -1,5 +1,5 @@
+import { optionalStoredProviderIdSchema } from "@read-frog/providers"
 import { z } from "zod"
-import { optionalStoredProviderIdSchema } from "./provider-id"
 
 export const languageDetectionModeSchema = z.enum(["basic", "llm"])
 export type LanguageDetectionMode = z.infer<typeof languageDetectionModeSchema>

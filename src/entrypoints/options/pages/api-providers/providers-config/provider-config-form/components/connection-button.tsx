@@ -1,4 +1,5 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import { getProviderConnectionURL } from "@read-frog/providers"
 import { IconCheck, IconHourglassLow, IconX } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -9,7 +10,6 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { i18n } from "@/utils/i18n"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
-import { getProviderConnectionURL } from "@/utils/providers/connection-url"
 
 const SLOW_CONNECTION_THRESHOLD_MS = 3_000
 const CONNECTION_TEST_FEEDBACK_DURATION_MS = 5_000
@@ -32,17 +32,17 @@ const connectionTestFeedbackIconConfig = {
   success: {
     Icon: IconCheck,
     containerClassName: "flex size-4 items-center justify-center rounded-full bg-success/15",
-    iconClassName: "size-3 text-success stroke-[2.5]",
+    iconClassName: "size-3 text-success",
   },
   failed: {
     Icon: IconX,
     containerClassName: "flex size-4 items-center justify-center rounded-full bg-destructive/15",
-    iconClassName: "size-3 text-destructive stroke-[2.5]",
+    iconClassName: "size-3 text-destructive",
   },
   slow: {
     Icon: IconHourglassLow,
     containerClassName: "flex size-4 items-center justify-center rounded-full bg-warning/15",
-    iconClassName: "size-3 text-warning stroke-[2.5]",
+    iconClassName: "size-3 text-warning",
   },
 } satisfies Record<
   ConnectionTestFeedback,
@@ -72,7 +72,7 @@ function ConnectionFeedbackIcon({ feedback }: { feedback: ConnectionTestFeedback
 
   return (
     <div aria-hidden="true" className={containerClassName}>
-      <FeedbackIcon className={iconClassName} strokeWidth={2.5} />
+      <FeedbackIcon className={iconClassName} />
     </div>
   )
 }

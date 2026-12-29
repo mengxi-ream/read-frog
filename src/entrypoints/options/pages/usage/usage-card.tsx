@@ -14,16 +14,17 @@ import {
 } from "@/components/ui/base-ui/card"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
+import { AiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
+import { BuiltInAiUsage } from "@/components/usage/built-in-ai-usage"
 import {
   ACCOUNT_STATE,
   AccountAvatar,
+  RetryCheckButton,
   useUserAccountMenu,
 } from "@/components/user-account-menu/shared"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { billingUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
-import { AiSubtitlesUsage } from "./ai-subtitles-usage"
-import { BuiltInAiUsage } from "./built-in-ai-usage"
 import { SignedInBrowsersButton } from "./signed-in-browsers"
 
 type Account = ReturnType<typeof useUserAccountMenu>
@@ -33,24 +34,25 @@ function openInNewTab(url: string) {
 }
 
 /**
- * The account, its plan, and every quota it draws on, in one card. Whatever
- * the reader can do next — log in, upgrade — sits in the footer, so the quota
- * groups only ever say a line about why a bar is missing.
+ * The account, its plan, and every quota it draws on, in one card. Logging
+ * in and upgrading sit in the footer; a quota group only says a line about why
+ * a bar is missing, and links to its credit pack when the account may buy one.
  */
 export function UsageCard() {
   const account = useUserAccountMenu()
   // Simple mode: with video subtitles off, its quota leaves along with its pages.
   const subtitlesOn = useFeatureOn("videoSubtitles")
+  const sessionCheckFailed = account.state === ACCOUNT_STATE.CHECK_FAILED
 
   return (
     <Card>
       <AccountHeader account={account} />
       <CardContent className="flex flex-col gap-5">
-        <BuiltInAiUsage />
+        <BuiltInAiUsage sessionCheckFailed={sessionCheckFailed} />
         {subtitlesOn && (
           <>
             <Separator />
-            <AiSubtitlesUsage />
+            <AiSubtitlesUsage sessionCheckFailed={sessionCheckFailed} />
           </>
         )}
       </CardContent>
@@ -83,6 +85,8 @@ function AccountHeader({ account }: { account: Account }) {
               <Skeleton className="h-5 w-32" />
               <Skeleton className="h-4 w-44" />
             </>
+          ) : account.state === ACCOUNT_STATE.CHECK_FAILED ? (
+            <CardTitle>{i18n.t("account.checkFailed")}</CardTitle>
           ) : (
             <>
               <CardTitle className="flex min-w-0 items-center gap-2">
@@ -100,6 +104,11 @@ function AccountHeader({ account }: { account: Account }) {
           )}
         </div>
       </div>
+      {account.state === ACCOUNT_STATE.CHECK_FAILED && (
+        <CardAction className="self-center">
+          <RetryCheckButton account={account} />
+        </CardAction>
+      )}
       {account.state === ACCOUNT_STATE.AUTHED && (
         <CardAction className="flex items-center gap-2 self-center">
           <SignedInBrowsersButton />

@@ -1,3 +1,4 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { CSSProperties } from "react"
 import type { SubtitleTextStyle } from "@/types/config/subtitles"
 import { useAtomValue } from "jotai"
@@ -44,7 +45,16 @@ export function MainSubtitle({ content, className }: SubtitleLineProps) {
   )
 }
 
-export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
+interface TranslationSubtitleProps extends SubtitleLineProps {
+  /** The language `content` is in, when that isn't the target language, as in a sample. */
+  contentLanguage?: LanguageTag
+}
+
+export function TranslationSubtitle({
+  content,
+  contentLanguage,
+  className,
+}: TranslationSubtitleProps) {
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
@@ -52,7 +62,7 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
   const tentative = content === undefined ? (subtitle?.tentativeTranslation ?? "") : ""
   const pending = content === undefined && !tentative && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
-  const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
+  const { dir, lang } = getLanguageDirectionAndLang(contentLanguage ?? language.targetCode)
   const textStyleVars = getTextStyleVars(style.translation)
   const lastFrameRef = useRef<{ start?: number; pending: boolean }>({
     start: undefined,
@@ -70,9 +80,12 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
     lastFrameRef.current = { start: subtitle?.start, pending }
   })
 
+  // The two branches are keyed apart so the resolved line mounts fresh. Reusing the placeholder's
+  // node would run the blur's filter transition from sharp, showing the translation for a moment.
   if (pending) {
     return (
       <div
+        key="pending"
         className={cn(
           "subtitles-translation flex min-h-[1.25em] items-center justify-center leading-tight",
           className,
@@ -92,10 +105,14 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
 
   return (
     <div
+      key="translation"
       className={cn(
         "subtitles-translation text-xl leading-tight whitespace-pre-line",
         // oxlint-disable-next-line react/refs -- compares this frame against the last one to fire the fade exactly once
         justResolved && "animate-subtitle-fade-in",
+        // In em so it hides the text equally at every subtitle size. `[&:hover]` rather than
+        // `hover:`, which Tailwind puts behind `@media (hover: hover)`: a tap must reveal it too.
+        style.blurTranslation && "blur-[0.25em] transition-[filter] [&:hover]:blur-none",
         className,
       )}
       style={textStyleVars}

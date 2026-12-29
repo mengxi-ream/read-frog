@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import { bootstrapHostContent } from "../runtime"
 
 const {
@@ -58,6 +59,11 @@ vi.mock("@/utils/site-control", () => ({
 
 vi.mock("../listen", () => ({
   setupUrlChangeListener: mockSetupUrlChangeListener,
+}))
+
+// Watches storage of its own; its tests are in bind-side-panel-selection.test.ts.
+vi.mock("../bind-side-panel-selection", () => ({
+  bindSidePanelSelectionForwarding: async () => () => {},
 }))
 
 vi.mock("../translation-control/bind-translation-shortcut", () => ({
@@ -359,5 +365,16 @@ describe("bootstrapHostContent URL changes", () => {
 
     act(() => toastManager.close())
     invalidate()
+  })
+
+  it("leaves the restore of the page's own text for scripts that read the page, past invalidation too", async () => {
+    delete window.__READ_FROG_RESTORE_SOURCE_IN_COPY__
+    const { ctx, invalidate } = createContentScriptContext()
+
+    await bootstrapHostContent(ctx, null)
+    expect(window.__READ_FROG_RESTORE_SOURCE_IN_COPY__).toBe(restoreSourceInCopy)
+
+    invalidate()
+    expect(window.__READ_FROG_RESTORE_SOURCE_IN_COPY__).toBe(restoreSourceInCopy)
   })
 })

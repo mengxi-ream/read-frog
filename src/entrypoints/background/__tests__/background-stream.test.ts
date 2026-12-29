@@ -2,13 +2,16 @@ import type {
   BackgroundStructuredObjectStreamSnapshot,
   BackgroundTextStreamSnapshot,
 } from "@/types/background-stream"
+import {
+  DEFAULT_PROVIDER_CONFIG,
+  ProviderSetupError,
+  sanitizeHostedAiModels,
+} from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
-import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
-import { defaultRequestRetryPolicy } from "@/utils/request/retry-policy"
+import { defaultRequestRetryPolicy, isOutputLengthLimitError } from "@/utils/request/retry-policy"
 
 const streamTextMock = vi.fn<(...args: any[]) => any>()
 const outputObjectMock = vi.fn<(...args: any[]) => any>((params: Record<string, unknown>) => params)
@@ -51,6 +54,9 @@ vi.mock("ai", () => ({
 
 vi.mock("@/utils/providers/model", () => ({
   getModelById: getModelByIdMock,
+}))
+
+vi.mock("@read-frog/providers/ai-sdk", () => ({
   getLanguageModelForConfig: getLanguageModelForConfigMock,
 }))
 
@@ -128,14 +134,14 @@ function createMockPort(name: string) {
 
 /** The model list as the background keeps it after a status fetch. */
 async function storeTestModels() {
-  const { sanitizeHostedAiModels, storeHostedAiModels } = await import("@/utils/hosted-ai/models")
+  const { storeHostedAiModels } = await import("@/utils/hosted-ai/models")
   await storeHostedAiModels(sanitizeHostedAiModels(testHostedAiModels())!)
 }
 
-/** The level the user picked for a model in the API provider settings. */
-async function storeReasoningChoice(modelId: string, reasoning: string) {
+/** The level the user picked for one use of a model in the API provider settings. */
+async function storeReasoningChoice(modelId: string, use: string, level: string) {
   await fakeBrowser.storage.local.set({
-    config: { builtInAi: { models: { [modelId]: { reasoning } } } },
+    config: { builtInAi: { models: { [modelId]: { reasoning: { [use]: level } } } } },
   })
 }
 
@@ -525,12 +531,18 @@ describe("background-stream", () => {
     expect(selectionUrl.searchParams.get("feature")).toBe("selection_translation")
   })
 
-  it("offers no upgrade when the Ultra pool itself runs dry", async () => {
+  it("offers the AI credit pack, not an upgrade, when the Ultra pool itself runs dry", async () => {
     mockHostedCustomActionQuotaExhausted("ultra-weekly-v1")
 
     const errorMessage = await runHostedCustomActionOverPort("req-quota-ultra")
     expect(errorMessage?.error?.message).toBe("hostedAi.availability.quotaExhausted")
-    expect(errorMessage?.error?.action).toBeUndefined()
+    expect(errorMessage?.error?.action).toEqual({
+      label: "action.buyAiCreditPack",
+      url: new URL(
+        "/billing/credit-packs?pack=aiCredit&entry=extension_quota_exhausted&feature=custom_ai_action",
+        env.WXT_WEBSITE_URL,
+      ).toString(),
+    })
   })
 
   it.each([
@@ -690,6 +702,88 @@ describe("background-stream", () => {
     },
   )
 
+  // REA-99: the server refuses a request id it has seen before with a 409
+  // CONFLICT. Each send of a queued Built-in AI request carries the same id,
+  // so a retry gets the same 409 and the queue would just spend its retries,
+  // unless the server says it is still answering the earlier send.
+  describe("a Built-in AI request id the server has seen before", () => {
+    const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174004"
+    const retryContext = {
+      retryCount: 0,
+      maxRetries: 2,
+      baseRetryDelayMs: 1_000,
+      now: 0,
+      rateLimitRetryCount: 0,
+      consecutiveRateLimits: 0,
+    }
+    const conflict = (data: unknown) =>
+      Object.assign(new Error("Hosted AI request ID has already been used."), {
+        code: "CONFLICT",
+        status: 409,
+        data,
+      })
+
+    // Refused before the stream opens (the text path's own catch), then after
+    // the first part (the shared mid-stream normalizer).
+    async function sendBothWays(error: () => Error): Promise<unknown[]> {
+      const { runStreamTextInBackground } = await import("../background-stream")
+      const send = () =>
+        runStreamTextInBackground({
+          providerKind: "system",
+          hostedFeature: "pageTranslation",
+          providerId: "read-frog-ai:gpt-6-luna",
+          requestId: REQUEST_ID,
+          instructions: "Translate text",
+          prompt: "Hello world",
+        }).catch((caught: unknown) => caught)
+
+      hostedStreamTextMock.mockRejectedValueOnce(error())
+      const beforeOpen = await send()
+      hostedStreamTextMock.mockResolvedValueOnce(
+        (async function* () {
+          yield { type: "start" }
+          throw error()
+        })(),
+      )
+      const midStream = await send()
+      return [beforeOpen, midStream]
+    }
+
+    it.each([
+      { name: "with no data (an older server)", data: undefined },
+      { name: "naming only the request id", data: { requestId: REQUEST_ID } },
+      { name: "in flight with no wait", data: { reason: "in_flight" } },
+      { name: "in flight, wait not a number", data: { reason: "in_flight", retryAfterMs: "3000" } },
+      { name: "for another reason", data: { reason: "answered", retryAfterMs: 3_000 } },
+    ])("fails the request at once on a 409 $name", async ({ data }) => {
+      for (const caught of await sendBothWays(() => conflict(data))) {
+        expect(defaultRequestRetryPolicy.decide(caught, retryContext)).toEqual({ action: "fail" })
+        // Still the server's own error, so the request id it names shows as before.
+        expect(caught).toMatchObject({
+          code: "CONFLICT",
+          message: "Hosted AI request ID has already been used.",
+          builtInAiRequestId: REQUEST_ID,
+        })
+      }
+    })
+
+    it("retries under the same id after the server's wait while it is still answering", async () => {
+      const data = { requestId: REQUEST_ID, reason: "in_flight", retryAfterMs: 3_000 }
+
+      for (const caught of await sendBothWays(() => conflict(data))) {
+        const decision = defaultRequestRetryPolicy.decide(caught, retryContext)
+        expect(decision.action).toBe("retry")
+        if (decision.action !== "retry") continue
+        expect(decision.delayMs).toBeGreaterThanOrEqual(3_000)
+        expect(decision.delayMs).toBeLessThanOrEqual(3_300)
+        // Within the queue's retry budget, like any retry.
+        expect(
+          defaultRequestRetryPolicy.decide(caught, { ...retryContext, retryCount: 2 }),
+        ).toEqual({ action: "fail" })
+      }
+    })
+  })
+
   it("treats structured object streams without finish as protocol errors", async () => {
     getModelByIdMock.mockResolvedValue("mock-model")
     streamTextMock.mockReturnValue({
@@ -770,6 +864,37 @@ describe("background-stream", () => {
     ).rejects.toThrow(
       "The AI output reached the length limit. Please reduce the requested output length and try again.",
     )
+  })
+
+  it("marks a Built-in AI answer cut short at the length limit as not to be sent again", async () => {
+    // The server settles the request id once the truncated answer is billed, so a
+    // retry under the same id could only come back as a 409.
+    hostedStreamTextMock.mockResolvedValue(
+      (async function* () {
+        yield { type: "start" }
+        yield { type: "text-delta", id: "text-1", text: "partial" }
+        yield { type: "finish", finishReason: "length" }
+      })(),
+    )
+
+    const { runStreamTextInBackground } = await import("../background-stream")
+    const caught = await runStreamTextInBackground({
+      providerKind: "system",
+      providerId: "read-frog-ai:gpt-6-luna",
+      hostedFeature: "pageTranslation",
+      requestId: "123e4567-e89b-42d3-a456-426614174040",
+      instructions: "Translate text",
+      prompt: "Hello world",
+    }).catch((error: unknown) => error)
+
+    expect(caught).toMatchObject({
+      code: "output_validation_failed",
+      message:
+        "The AI output reached the length limit. Please reduce the requested output length and try again.",
+      builtInAiRequestId: "123e4567-e89b-42d3-a456-426614174040",
+    })
+    expect(isOutputLengthLimitError(caught)).toBe(true)
+    expect(defaultRequestRetryPolicy.decide(caught, RETRY_CONTEXT)).toEqual({ action: "fail" })
   })
 
   it("streams text via background stream port handler", async () => {
@@ -875,7 +1000,9 @@ describe("background-stream", () => {
     })
 
     expect(getModelByIdMock).not.toHaveBeenCalled()
-    expect(getLanguageModelForConfigMock).toHaveBeenCalledWith(providerConfig)
+    expect(getLanguageModelForConfigMock).toHaveBeenCalledWith(providerConfig, {
+      websiteUrl: env.WXT_WEBSITE_URL,
+    })
     expect(streamTextMock).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "snapshot-model",
@@ -890,6 +1017,40 @@ describe("background-stream", () => {
         data: expect.objectContaining({ output: "Snapshot summary" }),
       }),
     )
+  })
+
+  it("ends each instruction block with a cache breakpoint on a local Claude stream", async () => {
+    const providerConfig = DEFAULT_PROVIDER_CONFIG.anthropic
+    getLanguageModelForConfigMock.mockReturnValue({
+      provider: "anthropic.messages",
+      modelId: "claude-haiku-5-5",
+    })
+    streamTextMock.mockReturnValue({
+      stream: (async function* () {
+        yield { type: "text-delta", text: "Bonjour" }
+        yield { type: "finish", finishReason: "stop" }
+      })(),
+    })
+    const { handleStreamTextPort } = await import("../background-stream")
+    const mockPort = createMockPort("stream-text")
+    handleStreamTextPort(mockPort.port as never)
+    await mockPort.emitMessage({
+      type: "start",
+      streamRequestId: "claude-blocks",
+      payload: {
+        providerKind: "local",
+        providerId: providerConfig.id,
+        providerConfig,
+        instructions: ["Rules", "Page"],
+        prompt: "Hello",
+      },
+    })
+
+    const breakpoint = { anthropic: { cacheControl: { type: "ephemeral" } } }
+    expect(streamTextMock.mock.calls[0]![0].instructions).toEqual([
+      { role: "system", content: "Rules", providerOptions: breakpoint },
+      { role: "system", content: "\n\nPage", providerOptions: breakpoint },
+    ])
   })
 
   it.each([
@@ -980,6 +1141,43 @@ describe("background-stream", () => {
     })
     expect(chunkSnapshots.at(-1)).toEqual(result)
   })
+
+  it.each([
+    { blocks: ["Rules", "Page"], parts: ["Rules", "Page"] },
+    { blocks: ["Rules", "Page", "More", "Last"], parts: ["Rules", "Page", "More\n\nLast"] },
+    { blocks: ["Mine", { text: "Terms", cache: false as const }], parts: ["Mine", "Terms"] },
+    {
+      blocks: [
+        { text: "Mine: Hola", cache: false as const },
+        { text: "Terms", cache: false as const },
+      ],
+      parts: ["Mine: Hola\n\nTerms"],
+    },
+  ])(
+    "sends Built-in AI the instruction blocks as parts, at most three",
+    async ({ blocks, parts }) => {
+      hostedStreamTextMock.mockResolvedValue(
+        (async function* () {
+          yield { type: "text-delta", id: "text-1", text: "Hola" }
+          yield { type: "finish", finishReason: "stop" }
+        })(),
+      )
+
+      const { runStreamTextInBackground } = await import("../background-stream")
+      await runStreamTextInBackground({
+        providerKind: "system",
+        providerId: "read-frog-ai:gpt-6-luna",
+        hostedFeature: "pageTranslation",
+        instructions: blocks,
+        prompt: "Hello world",
+      })
+
+      expect(hostedStreamTextMock.mock.calls[0]![0]).toMatchObject({
+        instructions: parts,
+        prompt: "Hello world",
+      })
+    },
+  )
 
   it("routes hosted text streams with an explicit pageTranslation feature to the translate procedure", async () => {
     hostedStreamTextMock.mockResolvedValue(
@@ -1408,7 +1606,7 @@ describe("background-stream", () => {
     )
 
     await storeTestModels()
-    await storeReasoningChoice("gpt-6.2-sol", "high")
+    await storeReasoningChoice("gpt-6.2-sol", "noteSuggestion", "high")
 
     const { runNoteSuggestionStreamInBackground } = await import("../background-stream")
     const result = await runNoteSuggestionStreamInBackground({
@@ -1578,7 +1776,7 @@ describe("background-stream", () => {
 
     it("never asks for a level for language detection, even with one picked", async () => {
       await storeTestModels()
-      await storeReasoningChoice("gpt-6.2-sol", "high")
+      await storeReasoningChoice("gpt-6.2-sol", "languageDetection", "high")
       const hostedLanguageDetectionMock = vi.fn<(...args: any[]) => any>()
       mockHostedText(hostedLanguageDetectionMock)
       const { backgroundOrpcClient } = await import("@/utils/orpc/background-client")
@@ -1603,7 +1801,7 @@ describe("background-stream", () => {
 
     it("asks for no level when the provider ref resolved none", async () => {
       await storeTestModels()
-      await storeReasoningChoice("gpt-6-luna", "high")
+      await storeReasoningChoice("gpt-6-luna", "pageTranslation", "high")
       mockHostedText(hostedStreamTextMock)
 
       const { runStreamTextInBackground } = await import("../background-stream")
@@ -1620,10 +1818,10 @@ describe("background-stream", () => {
       expect(hostedStreamTextMock.mock.calls[0]![0]).not.toHaveProperty("reasoning")
     })
 
-    it("asks for the model's default for a picked level the model does not take", async () => {
+    it("asks for the action's default for a picked level the model does not take", async () => {
       await storeTestModels()
       // Haiku stops at high: a level picked before the list changed falls back.
-      await storeReasoningChoice("claude-haiku-5-5", "xhigh")
+      await storeReasoningChoice("claude-haiku-5-5", "action-1", "xhigh")
       hostedStreamStructuredObjectMock.mockResolvedValue(
         (async function* () {
           yield { type: "text-delta", id: "text-1", text: '{"score":1}' }
@@ -1634,6 +1832,7 @@ describe("background-stream", () => {
       const { runStructuredObjectStreamInBackground } = await import("../background-stream")
       await runStructuredObjectStreamInBackground({
         providerId: "read-frog-ai:claude-haiku-5-5",
+        builtInAiReasoningUse: "action-1",
         instructions: "Return structured data",
         prompt: "Analyze selection",
         outputSchema: [{ name: "score", type: "number" }],
@@ -1644,6 +1843,77 @@ describe("background-stream", () => {
         modelTier: "normal",
         reasoning: "none",
       })
+    })
+
+    it("asks for the level picked for the AI action that runs, not another's", async () => {
+      await storeTestModels()
+      await fakeBrowser.storage.local.set({
+        config: {
+          builtInAi: {
+            models: { "gpt-6-luna": { reasoning: { "action-1": "high", "action-2": "medium" } } },
+          },
+        },
+      })
+      hostedStreamStructuredObjectMock.mockImplementation(async () =>
+        (async function* () {
+          yield { type: "text-delta", id: "text-1", text: '{"score":1}' }
+          yield { type: "finish", finishReason: "stop" }
+        })(),
+      )
+
+      const { runStructuredObjectStreamInBackground } = await import("../background-stream")
+      const run = (actionId?: string) =>
+        runStructuredObjectStreamInBackground({
+          providerId: "read-frog-ai:gpt-6-luna",
+          ...(actionId && { builtInAiReasoningUse: actionId }),
+          instructions: "Return structured data",
+          prompt: "Analyze selection",
+          outputSchema: [{ name: "score", type: "number" }],
+        })
+      await run("action-1")
+      await run("action-3")
+      await run()
+
+      const levels = hostedStreamStructuredObjectMock.mock.calls.map(([input]) => input.reasoning)
+      // Its own pick, then the default (the model's lowest level) for actions with none.
+      expect(levels).toEqual(["high", "none", "none"])
+    })
+
+    it("runs the Translation Hub at the default, whatever page translation picked on the model", async () => {
+      await storeTestModels()
+      await storeReasoningChoice("gpt-6-luna", "pageTranslation", "high")
+      mockHostedText(hostedStreamTextMock)
+
+      const { runStreamTextInBackground } = await import("../background-stream")
+      const run = (builtInAiReasoningUse?: string) =>
+        runStreamTextInBackground({
+          providerKind: "system",
+          providerId: "read-frog-ai:gpt-6-luna",
+          hostedFeature: "pageTranslation",
+          ...(builtInAiReasoningUse && { builtInAiReasoningUse }),
+          instructions: "Translate text",
+          prompt: "Hello world",
+        })
+      await run("translationHub")
+      mockHostedText(hostedStreamTextMock)
+      await run()
+
+      const levels = hostedStreamTextMock.mock.calls.map(([input]) => input.reasoning)
+      // The Hub, then a page translation request no cache keeps.
+      expect(levels).toEqual(["none", "high"])
+    })
+
+    it("runs Chat at low unless a level is picked for Chat on the model", async () => {
+      await storeTestModels()
+      await storeReasoningChoice("gpt-6.2-sol", "chat", "high")
+
+      const { resolveHostedModelRequest } = await import("../background-stream")
+      const levelOf = async (providerId: string) =>
+        (await resolveHostedModelRequest(providerId, "chat", undefined)).fields.reasoning
+
+      expect(await levelOf("read-frog-ai:gpt-6-luna")).toBe("low")
+      expect(await levelOf("read-frog-ai:claude-haiku-5-5")).toBe("low")
+      expect(await levelOf("read-frog-ai:gpt-6.2-sol")).toBe("high")
     })
 
     it("names the alternatives and offers to switch when the model is unavailable, never retrying", async () => {
@@ -1978,6 +2248,213 @@ describe("background-stream", () => {
         .find((message) => message.type === "error")
       expect(errorMessage?.error?.message).toBe("Invalid API key")
       expect(errorMessage?.error).not.toHaveProperty("builtInAiRequestId")
+    })
+  })
+
+  describe("Built-in AI diagnostics", () => {
+    const INSTRUCTIONS = "Translate the page. Title: Frogs & Toads"
+    const PROMPT = "Hello world"
+    const PAGE_DIAGNOSTICS = {
+      contextChars: 13,
+      contentChars: 11,
+      meta: {
+        v: 1,
+        task: "translate",
+        segments: 1,
+        smartContext: false,
+        customPrompt: false,
+        glossaryTerms: 0,
+      },
+    } as const
+
+    function finishedStream() {
+      return (async function* () {
+        yield { type: "start" }
+        yield { type: "text-delta", id: "text-1", text: "Hola" }
+        yield { type: "finish", finishReason: "stop" }
+      })()
+    }
+
+    function setAnalyticsEnabled(enabled: boolean) {
+      return fakeBrowser.storage.local.set({ analyticsEnabled: enabled })
+    }
+
+    async function runPageTranslation(builtInAiDiagnostics?: unknown) {
+      hostedStreamTextMock.mockResolvedValue(finishedStream())
+      const { runStreamTextInBackground } = await import("../background-stream")
+      return runStreamTextInBackground({
+        providerKind: "system",
+        providerId: "read-frog-ai:gpt-6-luna",
+        hostedFeature: "pageTranslation",
+        requestId: "123e4567-e89b-42d3-a456-426614174020",
+        instructions: INSTRUCTIONS,
+        prompt: PROMPT,
+        builtInAiDiagnostics: builtInAiDiagnostics as never,
+      })
+    }
+
+    /** The request as it went out, sent without diagnostics. */
+    const PAGE_REQUEST = {
+      instructions: INSTRUCTIONS,
+      prompt: PROMPT,
+      temperature: undefined,
+      model: "gpt-6-luna",
+      modelTier: "normal",
+      requestId: "123e4567-e89b-42d3-a456-426614174020",
+    }
+
+    it("sends what the prompt was made of while Analytics is on", async () => {
+      await setAnalyticsEnabled(true)
+
+      const result = await runPageTranslation(PAGE_DIAGNOSTICS)
+
+      expect(result.output).toBe("Hola")
+      expect(hostedStreamTextMock).toHaveBeenCalledWith(
+        {
+          ...PAGE_REQUEST,
+          diagnostics: {
+            clientVersion: "1.0.0",
+            instructionChars: INSTRUCTIONS.length + PROMPT.length - 13 - 11,
+            contextChars: 13,
+            contentChars: 11,
+            meta: PAGE_DIAGNOSTICS.meta,
+          },
+        },
+        { signal: undefined },
+      )
+    })
+
+    it("leaves them out while Analytics is off, and sends the request otherwise the same", async () => {
+      await setAnalyticsEnabled(false)
+
+      const result = await runPageTranslation(PAGE_DIAGNOSTICS)
+
+      expect(result.output).toBe("Hola")
+      expect(hostedStreamTextMock).toHaveBeenCalledWith(PAGE_REQUEST, { signal: undefined })
+      expect(hostedStreamTextMock.mock.calls[0]![0]).not.toHaveProperty("diagnostics")
+    })
+
+    it("sends the request without diagnostics that do not parse", async () => {
+      await setAnalyticsEnabled(true)
+
+      const result = await runPageTranslation({
+        ...PAGE_DIAGNOSTICS,
+        meta: { v: 1, task: "segmentation" },
+      })
+
+      expect(result.output).toBe("Hola")
+      expect(hostedStreamTextMock).toHaveBeenCalledWith(PAGE_REQUEST, { signal: undefined })
+      expect(hostedStreamTextMock.mock.calls[0]![0]).not.toHaveProperty("diagnostics")
+    })
+
+    it("sends a request that brought none as before", async () => {
+      await setAnalyticsEnabled(true)
+
+      await runPageTranslation()
+
+      expect(hostedStreamTextMock).toHaveBeenCalledWith(PAGE_REQUEST, { signal: undefined })
+      expect(hostedStreamTextMock.mock.calls[0]![0]).not.toHaveProperty("diagnostics")
+    })
+
+    it("carries a one-shot generation's diagnostics, such as a summary's", async () => {
+      await setAnalyticsEnabled(true)
+      hostedStreamTextMock.mockResolvedValue(finishedStream())
+      const { generateTextForProviderRef } = await import("../background-stream")
+
+      const instructions = "Summarize the article."
+      const prompt = "Title: Frogs\n\nContent:\nFrogs croak."
+      await generateTextForProviderRef({
+        providerRef: {
+          kind: "system",
+          providerId: "read-frog-ai:gpt-6-luna",
+          model: "gpt-6-luna",
+          modelTier: "normal",
+          modelRevision: "r1",
+          reasoning: null,
+        },
+        hostedFeature: "pageTranslation",
+        instructions,
+        prompt,
+        builtInAiDiagnostics: {
+          contextChars: 5,
+          contentChars: 12,
+          meta: { v: 1, task: "summary" },
+        },
+      })
+
+      expect(hostedStreamTextMock.mock.calls[0]![0].diagnostics).toEqual({
+        clientVersion: "1.0.0",
+        instructionChars: instructions.length + prompt.length - 5 - 12,
+        contextChars: 5,
+        contentChars: 12,
+        meta: { v: 1, task: "summary" },
+      })
+    })
+
+    it("sends a custom action's diagnostics in its feature's shape", async () => {
+      await setAnalyticsEnabled(true)
+      hostedStreamStructuredObjectMock.mockResolvedValue(
+        (async function* () {
+          yield { type: "text-delta", id: "text-1", text: '{"summary":"Frogs"}' }
+          yield { type: "finish", finishReason: "stop" }
+        })(),
+      )
+      const { runStructuredObjectStreamInBackground } = await import("../background-stream")
+
+      const instructions = "Explain the selection."
+      const prompt = "Selection: frog"
+      await runStructuredObjectStreamInBackground({
+        providerId: "read-frog-ai:gpt-6-luna",
+        instructions,
+        prompt,
+        outputSchema: [{ name: "summary", type: "string" }],
+        builtInAiDiagnostics: { contextChars: 0, contentChars: 4, meta: { v: 1, builtIn: true } },
+      })
+
+      expect(hostedStreamStructuredObjectMock.mock.calls[0]![0].diagnostics).toEqual({
+        clientVersion: "1.0.0",
+        instructionChars: instructions.length + prompt.length - 4,
+        contextChars: 0,
+        contentChars: 4,
+        meta: { v: 1, builtIn: true },
+      })
+    })
+
+    it("sends a note suggestion's diagnostics, and none while Analytics is off", async () => {
+      const hostedObject = {
+        action: { createNewDictionaryAction: false, targetActionId: null, summaryFieldName: null },
+        notes: [],
+      }
+      const instructions = "Suggest words."
+      const prompt = "Selected Text: frog"
+      const run = async () => {
+        hostedNoteSuggestionStreamMock.mockResolvedValue(
+          (async function* () {
+            yield { type: "text-delta", id: "text-1", text: JSON.stringify(hostedObject) }
+            yield { type: "finish", finishReason: "stop" }
+          })(),
+        )
+        const { runNoteSuggestionStreamInBackground } = await import("../background-stream")
+        await runNoteSuggestionStreamInBackground({
+          providerId: "read-frog-ai:gpt-6-luna",
+          instructions,
+          prompt,
+          builtInAiDiagnostics: { contextChars: 0, contentChars: 4, meta: { v: 1 } },
+        })
+        return hostedNoteSuggestionStreamMock.mock.calls.at(-1)![0]
+      }
+
+      await setAnalyticsEnabled(true)
+      expect((await run()).diagnostics).toEqual({
+        clientVersion: "1.0.0",
+        instructionChars: instructions.length + prompt.length - 4,
+        contextChars: 0,
+        contentChars: 4,
+        meta: { v: 1 },
+      })
+
+      await setAnalyticsEnabled(false)
+      expect(await run()).not.toHaveProperty("diagnostics")
     })
   })
 })

@@ -8,7 +8,7 @@ import { withForm } from "./form"
 export const NameField = withForm({
   ...{ defaultValues: {} as SelectionToolbarCustomAction },
   props: {
-    readOnly: false as boolean,
+    readOnly: false,
     labelExtra: undefined as React.ReactNode,
   },
   render: function Render({ form, readOnly, labelExtra }) {
@@ -24,6 +24,11 @@ export const NameField = withForm({
             if (!value.trim()) {
               return i18n.t("options.selectionToolbar.customActions.errors.nameRequired")
             }
+            // Two actions may have one name (sync keeps both of two made alike
+            // on two devices), and every save runs this check: only a name the
+            // user gives this action here is checked.
+            const stored = customActions.find((action) => action.id === selectedActionId)
+            if (value === stored?.name) return undefined
             const duplicate = customActions.find(
               (action) => action.name === value && action.id !== selectedActionId,
             )

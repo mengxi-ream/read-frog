@@ -1,5 +1,7 @@
+import type { LLMProviderTypes } from "@read-frog/providers"
 import type { JSONValue } from "ai"
-import { Icon } from "@iconify/react"
+import { getRecommendedProviderOptionsMatch } from "@read-frog/providers"
+import { IconSparkles } from "@tabler/icons-react"
 import { dequal } from "dequal"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -13,11 +15,12 @@ import {
 } from "@/components/ui/base-ui/popover"
 import { JSONCodeEditor } from "@/components/ui/json-code-editor"
 import { i18n } from "@/utils/i18n"
-import { getRecommendedProviderOptionsMatch } from "@/utils/providers/options"
 import { cn } from "@/utils/styles/utils"
 
 interface ProviderOptionsRecommendationTriggerProps {
   providerId: string
+  /** The provider type, such as "openrouter": some recommendations apply to one provider only. */
+  provider: LLMProviderTypes
   modelId?: string | null
   currentProviderOptions?: Record<string, JSONValue>
   onApply: (options: Record<string, JSONValue>) => void
@@ -27,6 +30,7 @@ const FLASH_DURATION_MS = 1400
 
 export function ProviderOptionsRecommendationTrigger({
   providerId,
+  provider,
   modelId,
   currentProviderOptions,
   onApply,
@@ -56,8 +60,8 @@ export function ProviderOptionsRecommendationTrigger({
     if (!modelId?.trim()) {
       return undefined
     }
-    return getRecommendedProviderOptionsMatch(modelId.trim())
-  }, [modelId])
+    return getRecommendedProviderOptionsMatch(modelId.trim(), provider)
+  }, [modelId, provider])
 
   const recommendationJson = useMemo(() => {
     if (!recommendation) {
@@ -140,7 +144,7 @@ export function ProviderOptionsRecommendationTrigger({
           />
         }
       >
-        <Icon icon="tabler:sparkles" className="size-3.5" />
+        <IconSparkles className="size-3.5" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3">
         <PopoverHeader>

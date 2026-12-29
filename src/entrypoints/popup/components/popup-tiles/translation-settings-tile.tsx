@@ -1,0 +1,81 @@
+import { adjustmentsHorizontal } from "@/components/icons/animated/defs"
+import {
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/base-ui/drawer"
+import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
+import { useFeatureOn } from "@/hooks/use-feature-on"
+import { getFeatureTitle } from "@/utils/feature-text"
+import { i18n } from "@/utils/i18n"
+import { holdPopupMinHeight, releasePopupMinHeight } from "../../popup-height"
+import { AlwaysTranslate } from "../always-translate"
+import Hotkey from "../node-translation-hotkey-selector"
+import { SiteControlToggle } from "../site-control-toggle"
+import { TileButton, TileTooltipContent } from "./tile"
+
+/**
+ * The browser sizes the popup window to its content, and the drawer is out of flow, so the
+ * popup is held at this height while the drawer is open: enough for its three switches.
+ */
+const DRAWER_MIN_HEIGHT = 380
+
+function GroupTitle({ children }: { children: string }) {
+  return <p className="text-xs font-medium text-muted-foreground">{children}</p>
+}
+
+/**
+ * The switches that used to sit under the translate button, in a drawer like simple mode's:
+ * this site's (Read Frog off here, always translate it) and page translation's hover
+ * translation. Always there, as turning Read Frog off on a site has to be found whatever
+ * simple mode turned off.
+ */
+export function TranslationSettingsTile() {
+  const pageTranslationOn = useFeatureOn("pageTranslation")
+  const title = i18n.t("popup.translationSettings.title")
+
+  return (
+    <Drawer
+      onOpenChange={(open) => {
+        if (open) holdPopupMinHeight("translationSettings", DRAWER_MIN_HEIGHT)
+      }}
+      onOpenChangeComplete={(open) => {
+        // Only once the drawer is gone, so the window does not shrink under it as it slides out.
+        if (!open) releasePopupMinHeight("translationSettings")
+      }}
+    >
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DrawerTrigger render={<TileButton icon={adjustmentsHorizontal} label={title} />} />
+          }
+        />
+        <TileTooltipContent>{i18n.t("popup.translationSettings.tooltip")}</TileTooltipContent>
+      </Tooltip>
+      {/* The default top margin and 80vh cap are for a tall window; the popup is not one. */}
+      <DrawerContent className="data-[swipe-direction=down]:mt-4 data-[swipe-direction=down]:max-h-[calc(100vh-1rem)]">
+        <DrawerHeader className="pt-3 pb-3">
+          <DrawerTitle>{title}</DrawerTitle>
+        </DrawerHeader>
+        <DrawerBody className="px-4 pb-4" data-base-ui-swipe-ignore="">
+          <div className="flex flex-col gap-3">
+            <GroupTitle>{i18n.t("popup.translationSettings.thisSite")}</GroupTitle>
+            <SiteControlToggle />
+            {pageTranslationOn && (
+              <>
+                <AlwaysTranslate />
+                <div className="pt-1">
+                  <GroupTitle>{getFeatureTitle("pageTranslation")}</GroupTitle>
+                </div>
+                <Hotkey />
+              </>
+            )}
+          </div>
+        </DrawerBody>
+      </DrawerContent>
+    </Drawer>
+  )
+}

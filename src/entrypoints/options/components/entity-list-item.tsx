@@ -11,7 +11,10 @@ function Root({ children, className, selected, ...props }: RootProps) {
     <div
       className={cn(
         "relative cursor-pointer rounded-xl border bg-card p-3 transition-colors",
-        selected && "border-primary",
+        // A full-strength primary line is a hard white edge in dark mode. The fill does most of
+        // the marking, the same neutral the options sidebar gives its selected row, so the line
+        // can stay soft.
+        selected && "border-primary/30 bg-muted dark:border-primary/25",
         className,
       )}
       {...props}

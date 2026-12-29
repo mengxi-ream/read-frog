@@ -12,10 +12,9 @@ import {
   BILIBILI_SUBTITLES_RESPONSE_TYPE,
 } from "@/utils/constants/subtitles"
 import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
-import { i18n } from "@/utils/i18n"
 import {
   NoSubtitlesError,
-  OverlaySubtitlesError,
+  SubtitlesTimeoutError,
   TrackFileNotLoadedError,
 } from "@/utils/subtitles/errors"
 import { getBilibiliPartId } from "@/utils/subtitles/video-id"
@@ -27,6 +26,8 @@ const bilibiliSubtitlesResponseSchema = z.object({
   requestId: z.string(),
   cid: z.number().nullable(),
   subtitles: z.array(z.unknown()).nullable(),
+  // Missing from a page script an extension update left behind.
+  needsLogin: z.boolean().optional(),
 })
 
 export type BilibiliSubtitlesResponse = z.infer<typeof bilibiliSubtitlesResponseSchema>
@@ -72,6 +73,11 @@ async function requestBilibiliSubtitles(partId: string): Promise<BilibiliSubtitl
   )
   const parsed = bilibiliSubtitlesResponseSchema.safeParse(response)
   return parsed.success ? parsed.data : null
+}
+
+/** Whether Bilibili keeps the part's subtitles from a signed-out viewer; it sends an empty list then. */
+export async function bilibiliSubtitlesNeedLogin(partId: string): Promise<boolean> {
+  return (await requestBilibiliSubtitles(partId))?.needsLogin ?? false
 }
 
 function rememberPlayerPick(event: Event) {
@@ -191,7 +197,7 @@ async function loadTrack(trackKey: string): Promise<SubtitlesTrack> {
   const response = await requestBilibiliSubtitles(partId)
   // No reply, or a player that never reached this part: either way the wait ran out.
   if (!response || response.cid === null) {
-    throw new OverlaySubtitlesError(i18n.t("subtitles.errors.fetchSubTimeout"))
+    throw new SubtitlesTimeoutError()
   }
   if (!response.subtitles) throw new TrackFileNotLoadedError()
 

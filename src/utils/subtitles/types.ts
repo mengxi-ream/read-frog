@@ -9,6 +9,8 @@ export interface StateData {
    * must not disappear while it is. The coordinator takes it down itself.
    */
   persistent?: boolean
+  /** The video has no subtitles on a site where AI can make them: the player offers that instead. */
+  offersAiSubtitles?: boolean
   /** A failed Built-in AI call's id, for the user to quote in a report. */
   requestId?: string
 }

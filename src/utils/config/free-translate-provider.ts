@@ -1,9 +1,6 @@
+import { GOOGLE_TRANSLATE_PROVIDER_ID, MICROSOFT_TRANSLATE_PROVIDER_ID } from "@read-frog/providers"
+import { isGoogleTranslateReachable } from "@read-frog/providers/translate"
 import { storage } from "#imports"
-import {
-  GOOGLE_TRANSLATE_PROVIDER_ID,
-  MICROSOFT_TRANSLATE_PROVIDER_ID,
-} from "@/utils/constants/providers"
-import { isGoogleTranslateReachable } from "@/utils/host/translate/api/google"
 
 export type FreeTranslateProviderId =
   | typeof GOOGLE_TRANSLATE_PROVIDER_ID

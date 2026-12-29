@@ -1,5 +1,5 @@
-import { RiTranslate } from "@remixicon/react"
 import { useAtomValue } from "jotai"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -30,7 +30,7 @@ export function TranslateButton() {
         />
       }
     >
-      <RiTranslate className="size-4.5" />
+      <TranslateIcon className="size-4.5" />
     </SelectionToolbarTooltip>
   )
 }

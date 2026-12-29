@@ -15,8 +15,8 @@ import {
   createTwoLayerPipeline,
   DEFAULT_TENTATIVE_THROTTLE,
 } from "@/utils/live-captions/caption-pipeline"
+import { onLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { createLogger } from "@/utils/logging/logger"
-import { onMessage } from "@/utils/message"
 import {
   streamTranslateSubtitleLine,
   translateSubtitles,
@@ -206,7 +206,7 @@ export function setupLiveCaptions() {
     pipeline.handleEvent(event)
   }
 
-  onMessage("liveCaptionsEvent", ({ data }) => handleEvent(data))
+  onLiveCaptionsMessage("liveCaptionsEvent", ({ data }) => handleEvent(data))
 
   // Dev only: replay a saved recognizer stream through the overlay, no capture,
   // in either mode so the three can be compared side by side. Triggered by the
@@ -234,7 +234,7 @@ export function setupLiveCaptions() {
       const { replayLiveCaptions } = await import("@/utils/live-captions/replay")
       cancelReplay = replayLiveCaptions({ events, onEvent: handleEvent })
     }
-    onMessage(
+    onLiveCaptionsMessage(
       "liveCaptionsSimulate",
       ({ data }) => void startSimulate(data.mode, data.variant, data.fixture),
     )

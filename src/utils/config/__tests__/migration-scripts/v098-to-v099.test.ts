@@ -1,5 +1,5 @@
+import { API_PROVIDER_TYPES } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
-import { API_PROVIDER_TYPES } from "@/types/config/provider"
 import { migrate } from "../../migration-scripts/v098-to-v099"
 
 /**

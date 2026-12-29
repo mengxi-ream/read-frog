@@ -1,5 +1,6 @@
 "use client"
 
+import type { SelectionPopoverPlace } from "./use-selection-popover-layout"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
@@ -41,6 +42,7 @@ type SelectionPopoverPortalContainer =
   | null
 
 interface SelectionPopoverRootContextValue {
+  instanceId: string
   open: boolean
   setOpen: (value: boolean | ((value: boolean) => boolean)) => void
   anchor: SelectionPopoverPosition | null
@@ -50,6 +52,8 @@ interface SelectionPopoverRootContextValue {
   requestOpen: (anchor?: SelectionPopoverPosition | null) => void
   triggerElement: HTMLElement | null
   setTriggerElement: React.Dispatch<React.SetStateAction<HTMLElement | null>>
+  /** Reads the place of the window the content shows, set by the content. */
+  placeReaderRef: React.RefObject<(() => SelectionPopoverPlace | null) | null>
 }
 
 interface SelectionPopoverContentContextValue {
@@ -65,6 +69,55 @@ const SelectionPopoverRootContext = React.createContext<SelectionPopoverRootCont
 const SelectionPopoverContentContext =
   React.createContext<SelectionPopoverContentContextValue | null>(null)
 const SELECTION_POPOVER_OPEN_EVENT = "read-frog:selection-popover-open"
+
+interface PinnedPlace {
+  owner: string
+  read: () => SelectionPopoverPlace | null
+}
+
+// The place of the pinned popover, if one is pinned. Every popover in a page's
+// content runtime shares this module (the toolbar's translation and actions,
+// difficult words, subtitle words), so whichever opens next, of any kind, opens
+// there and takes the pin, while the pinned one closes as it always has when
+// another opens. Content remounted for new content shows anew, and takes its
+// own popover's place the same way.
+let pinnedPlace: PinnedPlace | null = null
+
+function publishPinnedPlace(place: PinnedPlace) {
+  pinnedPlace = place
+  return () => {
+    if (pinnedPlace === place) {
+      pinnedPlace = null
+    }
+  }
+}
+
+function readPinnedPlace() {
+  const published = pinnedPlace
+  const place = published?.read()
+  return published && place ? { owner: published.owner, place } : null
+}
+
+/**
+ * The pinned place a window takes as it shows (null when none is pinned), read
+ * once each time it shows: when the popover opens, or its content mounts open.
+ * Read while rendering, before a content remounted for new content takes the
+ * place of the old one, whose window is still there to be read.
+ */
+function usePinnedStartPlace(shown: boolean) {
+  const [start, setStart] = React.useState(() => ({
+    shown,
+    pinned: shown ? readPinnedPlace() : null,
+  }))
+
+  if (start.shown !== shown) {
+    const next = { shown, pinned: shown ? readPinnedPlace() : null }
+    setStart(next)
+    return next.pinned
+  }
+
+  return start.pinned
+}
 
 function useSelectionPopoverRootContext() {
   const context = React.use(SelectionPopoverRootContext)
@@ -83,6 +136,13 @@ function useSelectionPopoverContentContext() {
 
   return context
 }
+
+/** Closes the popover the caller is drawn in; does nothing outside one. */
+export function useSelectionPopoverClose(): () => void {
+  return React.use(SelectionPopoverContentContext)?.close ?? noop
+}
+
+function noop() {}
 
 export function useSelectionPopoverOverlayProps() {
   const context = React.use(SelectionPopoverContentContext)
@@ -160,6 +220,7 @@ function SelectionPopoverRoot({
   const [uncontrolledPinned, setUncontrolledPinned] = React.useState(defaultPinned)
   const [triggerElement, setTriggerElement] = React.useState<HTMLElement | null>(null)
   const reopenFrameRef = React.useRef<number | null>(null)
+  const placeReaderRef = React.useRef<(() => SelectionPopoverPlace | null) | null>(null)
   const open = openProp ?? uncontrolledOpen
   const anchor = anchorProp ?? uncontrolledAnchor
   const pinned = pinnedProp ?? uncontrolledPinned
@@ -280,6 +341,17 @@ function SelectionPopoverRoot({
     }
   }, [instanceId, open, setOpen])
 
+  React.useEffect(() => {
+    if (!open || !pinned) {
+      return undefined
+    }
+
+    return publishPinnedPlace({
+      owner: instanceId,
+      read: () => placeReaderRef.current?.() ?? null,
+    })
+  }, [instanceId, open, pinned])
+
   // Whether the press under way started on a toast: set on pointerdown, which
   // comes before the focus move, and cleared on the click that ends the press
   // (a tap moves focus only after pointerup) or on a key.
@@ -329,6 +401,7 @@ function SelectionPopoverRoot({
 
   const contextValue = React.useMemo(
     () => ({
+      instanceId,
       open,
       setOpen,
       anchor,
@@ -338,8 +411,9 @@ function SelectionPopoverRoot({
       requestOpen,
       triggerElement,
       setTriggerElement,
+      placeReaderRef,
     }),
-    [anchor, open, pinned, requestOpen, setAnchor, setOpen, setPinned, triggerElement],
+    [anchor, instanceId, open, pinned, requestOpen, setAnchor, setOpen, setPinned, triggerElement],
   )
 
   return (
@@ -408,7 +482,7 @@ type SelectionPopoverShellProps = Omit<
   React.ComponentProps<"div">,
   "onDrag" | "onDragStart" | "ref"
 > &
-  ReturnType<typeof useSelectionPopoverLayout> & {
+  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace"> & {
     ref?: React.Ref<HTMLDivElement>
   }
 
@@ -429,6 +503,7 @@ function SelectionPopoverShell({
   onMouseUp,
   position,
   rndRef,
+  scale,
   ref: forwardedRef,
   style,
   ...props
@@ -454,12 +529,16 @@ function SelectionPopoverShell({
     <Rnd
       ref={assignRndRef}
       bounds="window"
+      scale={scale}
       default={defaultLayout}
       position={position}
       minWidth={minWidth}
       minHeight={minHeight}
-      maxWidth="100vw"
-      maxHeight="100vh"
+      // Of the full-window overlay the popover sits in: the window in the
+      // popover's own CSS pixels, which 100vw and 100vh are not on a page that
+      // zooms itself. Rnd and re-resizable read a percentage against it too.
+      maxWidth="100%"
+      maxHeight="100%"
       dragHandleClassName={SELECTION_POPOVER_DRAG_HANDLE_CLASS}
       cancel={SELECTION_POPOVER_NO_DRAG_SELECTOR}
       // react-draggable's hack clears the page's selection a frame after a drag
@@ -488,8 +567,8 @@ function SelectionPopoverShell({
         display: "flex",
         ...style,
         opacity: "var(--rf-selection-opacity, 1)",
-        maxWidth: "100vw",
-        maxHeight: "100vh",
+        maxWidth: "100%",
+        maxHeight: "100%",
       }}
       onDragStart={() => {
         handleDragStart()
@@ -523,14 +602,17 @@ function SelectionPopoverContent({
     container?: SelectionPopoverPortalContainer
     finalFocus?: DialogPrimitive.Popup.Props["finalFocus"]
   }) {
-  const { open, setOpen, anchor, triggerElement } = useSelectionPopoverRootContext()
+  const { instanceId, open, setOpen, setPinned, anchor, triggerElement, placeReaderRef } =
+    useSelectionPopoverRootContext()
   // Tracked as state (not a ref) so listeners re-attach when Body remounts
   // while the popover stays open, e.g. a pinned popover reused for a new
   // selection session.
   const [bodyElement, setBodyElement] = React.useState<HTMLDivElement | null>(null)
+  const startPlace = usePinnedStartPlace(open)
 
   const {
     rndRef,
+    scale,
     isDragging,
     position,
     defaultLayout,
@@ -542,10 +624,31 @@ function SelectionPopoverContent({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
+    readPlace,
   } = useSelectionPopoverLayout({
     anchor,
     isVisible: open,
+    startPlace: startPlace?.place,
   })
+
+  React.useLayoutEffect(() => {
+    placeReaderRef.current = readPlace
+    return () => {
+      if (placeReaderRef.current === readPlace) {
+        placeReaderRef.current = null
+      }
+    }
+  }, [placeReaderRef, readPlace])
+
+  // Opened in another popover's pinned place, this one is the pinned window now.
+  const takePin = React.useEffectEvent(() => {
+    setPinned(true)
+  })
+  React.useLayoutEffect(() => {
+    if (startPlace && startPlace.owner !== instanceId) {
+      takePin()
+    }
+  }, [instanceId, startPlace])
 
   const handleClose = React.useCallback(() => {
     setOpen(false)
@@ -604,6 +707,7 @@ function SelectionPopoverContent({
       >
         <SelectionPopoverShell
           rndRef={rndRef}
+          scale={scale}
           isDragging={isDragging}
           position={position}
           defaultLayout={defaultLayout}

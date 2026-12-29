@@ -2,7 +2,7 @@
 import type { SelectionSession } from "../atoms"
 import { renderHook } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-import { createSelectionSession } from "../atoms"
+import { createSelectionSession, getSelectionReadAloudSource } from "../atoms"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 
 const EBOOK_ID = "5d0f1c8e-2b8a-4c1e-9f3a-6a7b8c9d0e1f"
@@ -11,7 +11,7 @@ const VIEWPORT_CENTER = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
 // As the toolbar records a selection the ebook reader relays: no ranges here.
 function createRelayedSession(text: string): SelectionSession {
   return createSelectionSession(
-    { text, ranges: [], anchor: { x: 240, y: 138 } },
+    { text, ranges: [], anchor: { x: 240, y: 138 }, fromOtherFrame: true },
     { text: `My mom ${text} me.`, paragraphs: [`My mom ${text} me.`] },
     { kind: "ebook", ebookId: EBOOK_ID, cfi: "epubcfi(/6/4!/4/2/1:10)" },
   )!
@@ -40,7 +40,11 @@ describe("resolveContextMenuOpenRequest for a menu opened in an ebook section", 
 
     expect(request?.anchor).toEqual(VIEWPORT_CENTER)
     expect(request?.session).not.toBe(relayed)
-    expect(request?.session.selectionSnapshot).toEqual({ text: "punched me", ranges: [] })
+    expect(request?.session.selectionSnapshot).toEqual({
+      text: "punched me",
+      ranges: [],
+      fromOtherFrame: true,
+    })
     expect(request?.session.contextSnapshot).toEqual({
       text: "punched me",
       paragraphs: ["punched me"],
@@ -55,6 +59,11 @@ describe("resolveContextMenuOpenRequest for a menu opened in an ebook section", 
     expect(request?.anchor).toEqual(VIEWPORT_CENTER)
     expect(request?.session.selectionSnapshot.text).toBe("punched")
     expect(request?.session.noteOrigin).toBeNull()
+    // Its popovers read it aloud without the reader page's language.
+    expect(getSelectionReadAloudSource(request!.session).origin).toEqual({
+      paragraph: "punched",
+      pageLanguage: null,
+    })
   })
 
   it("does not use a selection made in this frame", () => {
