@@ -17,10 +17,13 @@ import { liveCaptionAtom } from "../atoms"
 
 /** Fade the box out after this long with no new caption; the next line brings it back. */
 const RF_LIVE_CAPTION_SILENCE_MS = 5_000
+/** A long sentence takes a second line; past that its start scrolls away. */
+const MAX_ROW_LINES = 2
+
 /**
  * Drives one row's host node imperatively: appends newly spoken units, keeps a
  * rewritten prefix still and fades only the changed tail, swaps sentence blocks,
- * and shifts the host up with translateY so only the last line shows. The box
+ * and shifts the host up with translateY so the sentence's last lines show. The box
  * component asks the pure `diffRow` what changed; this turns that into DOM.
  */
 export function createRowAnimator(
@@ -43,10 +46,14 @@ export function createRowAnimator(
     return node
   }
 
-  // Shift the host so its last wrapped line sits in the one-line window.
+  // The window is as tall as the sentence needs, and the host shifts so its last lines sit in it.
   const settle = (animate: boolean) => {
     const lineHeight = Number.parseFloat(getComputedStyle(rowEl).lineHeight) || rowEl.clientHeight
-    const hiddenLines = Math.max(0, Math.round(host.offsetHeight / lineHeight) - 1)
+    const countLines = (element: HTMLElement | null) =>
+      Math.round((element?.offsetHeight ?? 0) / lineHeight)
+    const shownLines = Math.min(MAX_ROW_LINES, Math.max(1, countLines(state.inner)))
+    rowEl.style.setProperty("--rf-lc-lines", String(shownLines))
+    const hiddenLines = Math.max(0, countLines(host) - shownLines)
     const transform = hiddenLines ? `translateY(${-hiddenLines * lineHeight}px)` : ""
     if (!animate || isReduced()) {
       host.style.transition = "none"
@@ -112,7 +119,7 @@ export function createRowAnimator(
 
 /**
  * The live-caption overlay. A fixed box with one source row and one translation
- * row; each row is a one-line window the text scrolls up through. Reads the
+ * row; each row is a window of one or two lines the text scrolls up through. Reads the
  * structured live-caption lines, lets `selectLiveCaptionDisplay` pick what each
  * row shows, and animates the difference. Normal video subtitles do not use it.
  */
