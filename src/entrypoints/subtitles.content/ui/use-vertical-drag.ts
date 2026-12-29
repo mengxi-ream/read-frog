@@ -1,13 +1,14 @@
 import type { RefObject } from "react"
 import type { SubtitlePosition } from "../atoms"
+import type { SubtitlesUIContextValue } from "./subtitles-ui-context"
 import { useAtom, useAtomValue } from "jotai"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { use, useEffect, useEffectEvent, useRef, useState } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_SUBTITLE_POSITION } from "@/utils/constants/subtitles"
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
 import { subtitlesPositionAtom } from "../atoms"
 import { subtitlesHeldAtom } from "../learning/atoms"
-import { useSubtitlesUI } from "./subtitles-ui-context"
+import { SubtitlesUIContext } from "./subtitles-ui-context"
 import { useControlsInfo } from "./use-controls-visible"
 
 const BASE_FONT_RATIO = 0.03
@@ -93,8 +94,15 @@ function getKeepStillMinPercent(playerHeight: number): number {
   return playerHeight > 0 ? (KEEP_STILL_MIN_BOTTOM_PX / playerHeight) * 100 : 0
 }
 
-export function useVerticalDrag() {
-  const { controlsConfig, containerShrinkRatio } = useSubtitlesUI()
+/** What the box needs to know of the frame it is placed in; a player's comes from its adapter. */
+export type SubtitlesFrameOptions = Pick<
+  SubtitlesUIContextValue,
+  "controlsConfig" | "containerShrinkRatio"
+>
+
+export function useVerticalDrag(options?: SubtitlesFrameOptions) {
+  const ui = use(SubtitlesUIContext)
+  const { controlsConfig, containerShrinkRatio } = options ?? ui ?? {}
   const windowRef = useRef<HTMLDivElement>(null)
   const { controlsVisible: liveControlsVisible, controlsHeight } = useControlsInfo(
     windowRef,

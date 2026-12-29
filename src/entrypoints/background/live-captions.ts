@@ -51,6 +51,7 @@ export function setupLiveCaptionsMessageHandlers() {
   )
 
   onLiveCaptionsMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {
-    void sendLiveCaptionsMessage("liveCaptionsEvent", event, tabId).catch(() => {})
+    // The top frame alone shows captions, whichever frame the sound comes from.
+    void sendLiveCaptionsMessage("liveCaptionsEvent", event, { tabId, frameId: 0 }).catch(() => {})
   })
 }

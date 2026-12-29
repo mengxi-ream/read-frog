@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: 目前為僅譯文
         action: 點選切換為雙語對照
+  liveCaptions:
+    language: 語音語言
+    chinese: 中文
   hub:
     tooltip: 一次使用多個翻譯模型翻譯文字
   usage:
@@ -2483,6 +2486,7 @@ subtitles:
     downloadSource: 下載原始字幕
   state:
     loading: 陪讀蛙字幕載入中
+    listening: 陪讀蛙正在聆聽…
     translating: 翻譯中…
     error: 發生錯誤
   errors:

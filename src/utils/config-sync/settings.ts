@@ -223,6 +223,9 @@ const SETTINGS: readonly Setting[] = [
   at("connectedApps.anki.connected"),
   at("connectedApps.anki.url"),
   at("connectedApps.anki.secretKey", { absent: null }),
+
+  at("liveCaptions.sourceLanguage"),
+  at("liveCaptions.displayMode"),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(

@@ -188,6 +188,8 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "connectedApps.anki.connected": [false],
   "connectedApps.anki.url": ["http://127.0.0.1:8765"],
   "connectedApps.anki.secretKey": [null],
+  "liveCaptions.sourceLanguage": ["en"],
+  "liveCaptions.displayMode": ["bilingual"],
 }
 
 /** One mode per platform: "off" where subtitles were off before v126, as they started. */

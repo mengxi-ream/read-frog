@@ -50,6 +50,7 @@ export const PLAY_RETRY_SETTLE_MS = 500
 
 // DOM IDs
 export const READ_FROG_SUBTITLES_UI_HOST_ID = "read-frog-subtitles-ui-host"
+export const LIVE_CAPTION_LAYER_ID = "read-frog-live-caption-layer"
 export const TRANSLATE_BUTTON_CONTAINER_ID = "read-frog-subtitles-translate-button-container"
 export const SUBTITLES_SIDEBAR_HOST_ID = "read-frog-subtitles-sidebar-host"
 export const HIDE_NATIVE_CAPTIONS_STYLE_ID = "read-frog-hide-native-captions"

@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: 現在は翻訳のみ
         action: クリックしてバイリンガルへ切り替え
+  liveCaptions:
+    language: 話されている言語
+    chinese: 中国語
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
   usage:
@@ -2473,6 +2476,7 @@ subtitles:
     downloadSource: 元字幕をダウンロード
   state:
     loading: Read Frog 字幕読み込み中
+    listening: Read Frog が聞き取り中…
     translating: 翻訳中…
     error: エラーが発生しました
   errors:

@@ -84,6 +84,18 @@ export function selectLiveCaptionDisplay(
   return { original, translation }
 }
 
+/** What the box paints: a row is null when its mode hides it or it has nothing to say yet. */
+export function selectVisibleRows(
+  display: LiveCaptionDisplay,
+  displayMode: "bilingual" | "translationOnly",
+): LiveCaptionDisplay {
+  if (displayMode === "bilingual") return display
+  // A status such as "listening" is no original: with the original hidden it still shows.
+  const status =
+    display.original && sentenceOrdinal(display.original.key) < 0 ? display.original : null
+  return { original: null, translation: status ?? display.translation }
+}
+
 /** Source text splits on whitespace into words; empty text is no units. */
 export function splitWords(text: string): string[] {
   const trimmed = text.trim()

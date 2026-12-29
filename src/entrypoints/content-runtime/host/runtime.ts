@@ -15,6 +15,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { clearEffectiveSiteControlUrl } from "@/utils/site-control"
 import { areSamePageTranslationOrigin } from "@/utils/url"
+import { listenForLiveCaptions } from "../live-captions/listen"
 import { bindSidePanelSelectionForwarding } from "./bind-side-panel-selection"
 import { bindSidePanelShortcutKeys } from "./bind-side-panel-shortcuts"
 import { bindTranslationHubShortcutKey } from "./bind-translation-hub-shortcut"
@@ -45,6 +46,8 @@ export async function bootstrapHostContent(
   // No toast surface of its own: the selection UI renders the content
   // runtime's toasts (see content-runtime/selection/app.tsx).
   const cleanupUrlListener = setupUrlChangeListener()
+
+  const stopLiveCaptions = window === window.top ? listenForLiveCaptions() : () => {}
 
   const teardownNodeTranslation = registerNodeTranslationTriggers()
 
@@ -187,6 +190,7 @@ export async function bootstrapHostContent(
 
   ctx.onInvalidated(() => {
     cleanupUrlListener()
+    stopLiveCaptions()
     teardownNodeTranslation()
     cleanupPageTranslationTriggers()
     cleanupConfigWatch()

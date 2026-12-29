@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: Hiện tại chỉ bản dịch
         action: Nhấp để chuyển sang song ngữ
+  liveCaptions:
+    language: Ngôn ngữ nói
+    chinese: Tiếng Trung
   hub:
     tooltip: Dịch văn bản với nhiều mô hình đồng thời
   usage:
@@ -2473,6 +2476,7 @@ subtitles:
     downloadSource: Tải phụ đề gốc
   state:
     loading: Read Frog đang tải phụ đề
+    listening: Read Frog đang lắng nghe…
     translating: Đang dịch…
     error: Đã xảy ra lỗi
   errors:

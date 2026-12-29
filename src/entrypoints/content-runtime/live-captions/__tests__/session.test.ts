@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import type { LiveCaptionsSession } from "../session"
+import { act } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  playerShowsLiveCaptionAtom,
+  subtitlesShowContentAtom,
+  subtitlesShowStateAtom,
+  subtitlesStateAtom,
+  subtitlesStore,
+} from "@/entrypoints/subtitles.content/atoms"
+import { configAtom } from "@/utils/atoms/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { LIVE_CAPTION_LAYER_ID, READ_FROG_SUBTITLES_UI_HOST_ID } from "@/utils/constants/subtitles"
+import { liveCaptionAtom } from "../atoms"
+import { createLiveCaptionsSession } from "../session"
+
+const translator = vi.hoisted(() => ({
+  translate: vi.fn<(text: string) => Promise<string | null>>(),
+}))
+
+vi.mock("@/utils/config/storage", () => ({
+  getLocalConfig: vi.fn<() => Promise<unknown>>().mockResolvedValue(null),
+}))
+vi.mock("@/utils/i18n", () => ({
+  i18n: { t: (key: string) => key },
+  setUiLanguage: vi.fn<() => Promise<void>>(),
+}))
+vi.mock("@/utils/subtitles/processor/translator", () => ({
+  streamTranslateSubtitleLine: translator.translate,
+}))
+
+function addPlayerLayer(rect: { width: number; height: number }) {
+  const player = document.createElement("div")
+  const layer = document.createElement("div")
+  layer.id = READ_FROG_SUBTITLES_UI_HOST_ID
+  layer.getBoundingClientRect = () => rect as DOMRect
+  player.append(layer)
+  document.body.append(player)
+  return player
+}
+
+function setFullscreen(element: Element | null) {
+  Object.defineProperty(document, "fullscreenElement", { configurable: true, value: element })
+  act(() => void document.dispatchEvent(new Event("fullscreenchange")))
+}
+
+const pageBoxes = () =>
+  document
+    .getElementById(LIVE_CAPTION_LAYER_ID)
+    ?.firstElementChild?.shadowRoot?.querySelectorAll(".rf-live-caption-box") ?? []
+const caption = () => subtitlesStore.get(liveCaptionAtom)
+
+describe("live captions session", () => {
+  let session: LiveCaptionsSession
+  const send = (event: Parameters<LiveCaptionsSession["handleEvent"]>[0]) =>
+    act(() => session.handleEvent(event))
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    translator.translate.mockReset().mockResolvedValue("译文")
+    // jsdom has neither.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    window.matchMedia = () =>
+      ({ matches: false, addEventListener() {}, removeEventListener() {} }) as never
+    session = await createLiveCaptionsSession()
+  })
+
+  afterEach(() => {
+    act(() => session.destroy())
+    setFullscreen(null)
+    document.body.replaceChildren()
+    subtitlesStore.set(subtitlesStateAtom, null)
+    subtitlesStore.set(configAtom, DEFAULT_CONFIG)
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it("shows one box over a page without a player layer, and takes the layer away at the end", () => {
+    send({ kind: "listening" })
+    expect(pageBoxes()).toHaveLength(1)
+    expect(subtitlesStore.get(playerShowsLiveCaptionAtom)).toBe(false)
+
+    send({ kind: "ended", reason: "stopped" })
+    expect(caption()).toBeNull()
+    expect(document.getElementById(LIVE_CAPTION_LAYER_ID)).toBeNull()
+  })
+
+  it("leaves the page layer out where the player has a layer to show it in", () => {
+    addPlayerLayer({ width: 800, height: 450 })
+    send({ kind: "listening" })
+
+    expect(caption()?.layer).toBe("player")
+    expect(pageBoxes()).toHaveLength(0)
+  })
+
+  it("uses the page layer over a hidden player, and moves once the player shows", () => {
+    const rect = { width: 0, height: 0 }
+    addPlayerLayer(rect)
+    send({ kind: "listening" })
+    expect(caption()?.layer).toBe("page")
+
+    Object.assign(rect, { width: 800, height: 450 })
+    send({ kind: "partial", text: "hello there" })
+    expect(caption()?.layer).toBe("player")
+    expect(pageBoxes()).toHaveLength(0)
+  })
+
+  it("follows fullscreen away from the player at once, and back", () => {
+    addPlayerLayer({ width: 800, height: 450 })
+    const other = document.createElement("div")
+    document.body.append(other)
+    send({ kind: "listening" })
+
+    setFullscreen(other)
+    expect(caption()?.layer).toBe("page")
+    setFullscreen(null)
+    expect(caption()?.layer).toBe("player")
+  })
+
+  it("shows in the player over the error AI subtitles left there", () => {
+    addPlayerLayer({ width: 800, height: 450 })
+    subtitlesStore.set(subtitlesStateAtom, { state: "error", message: "live" })
+    subtitlesStore.set(configAtom, {
+      ...DEFAULT_CONFIG,
+      liveCaptions: { ...DEFAULT_CONFIG.liveCaptions, displayMode: "translationOnly" },
+    })
+    send({ kind: "listening" })
+
+    expect(subtitlesStore.get(subtitlesShowContentAtom)).toBe(true)
+    expect(subtitlesStore.get(subtitlesShowStateAtom)).toBeUndefined()
+
+    send({ kind: "ended", reason: "stopped" })
+    expect(subtitlesStore.get(subtitlesShowStateAtom)).toBe("error")
+  })
+
+  it("puts the page layer back when the page redraws itself without it", () => {
+    send({ kind: "listening" })
+    document.body.replaceChildren()
+    send({ kind: "partial", text: "hello there" })
+
+    expect(pageBoxes()).toHaveLength(1)
+  })
+
+  it("drops a translation that comes back after its capture ended", async () => {
+    let finish = (_translation: string) => {}
+    translator.translate.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    send({ kind: "listening" })
+    send({ kind: "final", text: "The first capture says this." })
+    expect(translator.translate).toHaveBeenCalled()
+
+    send({ kind: "ended", reason: "stopped" })
+    send({ kind: "listening" })
+    await act(async () => finish("上一场"))
+
+    expect(caption()?.lines).toEqual([
+      { key: "listening", text: "subtitles.state.listening", translation: "" },
+    ])
+  })
+
+  it("clears the caption once nothing has followed it for a while", () => {
+    send({ kind: "partial", text: "hello there" })
+    expect(caption()).not.toBeNull()
+
+    act(() => void vi.advanceTimersByTime(6_000))
+    expect(caption()).toBeNull()
+  })
+})

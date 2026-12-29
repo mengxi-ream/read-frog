@@ -1,12 +1,21 @@
+import type { LiveCaptionsSourceLanguage } from "@/types/config/live-captions"
 import type { LiveCaptionsLocale } from "@/utils/live-captions/protocol"
 import { IconBadgeCc, IconPlayerPlay } from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
-import { LIVE_CAPTIONS_LOCALES } from "@/utils/live-captions/protocol"
+import { LiveCaptionsSettings } from "./live-captions-settings"
+
+const LOCALE_BY_LANGUAGE: Record<LiveCaptionsSourceLanguage, LiveCaptionsLocale> = {
+  en: "en-US",
+  ja: "ja-JP",
+  zh: "zh-CN",
+}
 
 /**
  * Starts and stops live captions on the tab the popup opened over. It lives in
@@ -16,7 +25,7 @@ import { LIVE_CAPTIONS_LOCALES } from "@/utils/live-captions/protocol"
 export function LiveCaptionsControl() {
   const [tabId, setTabId] = useState<number | null>(null)
   const [capturing, setCapturing] = useState(false)
-  const [locale, setLocale] = useState<LiveCaptionsLocale>(LIVE_CAPTIONS_LOCALES[0])
+  const locale = LOCALE_BY_LANGUAGE[useAtomValue(configFieldsAtomMap.liveCaptions).sourceLanguage]
   // Off captures and keeps the socket open without sending audio to the recognizer,
   // for measuring capture and the connection on their own.
   const [transcribe, setTranscribe] = useState(true)
@@ -45,19 +54,7 @@ export function LiveCaptionsControl() {
 
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
-      <select
-        aria-label={i18n.t("popup.liveCaptions.language")}
-        className="h-8 rounded-md border bg-background px-2 text-sm"
-        value={locale}
-        disabled={capturing}
-        onChange={(event) => setLocale(event.target.value as LiveCaptionsLocale)}
-      >
-        {LIVE_CAPTIONS_LOCALES.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <LiveCaptionsSettings />
       <label className="flex items-center gap-1 text-sm whitespace-nowrap">
         <input
           type="checkbox"

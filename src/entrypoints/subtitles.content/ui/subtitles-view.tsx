@@ -1,12 +1,14 @@
+import type { ReactNode } from "react"
+import type { SubtitlesFrameOptions } from "./use-vertical-drag"
 import { IconGripHorizontal } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { Activity, useEffect } from "react"
+import { LiveCaptionBox } from "@/entrypoints/content-runtime/live-captions/ui/live-caption-box"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_BOX_CLASS, SUBTITLES_VIEW_CLASS } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
-import { displaySubtitleAtom, liveCaptionAtom } from "../atoms"
+import { displaySubtitleAtom, playerShowsLiveCaptionAtom } from "../atoms"
 import { subtitlesHoveredAtom } from "../learning/atoms"
-import { LiveCaptionBox } from "./live-caption-box"
 import { MainSubtitle, TranslationSubtitle } from "./subtitle-lines"
 import { useVerticalDrag } from "./use-vertical-drag"
 
@@ -16,24 +18,12 @@ interface SubtitlesViewProps {
 
 function SubtitlesContent() {
   const subtitle = useAtomValue(displaySubtitleAtom)
-  const isLiveCaption = useAtomValue(liveCaptionAtom) !== null
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const { displayMode, translationPosition, container } = style
   const setHovered = useSetAtom(subtitlesHoveredAtom)
 
   // A box removed under the pointer never sees it leave.
   useEffect(() => () => setHovered(false), [setHovered])
-
-  // Live captions use their own fixed-box overlay; normal subtitles keep the hug box.
-  if (isLiveCaption) {
-    return (
-      <div
-        className={`${SUBTITLES_VIEW_CLASS} pointer-events-none flex w-full flex-col items-center justify-end pb-3`}
-      >
-        <LiveCaptionBox />
-      </div>
-    )
-  }
 
   const translationAbove = translationPosition === "above"
   const showMain = displayMode !== "translationOnly"
@@ -68,8 +58,14 @@ function SubtitlesContent() {
   )
 }
 
-export function SubtitlesView({ showContent }: SubtitlesViewProps) {
-  const { refs, windowStyle, positionStyle, isDragging } = useVerticalDrag()
+interface SubtitlesFrameProps extends SubtitlesViewProps {
+  frame?: SubtitlesFrameOptions
+  children: ReactNode
+}
+
+/** Places its children at the saved subtitle position, with the handle that drags them. */
+export function SubtitlesFrame({ showContent, frame, children }: SubtitlesFrameProps) {
+  const { refs, windowStyle, positionStyle, isDragging } = useVerticalDrag(frame)
 
   return (
     <div
@@ -106,8 +102,18 @@ export function SubtitlesView({ showContent }: SubtitlesViewProps) {
           </div>
         </div>
 
-        <SubtitlesContent />
+        {children}
       </div>
     </div>
+  )
+}
+
+export function SubtitlesView({ showContent }: SubtitlesViewProps) {
+  const isLiveCaption = useAtomValue(playerShowsLiveCaptionAtom)
+
+  return (
+    <SubtitlesFrame showContent={showContent}>
+      {isLiveCaption ? <LiveCaptionBox /> : <SubtitlesContent />}
+    </SubtitlesFrame>
   )
 }

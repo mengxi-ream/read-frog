@@ -37,7 +37,7 @@ export function MainSubtitle({ content, className }: SubtitleLineProps) {
 
   return (
     <div
-      className={cn("subtitles-main text-xl leading-tight whitespace-pre-line", className)}
+      className={cn("subtitles-main text-xl leading-tight", className)}
       style={getTextStyleVars(style.main)}
     >
       {content ?? <SubtitleWordTokens />}
@@ -58,9 +58,7 @@ export function TranslationSubtitle({
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
-  // A forming tail's dimmed translation; shown even when the settled translation is still empty.
-  const tentative = content === undefined ? (subtitle?.tentativeTranslation ?? "") : ""
-  const pending = content === undefined && !tentative && isTranslationPending(subtitle)
+  const pending = content === undefined && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
   const { dir, lang } = getLanguageDirectionAndLang(contentLanguage ?? language.targetCode)
   const textStyleVars = getTextStyleVars(style.translation)
@@ -107,7 +105,7 @@ export function TranslationSubtitle({
     <div
       key="translation"
       className={cn(
-        "subtitles-translation text-xl leading-tight whitespace-pre-line",
+        "subtitles-translation text-xl leading-tight",
         // oxlint-disable-next-line react/refs -- compares this frame against the last one to fire the fade exactly once
         justResolved && "animate-subtitle-fade-in",
         // In em so it hides the text equally at every subtitle size. `[&:hover]` rather than
@@ -120,14 +118,6 @@ export function TranslationSubtitle({
       lang={lang}
     >
       {text}
-      {tentative && (
-        // The still-forming tail. The class stays for custom CSS to target; it no longer
-        // dims by default (the live-caption overlay now shows forming text as plain text).
-        <span className="rf-tentative-translation">
-          {text ? "\n" : ""}
-          {tentative}
-        </span>
-      )}
     </div>
   )
 }

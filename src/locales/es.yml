@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: Modo solo traducción actual
         action: Haz clic para cambiar a bilingüe
+  liveCaptions:
+    language: Idioma hablado
+    chinese: Chino
   hub:
     tooltip: Traduce texto con varios modelos al mismo tiempo
   usage:
@@ -2478,6 +2481,7 @@ subtitles:
     downloadSource: Descargar subtítulos de origen
   state:
     loading: Read Frog está cargando subtítulos
+    listening: Read Frog está escuchando…
     translating: Traduciendo…
     error: Se produjo un error
   errors:

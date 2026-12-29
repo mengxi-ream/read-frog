@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { queryClient } from "@/utils/tanstack-query"
 import { subtitlesStore } from "../atoms"
 
-interface SubtitlesUIContextValue {
+export interface SubtitlesUIContextValue {
   platform: SubtitlesPlatform
   toggleSubtitles: (enabled: boolean) => void
   requestAiSubtitles: () => Promise<void>

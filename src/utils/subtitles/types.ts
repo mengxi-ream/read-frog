@@ -21,13 +21,6 @@ export interface SubtitlesFragment {
   end: number
   translation?: string
   /**
-   * Live captions only: the translation of the still-forming tail, shown dimmed
-   * below the settled `translation` because it may still change. Only the last
-   * line is ever tentative. Video-subtitle cues never set this, so their
-   * rendering is untouched.
-   */
-  tentativeTranslation?: string
-  /**
    * Set when `translation` stands in for the subtitles provider's own: a
    * machine translation shown until the AI one arrives. Unset, it is the
    * provider's own.

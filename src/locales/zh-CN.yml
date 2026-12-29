@@ -278,6 +278,7 @@ popup:
         action: 点击切换为双语对照
   liveCaptions:
     language: 语音语言
+    chinese: 中文
     start: 实时字幕
     stop: 停止实时字幕
     transcribe: 转写

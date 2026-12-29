@@ -22,8 +22,15 @@
   transition: opacity 380ms ease;
 }
 
+/* An unseen box must not take the clicks meant for the page under it. */
 .rf-live-caption-box[data-idle="true"] {
   opacity: 0;
+  pointer-events: none;
+}
+
+/* Over a page the frame is the whole window; lines that wide are hard to read. */
+.rf-live-caption-over-page .rf-live-caption-box {
+  max-width: 44em;
 }
 
 .rf-live-caption-line {

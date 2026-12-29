@@ -278,6 +278,7 @@ popup:
         action: Click to switch to bilingual
   liveCaptions:
     language: Spoken language
+    chinese: Chinese
     start: Live captions
     stop: Stop live captions
     transcribe: Transcribe

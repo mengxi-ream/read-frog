@@ -26,6 +26,7 @@ import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
 import { storedLanguageTagSchema } from "./language-tag"
+import { liveCaptionsSchema } from "./live-captions"
 import {
   selectionToolbarBuiltInActionsSchema,
   selectionToolbarCustomActionsSchema,
@@ -323,6 +324,7 @@ export const configSchema = z.object({
   customActions: customActionsSchema,
   inputTranslation: inputTranslationSchema,
   videoSubtitles: videoSubtitlesSchema,
+  liveCaptions: liveCaptionsSchema,
   siteControl: siteControlSchema,
   siteRules: siteRulesConfigSchema,
   uiLanguage: uiLanguageSchema,

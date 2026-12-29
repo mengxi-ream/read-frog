@@ -1,17 +1,19 @@
 import type { CaptionRow, LiveCaptionDisplay } from "@/utils/live-captions/caption-display"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useLayoutEffect, useRef } from "react"
+import { subtitlesHoveredAtom } from "@/entrypoints/subtitles.content/learning/atoms"
+import { getTextStyleVars } from "@/entrypoints/subtitles.content/ui/subtitle-lines"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { SUBTITLES_VIEW_CLASS } from "@/utils/constants/subtitles"
 import { getLanguageDirectionAndLang } from "@/utils/content/language-direction"
 import {
   diffRow,
   selectLiveCaptionDisplay,
+  selectVisibleRows,
   splitGraphemes,
   splitWords,
 } from "@/utils/live-captions/caption-display"
-import { liveCaptionDisplayAtom } from "../atoms"
-import { subtitlesHoveredAtom } from "../learning/atoms"
-import { getTextStyleVars } from "./subtitle-lines"
+import { liveCaptionAtom } from "../atoms"
 
 /** Fade the box out after this long with no new caption; the next line brings it back. */
 const RF_LIVE_CAPTION_SILENCE_MS = 5_000
@@ -130,11 +132,13 @@ export function createRowAnimator(
  * row shows, and animates the difference. Normal video subtitles do not use it.
  */
 export function LiveCaptionBox() {
-  const lines = useAtomValue(liveCaptionDisplayAtom)
+  const caption = useAtomValue(liveCaptionAtom)
+  const lines = caption?.lines ?? null
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
+  const { displayMode, sourceLanguage } = useAtomValue(configFieldsAtomMap.liveCaptions)
   const setHovered = useSetAtom(subtitlesHoveredAtom)
-  const { displayMode, translationPosition, container } = style
+  const { translationPosition, container } = style
 
   const boxRef = useRef<HTMLDivElement>(null)
   const srcRowRef = useRef<HTMLDivElement>(null)
@@ -164,7 +168,6 @@ export function LiveCaptionBox() {
   useEffect(() => () => setHovered(false), [setHovered])
 
   const showMain = displayMode !== "translationOnly"
-  const showTranslation = displayMode !== "originalOnly"
   const translationAbove = translationPosition === "above"
 
   useLayoutEffect(() => {
@@ -185,51 +188,59 @@ export function LiveCaptionBox() {
       ? selectLiveCaptionDisplay(lines, shownRef.current)
       : { original: null, translation: null }
     shownRef.current = view
-    if (showMain) animators.current.src?.sync(view.original)
-    if (showTranslation) animators.current.zh?.sync(view.translation)
+    const rows = selectVisibleRows(view, displayMode)
+    animators.current.src?.sync(rows.original)
+    animators.current.zh?.sync(rows.translation)
 
     const box = boxRef.current
-    if (box) box.dataset.idle = "false"
     clearTimeout(silenceTimer.current)
+    // Translation only, a first sentence still being translated leaves nothing to show.
+    if (!rows.original && !rows.translation) {
+      if (box) box.dataset.idle = "true"
+      return
+    }
+    if (box) box.dataset.idle = "false"
     silenceTimer.current = setTimeout(() => {
       if (box) box.dataset.idle = "true"
     }, RF_LIVE_CAPTION_SILENCE_MS)
-  }, [lines, showMain, showTranslation])
+  }, [lines, displayMode])
 
   const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
 
   return (
-    <div
-      ref={boxRef}
-      className="rf-live-caption-box pointer-events-auto"
-      style={{ backgroundColor: `rgba(0, 0, 0, ${container.backgroundOpacity / 100})` }}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-    >
-      <div className="rf-live-caption-line">
-        <div
-          ref={srcRowRef}
-          className="subtitles-main rf-live-caption-row"
-          style={{
-            ...getTextStyleVars(style.main),
-            order: translationAbove ? 2 : 1,
-            display: showMain ? undefined : "none",
-          }}
-        >
-          <div ref={srcHostRef} className="rf-live-caption-host" />
-        </div>
-        <div
-          ref={zhRowRef}
-          className="subtitles-translation rf-live-caption-row"
-          style={{
-            ...getTextStyleVars(style.translation),
-            order: translationAbove ? 1 : 2,
-            display: showTranslation ? undefined : "none",
-          }}
-          dir={dir}
-          lang={lang}
-        >
-          <div ref={zhHostRef} className="rf-live-caption-host" />
+    <div className={`${SUBTITLES_VIEW_CLASS} pointer-events-none w-full pb-3`}>
+      <div
+        ref={boxRef}
+        className="rf-live-caption-box pointer-events-auto"
+        style={{ backgroundColor: `rgba(0, 0, 0, ${container.backgroundOpacity / 100})` }}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+      >
+        <div className="rf-live-caption-line">
+          <div
+            ref={srcRowRef}
+            className="subtitles-main rf-live-caption-row"
+            style={{
+              ...getTextStyleVars(style.main),
+              order: translationAbove ? 2 : 1,
+              display: showMain ? undefined : "none",
+            }}
+            lang={sourceLanguage}
+          >
+            <div ref={srcHostRef} className="rf-live-caption-host" />
+          </div>
+          <div
+            ref={zhRowRef}
+            className="subtitles-translation rf-live-caption-row"
+            style={{
+              ...getTextStyleVars(style.translation),
+              order: translationAbove ? 1 : 2,
+            }}
+            dir={dir}
+            lang={lang}
+          >
+            <div ref={zhHostRef} className="rf-live-caption-host" />
+          </div>
         </div>
       </div>
     </div>

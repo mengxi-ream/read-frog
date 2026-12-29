@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: 현재 번역만 모드
         action: 클릭하여 이중 언어로 전환
+  liveCaptions:
+    language: 음성 언어
+    chinese: 중국어
   hub:
     tooltip: 여러 번역 모델로 동시에 텍스트 번역
   usage:
@@ -2473,6 +2476,7 @@ subtitles:
     downloadSource: 원본 자막 다운로드
   state:
     loading: Read Frog 자막 로딩 중
+    listening: Read Frog가 듣는 중…
     translating: 번역 중…
     error: 오류 발생
   errors:

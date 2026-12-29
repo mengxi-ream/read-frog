@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: "Текущий режим: только перевод"
         action: Нажмите, чтобы переключиться на двуязычный
+  liveCaptions:
+    language: Язык речи
+    chinese: Китайский
   hub:
     tooltip: Переводите текст несколькими моделями одновременно
   usage:
@@ -2473,6 +2476,7 @@ subtitles:
     downloadSource: Скачать исходные субтитры
   state:
     loading: Read Frog загрузка субтитров
+    listening: Read Frog слушает…
     translating: Перевод…
     error: Произошла ошибка
   errors:

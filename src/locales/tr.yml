@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: "Geçerli mod: Yalnızca çeviri"
         action: İki dilli moda geçmek için tıklayın
+  liveCaptions:
+    language: Konuşma dili
+    chinese: Çince
   hub:
     tooltip: Birden fazla çeviri modeliyle aynı anda metin çevirin
   usage:
@@ -2473,6 +2476,7 @@ subtitles:
     downloadSource: Kaynak altyazıları indir
   state:
     loading: Read Frog altyazılar yükleniyor
+    listening: Read Frog dinliyor…
     translating: Çevriliyor…
     error: Bir hata oluştu
   errors:

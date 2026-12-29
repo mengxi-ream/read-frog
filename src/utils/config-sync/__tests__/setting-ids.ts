@@ -323,6 +323,8 @@ export const SETTING_IDS: readonly string[] = [
   "connectedApps.anki.connected",
   "connectedApps.anki.url",
   "connectedApps.anki.secretKey",
+  "liveCaptions.sourceLanguage",
+  "liveCaptions.displayMode",
 ]
 
 // The ids of settings no build has any more. They stay taken: one given to

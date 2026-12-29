@@ -276,6 +276,9 @@ popup:
       translationOnly:
         current: Hazırda yalnız tərcümə göstərilir
         action: İkidilli rejimə keçmək üçün klikləyin
+  liveCaptions:
+    language: Danışıq dili
+    chinese: Çincə
   hub:
     tooltip: Mətni eyni anda bir neçə modellə tərcümə edin
   usage:
@@ -2471,6 +2474,7 @@ subtitles:
     downloadSource: Orijinal subtitrləri endir
   state:
     loading: Read Frog subtitrləri yükləyir
+    listening: Read Frog dinləyir…
     translating: Tərcümə edilir…
     error: Xəta baş verdi
   errors:
