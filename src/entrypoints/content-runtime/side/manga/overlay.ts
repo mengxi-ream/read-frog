@@ -3,6 +3,7 @@ import type { Box, MangaPageElement } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { MANGA_PAGE_UI_CSS } from "@/utils/content-ui-css"
+import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { placeForBar } from "./bar-place"
 import {
   clippingAncestors,
@@ -48,7 +49,8 @@ const CONTAINED_EVENTS = [
 // Page CSS can't reach into the shadow tree, and an !important :host rule wins over the page's
 // own !important ones, so these hold whatever the site's stylesheets say about unknown elements.
 // They win over the host's inline style too, so its z-index comes by a custom property, which
-// `all` leaves alone, as it does the direction.
+// `all` leaves alone, as it does the direction. A page is laid out anew to be printed, and the
+// layers would be where its pictures were on screen: it is printed as the site has it.
 const HOST_CSS = `
 :host {
   all: initial !important;
@@ -101,6 +103,11 @@ const HOST_CSS = `
 }
 .rf-bar-slot[data-followed] {
   position: absolute;
+}
+@media print {
+  :host {
+    display: none !important;
+  }
 }
 `
 
@@ -214,6 +221,12 @@ function outerContainer(element: MangaPageElement): Element {
   const fullscreen = document.fullscreenElement
   const holds = fullscreen && fullscreen !== element && fullscreen.contains(element)
   return holds ? fullscreen : (document.body ?? document.documentElement)
+}
+
+/** What of `box` is left of our side panel, which lies over the page where it is open in it. */
+function besidePanel(box: Box | null): Box | null {
+  const panel = readInPagePanelLeft()
+  return box && panel !== null ? sharedBox([box, { ...box, width: panel - box.left }]) : box
 }
 
 /** What doesn't change as the page scrolls. */
@@ -437,7 +450,7 @@ export class MangaPageOverlay {
     const shownOf = (panes: Element[]) =>
       sharedBox([...crop, ...panes.map((pane) => pane.getBoundingClientRect())])
     const clip = shownOf(this.surroundings.drawingPanes)
-    const seen = shownOf(this.surroundings.panes)
+    const seen = besidePanel(shownOf(this.surroundings.panes))
     const toBar = bar.ruler()
     this.placedFor = this.whereabouts()
     this.pageSize = drawn

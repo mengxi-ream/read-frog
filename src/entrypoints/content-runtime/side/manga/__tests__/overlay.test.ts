@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { PreparedMangaPage } from "../render"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { MangaPageOverlay } from "../overlay"
 
 const PREPARED: PreparedMangaPage = {
@@ -91,6 +92,7 @@ afterEach(() => {
   document.body.replaceChildren()
   Reflect.deleteProperty(document, "elementsFromPoint")
   Reflect.deleteProperty(document, "fullscreenElement")
+  document.documentElement.removeAttribute("style")
   vi.restoreAllMocks()
 })
 
@@ -219,6 +221,30 @@ describe("how much of the page they take", () => {
     // Below the pane's top. The window's own scroll would hold a sticky one at the wrong place.
     expect(overlay.barSlot.hasAttribute("data-followed")).toBe(true)
     expect(overlay.barSlot.style.top).toBe("0px")
+  })
+
+  // Where the browser has no side panel of its own, ours is in the page and over all of it: a
+  // reader's fixed pages stay under it. The bar has to be left of it, and the pointer over it is
+  // over no page.
+  it("is no more than our side panel leaves of it, for the bar", () => {
+    openLayers()
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280)
+    const { overlay } = pageIn([""])
+    overlay.setResult(PREPARED)
+    overlay.setBar("out")
+    document.documentElement.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "480px")
+    overlay.align()
+    expect(boxOf(frameOf(bar()))).toEqual([100, 50, 700, 1200])
+    expect(overlay.screenRect?.right).toBe(800)
+    expect(boxOf(frameOf(drawing()))).toEqual([100, 50, 800, 1200])
+
+    document.documentElement.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "1200px")
+    overlay.align()
+    expect(frameOf(bar()).style.display).toBe("none")
+
+    document.documentElement.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+    overlay.align()
+    expect(boxOf(frameOf(bar()))).toEqual([100, 50, 800, 1200])
   })
 
   // Nothing puts a bar over its page there. Left where that was before the window got narrower,

@@ -1,5 +1,6 @@
 // Where a manga page is on screen, and what of the site's is around and over it. In viewport
-// pixels, but for `layoutOffset` and `layoutPlace`: those are in the page's own.
+// pixels, but for `ownSize`, in the picture's own, and `layoutOffset` and `layoutPlace`, in the
+// page's.
 
 /** A page: its `<img>` or `<canvas>`, or the box of one that its reader shows in strips. */
 export type MangaPageElement = HTMLElement
