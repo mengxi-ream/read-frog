@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: 文字
   number: 數字
+liveCaptionsCommand: "開啟或停止即時字幕"
+liveCaptions:
+  notice:
+    stopped: "即時字幕已停止"
+    replaced: "即時字幕已在另一個分頁開啟，這裡已停止"
+    navigated: "頁面已重新整理或跳轉，即時字幕已停止。點陪讀蛙圖示可重新開啟"
+    audio_ended: "分頁的聲音已結束，即時字幕已停止"
+    connection_lost: "連線中斷，即時字幕已停止，請重新開啟"
+    quota_exhausted: "本月 AI 字幕分鐘數已用完，即時字幕已停止"
+    signed_out: "登入陪讀蛙後才能使用即時字幕"
+    membership_required: "即時字幕需要 Pro 或 Ultra 會員"
+    payment_required: "請更新付款方式後繼續使用即時字幕"
+    idle: "30 分鐘沒有聲音，即時字幕已停止"
+    server_shutdown: "伺服器正在重新啟動，即時字幕已停止，請稍後再開啟"
+    recognition_failed: "語音辨識出錯，即時字幕已停止，請稍後再試"
+    server_error: "伺服器出錯，即時字幕已停止，請稍後再試"
+    not_granted: "請點工具列上的陪讀蛙圖示來開啟即時字幕"
+    page_unreachable: "這個頁面無法顯示即時字幕。請重新整理頁面，或檢查是否對這個網站關閉了陪讀蛙"
+    failed: "無法在這個分頁開啟即時字幕"
+    no_player: "這個頁面上沒有找到有聲音的播放器"
+    protected: "播放器的內容受版權保護，無法產生字幕"
+    silent_source: "這個網站不允許讀取聲音，無法產生字幕"
 contextMenu:
+  liveCaptions: "開啟或停止即時字幕"
   translate: 翻譯
   translateSelection: 翻譯「%s」
   readAloudSelection: 朗讀「%s」
@@ -280,6 +303,15 @@ popup:
     language: 語音語言
     chinese: 中文
     translateWhileSpeaking: 話沒說完就先翻譯
+    start: "即時字幕"
+    stop: "停止即時字幕"
+    status:
+      connecting: "正在連線…"
+      listening: "正在聽"
+      silent: "沒有聲音，已暫停"
+      reconnecting: "正在重新連線…"
+      otherTab: "正在另一個分頁執行"
+      remaining: "剩餘 $1 分鐘"
   hub:
     tooltip: 一次使用多個翻譯模型翻譯文字
   usage:
@@ -2517,6 +2549,7 @@ subtitles:
     aiVideoMismatch: 影片與所在貼文不相符，請開啟貼文頁面後重試
     aiLiveReplayUnsupported: 暫不支援為直播及直播重播產生 AI 字幕
     aiLiveStreamUnsupported: 直播進行中暫不支援 AI 字幕，直播結束、重播可以觀看後再試
+    useLiveCaptions: "想邊播邊看字幕，請點工具列上的陪讀蛙圖示，選擇「即時字幕」"
     aiPrivateVideoUnsupported: 私人影片無法產生 AI 字幕，請在 YouTube 工作室將影片設為「不公開」，再重新整理此頁面後再試一次
     aiStillProcessing: 轉錄仍在進行中，幾分鐘後再點一次即可繼續取得
     aiRequestFailed: AI 字幕請求失敗，請稍後重試

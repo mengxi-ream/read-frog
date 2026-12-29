@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: テキスト
   number: 数値
+liveCaptionsCommand: "ライブ字幕を開始または停止"
+liveCaptions:
+  notice:
+    stopped: "ライブ字幕を停止しました"
+    replaced: "別のタブでライブ字幕を開始したため、ここでは停止しました"
+    navigated: "ページが変わったため、ライブ字幕を停止しました。Read Frog アイコンをクリックすると再開できます"
+    audio_ended: "タブの音声が終了したため、ライブ字幕を停止しました"
+    connection_lost: "接続が切れたため、ライブ字幕を停止しました。もう一度開始してください"
+    quota_exhausted: "今月の AI 字幕の利用時間を使い切ったため、ライブ字幕を停止しました"
+    signed_out: "ライブ字幕を使うには Read Frog にログインしてください"
+    membership_required: "ライブ字幕には Pro または Ultra プランが必要です"
+    payment_required: "ライブ字幕を引き続き使うには、お支払い方法を更新してください"
+    idle: "30 分間音声がなかったため、ライブ字幕を停止しました"
+    server_shutdown: "サーバーの再起動のため、ライブ字幕を停止しました。しばらくしてからもう一度お試しください"
+    recognition_failed: "音声認識に失敗したため、ライブ字幕を停止しました。後でもう一度お試しください"
+    server_error: "サーバーエラーのため、ライブ字幕を停止しました。後でもう一度お試しください"
+    not_granted: "ライブ字幕を開始するには、ツールバーの Read Frog アイコンをクリックしてください"
+    page_unreachable: "このページにはライブ字幕を表示できません。ページを再読み込みするか、このサイトで Read Frog がオンになっているか確認してください"
+    failed: "このタブではライブ字幕を開始できませんでした"
+    no_player: "このページに音声のあるプレーヤーが見つかりませんでした"
+    protected: "このプレーヤーの内容は保護されているため、字幕を付けられません"
+    silent_source: "このサイトは音声の読み取りを許可していないため、字幕を付けられません"
 contextMenu:
+  liveCaptions: "ライブ字幕を開始または停止"
   translate: 翻訳
   translateSelection: 「%s」を翻訳
   readAloudSelection: 「%s」を読み上げ
@@ -280,6 +303,15 @@ popup:
     language: 話されている言語
     chinese: 中国語
     translateWhileSpeaking: 文の途中から翻訳する
+    start: "ライブ字幕"
+    stop: "ライブ字幕を停止"
+    status:
+      connecting: "接続中…"
+      listening: "聞き取り中"
+      silent: "音声がないため一時停止中"
+      reconnecting: "再接続中…"
+      otherTab: "別のタブで実行中"
+      remaining: "残り $1 分"
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
   usage:
@@ -2507,6 +2539,7 @@ subtitles:
     aiVideoMismatch: この動画は元の投稿と一致しません。投稿のページを開いてもう一度お試しください
     aiLiveReplayUnsupported: ライブ配信とそのアーカイブはまだAI字幕に対応していません
     aiLiveStreamUnsupported: 配信中のライブはまだAI字幕に対応していません。アーカイブの公開後にリクエストしてください
+    useLiveCaptions: "再生しながら字幕を表示するには、ツールバーの Read Frog アイコンをクリックし、「ライブ字幕」を選んでください"
     aiPrivateVideoUnsupported: 非公開動画にはAI字幕を作成できません。YouTube Studio で公開設定を「限定公開」に変更し、このページを再読み込みしてからもう一度お試しください
     aiStillProcessing: 文字起こしは進行中です。数分後にもう一度クリックしてください
     aiRequestFailed: AI字幕のリクエストに失敗しました。しばらくしてから再試行してください
