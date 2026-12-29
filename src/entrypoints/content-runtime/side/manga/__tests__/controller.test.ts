@@ -1533,6 +1533,7 @@ describe("a page whose picture the site leaves to the browser", () => {
   it.each([
     ["the attribute", ".page[loading='lazy']"],
     ["the attribute, written another way", ".page[ loading = lazy i ]"],
+    ["what the attribute isn't", ".page:not([loading='eager'])"],
   ])("stays a page where the site's rule goes by %s", async (_, selector) => {
     imageSelector = selector
     leaveToBrowser(1)
@@ -1559,6 +1560,17 @@ describe("a page whose picture the site leaves to the browser", () => {
     arrive(7)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5, 33, 7])
+  })
+
+  it("is no page where the site's rule wants the others", async () => {
+    imageSelector = ".page:not([loading='lazy'])"
+    leaveToBrowser(4)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3])
+    expect(leftToBrowser()).toEqual([4, 5, 6, 7, 8, 9, 10])
   })
 
   it("gives its place to the next page when it is an advert between two", async () => {

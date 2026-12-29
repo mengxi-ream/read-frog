@@ -187,6 +187,13 @@ function takePages(
 /** `[loading="lazy"]` in a rule, however it is written. */
 const LOADING_TEST = /\[\s*loading\s*(?:[~|^$*]?=[^\]]*)?\]/gi
 
+/** `selector` with each test of `loading` replaced by what it says of a lazy picture. */
+function asForLazy(selector: string): string {
+  const lazy = document.createElement("img")
+  lazy.setAttribute("loading", "lazy")
+  return selector.replace(LOADING_TEST, (test) => (lazy.matches(test) ? ":where(*)" : ":not(*)"))
+}
+
 /** Whether `element` comes after `other` in the document. */
 function comesAfter(element: Element, other: Element): boolean {
   return (other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
@@ -774,8 +781,8 @@ export class MangaController {
   /** All that the site's rules point at, in the document's order, whether it is a page or not. */
   private pointedAt(site: MangaSite): MangaPageElement[] {
     const pointed = new Set<MangaPageElement>()
-    // The pictures loaded early (`hurryPictures`) don't pass that test any more.
-    const selector = site.imageSelector.replace(LOADING_TEST, ":where(*)")
+    // A picture loaded early (`hurryPictures`) is found as it was while it was lazy.
+    const selector = `${site.imageSelector},${asForLazy(site.imageSelector)}`
     for (const element of document.querySelectorAll<HTMLElement>(selector)) {
       if (!element.matches(site.imageSelector) && !wasHurried(element)) continue
       const isPage = site.strips || element.matches("img, canvas")
