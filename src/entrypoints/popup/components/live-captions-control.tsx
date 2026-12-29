@@ -69,7 +69,7 @@ export function LiveCaptionsControl() {
       </label>
       <Button
         variant={capturing ? "default" : "outline"}
-        className="min-w-0 flex-1"
+        className="grow"
         onClick={() => void toggle()}
       >
         <IconBadgeCc />
