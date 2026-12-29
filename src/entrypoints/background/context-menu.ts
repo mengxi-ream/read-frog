@@ -44,6 +44,10 @@ export function registerContextMenuListeners(
   waitUntilReady: () => Promise<void>,
   inPagePanels: Pick<InPagePanels, "push">,
 ) {
+  // Firefox for Android has no contextMenus, and an error here would leave out everything
+  // index.ts sets up after this, the sign-in check included (startup.test.ts).
+  if (!browser.contextMenus) return
+
   // Listen for config changes to update context menu
   storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, async (newConfig) => {
     if (newConfig) {
@@ -113,6 +117,8 @@ let panelMenuWindowId: number | null = null
  * This can be called asynchronously after listeners are registered
  */
 export async function initializeContextMenu() {
+  if (!browser.contextMenus) return
+
   // Ensure config is initialized before setting up context menu
   const config = await ensureInitializedConfig()
   if (!config) {
