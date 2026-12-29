@@ -17,7 +17,7 @@ node scripts/live-captions-eval/cli.ts sheet <录音目录> <结果目录> [输�
 - `<id>.<源语言>.srt`：人校对过的原文，时间对准录音。
 - `<id>.<目标语言>.srt`：人写的参考译文，可以没有，没有就不算 chrF。
 
-录音本身不进仓库。
+录音本身不进仓库。每段控制在几分钟内：对齐文字的内存用量随长度的平方增长。
 
 ## 结果目录
 
@@ -25,11 +25,12 @@ node scripts/live-captions-eval/cli.ts sheet <录音目录> <结果目录> [输�
 
 ```json
 {"type":"transcript","atMs":1840,"utterance":"1","text":"本日は","final":false}
-{"type":"translation","atMs":2600,"line":"1","source":"本日は","text":"今天","final":false}
+{"type":"translation","atMs":2600,"line":1,"source":"本日は","text":"今天","final":false}
 ```
 
 - `atMs`：从送出第一个音频采样算起的毫秒数。录音必须按正常速度播放，否则延迟没有意义。
 - `transcript.text`：这段话到目前为止的全部文字。
+- `translation.line`：第几句，按原文先后递增的整数，与谁先译完无关。
 - `translation.text`：这一行当前显示的全部译文；`source` 是它对应的原文。
 - 测延迟时要关掉翻译缓存。
 

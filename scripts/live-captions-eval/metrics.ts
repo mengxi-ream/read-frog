@@ -1,6 +1,4 @@
-import type { Recording, RunEvent, Segment, Term } from "./recording.ts"
-
-type TranslationEvent = Extract<RunEvent, { type: "translation" }>
+import type { Recording, RunEvent, Segment, Term, TranslationEvent } from "./recording.ts"
 
 const isUnspaced = (language: string) => /^(?:ja|zh|cmn|yue|th)\b/i.test(language)
 
@@ -18,8 +16,11 @@ export function toUnits(text: string, language: string): string[] {
 
 interface Alignment {
   edits: number
-  /** For each reference unit, how many hypothesis units have gone by once it is matched. */
-  positions: number[]
+  /**
+   * For each reference unit, how many hypothesis units have gone by once it is heard, right or
+   * wrong. None for a unit that was missed.
+   */
+  positions: (number | undefined)[]
 }
 
 export function align(reference: string[], hypothesis: string[]): Alignment {
@@ -38,7 +39,7 @@ export function align(reference: string[], hypothesis: string[]): Alignment {
     }
   }
 
-  const positions = Array.from({ length: reference.length }, () => 0)
+  const positions = Array.from<number | undefined>({ length: reference.length })
   let i = reference.length
   let j = hypothesis.length
   while (i > 0) {
@@ -49,7 +50,6 @@ export function align(reference: string[], hypothesis: string[]): Alignment {
       i--
       j--
     } else if (cost === costs[(i - 1) * width + j]! + 1) {
-      positions[i - 1] = j
       i--
     } else {
       j--
@@ -93,15 +93,16 @@ export function chrF(reference: string, hypothesis: string): number {
   return (100 * (1 + beta ** 2) * precision * recall) / (beta ** 2 * precision + recall)
 }
 
-function getLines(events: RunEvent[]): TranslationEvent[][] {
-  const lines = new Map<string, TranslationEvent[]>()
+/** What was shown for each line, in the order of the lines and not of their translations. */
+export function getLines(events: RunEvent[]): TranslationEvent[][] {
+  const lines = new Map<number, TranslationEvent[]>()
   for (const event of events) {
     if (event.type !== "translation") continue
     const line = lines.get(event.line)
     if (line) line.push(event)
     else lines.set(event.line, [event])
   }
-  return [...lines.values()]
+  return [...lines].toSorted(([a], [b]) => a - b).map(([, line]) => line)
 }
 
 /**
@@ -191,7 +192,7 @@ function getDelays(recording: Recording, events: RunEvent[], finals: string[]) {
   const recognition: number[] = []
   let step = 0
   positions.forEach((position, index) => {
-    if (position === 0 || position === positions[index - 1]) return
+    if (position === undefined) return
     while (step < reached.length && reached[step]!.units < position) step++
     if (step < reached.length) recognition.push(reached[step]!.atMs - spoken[index]!.endMs)
   })
@@ -206,8 +207,10 @@ function getDelays(recording: Recording, events: RunEvent[], finals: string[]) {
   lines.forEach((line, index) => {
     const start = offset
     offset += lineUnits[index]!.length
-    const first = linePositions.findIndex((position) => position > start && position <= offset)
-    const last = linePositions.findLastIndex((position) => position > start && position <= offset)
+    const isInLine = (position?: number) =>
+      position !== undefined && position > start && position <= offset
+    const first = linePositions.findIndex(isInLine)
+    const last = linePositions.findLastIndex(isInLine)
     if (first < 0) return
     const shown = line.find((event) => event.text.trim())
     if (shown) lineFirst.push(shown.atMs - spoken[first]!.startMs)

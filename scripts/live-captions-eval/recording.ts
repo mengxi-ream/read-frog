@@ -21,6 +21,18 @@ export interface Recording {
   terms: Term[]
 }
 
+export interface TranslationEvent {
+  type: "translation"
+  atMs: number
+  /** Counts up in the order the sentences were said, whichever is translated first. */
+  line: number
+  /** The sentence that the line stands for. */
+  source: string
+  /** The whole translated line as shown. */
+  text: string
+  final: boolean
+}
+
 /**
  * What one run wrote down while the recording played at normal speed. `atMs` counts from the
  * first audio sample sent, so that it can be set against the reference's own times.
@@ -28,15 +40,7 @@ export interface Recording {
 export type RunEvent =
   /** `text` is the whole utterance so far. A final one ends the utterance. */
   | { type: "transcript"; atMs: number; utterance: string; text: string; final: boolean }
-  /** `text` is the whole translated line as shown. `source` is the sentence it stands for. */
-  | {
-      type: "translation"
-      atMs: number
-      line: string
-      source: string
-      text: string
-      final: boolean
-    }
+  | TranslationEvent
 
 const TIME_LINE_PATTERN =
   /^(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})/
@@ -76,7 +80,8 @@ export function parseRun(jsonl: string): RunEvent[] {
       if (
         (event.type !== "transcript" && event.type !== "translation") ||
         !Number.isFinite(event.atMs) ||
-        typeof event.text !== "string"
+        typeof event.text !== "string" ||
+        (event.type === "translation" && !Number.isInteger(event.line))
       ) {
         throw new Error(`Line ${index + 1} of the run is not a transcript or translation event`)
       }

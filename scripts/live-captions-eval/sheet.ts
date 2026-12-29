@@ -1,6 +1,6 @@
 import type { Recording, RunEvent } from "./recording.ts"
 import { createHash } from "node:crypto"
-import { align, toUnits } from "./metrics.ts"
+import { align, getLines, toUnits } from "./metrics.ts"
 
 interface Run {
   recording: Recording
@@ -16,9 +16,8 @@ function getTextBySegment({ recording, events }: Run): string[] {
   const segmentOfUnit = reference.flatMap((segment, index) =>
     toUnits(segment.text, sourceLanguage).map(() => index),
   )
-  const lines = new Map<string, Extract<RunEvent, { type: "translation" }>>()
-  for (const event of events) if (event.type === "translation") lines.set(event.line, event)
-  const lineUnits = [...lines.values()].map((line) => toUnits(line.source, sourceLanguage))
+  const lines = getLines(events).map((line) => line.at(-1)!)
+  const lineUnits = lines.map((line) => toUnits(line.source, sourceLanguage))
   const { positions } = align(
     reference.flatMap((segment) => toUnits(segment.text, sourceLanguage)),
     lineUnits.flat(),
@@ -26,9 +25,9 @@ function getTextBySegment({ recording, events }: Run): string[] {
 
   const texts = reference.map(() => "")
   let end = 0
-  ;[...lines.values()].forEach((line, index) => {
+  lines.forEach((line, index) => {
     end += lineUnits[index]!.length
-    const unit = positions.findLastIndex((position) => position <= end)
+    const unit = positions.findLastIndex((position) => position !== undefined && position <= end)
     const segment = segmentOfUnit[Math.max(0, unit)]!
     texts[segment] = [texts[segment], line.text].filter(Boolean).join(" ")
   })
