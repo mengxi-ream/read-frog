@@ -17,13 +17,6 @@ import { liveCaptionAtom } from "../atoms"
 
 /** Fade the box out after this long with no new caption; the next line brings it back. */
 const RF_LIVE_CAPTION_SILENCE_MS = 5_000
-/** A batch of newly appended source words fades in one after another, this far apart. */
-const WORD_STAGGER_MS = 110
-/** A rewritten translation fades in grapheme by grapheme, this far apart... */
-const CHAR_STAGGER_MS = 28
-/** ...up to this total delay, past which the whole change fades at once. */
-const STAGGER_CAP_MS = 420
-
 /**
  * Drives one row's host node imperatively: appends newly spoken units, keeps a
  * rewritten prefix still and fades only the changed tail, swaps sentence blocks,
@@ -41,7 +34,6 @@ export function createRowAnimator(
     text: "",
     inner: null,
   }
-  const stagger = sep === " " ? WORD_STAGGER_MS : CHAR_STAGGER_MS
   const split = sep === " " ? splitWords : splitGraphemes
 
   const span = (className: string, text: string) => {
@@ -66,18 +58,11 @@ export function createRowAnimator(
     }
   }
 
+  // All at once: text that is here must not wait for an animation.
   const addPieces = (pieces: string[], leading: boolean) => {
-    const reduced = isReduced()
-    // When a change is too big to stagger within the cap, fade it all at once instead.
-    const spread = pieces.length * stagger <= STAGGER_CAP_MS * 2
+    const className = isReduced() ? "rf-lc-w" : "rf-lc-w rf-lc-in"
     pieces.forEach((piece, index) => {
-      const node = span(
-        reduced ? "rf-lc-w" : "rf-lc-w rf-lc-in",
-        (index || leading ? sep : "") + piece,
-      )
-      if (!reduced && spread)
-        node.style.animationDelay = `${Math.min(index * stagger, STAGGER_CAP_MS)}ms`
-      state.inner?.appendChild(node)
+      state.inner?.appendChild(span(className, (index || leading ? sep : "") + piece))
     })
   }
 
