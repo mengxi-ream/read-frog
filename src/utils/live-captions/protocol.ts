@@ -1,6 +1,19 @@
 /** What the live transcription socket takes: 16 kHz mono PCM16 (little-endian) in 100 ms chunks. */
 export const LIVE_AUDIO = { sampleRate: 16_000, bytesPerSample: 2, chunkMs: 100 } as const
 
+/** `public/live-captions/pcm-worklet.js`, which turns what it hears into those chunks. */
+export const PCM_WORKLET = {
+  path: "/live-captions/pcm-worklet.js",
+  name: "pcm-capture",
+  options: {
+    numberOfInputs: 1,
+    numberOfOutputs: 0,
+    channelCount: 1,
+    channelCountMode: "explicit",
+    channelInterpretation: "speakers",
+  },
+} as const
+
 /**
  * Languages the popup offers, as plain codes: the server maps them to its recognizer's own, so
  * changing the recognizer needs no extension release. It detects nothing.

@@ -1,0 +1,25 @@
+import type { LiveCaptionsBackend } from "./live-captions-backend"
+import type { LiveCaptionsEvent } from "@/utils/live-captions/protocol"
+import { createLiveCaptionsHost } from "@/utils/live-captions/session-host"
+import { createPlayerAudioSource, findPlayerFrame } from "./player-audio-source"
+
+/** Firefox: the page's players, read in their own frame; the session lives in the background page. */
+export function createPlayersBackend(
+  onEvent: (tabId: number, event: LiveCaptionsEvent) => void,
+): LiveCaptionsBackend {
+  const host = createLiveCaptionsHost(onEvent)
+  return {
+    async prepare(tabId) {
+      const found = await findPlayerFrame(tabId)
+      if (!found) return { ok: false, error: "no_player" }
+      return {
+        ok: true,
+        start: (language) =>
+          host.start({ tabId, language }, createPlayerAudioSource(tabId, found.frameId)),
+      }
+    },
+    stop: async (reason) => host.stop(reason),
+    setLanguage: async (language) => host.setLanguage(language),
+    state: async () => host.state(),
+  }
+}

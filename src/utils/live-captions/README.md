@@ -5,14 +5,14 @@ translates and shows them. Change an interface below here first, then in the cod
 
 ## Modules
 
-| Module                | Job                                                               | Where                                                                      | May depend on                           |
-| --------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------- |
-| Protocol              | Types shared by all others                                        | `protocol.ts`                                                              | nothing                                 |
-| Capture               | Reads a tab's audio as chunks                                     | `audio-source.ts` (interface), `offscreen/tab-audio-source.ts` (Chromium)  | protocol                                |
-| Transport and session | One session: silence, connection, reconnecting, minutes, stopping | `session.ts`, `silence-gate.ts`, `server-messages.ts`, `metrics.ts`        | protocol, the capture **interface**     |
-| Control               | Which tab runs, one at a time; start, stop, page changes, notices | `background/live-captions.ts`, `offscreen/live-captions.ts`, `messages.ts` | all of the above                        |
-| Translation           | Splits words into sentences and translates them                   | `caption-pipeline.ts`, `word-segmenter.ts`                                 | protocol                                |
-| Display               | The caption box, on any page                                      | `caption-display.ts` and the page's UI                                     | protocol, the translation module's view |
+| Module                | Job                                                               | Where                                                                                                                                           | May depend on                           |
+| --------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Protocol              | Types shared by all others                                        | `protocol.ts`                                                                                                                                   | nothing                                 |
+| Capture               | Reads a tab's audio as chunks                                     | `audio-source.ts` (interface), `offscreen/tab-audio-source.ts` (Chromium), `background/player-audio-source.ts` with `player-capture/` (Firefox) | protocol                                |
+| Transport and session | One session: silence, connection, reconnecting, minutes, stopping | `session.ts`, `silence-gate.ts`, `server-messages.ts`, `metrics.ts`                                                                             | protocol, the capture **interface**     |
+| Control               | Which tab runs, one at a time; start, stop, page changes, notices | `background/live-captions.ts`, `background/live-captions-backend.ts` (one per browser), `session-host.ts`, `messages.ts`                        | all of the above                        |
+| Translation           | Splits words into sentences and translates them                   | `caption-pipeline.ts`, `word-segmenter.ts`                                                                                                      | protocol                                |
+| Display               | The caption box, on any page                                      | `caption-display.ts` and the page's UI                                                                                                          | protocol, the translation module's view |
 
 ```
 page:                        display -> translation -> protocol
@@ -65,6 +65,17 @@ what this version does not know.
   swaps its media.
 - It fails with an `AudioSourceError`: `no_player`, `protected` or `silent_source`.
 - A browser gets live captions when it has a source: `support.ts` is the one switch every entry follows.
+
+|                     | Chromium                         | Firefox 149 and later                                                                      |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------------ |
+| Reads               | the whole tab, with `tabCapture` | the players of one frame, with `captureStream`                                             |
+| The session runs in | the offscreen document           | the background page                                                                        |
+| The reader hears    | the capture, played back         | the player itself                                                                          |
+| Can't caption       | nothing known                    | protected media, other sites' files without CORS, Web Audio, players never put in the page |
+
+On Firefox the background puts `player-capture.js` into every frame when captions start, connects to the frame
+with the best player, and follows the sound to another frame when that one goes quiet. In the frame, all audible
+players are mixed, and a muted one is read when nothing is heard. Safari has neither API.
 
 ## 3. Recognition result
 

@@ -80,15 +80,14 @@ export default defineConfig({
         ? ["offscreen", "sidePanel", "tabCapture"]
         : []),
     ],
-    ...(browser !== "firefox" &&
-      browser !== "safari" && {
-        commands: {
-          "toggle-live-captions": {
-            suggested_key: { default: "Alt+Shift+L" },
-            description: "__MSG_liveCaptionsCommand__",
-          },
+    ...(browser !== "safari" && {
+      commands: {
+        "toggle-live-captions": {
+          suggested_key: { default: "Alt+Shift+L" },
+          description: "__MSG_liveCaptionsCommand__",
         },
-      }),
+      },
+    }),
     host_permissions: [
       "*://*/*", // Required for scripting.executeScript in any frame
     ],
@@ -120,6 +119,10 @@ export default defineConfig({
         resources: ["in-page-popup.html"],
         matches: ["*://*/*", "file:///*"],
       },
+      // Live captions read a player's sound in its page on Firefox (entrypoints/player-capture).
+      ...(browser === "firefox"
+        ? [{ resources: ["live-captions/pcm-worklet.js"], matches: ["*://*/*", "file:///*"] }]
+        : []),
     ],
     // Firefox-specific settings for MV3
     ...(browser === "firefox" && {

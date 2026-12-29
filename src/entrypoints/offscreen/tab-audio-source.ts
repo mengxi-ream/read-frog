@@ -1,9 +1,6 @@
 import type { AudioSource, AudioSourceSink } from "@/utils/live-captions/audio-source"
 import { browser } from "#imports"
-import { LIVE_AUDIO } from "@/utils/live-captions/protocol"
-
-const PCM_WORKLET_PATH = "/live-captions/pcm-worklet.js"
-const PCM_WORKLET_NAME = "pcm-capture"
+import { LIVE_AUDIO, PCM_WORKLET } from "@/utils/live-captions/protocol"
 
 function captureTabAudio(streamId: string): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
@@ -17,14 +14,8 @@ async function readPcm(
   stream: MediaStream,
   onChunk: AudioSourceSink["onChunk"],
 ) {
-  await context.audioWorklet.addModule(browser.runtime.getURL(PCM_WORKLET_PATH))
-  const capture = new AudioWorkletNode(context, PCM_WORKLET_NAME, {
-    numberOfInputs: 1,
-    numberOfOutputs: 0,
-    channelCount: 1,
-    channelCountMode: "explicit",
-    channelInterpretation: "speakers",
-  })
+  await context.audioWorklet.addModule(browser.runtime.getURL(PCM_WORKLET.path))
+  const capture = new AudioWorkletNode(context, PCM_WORKLET.name, PCM_WORKLET.options)
   capture.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => onChunk(data)
   context.createMediaStreamSource(stream).connect(capture)
   await context.resume()

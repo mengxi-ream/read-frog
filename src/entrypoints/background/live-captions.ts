@@ -1,15 +1,15 @@
 import type {
-  LiveCaptionsEndReason,
+  LiveCaptionsEvent,
   LiveCaptionsNotice,
   LiveCaptionsStartResponse,
-  LiveCaptionsState,
 } from "@/utils/live-captions/protocol"
 import { browser, storage } from "#imports"
 import { getLiveCaptionsLanguage, watchLiveCaptionsLanguage } from "@/utils/live-captions/language"
 import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { createLogger } from "@/utils/logging/logger"
-import { ensureOffscreenDocument } from "./offscreen-document"
+import { createOffscreenBackend } from "./live-captions-offscreen"
+import { createPlayersBackend } from "./live-captions-players"
 
 const log = createLogger("background/live-captions")
 
@@ -36,45 +36,36 @@ const pendingNotice = storage.defineItem<{ tabId: number; notice: LiveCaptionsNo
 
 const topFrame = (tabId: number) => ({ tabId, frameId: 0 })
 
-function readState(): Promise<LiveCaptionsState | null> {
-  // No offscreen document, no session.
-  return sendLiveCaptionsMessage("liveCaptionsOffscreenState").catch(() => null)
-}
-
-function stopSession(reason: LiveCaptionsEndReason) {
-  return sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { reason }).catch(() => {})
-}
+const backend =
+  import.meta.env.BROWSER === "firefox" ? createPlayersBackend(relay) : createOffscreenBackend()
 
 function notify(tabId: number, notice: LiveCaptionsNotice) {
   return sendLiveCaptionsMessage("liveCaptionsNotice", { notice }, topFrame(tabId)).catch(() => {})
 }
 
+/** Passes an event to the captioned tab, whose top page alone shows captions. */
+function relay(tabId: number, event: LiveCaptionsEvent) {
+  void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {})
+  if (event.kind !== "ended" || UNANNOUNCED_ENDS.includes(event.reason)) return
+  void notify(tabId, event.reason)
+}
+
 async function startSession(tabId: number): Promise<LiveCaptionsStartResponse> {
   try {
-    const running = await readState()
+    const running = await backend.state()
     // Chrome hands out no second stream for a tab it is already capturing.
-    if (running?.tabId === tabId) await stopSession("replaced")
+    if (running?.tabId === tabId) await backend.stop("replaced")
 
-    let streamId: string
-    try {
-      streamId = await browser.tabCapture.getMediaStreamId({ targetTabId: tabId })
-    } catch (error) {
-      log.warn("tab capture refused", { error })
-      return { ok: false, error: "not_granted" }
-    }
+    const capture = await backend.prepare(tabId)
+    if (!capture.ok) return capture
 
     if (running && running.tabId !== tabId) {
-      await stopSession("replaced")
+      await backend.stop("replaced")
       if (running.phase !== "stopping") void notify(running.tabId, "replaced")
     }
-    await ensureOffscreenDocument()
     await pendingNotice.removeValue()
     await capturedTab.setValue(tabId)
-    return await sendLiveCaptionsMessage("liveCaptionsOffscreenStart", {
-      tabId,
-      language: await getLiveCaptionsLanguage(),
-      streamId,
-    })
+    return await capture.start(await getLiveCaptionsLanguage())
   } catch (error) {
     log.error("live captions failed to start", { error })
     return { ok: false, error: "failed" }
@@ -93,9 +84,9 @@ function inTurn<T>(action: () => Promise<T>): Promise<T> {
 /** Starts or stops on a key or a menu item, which have no place of their own for an error. */
 export function toggleLiveCaptions(tabId: number) {
   return inTurn(async () => {
-    const running = await readState()
+    const running = await backend.state()
     if (running?.tabId === tabId && running.phase !== "stopping") {
-      await stopSession("stopped")
+      await backend.stop("stopped")
       return
     }
     const result = await startSession(tabId)
@@ -105,10 +96,10 @@ export function toggleLiveCaptions(tabId: number) {
 
 async function stopOnNavigation(tabId: number) {
   if ((await capturedTab.getValue()) !== tabId) return
-  const running = await readState()
+  const running = await backend.state()
   if (running?.tabId !== tabId || running.phase === "stopping") return
   await pendingNotice.setValue({ tabId, notice: "navigated" })
-  await stopSession("navigated")
+  await backend.stop("navigated")
 }
 
 async function takeNotice(tabId: number | undefined): Promise<LiveCaptionsNotice | null> {
@@ -119,17 +110,13 @@ async function takeNotice(tabId: number | undefined): Promise<LiveCaptionsNotice
 }
 
 export function setupLiveCaptions() {
-  onLiveCaptionsMessage("liveCaptionsState", readState)
+  onLiveCaptionsMessage("liveCaptionsState", () => backend.state())
   if (!HAS_LIVE_CAPTIONS) return
 
   onLiveCaptionsMessage("liveCaptionsStart", ({ data }) => inTurn(() => startSession(data.tabId)))
-  onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => stopSession("stopped")))
+  onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => backend.stop("stopped")))
 
-  onLiveCaptionsMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {
-    void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {})
-    if (event.kind !== "ended" || UNANNOUNCED_ENDS.includes(event.reason)) return
-    void notify(tabId, event.reason)
-  })
+  onLiveCaptionsMessage("liveCaptionsRelay", ({ data }) => relay(data.tabId, data.event))
 
   // The capture outlives the page, but the captions in it do not: stop, and offer to start again.
   browser.webNavigation.onCommitted.addListener(({ tabId, frameId }) => {
@@ -141,7 +128,7 @@ export function setupLiveCaptions() {
   )
 
   watchLiveCaptionsLanguage((language) => {
-    void sendLiveCaptionsMessage("liveCaptionsOffscreenLanguage", { language }).catch(() => {})
+    void backend.setLanguage(language)
   })
 
   browser.commands?.onCommand.addListener((command, tab) => {
