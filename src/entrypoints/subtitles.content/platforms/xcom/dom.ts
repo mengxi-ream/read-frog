@@ -1,11 +1,14 @@
 import { XCOM_PLAYER_CONTAINER_SELECTOR } from "@/utils/constants/subtitles"
-import { getXcomStatusId, getXcomStatusIdFromUrl } from "@/utils/subtitles/video-id"
-
-// Any control button's icon sits four levels below the controls group.
-const XCOM_CONTROL_ICON_SELECTOR = 'button[role="button"] > div > svg'
+import {
+  getXcomMediaViewStatusId,
+  getXcomStatusId,
+  getXcomStatusIdFromUrl,
+} from "@/utils/subtitles/video-id"
 
 const XCOM_PROGRESS_SLIDER_SELECTOR = '[role="slider"]'
 
+// X serves two pages: an old one with these test ids, and a new one with none, where the
+// video's parent is the whole player.
 const XCOM_VIDEO_CONTAINER_SELECTORS = [
   "[data-testid='videoPlayer']",
   "[data-testid='videoComponent']",
@@ -17,7 +20,8 @@ const XCOM_HIDDEN_ANCESTOR_SELECTOR =
   "[aria-hidden='true']:not([data-testid='card.layoutLarge.media'])"
 
 // X's media view: a post's media as slides in a dialog over the page, with no article.
-const XCOM_MEDIA_VIEW_SELECTOR = "[role='dialog'][aria-modal='true']"
+// Its URL tells it from other dialogs; the new page does not mark it `aria-modal`.
+const XCOM_MEDIA_VIEW_SELECTOR = "[role='dialog']"
 
 function hasRenderedSize(element: HTMLElement): boolean {
   const rect = element.getBoundingClientRect()
@@ -34,7 +38,7 @@ function isCenteredOnScreen(element: HTMLElement): boolean {
 
 // The URL names the media view's post, though not always which of its media is shown.
 function getMediaViewStatusId(video: HTMLVideoElement): string | null {
-  return video.closest(XCOM_MEDIA_VIEW_SELECTOR) ? getXcomStatusId() : null
+  return video.closest(XCOM_MEDIA_VIEW_SELECTOR) ? getXcomMediaViewStatusId() : null
 }
 
 function isCandidateStatusVideo(video: HTMLVideoElement): boolean {
@@ -57,6 +61,11 @@ function belongsToStatus(video: HTMLVideoElement, statusId: string): boolean {
   )
 }
 
+function isInHoveredPlayer(video: HTMLVideoElement): boolean {
+  const container = getXcomStatusVideoContainer(video)
+  return !!container && getXcomPlayer(container).matches(":hover")
+}
+
 // `preferred` is the video the URL names, which only wins while the reader has not
 // singled another one out: replies and quotes carry videos of their own.
 function pickActiveCandidate(
@@ -66,7 +75,7 @@ function pickActiveCandidate(
   const rendered = candidates.filter(hasRenderedSize)
 
   return (
-    rendered.find((video) => video.closest("[data-testid='videoComponent']:hover")) ??
+    rendered.find(isInHoveredPlayer) ??
     rendered.find((video) => video.closest(XCOM_PLAYER_CONTAINER_SELECTOR)) ??
     pickSingleCandidate(preferred) ??
     rendered.find((video) => !video.paused) ??
@@ -94,15 +103,24 @@ export function getXcomStatusVideoContainer(video: HTMLVideoElement): HTMLElemen
   )
 }
 
+/** The whole player around a video container, controls included. */
+export function getXcomPlayer(container: HTMLElement): HTMLElement {
+  return container.closest<HTMLElement>("[data-testid='videoComponent']") ?? container
+}
+
+/** Both pages stack the seek slider's line on the row of buttons, and mount them together. */
 export function findXcomControlsGroup(videoContainer: HTMLElement): HTMLElement | null {
-  if (!videoContainer.querySelector(XCOM_PROGRESS_SLIDER_SELECTOR)) {
-    return null
+  let line = videoContainer.querySelector(XCOM_PROGRESS_SLIDER_SELECTOR)
+
+  while (line && line !== videoContainer) {
+    const row = line.nextElementSibling
+    if (row instanceof HTMLElement && row.querySelector("button")) {
+      return row
+    }
+    line = line.parentElement
   }
 
-  return (
-    videoContainer.querySelector(XCOM_CONTROL_ICON_SELECTOR)?.parentElement?.parentElement
-      ?.parentElement?.parentElement ?? null
-  )
+  return null
 }
 
 export function getCurrentPrimaryXcomStatusVideo(): HTMLVideoElement | null {

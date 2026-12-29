@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "https://x.com/home" }
-import { afterEach, describe, expect, it } from "vitest"
-import { getCurrentXcomSubtitlesVideo } from "../dom"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { XCOM_PLAYER_CONTAINER_ATTRIBUTE } from "@/utils/constants/subtitles"
+import { getCurrentPrimaryXcomStatusVideo, getCurrentXcomSubtitlesVideo } from "../dom"
+import { mediaViewHTML, postHTML, XCOM_PAGES } from "./page-fixtures"
 
 const CARD_MEDIA_TESTID = "card.layoutLarge.media"
 // Moving between posts in the media view rewrites the URL to `/photo/1`, even on a video.
 const MEDIA_VIEW_PATH = "/NASA/status/2123820070803542306/photo/1"
-const MEDIA_VIEW_SLIDE = `<li role="listitem"><div data-testid="videoComponent"><video></video></div></li>`
 // As read on x.com, the slide before the one shown sat at x = -1357.
 const OFF_SCREEN_SLIDE_RECT = { left: -1357, width: 1357, height: 763 } as DOMRect
 
@@ -33,17 +34,21 @@ function hideFromScreenReaders({ element, testid }: { element: HTMLElement; test
   hidden.append(element)
 }
 
-function openMediaView({ slides }: { slides: number }): HTMLVideoElement[] {
+function openMediaView(html: string): HTMLVideoElement[] {
   window.history.pushState({}, "", MEDIA_VIEW_PATH)
-  const dialog = document.createElement("div")
-  dialog.setAttribute("role", "dialog")
-  dialog.setAttribute("aria-modal", "true")
-  dialog.innerHTML = `<ul role="list">${MEDIA_VIEW_SLIDE.repeat(slides)}</ul>`
-  document.body.append(dialog)
-  return Array.from(dialog.querySelectorAll("video"))
+  document.body.insertAdjacentHTML("beforeend", html)
+  return Array.from(document.querySelectorAll<HTMLVideoElement>("[role='listitem'] video"))
+}
+
+// jsdom gives every element an empty box, and the pick passes over videos without a size.
+function renderVideos() {
+  for (const video of document.querySelectorAll("video")) {
+    video.getBoundingClientRect = () => ({ left: 0, width: 600, height: 338 }) as DOMRect
+  }
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   document.body.replaceChildren()
   window.history.pushState({}, "", "/home")
 })
@@ -72,26 +77,57 @@ describe("getCurrentXcomSubtitlesVideo", () => {
   })
 })
 
-describe("getCurrentXcomSubtitlesVideo in X's media view", () => {
+// jsdom has no pointer, so nothing in it is ever `:hover`.
+function pointAt(target: Element) {
+  vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector) {
+    return selector === ":hover" ? this.contains(target) : this.closest(selector) === this
+  })
+}
+
+describe.each(XCOM_PAGES)("the video picked on X's %s page", (page) => {
+  it("is the one under the pointer, controls included, over the one followed so far", () => {
+    document.body.innerHTML = postHTML(page, "1001") + postHTML(page, "2001")
+    renderVideos()
+    const [followed, hovered] = document.querySelectorAll(".player")
+    followed!.setAttribute(XCOM_PLAYER_CONTAINER_ATTRIBUTE, "true")
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(followed!.querySelector("video"))
+
+    pointAt(hovered!.querySelector("[aria-label='Unmute']")!)
+
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(hovered!.querySelector("video"))
+  })
+})
+
+describe.each(XCOM_PAGES)("getCurrentXcomSubtitlesVideo in the %s page's media view", (page) => {
   it("finds the video the media view shows, which has no post around it", () => {
     const { article } = addPostWithVideo()
     hideFromScreenReaders({ element: article })
-    const [shown] = openMediaView({ slides: 1 })
+    const [shown] = openMediaView(mediaViewHTML(page))
+
+    expect(getCurrentXcomSubtitlesVideo()).toBe(shown)
+  })
+
+  it("picks that video over one in the replies beside it", () => {
+    const [shown] = openMediaView(mediaViewHTML(page, { reply: postHTML(page, "3001") }))
+    renderVideos()
 
     expect(getCurrentXcomSubtitlesVideo()).toBe(shown)
   })
 
   it("skips the slides the media view keeps mounted off screen", () => {
-    const [previous, shown] = openMediaView({ slides: 2 })
+    const [previous, shown] = openMediaView(mediaViewHTML(page, { slides: 2 }))
     previous!.getBoundingClientRect = () => OFF_SCREEN_SLIDE_RECT
 
     expect(getCurrentXcomSubtitlesVideo()).toBe(shown)
   })
 
-  it("skips a video in a dialog whose URL names no post, as a draft's", () => {
-    openMediaView({ slides: 1 })
-    window.history.pushState({}, "", "/compose/post")
+  it.each(["/compose/post", "/NASA/status/2123820070803542306"])(
+    "skips a video in any other dialog, as a draft's at %s",
+    (path) => {
+      openMediaView(mediaViewHTML(page))
+      window.history.pushState({}, "", path)
 
-    expect(getCurrentXcomSubtitlesVideo()).toBeNull()
-  })
+      expect(getCurrentXcomSubtitlesVideo()).toBeNull()
+    },
+  )
 })
