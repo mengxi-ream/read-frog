@@ -22,6 +22,12 @@ export const MANGA_PORT_NAME = "manga"
  */
 export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
+/**
+ * What a tab remembers in place of its site (`getMangaTabSite`) once the credit is spent, or fewer
+ * pages are left than a strip counts. No site is called so.
+ */
+export const MANGA_RAN_OUT = "ran out"
+
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000
 

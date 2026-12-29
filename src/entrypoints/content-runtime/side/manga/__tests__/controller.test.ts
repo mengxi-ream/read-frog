@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
+import { MANGA_RAN_OUT } from "@/utils/manga/protocol"
 import { setupUrlChangeListener } from "../../../host/listen"
 
 const {
@@ -1172,6 +1173,24 @@ describe("coming back to a page with the browser's Back", () => {
     expect(posted).toEqual([])
   })
 
+  it("keeps its translations, and sends nothing more, once the credit ran out on one", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    leave()
+    tabSite = MANGA_RAN_OUT
+    posted = []
+    comeBack()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+    expect(statuses(controller)).toEqual(["done"])
+    scrollTo(6)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(posted).toEqual([])
+  })
+
   it("stays on where the background can't say whether it was turned off", async () => {
     const controller = await load()
     scrollTo(1)
@@ -2236,13 +2255,13 @@ describe("the allowance running out", () => {
     answer({ type: "failure", id: jobOf(1), failure: { kind: "quota", data } })
     expect(controller.getSnapshot().dialog).toEqual({ ...DIALOG, short: { left: 3, needed: 4 } })
     // Or the next chapter would turn it on by itself, to be refused and open the dialog again.
-    expect(sendMessageMock).toHaveBeenLastCalledWith("setMangaTabSite", { site: null })
+    expect(tabSite).toBe(MANGA_RAN_OUT)
   })
 
   // It stays off there by itself, and starts translated again once there are pages.
   it("leaves it on for the tab's next chapters when none is left", async () => {
     await runOut()
-    expect(sendMessageMock).not.toHaveBeenCalledWith("setMangaTabSite", { site: null })
+    expect(tabSite).toBe(window.location.hostname)
   })
 
   it("goes on with a click once the reader upgraded", async () => {
@@ -2300,7 +2319,7 @@ describe("the credit running out", () => {
   it("doesn't turn on by itself on the next chapter", async () => {
     planMock.mockResolvedValue({ plan: "free" })
     await runOut()
-    expect(sendMessageMock).toHaveBeenLastCalledWith("setMangaTabSite", { site: null })
+    expect(tabSite).toBe(MANGA_RAN_OUT)
   })
 
   it("says nothing to a reader who turned it on again before the plan was known", async () => {

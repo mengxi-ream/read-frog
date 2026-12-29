@@ -23,7 +23,7 @@ import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
-import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
+import { MANGA_PORT_NAME, MANGA_RAN_OUT } from "@/utils/manga/protocol"
 import { getMangaSite } from "@/utils/manga/site"
 import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
@@ -933,12 +933,18 @@ export class MangaController {
     }
   }
 
-  /** The browser brought the page back on, as it was: the reader may have turned it off since. */
+  /** The browser brought the page back on, as it was: it may have gone off since, on a later one. */
   private async checkStillOn() {
     if (!this.enabled) return
     const { asks } = this
     const site = await sendMessage("getMangaTabSite").catch(() => undefined)
-    if (site === null && asks === this.asks) this.turnOff(false)
+    if (asks !== this.asks) return
+    if (site === null) {
+      this.turnOff(false)
+    } else if (site === MANGA_RAN_OUT) {
+      this.runOut()
+      this.emit()
+    }
   }
 
   /** The manga button. */
@@ -1605,14 +1611,14 @@ export class MangaController {
         const { remainingPages: left, pages: needed } = failure.data
         this.runOut()
         // With pages left, the next chapter would turn it on, to be refused again.
-        if (left > 0) this.rememberForTab(null)
+        if (left > 0) this.rememberForTab(MANGA_RAN_OUT)
         this.openQuotaDialog(failure.data, left > 0 ? { left, needed } : null)
         return
       }
       case "credit":
         this.runOut()
         // The allowance doesn't tell of it: the next chapter would do the same.
-        this.rememberForTab(null)
+        this.rememberForTab(MANGA_RAN_OUT)
         void this.openCreditDialog(failure.resetAt)
         return
       case "dropped":
