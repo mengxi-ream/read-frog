@@ -69,7 +69,14 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     const language = ((await getLocalConfig()) ?? DEFAULT_CONFIG).liveCaptions.sourceLanguage
     try {
       const source = { pageTitle: getSourceDocumentTitle(), language }
-      const translation = await translateCaption(text, source, options)
+      const translation = await translateCaption(text, source, {
+        ...options,
+        onPartial: (partial) => {
+          failures = 0
+          options.onPartial?.(partial)
+        },
+      })
+      if (!translation) throw new Error("The translation came back empty")
       failures = 0
       return translation
     } catch (error) {
