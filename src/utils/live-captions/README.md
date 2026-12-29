@@ -55,7 +55,9 @@ what this version does not know.
 - `ended` with `server_shutdown`, or a close with no `ended`, makes the extension connect again. Every other
   reason ends the session and is shown to the reader.
 - The tries start over once a connection has brought words or stayed open 30 s, not when it is `ready`.
-- While there is no connection, the newest 10 s of audio is held and sent once the next one is ready.
+- While there is no connection, the newest 4 s of audio is held and sent once the next one is ready.
+- On a network too slow to keep up, captions fall at most 6 s behind. Audio past that is skipped until 1 s is
+  left to send, and the session goes on.
 
 ## 2. Audio source
 

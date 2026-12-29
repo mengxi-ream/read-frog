@@ -18,10 +18,16 @@ export const STOP_TIMEOUT_MS = 3_000
 export const RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000] as const
 /** A connection open this long worked, even if nothing was said: the tries start over. */
 export const STABLE_CONNECTION_MS = 30_000
-/** Audio held while no connection is open; the oldest goes first. */
-export const MAX_HELD_CHUNKS = 10_000 / LIVE_AUDIO.chunkMs
-/** On a network too slow to keep up, audio is skipped past this: 20 s, twice what is held. */
-export const MAX_UNSENT_BYTES = 20 * LIVE_AUDIO.sampleRate * LIVE_AUDIO.bytesPerSample
+/** Audio held while no connection is open, 4 s; the oldest goes first. */
+export const MAX_HELD_CHUNKS = 4_000 / LIVE_AUDIO.chunkMs
+const BYTES_PER_SECOND = LIVE_AUDIO.sampleRate * LIVE_AUDIO.bytesPerSample
+/**
+ * How far captions may fall behind on a network too slow to keep up: 6 s, which leaves what was
+ * held 2 s to go out in. Past it audio is skipped until 1 s is left, so that one stretch is lost
+ * and not a piece of every word.
+ */
+export const MAX_UNSENT_BYTES = 6 * BYTES_PER_SECOND
+export const RESUME_UNSENT_BYTES = BYTES_PER_SECOND
 
 export interface LiveCaptionsSession {
   /** Rejects when the audio can't be read, and then sends no `ended`. */
@@ -154,6 +160,7 @@ export function createLiveCaptionsSession({
   function open() {
     const opened = connect(language)
     socket = opened
+    skipped = false
     clock.reset()
     opened.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
       const message = socket === opened ? parseServerMessage(data) : null
@@ -175,7 +182,7 @@ export function createLiveCaptionsSession({
       held = [...held, ...chunks].slice(-MAX_HELD_CHUNKS)
       return
     }
-    skipped = socket.bufferedAmount > MAX_UNSENT_BYTES
+    skipped = socket.bufferedAmount > (skipped ? RESUME_UNSENT_BYTES : MAX_UNSENT_BYTES)
     if (skipped) return
     mark("first-sent")
     clock.track(chunks.length, afterGap || clock.sentMs() === 0)

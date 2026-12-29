@@ -8,6 +8,7 @@ import {
   MAX_HELD_CHUNKS,
   MAX_UNSENT_BYTES,
   RECONNECT_DELAYS_MS,
+  RESUME_UNSENT_BYTES,
   STABLE_CONNECTION_MS,
   STOP_TIMEOUT_MS,
 } from "../session"
@@ -297,16 +298,38 @@ describe("createLiveCaptionsSession", () => {
     },
   )
 
-  it("skips audio a slow network can't take", async () => {
+  it("skips audio a slow network can't take until it has nearly caught up, and goes on", async () => {
+    const { session, sockets, events, hear } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    const hearWith = (bufferedAmount: number) => {
+      const before = sockets[0]!.sent.length
+      sockets[0]!.bufferedAmount = bufferedAmount
+      hear(sound())
+      return sockets[0]!.sent.length > before
+    }
+    expect(hearWith(MAX_UNSENT_BYTES)).toBe(true)
+    expect(hearWith(MAX_UNSENT_BYTES + 1)).toBe(false)
+    expect(hearWith(RESUME_UNSENT_BYTES + 1)).toBe(false)
+    expect(hearWith(RESUME_UNSENT_BYTES)).toBe(true)
+    expect(hearWith(MAX_UNSENT_BYTES)).toBe(true)
+    expect(session.state().phase).toBe("listening")
+    expect(events.some(({ kind }) => kind === "ended")).toBe(false)
+  })
+
+  it("goes on with new audio right after what it held, also when it was skipping before", async () => {
     const { session, sockets, hear } = setup()
     await session.start()
     sockets[0]!.ready()
     sockets[0]!.bufferedAmount = MAX_UNSENT_BYTES + 1
     hear(sound())
-    expect(sockets[0]!.sent).toEqual([])
-    sockets[0]!.bufferedAmount = 0
+    sockets[0]!.drop()
+    for (let i = 0; i < MAX_HELD_CHUNKS + 50; i++) hear(sound())
+    vi.advanceTimersByTime(RECONNECT_DELAYS_MS[0])
+    sockets[1]!.ready()
+    sockets[1]!.bufferedAmount = MAX_HELD_CHUNKS * sound().byteLength
     hear(sound())
-    expect(sockets[0]!.sent).toHaveLength(1)
+    expect(sockets[1]!.sent).toHaveLength(MAX_HELD_CHUNKS + 1)
   })
 
   it("changes the language on a new connection, without opening the audio again", async () => {
