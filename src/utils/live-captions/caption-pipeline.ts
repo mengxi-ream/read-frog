@@ -1,5 +1,7 @@
 import type { CaptionSegment, RecognizerEvent } from "./segmenter"
+import { splitIntoWords } from "@/utils/subtitles/segment-words"
 import { createSegmenter } from "./segmenter"
+import { getSpokenLength, isWholeWordPrefix } from "./sentence-splitter"
 import { createTwoLayerSegmenter } from "./word-segmenter"
 
 /**
@@ -198,7 +200,7 @@ export interface TentativeThrottle {
   durationFactor: number
   /** Skip a stable tail shorter than this many words. */
   minTailWords: number
-  /** Skip a stable tail shorter than this many characters. */
+  /** Skip a stable tail shorter than this many Latin letters, or as much speech in another script. */
   minTailChars: number
 }
 
@@ -275,17 +277,6 @@ export function createTwoLayerPipeline({
   let timer: unknown = null // a scheduled trailing dispatch, waiting out the throttle gap
   let pendingDispatch = false
 
-  // Word-level prefix test, exact (the segmenter's own granularity): is `prefix` the
-  // leading whole words of `full`? Used both to gate the shown tentative and to decide
-  // a returned translation is still valid for the current forming line. Exact, not
-  // punctuation/case-normalized — normalizing would let a pulled-back period ("see." vs
-  // "see,") pass and reintroduce the false-commit the stable-prefix guard prevents.
-  const isWordPrefix = (prefix: string, full: string): boolean => {
-    if (!prefix) return false
-    if (prefix === full) return true
-    return full.startsWith(`${prefix} `)
-  }
-
   const emit = () => {
     const lines: CaptionLine[] = committed.map((segment) => {
       const translation = committedTranslations.get(segment.id) ?? ""
@@ -298,7 +289,7 @@ export function createTwoLayerPipeline({
     })
     if (forming) {
       // Only show the tentative translation when its source is still a prefix of the tail.
-      const translation = isWordPrefix(tentativeSource, forming) ? tentativeTranslation : ""
+      const translation = isWholeWordPrefix(tentativeSource, forming) ? tentativeTranslation : ""
       // The translation covers only the stable tail that was sent, not the whole forming line.
       lines.push({
         key: `f${committed.length}`,
@@ -311,15 +302,15 @@ export function createTwoLayerPipeline({
     onView({ lines })
   }
 
-  const wordCount = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
-  const tooShort = (t: string) => wordCount(t) < th.minTailWords || t.length < th.minTailChars
+  const tooShort = (t: string) =>
+    splitIntoWords(t).length < th.minTailWords || getSpokenLength(t) < th.minTailChars
   const minGapMs = () => Math.max(th.minIntervalMs, Math.round(th.durationFactor * lastDurationMs))
 
   // A streamed partial shows under the same prefix gate as the final result, but
   // never touches the request/outcome counts — it is one in-flight request shown early.
   const applyPartial = (source: string, partial: string) => {
     if (!partial) return
-    const showable = adoptStaleTail ? isWordPrefix(source, forming) : source === wanted
+    const showable = adoptStaleTail ? isWholeWordPrefix(source, forming) : source === wanted
     if (!showable) return
     tentativeSource = source
     tentativeTranslation = partial
@@ -350,7 +341,7 @@ export function createTwoLayerPipeline({
         // Adopt the translation while its source is still a prefix of the forming line;
         // only the exact-latest check when adoptStaleTail is off. A commit or a rewritten
         // tail makes the source no longer a prefix, and then it is dropped.
-        const showable = adoptStaleTail ? isWordPrefix(text, forming) : latest
+        const showable = adoptStaleTail ? isWholeWordPrefix(text, forming) : latest
         if (showable) {
           tentativeSource = text
           tentativeTranslation = translation
@@ -375,7 +366,8 @@ export function createTwoLayerPipeline({
   // prefix of the forming line: its output can never be shown, so it should stop holding a
   // connection and quota. A request whose source is still a prefix may yet be adopted, so it runs on.
   const abortSupersededRequest = () => {
-    if (inFlight && inFlightAbort && !isWordPrefix(inFlightSource, forming)) inFlightAbort.abort()
+    if (inFlight && inFlightAbort && !isWholeWordPrefix(inFlightSource, forming))
+      inFlightAbort.abort()
   }
 
   // Dispatch now if the throttle gap has elapsed, else arm a trailing timer for the latest tail.
