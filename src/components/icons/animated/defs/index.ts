@@ -1,7 +1,8 @@
 /**
- * Shapes are Tabler Icons 3.55 (MIT), split into parts that move, except `translate`, which
- * redraws Remix Icon's, and `world`, whose meridians are redrawn so that a third can wait on the
- * rim. Strokes some motions write are reordered to go the way a hand writes.
+ * Shapes are Tabler Icons 3.55 (MIT), split into parts that move, except `manga`, which is drawn
+ * for Read Frog, `translate`, which redraws Remix Icon's, and `world`, whose meridians are redrawn
+ * so that a third can wait on the rim. Strokes some motions write are reordered to go the way a
+ * hand writes.
  */
 export { adjustmentsHorizontal } from "./adjustments-horizontal"
 export { api } from "./api"
