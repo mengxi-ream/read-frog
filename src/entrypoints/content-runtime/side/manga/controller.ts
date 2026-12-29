@@ -35,6 +35,7 @@ import {
   lookAtPage,
   pageKey,
   PRINT_KEY,
+  wasHurried,
 } from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown, ownSize } from "./page-geometry"
@@ -126,7 +127,7 @@ interface Page {
   overlay: MangaPageOverlay
   /** Names the picture it shows (`MangaPageLook`). */
   key: string | null
-  /** It has been as large as a page: however small its reader makes it, it stays one. */
+  /** It has been as large as a page: `isPageSize` takes it for one at any size since. */
   large: boolean
   status: MangaPageStatus
   /** Its turn came before its picture did: it goes when the picture is there. */
@@ -172,11 +173,15 @@ function isTyping() {
   )
 }
 
-/** Those of `next`, the pictures after `last`, that are translated ahead of the reader. */
-function translatedAhead(next: MangaPageElement[], last?: MangaPageElement): MangaPageElement[] {
+/** Those of `next`, the pictures after `last`, that make up `pages` pages of the allowance. */
+function takePages(
+  next: MangaPageElement[],
+  last?: MangaPageElement,
+  pages = PAGES_AHEAD,
+): MangaPageElement[] {
   // Not as large as they are shown: Firefox rounds that, and one of 1 : 3 may count as two pages.
   const sizes = next.slice(0, PAGES_AHEAD).map(ownSize)
-  return next.slice(0, picturesForPages(sizes, PAGES_AHEAD, last && ownSize(last)))
+  return next.slice(0, picturesForPages(sizes, pages, last && ownSize(last)))
 }
 
 /** Whether `element` comes after `other` in the document. */
@@ -186,7 +191,7 @@ function comesAfter(element: Element, other: Element): boolean {
 
 /**
  * Manga translation on one page: finds the manga pages the site's rules point at, follows the
- * reader through them (the page on screen and the next four, as they settle), asks the
+ * reader through them (the page on screen and the next `PAGES_AHEAD`, as they settle), asks the
  * background for each one's translation, and lays it over the page. React reads it as an
  * external store (`subscribe`, `getSnapshot`).
  */
@@ -203,6 +208,8 @@ export class MangaController {
    */
   private showing = false
   private starting = false
+  /** What turned it on last, or is turning it on. */
+  private trigger: TurnOnTrigger = "restore"
   /**
    * Goes up as the reader turns it on, as the credit dialog looks up its offer, and as the browser
    * brings the page back: whatever was still to be answered then is too late.
@@ -296,11 +303,12 @@ export class MangaController {
         needsReload: page.needsReload || !browser.runtime?.id,
       })
     }
+    const available = this.isAvailable()
     this.snapshot = {
-      available: this.isAvailable(),
+      available,
       enabled: this.enabled,
       starting: this.starting,
-      hint: this.hint === "shown",
+      hint: this.hint === "shown" && available,
       dialog: this.dialog,
       pages,
     }
@@ -382,8 +390,8 @@ export class MangaController {
   /**
    * A single-page app's moves, which the host part reports (host/listen.ts), heard on every
    * page while the Beta is on: the tick notices them too, but runs on reading pages only, and
-   * a reader comes to one from a page that isn't. And the browser's Back and Forward, which may
-   * bring a page back as it was left.
+   * a reader comes to one from a page that isn't. The browser's Back and Forward, which may
+   * bring a page back as it was left. And the reader's going to another tab and back.
    */
   private hearMoves(hear: boolean) {
     if (hear === this.hearingMoves) return
@@ -392,6 +400,7 @@ export class MangaController {
     window[change](URL_CHANGE_EVENT, this.onMove)
     window[change]("pagehide", this.onPageHide)
     window[change]("pageshow", this.onPageShow)
+    document[change]("visibilitychange", this.onVisibilityChange)
   }
 
   private onMove = () => {
@@ -417,7 +426,7 @@ export class MangaController {
     if (!this.enabled) this.restoreChecked = false
     if (this.pages.size > 0) this.askBackground()
     this.emit()
-    this.awaitStay()
+    void this.checkStillOn().then(() => this.awaitStay())
   }
 
   private startWatching() {
@@ -918,6 +927,14 @@ export class MangaController {
     }
   }
 
+  /** The browser brought the page back on, as it was: the reader may have turned it off since. */
+  private async checkStillOn() {
+    if (!this.enabled) return
+    const { asks } = this
+    const site = await sendMessage("getMangaTabSite").catch(() => undefined)
+    if (site === null && asks === this.asks) this.turnOff(false)
+  }
+
   /** The manga button. */
   onButtonClick() {
     if (this.hint === "shown") {
@@ -936,7 +953,10 @@ export class MangaController {
   }
 
   async turnOn(trigger: TurnOnTrigger) {
-    if (this.enabled || this.starting || !this.site || !this.betaOn()) return
+    if (this.enabled || !this.site || !this.betaOn()) return
+    // It may be turning on by itself: a reader who clicks meanwhile is told what comes of it.
+    if (!this.starting || trigger !== "restore") this.trigger = trigger
+    if (this.starting) return
     const ask = ++this.asks
     this.starting = true
     this.emit()
@@ -956,7 +976,7 @@ export class MangaController {
     switch (prepared.kind) {
       case "signedOut":
         this.access = "signedOut"
-        if (trigger !== "restore") this.openDialog({ kind: "login" })
+        if (this.trigger !== "restore") this.openDialog({ kind: "login" })
         this.emit()
         return
       case "restricted":
@@ -966,7 +986,7 @@ export class MangaController {
       case "ok":
         this.access = "allowed"
         if (prepared.usage.remainingPages <= 0) {
-          if (trigger !== "restore") this.openQuotaDialog(prepared.usage, null)
+          if (this.trigger !== "restore") this.openQuotaDialog(prepared.usage, null)
           this.emit()
           return
         }
@@ -986,7 +1006,7 @@ export class MangaController {
     this.rememberForTab(window.location.hostname)
     this.applyCachedResults()
     this.emit()
-    if (trigger !== "restore") this.armNotFound()
+    if (this.trigger !== "restore") this.armNotFound()
     this.followNow()
   }
 
@@ -1099,9 +1119,16 @@ export class MangaController {
 
   // ---------------------------------------------------------------- the hint
 
+  // A chapter opened in a tab behind isn't looked at yet: the hint waits, and so does its time.
+  private onVisibilityChange = () => {
+    if (this.hint === "shown") this.timeHint()
+    else this.maybeScheduleHint()
+  }
+
   private maybeScheduleHint() {
     if (
       this.hint !== "waiting" ||
+      document.visibilityState !== "visible" ||
       !this.snapshot.available ||
       this.snapshot.enabled ||
       !this.buttonMounted ||
@@ -1112,6 +1139,7 @@ export class MangaController {
     this.hint = "pending"
     this.hintTimer = setTimeout(() => {
       if (
+        document.visibilityState !== "visible" ||
         !this.snapshot.available ||
         // The button may only be staying (`LEFT_AFTER_MS`).
         this.pages.size === 0 ||
@@ -1132,9 +1160,15 @@ export class MangaController {
           }
           this.hint = "shown"
           this.emit()
-          this.hintTimer = setTimeout(() => this.hideHint(null), HINT_SHOWN_MS)
+          this.timeHint()
         })
     }, HINT_DELAY_MS)
+  }
+
+  private timeHint() {
+    clearTimeout(this.hintTimer)
+    if (document.visibilityState !== "visible") return
+    this.hintTimer = setTimeout(() => this.hideHint(null), HINT_SHOWN_MS)
   }
 
   /** `close`: its × or Escape; `open`: the button was clicked; null: it goes by itself. */
@@ -1190,7 +1224,7 @@ export class MangaController {
       if (next === -1) return wanted
     }
     const below = ordered.slice(next).map(({ element }) => element)
-    translatedAhead(below, onScreen.at(-1)?.element).forEach((element, index) => {
+    takePages(below, onScreen.at(-1)?.element).forEach((element, index) => {
       wanted.set(this.pages.get(element)!, 2 + index)
     })
     return wanted
@@ -1204,12 +1238,18 @@ export class MangaController {
     const [first] = wanted.keys()
     if (!first || !this.site) return
     const last = [...wanted.keys()].findLast((page) => page.onScreen)?.element
-    const toCome = this.pointedAt(this.site).filter((element) => {
+    const toCome = this.pointedAt(this.site).filter((element) =>
+      last ? comesAfter(element, last) : !comesAfter(first.element, element),
+    )
+    const mayBePages = toCome.filter((element) => {
       const page = this.pages.get(element)
-      const mayBePage = page ? !page.skipped : !isLoaded(element)
-      return mayBePage && (last ? comesAfter(element, last) : !comesAfter(first.element, element))
+      return page ? !page.skipped : !isLoaded(element)
     })
-    translatedAhead(toCome, last).forEach(hurryPictures)
+    // Past the last page known, one that loaded for nothing still counts as a page: or the covers
+    // under a chapter would load one after the other, to the last.
+    const afterPages = toCome.slice(toCome.findLastIndex((element) => this.pages.has(element)) + 1)
+    const inVain = afterPages.filter((element) => isLoaded(element) && wasHurried(element))
+    takePages(mayBePages, last, PAGES_AHEAD - inVain.length).forEach(hurryPictures)
   }
 
   private follow() {

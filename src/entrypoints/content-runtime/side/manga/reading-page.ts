@@ -66,9 +66,10 @@ export function isNextPageSize(shown: Size, page: Size): boolean {
 }
 
 /**
- * How many of the next pictures, of these own sizes, make up `pages` pages of the allowance: one
- * at least, as a long strip counts several. One without a size, as before it is loaded, is taken
- * to count as much as the one before it, which is `previous` for the first.
+ * How many of the next pictures, of these own sizes, make up `pages` pages of the allowance. A long
+ * strip counts several, and one that goes past `pages` is still taken. One without a size, as
+ * before it is loaded, is taken to count as much as the one before it, which is `previous` for the
+ * first.
  */
 export function picturesForPages(sizes: readonly Size[], pages: number, previous?: Size): number {
   let each = previous?.width ? mangaPageCount(previous.width, previous.height) : 1

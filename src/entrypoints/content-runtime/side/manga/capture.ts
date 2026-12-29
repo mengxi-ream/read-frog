@@ -227,12 +227,29 @@ export function isLoaded(element: MangaPageElement): boolean {
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
 }
 
+/** The pictures `hurryPictures` had load, each with the `imageKey` it had then. */
+const hurried = new WeakMap<HTMLImageElement, string | null>()
+
+export function wasHurried(element: MangaPageElement): boolean {
+  return picturesOf(element).some((image) => hurried.has(image))
+}
+
 /**
  * Has a page's `loading="lazy"` pictures load now. The browser waits with them until the reader
  * is a window or two away, and the pages translated ahead may be further.
  */
 export function hurryPictures(element: MangaPageElement) {
-  for (const image of picturesOf(element)) if (image.loading === "lazy") image.loading = "eager"
+  for (const image of picturesOf(element)) {
+    const key = imageKey(image)
+    if (image.loading !== "lazy" || hurried.get(image) === key) continue
+    hurried.set(image, key)
+    image.loading = "eager"
+    // The site's rule may find its pages by this attribute. Not at once: Firefox begins the load
+    // in a microtask, queued before this one, and only if the attribute still says so.
+    queueMicrotask(() => {
+      image.loading = "lazy"
+    })
+  }
 }
 
 /** Looks at a page: null while its picture isn't there, still loading or not all drawn. */

@@ -135,4 +135,8 @@ describe("picturesForPages", () => {
   ])("takes %s", (_, sizes, previous, taken) => {
     expect(picturesForPages(sizes, 4, previous)).toBe(taken)
   })
+
+  it("takes none where no page is left to take", () => {
+    expect(picturesForPages([STRIP, PAGE], 0, PAGE)).toBe(0)
+  })
 })
