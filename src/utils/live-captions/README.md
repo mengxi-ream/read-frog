@@ -54,6 +54,7 @@ what this version does not know.
 - Silence is not sent, so it uses no minutes. Offsets count the audio sent on this connection.
 - `ended` with `server_shutdown`, or a close with no `ended`, makes the extension connect again. Every other
   reason ends the session and is shown to the reader.
+- The tries start over once a connection has brought words or stayed open 30 s, not when it is `ready`.
 - While there is no connection, the newest 10 s of audio is held and sent once the next one is ready.
 
 ## 2. Audio source

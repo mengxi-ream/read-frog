@@ -16,6 +16,8 @@ import { createSilenceGate } from "./silence-gate"
 export const STOP_TIMEOUT_MS = 3_000
 /** Waits before each new try; when they run out, the session ends. */
 export const RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000] as const
+/** A connection open this long worked, even if nothing was said: the tries start over. */
+export const STABLE_CONNECTION_MS = 30_000
 /** Audio held while no connection is open; the oldest goes first. */
 export const MAX_HELD_CHUNKS = 10_000 / LIVE_AUDIO.chunkMs
 /** On a network too slow to keep up, audio is skipped past this: 20 s, twice what is held. */
@@ -57,6 +59,8 @@ export function createLiveCaptionsSession({
   let sending = false
   let held: ArrayBuffer[] = []
   let failures = 0
+  /** When this connection became ready. */
+  let readyAt: number | null = null
   let wasReady = false
   let lastPartial = ""
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -84,6 +88,8 @@ export function createLiveCaptionsSession({
   const reconnect = () => {
     socket = null
     sending = false
+    if (readyAt !== null && Date.now() - readyAt >= STABLE_CONNECTION_MS) failures = 0
+    readyAt = null
     keepLastPartial()
     if (phase === "stopping") {
       finish("stopped")
@@ -114,7 +120,8 @@ export function createLiveCaptionsSession({
     match(message)
       .with({ type: "ready" }, (ready) => {
         remainingSec = ready.remainingSec
-        failures = 0
+        // Not yet a reason to start the tries over: a failing server may drop each one here.
+        readyAt = Date.now()
         mark("ready")
         phase = "listening"
         if (!wasReady) onEvent({ kind: "listening", language })
@@ -135,6 +142,7 @@ export function createLiveCaptionsSession({
         }
       })
       .with({ type: "partial" }, { type: "final" }, ({ type, text, ...span }) => {
+        failures = 0
         mark(`first-${type}`)
         lastPartial = type === "partial" ? text : ""
         lags[type].push(clock.lagMs(span))
@@ -206,6 +214,7 @@ export function createLiveCaptionsSession({
       last?.close()
       phase = "connecting"
       wasReady = false
+      readyAt = null
       failures = 0
       open()
     },
