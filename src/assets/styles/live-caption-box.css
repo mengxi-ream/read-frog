@@ -1,8 +1,8 @@
 /**
- * The live-caption overlay: a fixed box whose size never follows the text. Each
- * row is a one-line-high window; the text wraps inside it and the host is shifted
- * up with translateY so only the last line shows. Filling a line, or starting a
- * new sentence, slides the host up one line. New words and rewritten translation
+ * The live-caption overlay: a box of fixed width. Each row is a window one line
+ * high, or two for a sentence that needs them; the text wraps inside it and the
+ * host is shifted up with translateY so the sentence's last lines show. Starting
+ * a new sentence slides the host up. New words and rewritten translation
  * tails fade in. Sizes are in em so a user's font scale carries through.
  *
  * Only the live-caption box uses these rules; normal video subtitles keep their
@@ -40,9 +40,9 @@
   gap: 0.2em;
 }
 
-/* One line tall; the overflowing earlier lines are hidden above. */
+/* The box counts --rf-lc-lines; the overflowing earlier lines are hidden above. */
 .rf-live-caption-row {
-  height: 1.3em;
+  height: calc(var(--rf-lc-lines, 1) * 1.3em);
   line-height: 1.3;
   overflow: hidden;
 }
