@@ -49,5 +49,7 @@ export async function markPopupModeSwitchExposed(variant: ExperimentVariant): Pr
 export async function enrollNewInstall(now = Date.now(), draw = Math.random): Promise<void> {
   // Firefox has analytics off until someone turns it on, so its installs would not be counted.
   if (!DEFAULT_ANALYTICS_ENABLED || now >= POPUP_MODE_SWITCH_ENROLLMENT_ENDS_AT) return
+  // Safari reports an install again each time the extension is switched off and on.
+  if (await readPopupModeSwitchEnrollment()) return
   await writeEnrollment({ variant: draw() < 0.5 ? "control" : "test", exposed: false })
 }

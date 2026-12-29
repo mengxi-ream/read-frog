@@ -1366,6 +1366,21 @@ describe("background analytics", () => {
 
       expect(posthogCaptureMock.mock.calls).toEqual([[event, properties]])
     })
+
+    it("sends none with analytics off", async () => {
+      storageGetItemMock.mockImplementation(async (key: string) =>
+        key === "local:analyticsEnabled" ? false : undefined,
+      )
+      const { cache } = createMemoryFeatureUsageCache()
+      const { captureTranslationModeChangedInBackground } = createAnalytics({
+        featureUsageCache: cache,
+      })
+
+      await captureTranslationModeChangedInBackground(switched("translationOnly"))
+
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+      expect(cache.setLastReportedDay).not.toHaveBeenCalled()
+    })
   })
 
   it("drops a malformed Built-in AI prompt event and any property it does not define", async () => {

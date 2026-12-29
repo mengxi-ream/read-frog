@@ -15,6 +15,7 @@ import { trackTranslationModeChanged } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { getTranslationOnlyBlockedReason } from "@/utils/providers/translation-only-gate"
+import { cn } from "@/utils/styles/utils"
 import TranslateButton from "./translate-button"
 
 /**
@@ -62,10 +63,17 @@ export function TranslateWithModeMenu() {
                   value={item}
                   disabled={blockedReason !== null}
                   closeOnClick
-                  className="items-start py-1.5"
+                  // Only a blocked mode's name fades: the line under it says why, so it has to
+                  // stay readable.
+                  className="items-start py-1.5 data-disabled:opacity-100"
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[13px] font-medium">
+                    <span
+                      className={cn(
+                        "text-[13px] font-medium",
+                        blockedReason !== null && "opacity-50",
+                      )}
+                    >
                       {i18n.t(`popup.translationModeMenu.${item}.name`)}
                     </span>
                     <span className="text-[11px] leading-snug text-muted-foreground">

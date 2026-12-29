@@ -316,7 +316,7 @@ export const EXPERIMENT_VARIANTS = ["control", "test"] as const
 
 export type ExperimentVariant = (typeof EXPERIMENT_VARIANTS)[number]
 
-/** Sent once per install, the first time it sees its arm. */
+/** Sent once per install, the first time its arm is shown with analytics on. */
 export interface ExperimentExposedEvent {
   event: "experiment_exposed"
   properties: {

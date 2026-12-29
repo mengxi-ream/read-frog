@@ -3,6 +3,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import {
   enrollNewInstall,
+  markPopupModeSwitchExposed,
   POPUP_MODE_SWITCH_ENROLLMENT_ENDS_AT,
   readPopupModeSwitchEnrollment,
 } from "../popup-mode-switch"
@@ -24,12 +25,22 @@ beforeEach(() => {
 })
 
 describe("enrollNewInstall", () => {
-  it("draws each arm half the time, not yet seen", async () => {
-    await enrollNewInstall(LAST_MOMENT, () => 0.4999)
-    expect(await readPopupModeSwitchEnrollment()).toEqual({ variant: "control", exposed: false })
+  it.each([
+    [0.4999, "control"],
+    [0.5, "test"],
+  ])("draws each arm half the time, not yet seen (%f: %s)", async (drawn, variant) => {
+    await enrollNewInstall(LAST_MOMENT, () => drawn)
 
-    await enrollNewInstall(LAST_MOMENT, () => 0.5)
-    expect(await readPopupModeSwitchEnrollment()).toEqual({ variant: "test", exposed: false })
+    expect(await readPopupModeSwitchEnrollment()).toEqual({ variant, exposed: false })
+  })
+
+  it("keeps the arm it drew when the browser reports the install again", async () => {
+    await enrollNewInstall(LAST_MOMENT, () => 0)
+    await markPopupModeSwitchExposed("control")
+
+    await enrollNewInstall(LAST_MOMENT, () => 0.9)
+
+    expect(await readPopupModeSwitchEnrollment()).toEqual({ variant: "control", exposed: true })
   })
 
   it("draws none once enrolment has ended", async () => {
