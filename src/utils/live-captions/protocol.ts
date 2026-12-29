@@ -65,7 +65,10 @@ export interface LiveCaptionsCapture {
   language: LiveCaptionsLanguage
 }
 
-/** `not_granted`: the browser lets a tab be captured only after the reader invokes Read Frog there. */
+/**
+ * `not_granted`: the browser lets a tab be captured only after the reader invokes Read Frog there.
+ * From the popup, where they have, a refusal is `failed`.
+ */
 export type LiveCaptionsStartError = "not_granted" | "failed" | AudioSourceFailure
 export type LiveCaptionsStartResponse = { ok: true } | { ok: false; error: LiveCaptionsStartError }
 

@@ -123,7 +123,7 @@ describe("live captions in the background", () => {
   it("leaves the running tab alone when another can't be captured", async () => {
     await start(1)
     getMediaStreamId.mockRejectedValueOnce(new Error("not invoked"))
-    expect(await start(2)).toEqual({ ok: false, error: "not_granted" })
+    expect(await start(2)).toEqual({ ok: false, error: "failed" })
     expect(session).toMatchObject({ tabId: 1 })
   })
 

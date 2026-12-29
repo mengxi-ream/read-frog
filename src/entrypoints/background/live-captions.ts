@@ -1,6 +1,7 @@
 import type {
   LiveCaptionsEndReason,
   LiveCaptionsNotice,
+  LiveCaptionsStartError,
   LiveCaptionsStartResponse,
   LiveCaptionsState,
 } from "@/utils/live-captions/protocol"
@@ -49,7 +50,10 @@ function notify(tabId: number, notice: LiveCaptionsNotice) {
   return sendLiveCaptionsMessage("liveCaptionsNotice", { notice }, topFrame(tabId)).catch(() => {})
 }
 
-async function startSession(tabId: number): Promise<LiveCaptionsStartResponse> {
+async function startSession(
+  tabId: number,
+  refusal: LiveCaptionsStartError,
+): Promise<LiveCaptionsStartResponse> {
   try {
     const running = await readState()
     // Chrome hands out no second stream for a tab it is already capturing.
@@ -60,7 +64,7 @@ async function startSession(tabId: number): Promise<LiveCaptionsStartResponse> {
       streamId = await browser.tabCapture.getMediaStreamId({ targetTabId: tabId })
     } catch (error) {
       log.warn("tab capture refused", { error })
-      return { ok: false, error: "not_granted" }
+      return { ok: false, error: refusal }
     }
 
     if (running && running.tabId !== tabId) {
@@ -98,7 +102,7 @@ export function toggleLiveCaptions(tabId: number) {
       await stopSession("stopped")
       return
     }
-    const result = await startSession(tabId)
+    const result = await startSession(tabId, "not_granted")
     if (!result.ok) await notify(tabId, result.error)
   })
 }
@@ -122,7 +126,10 @@ export function setupLiveCaptions() {
   onLiveCaptionsMessage("liveCaptionsState", readState)
   if (!HAS_LIVE_CAPTIONS) return
 
-  onLiveCaptionsMessage("liveCaptionsStart", ({ data }) => inTurn(() => startSession(data.tabId)))
+  onLiveCaptionsMessage("liveCaptionsStart", ({ data }) =>
+    // The popup it comes from was opened with the icon, so being told to click that is no help.
+    inTurn(() => startSession(data.tabId, "failed")),
+  )
   onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => stopSession("stopped")))
 
   onLiveCaptionsMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {

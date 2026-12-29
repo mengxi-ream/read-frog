@@ -65,13 +65,13 @@ describe("LiveCaptionsControl", () => {
   })
 
   it("says why it did not start", async () => {
-    startAnswer = { ok: false, error: "not_granted" }
+    startAnswer = { ok: false, error: "failed" }
     render(<LiveCaptionsControl />)
     fireEvent.click(await screen.findByRole("button", { name: "popup.liveCaptions.start" }))
     await waitFor(() =>
       expect(mocks.toast).toHaveBeenCalledWith({
         type: "error",
-        title: "liveCaptions.notice.not_granted",
+        title: "liveCaptions.notice.failed",
       }),
     )
   })
