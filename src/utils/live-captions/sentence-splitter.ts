@@ -23,7 +23,7 @@ const QUOTE_CONTINUATION_PATTERN = /^(?:と|って|という|など|の|を|に|
  * particle after it that carries the sentence on (ですが, ますので, でしたら).
  */
 const JAPANESE_ENDING_PATTERN =
-  /(?:です|でした|ます|ました|ません|ましょう|でしょう|ください)(?:よね|よ|ね)?(?=[\p{L}\p{N}])(?!か|が|から|け|し|と|って|の|も|ら|よ|ね|ます|でし|です|で|た|に)/gu
+  /(?:です|でした|ます|ました|ません|ましょう|でしょう|ください)(?:よね|よ|ね)?(?=[\p{L}\p{N}])(?!か|が|から|け|し|と|って|の|も|ら|よ|ね|ます|ませ|でし|です|で|た|に)/gu
 const JAPANESE_ENDING_MIN_LENGTH = 35
 
 /**
@@ -80,27 +80,76 @@ function getCommonPrefixLength(a: string, b: string): number {
   return length
 }
 
+/** An amount as one word, so that "$123" can stand for "one hundred and twenty three dollars". */
+const TOKEN_PATTERN = new RegExp(
+  `\\p{Sc}?\\p{N}(?:[.,:]?\\p{N})*[%％]?|[${CJK_END_MARKS}${LATIN_END_MARKS}]+|(?=[\\p{L}\\p{N}])[${CJK}]|(?:(?![${CJK}\\p{N}])[\\p{L}\\p{M}'’-])+`,
+  "gu",
+)
+/** How many words before the end of the committed text are enough to find it again. */
+const ANCHOR_TOKENS = 40
+
+interface Token {
+  /** The word in lower case, or "." for any full stop. */
+  word: string
+  end: number
+}
+
+/** The words of a text, or its characters where words are not spaced, and its full stops. */
+function getTokens(text: string): Token[] {
+  return Array.from(text.matchAll(TOKEN_PATTERN), ({ 0: match, index }) => ({
+    word: LETTER_OR_NUMBER_PATTERN.test(match) ? match.toLowerCase() : ".",
+    end: index + match.length,
+  }))
+}
+
+/** "resaid" for "reseed". Short words are too often alike by chance: "it" and "at". */
+function isRespelling(a: string, b: string): boolean {
+  if (Math.min(a.length, b.length) < 4) return false
+  const start = getCommonPrefixLength(a, b)
+  let end = 0
+  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++
+  return start + end >= Math.max(a.length, b.length) / 2
+}
+
 /**
  * Where `committed` ends in `text`, a later version of the same speech in which the service may
- * have reworded it: the prefix of `text` that takes the fewest edits, the longest of equals.
+ * have reworded it. Always the end of a word. In doubt it is the earlier place, so that words are
+ * shown twice and not lost.
  */
 function findCommittedEnd(committed: string, text: string): number {
-  if (text.startsWith(committed)) return committed.length
+  if (isWholeWordPrefix(committed.trimEnd(), text)) return committed.trimEnd().length
 
-  const isLetter = (char: string) => LETTER_OR_NUMBER_PATTERN.test(char)
-  const textIsLetter = Array.from({ length: text.length }, (_, i) => isLetter(text[i]!))
-  let costs = Array.from({ length: text.length + 1 }, (_, i) => i)
-  for (const char of committed.split("")) {
-    const charIsLetter = isLetter(char)
+  const committedTokens = getTokens(committed)
+  const tokens = getTokens(text)
+  const anchor = committedTokens.slice(-ANCHOR_TOKENS)
+  const skipped = committedTokens.length - anchor.length
+
+  // The edits from `anchor` to the tokens before each place. What comes before a long committed
+  // text is not compared, so the anchor may start anywhere.
+  let costs = Array.from({ length: tokens.length + 1 }, (_, i) => (skipped ? 0 : i))
+  for (const { word } of anchor) {
     const next = [costs[0]! + 1]
-    for (let i = 0; i < text.length; i++) {
-      // A mark is never a rewording of a letter: that would take the next sentence's first one.
-      const change = char === text[i] ? 0 : charIsLetter === textIsLetter[i] ? 1 : 2
+    for (let i = 0; i < tokens.length; i++) {
+      // Another word in its place costs as much as leaving one out and putting one in: it is
+      // as likely to be the first word of the next sentence.
+      const other = tokens[i]!.word
+      const change = word === other ? 0 : isRespelling(word, other) ? 0.5 : 2
       next.push(Math.min(costs[i]! + change, costs[i + 1]! + 1, next[i]! + 1))
     }
     costs = next
   }
-  return costs.lastIndexOf(Math.min(...costs))
+
+  const endsAtFullStop = anchor.at(-1)?.word === "."
+  let best = 0
+  const isBetter = (i: number) => {
+    if (costs[i] !== costs[best]) return costs[i]! < costs[best]!
+    const isFullStop = endsAtFullStop && tokens[i - 1]?.word === "."
+    const isBestFullStop = endsAtFullStop && tokens[best - 1]?.word === "."
+    if (isFullStop !== isBestFullStop) return isFullStop
+    return Math.abs(i - committedTokens.length) < Math.abs(best - committedTokens.length)
+  }
+  for (let i = 1; i <= tokens.length; i++) if (isBetter(i)) best = i
+  return best ? tokens[best - 1]!.end : 0
 }
 
 /** How far two transcripts agree, without the start of a word that differs: "the" and "then". */
@@ -213,20 +262,15 @@ export class SentenceSplitter {
     this.maxLetters = maxLetters
   }
 
-  /**
-   * @param transcript All of the transcript so far, not only what is new.
-   * @param settled The start of it that the service says it will not change, when it says so.
-   * Without it, text is stable once `stableAfter` transcripts agree on it.
-   */
-  update(transcript: string, settled = ""): SplitResult {
+  /** @param transcript All of the transcript so far, not only what is new. */
+  update(transcript: string): SplitResult {
     const text = normalize(transcript)
-    const settledLength = getCommonPrefixLength(normalize(settled), text)
     const agreedLength =
       this.previous.length < this.stableAfter - 1
         ? 0
         : Math.min(...this.previous.map((earlier) => getAgreedLength(earlier, text)), text.length)
     this.previous = [...this.previous, text].slice(-(this.stableAfter - 1))
-    return this.split(text, Math.max(settledLength, agreedLength))
+    return this.split(text, agreedLength)
   }
 
   /** The transcript is final: whatever is left of it becomes sentences too. */

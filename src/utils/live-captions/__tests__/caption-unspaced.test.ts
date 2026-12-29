@@ -1,20 +1,17 @@
 import type { CaptionView } from "../caption-pipeline"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { createTwoLayerPipeline, DEFAULT_TENTATIVE_THROTTLE } from "../caption-pipeline"
+import { createCaptionPipeline } from "../caption-pipeline"
 
 /** Plays a transcript that grows by two characters every 300 ms, then becomes final. */
 async function play(transcript: string) {
   const requests: string[] = []
   const views: CaptionView[] = []
-  const pipeline = createTwoLayerPipeline({
+  const pipeline = createCaptionPipeline({
     translate: async (text) => {
       requests.push(text)
       return `[${text}]`
     },
     onView: (view) => views.push(view),
-    stableAfter: 2,
-    maxCommitChars: 160,
-    throttle: DEFAULT_TENTATIVE_THROTTLE,
   })
   for (let end = 2; end < transcript.length; end += 2) {
     pipeline.handleEvent({ kind: "partial", text: transcript.slice(0, end) })

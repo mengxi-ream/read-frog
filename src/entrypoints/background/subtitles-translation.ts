@@ -111,25 +111,6 @@ export function setupSubtitlesTranslationHandlers(): void {
     return result
   })
 
-  // Live-caption streaming caches its result itself (the stream port has no cache of its
-  // own), under the same key the batched path uses, so the two paths share translations.
-  onMessage("getCachedSubtitleTranslation", async (message) => {
-    const { hash } = message.data
-    if (!hash) {
-      return null
-    }
-    const cached = await db.translationCache.get(hash)
-    return cached?.translation ?? null
-  })
-
-  onMessage("saveSubtitleTranslation", async (message) => {
-    const { hash, translation } = message.data
-    if (!hash || !translation) {
-      return
-    }
-    await db.translationCache.put({ key: hash, translation, createdAt: new Date() })
-  })
-
   onMessage("translateSubtitleWithMachine", async (message) => {
     const { text, langConfig, hash } = message.data
     const cached = await db.translationCache.get(hash)

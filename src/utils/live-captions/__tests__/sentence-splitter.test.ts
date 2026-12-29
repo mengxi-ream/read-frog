@@ -64,6 +64,7 @@ describe("splitting without full stops", () => {
   it.each([
     "この問題は以前から指摘されておりましたが対応が遅れました",
     "明日は雨が降ると思いますので傘を持ってきてください",
+    "ただいま確認しておりますのでもうしばらくそのままお待ちくださいませ",
     "もし時間がありましたら会場の外もご覧になってください",
   ])("does not end a Japanese sentence that a particle carries on: %s", (transcript) => {
     expect(replay(transcript)).toEqual([transcript])
@@ -98,11 +99,6 @@ describe("a transcript that is reworded", () => {
     expect(splitter.update("今天很好，我们走。然后").sentences).toEqual(["今天很好，我们走。"])
   })
 
-  it("takes what the service calls settled without waiting", () => {
-    const splitter = createSplitter()
-    expect(splitter.update("終わりです。次は", "終わりです。").sentences).toEqual(["終わりです。"])
-  })
-
   it.each([
     ["今日は腫れです。明日は雨", "明日は雨"],
     ["今日は晴れです、明日は雨", "明日は雨"],
@@ -113,6 +109,57 @@ describe("a transcript that is reworded", () => {
     splitter.update("今日は晴れです。")
     expect(splitter.update("今日は晴れです。").sentences).toEqual(["今日は晴れです。"])
     expect(splitter.update(transcript)).toMatchObject({ sentences: [], tail })
+  })
+
+  it.each([
+    [
+      "It costs one hundred and twenty three dollars.",
+      "It costs $123. That is a lot.",
+      "That is a lot.",
+    ],
+    [
+      "It costs one hundred and five dollars.",
+      "It costs $105 that is a lot.",
+      "$105 that is a lot.",
+    ],
+    ["It is five thirty.", "It is 5:30. Next we go.", "Next we go."],
+    ["We won it.", "We won. It was great.", "It was great."],
+    ["We won it.", "We won at. It was great.", "It was great."],
+    ["He said it.", "He said Italy is nice.", "Italy is nice."],
+    ["They were resaid.", "They were reseed and gone.", "and gone."],
+    ["今日は晴れですね。", "今日は晴れです明日は雨です。", "明日は雨です。"],
+    ["他们已经走了。", "他们已经走我们也走吧。", "我们也走吧。"],
+    ["他们已经走了。", "他们已经走啦。我们也走吧。", "我们也走吧。"],
+  ])("loses nothing after %s when it later reads %s", (before, after, rest) => {
+    const splitter = createSplitter()
+    splitter.update(before)
+    expect(splitter.update(before).sentences).toEqual([before])
+    expect(splitter.finish(after).join(" ")).toBe(rest)
+  })
+
+  it("finds its place in a long transcript reworded all over, quickly", () => {
+    const sentences = Array.from(
+      { length: 300 },
+      (_, i) => `Item ${i} was sent to town ${i * 7} today.`,
+    )
+    const splitter = createSplitter()
+    const before = sentences.join(" ")
+    splitter.update(before)
+    expect(splitter.update(before).sentences).toHaveLength(300)
+    const after = `${before.replaceAll("was sent", "got")} And one more`
+    const startedAt = performance.now()
+    for (let i = 0; i < 5; i++) expect(splitter.update(after).tail).toBe("And one more")
+    // Far below what comparing all of it took: 259 ms for 6,200 characters.
+    expect((performance.now() - startedAt) / 5).toBeLessThan(100)
+  })
+
+  it("does not start over when a long transcript is replaced by another", () => {
+    const splitter = createSplitter()
+    const before = Array.from({ length: 80 }, (_, i) => `alpha${i} beta.`).join(" ")
+    splitter.update(before)
+    splitter.update(before)
+    const other = Array.from({ length: 300 }, () => "完").join("")
+    expect(splitter.finish(other).join("").length).toBeLessThan(100)
   })
 })
 
@@ -140,4 +187,51 @@ describe("the tail", () => {
 it("does not measure Chinese with a full stop as Japanese", () => {
   expect(getSpokenLength("今天很好。")).toBeGreaterThan(getSpokenLength("今天很好"))
   expect(getSpokenLength("今天很好。")).toBeGreaterThan(getSpokenLength("今日はいい"))
+})
+
+describe("English", () => {
+  it("does not lose a word when the final transcript has fewer words", () => {
+    const splitter = createSplitter()
+    splitter.update("we have twenty five people. now")
+    expect(splitter.update("we have twenty five people. now").sentences).toEqual([
+      "we have twenty five people.",
+    ])
+    expect(splitter.finish("We have 25 people. Now we go home.")).toEqual(["Now we go home."])
+  })
+
+  it("never finishes a word that is reworded before it settles", () => {
+    const splitter = createSplitter()
+    splitter.update("i mean BC")
+    splitter.update("i mean BC is")
+    splitter.update("i mean BBC is good.")
+    expect(splitter.update("i mean BBC is good. and").sentences).toEqual(["i mean BBC is good."])
+  })
+
+  it("does not take the start of a longer word for stable", () => {
+    const splitter = createSplitter()
+    splitter.update("we saw the")
+    expect(splitter.update("we saw then a").stableTail).toBe("we saw")
+    expect(splitter.update("we saw then a car").stableTail).toBe("we saw then a")
+  })
+
+  it("cuts a sentence that runs on between words, and loses nothing", () => {
+    const transcript = Array.from({ length: 60 }, (_, index) => `word${index}`).join(" ")
+    const sentences = replay(transcript)
+    expect(sentences.join(" ")).toBe(transcript)
+    for (const sentence of sentences) expect(sentence.length).toBeLessThanOrEqual(160)
+  })
+
+  it("waits for as many transcripts to agree as it is told to", () => {
+    const splitter = new SentenceSplitter({ stableAfter: 3, maxLetters: 160 })
+    splitter.update("done.")
+    expect(splitter.update("done. next").sentences).toEqual([])
+    expect(splitter.update("done. next word").sentences).toEqual(["done."])
+  })
+
+  it("keeps a finished sentence when the transcript gets shorter", () => {
+    const splitter = createSplitter()
+    splitter.update("keep this. plus")
+    splitter.update("keep this. plus more")
+    expect(splitter.update("keep this.")).toEqual({ sentences: [], tail: "", stableTail: "" })
+  })
 })

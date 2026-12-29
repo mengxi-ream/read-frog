@@ -1,4 +1,4 @@
-import type { ReplayEvent } from "../replay"
+import type { RecordedTranscript } from "./types"
 
 /**
  * A real recognizer stream recorded off a live news broadcast (en-US): 36 s of
@@ -8,7 +8,7 @@ import type { ReplayEvent } from "../replay"
  * minutes spent. One speaker, no final-cut until the stream ends — the case a
  * single line used to grow for a whole paragraph before any translation showed.
  */
-export const LIVE_NEWS_SAMPLE_REPLAY: ReplayEvent[] = [
+export const LIVE_NEWS_SAMPLE_REPLAY: RecordedTranscript[] = [
   { atMs: 5720, kind: "partial", text: "you know", translation: "你知道的" },
   { atMs: 6613, kind: "partial", text: "you know to to sort of", translation: "你知道，应该有点" },
   {
