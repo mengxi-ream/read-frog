@@ -40,7 +40,8 @@ function openMediaView(html: string): HTMLVideoElement[] {
   return Array.from(document.querySelectorAll<HTMLVideoElement>("[role='listitem'] video"))
 }
 
-// jsdom gives every element an empty box, and the pick passes over videos without a size.
+// jsdom gives every element an empty box, and a video without a size is picked only when it is
+// the only candidate.
 function renderVideos() {
   for (const video of document.querySelectorAll("video")) {
     video.getBoundingClientRect = () => ({ left: 0, width: 600, height: 338 }) as DOMRect

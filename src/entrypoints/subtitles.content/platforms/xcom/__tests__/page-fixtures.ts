@@ -31,10 +31,14 @@ const CONTROLS = {
     </div>`,
 }
 
-// What the player shows with its controls away: only a button to unmute.
+// With the controls away, both leave a button to unmute, and the new page its row as well.
 const PREVIEW = {
   old: `<div><div><button role="button" aria-label="Unmute"><div><svg></svg></div></button></div></div>`,
-  new: `<div><button type="button" aria-hidden="true" aria-label="Pause"></button><div><button type="button" aria-label="Unmute"><span><svg></svg></span></button></div></div>`,
+  new: `<div>
+      <button type="button" aria-hidden="true" aria-label="Pause"></button>
+      <div class="row" dir="ltr"><div><button type="button" aria-label="Pause"><span><svg></svg></span></button></div></div>
+      <div><button type="button" aria-label="Unmute"><span><svg></svg></span></button></div>
+    </div>`,
 }
 
 export function playerHTML(page: XcomPage, { controls = false } = {}): string {

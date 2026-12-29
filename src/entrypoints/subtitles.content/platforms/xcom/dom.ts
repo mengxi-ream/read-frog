@@ -1,11 +1,14 @@
-import { XCOM_PLAYER_CONTAINER_SELECTOR } from "@/utils/constants/subtitles"
+import {
+  XCOM_CONTROLS_CONTAINER_SELECTOR,
+  XCOM_PLAYER_CONTAINER_SELECTOR,
+} from "@/utils/constants/subtitles"
 import {
   getXcomMediaViewStatusId,
   getXcomStatusId,
   getXcomStatusIdFromUrl,
 } from "@/utils/subtitles/video-id"
 
-const XCOM_PROGRESS_SLIDER_SELECTOR = '[role="slider"]'
+const XCOM_SLIDER_SELECTOR = '[role="slider"]'
 
 // X serves two pages: an old one with these test ids, and a new one with none, where the
 // video's parent is the whole player.
@@ -108,13 +111,26 @@ export function getXcomPlayer(container: HTMLElement): HTMLElement {
   return container.closest<HTMLElement>("[data-testid='videoComponent']") ?? container
 }
 
-/** Both pages stack the seek slider's line on the row of buttons, and mount them together. */
+/** Both pages stack the seek slider's line on the row of buttons. */
 export function findXcomControlsGroup(videoContainer: HTMLElement): HTMLElement | null {
-  let line = videoContainer.querySelector(XCOM_PROGRESS_SLIDER_SELECTOR)
+  // The new page keeps the row while its controls are hidden, but no slider.
+  const slider = videoContainer.querySelector(XCOM_SLIDER_SELECTOR)
+  if (!slider) {
+    return null
+  }
 
+  // The old page takes the seek slider away while its volume slider, inside the row, is open.
+  // Dropping our button then moves the volume button from under the pointer, which closes it.
+  const knownRow = videoContainer.querySelector<HTMLElement>(XCOM_CONTROLS_CONTAINER_SELECTOR)
+  if (knownRow) {
+    return knownRow
+  }
+
+  let line: Element | null = slider
   while (line && line !== videoContainer) {
     const row = line.nextElementSibling
-    if (row instanceof HTMLElement && row.querySelector("button")) {
+    // The volume slider can have another control beside it, which is one button.
+    if (row instanceof HTMLElement && row.querySelectorAll("button").length > 1) {
       return row
     }
     line = line.parentElement

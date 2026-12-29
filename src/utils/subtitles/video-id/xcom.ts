@@ -43,7 +43,6 @@ export function getXcomStatusId(): string | null {
   return getXcomStatusIdFromUrl(window.location.href)
 }
 
-/** The post whose media view the page's URL opens, or null when it opens none. */
 export function getXcomMediaViewStatusId(): string | null {
   return XCOM_MEDIA_VIEW_PATH_PATTERN.test(window.location.pathname) ? getXcomStatusId() : null
 }
