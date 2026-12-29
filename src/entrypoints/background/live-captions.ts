@@ -1,56 +1,150 @@
-import type { Browser } from "#imports"
-import { browser } from "#imports"
+import type {
+  LiveCaptionsEndReason,
+  LiveCaptionsNotice,
+  LiveCaptionsStartResponse,
+  LiveCaptionsState,
+} from "@/utils/live-captions/protocol"
+import { browser, storage } from "#imports"
+import { liveCaptionsLanguage } from "@/utils/live-captions/language"
 import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
+import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
+import { createLogger } from "@/utils/logging/logger"
+import { ensureOffscreenDocument } from "./offscreen-document"
 
-const OFFSCREEN_DOCUMENT_PATH = "/offscreen.html" as const
-// USER_MEDIA keeps the document for as long as a capture runs. AUDIO_PLAYBACK is
-// what speech opens it for, and alone Chrome closes it after 30 s of silence.
-const OFFSCREEN_REASONS: `${Browser.offscreen.Reason}`[] = ["USER_MEDIA", "AUDIO_PLAYBACK"]
-const OFFSCREEN_JUSTIFICATION =
-  "Capture the tab's audio for live captions, and keep it audible while it is captured."
+const log = createLogger("background/live-captions")
+
+export const LIVE_CAPTIONS_COMMAND = "toggle-live-captions"
 
 /**
- * The extension has one offscreen document, and its reasons are fixed when it
- * opens. One that speech opened is replaced, unless a capture is running in it.
+ * Ends the page is not told of as they come: the reader asked for them, the tab is gone, or, for
+ * the last two, `startSession` and the next page's `liveCaptionsTakeNotice` tell of them.
  */
-async function ensureCaptureDocument() {
-  const running = await sendLiveCaptionsMessage("liveCaptionsOffscreenStats").catch(() => [])
-  if (running.length > 0) return
-  await browser.offscreen.closeDocument().catch(() => {})
-  await browser.offscreen.createDocument({
-    url: OFFSCREEN_DOCUMENT_PATH,
-    reasons: OFFSCREEN_REASONS,
-    justification: OFFSCREEN_JUSTIFICATION,
-  })
+const UNANNOUNCED_ENDS: readonly LiveCaptionsNotice[] = [
+  "stopped",
+  "audio_ended",
+  "replaced",
+  "navigated",
+]
+
+// The tab last captured, still or no longer. Session storage, not a variable: the worker may be
+// asleep when that tab goes to another page.
+const capturedTab = storage.defineItem<number | null>("session:liveCaptionsTab", { fallback: null })
+const pendingNotice = storage.defineItem<{ tabId: number; notice: LiveCaptionsNotice } | null>(
+  "session:liveCaptionsPendingNotice",
+  { fallback: null },
+)
+
+const topFrame = (tabId: number) => ({ tabId, frameId: 0 })
+
+function readState(): Promise<LiveCaptionsState | null> {
+  // No offscreen document, no session.
+  return sendLiveCaptionsMessage("liveCaptionsOffscreenState").catch(() => null)
 }
 
-function stopCapture(tabId: number) {
-  return sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { tabId }).catch(() => {})
+function stopSession(reason: LiveCaptionsEndReason) {
+  return sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { reason }).catch(() => {})
 }
 
-export function setupLiveCaptionsMessageHandlers() {
-  onLiveCaptionsMessage("liveCaptionsStart", async ({ data }) => {
+function notify(tabId: number, notice: LiveCaptionsNotice) {
+  return sendLiveCaptionsMessage("liveCaptionsNotice", { notice }, topFrame(tabId)).catch(() => {})
+}
+
+async function startSession(tabId: number): Promise<LiveCaptionsStartResponse> {
+  try {
+    const running = await readState()
+    // Chrome hands out no second stream for a tab it is already capturing.
+    if (running?.tabId === tabId) await stopSession("replaced")
+
+    let streamId: string
     try {
-      // Chrome hands out no second stream for a tab it is already capturing.
-      await stopCapture(data.tabId)
-      // Granted only for a tab the reader invoked the extension on, as activeTab is.
-      const streamId = await browser.tabCapture.getMediaStreamId({ targetTabId: data.tabId })
-      await ensureCaptureDocument()
-      return await sendLiveCaptionsMessage("liveCaptionsOffscreenStart", { ...data, streamId })
+      streamId = await browser.tabCapture.getMediaStreamId({ targetTabId: tabId })
     } catch (error) {
-      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+      log.warn("tab capture refused", { error })
+      return { ok: false, error: "not_granted" }
     }
-  })
 
-  onLiveCaptionsMessage("liveCaptionsStop", ({ data }) => {
-    void stopCapture(data.tabId)
-  })
+    if (running && running.tabId !== tabId) {
+      await stopSession("replaced")
+      if (running.phase !== "stopping") void notify(running.tabId, "replaced")
+    }
+    await ensureOffscreenDocument()
+    await pendingNotice.removeValue()
+    await capturedTab.setValue(tabId)
+    return await sendLiveCaptionsMessage("liveCaptionsOffscreenStart", {
+      tabId,
+      language: await liveCaptionsLanguage.getValue(),
+      streamId,
+    })
+  } catch (error) {
+    log.error("live captions failed to start", { error })
+    return { ok: false, error: "failed" }
+  }
+}
 
-  onLiveCaptionsMessage("liveCaptionsStats", () =>
-    sendLiveCaptionsMessage("liveCaptionsOffscreenStats").catch(() => []),
-  )
+// One at a time, in the order asked: two starts can't both find nothing running, and a stop or a
+// page change that comes during a start is not lost.
+let lastTurn: Promise<unknown> = Promise.resolve()
+function inTurn<T>(action: () => Promise<T>): Promise<T> {
+  const turn = lastTurn.then(action)
+  lastTurn = turn.catch(() => {})
+  return turn
+}
+
+/** Starts or stops on a key or a menu item, which have no place of their own for an error. */
+export function toggleLiveCaptions(tabId: number) {
+  return inTurn(async () => {
+    const running = await readState()
+    if (running?.tabId === tabId && running.phase !== "stopping") {
+      await stopSession("stopped")
+      return
+    }
+    const result = await startSession(tabId)
+    if (!result.ok) await notify(tabId, result.error)
+  })
+}
+
+async function stopOnNavigation(tabId: number) {
+  if ((await capturedTab.getValue()) !== tabId) return
+  const running = await readState()
+  if (running?.tabId !== tabId || running.phase === "stopping") return
+  await pendingNotice.setValue({ tabId, notice: "navigated" })
+  await stopSession("navigated")
+}
+
+async function takeNotice(tabId: number | undefined): Promise<LiveCaptionsNotice | null> {
+  const pending = await pendingNotice.getValue()
+  if (!pending || pending.tabId !== tabId) return null
+  await pendingNotice.removeValue()
+  return pending.notice
+}
+
+export function setupLiveCaptions() {
+  onLiveCaptionsMessage("liveCaptionsState", readState)
+  if (!HAS_LIVE_CAPTIONS) return
+
+  onLiveCaptionsMessage("liveCaptionsStart", ({ data }) => inTurn(() => startSession(data.tabId)))
+  onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => stopSession("stopped")))
 
   onLiveCaptionsMessage("liveCaptionsRelay", ({ data: { tabId, event } }) => {
-    void sendLiveCaptionsMessage("liveCaptionsEvent", event, tabId).catch(() => {})
+    void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {})
+    if (event.kind !== "ended" || UNANNOUNCED_ENDS.includes(event.reason)) return
+    void notify(tabId, event.reason)
+  })
+
+  // The capture outlives the page, but the captions in it do not: stop, and offer to start again.
+  browser.webNavigation.onCommitted.addListener(({ tabId, frameId }) => {
+    if (frameId === 0) void inTurn(() => stopOnNavigation(tabId))
+  })
+  // In turn, so the new page's question waits for the stop that its own loading caused.
+  onLiveCaptionsMessage("liveCaptionsTakeNotice", ({ sender }) =>
+    inTurn(() => takeNotice(sender.tab?.id)),
+  )
+
+  liveCaptionsLanguage.watch((language) => {
+    void sendLiveCaptionsMessage("liveCaptionsOffscreenLanguage", { language }).catch(() => {})
+  })
+
+  browser.commands?.onCommand.addListener((command, tab) => {
+    if (command === LIVE_CAPTIONS_COMMAND && tab?.id !== undefined) void toggleLiveCaptions(tab.id)
   })
 }

@@ -26,6 +26,7 @@ describe("background startup", () => {
     }
     // The fake browser throws when a listener is added to these.
     for (const event of [
+      browser.commands.onCommand,
       browser.cookies.onChanged,
       browser.permissions.onAdded,
       browser.runtime.onConnect,

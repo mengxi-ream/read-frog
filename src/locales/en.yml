@@ -15,7 +15,29 @@ account:
 dataTypes:
   string: Text
   number: Number
+liveCaptionsCommand: "Start or stop live captions"
+liveCaptions:
+  notice:
+    stopped: "Live captions stopped"
+    replaced: "Live captions stopped here because they started in another tab"
+    navigated: "The page changed, so live captions stopped. Click the Read Frog icon to start them again"
+    audio_ended: "Live captions stopped because the tab's sound ended"
+    connection_lost: "Live captions stopped: the connection was lost. Try starting them again"
+    quota_exhausted: "Live captions stopped: this month's AI subtitle minutes are used up"
+    signed_out: "Log in to Read Frog to use live captions"
+    membership_required: "Live captions need a Pro or Ultra subscription"
+    payment_required: "Update your payment method to keep using live captions"
+    idle: "Live captions stopped after 30 minutes without sound"
+    server_shutdown: "Live captions stopped: the server is restarting. Try again in a moment"
+    recognition_failed: "Live captions stopped: speech recognition failed. Try again later"
+    server_error: "Live captions stopped because of a server error. Try again later"
+    not_granted: "To start live captions, click the Read Frog icon in the toolbar"
+    failed: "Couldn't start live captions on this tab"
+    no_player: "No player with sound was found on this page"
+    protected: "This player's content is protected, so it can't be captioned"
+    silent_source: "This site doesn't let its sound be read, so it can't be captioned"
 contextMenu:
+  liveCaptions: "Start or stop live captions"
   translate: Translate
   translateSelection: Translate "%s"
   readAloudSelection: Read aloud "%s"
@@ -280,19 +302,13 @@ popup:
     language: Spoken language
     start: Live captions
     stop: Stop live captions
-    transcribe: Transcribe
-    simulateOld: Replay a saved stream — old (translate after segmenting, dev)
-    simulateOldLabel: Old
-    simulateNew: Replay a saved stream — two-layer, throttled tentative (dev)
-    simulateNewLabel: New
-    simulateNoThrottle: Replay a saved stream — two-layer, no throttle (dev)
-    simulateNoThrottleLabel: New·raw
-    simulateWaitSentence: Replay a saved stream — two-layer, wait for sentence (dev)
-    simulateWaitSentenceLabel: Sentence
-    simulateAzure: Replay a saved stream — Azure built-in translation (dev)
-    simulateAzureLabel: Azure
-    simulatePunct: Replay the TrueText (punctuated) stream — wait for sentence (dev)
-    simulatePunctLabel: Punct
+    status:
+      connecting: "Connecting…"
+      listening: "Listening"
+      silent: "Paused while the tab is silent"
+      reconnecting: "Reconnecting…"
+      otherTab: "On in another tab"
+      remaining: "$1 min left"
   hub:
     tooltip: Translate text with multiple models simultaneously
   usage:
@@ -2666,6 +2682,7 @@ subtitles:
     aiVideoMismatch: This video doesn't match the post it came from. Open the post's own page and try again
     aiLiveReplayUnsupported: AI subtitles aren't available for live streams or their replays yet
     aiLiveStreamUnsupported: AI subtitles aren't available while a stream is live. Request them once its replay is up
+    useLiveCaptions: "To caption it as it plays, click the Read Frog icon in the toolbar and choose Live captions"
     aiPrivateVideoUnsupported: AI subtitles can't be made for private videos. Set the video to “Unlisted” in YouTube Studio, then refresh this page and try again
     aiStillProcessing: Transcription is still running — click again in a few minutes to pick it up
     aiRequestFailed: AI subtitle request failed, please try again later

@@ -1358,7 +1358,7 @@ describe("universalVideoAdapter", () => {
     await adapter.requestAiSubtitles()
 
     expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
-      "subtitles.errors.aiLiveReplayUnsupported",
+      "subtitles.errors.aiLiveReplayUnsupported · subtitles.errors.useLiveCaptions",
     )
     expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
     expect(subtitlesFetcher.cleanup).not.toHaveBeenCalled()
@@ -1374,7 +1374,9 @@ describe("universalVideoAdapter", () => {
 
     await adapter.requestAiSubtitles()
 
-    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith("replays work once the stream ends")
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
+      "replays work once the stream ends · subtitles.errors.useLiveCaptions",
+    )
     expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
   })
 
@@ -1417,7 +1419,7 @@ describe("universalVideoAdapter", () => {
 
     expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledTimes(1)
     expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
-      "subtitles.errors.aiLiveReplayUnsupported",
+      "subtitles.errors.aiLiveReplayUnsupported · subtitles.errors.useLiveCaptions",
     )
     expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
   })

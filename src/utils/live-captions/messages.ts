@@ -1,21 +1,28 @@
 import type {
+  LiveCaptionsCapture,
+  LiveCaptionsEndReason,
   LiveCaptionsEvent,
+  LiveCaptionsLanguage,
   LiveCaptionsMode,
-  LiveCaptionsStartRequest,
+  LiveCaptionsNotice,
   LiveCaptionsStartResponse,
-  LiveCaptionsStats,
+  LiveCaptionsState,
 } from "@/utils/live-captions/protocol"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
 interface LiveCaptionsProtocolMap {
   // live captions: the popup starts and stops a tab's capture
-  liveCaptionsStart: (data: LiveCaptionsStartRequest) => LiveCaptionsStartResponse
-  liveCaptionsStop: (data: { tabId: number }) => void
-  liveCaptionsStats: () => LiveCaptionsStats[]
+  liveCaptionsStart: (data: { tabId: number }) => LiveCaptionsStartResponse
+  liveCaptionsStop: () => void
+  /** The one session there is, whichever tab it captions. */
+  liveCaptionsState: () => LiveCaptionsState | null
   // the offscreen document reports through the background, which alone can reach a tab
   liveCaptionsRelay: (data: { tabId: number; event: LiveCaptionsEvent }) => void
-  // to the tab being captured
+  // to the top page of the tab being captured
   liveCaptionsEvent: (data: LiveCaptionsEvent) => void
+  liveCaptionsNotice: (data: { notice: LiveCaptionsNotice }) => void
+  /** A page that has just loaded asks for what its tab was to be told meanwhile. */
+  liveCaptionsTakeNotice: () => LiveCaptionsNotice | null
   // dev only: replays a saved recognizer stream into the overlay, without capture.
   // `variant` picks a two-layer behaviour to compare: throttled tentative (default),
   // the pre-throttle immediate retranslate, or wait-for-sentence (no tentative).
@@ -28,10 +35,11 @@ interface LiveCaptionsProtocolMap {
   }) => void
   // offscreen internal
   liveCaptionsOffscreenStart: (
-    data: LiveCaptionsStartRequest & { streamId: string },
+    data: LiveCaptionsCapture & { streamId: string },
   ) => LiveCaptionsStartResponse
-  liveCaptionsOffscreenStop: (data: { tabId: number }) => void
-  liveCaptionsOffscreenStats: () => LiveCaptionsStats[]
+  liveCaptionsOffscreenStop: (data: { reason: LiveCaptionsEndReason }) => void
+  liveCaptionsOffscreenLanguage: (data: { language: LiveCaptionsLanguage }) => void
+  liveCaptionsOffscreenState: () => LiveCaptionsState | null
 }
 
 // Apart from utils/message: with these added to its map, `sendMessage` there is a union

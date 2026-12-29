@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import App from "../app"
+import { popupHost, setPopupHost } from "../host"
 
 const state = vi.hoisted(() => ({ sessionPending: false }))
 
@@ -67,5 +68,20 @@ describe("popup header", () => {
     state.sessionPending = true
     rerender(<App />)
     expect(headerButtons()).toEqual(["translation-hub", "usage-ring", "simple-mode"])
+  })
+})
+
+describe("live captions in the popup", () => {
+  const toolbar = popupHost()
+  afterEach(() => setPopupHost(toolbar))
+
+  it("shows them in the toolbar's popup only, where the browser allows a capture", () => {
+    const { unmount } = render(<App />)
+    expect(screen.getByTestId("live-captions")).toBeInTheDocument()
+    unmount()
+
+    setPopupHost({ ...toolbar, kind: "page" })
+    render(<App />)
+    expect(screen.queryByTestId("live-captions")).not.toBeInTheDocument()
   })
 })

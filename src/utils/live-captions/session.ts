@@ -1,0 +1,242 @@
+import type { AudioSource } from "./audio-source"
+import type {
+  LiveCaptionsEndReason,
+  LiveCaptionsEvent,
+  LiveCaptionsLanguage,
+  LiveCaptionsState,
+  ServerMessage,
+} from "./protocol"
+import { match } from "ts-pattern"
+import { createStartMarks, createStreamClock, summarizeLag } from "./metrics"
+import { LIVE_AUDIO, STOP_FRAME } from "./protocol"
+import { parseServerMessage } from "./server-messages"
+import { createSilenceGate } from "./silence-gate"
+
+/** How long a stop waits for the server to finish the last sentence. */
+export const STOP_TIMEOUT_MS = 3_000
+/** Waits before each new try; when they run out, the session ends. */
+export const RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000] as const
+/** Audio held while no connection is open; the oldest goes first. */
+export const MAX_HELD_CHUNKS = 10_000 / LIVE_AUDIO.chunkMs
+/** On a network too slow to keep up, audio is skipped past this: 20 s, twice what is held. */
+export const MAX_UNSENT_BYTES = 20 * LIVE_AUDIO.sampleRate * LIVE_AUDIO.bytesPerSample
+
+export interface LiveCaptionsSession {
+  /** Rejects when the audio can't be read, and then sends no `ended`. */
+  start: () => Promise<void>
+  /** Moves to a new connection for this language, and keeps the audio. */
+  setLanguage: (language: LiveCaptionsLanguage) => void
+  /** "stopped" lets the last sentence finish; any other reason ends at once. */
+  stop: (reason: LiveCaptionsEndReason) => void
+  state: () => Omit<LiveCaptionsState, "tabId">
+  stats: () => Record<string, unknown>
+}
+
+/** Sends one source's audio to the server and reports what comes back, across lost connections. */
+export function createLiveCaptionsSession({
+  source,
+  language,
+  connect,
+  onEvent,
+}: {
+  source: AudioSource
+  language: LiveCaptionsLanguage
+  /** Called again for each new connection. */
+  connect: (language: LiveCaptionsLanguage) => WebSocket
+  /** `ended` comes once, last. */
+  onEvent: (event: LiveCaptionsEvent) => void
+}): LiveCaptionsSession {
+  const gate = createSilenceGate()
+  const clock = createStreamClock()
+  const mark = createStartMarks()
+  const lags = { partial: [] as number[], final: [] as number[] }
+  let phase: LiveCaptionsState["phase"] = "connecting"
+  let remainingSec: number | null = null
+  let socket: WebSocket | null = null
+  /** The server has said it is ready on this socket, so audio goes out as it comes. */
+  let sending = false
+  let held: ArrayBuffer[] = []
+  let failures = 0
+  let wasReady = false
+  let lastPartial = ""
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let skipped = false
+  let ended = false
+
+  const finish = (reason: LiveCaptionsEndReason) => {
+    if (ended) return
+    ended = true
+    clearTimeout(timer)
+    source.stop()
+    held = []
+    const last = socket
+    socket = null
+    last?.close()
+    onEvent({ kind: "ended", reason })
+  }
+
+  /** The server's word on this sentence is lost with the connection: keep what it had. */
+  const keepLastPartial = () => {
+    if (lastPartial) onEvent({ kind: "final", text: lastPartial })
+    lastPartial = ""
+  }
+
+  const reconnect = () => {
+    socket = null
+    sending = false
+    keepLastPartial()
+    if (phase === "stopping") {
+      finish("stopped")
+      return
+    }
+    // A server never reached is likely down, so the reader is told sooner.
+    const delay = RECONNECT_DELAYS_MS[failures]
+    if (delay === undefined || (!wasReady && failures > 1)) {
+      finish("connection_lost")
+      return
+    }
+    failures++
+    if (wasReady) phase = "reconnecting"
+    timer = setTimeout(open, delay)
+  }
+
+  const sendHeld = () => {
+    sending = true
+    if (held.length > 0) {
+      mark("first-sent")
+      clock.track(held.length, true)
+    }
+    for (const chunk of held) socket?.send(chunk)
+    held = []
+  }
+
+  const handle = (message: ServerMessage) => {
+    match(message)
+      .with({ type: "ready" }, (ready) => {
+        remainingSec = ready.remainingSec
+        failures = 0
+        mark("ready")
+        phase = "listening"
+        if (!wasReady) onEvent({ kind: "listening", language })
+        wasReady = true
+        sendHeld()
+      })
+      .with({ type: "usage" }, (usage) => {
+        remainingSec = usage.remainingSec
+      })
+      .with({ type: "ended" }, (end) => {
+        remainingSec = end.remainingSec ?? remainingSec
+        if (end.reason === "server_shutdown") {
+          const closing = socket
+          reconnect()
+          closing?.close()
+        } else {
+          finish(end.reason)
+        }
+      })
+      .with({ type: "partial" }, { type: "final" }, ({ type, text, ...span }) => {
+        mark(`first-${type}`)
+        lastPartial = type === "partial" ? text : ""
+        lags[type].push(clock.lagMs(span))
+        onEvent({ kind: type, text })
+      })
+      .exhaustive()
+  }
+
+  function open() {
+    const opened = connect(language)
+    socket = opened
+    clock.reset()
+    opened.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+      const message = socket === opened ? parseServerMessage(data) : null
+      if (message) handle(message)
+    })
+    // An error is always followed by a close.
+    opened.addEventListener("close", () => {
+      if (socket === opened) reconnect()
+    })
+  }
+
+  const onChunk = (chunk: ArrayBuffer) => {
+    if (ended || phase === "stopping") return
+    const afterGap = gate.isSilent() || skipped
+    const chunks = gate.push(chunk)
+    if (chunks.length === 0) return
+    mark("first-sound")
+    if (!socket || !sending) {
+      held = [...held, ...chunks].slice(-MAX_HELD_CHUNKS)
+      return
+    }
+    skipped = socket.bufferedAmount > MAX_UNSENT_BYTES
+    if (skipped) return
+    mark("first-sent")
+    clock.track(chunks.length, afterGap || clock.sentMs() === 0)
+    for (const sent of chunks) socket.send(sent)
+  }
+
+  return {
+    async start() {
+      mark("start")
+      // Together, not one after the other: what is heard before the server is ready is held.
+      open()
+      try {
+        await source.start({ onChunk, onEnded: finish })
+        mark("audio-open")
+      } catch (error) {
+        // Stopped meanwhile, which is not the source failing.
+        if (ended || phase === "stopping") return
+        ended = true
+        clearTimeout(timer)
+        source.stop()
+        const opened = socket
+        socket = null
+        opened?.close()
+        throw error
+      }
+    },
+    setLanguage(next) {
+      if (ended || phase === "stopping" || next === language) return
+      language = next
+      clearTimeout(timer)
+      keepLastPartial()
+      const last = socket
+      socket = null
+      if (sending) last?.send(STOP_FRAME)
+      sending = false
+      last?.close()
+      phase = "connecting"
+      wasReady = false
+      failures = 0
+      open()
+    },
+    stop(reason) {
+      if (ended) return
+      if (phase === "stopping") {
+        // The reader stopped it already; whatever this is only cuts the last sentence short.
+        if (reason !== "stopped") finish("stopped")
+        return
+      }
+      if (reason !== "stopped") {
+        finish(reason)
+        return
+      }
+      // Nothing is said that the server could still finish.
+      if (!socket || !sending) {
+        finish("stopped")
+        return
+      }
+      phase = "stopping"
+      source.stop()
+      socket.send(STOP_FRAME)
+      timer = setTimeout(() => finish("stopped"), STOP_TIMEOUT_MS)
+    },
+    state: () => ({ language, phase, silent: gate.isSilent(), remainingSec }),
+    stats: () => ({
+      phase,
+      sentMs: clock.sentMs(),
+      held: held.length,
+      partialLag: summarizeLag(lags.partial),
+      finalLag: summarizeLag(lags.final),
+    }),
+  }
+}

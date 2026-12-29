@@ -28,12 +28,12 @@ export function replayLiveCaptions({
   const timers: ReturnType<typeof setTimeout>[] = []
   const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms))
 
-  onEvent({ kind: "listening" })
+  onEvent({ kind: "listening", language: "en" })
   for (const { atMs, kind, text, translation } of events) {
     at(atMs, () => onEvent({ kind, text, translation }))
   }
   const lastAt = events.length > 0 ? events[events.length - 1]!.atMs : 0
-  at(lastAt + REPLAY_TAIL_MS, () => onEvent({ kind: "ended", reason: "replay finished" }))
+  at(lastAt + REPLAY_TAIL_MS, () => onEvent({ kind: "ended", reason: "stopped" }))
 
   return () => timers.forEach(clearTimeout)
 }
