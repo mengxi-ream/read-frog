@@ -54,18 +54,21 @@ export async function capturePlayers({ onChunk, onPlaying, onFailed }: CaptureSi
   let timer: ReturnType<typeof setInterval> | undefined
   let playing: boolean | null = null
   let unreadableSince: number | null = null
+  let stopped = false
 
   // Firefox holds an AudioContext back until the reader has clicked in the page.
   const resume = () => {
     if (context.state === "suspended") void context.resume()
   }
   const stop = () => {
+    if (stopped) return
+    stopped = true
     clearInterval(timer)
     for (const release of listening.values()) release()
     listening.clear()
     document.removeEventListener("pointerup", resume, true)
     document.removeEventListener("keydown", resume, true)
-    if (context.state !== "closed") void context.close()
+    void context.close()
   }
   const fail = (reason: AudioSourceFailure) => {
     stop()
@@ -125,7 +128,7 @@ export async function capturePlayers({ onChunk, onPlaying, onFailed }: CaptureSi
     // Not awaited: held back, it settles only once the reader clicks.
     resume()
     look(capture)
-    if (context.state !== "closed") timer = setInterval(() => look(capture), LOOK_INTERVAL_MS)
+    if (!stopped) timer = setInterval(() => look(capture), LOOK_INTERVAL_MS)
   } catch (error) {
     stop()
     throw error

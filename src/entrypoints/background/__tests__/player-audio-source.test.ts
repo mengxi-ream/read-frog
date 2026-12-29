@@ -5,8 +5,10 @@ import { browser } from "#imports"
 import {
   createPlayerAudioSource,
   findPlayerFrame,
+  FRAME_TIMEOUT_MS,
   LOOK_AGAIN_MS,
-  LOST_FRAME_TIMEOUT_MS,
+  MAX_LOOK_AGAIN_MS,
+  RECONNECT_MS,
 } from "../player-audio-source"
 
 function createPort(frameId: number) {
@@ -24,6 +26,8 @@ function createPort(frameId: number) {
 
 let frames: Record<number, PlayerFrameReport | null>
 let ports: ReturnType<typeof createPort>[]
+let dropAtOnce: boolean
+const executeScript = vi.fn<() => Promise<{ frameId: number; result: unknown }[]>>()
 const latest = () => ports.at(-1)!
 const onChunk = vi.fn<(chunk: ArrayBuffer) => void>()
 const onEnded = vi.fn<(reason: string) => void>()
@@ -41,16 +45,17 @@ beforeEach(() => {
   vi.clearAllMocks()
   fakeBrowser.reset()
   ports = []
-  Object.assign(browser, {
-    scripting: {
-      executeScript: async () =>
-        Object.entries(frames).map(([frameId, result]) => ({ frameId: Number(frameId), result })),
-    },
-  })
+  dropAtOnce = false
+  executeScript.mockImplementation(async () =>
+    Object.entries(frames).map(([frameId, result]) => ({ frameId: Number(frameId), result })),
+  )
+  Object.assign(browser, { scripting: { executeScript } })
   Object.assign(browser.tabs, {
     connect: (_tabId: number, { frameId }: { frameId: number }) => {
-      ports.push(createPort(frameId))
-      return latest()
+      const port = createPort(frameId)
+      ports.push(port)
+      if (dropAtOnce) void Promise.resolve().then(port.drop)
+      return port
     },
   })
 })
@@ -117,26 +122,71 @@ describe("the player audio source", () => {
     await startIn(0)
     frames = { 0: { readiness: "paused", area: 9 }, 3: { readiness: "muted", area: 99 } }
     latest().receive({ type: "playing", playing: false })
-    await vi.advanceTimersByTimeAsync(LOST_FRAME_TIMEOUT_MS * 2)
+    await vi.advanceTimersByTimeAsync(MAX_LOOK_AGAIN_MS * 4)
     expect(ports).toHaveLength(1)
     expect(onEnded).not.toHaveBeenCalled()
+  })
+
+  it("stays once it plays again, though it was looking elsewhere", async () => {
+    await startIn(0)
+    frames = { 0: { readiness: "audible", area: 1 }, 3: { readiness: "audible", area: 99 } }
+    latest().receive({ type: "playing", playing: false })
+    vi.advanceTimersByTime(LOOK_AGAIN_MS)
+    // The look is under way, and its answer comes after this.
+    latest().receive({ type: "playing", playing: true })
+    await vi.advanceTimersByTimeAsync(0)
+    const looks = executeScript.mock.calls.length
+    await vi.advanceTimersByTimeAsync(MAX_LOOK_AGAIN_MS * 4)
+    expect(looks).toBe(1)
+    expect(executeScript).toHaveBeenCalledTimes(looks)
+    expect(ports).toHaveLength(1)
   })
 
   it("finds the frame that replaces one that is gone", async () => {
     await startIn(3)
     frames = { 0: null }
     latest().drop()
-    await vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS)
+    await vi.advanceTimersByTimeAsync(RECONNECT_MS)
     frames = { 0: null, 7: { readiness: "paused", area: 9 } }
-    await vi.advanceTimersByTimeAsync(LOOK_AGAIN_MS)
+    await vi.advanceTimersByTimeAsync(RECONNECT_MS)
     expect(latest().frameId).toBe(7)
+    latest().receive({ type: "started" })
+    await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS)
+    expect(onEnded).not.toHaveBeenCalled()
+  })
+
+  it("rejects a start whose frame goes and is not replaced", async () => {
+    const started = createPlayerAudioSource(1, 3).start({ onChunk, onEnded })
+    const outcome = started.catch((error: unknown) => error)
+    frames = { 0: null }
+    latest().drop()
+    await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS)
+    expect(await outcome).toBeInstanceOf(Error)
+    expect(onEnded).not.toHaveBeenCalled()
+  })
+
+  it("gives up on a frame that fails each time, and does not hammer it", async () => {
+    dropAtOnce = true
+    frames = { 0: { readiness: "audible", area: 1 } }
+    const started = createPlayerAudioSource(1, 0).start({ onChunk, onEnded })
+    const outcome = started.catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS * 2)
+    expect(await outcome).toBeInstanceOf(Error)
+    expect(ports.length).toBeLessThanOrEqual(FRAME_TIMEOUT_MS / RECONNECT_MS + 1)
+  })
+
+  it("rejects a start whose frame never answers", async () => {
+    const started = createPlayerAudioSource(1, 0).start({ onChunk, onEnded })
+    const outcome = started.catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS)
+    expect(await outcome).toBeInstanceOf(Error)
   })
 
   it("ends when no player comes back", async () => {
     await startIn(3)
     frames = { 0: null }
     latest().drop()
-    await vi.advanceTimersByTimeAsync(LOST_FRAME_TIMEOUT_MS + LOOK_AGAIN_MS)
+    await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS)
     expect(onEnded.mock.calls).toEqual([["audio_ended"]])
   })
 })

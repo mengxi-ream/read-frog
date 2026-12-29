@@ -10,10 +10,13 @@ import {
   PLAYER_READINESS,
 } from "@/utils/live-captions/player-port"
 
-/** How often to look for a player elsewhere in the tab while the one listened to is quiet. */
+/** How soon to look for a player elsewhere in the tab once this one goes quiet; doubles up to the longest. */
 export const LOOK_AGAIN_MS = 2_000
-/** How long a frame that is gone, as an embed that reloads, may take to be replaced. */
-export const LOST_FRAME_TIMEOUT_MS = 10_000
+export const MAX_LOOK_AGAIN_MS = 16_000
+/** How often to look for a frame in place of one that is gone, as an embed that reloads. */
+export const RECONNECT_MS = 500
+/** How long a frame may take to start reading, however many are tried. */
+export const FRAME_TIMEOUT_MS = 10_000
 
 interface PlayerFrame extends PlayerFrameReport {
   frameId: number
@@ -49,11 +52,13 @@ export function createPlayerAudioSource(tabId: number, firstFrameId: number): Au
   let frameId = firstFrameId
   let stopped = false
   let lookTimer: ReturnType<typeof setTimeout> | undefined
+  let frameTimer: ReturnType<typeof setTimeout> | undefined
   let settleStart = () => {}
 
   const stop = () => {
     stopped = true
     clearTimeout(lookTimer)
+    clearTimeout(frameTimer)
     port?.disconnect()
     port = null
     settleStart()
@@ -64,52 +69,70 @@ export function createPlayerAudioSource(tabId: number, firstFrameId: number): Au
       new Promise<void>((resolve, reject) => {
         settleStart = resolve
         let started = false
-        let lostAt: number | null = null
+        let playing = true
+        let lookDelay = LOOK_AGAIN_MS
 
         const fail = (reason: Parameters<typeof onEnded>[0]) => {
           if (stopped) return
-          if (!started && reason !== "audio_ended") reject(new AudioSourceError(reason))
+          if (!started) {
+            // The type has no reason for a frame that never answered: the reader is told it failed.
+            reject(reason === "audio_ended" ? new Error(reason) : new AudioSourceError(reason))
+          }
           stop()
           if (started) onEnded(reason)
         }
 
-        const lookLater = () => {
+        const lookIn = (delay: number) => {
           clearTimeout(lookTimer)
-          lookTimer = setTimeout(() => void lookAgain(), LOOK_AGAIN_MS)
+          lookTimer = setTimeout(() => void lookAgain(), delay)
+        }
+        const lookWhileQuiet = () => {
+          lookIn(lookDelay)
+          lookDelay = Math.min(lookDelay * 2, MAX_LOOK_AGAIN_MS)
         }
 
         async function lookAgain() {
           const from = port
           const found = await findPlayerFrame(tabId).catch(() => null)
-          // Stopped, or it plays again, or the frame went while this looked.
+          // Stopped, or the frame went while this looked.
           if (stopped || port !== from) return
-          if (found && (!from || (found.readiness === "audible" && found.frameId !== frameId))) {
-            listenTo(found.frameId)
-          } else if (lostAt !== null && Date.now() - lostAt >= LOST_FRAME_TIMEOUT_MS) {
-            fail("audio_ended")
-          } else {
-            lookLater()
+          if (!from) {
+            if (found) listenTo(found.frameId)
+            else lookIn(RECONNECT_MS)
+          } else if (!playing) {
+            if (found?.readiness === "audible" && found.frameId !== frameId) listenTo(found.frameId)
+            else lookWhileQuiet()
           }
+        }
+
+        const awaitFrame = () => {
+          frameTimer ??= setTimeout(() => fail("audio_ended"), FRAME_TIMEOUT_MS)
         }
 
         function listenTo(nextFrameId: number) {
           clearTimeout(lookTimer)
+          awaitFrame()
           port?.disconnect()
           frameId = nextFrameId
+          playing = true
+          lookDelay = LOOK_AGAIN_MS
           const opened = browser.tabs.connect(tabId, { name: PLAYER_PORT_NAME, frameId })
           port = opened
-          opened.onMessage.addListener((message: PlayerPortMessage) => {
+          opened.onMessage.addListener((received: PlayerPortMessage) => {
             if (port !== opened) return
-            match(message)
+            match(received)
               .with({ type: "chunk" }, ({ pcm }) => onChunk(pcm))
               .with({ type: "started" }, () => {
                 started = true
-                lostAt = null
+                clearTimeout(frameTimer)
+                frameTimer = undefined
                 resolve()
               })
-              .with({ type: "playing" }, ({ playing }) => {
+              .with({ type: "playing" }, (message) => {
+                playing = message.playing
+                lookDelay = LOOK_AGAIN_MS
                 if (playing) clearTimeout(lookTimer)
-                else lookLater()
+                else lookWhileQuiet()
               })
               .with({ type: "failed" }, ({ reason }) => fail(reason))
               .exhaustive()
@@ -118,8 +141,9 @@ export function createPlayerAudioSource(tabId: number, firstFrameId: number): Au
           opened.onDisconnect.addListener(() => {
             if (port !== opened) return
             port = null
-            lostAt ??= Date.now()
-            void lookAgain()
+            awaitFrame()
+            // Not at once: a frame that can't be read would be tried without end.
+            lookIn(RECONNECT_MS)
           })
         }
 
