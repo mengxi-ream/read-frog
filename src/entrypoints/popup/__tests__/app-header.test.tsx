@@ -35,8 +35,7 @@ vi.mock("../components/more-menu", () => ({ MoreMenu: () => null }))
 vi.mock("../components/popup-tiles", () => ({ PopupTiles: stub("tiles") }))
 vi.mock("../components/providers-field", () => ({ default: stub("providers") }))
 vi.mock("../components/store-review-prompt", () => ({ StoreReviewPrompt: () => null }))
-vi.mock("../components/translate-button", () => ({ default: stub("translate") }))
-vi.mock("../components/translation-mode-selector", () => ({ default: stub("mode") }))
+vi.mock("../components/translate-controls", () => ({ TranslateControls: stub("translate") }))
 
 /** The header's right-hand buttons, left to right. */
 function headerButtons() {

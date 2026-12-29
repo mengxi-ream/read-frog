@@ -10,6 +10,7 @@ import type {
   ObservedByFeature,
   SidePanelAnalyticsEvent,
   SurfaceByFeature,
+  TranslationModeChangedEvent,
 } from "@/types/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import {
@@ -198,5 +199,20 @@ export async function trackDifficultWordsLevelEvent(
     await sendMessage("trackDifficultWordsLevelEvent", event)
   } catch (error) {
     log.warn(`Failed to track ${event.event}`, { error })
+  }
+}
+
+/**
+ * A switch of page translation's mode, sent to the background, which owns the capture and drops
+ * a second switch to the same mode on the same day.
+ */
+export async function trackTranslationModeChanged(
+  properties: TranslationModeChangedEvent["properties"],
+): Promise<void> {
+  const event = "translation_mode_changed"
+  try {
+    await sendMessage("trackTranslationModeChangedEvent", { event, properties })
+  } catch (error) {
+    log.warn(`Failed to track ${event}`, { error })
   }
 }

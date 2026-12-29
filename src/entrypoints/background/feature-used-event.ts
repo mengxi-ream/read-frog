@@ -5,6 +5,7 @@ import {
   captureDifficultWordsLevelEventInBackground,
   captureFeatureUsedEventInBackground,
   captureSidePanelEventInBackground,
+  captureTranslationModeChangedInBackground,
 } from "./analytics"
 
 /**
@@ -44,5 +45,9 @@ export function setupFeatureUsedEventHandlers(): void {
 
   onMessage("trackDifficultWordsLevelEvent", async (message) => {
     await captureDifficultWordsLevelEventInBackground(message.data)
+  })
+
+  onMessage("trackTranslationModeChangedEvent", async (message) => {
+    await captureTranslationModeChangedInBackground(message.data)
   })
 }

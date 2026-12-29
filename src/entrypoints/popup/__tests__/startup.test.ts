@@ -37,6 +37,7 @@ beforeEach(async () => {
 describe("readPopupStartupState", () => {
   it("reads the tab's state from storage, without a message the background would have to wake up for", async () => {
     await setPageTranslationEnabled(TAB.id!, true, TAB.url)
+    await storage.setItem("local:popupModeSwitch", { variant: "test", exposed: false })
     const runtimeSend = vi.spyOn(fakeBrowser.runtime, "sendMessage")
 
     const state = await readPopupStartupState()
@@ -47,6 +48,7 @@ describe("readPopupStartupState", () => {
       isInBlacklist: true,
       isInWhitelist: false,
       isIgnoreTab: false,
+      popupModeSwitch: { variant: "test", exposed: false },
     })
     expect(state.config.uiLanguage).toBe("ja")
     expect(sendMessage).not.toHaveBeenCalled()
@@ -76,5 +78,6 @@ describe("readPopupStartupState", () => {
     expect(state.config).toEqual(DEFAULT_CONFIG)
     expect(state.themeMode).toBe("system")
     expect(state.isPageTranslated).toBe(false)
+    expect(state.popupModeSwitch).toBeNull()
   })
 })

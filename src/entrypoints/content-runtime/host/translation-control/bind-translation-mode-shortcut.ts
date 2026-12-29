@@ -2,6 +2,7 @@ import type { HotkeyChord } from "@tanstack/hotkeys"
 import type { TranslationMode } from "@/types/config/translate"
 import { HotkeyManager } from "@tanstack/hotkeys"
 import { toastManager } from "@/components/ui/base-ui/toast"
+import { trackTranslationModeChanged } from "@/utils/analytics"
 import { getLocalConfig, setLocalConfig } from "@/utils/config/storage"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -58,6 +59,7 @@ export async function bindTranslationModeShortcutKey() {
           mode: nextMode,
         },
       })
+      void trackTranslationModeChanged({ translation_mode: nextMode, surface: "shortcut" })
 
       const modeName = i18n.t(`options.translation.preference.translationMode.mode.${nextMode}`)
       toastManager.add({

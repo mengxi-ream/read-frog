@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: Modo solo traducción actual
         action: Haz clic para cambiar a bilingüe
+  translationModeMenu:
+    bilingual:
+      name: Bilingüe
+      description: Traducción debajo del original
+    translationOnly:
+      name: Solo traducción
+      description: Traducción en lugar del original
   hub:
     tooltip: Traduce texto con varios modelos al mismo tiempo
   usage:

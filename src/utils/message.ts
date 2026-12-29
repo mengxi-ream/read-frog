@@ -18,6 +18,7 @@ import type {
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
   SiteIntroAction,
+  TranslationModeChangedEvent,
 } from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
@@ -267,6 +268,9 @@ interface ProtocolMap {
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
   trackDifficultWordsLevelEvent: (data: DifficultWordsLevelEvent) => void
+  trackTranslationModeChangedEvent: (data: TranslationModeChangedEvent) => void
+  // The popup showed an install its arm of an experiment (background/popup-mode-switch.ts)
+  popupModeSwitchShown: () => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean

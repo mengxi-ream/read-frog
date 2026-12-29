@@ -14,6 +14,7 @@ const captureMock =
   >()
 
 const captureLevelEventMock = vi.fn<(event: unknown) => Promise<void>>()
+const captureModeChangeMock = vi.fn<(event: unknown) => Promise<void>>()
 
 vi.mock("@/utils/message", () => ({
   onMessage: (key: string, handler: Handler) => {
@@ -31,6 +32,7 @@ vi.mock("../analytics", () => ({
     tab?: { id?: number; url?: string },
   ) => captureMock(properties, tab),
   captureDifficultWordsLevelEventInBackground: (event: unknown) => captureLevelEventMock(event),
+  captureTranslationModeChangedInBackground: (event: unknown) => captureModeChangeMock(event),
 }))
 
 const { setupFeatureUsedEventHandlers } = await import("../feature-used-event")
@@ -120,6 +122,17 @@ describe("setupFeatureUsedEventHandlers", () => {
     await handlers.get("trackDifficultWordsLevelEvent")!({ data: event as never })
 
     expect(captureLevelEventMock).toHaveBeenCalledExactlyOnceWith(event)
+    expect(recordFeatureActiveDayMock).not.toHaveBeenCalled()
+  })
+
+  it("reports a switch of the translation mode without counting an active day", async () => {
+    const event = {
+      event: "translation_mode_changed",
+      properties: { translation_mode: "translationOnly", surface: "shortcut" },
+    }
+    await handlers.get("trackTranslationModeChangedEvent")!({ data: event as never })
+
+    expect(captureModeChangeMock).toHaveBeenCalledExactlyOnceWith(event)
     expect(recordFeatureActiveDayMock).not.toHaveBeenCalled()
   })
 
