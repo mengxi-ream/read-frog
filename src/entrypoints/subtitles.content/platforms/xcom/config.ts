@@ -11,6 +11,7 @@ import {
   getCurrentXcomSubtitlesVideo,
   getCurrentXcomVideoId,
   getCurrentXcomVideoUrl,
+  getXcomPlayer,
   getXcomVideoPostUrl,
 } from "./dom"
 
@@ -66,7 +67,7 @@ export function getXcomConfig(): PlatformConfig {
       findVideoContainer: () => document.querySelector<HTMLElement>(XCOM_PLAYER_CONTAINER_SELECTOR),
       measureHeight: () => DEFAULT_CONTROLS_HEIGHT,
       checkVisibility: (container) => {
-        const player = container.closest("[data-testid='videoComponent']") ?? container
+        const player = getXcomPlayer(container)
         return player.matches(":hover, :focus-within") || !!container.querySelector("video")?.paused
       },
     },

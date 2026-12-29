@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+// @vitest-environment-options { "url": "https://x.com/home" }
+import { afterEach, describe, expect, it } from "vitest"
 import { getCurrentXcomVideoUrl, getXcomVideoPostUrl } from "../dom"
+import { mediaViewHTML, XCOM_PAGES } from "./page-fixtures"
 
 const PAGE_STATUS_ID = "2119833829389041896"
 
-const page = vi.hoisted(() => ({ statusId: null as string | null }))
-
-vi.mock("@/utils/subtitles/video-id", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/utils/subtitles/video-id")>()),
-  getXcomStatusId: () => page.statusId,
-}))
+function goTo(path: string) {
+  window.history.pushState({}, "", path)
+}
 
 function addPostWithVideo(statusPath?: string): HTMLVideoElement {
   const article = document.createElement("article")
@@ -26,7 +25,7 @@ function addPostWithVideo(statusPath?: string): HTMLVideoElement {
 
 afterEach(() => {
   document.body.replaceChildren()
-  page.statusId = null
+  goTo("/home")
 })
 
 describe("getCurrentXcomVideoUrl", () => {
@@ -49,22 +48,22 @@ describe("getXcomVideoPostUrl", () => {
   })
 
   it("never lends the page's post to a video whose post links to none, as an ad", () => {
-    page.statusId = PAGE_STATUS_ID
+    goTo(`/NASA/status/${PAGE_STATUS_ID}`)
     const ad = addPostWithVideo()
 
     expect(getCurrentXcomVideoUrl()).toBe(`https://x.com/i/status/${PAGE_STATUS_ID}`)
     expect(getXcomVideoPostUrl(ad)).toBeNull()
   })
 
-  it("links a video in the media view, which no post holds, to the post its URL names", () => {
-    page.statusId = PAGE_STATUS_ID
-    const mediaView = document.createElement("div")
-    mediaView.setAttribute("role", "dialog")
-    mediaView.setAttribute("aria-modal", "true")
-    const video = document.createElement("video")
-    mediaView.append(video)
-    document.body.append(mediaView)
+  it.each(XCOM_PAGES)(
+    "links a video in the %s page's media view, which no post holds, to the post its URL names",
+    (page) => {
+      goTo(`/NASA/status/${PAGE_STATUS_ID}/video/1`)
+      document.body.innerHTML = mediaViewHTML(page)
 
-    expect(getXcomVideoPostUrl(video)).toBe(`https://x.com/i/status/${PAGE_STATUS_ID}`)
-  })
+      expect(getXcomVideoPostUrl(document.querySelector("video")!)).toBe(
+        `https://x.com/i/status/${PAGE_STATUS_ID}`,
+      )
+    },
+  )
 })
