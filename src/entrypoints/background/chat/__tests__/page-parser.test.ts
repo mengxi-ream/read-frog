@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { parseFetchedHtml } from "../page-parser"
 
 const mocks = vi.hoisted(() => ({
-  ensureOffscreenDocument: vi.fn<(reason: string) => Promise<void>>(async () => {}),
+  ensureOffscreenDocument: vi.fn<() => Promise<void>>(async () => {}),
   hasChromeOffscreenApi: vi.fn<() => boolean>(() => true),
   sendMessage: vi.fn<(type: string, data: unknown) => Promise<unknown>>(),
   htmlToReadablePage:
@@ -40,7 +40,7 @@ describe("parseFetchedHtml", () => {
     mocks.sendMessage.mockResolvedValue(PAGE)
 
     await expect(parseFetchedHtml("<p>Frogs</p>", "https://example.com/")).resolves.toEqual(PAGE)
-    expect(mocks.ensureOffscreenDocument).toHaveBeenCalledWith("DOM_PARSER")
+    expect(mocks.ensureOffscreenDocument).toHaveBeenCalledOnce()
     expect(mocks.sendMessage).toHaveBeenCalledWith("chatParseHtml", {
       html: "<p>Frogs</p>",
       url: "https://example.com/",
