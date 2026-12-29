@@ -27,7 +27,15 @@ import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { getMangaSite } from "@/utils/manga/site"
 import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
-import { captureMangaPage, imageAddress, lookAtPage, pageKey, PRINT_KEY } from "./capture"
+import {
+  captureMangaPage,
+  hurryPictures,
+  imageAddress,
+  isLoaded,
+  lookAtPage,
+  pageKey,
+  PRINT_KEY,
+} from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown } from "./page-geometry"
 import { isNextPageSize, isReadingSize, withoutCovers } from "./reading-page"
@@ -38,7 +46,7 @@ const log = createLogger("content-runtime/manga")
 /** Smaller than this on screen, a picture is no manga page: an icon, a thumbnail, an ad. */
 const MIN_DISPLAY_PX = 150
 /** Pages past the last one on screen that are translated ahead of the reader. */
-const AHEAD = 3
+const AHEAD = 4
 /** The reader stays this long before the pages that came into view are sent. */
 const DWELL_MS = 500
 /** Turned on, and no page found this long after: the reader is told. */
@@ -166,7 +174,7 @@ function isTyping() {
 
 /**
  * Manga translation on one page: finds the manga pages the site's rules point at, follows the
- * reader through them (the page on screen and the next three, as they settle), asks the
+ * reader through them (the page on screen and the next four, as they settle), asks the
  * background for each one's translation, and lays it over the page. React reads it as an
  * external store (`subscribe`, `getSnapshot`).
  */
@@ -740,14 +748,20 @@ export class MangaController {
     this.updateOnScreen()
   }
 
-  private findPages(site: MangaSite): Set<MangaPageElement> {
-    const found = new Set<MangaPageElement>()
+  /** All that the site's rules point at, in the document's order, whether it is a page or not. */
+  private pointedAt(site: MangaSite): MangaPageElement[] {
+    const pointed = new Set<MangaPageElement>()
     for (const element of document.querySelectorAll<HTMLElement>(site.imageSelector)) {
       const isPage = site.strips || element.matches("img, canvas")
       const pages = isPage ? [element] : element.querySelectorAll<HTMLElement>("img, canvas")
-      for (const page of pages) if (this.isCandidate(page, site)) found.add(page)
+      for (const page of pages) pointed.add(page)
     }
-    return withoutCovers(found, (picture) => this.isPageSize(picture))
+    return [...pointed]
+  }
+
+  private findPages(site: MangaSite): Set<MangaPageElement> {
+    const found = this.pointedAt(site).filter((element) => this.isCandidate(element, site))
+    return withoutCovers(new Set(found), (picture) => this.isPageSize(picture))
   }
 
   /** How large the site showed its pages when it was last looked at. */
@@ -1166,11 +1180,29 @@ export class MangaController {
     return wanted
   }
 
+  /**
+   * Has the pictures load that the site leaves to the browser, as far as pages are wanted. Until
+   * it has loaded, one may have no height, and isn't found as a page.
+   */
+  private hurryPages(wanted: ReadonlyMap<Page, number>) {
+    const [first] = wanted.keys()
+    if (!first || !this.site) return
+    const onScreen = [...wanted.keys()].filter((page) => page.onScreen)
+    const toCome = this.pointedAt(this.site).filter((element) => {
+      const page = this.pages.get(element)
+      const mayBePage = page ? !page.skipped : !isLoaded(element)
+      const position = first.element.compareDocumentPosition(element)
+      return mayBePage && !(position & Node.DOCUMENT_POSITION_PRECEDING)
+    })
+    for (const element of toCome.slice(0, onScreen.length + AHEAD)) hurryPictures(element)
+  }
+
   private follow() {
     if (!this.showing) return
     // A reader may move its pages in the document instead of adding and removing them.
     this.ordered = null
     const wanted = this.wantedPages()
+    this.hurryPages(wanted)
     for (const page of this.pages.values()) {
       const priority = wanted.get(page) ?? null
       const moved = priority !== page.priority

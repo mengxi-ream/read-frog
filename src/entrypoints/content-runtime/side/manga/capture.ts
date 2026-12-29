@@ -216,9 +216,22 @@ export interface MangaPageLook {
   key: string | null
 }
 
-function isLoaded(element: MangaPageElement): boolean {
-  const pictures = element instanceof HTMLImageElement ? [element] : stripsOf(element)
+function picturesOf(element: MangaPageElement): HTMLImageElement[] {
+  return element instanceof HTMLImageElement ? [element] : stripsOf(element)
+}
+
+/** Whether the pictures of a page are all there. A canvas has none, and never is loaded. */
+export function isLoaded(element: MangaPageElement): boolean {
+  const pictures = picturesOf(element)
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
+}
+
+/**
+ * Has a page's `loading="lazy"` pictures load now. The browser waits with them until the reader
+ * is a window or two away, and the pages translated ahead may be further.
+ */
+export function hurryPictures(element: MangaPageElement) {
+  for (const image of picturesOf(element)) if (image.loading === "lazy") image.loading = "eager"
 }
 
 /** Looks at a page: null while its picture isn't there, still loading or not all drawn. */

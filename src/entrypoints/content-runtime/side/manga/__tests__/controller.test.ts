@@ -402,7 +402,7 @@ afterEach(() => {
 })
 
 describe("following the reader", () => {
-  it("translates the page on screen first, then the next three", async () => {
+  it("translates the page on screen first, then the next four", async () => {
     const controller = await load()
     scrollTo(1)
     await controller.turnOn("button")
@@ -413,6 +413,7 @@ describe("following the reader", () => {
       [expect.objectContaining({ url: "https://manga.example/c1/2.jpg" }), 2],
       [expect.objectContaining({ url: "https://manga.example/c1/3.jpg" }), 3],
       [expect.objectContaining({ url: "https://manga.example/c1/4.jpg" }), 4],
+      [expect.objectContaining({ url: "https://manga.example/c1/5.jpg" }), 5],
     ])
     expect(
       translations().every((message) => message.targetLanguage === CONFIG.language.targetCode),
@@ -437,10 +438,11 @@ describe("following the reader", () => {
       { type: "cancel", id: jobOf(2), force: false },
       { type: "cancel", id: jobOf(3), force: false },
       { type: "cancel", id: jobOf(4), force: false },
+      { type: "cancel", id: jobOf(5), force: false },
     ])
     expect(
       translations()
-        .slice(4)
+        .slice(5)
         .map((message) => message.priority),
     ).toEqual([0, 2, 3, 4])
 
@@ -564,7 +566,7 @@ describe("following the reader", () => {
     scrollTo(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(600)
-    expect(sentPages()).toEqual([1, 2, 3, 4])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
 
     for (const page of [1, 2, 3]) {
       const element = pages()[0]!
@@ -574,7 +576,7 @@ describe("following the reader", () => {
     }
     scrollTo(1)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(new Set(sentPages().slice(4))).toEqual(new Set([5, 6, 7]))
+    expect(new Set(sentPages().slice(5))).toEqual(new Set([6, 7, 8]))
   })
 
   // A strip adds the pages to come as the reader goes: that is no move of theirs.
@@ -589,14 +591,14 @@ describe("following the reader", () => {
       scrollTo(index)
       await vi.advanceTimersByTimeAsync(350)
     }
-    expect(sentPages()).toEqual([1, 2, 3, 4])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
 
     for (let index = 29; index <= 31; index++) {
       addPage(index)
       seeOnly(8)
       await vi.advanceTimersByTimeAsync(100)
     }
-    expect(sentPages().slice(4)).toEqual([8, 9, 10, 11])
+    expect(sentPages().slice(5)).toEqual([8, 9, 10, 11, 12])
   })
 
   // Sideways, every page is at the same height, those the reader passed too.
@@ -658,13 +660,13 @@ describe("following the reader", () => {
     seeOnly("all")
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(600)
-    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4])
+    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4, 5])
 
     show(4)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(translations()).toHaveLength(7)
-    // The page that shows and the next three.
-    expect(kept()).toBe(4)
+    expect(translations()).toHaveLength(8)
+    // The page that shows and the next four.
+    expect(kept()).toBe(5)
   })
 
   // None is hidden: the page that shows is the one on top.
@@ -679,12 +681,12 @@ describe("following the reader", () => {
     seeOnly("all")
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(600)
-    expect(sentPages()).toEqual([1, 2, 3, 4])
-    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4, 5])
 
     top = 4
     await vi.advanceTimersByTimeAsync(1_600)
-    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
 
   // It has one more canvas over each page, which never gets a picture.
@@ -763,8 +765,8 @@ describe("following the reader", () => {
     disconnectPort!()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(translations()).toHaveLength(8)
-    expect(statuses(controller)).toEqual(["working", "working", "working", "working"])
+    expect(translations()).toHaveLength(10)
+    expect(statuses(controller)).toEqual(["working", "working", "working", "working", "working"])
   })
 
   // A page that brings it down would do so again.
@@ -1011,9 +1013,9 @@ describe("coming back to a page with the browser's Back", () => {
     comeBack()
     await vi.advanceTimersByTimeAsync(500)
     expect(ports).toEqual([{ closed: true }, { closed: false }])
-    // Pages 2 to 4: page 1 is there.
-    expect(translations()).toHaveLength(7)
-    expect(statuses(controller)).toEqual(["done", "working", "working", "working"])
+    // Pages 2 to 5: page 1 is there.
+    expect(translations()).toHaveLength(9)
+    expect(statuses(controller)).toEqual(["done", "working", "working", "working", "working"])
 
     scrollTo(6)
     await vi.advanceTimersByTimeAsync(500)
@@ -1040,7 +1042,7 @@ describe("coming back to a page with the browser's Back", () => {
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(500)
     expect(ports).toEqual([{ closed: true }, { closed: false }])
-    expect(sentPages()).toEqual([1, 2, 3, 4])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
   })
 
   // Neither Chrome nor Firefox ever answers what a page asked before it was left.
@@ -1063,7 +1065,7 @@ describe("coming back to a page with the browser's Back", () => {
     controller.onButtonClick()
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot().enabled).toBe(true)
-    expect(translations()).toHaveLength(4)
+    expect(translations()).toHaveLength(5)
   })
 
   it("sends a page again whose files were being asked for", async () => {
@@ -1089,8 +1091,8 @@ describe("a page whose picture isn't there yet", () => {
     scrollTo(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(700)
-    expect(translations()).toHaveLength(3)
-    expect(statuses(controller)).toHaveLength(3)
+    expect(translations()).toHaveLength(4)
+    expect(statuses(controller)).toHaveLength(4)
 
     pages()[0]!.removeAttribute("data-loading")
     pages()[0]!.dispatchEvent(new Event("load"))
@@ -1110,7 +1112,7 @@ describe("a page whose picture isn't there yet", () => {
     scrollTo(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(700)
-    expect(translations()).toHaveLength(3)
+    expect(translations()).toHaveLength(4)
 
     pages()[1]!.removeAttribute("data-loading")
     pages()[1]!.setAttribute("src", "https://manga.example/c1/2.jpg")
@@ -1134,7 +1136,7 @@ describe("a page whose picture isn't there yet", () => {
     await vi.advanceTimersByTimeAsync(499)
     expect(translations()).toHaveLength(sent)
     await vi.advanceTimersByTimeAsync(3_000)
-    expect(translations()).toHaveLength(sent + 4)
+    expect(translations()).toHaveLength(sent + 5)
     expect(
       translations().filter(
         ({ source }) => source.kind === "url" && source.url.endsWith("/c1/1.jpg"),
@@ -1191,6 +1193,76 @@ describe("a page whose picture isn't there yet", () => {
   })
 })
 
+// `loading="lazy"`: until the reader is near it.
+describe("a page whose picture the site leaves to the browser", () => {
+  /** Page `first` and those after it aren't loaded. (jsdom has no `loading` but this.) */
+  function leaveToBrowser(first: number) {
+    for (const picture of (pages() as HTMLImageElement[]).slice(first - 1)) {
+      picture.setAttribute("data-loading", "")
+      picture.loading = "lazy"
+    }
+  }
+
+  function leftToBrowser() {
+    return (pages() as HTMLImageElement[]).flatMap(({ loading, src }) =>
+      loading === "lazy" ? [Number(src.match(/(\d+)\.jpg$/)?.[1])] : [],
+    )
+  }
+
+  it("has it once it is one of the next four, and not before manga translation is on", async () => {
+    leaveToBrowser(1)
+    const controller = await load()
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(leftToBrowser()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([1, 2, 8, 9, 10])
+  })
+
+  // It is no page until then. An advert that is there is none either, and isn't one of the four.
+  it("has it too when it has no height until then, and goes", async () => {
+    leaveToBrowser(3)
+    addPage(0)
+    const advert = pages().at(-1)!
+    pages()[2]!.before(advert)
+    Object.defineProperties(advert, { complete: { value: true }, naturalWidth: { value: 300 } })
+    const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    const measure = rects.getMockImplementation()!
+    rects.mockImplementation(function (this: HTMLElement) {
+      const rect = measure.call(this)
+      const isFlat = this === advert || this.hasAttribute("data-loading")
+      return isFlat ? new DOMRect(rect.x, rect.y, rect.width, 0) : rect
+    })
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2])
+    expect(leftToBrowser()).toEqual([6, 7, 8, 9, 10])
+
+    for (const picture of pages().slice(3, 6)) {
+      picture.removeAttribute("data-loading")
+      picture.dispatchEvent(new Event("load"))
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it("has it in the place of one of the four that turns out to be no page", async () => {
+    leaveToBrowser(3)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([6, 7, 8, 9, 10])
+
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "skipped", isLayer: false } })
+    expect(leftToBrowser()).toEqual([7, 8, 9, 10])
+  })
+})
+
 describe("a canvas page", () => {
   it("is sent again when its reader drew the rest of it", async () => {
     canvasChapter(["half of a"])
@@ -1219,7 +1291,7 @@ describe("a canvas page", () => {
     controller.onButtonClick()
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(statuses(controller)).toEqual(["done", "working", "working", "working"])
+    expect(statuses(controller)).toEqual(["done", "working", "working", "working", "working"])
   })
 })
 
@@ -1386,12 +1458,12 @@ describe("a page without text", () => {
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
     answer({ type: "result", id: jobOf(1), result })
-    expect(statuses(controller)).toEqual(["working", "working", "working"])
+    expect(statuses(controller)).toEqual(["working", "working", "working", "working"])
 
     scrollTo(2)
     scrollTo(1)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(translations()).toHaveLength(4)
+    expect(translations()).toHaveLength(5)
   })
 })
 
@@ -1434,6 +1506,7 @@ describe("turning off", () => {
         { type: "cancel", id: jobOf(2), force: false },
         { type: "cancel", id: jobOf(3), force: false },
         { type: "cancel", id: jobOf(4), force: false },
+        { type: "cancel", id: jobOf(5), force: false },
       ],
     )
     expect(statuses(controller)).toEqual([])
@@ -1443,8 +1516,8 @@ describe("turning off", () => {
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
     expect(statuses(controller)[0]).toBe("done")
-    // Pages 2 to 4 again, not page 1.
-    expect(translations()).toHaveLength(sent + 3)
+    // Pages 2 to 5 again, not page 1.
+    expect(translations()).toHaveLength(sent + 4)
   })
 
   // The server goes on with a page it has; what it says of it comes to a reader who turned it off.
@@ -1466,8 +1539,8 @@ describe("turning off", () => {
     const job = jobOf(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(statuses(controller)).toEqual(["working", "working", "working", "working"])
-    // Pages 2 to 4: page 1 is on its way.
+    expect(statuses(controller)).toEqual(["working", "working", "working", "working", "working"])
+    // Pages 2 to 5: page 1 is on its way.
     expect(jobOf(1)).toBe(job)
     answer({ type: "result", id: job, result: PAGE_RESULT })
     expect(statuses(controller)[0]).toBe("done")
@@ -1489,7 +1562,7 @@ describe("turning off", () => {
     answer({ type: "failure", id: job, failure: { kind: "dropped" } })
     await vi.advanceTimersByTimeAsync(0)
     expect(jobOf(1)).not.toBe(job)
-    expect(statuses(controller)).toEqual(["working", "working", "working", "working"])
+    expect(statuses(controller)).toEqual(["working", "working", "working", "working", "working"])
   })
 })
 
@@ -1538,12 +1611,12 @@ describe("failures", () => {
 
     answer({ type: "failure", id: jobOf(1), failure: { kind: "failed" } })
     await vi.advanceTimersByTimeAsync(0)
-    expect(translations()).toHaveLength(5)
+    expect(translations()).toHaveLength(6)
     expect(statuses(controller)[0]).toBe("working")
 
     answer({ type: "failure", id: jobOf(1), failure: { kind: "failed" } })
     await vi.advanceTimersByTimeAsync(0)
-    expect(translations()).toHaveLength(5)
+    expect(translations()).toHaveLength(6)
     expect(statuses(controller)[0]).toBe("failed")
   })
 
@@ -1783,6 +1856,7 @@ describe("the allowance running out", () => {
     expect(posted.filter((message) => message.type === "cancel")).toEqual([
       { type: "cancel", id: jobOf(2), force: false },
       { type: "cancel", id: jobOf(4), force: false },
+      { type: "cancel", id: jobOf(5), force: false },
     ])
     // Page 2 may still come, and be charged for. The others have no bar.
     expect(statuses(controller)).toEqual(["done", "working"])
@@ -1793,7 +1867,7 @@ describe("the allowance running out", () => {
     await vi.advanceTimersByTimeAsync(1_000)
     scrollTo(1)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(translations()).toHaveLength(4)
+    expect(translations()).toHaveLength(5)
     expect(statuses(controller)).toEqual(["done", "done"])
   })
 
@@ -1845,9 +1919,9 @@ describe("the allowance running out", () => {
     controller.onButtonClick()
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ enabled: true, dialog: null })
-    expect(statuses(controller)).toEqual(["done", "working", "working", "working"])
-    // Pages 3 and 4: page 1 is there, page 2 on its way.
-    expect(translations()).toHaveLength(6)
+    expect(statuses(controller)).toEqual(["done", "working", "working", "working", "working"])
+    // Pages 3 to 5: page 1 is there, page 2 on its way.
+    expect(translations()).toHaveLength(8)
   })
 })
 
@@ -1887,7 +1961,7 @@ describe("the credit running out", () => {
     answer({ type: "failure", id: jobOf(2), failure: { kind: "credit", resetAt: RESET_AT } })
     await vi.advanceTimersByTimeAsync(1_000)
     expect(controller.getSnapshot().dialog).toBeNull()
-    expect(translations()).toHaveLength(4)
+    expect(translations()).toHaveLength(5)
   })
 
   // Pages are left, so nothing would tell before the dialog is there again.
@@ -1934,7 +2008,7 @@ describe("a page rendered before the reader goes to it", () => {
     document.dispatchEvent(new Event("prerenderingchange"))
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
-    expect(sentPages()).toEqual([1, 2, 3, 4])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
   })
 })
 
