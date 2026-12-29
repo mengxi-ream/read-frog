@@ -38,6 +38,11 @@ const REFUSED_ACCESS_TTL_MS = 5 * 60_000
 const ACCESS_CACHE_KEY = "session:mangaAccess" as const
 /** The site each tab has manga translation on for: on stays on for the next chapter, in that tab. */
 const TAB_SITES_KEY = "session:mangaTabSites" as const
+/**
+ * How long the API may take over a question about the account. A click on the button waits for
+ * the answer: one that never comes counts as an API that can't be reached.
+ */
+const ACCOUNT_TIMEOUT_MS = 10_000
 
 const accessCacheSchema = z.object({
   access: z.enum(["allowed", "denied", "signedOut"]),
@@ -336,9 +341,10 @@ async function cacheAccess(access: Exclude<MangaAccess, "unknown">, session: str
 
 async function checkAccess(): Promise<MangaAccess> {
   try {
-    const status = await backgroundOrpcClient.featureAccess.status({
-      featureKey: GATED_FEATURES.manga,
-    })
+    const status = await backgroundOrpcClient.featureAccess.status(
+      { featureKey: GATED_FEATURES.manga },
+      { signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS) },
+    )
     return status.allowed ? "allowed" : "denied"
   } catch (error) {
     if (error instanceof ORPCError) {
@@ -367,7 +373,8 @@ export async function getMangaAccess(fresh = false): Promise<MangaAccess> {
 /** May this account use manga translation, and how much is left: asked as it turns on, and by the usage page. */
 async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
-    const usage = MangaUsageSchema.parse(await backgroundOrpcClient.manga.usage({}))
+    const signal = AbortSignal.timeout(ACCOUNT_TIMEOUT_MS)
+    const usage = MangaUsageSchema.parse(await backgroundOrpcClient.manga.usage({}, { signal }))
     rememberUsage(usage)
     return { kind: "ok", usage }
   } catch (error) {
