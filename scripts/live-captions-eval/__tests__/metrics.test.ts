@@ -19,6 +19,7 @@ function shown(line: number, ...texts: string[]): RunEvent[] {
     line,
     source: "",
     text,
+    complete: true,
     final: index === texts.length - 1,
   }))
 }
@@ -73,10 +74,27 @@ describe("countTerms", () => {
         line: 1,
         source: "熊本県で",
         text: "在熊本县",
+        complete: true,
         final: true,
       },
-      { type: "translation", atMs: 1, line: 2, source: "熊本の", text: "在隈本", final: true },
-      { type: "translation", atMs: 2, line: 3, source: "東京", text: "东京", final: true },
+      {
+        type: "translation",
+        atMs: 1,
+        line: 2,
+        source: "熊本の",
+        text: "在隈本",
+        complete: true,
+        final: true,
+      },
+      {
+        type: "translation",
+        atMs: 2,
+        line: 3,
+        source: "東京",
+        text: "东京",
+        complete: true,
+        final: true,
+      },
     ]
     expect(countTerms(events, [{ source: "熊本", accepted: ["熊本"] }])).toEqual({
       found: 2,
@@ -86,7 +104,7 @@ describe("countTerms", () => {
 })
 
 it("takes percentiles from the values themselves", () => {
-  expect(getPercentiles([5, 1, 4, 2, 3])).toEqual({ p50: 3, p90: 5, count: 5 })
+  expect(getPercentiles([5, 1, 4, 2, 3])).toEqual({ p50: 3, p95: 5, count: 5 })
   expect(getPercentiles([])).toBeUndefined()
 })
 
@@ -103,7 +121,15 @@ const recording: Recording = {
 
 const events: RunEvent[] = [
   { type: "transcript", atMs: 2500, utterance: "1", text: "你好", final: false },
-  { type: "translation", atMs: 3000, line: 1, source: "你好", text: "Hello", final: false },
+  {
+    type: "translation",
+    atMs: 3000,
+    line: 1,
+    source: "你好",
+    text: "Hello",
+    complete: true,
+    final: false,
+  },
   { type: "transcript", atMs: 3500, utterance: "1", text: "你好世界。", final: true },
   {
     type: "translation",
@@ -111,6 +137,7 @@ const events: RunEvent[] = [
     line: 1,
     source: "你好世界。",
     text: "Hello world.",
+    complete: true,
     final: true,
   },
   { type: "transcript", atMs: 7000, utterance: "2", text: "今天很号。", final: true },
@@ -120,6 +147,7 @@ const events: RunEvent[] = [
     line: 2,
     source: "今天很号。",
     text: "Today is good.",
+    complete: true,
     final: true,
   },
 ]
@@ -130,16 +158,28 @@ describe("score", () => {
     expect(scores.errorRate).toBe(1 / 8)
     expect(scores.firstTranslationMs).toBe(2000)
     // 你 1500, 好 2000 → 2500; 世 2500, 界 3000 → 3500; 今天很好 4500 to 6000 → 7000.
-    expect(scores.recognitionMs).toEqual({ p50: 1000, p90: 2500, count: 8 })
-    expect(scores.lineFirstMs).toEqual({ p50: 2000, p90: 4000, count: 2 })
-    expect(scores.lineFinalMs).toEqual({ p50: 1000, p90: 2000, count: 2 })
+    expect(scores.recognitionMs).toEqual({ p50: 1000, p95: 2500, count: 8 })
+    // 你好 at 3000, 世界 at 4000, 今天很好 at 8000.
+    expect(scores.wordMs).toEqual({ p50: 1500, p95: 3500, count: 8 })
+    expect(scores.lineFirstMs).toEqual({ p50: 2000, p95: 4000, count: 2 })
+    expect(scores.lineFinalMs).toEqual({ p50: 1000, p95: 2000, count: 2 })
   })
 
   it("leaves words that were missed out of the delays", () => {
     const scores = score(recording, events.slice(0, 4))
     expect(scores.errorRate).toBe(4 / 8)
-    expect(scores.recognitionMs).toEqual({ p50: 500, p90: 1000, count: 4 })
-    expect(scores.lineFinalMs).toEqual({ p50: 1000, p90: 1000, count: 1 })
+    expect(scores.recognitionMs).toEqual({ p50: 500, p95: 1000, count: 4 })
+    expect(scores.lineFinalMs).toEqual({ p50: 1000, p95: 1000, count: 1 })
+  })
+
+  it("counts a word only once all its text is translated, and as endless if it never is", () => {
+    const partial: RunEvent[] = [
+      { ...events[1]!, complete: false } as RunEvent,
+      { ...events[3]!, atMs: 3800, complete: false, final: false } as RunEvent,
+    ]
+    const wordMs = (more: RunEvent[]) => score(recording, [events[2]!, ...partial, ...more]).wordMs
+    expect(wordMs([events[3]!])).toEqual({ p50: 1500, p95: 2500, count: 4 })
+    expect(wordMs([])).toEqual({ p50: Infinity, p95: Infinity, count: 4 })
   })
 
   it("does not care which line was translated first", () => {
@@ -152,7 +192,7 @@ describe("score", () => {
       { ...first, atMs: 9000 },
     ]
     // 世界 was said by 3000 and 今天很好 by 6000.
-    expect(score(recording, swapped).lineFinalMs).toEqual({ p50: 2000, p90: 6000, count: 2 })
+    expect(score(recording, swapped).lineFinalMs).toEqual({ p50: 2000, p95: 6000, count: 2 })
   })
 
   it("counts everything as missed when nothing was recognized", () => {
