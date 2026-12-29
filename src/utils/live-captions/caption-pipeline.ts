@@ -39,8 +39,6 @@ export interface CaptionLine {
   translation: string
   /** Whether more of `translation` is to come, or what there is may still change. */
   translating: boolean
-  /** A finished sentence whose translation did not arrive. `translation` may hold its start. */
-  failed?: boolean
   tentative?: boolean
 }
 
@@ -63,7 +61,6 @@ interface Sentence {
   /** Until its own has begun to arrive, what was shown while it was being said. */
   translation: string
   translating: boolean
-  failed: boolean
 }
 
 interface ShownTranslation {
@@ -121,15 +118,12 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
 
   const emit = () => {
     if (ended.signal.aborted) return
-    const lines: CaptionLine[] = sentences.map(
-      ({ text, translation, translating, failed }, index) => ({
-        key: `c${index}`,
-        text,
-        translation,
-        translating,
-        failed,
-      }),
-    )
+    const lines: CaptionLine[] = sentences.map(({ text, translation, translating }, index) => ({
+      key: `c${index}`,
+      text,
+      translation,
+      translating,
+    }))
     if (forming) {
       const current =
         isProvisional() && shown && isWholeWordPrefix(shown.source, forming) ? shown : undefined
@@ -169,7 +163,6 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
       if (!ended.signal.aborted) translation = await ask().catch(() => "")
     }
     isFailing = !translation
-    sentence.failed = isFailing
     if (translation) sentence.translation = translation
     sentence.translating = false
     emit()
@@ -184,7 +177,6 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
         text,
         translation: current?.translation ?? "",
         translating,
-        failed: false,
       }
       sentences.push(sentence)
       if (translating) {

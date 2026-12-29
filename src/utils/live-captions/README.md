@@ -106,7 +106,7 @@ interface TranslationContext {
   changes no more once `translating` is false.
 - With `liveCaptions.translateWhileSpeaking` off, a sentence is translated only once it has ended. The
   pipeline asks each time, so a change counts from the next word.
-- `failed` marks a finished sentence whose translation did not arrive, after one retry.
+- A finished sentence that is no longer `translating` and has no `translation` got none, after one retry.
 
 ## 5. Caption box
 

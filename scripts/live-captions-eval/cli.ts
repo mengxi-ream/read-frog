@@ -33,9 +33,12 @@ function readRecordings(directory: string): Recording[] {
   })
 }
 
-const seconds = (ms: number | undefined) => (ms === undefined ? "–" : (ms / 1000).toFixed(1))
+const seconds = (ms: number | undefined) => {
+  if (ms === undefined) return "–"
+  return Number.isFinite(ms) ? (ms / 1000).toFixed(1) : "没有译文"
+}
 const pair = (value: Percentiles | undefined) =>
-  value ? `${seconds(value.p50)} / ${seconds(value.p90)}` : "–"
+  value ? `${seconds(value.p50)} / ${seconds(value.p95)}` : "–"
 
 function toRow(recording: string, run: string, scores: Scores): string {
   const { found, right } = scores.terms
@@ -48,13 +51,14 @@ function toRow(recording: string, run: string, scores: Scores): string {
     scores.rewriting.toFixed(2),
     seconds(scores.firstTranslationMs),
     pair(scores.recognitionMs),
+    pair(scores.wordMs),
     pair(scores.lineFirstMs),
     pair(scores.lineFinalMs),
   ].join(" | ")} |`
 }
 
-const HEADER = `| 录音 | 方案 | 识别错误率 | 译文 chrF | 术语正确 | 改写量 | 第一条译文（秒） | 识别延迟 p50 / p90 | 每句首次出译文 p50 / p90 | 每句定稿 p50 / p90 |
-|---|---|---|---|---|---|---|---|---|---|`
+const HEADER = `| 录音 | 方案 | 识别错误率 | 译文 chrF | 术语正确 | 改写量 | 第一条译文（秒） | 识别延迟 p50 / p95 | 说出口到译文 p50 / p95 | 每句首次出译文 p50 / p95 | 每句定稿 p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|---|`
 
 function main() {
   const [command, recordingsDirectory, runsDirectory, output] = process.argv.slice(2)
