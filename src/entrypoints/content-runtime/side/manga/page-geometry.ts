@@ -4,11 +4,22 @@
 /** A page: its `<img>` or `<canvas>`, or the box of one that its reader shows in strips. */
 export type MangaPageElement = HTMLElement
 
+export type Size = Pick<DOMRect, "width" | "height">
+
 export interface Box {
   left: number
   top: number
   width: number
   height: number
+}
+
+/** How large a page's file or canvas is: zero until it is there, and for one shown in strips. */
+export function ownSize(element: MangaPageElement): Size {
+  if (element instanceof HTMLImageElement) {
+    return { width: element.naturalWidth, height: element.naturalHeight }
+  }
+  if (element instanceof HTMLCanvasElement) return { width: element.width, height: element.height }
+  return { width: 0, height: 0 }
 }
 
 /**
@@ -52,12 +63,7 @@ export function drawnRect(
       px(style.paddingBottom)) *
       scaleY
   const content: Box = { left, top, width, height }
-  const [naturalWidth, naturalHeight] =
-    element instanceof HTMLImageElement
-      ? [element.naturalWidth, element.naturalHeight]
-      : element instanceof HTMLCanvasElement
-        ? [element.width, element.height]
-        : [0, 0]
+  const { width: naturalWidth, height: naturalHeight } = ownSize(element)
   const fit = style.objectFit || "fill"
   if (fit === "fill" || !naturalWidth || !naturalHeight || width <= 0 || height <= 0) {
     return { drawn: content, content }

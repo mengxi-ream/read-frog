@@ -56,6 +56,7 @@ vi.mock("@/utils/manga/site", () => ({
 
 vi.mock("../capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../capture")>()),
+  isLoaded: (element: Element) => !element.hasAttribute("data-loading"),
   lookAtPage: lookMock,
   captureMangaPage: captureMock,
 }))
@@ -149,6 +150,8 @@ const CONFIG: Config = {
 // ------------------------------------------------------------------ the page and its observers
 
 const PAGE_HEIGHT = 1200
+/** As wide as a page and this high, a strip counts as five. */
+const STRIP_HEIGHT = 12_000
 
 let visibleCallback: IntersectionObserverCallback | null = null
 let nearCallback: IntersectionObserverCallback | null = null
@@ -181,25 +184,32 @@ function addPage(index: number) {
 }
 
 /** A chapter of `count` pages, one under the other. */
-function chapter(count: number) {
+function chapter(count: number, height = PAGE_HEIGHT) {
   document.body.replaceChildren()
   for (let index = 1; index <= count; index++) addPage(index)
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
     const index = pages().indexOf(this)
-    const top = index * PAGE_HEIGHT - scrollTop
+    const top = index * height - scrollTop
     return {
       x: 0,
       y: top,
       top,
       left: 0,
       right: 800,
-      bottom: top + PAGE_HEIGHT,
+      bottom: top + height,
       width: 800,
-      height: PAGE_HEIGHT,
+      height,
     } as DOMRect
   })
+  const whenLoaded = (size: number) =>
+    function (this: HTMLImageElement) {
+      return this.hasAttribute("data-loading") ? 0 : size
+    }
+  const picture = HTMLImageElement.prototype
+  vi.spyOn(picture, "naturalWidth", "get").mockImplementation(whenLoaded(800))
+  vi.spyOn(picture, "naturalHeight", "get").mockImplementation(whenLoaded(height))
 }
 
 /** A chapter on canvases, each showing the picture of `keys`, or nothing yet for null. */
@@ -473,6 +483,19 @@ describe("following the reader", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(jobOf(2)).not.toBe(second)
     expect(statuses(controller).slice(0, 4)).toEqual(["working", "working", "working", "working"])
+  })
+
+  it("translates only the next of a chapter's long strips ahead", async () => {
+    chapter(10, STRIP_HEIGHT)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2])
+
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sentPages()).toEqual([1, 2, 3])
   })
 
   // Pictures loaded by a lazy site reuse their <img> for another page.
@@ -1209,6 +1232,24 @@ describe("a page whose picture the site leaves to the browser", () => {
     )
   }
 
+  /** The picture of page `index` loaded. */
+  function arrive(index: number) {
+    const picture = pages().find((page) =>
+      (page as HTMLImageElement).src.endsWith(`/${index}.jpg`),
+    )!
+    picture.removeAttribute("data-loading")
+    picture.dispatchEvent(new Event("load"))
+  }
+
+  /** Has the page's elements measure as `change` makes of what they did. */
+  function measuring(change: (element: HTMLElement, rect: DOMRect) => DOMRect) {
+    const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    const measure = rects.getMockImplementation()!
+    rects.mockImplementation(function (this: HTMLElement) {
+      return change(this, measure.call(this))
+    })
+  }
+
   it("has it once it is one of the next four, and not before manga translation is on", async () => {
     leaveToBrowser(1)
     const controller = await load()
@@ -1218,7 +1259,17 @@ describe("a page whose picture the site leaves to the browser", () => {
 
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(leftToBrowser()).toEqual([1, 2, 8, 9, 10])
+    // Page 3 is on screen: the browser has it by itself.
+    expect(leftToBrowser()).toEqual([1, 2, 3, 8, 9, 10])
+  })
+
+  it("has the first four while the reader is still above the chapter", async () => {
+    leaveToBrowser(1)
+    const controller = await load()
+    scrollTo(-1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([5, 6, 7, 8, 9, 10])
   })
 
   // It is no page until then. An advert that is there is none either, and isn't one of the four.
@@ -1227,14 +1278,11 @@ describe("a page whose picture the site leaves to the browser", () => {
     addPage(0)
     const advert = pages().at(-1)!
     pages()[2]!.before(advert)
-    Object.defineProperties(advert, { complete: { value: true }, naturalWidth: { value: 300 } })
-    const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-    const measure = rects.getMockImplementation()!
-    rects.mockImplementation(function (this: HTMLElement) {
-      const rect = measure.call(this)
-      const isFlat = this === advert || this.hasAttribute("data-loading")
-      return isFlat ? new DOMRect(rect.x, rect.y, rect.width, 0) : rect
-    })
+    measuring((element, rect) =>
+      element === advert || element.hasAttribute("data-loading")
+        ? new DOMRect(rect.x, rect.y, rect.width, 0)
+        : rect,
+    )
     const controller = await load()
     scrollTo(1)
     await controller.turnOn("button")
@@ -1242,12 +1290,30 @@ describe("a page whose picture the site leaves to the browser", () => {
     expect(sentPages()).toEqual([1, 2])
     expect(leftToBrowser()).toEqual([6, 7, 8, 9, 10])
 
-    for (const picture of pages().slice(3, 6)) {
-      picture.removeAttribute("data-loading")
-      picture.dispatchEvent(new Event("load"))
-    }
+    for (const index of [3, 4, 5]) arrive(index)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  // The room a site keeps for a picture doesn't tell how long that is: the strip before it does.
+  it("has only the next of a chapter's long strips, and sends no later one that loads first", async () => {
+    chapter(10, STRIP_HEIGHT)
+    leaveToBrowser(2)
+    measuring((element, rect) =>
+      element.hasAttribute("data-loading") ? new DOMRect(rect.x, rect.y, rect.width, 600) : rect,
+    )
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([3, 4, 5, 6, 7, 8, 9, 10])
+
+    arrive(3)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1])
+    arrive(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2])
   })
 
   it("has it in the place of one of the four that turns out to be no page", async () => {

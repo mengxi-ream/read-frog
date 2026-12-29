@@ -49,7 +49,7 @@ describe("mangaUploadQueue", () => {
     expect(went.at(-1)).toEqual({ id: "f", at: 10_000 })
   })
 
-  // The page on screen is 0; pages ahead of the reader are 2, 3, 4.
+  // The page on screen is 0; pages ahead of the reader are 2 and up.
   it("lets the page nearest the reader go first, even when it asked last", async () => {
     const start = Date.now()
     const queue = new MangaUploadQueue(RATE)

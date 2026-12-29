@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { MangaPageElement } from "../page-geometry"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isNextPageSize, isReadingSize, withoutCovers } from "../reading-page"
+import { isNextPageSize, isReadingSize, picturesForPages, withoutCovers } from "../reading-page"
 
 /** Pictures in the page, each inside a link to `links[index]`, or in none for null. */
 function pictures(...links: (string | null)[]) {
@@ -107,5 +107,32 @@ describe("isNextPageSize", () => {
     ["a cover half as wide as a page, and lower", [360, 480], [720, 1080], false],
   ] as const)("%s: %s after %s is %s", (_, [width, height], [pageWidth, pageHeight], is) => {
     expect(isNextPageSize({ width, height }, { width: pageWidth, height: pageHeight })).toBe(is)
+  })
+})
+
+describe("picturesForPages", () => {
+  const PAGE = { width: 800, height: 1200 }
+  // Three pages of the allowance, and nine.
+  const PIECE = { width: 704, height: 4400 }
+  const STRIP = { width: 800, height: 20_608 }
+  const LOADING = { width: 0, height: 0 }
+
+  it.each([
+    ["the next four pages of a chapter", [PAGE, PAGE, PAGE, PAGE, PAGE], PAGE, 4],
+    ["those that are left", [PAGE, PAGE], PAGE, 2],
+    ["two pieces that count three each", [PIECE, PIECE, PIECE], PIECE, 2],
+    ["one long strip", [STRIP, STRIP, STRIP], STRIP, 1],
+    ["a long strip after two pages, and no more", [PAGE, PAGE, STRIP, PAGE], PAGE, 3],
+    [
+      "four after a page while none is loaded",
+      [LOADING, LOADING, LOADING, LOADING, LOADING],
+      PAGE,
+      4,
+    ],
+    ["one after a long strip while none is loaded", [LOADING, LOADING, LOADING], STRIP, 1],
+    ["as many as the last one loaded tells", [PIECE, LOADING, LOADING], PAGE, 2],
+    ["four with nothing to go by", [LOADING, LOADING, LOADING, LOADING, LOADING], LOADING, 4],
+  ])("takes %s", (_, sizes, previous, taken) => {
+    expect(picturesForPages(sizes, 4, previous)).toBe(taken)
   })
 })

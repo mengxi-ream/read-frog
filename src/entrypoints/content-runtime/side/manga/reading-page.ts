@@ -1,4 +1,5 @@
-import type { MangaPageElement } from "./page-geometry"
+import type { MangaPageElement, Size } from "./page-geometry"
+import { mangaPageCount } from "@read-frog/api-contract"
 
 // A site's rules say where the pages of a chapter are, and on many sites the covers in its
 // lists and on a series' own page are found the same way. This is what tells them apart.
@@ -48,8 +49,6 @@ export function isReadingSize(picture: MangaPageElement): boolean {
   return width >= Math.min(480, window.innerWidth * 0.48) || height >= window.innerHeight * 0.7
 }
 
-type Size = Pick<DOMRect, "width" | "height">
-
 /**
  * Whether a picture of size `shown` can come after a page of size `page` in the same reader: as
  * large, or as wide (a strip of the same column, however short), or one page where two were side
@@ -64,4 +63,21 @@ export function isNextPageSize(shown: Size, page: Size): boolean {
     isAbout(across, 1) ||
     (isAbout(across, 0.5) && isAbout(down, 1))
   )
+}
+
+/**
+ * How many of the next pictures, of these own sizes, make up `pages` pages of the allowance: one
+ * at least, as a long strip counts several. One without a size, as before it is loaded, is taken
+ * to count as much as the one before it, which is `previous` for the first.
+ */
+export function picturesForPages(sizes: readonly Size[], pages: number, previous?: Size): number {
+  let each = previous?.width ? mangaPageCount(previous.width, previous.height) : 1
+  let count = 0
+  let taken = 0
+  while (taken < sizes.length && count < pages) {
+    const size = sizes[taken++]!
+    if (size.width) each = mangaPageCount(size.width, size.height)
+    count += each
+  }
+  return taken
 }

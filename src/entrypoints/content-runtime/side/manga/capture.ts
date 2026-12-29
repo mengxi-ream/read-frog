@@ -125,7 +125,7 @@ function copyPicture(element: MangaPageElement): HTMLCanvasElement {
 /** The pixels on screen as a PNG; null while there are none, or when the page may not read them. */
 async function readPixels(element: MangaPageElement): Promise<string | null> {
   try {
-    if (!(element instanceof HTMLCanvasElement) && !isLoaded(element)) return null
+    if (!isLoaded(element)) return null
     const canvas = element instanceof HTMLCanvasElement ? element : copyPicture(element)
     const blob = await new Promise<Blob | null>((resolve, reject) => {
       try {
@@ -220,8 +220,9 @@ function picturesOf(element: MangaPageElement): HTMLImageElement[] {
   return element instanceof HTMLImageElement ? [element] : stripsOf(element)
 }
 
-/** Whether the pictures of a page are all there. A canvas has none, and never is loaded. */
+/** Whether the pictures of a page are all there. A canvas has none to wait for. */
 export function isLoaded(element: MangaPageElement): boolean {
+  if (element instanceof HTMLCanvasElement) return true
   const pictures = picturesOf(element)
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
 }

@@ -37,16 +37,16 @@ import {
   PRINT_KEY,
 } from "./capture"
 import { MangaPageOverlay } from "./overlay"
-import { coveredPages, isShown } from "./page-geometry"
-import { isNextPageSize, isReadingSize, withoutCovers } from "./reading-page"
+import { coveredPages, isShown, ownSize } from "./page-geometry"
+import { isNextPageSize, isReadingSize, picturesForPages, withoutCovers } from "./reading-page"
 import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
 const log = createLogger("content-runtime/manga")
 
 /** Smaller than this on screen, a picture is no manga page: an icon, a thumbnail, an ad. */
 const MIN_DISPLAY_PX = 150
-/** Pages past the last one on screen that are translated ahead of the reader. */
-const AHEAD = 4
+/** Pages past the last one on screen that are translated ahead, as the allowance counts them. */
+const PAGES_AHEAD = 4
 /** The reader stays this long before the pages that came into view are sent. */
 const DWELL_MS = 500
 /** Turned on, and no page found this long after: the reader is told. */
@@ -170,6 +170,18 @@ function isTyping() {
     active instanceof HTMLTextAreaElement ||
     (active instanceof HTMLElement && active.isContentEditable)
   )
+}
+
+/** Those of `next`, the pictures after `last`, that are translated ahead of the reader. */
+function translatedAhead(next: MangaPageElement[], last?: MangaPageElement): MangaPageElement[] {
+  // Not as large as they are shown: Firefox rounds that, and one of 1 : 3 may count as two pages.
+  const sizes = next.slice(0, PAGES_AHEAD).map(ownSize)
+  return next.slice(0, picturesForPages(sizes, PAGES_AHEAD, last && ownSize(last)))
+}
+
+/** Whether `element` comes after `other` in the document. */
+function comesAfter(element: Element, other: Element): boolean {
+  return (other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 }
 
 /**
@@ -861,7 +873,7 @@ export class MangaController {
   private orderedPages(): Page[] {
     if (!this.ordered) {
       this.ordered = [...this.pages.values()].sort((a, b) =>
-        a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+        comesAfter(b.element, a.element) ? -1 : 1,
       )
     }
     return this.ordered
@@ -1176,25 +1188,27 @@ export class MangaController {
       )
       if (next === -1) return wanted
     }
-    ordered.slice(next, next + AHEAD).forEach((page, ahead) => wanted.set(page, 2 + ahead))
+    const below = ordered.slice(next).map(({ element }) => element)
+    translatedAhead(below, onScreen.at(-1)?.element).forEach((element, index) => {
+      wanted.set(this.pages.get(element)!, 2 + index)
+    })
     return wanted
   }
 
   /**
-   * Has the pictures load that the site leaves to the browser, as far as pages are wanted. Until
-   * it has loaded, one may have no height, and isn't found as a page.
+   * Has the pictures load that the site leaves to the browser, as far ahead as pages are wanted.
+   * Until it has loaded, one may have no height, and isn't found as a page.
    */
   private hurryPages(wanted: ReadonlyMap<Page, number>) {
     const [first] = wanted.keys()
     if (!first || !this.site) return
-    const onScreen = [...wanted.keys()].filter((page) => page.onScreen)
+    const last = [...wanted.keys()].findLast((page) => page.onScreen)?.element
     const toCome = this.pointedAt(this.site).filter((element) => {
       const page = this.pages.get(element)
       const mayBePage = page ? !page.skipped : !isLoaded(element)
-      const position = first.element.compareDocumentPosition(element)
-      return mayBePage && !(position & Node.DOCUMENT_POSITION_PRECEDING)
+      return mayBePage && (last ? comesAfter(element, last) : !comesAfter(first.element, element))
     })
-    for (const element of toCome.slice(0, onScreen.length + AHEAD)) hurryPictures(element)
+    translatedAhead(toCome, last).forEach(hurryPictures)
   }
 
   private follow() {
@@ -1630,7 +1644,7 @@ export class MangaController {
     page.attempts = 0
     this.failuresInARow = 0
     this.unreadableInARow = 0
-    if (page.priority === null) page.priority = AHEAD + 2
+    if (page.priority === null) page.priority = PAGES_AHEAD + 2
     void this.start(page)
   }
 
