@@ -65,9 +65,10 @@ export const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
 
 /**
  * The button above the frog that opens the Toolkit panel: every tool but the one
- * a click on the frog already does, run from its row, with a pin that puts it
- * above the frog or takes it off, a grip that moves it up or down there. Below
- * them, the lock by the frog, spelled out, and what a click on the frog does.
+ * a click on the frog already does, run from its row, with a pin (on the pages
+ * its button may show on) that puts it above the frog or takes it off, a grip
+ * that moves it up or down there. Below them, the lock by the frog, spelled out,
+ * and what a click on the frog does.
  */
 export function ToolkitButton({
   side,
@@ -442,32 +443,34 @@ function ToolRow({
         <tool.Icon className="size-4 shrink-0" />
         <span className="truncate">{tool.name}</span>
       </button>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              aria-label={pinLabel}
-              className={cn(
-                "mr-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm",
-                tool.pinned
-                  ? "text-accent hover:text-(--rf-accent-hover)"
-                  : "text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100",
-              )}
-              onClick={() => onPinChange(tool, !tool.pinned)}
-            />
-          }
-        >
-          {tool.pinned ? <IconPinnedFilled className="size-4" /> : <IconPin className="size-4" />}
-        </TooltipTrigger>
-        <TooltipContent
-          container={shadowWrapper ?? document.body}
-          className="pointer-events-none whitespace-nowrap"
-          positionerClassName={cn("pointer-events-none", OVERLAY_Z_INDEX_CLASS_NAME)}
-        >
-          {pinLabel}
-        </TooltipContent>
-      </Tooltip>
+      {tool.comesOut && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={pinLabel}
+                className={cn(
+                  "mr-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm",
+                  tool.pinned
+                    ? "text-accent hover:text-(--rf-accent-hover)"
+                    : "text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100",
+                )}
+                onClick={() => onPinChange(tool, !tool.pinned)}
+              />
+            }
+          >
+            {tool.pinned ? <IconPinnedFilled className="size-4" /> : <IconPin className="size-4" />}
+          </TooltipTrigger>
+          <TooltipContent
+            container={shadowWrapper ?? document.body}
+            className="pointer-events-none whitespace-nowrap"
+            positionerClassName={cn("pointer-events-none", OVERLAY_Z_INDEX_CLASS_NAME)}
+          >
+            {pinLabel}
+          </TooltipContent>
+        </Tooltip>
+      )}
     </li>
   )
 }

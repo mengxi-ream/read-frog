@@ -1,6 +1,6 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { IconCheck, IconX } from "@tabler/icons-react"
+import { IconX } from "@tabler/icons-react"
 import { useEffect } from "react"
 import { MangaIcon } from "@/components/icons/manga-icon"
 import { Button } from "@/components/ui/base-ui/button"
@@ -8,14 +8,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { FloatingButtonTooltip } from "../../components/floating-button/components/floating-button-tooltip"
-import { getHiddenButtonClassName } from "../../components/floating-button/components/hidden-button"
 import { shadowWrapper } from "../../main"
 import { getMangaController } from "../controller"
 import { useMangaSnapshot } from "./use-manga"
 
+/** Clear of the column's own × and lock, which stand between the tab and this button's label. */
+const LABEL_OFFSET_PX = 30
+
 /**
- * Manga translation's button, right above the frog on a manga site's reading pages: out from
- * the edge however the other tools rest, white with the icon in the accent, a check while on.
+ * Manga translation's button, in the frog's tab on a manga site's reading pages, above the frog:
+ * its icon is a line in the accent while off, and stands on a disc of the accent while on.
  */
 export function MangaButton({ side }: { side: FloatingButtonSide }) {
   const controller = getMangaController()
@@ -36,23 +38,27 @@ export function MangaButton({ side }: { side: FloatingButtonSide }) {
       aria-pressed={enabled}
       aria-busy={starting || undefined}
       data-testid="manga-button"
-      className={getHiddenButtonClassName({
-        side,
-        expanded: true,
-        className: cn("pointer-events-auto", hint && "ring-4 ring-accent/25"),
-      })}
+      className={cn(
+        "group/manga flex h-10 cursor-pointer items-center outline-none",
+        side === "right" ? "justify-start pl-1" : "justify-end pr-1",
+      )}
       // The site keeps the focus: with it here, Space would turn manga off instead of reading on.
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => controller.onButtonClick()}
     />
   )
   const icon = (
-    <>
-      <MangaIcon className="size-5 text-accent" />
-      {enabled && (
-        <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white ring-2 ring-white dark:ring-neutral-900" />
+    <span
+      className={cn(
+        "flex size-8 items-center justify-center rounded-full transition-[background-color,color] duration-300 group-focus-visible/manga:ring-3 group-focus-visible/manga:ring-ring/50",
+        enabled
+          ? "bg-accent text-accent-foreground group-hover/manga:bg-(--rf-accent-hover)"
+          : "text-accent-stroke group-hover/manga:bg-neutral-100 dark:group-hover/manga:bg-neutral-800",
+        hint && "bg-accent/20 ring-2 ring-accent/50",
       )}
-    </>
+    >
+      <MangaIcon className="size-5" />
+    </span>
   )
 
   if (hint) {
@@ -64,7 +70,7 @@ export function MangaButton({ side }: { side: FloatingButtonSide }) {
     )
   }
   return (
-    <FloatingButtonTooltip content={label} side={side} render={button}>
+    <FloatingButtonTooltip content={label} side={side} sideOffset={LABEL_OFFSET_PX} render={button}>
       {icon}
     </FloatingButtonTooltip>
   )
@@ -106,10 +112,8 @@ function MangaHint({ side, children }: { side: FloatingButtonSide; children: Rea
           )}
         />
         <div className="py-0.5 pr-1">
-          <p className="text-sm leading-snug font-medium">{i18n.t("manga.hint.title")}</p>
-          <p className="mt-0.5 text-[13px] leading-snug text-accent-foreground/85">
-            {i18n.t("manga.hint.description")}
-          </p>
+          <p className="text-base leading-snug font-medium">{i18n.t("manga.hint.title")}</p>
+          <p className="mt-0.5 text-[13px] leading-snug">{i18n.t("manga.hint.description")}</p>
         </div>
         <Button
           variant="ghost-secondary"
