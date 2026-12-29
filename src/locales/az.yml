@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: Mətn
   number: Ədəd
+liveCaptionsCommand: "Canlı subtitrləri başlat və ya dayandır"
+liveCaptions:
+  notice:
+    stopped: "Canlı subtitrlər dayandırıldı"
+    replaced: "Canlı subtitrlər başqa tabda başladıldığı üçün burada dayandırıldı"
+    navigated: "Səhifə dəyişdiyi üçün canlı subtitrlər dayandırıldı. Yenidən başlatmaq üçün Read Frog ikonasına klikləyin"
+    audio_ended: "Tabın səsi bitdiyi üçün canlı subtitrlər dayandırıldı"
+    connection_lost: "Canlı subtitrlər dayandırıldı: bağlantı kəsildi. Yenidən başlatmağa cəhd edin"
+    quota_exhausted: "Canlı subtitrlər dayandırıldı: bu ayın süni intellekt subtitri dəqiqələri bitib"
+    signed_out: "Canlı subtitrlərdən istifadə üçün Read Frog hesabına daxil olun"
+    membership_required: "Canlı subtitrlər üçün Pro və ya Ultra abunəliyi lazımdır"
+    payment_required: "Canlı subtitrlərdən istifadəyə davam etmək üçün ödəniş üsulunu yeniləyin"
+    idle: "30 dəqiqə səs olmadığı üçün canlı subtitrlər dayandırıldı"
+    server_shutdown: "Canlı subtitrlər dayandırıldı: server yenidən başladılır. Bir azdan yenidən cəhd edin"
+    recognition_failed: "Canlı subtitrlər dayandırıldı: nitqin tanınması alınmadı. Sonra yenidən cəhd edin"
+    server_error: "Server xətasına görə canlı subtitrlər dayandırıldı. Sonra yenidən cəhd edin"
+    not_granted: "Canlı subtitrləri başlatmaq üçün alətlər panelindəki Read Frog ikonasına klikləyin"
+    page_unreachable: "Bu səhifə canlı subtitrləri göstərə bilmir. Səhifəni yeniləyin və ya Read Frog-un bu saytda aktiv olduğunu yoxlayın"
+    failed: "Bu tabda canlı subtitrləri başlatmaq mümkün olmadı"
+    no_player: "Bu səhifədə səsli pleyer tapılmadı"
+    protected: "Bu pleyerin məzmunu qorunduğu üçün subtitr yaratmaq olmur"
+    silent_source: "Bu sayt səsinin oxunmasına icazə vermədiyi üçün subtitr yaratmaq olmur"
 contextMenu:
+  liveCaptions: "Canlı subtitrləri başlat və ya dayandır"
   translate: Tərcümə et
   translateSelection: '"%s" mətnini tərcümə et'
   readAloudSelection: '"%s" mətnini səsləndir'
@@ -280,6 +303,15 @@ popup:
     language: Danışıq dili
     chinese: Çincə
     translateWhileSpeaking: Cümlə bitmədən tərcümə et
+    start: "Canlı subtitrlər"
+    stop: "Canlı subtitrləri dayandır"
+    status:
+      connecting: "Qoşulur…"
+      listening: "Dinləyir"
+      silent: "Səs olmadığı üçün fasilədədir"
+      reconnecting: "Yenidən qoşulur…"
+      otherTab: "Başqa tabda aktivdir"
+      remaining: "$1 dəq qalıb"
   hub:
     tooltip: Mətni eyni anda bir neçə modellə tərcümə edin
   usage:
@@ -2505,6 +2537,7 @@ subtitles:
     aiVideoMismatch: Bu video aid olduğu paylaşıma uyğun gəlmir. Paylaşımın öz səhifəsini açıb yenidən cəhd edin
     aiLiveReplayUnsupported: Canlı yayımlar və onların yazıları üçün süni intellekt subtitrləri hələ əlçatan deyil
     aiLiveStreamUnsupported: Canlı yayım davam edərkən süni intellekt subtitrləri hələ əlçatan deyil. Yazısı yayımlandıqdan sonra sorğu göndərin
+    useLiveCaptions: "Oxudularkən subtitr görmək üçün alətlər panelindəki Read Frog ikonasına klikləyin və Canlı subtitrlər seçin"
     aiPrivateVideoUnsupported: Şəxsi videolar üçün süni intellekt subtitrləri yaratmaq mümkün deyil. YouTube Studiyada videonun görünmə dərəcəsini “Keçidi olanlar üçün” seçin, sonra bu səhifəni yeniləyib yenidən cəhd edin
     aiStillProcessing: Transkripsiya hələ davam edir. Nəticəni almaq üçün bir neçə dəqiqə sonra yenidən klikləyin
     aiRequestFailed: Süni intellekt subtitr sorğusu alınmadı, daha sonra yenidən cəhd edin

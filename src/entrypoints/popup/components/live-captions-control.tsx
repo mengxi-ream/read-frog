@@ -1,10 +1,13 @@
 import type { LiveCaptionsState } from "@/utils/live-captions/protocol"
 import { IconBadgeCc } from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { i18n } from "@/utils/i18n"
 import { sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
+import { isIgnoreTabAtom } from "../atoms/ignore"
+import { isCurrentSiteBlockedAtom } from "../atoms/site-control"
 import { popupHost } from "../host"
 import { LiveCaptionsSettings } from "./live-captions-settings"
 
@@ -31,6 +34,9 @@ function statusText(state: LiveCaptionsState, tabId: number): string {
 export function LiveCaptionsControl() {
   const [tabId, setTabId] = useState<number | null>(null)
   const [state, setState] = useState<LiveCaptionsState | null>(null)
+
+  const isSiteBlocked = useAtomValue(isCurrentSiteBlockedAtom)
+  const isIgnoreTab = useAtomValue(isIgnoreTabAtom)
 
   useEffect(() => {
     void popupHost()
@@ -64,6 +70,7 @@ export function LiveCaptionsControl() {
       <Button
         variant={captionsThisTab ? "default" : "outline"}
         className="w-full"
+        disabled={!captionsThisTab && (isSiteBlocked || isIgnoreTab)}
         onClick={() => void toggle()}
       >
         <IconBadgeCc />

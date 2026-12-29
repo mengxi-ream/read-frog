@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: Metin
   number: Sayı
+liveCaptionsCommand: "Canlı altyazıları başlat veya durdur"
+liveCaptions:
+  notice:
+    stopped: "Canlı altyazılar durduruldu"
+    replaced: "Canlı altyazılar başka bir sekmede başlatıldığı için burada durduruldu"
+    navigated: "Sayfa değiştiği için canlı altyazılar durduruldu. Yeniden başlatmak için Read Frog simgesine tıklayın"
+    audio_ended: "Sekmenin sesi bittiği için canlı altyazılar durduruldu"
+    connection_lost: "Canlı altyazılar durduruldu: bağlantı koptu. Yeniden başlatmayı deneyin"
+    quota_exhausted: "Canlı altyazılar durduruldu: bu ayki yapay zekâ altyazı dakikaları bitti"
+    signed_out: "Canlı altyazıları kullanmak için Read Frog'a giriş yapın"
+    membership_required: "Canlı altyazılar için Pro veya Ultra abonelik gerekir"
+    payment_required: "Canlı altyazıları kullanmaya devam etmek için ödeme yönteminizi güncelleyin"
+    idle: "30 dakika ses olmadığı için canlı altyazılar durduruldu"
+    server_shutdown: "Canlı altyazılar durduruldu: sunucu yeniden başlatılıyor. Birazdan tekrar deneyin"
+    recognition_failed: "Canlı altyazılar durduruldu: konuşma tanıma başarısız oldu. Daha sonra tekrar deneyin"
+    server_error: "Sunucu hatası nedeniyle canlı altyazılar durduruldu. Daha sonra tekrar deneyin"
+    not_granted: "Canlı altyazıları başlatmak için araç çubuğundaki Read Frog simgesine tıklayın"
+    page_unreachable: "Bu sayfada canlı altyazı gösterilemiyor. Sayfayı yenileyin veya Read Frog'un bu sitede açık olduğunu kontrol edin"
+    failed: "Bu sekmede canlı altyazılar başlatılamadı"
+    no_player: "Bu sayfada sesli bir oynatıcı bulunamadı"
+    protected: "Bu oynatıcının içeriği korumalı olduğu için altyazı oluşturulamıyor"
+    silent_source: "Bu site sesinin okunmasına izin vermediği için altyazı oluşturulamıyor"
 contextMenu:
+  liveCaptions: "Canlı altyazıları başlat veya durdur"
   translate: Çevir
   translateSelection: '"%s" Çevir'
   readAloudSelection: '"%s" Sesli oku'
@@ -280,6 +303,15 @@ popup:
     language: Konuşma dili
     chinese: Çince
     translateWhileSpeaking: Cümle bitmeden çevir
+    start: "Canlı altyazılar"
+    stop: "Canlı altyazıları durdur"
+    status:
+      connecting: "Bağlanıyor…"
+      listening: "Dinleniyor"
+      silent: "Ses olmadığı için duraklatıldı"
+      reconnecting: "Yeniden bağlanıyor…"
+      otherTab: "Başka bir sekmede açık"
+      remaining: "$1 dk kaldı"
   hub:
     tooltip: Birden fazla çeviri modeliyle aynı anda metin çevirin
   usage:
@@ -2507,6 +2539,7 @@ subtitles:
     aiVideoMismatch: Bu video geldiği gönderiyle eşleşmiyor. Gönderinin sayfasını açıp tekrar deneyin
     aiLiveReplayUnsupported: Canlı yayınlar ve tekrarları için yapay zeka altyazıları henüz kullanılamıyor
     aiLiveStreamUnsupported: Yayın canlıyken yapay zeka altyazıları kullanılamıyor. Tekrarı yayınlandığında isteyin
+    useLiveCaptions: "Oynatılırken altyazı görmek için araç çubuğundaki Read Frog simgesine tıklayın ve Canlı altyazılar'ı seçin"
     aiPrivateVideoUnsupported: Gizli videolar için yapay zeka altyazıları oluşturulamaz. YouTube Studio'da görünürlüğü “Liste dışı” olarak değiştirin, ardından bu sayfayı yenileyip tekrar deneyin
     aiStillProcessing: Yazıya dökme hâlâ sürüyor — birkaç dakika sonra tekrar tıklayın
     aiRequestFailed: Yapay zeka altyazı isteği başarısız oldu, lütfen daha sonra tekrar deneyin

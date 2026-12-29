@@ -2,7 +2,9 @@
 import type { PopupHost } from "../../host/types"
 import type { LiveCaptionsState } from "@/utils/live-captions/protocol"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { isCurrentSiteInBlacklistAtom } from "../../atoms/site-control"
 import { popupHost, setPopupHost } from "../../host"
 import { LiveCaptionsControl } from "../live-captions-control"
 
@@ -64,14 +66,31 @@ describe("LiveCaptionsControl", () => {
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
+  it("can't be started where Read Frog is off for the site, but can be stopped", async () => {
+    const store = createStore()
+    store.set(isCurrentSiteInBlacklistAtom, true)
+    const ui = (
+      <Provider store={store}>
+        <LiveCaptionsControl />
+      </Provider>
+    )
+    const { unmount } = render(ui)
+    expect(await screen.findByRole("button", { name: "popup.liveCaptions.start" })).toBeDisabled()
+    unmount()
+
+    session = running()
+    render(ui)
+    expect(await screen.findByRole("button", { name: "popup.liveCaptions.stop" })).toBeEnabled()
+  })
+
   it("says why it did not start", async () => {
-    startAnswer = { ok: false, error: "not_granted" }
+    startAnswer = { ok: false, error: "failed" }
     render(<LiveCaptionsControl />)
     fireEvent.click(await screen.findByRole("button", { name: "popup.liveCaptions.start" }))
     await waitFor(() =>
       expect(mocks.toast).toHaveBeenCalledWith({
         type: "error",
-        title: "liveCaptions.notice.not_granted",
+        title: "liveCaptions.notice.failed",
       }),
     )
   })

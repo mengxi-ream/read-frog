@@ -29,6 +29,7 @@ const getMediaStreamId = vi.fn<(options: { targetTabId: number }) => Promise<str
 let committed: (details: { tabId: number; frameId: number }) => void
 let command: (command: string, tab: { id: number }) => void
 let session: LiveCaptionsState | null
+let canShow: boolean
 
 function ask(type: string, data?: unknown, tabId?: number) {
   const handler = mocks.handlers.get(type) as Handler
@@ -48,8 +49,13 @@ beforeEach(async () => {
   vi.clearAllMocks()
   mocks.handlers.clear()
   session = null
+  canShow = true
   getMediaStreamId.mockResolvedValue("stream")
   mocks.send.mockImplementation(async (type, data) => {
+    if (type === "liveCaptionsCanShow" || type === "liveCaptionsEvent") {
+      if (!canShow) throw new Error("Receiving end does not exist")
+      return type === "liveCaptionsCanShow" ? true : undefined
+    }
     if (type === "liveCaptionsOffscreenState") return session
     if (type === "liveCaptionsOffscreenStop") session = null
     if (type === "liveCaptionsOffscreenStart") {
@@ -123,7 +129,7 @@ describe("live captions in the background", () => {
   it("leaves the running tab alone when another can't be captured", async () => {
     await start(1)
     getMediaStreamId.mockRejectedValueOnce(new Error("not invoked"))
-    expect(await start(2)).toEqual({ ok: false, error: "not_granted" })
+    expect(await start(2)).toEqual({ ok: false, error: "failed" })
     expect(session).toMatchObject({ tabId: 1 })
   })
 
@@ -134,6 +140,23 @@ describe("live captions in the background", () => {
     expect(await takeNotice(1)).toBe("navigated")
     expect(session).toBeNull()
     expect(await takeNotice(1)).toBeNull()
+  })
+
+  it("captures nothing for a page that can't show captions", async () => {
+    canShow = false
+    expect(await start(1)).toEqual({ ok: false, error: "page_unreachable" })
+    expect(getMediaStreamId).not.toHaveBeenCalled()
+    expect(session).toBeNull()
+  })
+
+  it("stops when the page no longer takes captions", async () => {
+    await start(1)
+    canShow = false
+    ask("liveCaptionsRelay", { tabId: 1, event: { kind: "listening", language: "en" } })
+    await vi.waitFor(() => expect(session).toBeNull())
+    expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenStop", {
+      reason: "page_unreachable",
+    })
   })
 
   it("goes on when another tab or a frame in the page navigates", async () => {

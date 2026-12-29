@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: Texto
   number: Número
+liveCaptionsCommand: "Iniciar o detener los subtítulos en vivo"
+liveCaptions:
+  notice:
+    stopped: "Los subtítulos en vivo se detuvieron"
+    replaced: "Los subtítulos en vivo se detuvieron aquí porque se iniciaron en otra pestaña"
+    navigated: "La página cambió y los subtítulos en vivo se detuvieron. Haz clic en el icono de Read Frog para volver a iniciarlos"
+    audio_ended: "Los subtítulos en vivo se detuvieron porque terminó el sonido de la pestaña"
+    connection_lost: "Los subtítulos en vivo se detuvieron: se perdió la conexión. Vuelve a iniciarlos"
+    quota_exhausted: "Los subtítulos en vivo se detuvieron: se agotaron los minutos de subtítulos con IA de este mes"
+    signed_out: "Inicia sesión en Read Frog para usar los subtítulos en vivo"
+    membership_required: "Los subtítulos en vivo requieren una suscripción Pro o Ultra"
+    payment_required: "Actualiza tu método de pago para seguir usando los subtítulos en vivo"
+    idle: "Los subtítulos en vivo se detuvieron tras 30 minutos sin sonido"
+    server_shutdown: "Los subtítulos en vivo se detuvieron: el servidor se está reiniciando. Inténtalo de nuevo en un momento"
+    recognition_failed: "Los subtítulos en vivo se detuvieron: falló el reconocimiento de voz. Inténtalo más tarde"
+    server_error: "Los subtítulos en vivo se detuvieron por un error del servidor. Inténtalo más tarde"
+    not_granted: "Para iniciar los subtítulos en vivo, haz clic en el icono de Read Frog en la barra de herramientas"
+    page_unreachable: "Esta página no puede mostrar subtítulos en vivo. Actualízala o comprueba que Read Frog esté activado en este sitio"
+    failed: "No se pudieron iniciar los subtítulos en vivo en esta pestaña"
+    no_player: "No se encontró ningún reproductor con sonido en esta página"
+    protected: "El contenido de este reproductor está protegido y no se puede subtitular"
+    silent_source: "Este sitio no permite leer su sonido, así que no se puede subtitular"
 contextMenu:
+  liveCaptions: "Iniciar o detener los subtítulos en vivo"
   translate: Traducir
   translateSelection: Traducir "%s"
   readAloudSelection: Leer en voz alta "%s"
@@ -280,6 +303,15 @@ popup:
     language: Idioma hablado
     chinese: Chino
     translateWhileSpeaking: Traducir antes de que termine la frase
+    start: "Subtítulos en vivo"
+    stop: "Detener los subtítulos en vivo"
+    status:
+      connecting: "Conectando…"
+      listening: "Escuchando"
+      silent: "En pausa mientras no hay sonido"
+      reconnecting: "Reconectando…"
+      otherTab: "Activos en otra pestaña"
+      remaining: "Quedan $1 min"
   hub:
     tooltip: Traduce texto con varios modelos al mismo tiempo
   usage:
@@ -2512,6 +2544,7 @@ subtitles:
     aiVideoMismatch: Este video no coincide con la publicación de la que proviene. Abre la publicación y vuelve a intentarlo
     aiLiveReplayUnsupported: Los subtítulos con IA aún no están disponibles para transmisiones en vivo ni sus repeticiones
     aiLiveStreamUnsupported: Los subtítulos con IA no están disponibles mientras la transmisión está en vivo. Solicítalos cuando se publique su repetición
+    useLiveCaptions: "Para subtitularlo mientras se reproduce, haz clic en el icono de Read Frog en la barra de herramientas y elige Subtítulos en vivo"
     aiPrivateVideoUnsupported: No se pueden generar subtítulos con IA para videos privados. En YouTube Studio, cambia la visibilidad del video a «Oculto», actualiza esta página e inténtalo de nuevo
     aiStillProcessing: La transcripción sigue en curso — vuelve a hacer clic en unos minutos para retomarla
     aiRequestFailed: Error al solicitar subtítulos con IA, inténtalo de nuevo más tarde

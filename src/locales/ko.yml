@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: 텍스트
   number: 숫자
+liveCaptionsCommand: "실시간 자막 시작 또는 중지"
+liveCaptions:
+  notice:
+    stopped: "실시간 자막이 중지되었습니다"
+    replaced: "다른 탭에서 실시간 자막을 시작하여 여기에서는 중지되었습니다"
+    navigated: "페이지가 바뀌어 실시간 자막이 중지되었습니다. Read Frog 아이콘을 클릭하면 다시 시작할 수 있습니다"
+    audio_ended: "탭의 소리가 끝나 실시간 자막이 중지되었습니다"
+    connection_lost: "연결이 끊겨 실시간 자막이 중지되었습니다. 다시 시작해 주세요"
+    quota_exhausted: "이번 달 AI 자막 시간을 모두 사용하여 실시간 자막이 중지되었습니다"
+    signed_out: "실시간 자막을 사용하려면 Read Frog에 로그인하세요"
+    membership_required: "실시간 자막에는 Pro 또는 Ultra 구독이 필요합니다"
+    payment_required: "실시간 자막을 계속 사용하려면 결제 수단을 업데이트하세요"
+    idle: "30분 동안 소리가 없어 실시간 자막이 중지되었습니다"
+    server_shutdown: "서버가 다시 시작되어 실시간 자막이 중지되었습니다. 잠시 후 다시 시도하세요"
+    recognition_failed: "음성 인식에 실패하여 실시간 자막이 중지되었습니다. 나중에 다시 시도하세요"
+    server_error: "서버 오류로 실시간 자막이 중지되었습니다. 나중에 다시 시도하세요"
+    not_granted: "실시간 자막을 시작하려면 도구 모음의 Read Frog 아이콘을 클릭하세요"
+    page_unreachable: "이 페이지에는 실시간 자막을 표시할 수 없습니다. 페이지를 새로 고치거나 이 사이트에서 Read Frog가 켜져 있는지 확인하세요"
+    failed: "이 탭에서 실시간 자막을 시작할 수 없습니다"
+    no_player: "이 페이지에서 소리가 나는 플레이어를 찾지 못했습니다"
+    protected: "이 플레이어의 콘텐츠는 보호되어 있어 자막을 만들 수 없습니다"
+    silent_source: "이 사이트는 소리를 읽는 것을 허용하지 않아 자막을 만들 수 없습니다"
 contextMenu:
+  liveCaptions: "실시간 자막 시작 또는 중지"
   translate: 번역
   translateSelection: '"%s" 번역'
   readAloudSelection: '"%s" 읽어주기'
@@ -280,6 +303,15 @@ popup:
     language: 음성 언어
     chinese: 중국어
     translateWhileSpeaking: 문장이 끝나기 전에 번역
+    start: "실시간 자막"
+    stop: "실시간 자막 중지"
+    status:
+      connecting: "연결 중…"
+      listening: "듣는 중"
+      silent: "소리가 없어 일시 중지됨"
+      reconnecting: "다시 연결 중…"
+      otherTab: "다른 탭에서 실행 중"
+      remaining: "$1분 남음"
   hub:
     tooltip: 여러 번역 모델로 동시에 텍스트 번역
   usage:
@@ -2507,6 +2539,7 @@ subtitles:
     aiVideoMismatch: 이 영상이 원래 게시물과 일치하지 않습니다. 게시물 페이지를 열고 다시 시도하세요
     aiLiveReplayUnsupported: 라이브 스트리밍과 다시보기는 아직 AI 자막을 지원하지 않습니다
     aiLiveStreamUnsupported: 진행 중인 라이브 스트리밍은 아직 AI 자막을 지원하지 않습니다. 다시보기가 올라온 뒤 요청하세요
+    useLiveCaptions: "재생하면서 자막을 보려면 도구 모음의 Read Frog 아이콘을 클릭하고 ‘실시간 자막’을 선택하세요"
     aiPrivateVideoUnsupported: 비공개 동영상은 AI 자막을 만들 수 없습니다. YouTube 스튜디오에서 공개 상태를 ‘일부 공개’로 바꾸고 이 페이지를 새로고침한 뒤 다시 시도해 주세요
     aiStillProcessing: 아직 전사가 진행 중입니다. 몇 분 후 다시 클릭해 주세요
     aiRequestFailed: AI 자막 요청에 실패했습니다. 잠시 후 다시 시도해 주세요

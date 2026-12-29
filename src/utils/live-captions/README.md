@@ -11,8 +11,8 @@ translates and shows them. Change an interface below here first, then in the cod
 | Capture               | Reads a tab's audio as chunks                                     | `audio-source.ts` (interface), `offscreen/tab-audio-source.ts` (Chromium), `background/player-audio-source.ts` with `player-capture/` (Firefox) | protocol                                |
 | Transport and session | One session: silence, connection, reconnecting, minutes, stopping | `session.ts`, `silence-gate.ts`, `server-messages.ts`, `metrics.ts`                                                                             | protocol, the capture **interface**     |
 | Control               | Which tab runs, one at a time; start, stop, page changes, notices | `background/live-captions.ts`, `background/live-captions-backend.ts` (one per browser), `session-host.ts`, `messages.ts`                        | all of the above                        |
-| Translation           | Splits words into sentences and translates them                   | `caption-pipeline.ts`, `word-segmenter.ts`                                                                                                      | protocol                                |
-| Display               | The caption box, on any page                                      | `caption-display.ts` and the page's UI                                                                                                          | protocol, the translation module's view |
+| Translation           | Splits words into sentences and translates them                   | `caption-pipeline.ts`, `sentence-splitter.ts`, `translate-caption.ts`                                                                           | protocol                                |
+| Display               | The caption box, on any page                                      | `content-runtime/live-captions/`, `caption-display.ts`                                                                                          | protocol, the translation module's view |
 
 ```
 page:                        display -> translation -> protocol
@@ -54,6 +54,7 @@ what this version does not know.
 - Silence is not sent, so it uses no minutes. Offsets count the audio sent on this connection.
 - `ended` with `server_shutdown`, or a close with no `ended`, makes the extension connect again. Every other
   reason ends the session and is shown to the reader.
+- The tries start over once a connection has brought words or stayed open 30 s, not when it is `ready`.
 - While there is no connection, the newest 10 s of audio is held and sent once the next one is ready.
 
 ## 2. Audio source
@@ -93,6 +94,9 @@ server sends it: older versions ignore fields they do not know.
 
 After a lost connection the last partial comes as a `final`, and there is no second `listening`.
 
+Before a start the page is asked with `liveCaptionsCanShow`. One that does not answer, as where the site is
+turned off, gets no captions and costs no minutes; the same goes for a `listening` that does not arrive.
+
 `LiveCaptionsState`, read with `liveCaptionsState`, is for controls: tab, language, phase, whether the tab is
 silent, and the seconds left.
 
@@ -110,14 +114,26 @@ interface TranslationContext {
 ```
 
 - `options` also holds `onPartial` for streaming and an `AbortSignal`.
-- Machine translators ignore the context, and take the source language from `listening`.
+- Machine translators ignore the context. The source language is the one in `listening`, not the setting:
+  after a change the setting is ahead of what is being recognized.
 - `previousSentences` starts empty at every `listening`.
-- A translation is shown as final only when it is complete and was made for exactly the finalized text.
+- A finished sentence shows the translation it had while it was being said, until its own is as long. It
+  changes no more once `translating` is false.
+- With `liveCaptions.translateWhileSpeaking` off, a sentence is translated only once it has ended. The
+  pipeline asks each time, so a change counts from the next word.
+- A finished sentence that is no longer `translating` and has no `translation` got none, after one retry.
 
 ## 5. Caption box
 
-The box takes `CaptionDisplayLine[]`, or null for nothing to show: `{key, text, translation}`.
+`LiveCaption` in `content-runtime/live-captions/atoms.ts`: `{lines, layer, notice?}`, or null for nothing to
+show. A line is `{key, text, translation}`.
 
 - `key` is `f<n>` while sentence `n` is forming and `c<n>` once it is final, so the box keeps its place.
-- A `c` line's `text` never changes, and its translation is set once.
-- `translation` is empty until there is one. Before the first words, one line with the key `listening` says so.
+- A `c` line's `text` never changes. `translation` is empty until there is one.
+- Before the first words, one line with the key `listening` says so.
+- `layer` is `player` where the page has a video subtitles layer to see, otherwise `page`. The top frame alone
+  shows captions, so a tab never has two boxes.
+- `notice` takes the translation's row while translations fail. Why captions ended is a toast (`notices.ts`),
+  and connection and minutes are in the popup: the box repeats none of it.
+- Font, colours and position are the video subtitles' settings. The spoken language, what is shown and
+  `translateWhileSpeaking` are `liveCaptions` in the config.

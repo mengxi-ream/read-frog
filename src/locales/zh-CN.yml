@@ -32,6 +32,7 @@ liveCaptions:
     recognition_failed: "语音识别出错，实时字幕已停止，请稍后再试"
     server_error: "服务器出错，实时字幕已停止，请稍后再试"
     not_granted: "请点工具栏上的陪读蛙图标来开启实时字幕"
+    page_unreachable: "这个页面显示不了实时字幕。请刷新页面，或检查是否对这个网站关闭了陪读蛙"
     failed: "无法在这个标签页开启实时字幕"
     no_player: "这个页面上没有找到有声音的播放器"
     protected: "播放器的内容受版权保护，无法生成字幕"

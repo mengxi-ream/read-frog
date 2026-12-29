@@ -8,6 +8,7 @@ import {
   MAX_HELD_CHUNKS,
   MAX_UNSENT_BYTES,
   RECONNECT_DELAYS_MS,
+  STABLE_CONNECTION_MS,
   STOP_TIMEOUT_MS,
 } from "../session"
 
@@ -262,6 +263,39 @@ describe("createLiveCaptionsSession", () => {
     expect(events.at(-1)).toEqual({ kind: "ended", reason: "connection_lost" })
     expect(sockets).toHaveLength(RECONNECT_DELAYS_MS.length + 1)
   })
+
+  it("gives up on a server that drops every connection as soon as it is ready", async () => {
+    const { session, sockets, events } = setup()
+    await session.start()
+    for (const delay of RECONNECT_DELAYS_MS) {
+      sockets.at(-1)!.ready()
+      sockets.at(-1)!.drop()
+      vi.advanceTimersByTime(delay)
+    }
+    sockets.at(-1)!.ready()
+    sockets.at(-1)!.drop()
+    vi.runAllTimers()
+    expect(events.at(-1)).toEqual({ kind: "ended", reason: "connection_lost" })
+    expect(sockets).toHaveLength(RECONNECT_DELAYS_MS.length + 1)
+  })
+
+  it.each(["words", "time"])(
+    "starts its tries over after a connection that gave %s",
+    async (sign) => {
+      const { session, sockets, events } = setup()
+      await session.start()
+      for (let i = 0; i < RECONNECT_DELAYS_MS.length * 2; i++) {
+        sockets.at(-1)!.ready()
+        if (sign === "words")
+          sockets.at(-1)!.say({ type: "final", text: "Hi.", offsetMs: 0, durationMs: 100 })
+        else vi.advanceTimersByTime(STABLE_CONNECTION_MS)
+        sockets.at(-1)!.drop()
+        vi.advanceTimersByTime(RECONNECT_DELAYS_MS[0])
+      }
+      expect(sockets).toHaveLength(RECONNECT_DELAYS_MS.length * 2 + 1)
+      expect(events.some(({ kind }) => kind === "ended")).toBe(false)
+    },
+  )
 
   it("skips audio a slow network can't take", async () => {
     const { session, sockets, hear } = setup()

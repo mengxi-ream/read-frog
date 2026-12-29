@@ -1,6 +1,7 @@
 import type {
   LiveCaptionsEvent,
   LiveCaptionsNotice,
+  LiveCaptionsStartError,
   LiveCaptionsStartResponse,
 } from "@/utils/live-captions/protocol"
 import { browser, storage } from "#imports"
@@ -45,19 +46,37 @@ function notify(tabId: number, notice: LiveCaptionsNotice) {
 
 /** Passes an event to the captioned tab, whose top page alone shows captions. */
 function relay(tabId: number, event: LiveCaptionsEvent) {
-  void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {})
+  void sendLiveCaptionsMessage("liveCaptionsEvent", event, topFrame(tabId)).catch(() => {
+    if (event.kind === "listening") void inTurn(() => stopUnseen(tabId))
+  })
   if (event.kind !== "ended" || UNANNOUNCED_ENDS.includes(event.reason)) return
   void notify(tabId, event.reason)
 }
 
-async function startSession(tabId: number): Promise<LiveCaptionsStartResponse> {
+/**
+ * Whether the page can show captions. Nothing answers where Read Frog is turned off for the site,
+ * on the browser's own pages, or in a tab open since before the extension was installed.
+ */
+function canShowCaptions(tabId: number) {
+  return sendLiveCaptionsMessage("liveCaptionsCanShow", undefined, topFrame(tabId))
+    .then((answer) => answer)
+    .catch(() => false)
+}
+
+async function startSession(
+  tabId: number,
+  refusal: LiveCaptionsStartError,
+): Promise<LiveCaptionsStartResponse> {
   try {
+    if (!(await canShowCaptions(tabId))) return { ok: false, error: "page_unreachable" }
     const running = await backend.state()
     // Chrome hands out no second stream for a tab it is already capturing.
     if (running?.tabId === tabId) await backend.stop("replaced")
 
     const capture = await backend.prepare(tabId)
-    if (!capture.ok) return capture
+    if (!capture.ok) {
+      return capture.error === "not_granted" ? { ok: false, error: refusal } : capture
+    }
 
     if (running && running.tabId !== tabId) {
       await backend.stop("replaced")
@@ -89,7 +108,7 @@ export function toggleLiveCaptions(tabId: number) {
       await backend.stop("stopped")
       return
     }
-    const result = await startSession(tabId)
+    const result = await startSession(tabId, "not_granted")
     if (!result.ok) await notify(tabId, result.error)
   })
 }
@@ -100,6 +119,14 @@ async function stopOnNavigation(tabId: number) {
   if (running?.tabId !== tabId || running.phase === "stopping") return
   await pendingNotice.setValue({ tabId, notice: "navigated" })
   await backend.stop("navigated")
+}
+
+/** Minutes must not run for captions nobody sees. */
+async function stopUnseen(tabId: number) {
+  const running = await backend.state()
+  if (running?.tabId === tabId && running.phase !== "stopping") {
+    await backend.stop("page_unreachable")
+  }
 }
 
 async function takeNotice(tabId: number | undefined): Promise<LiveCaptionsNotice | null> {
@@ -113,7 +140,10 @@ export function setupLiveCaptions() {
   onLiveCaptionsMessage("liveCaptionsState", () => backend.state())
   if (!HAS_LIVE_CAPTIONS) return
 
-  onLiveCaptionsMessage("liveCaptionsStart", ({ data }) => inTurn(() => startSession(data.tabId)))
+  onLiveCaptionsMessage("liveCaptionsStart", ({ data }) =>
+    // The popup it comes from was opened with the icon, so being told to click that is no help.
+    inTurn(() => startSession(data.tabId, "failed")),
+  )
   onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => backend.stop("stopped")))
 
   onLiveCaptionsMessage("liveCaptionsRelay", ({ data }) => relay(data.tabId, data.event))

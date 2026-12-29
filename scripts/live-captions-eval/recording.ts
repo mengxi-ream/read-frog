@@ -30,6 +30,9 @@ export interface TranslationEvent {
   source: string
   /** The whole translated line as shown. */
   text: string
+  /** Whether `text` translates all of `source`, and is not still being generated. */
+  complete: boolean
+  /** The last event of the line. */
   final: boolean
 }
 

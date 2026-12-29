@@ -144,7 +144,7 @@ export function countTerms(events: RunEvent[], terms: Term[]) {
 
 export interface Percentiles {
   p50: number
-  p90: number
+  p95: number
   count: number
 }
 
@@ -152,7 +152,7 @@ export function getPercentiles(values: number[]): Percentiles | undefined {
   if (!values.length) return undefined
   const sorted = values.toSorted((a, b) => a - b)
   const at = (share: number) => sorted[Math.ceil(share * sorted.length) - 1]!
-  return { p50: at(0.5), p90: at(0.9), count: sorted.length }
+  return { p50: at(0.5), p95: at(0.95), count: sorted.length }
 }
 
 /** When each unit of the reference was said, spread evenly over its segment. */
@@ -203,6 +203,7 @@ function getDelays(recording: Recording, events: RunEvent[], finals: string[]) {
   const linePositions = align(referenceUnits, lineUnits.flat()).positions
   const lineFirst: number[] = []
   const lineFinal: number[] = []
+  const words: number[] = []
   let offset = 0
   lines.forEach((line, index) => {
     const start = offset
@@ -212,6 +213,15 @@ function getDelays(recording: Recording, events: RunEvent[], finals: string[]) {
     const first = linePositions.findIndex(isInLine)
     const last = linePositions.findLastIndex(isInLine)
     if (first < 0) return
+    linePositions.forEach((position, unit) => {
+      if (!isInLine(position)) return
+      const shown = line.find(
+        (event) =>
+          event.final ||
+          (event.complete && toUnits(event.source, language).length >= position! - start),
+      )
+      words.push(shown ? shown.atMs - spoken[unit]!.endMs : Infinity)
+    })
     const shown = line.find((event) => event.text.trim())
     if (shown) lineFirst.push(shown.atMs - spoken[first]!.startMs)
     const final = line.findLast((event) => event.final)
@@ -222,6 +232,7 @@ function getDelays(recording: Recording, events: RunEvent[], finals: string[]) {
   return {
     firstTranslationMs: firstShown && firstShown.atMs - recording.reference[0]!.startMs,
     recognitionMs: getPercentiles(recognition),
+    wordMs: getPercentiles(words),
     lineFirstMs: getPercentiles(lineFirst),
     lineFinalMs: getPercentiles(lineFinal),
   }
@@ -235,6 +246,8 @@ export interface Scores {
   rewriting: number
   firstTranslationMs?: number
   recognitionMs?: Percentiles
+  /** From a word being said to a translation that takes it in. Infinite if there never was one. */
+  wordMs?: Percentiles
   lineFirstMs?: Percentiles
   lineFinalMs?: Percentiles
 }

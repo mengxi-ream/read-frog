@@ -15,7 +15,30 @@ account:
 dataTypes:
   string: Văn bản
   number: Số
+liveCaptionsCommand: "Bật hoặc dừng phụ đề trực tiếp"
+liveCaptions:
+  notice:
+    stopped: "Phụ đề trực tiếp đã dừng"
+    replaced: "Phụ đề trực tiếp ở đây đã dừng vì được bật ở một thẻ khác"
+    navigated: "Trang đã thay đổi nên phụ đề trực tiếp đã dừng. Nhấp vào biểu tượng Read Frog để bật lại"
+    audio_ended: "Phụ đề trực tiếp đã dừng vì âm thanh của thẻ đã kết thúc"
+    connection_lost: "Phụ đề trực tiếp đã dừng do mất kết nối. Hãy thử bật lại"
+    quota_exhausted: "Phụ đề trực tiếp đã dừng vì đã dùng hết số phút phụ đề AI của tháng này"
+    signed_out: "Đăng nhập Read Frog để dùng phụ đề trực tiếp"
+    membership_required: "Phụ đề trực tiếp cần gói Pro hoặc Ultra"
+    payment_required: "Cập nhật phương thức thanh toán để tiếp tục dùng phụ đề trực tiếp"
+    idle: "Phụ đề trực tiếp đã dừng sau 30 phút không có âm thanh"
+    server_shutdown: "Phụ đề trực tiếp đã dừng vì máy chủ đang khởi động lại. Hãy thử lại sau giây lát"
+    recognition_failed: "Phụ đề trực tiếp đã dừng vì nhận dạng giọng nói thất bại. Hãy thử lại sau"
+    server_error: "Phụ đề trực tiếp đã dừng do lỗi máy chủ. Hãy thử lại sau"
+    not_granted: "Để bật phụ đề trực tiếp, hãy nhấp vào biểu tượng Read Frog trên thanh công cụ"
+    page_unreachable: "Trang này không hiển thị được phụ đề trực tiếp. Hãy tải lại trang hoặc kiểm tra xem Read Frog có đang bật cho trang web này không"
+    failed: "Không thể bật phụ đề trực tiếp ở thẻ này"
+    no_player: "Không tìm thấy trình phát có âm thanh trên trang này"
+    protected: "Nội dung của trình phát này được bảo vệ nên không thể tạo phụ đề"
+    silent_source: "Trang web này không cho đọc âm thanh nên không thể tạo phụ đề"
 contextMenu:
+  liveCaptions: "Bật hoặc dừng phụ đề trực tiếp"
   translate: Dịch
   translateSelection: Dịch "%s"
   readAloudSelection: Đọc to "%s"
@@ -280,6 +303,15 @@ popup:
     language: Ngôn ngữ nói
     chinese: Tiếng Trung
     translateWhileSpeaking: Dịch ngay khi câu chưa nói hết
+    start: "Phụ đề trực tiếp"
+    stop: "Dừng phụ đề trực tiếp"
+    status:
+      connecting: "Đang kết nối…"
+      listening: "Đang nghe"
+      silent: "Tạm dừng vì không có âm thanh"
+      reconnecting: "Đang kết nối lại…"
+      otherTab: "Đang bật ở thẻ khác"
+      remaining: "Còn $1 phút"
   hub:
     tooltip: Dịch văn bản với nhiều mô hình đồng thời
   usage:
@@ -2507,6 +2539,7 @@ subtitles:
     aiVideoMismatch: Video này không khớp với bài đăng chứa nó. Hãy mở trang của bài đăng rồi thử lại
     aiLiveReplayUnsupported: Phụ đề AI chưa hỗ trợ buổi phát trực tiếp và bản phát lại của chúng
     aiLiveStreamUnsupported: Phụ đề AI chưa hỗ trợ buổi phát trực tiếp đang diễn ra. Hãy yêu cầu sau khi có bản phát lại
+    useLiveCaptions: "Để xem phụ đề trong khi phát, hãy nhấp vào biểu tượng Read Frog trên thanh công cụ và chọn Phụ đề trực tiếp"
     aiPrivateVideoUnsupported: Không thể tạo phụ đề AI cho video riêng tư. Hãy đổi chế độ hiển thị của video thành “Không công khai” trong YouTube Studio, rồi tải lại trang này và thử lại
     aiStillProcessing: Quá trình phiên âm vẫn đang chạy — hãy bấm lại sau vài phút
     aiRequestFailed: Yêu cầu phụ đề AI thất bại, vui lòng thử lại sau

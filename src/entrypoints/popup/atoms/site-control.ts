@@ -12,6 +12,13 @@ export function isInSiteControlList(patterns: string[], url: string): boolean {
 export const isCurrentSiteInWhitelistAtom = atom<boolean>(false)
 export const isCurrentSiteInBlacklistAtom = atom<boolean>(false)
 
+/** Whether the reader has turned Read Frog off on this site: its page then runs none of it. */
+export const isCurrentSiteBlockedAtom = atom((get) =>
+  get(configFieldsAtomMap.siteControl).mode === "whitelist"
+    ? !get(isCurrentSiteInWhitelistAtom)
+    : get(isCurrentSiteInBlacklistAtom),
+)
+
 async function toggleSiteInPatterns(
   get: Getter,
   set: Setter,

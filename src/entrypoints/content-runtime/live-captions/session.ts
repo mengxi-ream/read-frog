@@ -25,7 +25,7 @@ const FINAL_HOLD_MS = 6_000
  * twice, and nothing said since has one either.
  */
 function isTranslationFailing(lines: CaptionLine[]): boolean {
-  return lines.findLast((line) => line.translation || line.failed)?.translation === ""
+  return lines.findLast((line) => line.translation || !line.translating)?.translation === ""
 }
 
 export interface LiveCaptionsSession {
