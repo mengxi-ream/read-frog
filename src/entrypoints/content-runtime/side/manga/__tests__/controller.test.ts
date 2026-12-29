@@ -995,22 +995,53 @@ describe("telling a chapter from the rest of the site", () => {
     expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: true })
   })
 
-  it("takes the button away once the reader left the chapter, though manga stays on", async () => {
-    const controller = await load()
-    scrollTo(1)
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(1000)
+  // Taken away and put back at every page turn, the button would pull the frog's column about.
+  it.each([
+    ["on", true],
+    ["off", false],
+  ])(
+    "keeps the button between two pages, not once the reader left, with manga %s",
+    async (_, enabled) => {
+      const controller = await load()
+      scrollTo(1)
+      if (enabled) await controller.turnOn("button")
 
-    // Between two pages, a reader may show none for a moment.
+      // A reader that puts in a new element for each page has none for a moment.
+      document.body.replaceChildren()
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled })
+      chapter(1)
+      await vi.advanceTimersByTimeAsync(9000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled })
+
+      document.body.replaceChildren()
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled })
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(controller.getSnapshot()).toMatchObject({ available: false, enabled })
+
+      chapter(3)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled })
+    },
+  )
+
+  it("shows its hint on a page to translate, not where the button only stays a while", async () => {
+    const other = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) =>
+      type === "claimSiteIntro" ? true : await other(type, data),
+    )
+    const controller = await load()
+    controller.setButtonMounted(true)
+    controller.setConfig({ ...CONFIG, siteIntros: { ...CONFIG.siteIntros, enabled: true } })
+    await vi.advanceTimersByTimeAsync(1000)
     document.body.replaceChildren()
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
-    await vi.advanceTimersByTimeAsync(5000)
-    expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: true })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, hint: false })
 
     chapter(3)
-    await vi.advanceTimersByTimeAsync(1000)
-    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, hint: true })
   })
 })
 

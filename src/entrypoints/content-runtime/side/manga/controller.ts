@@ -51,7 +51,7 @@ const PAGES_AHEAD = 4
 const DWELL_MS = 500
 /** Turned on, and no page found this long after: the reader is told. */
 const NOT_FOUND_AFTER_MS = 3000
-/** While it is on, the button stays this long without a page: a reader may be between two. */
+/** The button stays this long without a page: a reader may be between two. */
 const LEFT_AFTER_MS = 5000
 /** A finished page's bar shows this long, then waits for the pointer. */
 const DONE_BAR_MS = 2000
@@ -314,7 +314,7 @@ export class MangaController {
       this.betaOn() &&
       this.access !== null &&
       this.access !== "denied" &&
-      (this.pages.size > 0 || (this.enabled && Date.now() - this.hadPagesAt < LEFT_AFTER_MS))
+      (this.pages.size > 0 || Date.now() - this.hadPagesAt < LEFT_AFTER_MS)
     )
   }
 
@@ -691,9 +691,7 @@ export class MangaController {
       this.resolveSite()
       this.emit()
     }
-    if (this.pages.size > 0) {
-      this.hadPagesAt = Date.now()
-    } else {
+    if (this.pages.size === 0) {
       // A reader may open its pages with nothing but a change of size.
       this.scan()
       if (this.snapshot.available && !this.isAvailable()) this.emit()
@@ -715,6 +713,7 @@ export class MangaController {
   private scan() {
     const site = this.site
     if (!site || this.disposed) return
+    if (this.pages.size > 0) this.hadPagesAt = Date.now()
     let found = this.findPages(site)
     // A rule may go by a picture's neighbours (`:only-child`), and its translation is one.
     const crowded = [...this.pages.values()].filter(
@@ -1114,6 +1113,8 @@ export class MangaController {
     this.hintTimer = setTimeout(() => {
       if (
         !this.snapshot.available ||
+        // The button may only be staying (`LEFT_AFTER_MS`).
+        this.pages.size === 0 ||
         this.enabled ||
         !this.buttonMounted ||
         isTyping() ||
