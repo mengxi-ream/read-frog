@@ -49,18 +49,18 @@ describe.each([
   ["with punctuation", LIVE_NEWS_TRUETEXT_REPLAY],
   ["without punctuation", LIVE_NEWS_NOPUNCT_REPLAY],
 ])("a recorded news stream %s", (_name, events) => {
-  it("never changes a finished sentence or its translation", async () => {
+  it("never changes a finished sentence, nor its translation once complete", async () => {
     const changes: string[] = []
     const finished = new Map<string, { text: string; translation: string }>()
     for (const { lines } of await play(events)) {
-      for (const { key, text, translation, tentative } of lines) {
+      for (const { key, text, translation, translating, tentative } of lines) {
         if (tentative) continue
         const before = finished.get(key)
         if (before && before.text !== text) changes.push(`${before.text} → ${text}`)
         if (before?.translation && before.translation !== translation) {
           changes.push(`${before.translation} → ${translation}`)
         }
-        finished.set(key, { text, translation })
+        finished.set(key, { text, translation: translating ? "" : translation })
       }
     }
     expect(finished.size).toBeGreaterThan(0)
@@ -83,10 +83,10 @@ describe.each([
     }
   })
 
-  it("shows the first translation within 3 seconds of the first words", async () => {
+  it("shows the first translation within 1.5 seconds of the first words", async () => {
     const frames = await play(events)
     const first = frames.find(({ lines }) => lines.some((line) => line.translation))
-    expect(first!.atMs - events[0]!.atMs).toBeLessThan(3_000)
+    expect(first!.atMs - events[0]!.atMs).toBeLessThan(1_500)
   })
 })
 
