@@ -35,6 +35,10 @@ const SEARCHABLE_ROUTES = new Set(SEARCH_ITEMS.map((item) => item.route))
 // One row per AI action, named after it: the actions are the user's list, not settings.
 const ACTION_NAME_PREFIX = "options.selectionToolbar.customActions.templates."
 
+// The first page rendered loads the whole options app, which takes over five seconds
+// when every worker is busy.
+const PAGE_LOAD_TIMEOUT_MS = 15_000
+
 const PAGE_PATHS = ROUTE_DEFS.map((def) => def.path).filter((path) => !path.includes(":"))
 
 async function renderPage(path: string) {
@@ -54,7 +58,7 @@ async function renderPage(path: string) {
       </QueryClientProvider>
     </Provider>,
   )
-  await screen.findByRole("heading", { level: 1 }, { timeout: 5000 })
+  await screen.findByRole("heading", { level: 1 }, { timeout: PAGE_LOAD_TIMEOUT_MS })
 }
 
 /** The heading's own words, without a badge or button rendered inside it. */
@@ -84,15 +88,21 @@ describe("settings search", () => {
     cleanup()
   })
 
-  it.each(PAGE_PATHS)("finds every page, section and row heading on %s", async (path) => {
-    await renderPage(path)
+  it.each(PAGE_PATHS)(
+    "finds every page, section and row heading on %s",
+    async (path) => {
+      await renderPage(path)
 
-    const unreachable = Array.from(document.querySelectorAll("h1, h2, h3"))
-      .map((heading) => ({ heading, key: ownText(heading) }))
-      .filter(({ key }) => /^[a-z]\w*(?:\.\w+)+$/i.test(key) && !key.startsWith(ACTION_NAME_PREFIX))
-      .filter(({ heading, key }) => !isReachable(heading, key))
-      .map(({ key }) => key)
+      const unreachable = Array.from(document.querySelectorAll("h1, h2, h3"))
+        .map((heading) => ({ heading, key: ownText(heading) }))
+        .filter(
+          ({ key }) => /^[a-z]\w*(?:\.\w+)+$/i.test(key) && !key.startsWith(ACTION_NAME_PREFIX),
+        )
+        .filter(({ heading, key }) => !isReachable(heading, key))
+        .map(({ key }) => key)
 
-    expect(unreachable).toEqual([])
-  })
+      expect(unreachable).toEqual([])
+    },
+    PAGE_LOAD_TIMEOUT_MS + 5000,
+  )
 })
