@@ -8,6 +8,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
+import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { ensureAiSubtitlesAccess } from "@/utils/subtitles/ai/access-guard"
 import { showAiSubtitlesWallToast } from "@/utils/subtitles/toast"
 import { subtitlesSidebarOpenAtom, subtitlesStore } from "../atoms"
@@ -120,8 +121,12 @@ export class SubtitlesStartRequests {
         this.config.isPrivateVideo?.(),
       ])
       if (live) {
+        const message =
+          this.config.liveContentMessage?.() ?? i18n.t("subtitles.errors.aiLiveReplayUnsupported")
         showAiSubtitlesWallToast(
-          this.config.liveContentMessage?.() ?? i18n.t("subtitles.errors.aiLiveReplayUnsupported"),
+          HAS_LIVE_CAPTIONS
+            ? `${message} · ${i18n.t("subtitles.errors.useLiveCaptions")}`
+            : message,
         )
         return
       }

@@ -39,7 +39,7 @@ class ChromeOffscreenPlaybackAdapter implements TTSPlaybackAdapter {
   private activeRun: OffscreenPlaybackRun | null = null
 
   async prepare(): Promise<void> {
-    await ensureOffscreenDocument("AUDIO_PLAYBACK")
+    await ensureOffscreenDocument()
   }
 
   async play(request: TTSPlaybackStartRequest): Promise<TTSPlaybackStartResponse> {
@@ -65,9 +65,7 @@ class ChromeOffscreenPlaybackAdapter implements TTSPlaybackAdapter {
         return await sendMessage("ttsOffscreenPlay", request)
       } catch (error) {
         // The document was gone before the message arrived, or closed while it
-        // was waiting. Chrome closes an AUDIO_PLAYBACK document after 30 s
-        // without sound, and sound cancels that timer, so a speech chunk that
-        // was cut off by it had not been heard yet: playing it again is safe.
+        // was waiting: playing the chunk again is better than losing it.
         if (!isMissingReceiverError(error) && !isClosedMessageChannelError(error)) {
           throw error
         }

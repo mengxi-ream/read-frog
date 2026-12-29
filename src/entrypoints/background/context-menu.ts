@@ -15,12 +15,14 @@ import {
 import {
   getSelectionContextMenuItems,
   getSelectionMenuAction,
+  MENU_ID_LIVE_CAPTIONS,
   MENU_ID_TRANSLATE,
   PAGE_CONTEXT_MENU_ITEM_FEATURES,
 } from "@/utils/context-menu"
 import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { IN_PAGE_PANEL_PAGE } from "@/utils/in-page-panel"
+import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import {
@@ -28,6 +30,7 @@ import {
   setPageTranslationEnabled,
 } from "@/utils/page-translation-state"
 import { ensureInitializedConfig } from "./config"
+import { toggleLiveCaptions } from "./live-captions"
 import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/context-menu")
@@ -147,6 +150,15 @@ async function updateContextMenuItems(config: Config) {
     for (const item of getSelectionContextMenuItems(config)) {
       browser.contextMenus.create({ ...item, contexts: ["selection"] })
     }
+
+    if (HAS_LIVE_CAPTIONS) {
+      browser.contextMenus.create({
+        id: MENU_ID_LIVE_CAPTIONS,
+        title: i18n.t("contextMenu.liveCaptions"),
+        // Not "page": a second item there would push "Translate" down into a submenu.
+        contexts: ["video", "audio", "action"],
+      })
+    }
   }
 
   // Update translate menu title for current tab
@@ -209,6 +221,11 @@ async function handleContextMenuClick(
 
   if (info.menuItemId === MENU_ID_TRANSLATE) {
     await handleTranslateClick(tab.id, tab.url)
+    return
+  }
+
+  if (info.menuItemId === MENU_ID_LIVE_CAPTIONS) {
+    await toggleLiveCaptions(tab.id)
     return
   }
 

@@ -42,6 +42,7 @@ import { setupHostedAiStatusHandler } from "./hosted-ai-status"
 import { setupIframeInjection } from "./iframe-injection"
 import { createInPagePanels, setupInPagePanelMessageHandler } from "./in-page-panel"
 import { setupInPagePopupMessageHandler } from "./in-page-popup"
+import { setupLiveCaptions } from "./live-captions"
 import { setupLLMGenerateTextMessageHandlers } from "./llm-generate-text"
 import { initMockData } from "./mock-data"
 import { newUserGuide } from "./new-user-guide"
@@ -231,6 +232,7 @@ export default defineBackground({
     setupEdgeTTSMessageHandlers()
     setupLLMGenerateTextMessageHandlers()
     setupTTSPlaybackMessageHandlers()
+    setupLiveCaptions()
     void initMockData()
 
     // Setup on-demand iframe injection after page translation is enabled.

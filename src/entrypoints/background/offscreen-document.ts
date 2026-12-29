@@ -2,26 +2,23 @@ import { browser } from "#imports"
 
 /**
  * Chrome's offscreen document: an extension page with a DOM that the
- * background service worker does not have. Read-aloud plays speech in it, and
- * Chat's `read_url` turns pages into text in it. Firefox has none: its
- * background is a page with a DOM of its own, where both happen instead.
+ * background service worker does not have. Read-aloud plays speech in it,
+ * Chat's `read_url` turns pages into text in it, and live captions capture a
+ * tab's audio in it. Firefox has none: its background is a page with a DOM of
+ * its own.
  *
- * Chrome allows one at a time. Whichever feature needs it first creates it,
- * for its own reason, and the other uses it as it is. Chrome closes one made
- * for AUDIO_PLAYBACK after 30 s without sound; one made for DOM_PARSER stays
- * open. A feature that finds it gone creates it again.
+ * Chrome allows one at a time, and fixes its reasons when it opens, so
+ * whichever feature needs it first opens it for all of them. Opened for
+ * AUDIO_PLAYBACK alone, Chrome would close it after 30 s without sound, in the
+ * middle of a capture or a parse; the other reasons keep it open.
  */
 
 const OFFSCREEN_DOCUMENT_PATH = "/offscreen.html" as const
 const OFFSCREEN_DOCUMENT_URL = browser.runtime.getURL(OFFSCREEN_DOCUMENT_PATH)
 
-export type OffscreenReason = "AUDIO_PLAYBACK" | "DOM_PARSER"
-
-const JUSTIFICATIONS: Record<OffscreenReason, string> = {
-  AUDIO_PLAYBACK:
-    "Play synthesized speech from extension context to avoid webpage CSP media restrictions.",
-  DOM_PARSER: "Turn the web pages the side panel's AI Chat reads into text.",
-}
+const REASONS = ["AUDIO_PLAYBACK", "DOM_PARSER", "USER_MEDIA"]
+const JUSTIFICATION =
+  "Play synthesized speech away from webpage CSP media restrictions, turn the web pages the side panel's AI Chat reads into text, and capture a tab's audio for live captions."
 
 interface ChromeRuntimeContext {
   contextType?: string
@@ -91,8 +88,8 @@ async function hasOffscreenDocument(): Promise<boolean> {
 
 let creating: Promise<void> | null = null
 
-/** Makes sure the offscreen document is open, creating it for `reason` if it is not. */
-export async function ensureOffscreenDocument(reason: OffscreenReason): Promise<void> {
+/** Makes sure the offscreen document is open, creating it if it is not. */
+export async function ensureOffscreenDocument(): Promise<void> {
   if (await hasOffscreenDocument()) {
     return
   }
@@ -110,8 +107,8 @@ export async function ensureOffscreenDocument(reason: OffscreenReason): Promise<
     try {
       await offscreen.createDocument({
         url: OFFSCREEN_DOCUMENT_PATH,
-        reasons: [reason],
-        justification: JUSTIFICATIONS[reason],
+        reasons: REASONS,
+        justification: JUSTIFICATION,
       })
     } catch (error) {
       if (!isSingleOffscreenDocumentError(error)) {

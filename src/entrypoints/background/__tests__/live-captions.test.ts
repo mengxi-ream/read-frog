@@ -1,0 +1,152 @@
+import type {
+  LiveCaptionsNotice,
+  LiveCaptionsStartResponse,
+  LiveCaptionsState,
+} from "@/utils/live-captions/protocol"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { browser } from "#imports"
+
+type Handler = (message: { data?: unknown; sender: { tab?: { id: number } } }) => unknown
+
+const mocks = vi.hoisted(() => ({
+  send: vi.fn<(type: string, data?: unknown, target?: unknown) => Promise<unknown>>(),
+  handlers: new Map<string, unknown>(),
+  ensureOffscreenDocument: vi.fn<() => Promise<void>>(async () => {}),
+}))
+
+vi.mock("@/utils/live-captions/messages", () => ({
+  sendLiveCaptionsMessage: mocks.send,
+  onLiveCaptionsMessage: (type: string, handler: unknown) => mocks.handlers.set(type, handler),
+}))
+vi.mock("@/utils/live-captions/support", () => ({ HAS_LIVE_CAPTIONS: true }))
+vi.mock("../offscreen-document", () => ({
+  ensureOffscreenDocument: mocks.ensureOffscreenDocument,
+}))
+
+const getMediaStreamId = vi.fn<(options: { targetTabId: number }) => Promise<string>>()
+let committed: (details: { tabId: number; frameId: number }) => void
+let command: (command: string, tab: { id: number }) => void
+let session: LiveCaptionsState | null
+
+function ask(type: string, data?: unknown, tabId?: number) {
+  const handler = mocks.handlers.get(type) as Handler
+  return handler({ data, sender: { tab: tabId === undefined ? undefined : { id: tabId } } })
+}
+const start = (tabId: number) =>
+  ask("liveCaptionsStart", { tabId }) as Promise<LiveCaptionsStartResponse>
+const takeNotice = (tabId: number) =>
+  ask("liveCaptionsTakeNotice", undefined, tabId) as Promise<LiveCaptionsNotice | null>
+const notices = () =>
+  mocks.send.mock.calls
+    .filter(([type]) => type === "liveCaptionsNotice")
+    .map(([, data, target]) => ({ ...(data as object), ...(target as object) }))
+
+beforeEach(async () => {
+  fakeBrowser.reset()
+  vi.clearAllMocks()
+  mocks.handlers.clear()
+  session = null
+  getMediaStreamId.mockResolvedValue("stream")
+  mocks.send.mockImplementation(async (type, data) => {
+    if (type === "liveCaptionsOffscreenState") return session
+    if (type === "liveCaptionsOffscreenStop") session = null
+    if (type === "liveCaptionsOffscreenStart") {
+      const { tabId, language } = data as LiveCaptionsState
+      session = { tabId, language, phase: "listening", silent: false, remainingSec: 600 }
+      return { ok: true }
+    }
+    return undefined
+  })
+  vi.stubGlobal("browser", browser)
+  Object.assign(browser, {
+    tabCapture: { getMediaStreamId },
+    webNavigation: {
+      onCommitted: { addListener: (listener: typeof committed) => (committed = listener) },
+    },
+    commands: { onCommand: { addListener: (listener: typeof command) => (command = listener) } },
+  })
+  const { setupLiveCaptions } = await import("../live-captions")
+  setupLiveCaptions()
+})
+
+describe("live captions in the background", () => {
+  it("starts on a tab in the chosen language and says it is running", async () => {
+    expect(await start(1)).toEqual({ ok: true })
+    expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenStart", {
+      tabId: 1,
+      language: "en",
+      streamId: "stream",
+    })
+    expect(await ask("liveCaptionsState")).toMatchObject({ tabId: 1, phase: "listening" })
+  })
+
+  it("stops", async () => {
+    await start(1)
+    await ask("liveCaptionsStop")
+    expect(session).toBeNull()
+    expect(notices()).toEqual([])
+  })
+
+  it("stops when asked during a start", async () => {
+    const started = start(1)
+    const stopped = ask("liveCaptionsStop")
+    await Promise.all([started, stopped])
+    expect(session).toBeNull()
+  })
+
+  it("runs on one tab at a time, and tells the first", async () => {
+    await Promise.all([start(1), start(2)])
+    expect(session).toMatchObject({ tabId: 2 })
+    expect(notices()).toEqual([{ notice: "replaced", tabId: 1, frameId: 0 }])
+  })
+
+  it("leaves the running tab alone when another can't be captured", async () => {
+    await start(1)
+    getMediaStreamId.mockRejectedValueOnce(new Error("not invoked"))
+    expect(await start(2)).toEqual({ ok: false, error: "not_granted" })
+    expect(session).toMatchObject({ tabId: 1 })
+  })
+
+  it("stops when the page reloads or changes, and the next page says so once", async () => {
+    await start(1)
+    committed({ tabId: 1, frameId: 0 })
+    // Asked at once: the new page may be faster than the stop.
+    expect(await takeNotice(1)).toBe("navigated")
+    expect(session).toBeNull()
+    expect(await takeNotice(1)).toBeNull()
+  })
+
+  it("goes on when another tab or a frame in the page navigates", async () => {
+    await start(1)
+    committed({ tabId: 2, frameId: 0 })
+    committed({ tabId: 1, frameId: 5 })
+    expect(await takeNotice(1)).toBeNull()
+    expect(session).toMatchObject({ tabId: 1 })
+  })
+
+  it("toggles by key, and says in the page why it did not start", async () => {
+    command("toggle-live-captions", { id: 1 })
+    await takeNotice(1)
+    expect(session).toMatchObject({ tabId: 1 })
+    command("toggle-live-captions", { id: 1 })
+    await takeNotice(1)
+    expect(session).toBeNull()
+
+    getMediaStreamId.mockRejectedValueOnce(new Error("not invoked"))
+    command("toggle-live-captions", { id: 1 })
+    await takeNotice(1)
+    expect(notices()).toEqual([{ notice: "not_granted", tabId: 1, frameId: 0 }])
+  })
+
+  it("passes events to the top page, with a notice only for an end the reader did not ask for", async () => {
+    ask("liveCaptionsRelay", { tabId: 1, event: { kind: "ended", reason: "quota_exhausted" } })
+    ask("liveCaptionsRelay", { tabId: 1, event: { kind: "ended", reason: "stopped" } })
+    expect(mocks.send).toHaveBeenCalledWith(
+      "liveCaptionsEvent",
+      { kind: "ended", reason: "quota_exhausted" },
+      { tabId: 1, frameId: 0 },
+    )
+    expect(notices()).toEqual([{ notice: "quota_exhausted", tabId: 1, frameId: 0 }])
+  })
+})

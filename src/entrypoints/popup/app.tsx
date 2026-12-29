@@ -5,10 +5,12 @@ import { UserAccountMenuPopup } from "@/components/user-account-menu"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { authClient } from "@/utils/auth/auth-client"
 import { i18n } from "@/utils/i18n"
+import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { openOptionsPage } from "@/utils/navigation"
 import { version } from "../../../package.json"
 import { AISmartContext } from "./components/ai-smart-context"
 import LanguageOptionsSelector from "./components/language-options-selector"
+import { LiveCaptionsControl } from "./components/live-captions-control"
 import { MoreMenu } from "./components/more-menu"
 import { PopupTiles } from "./components/popup-tiles"
 import ProvidersField from "./components/providers-field"
@@ -18,6 +20,7 @@ import TranslateButton from "./components/translate-button"
 import { TranslationHubButton } from "./components/translation-hub-button"
 import TranslationModeSelector from "./components/translation-mode-selector"
 import { UsageRing } from "./components/usage-ring"
+import { popupHost } from "./host"
 
 /**
  * Whether the session has been read at least once. A signed-out session goes back to pending
@@ -65,6 +68,8 @@ function App() {
               <TranslateButton className="min-w-0 flex-1" />
             </div>
           )}
+          {/* Chrome grants no capture from a popup in the page, only from the toolbar's. */}
+          {HAS_LIVE_CAPTIONS && popupHost().kind !== "page" && <LiveCaptionsControl />}
           <PopupTiles />
         </div>
         {/* Out of flow on purpose: the card appears on its own schedule, and letting it

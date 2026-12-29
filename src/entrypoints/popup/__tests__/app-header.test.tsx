@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import App from "../app"
+import { popupHost, setPopupHost } from "../host"
 
 const state = vi.hoisted(() => ({ sessionPending: false }))
 
@@ -31,6 +32,9 @@ vi.mock("@/components/config-sync/config-sync-notices", () => ({
 }))
 vi.mock("../components/ai-smart-context", () => ({ AISmartContext: stub("ai-smart-context") }))
 vi.mock("../components/language-options-selector", () => ({ default: stub("languages") }))
+vi.mock("../components/live-captions-control", () => ({
+  LiveCaptionsControl: stub("live-captions"),
+}))
 vi.mock("../components/more-menu", () => ({ MoreMenu: () => null }))
 vi.mock("../components/popup-tiles", () => ({ PopupTiles: stub("tiles") }))
 vi.mock("../components/providers-field", () => ({ default: stub("providers") }))
@@ -64,5 +68,20 @@ describe("popup header", () => {
     state.sessionPending = true
     rerender(<App />)
     expect(headerButtons()).toEqual(["translation-hub", "usage-ring", "simple-mode"])
+  })
+})
+
+describe("live captions in the popup", () => {
+  const toolbar = popupHost()
+  afterEach(() => setPopupHost(toolbar))
+
+  it("shows them in the toolbar's popup only, where the browser allows a capture", () => {
+    const { unmount } = render(<App />)
+    expect(screen.getByTestId("live-captions")).toBeInTheDocument()
+    unmount()
+
+    setPopupHost({ ...toolbar, kind: "page" })
+    render(<App />)
+    expect(screen.queryByTestId("live-captions")).not.toBeInTheDocument()
   })
 })

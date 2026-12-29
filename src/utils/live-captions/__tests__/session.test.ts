@@ -1,0 +1,324 @@
+import type { AudioSource, AudioSourceSink } from "../audio-source"
+import type { LiveCaptionsEvent, ServerMessage } from "../protocol"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { AudioSourceError } from "../audio-source"
+import { LIVE_AUDIO, STOP_FRAME } from "../protocol"
+import {
+  createLiveCaptionsSession,
+  MAX_HELD_CHUNKS,
+  MAX_UNSENT_BYTES,
+  RECONNECT_DELAYS_MS,
+  STOP_TIMEOUT_MS,
+} from "../session"
+
+class FakeSocket extends EventTarget {
+  bufferedAmount = 0
+  sent: unknown[] = []
+  closed = false
+  constructor(readonly language: string) {
+    super()
+  }
+  send(data: unknown) {
+    this.sent.push(data)
+  }
+  close() {
+    this.closed = true
+  }
+  say(message: ServerMessage) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(message) }))
+  }
+  ready(remainingSec = 600) {
+    this.say({ type: "ready", remainingSec })
+  }
+  drop() {
+    this.dispatchEvent(new Event("close"))
+  }
+  audio() {
+    return this.sent.filter((data) => data instanceof ArrayBuffer)
+  }
+}
+
+const SAMPLES = (LIVE_AUDIO.sampleRate * LIVE_AUDIO.chunkMs) / 1000
+const sound = () => new Int16Array(SAMPLES).fill(8_000).buffer
+const silence = () => new Int16Array(SAMPLES).buffer
+
+function setup(startSource: (sink: AudioSourceSink) => Promise<void> = async () => {}) {
+  const sockets: FakeSocket[] = []
+  const events: LiveCaptionsEvent[] = []
+  const stopSource = vi.fn<() => void>()
+  let sink!: AudioSourceSink
+  const source: AudioSource = {
+    start: (given) => {
+      sink = given
+      return startSource(given)
+    },
+    stop: stopSource,
+  }
+  const session = createLiveCaptionsSession({
+    source,
+    language: "en",
+    connect: (language) => {
+      const socket = new FakeSocket(language)
+      sockets.push(socket)
+      return socket as unknown as WebSocket
+    },
+    onEvent: (event) => events.push(event),
+  })
+  return {
+    session,
+    sockets,
+    events,
+    stopSource,
+    hear: (chunk: ArrayBuffer) => sink.onChunk(chunk),
+    endAudio: () => sink.onEnded("audio_ended"),
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe("createLiveCaptionsSession", () => {
+  it("holds audio until the server is ready, then sends it in order", async () => {
+    const { session, sockets, events, hear } = setup()
+    await session.start()
+    const chunks = [sound(), sound()]
+    for (const chunk of chunks) hear(chunk)
+    expect(sockets[0]!.sent).toEqual([])
+    expect(session.state().phase).toBe("connecting")
+
+    sockets[0]!.ready()
+    expect(sockets[0]!.sent[0]).toBe(chunks[0])
+    expect(sockets[0]!.sent[1]).toBe(chunks[1])
+    expect(events).toEqual([{ kind: "listening", language: "en" }])
+    expect(session.state()).toMatchObject({ phase: "listening", remainingSec: 600 })
+  })
+
+  it("sends nothing while the tab is silent, and goes on when it is not", async () => {
+    const { session, sockets, hear } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    hear(sound())
+    for (let i = 0; i < 50; i++) hear(silence())
+    const sent = sockets[0]!.sent.length
+    for (let i = 0; i < 50; i++) hear(silence())
+    expect(sockets[0]!.sent).toHaveLength(sent)
+    expect(session.state().silent).toBe(true)
+
+    hear(sound())
+    expect(sockets[0]!.sent).toHaveLength(sent + 1)
+    expect(session.state().silent).toBe(false)
+  })
+
+  it("lets the last sentence finish on a stop", async () => {
+    const { session, sockets, events, stopSource, hear } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    session.stop("stopped")
+    expect(stopSource).toHaveBeenCalled()
+    expect(sockets[0]!.sent.at(-1)).toBe(STOP_FRAME)
+    hear(sound())
+    expect(sockets[0]!.audio()).toEqual([])
+
+    sockets[0]!.say({ type: "final", text: "Bye.", offsetMs: 0, durationMs: 100 })
+    sockets[0]!.say({ type: "ended", reason: "stopped", remainingSec: 590 })
+    expect(events.slice(1)).toEqual([
+      { kind: "final", text: "Bye." },
+      { kind: "ended", reason: "stopped" },
+    ])
+    expect(sockets[0]!.closed).toBe(true)
+  })
+
+  it("ends a stop the server never answers", async () => {
+    const { session, sockets, events } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    session.stop("stopped")
+    vi.advanceTimersByTime(STOP_TIMEOUT_MS)
+    expect(events.at(-1)).toEqual({ kind: "ended", reason: "stopped" })
+  })
+
+  it("ends at once when the page is gone", async () => {
+    const { session, sockets, events, stopSource } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    session.stop("navigated")
+    expect(events.at(-1)).toEqual({ kind: "ended", reason: "navigated" })
+    expect(sockets[0]!.closed).toBe(true)
+    expect(stopSource).toHaveBeenCalled()
+  })
+
+  it("can be stopped while its audio is still being opened", async () => {
+    let fail!: (error: Error) => void
+    const opening = new Promise<void>((_, reject) => {
+      fail = reject
+    })
+    const { session, sockets, events, stopSource } = setup(() => opening)
+    const started = session.start()
+    session.stop("stopped")
+    // What a source torn down half way does.
+    fail(new Error("the audio context is closed"))
+    await expect(started).resolves.toBeUndefined()
+    expect(events).toEqual([{ kind: "ended", reason: "stopped" }])
+    expect(stopSource).toHaveBeenCalled()
+    expect(sockets[0]!.closed).toBe(true)
+  })
+
+  it("releases everything when the audio can't be read", async () => {
+    const { session, sockets, events, stopSource } = setup(async () => {
+      throw new AudioSourceError("protected")
+    })
+    await expect(session.start()).rejects.toThrow("protected")
+    expect(stopSource).toHaveBeenCalled()
+    expect(sockets[0]!.closed).toBe(true)
+    sockets[0]!.drop()
+    vi.runAllTimers()
+    expect(sockets).toHaveLength(1)
+    expect(events).toEqual([])
+  })
+
+  it("hears a refusal that comes before the audio is open", async () => {
+    let open!: () => void
+    const { session, sockets, events } = setup(
+      () =>
+        new Promise((resolve) => {
+          open = resolve
+        }),
+    )
+    const started = session.start()
+    sockets[0]!.say({ type: "ended", reason: "membership_required", remainingSec: null })
+    open()
+    await started
+    expect(events).toEqual([{ kind: "ended", reason: "membership_required" }])
+  })
+
+  it.each(["quota_exhausted", "idle", "recognition_failed"] as const)(
+    "passes on why the server ended it: %s",
+    async (reason) => {
+      const { session, sockets, events, stopSource } = setup()
+      await session.start()
+      sockets[0]!.ready()
+      sockets[0]!.say({ type: "ended", reason, remainingSec: 0 })
+      expect(events.at(-1)).toEqual({ kind: "ended", reason })
+      expect(session.state().remainingSec).toBe(0)
+      expect(stopSource).toHaveBeenCalled()
+    },
+  )
+
+  it("ends when the audio is gone", async () => {
+    const { session, events, endAudio } = setup()
+    await session.start()
+    endAudio()
+    expect(events).toEqual([{ kind: "ended", reason: "audio_ended" }])
+  })
+
+  it.each(["a lost connection", "a server restart"])(
+    "keeps the words and the audio across %s",
+    async (cause) => {
+      const { session, sockets, events, hear } = setup()
+      await session.start()
+      sockets[0]!.ready()
+      sockets[0]!.say({ type: "partial", text: "we are", offsetMs: 0, durationMs: 100 })
+      if (cause === "a server restart")
+        sockets[0]!.say({ type: "ended", reason: "server_shutdown", remainingSec: 500 })
+      else sockets[0]!.drop()
+      expect(events.at(-1)).toEqual({ kind: "final", text: "we are" })
+      expect(session.state().phase).toBe("reconnecting")
+
+      const missed = sound()
+      hear(missed)
+      vi.advanceTimersByTime(RECONNECT_DELAYS_MS[0])
+      sockets[1]!.ready()
+      expect(sockets[1]!.sent[0]).toBe(missed)
+      expect(session.state().phase).toBe("listening")
+      expect(events.filter(({ kind }) => kind === "listening")).toHaveLength(1)
+      expect(events.some(({ kind }) => kind === "ended")).toBe(false)
+    },
+  )
+
+  it("holds only the newest audio while there is no connection", async () => {
+    const { session, sockets, hear } = setup()
+    await session.start()
+    for (let i = 0; i < MAX_HELD_CHUNKS + 50; i++) hear(sound())
+    const newest = sound()
+    hear(newest)
+    sockets[0]!.ready()
+    expect(sockets[0]!.sent).toHaveLength(MAX_HELD_CHUNKS)
+    expect(sockets[0]!.sent.at(-1)).toBe(newest)
+  })
+
+  it("gives up after its last try", async () => {
+    const { session, sockets, events } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    sockets[0]!.drop()
+    for (const delay of RECONNECT_DELAYS_MS) {
+      vi.advanceTimersByTime(delay)
+      sockets.at(-1)!.drop()
+    }
+    expect(events.at(-1)).toEqual({ kind: "ended", reason: "connection_lost" })
+    expect(sockets).toHaveLength(RECONNECT_DELAYS_MS.length + 1)
+  })
+
+  it("skips audio a slow network can't take", async () => {
+    const { session, sockets, hear } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    sockets[0]!.bufferedAmount = MAX_UNSENT_BYTES + 1
+    hear(sound())
+    expect(sockets[0]!.sent).toEqual([])
+    sockets[0]!.bufferedAmount = 0
+    hear(sound())
+    expect(sockets[0]!.sent).toHaveLength(1)
+  })
+
+  it("changes the language on a new connection, without opening the audio again", async () => {
+    const { session, sockets, events, stopSource, hear } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    session.setLanguage("en")
+    expect(sockets).toHaveLength(1)
+
+    session.setLanguage("ja")
+    expect(sockets[0]!.closed).toBe(true)
+    expect(sockets[1]!.language).toBe("ja")
+    const said = sound()
+    hear(said)
+    sockets[1]!.ready()
+    expect(sockets[1]!.sent[0]).toBe(said)
+    expect(events.at(-1)).toEqual({ kind: "listening", language: "ja" })
+    expect(stopSource).not.toHaveBeenCalled()
+
+    // The old connection has no more say.
+    sockets[0]!.say({ type: "ended", reason: "stopped", remainingSec: 1 })
+    expect(session.state()).toMatchObject({ phase: "listening", language: "ja" })
+  })
+
+  it("marks how long the latest start took, step by step", async () => {
+    vi.useRealTimers()
+    const marks = () =>
+      performance
+        .getEntriesByType("mark")
+        .map(({ name }) => name)
+        .filter((name) => name.startsWith("live-captions:"))
+    const first = setup()
+    await first.session.start()
+    first.sockets[0]!.ready()
+    first.hear(sound())
+    first.sockets[0]!.say({ type: "partial", text: "hi", offsetMs: 0, durationMs: 100 })
+    expect(marks().toSorted()).toEqual([
+      "live-captions:audio-open",
+      "live-captions:first-partial",
+      "live-captions:first-sent",
+      "live-captions:first-sound",
+      "live-captions:ready",
+      "live-captions:start",
+    ])
+
+    await setup().session.start()
+    expect(marks().toSorted()).toEqual(["live-captions:audio-open", "live-captions:start"])
+  })
+})

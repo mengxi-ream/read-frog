@@ -25,31 +25,27 @@ afterEach(() => {
 })
 
 describe("ensureOffscreenDocument", () => {
-  it("creates the document for the reason of whatever needs it first", async () => {
+  it("creates the document for every feature that may use it", async () => {
     const { createDocument } = fakeChrome(false)
-    await ensureOffscreenDocument("DOM_PARSER")
+    await ensureOffscreenDocument()
 
     expect(createDocument).toHaveBeenCalledOnce()
     expect(createDocument.mock.calls[0]![0]).toMatchObject({
       url: "/offscreen.html",
-      reasons: ["DOM_PARSER"],
+      reasons: ["AUDIO_PLAYBACK", "DOM_PARSER", "USER_MEDIA"],
     })
-    expect(createDocument.mock.calls[0]![0].justification).toMatch(/Chat/)
   })
 
-  // Chrome allows one: read-aloud's is parsed in as it is.
+  // Replacing it would cut off the speech playing or the page being parsed in it.
   it("uses the document that is open, whoever opened it", async () => {
     const { createDocument } = fakeChrome(true)
-    await ensureOffscreenDocument("DOM_PARSER")
+    await ensureOffscreenDocument()
     expect(createDocument).not.toHaveBeenCalled()
   })
 
   it("creates it once for callers that ask at the same time", async () => {
     const { createDocument } = fakeChrome(false)
-    await Promise.all([
-      ensureOffscreenDocument("DOM_PARSER"),
-      ensureOffscreenDocument("AUDIO_PLAYBACK"),
-    ])
+    await Promise.all([ensureOffscreenDocument(), ensureOffscreenDocument()])
     expect(createDocument).toHaveBeenCalledOnce()
   })
 
@@ -58,6 +54,6 @@ describe("ensureOffscreenDocument", () => {
     createDocument.mockRejectedValueOnce(
       new Error("Only a single offscreen document may be created."),
     )
-    await expect(ensureOffscreenDocument("DOM_PARSER")).resolves.toBeUndefined()
+    await expect(ensureOffscreenDocument()).resolves.toBeUndefined()
   })
 })

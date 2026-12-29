@@ -2,6 +2,7 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { ViewId } from "./ui/subtitles-settings-panel/views"
 import type { SectionId } from "./ui/subtitles-sidebar/sections"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
+import type { CaptionDisplayLine } from "@/utils/live-captions/caption-display"
 import type { AiSubtitlesWaitStart } from "@/utils/subtitles/fetchers"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { atom, createStore } from "jotai"
@@ -44,10 +45,29 @@ export const sourceTrackAtom = atom<SubtitlesFragment[]>([])
 export const translatedTrackAtom = atom<SubtitlesFragment[]>([])
 
 /**
- * Display cue: prefer a translated scheduler cue; otherwise fall back to the source track
- * at the current time (used for original / pending bilingual UI).
+ * What a live capture of this tab hears now. It follows the audio as it plays, not the
+ * video's clock, so it has no place on a track; its start and end are wall-clock times.
+ */
+export const liveCaptionAtom = atom<SubtitlesFragment | null>(null)
+
+/**
+ * The live caption as its own fixed-box overlay reads it: the last couple of sentences
+ * with stable keys, so the box can slide and fade only what changed. Set together with
+ * liveCaptionAtom; null when there is no live caption. Only the live-caption box reads it,
+ * so normal video subtitles are untouched.
+ */
+export const liveCaptionDisplayAtom = atom<CaptionDisplayLine[] | null>(null)
+
+/**
+ * Display cue: a live caption first; else a translated scheduler cue; otherwise fall back
+ * to the source track at the current time (used for original / pending bilingual UI).
  */
 export const displaySubtitleAtom = atom((get): SubtitlesFragment | null => {
+  const liveCaption = get(liveCaptionAtom)
+  if (liveCaption) {
+    return liveCaption
+  }
+
   if (get(adPlayingAtom) || get(videoLoadingAtom)) {
     return null
   }
@@ -113,12 +133,16 @@ export const subtitlesPositionAtom = atom<SubtitlePosition>({ ...DEFAULT_SUBTITL
 export const subtitlesDisplayAtom = atom((get) => {
   const subtitle = get(displaySubtitleAtom)
   const stateData = get(subtitlesStateAtom)
-  const isVisible = get(subtitlesVisibleAtom)
+  const isVisible = get(subtitlesVisibleAtom) || get(liveCaptionAtom) !== null
   const { style } = get(configFieldsAtomMap.videoSubtitles)
 
   // translationOnly must never fall back to source-only original for "content".
   const contentSubtitle =
-    style.displayMode === "translationOnly" ? (subtitle?.translation ? subtitle : null) : subtitle
+    style.displayMode === "translationOnly"
+      ? subtitle?.translation || subtitle?.tentativeTranslation
+        ? subtitle
+        : null
+      : subtitle
 
   return {
     subtitle: contentSubtitle,

@@ -22,7 +22,7 @@ interface SubtitleLineProps {
  * turns them into real declarations; going through a variable is what lets custom CSS override a
  * colour or size without `!important`, since an inline `color` would outrank every stylesheet rule.
  */
-function getTextStyleVars(textStyle: SubtitleTextStyle): CSSProperties {
+export function getTextStyleVars(textStyle: SubtitleTextStyle): CSSProperties {
   return {
     "--rf-subtitle-font-family":
       SUBTITLE_FONT_FAMILIES[textStyle.fontFamily] || SUBTITLE_FONT_FAMILIES.system,
@@ -37,7 +37,7 @@ export function MainSubtitle({ content, className }: SubtitleLineProps) {
 
   return (
     <div
-      className={cn("subtitles-main text-xl leading-tight", className)}
+      className={cn("subtitles-main text-xl leading-tight whitespace-pre-line", className)}
       style={getTextStyleVars(style.main)}
     >
       {content ?? <SubtitleWordTokens />}
@@ -58,7 +58,9 @@ export function TranslationSubtitle({
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
-  const pending = content === undefined && isTranslationPending(subtitle)
+  // A forming tail's dimmed translation; shown even when the settled translation is still empty.
+  const tentative = content === undefined ? (subtitle?.tentativeTranslation ?? "") : ""
+  const pending = content === undefined && !tentative && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
   const { dir, lang } = getLanguageDirectionAndLang(contentLanguage ?? language.targetCode)
   const textStyleVars = getTextStyleVars(style.translation)
@@ -105,7 +107,7 @@ export function TranslationSubtitle({
     <div
       key="translation"
       className={cn(
-        "subtitles-translation text-xl leading-tight",
+        "subtitles-translation text-xl leading-tight whitespace-pre-line",
         // oxlint-disable-next-line react/refs -- compares this frame against the last one to fire the fade exactly once
         justResolved && "animate-subtitle-fade-in",
         // In em so it hides the text equally at every subtitle size. `[&:hover]` rather than
@@ -118,6 +120,14 @@ export function TranslationSubtitle({
       lang={lang}
     >
       {text}
+      {tentative && (
+        // The still-forming tail. The class stays for custom CSS to target; it no longer
+        // dims by default (the live-caption overlay now shows forming text as plain text).
+        <span className="rf-tentative-translation">
+          {text ? "\n" : ""}
+          {tentative}
+        </span>
+      )}
     </div>
   )
 }

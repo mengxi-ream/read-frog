@@ -9,14 +9,14 @@ import {
 } from "../offscreen-document"
 
 async function parseInOffscreenDocument(html: string, url: string): Promise<ReadablePage> {
-  await ensureOffscreenDocument("DOM_PARSER")
+  await ensureOffscreenDocument()
   try {
     return await sendMessage("chatParseHtml", { html, url })
   } catch (error) {
-    // A document read-aloud made closes after 30 s without sound, which can be
-    // while this waits: it is opened again, once.
+    // Chrome can still close the document while this waits, as when it runs out
+    // of memory: it is opened again, once.
     if (!isMissingReceiverError(error) && !isClosedMessageChannelError(error)) throw error
-    await ensureOffscreenDocument("DOM_PARSER")
+    await ensureOffscreenDocument()
     return await sendMessage("chatParseHtml", { html, url })
   }
 }

@@ -19,6 +19,7 @@ import { bindSidePanelSelectionForwarding } from "./bind-side-panel-selection"
 import { bindSidePanelShortcutKeys } from "./bind-side-panel-shortcuts"
 import { bindTranslationHubShortcutKey } from "./bind-translation-hub-shortcut"
 import { setupUrlChangeListener } from "./listen"
+import { setupLiveCaptionsNotices } from "./live-captions-notices"
 import { closePageDiagnosisPanel, togglePageDiagnosisPanel } from "./page-diagnosis"
 import { bindTranslationModeShortcutKey } from "./translation-control/bind-translation-mode-shortcut"
 import { bindTranslationShortcutKey } from "./translation-control/bind-translation-shortcut"
@@ -90,6 +91,8 @@ export async function bootstrapHostContent(
   const cleanupSidePanelShortcuts = await bindSidePanelShortcutKeys()
 
   const cleanupSidePanelSelection = await bindSidePanelSelectionForwarding()
+
+  const cleanupLiveCaptionsNotices = setupLiveCaptionsNotices()
 
   const detectAndReportPageLanguage = async (url: string) => {
     const generation = ++detectionGeneration
@@ -195,6 +198,7 @@ export async function bootstrapHostContent(
     cleanupTranslationHubShortcut()
     cleanupSidePanelShortcuts()
     cleanupSidePanelSelection()
+    cleanupLiveCaptionsNotices()
     cleanupTranslationStateListener()
     cleanupFrameTranslationStateListener()
     cleanupDetectedLanguageRefreshListener()

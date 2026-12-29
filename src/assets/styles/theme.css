@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./glass-badge.css";
 @import "./subtitle-lines.css";
+@import "./live-caption-box.css";
 
 @source not "../../**/__tests__";
 @source not "../../**/*.test.*";

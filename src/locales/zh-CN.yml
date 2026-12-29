@@ -15,7 +15,29 @@ account:
 dataTypes:
   string: 文本
   number: 数字
+liveCaptionsCommand: "开启或停止实时字幕"
+liveCaptions:
+  notice:
+    stopped: "实时字幕已停止"
+    replaced: "实时字幕已在另一个标签页开启，这里已停止"
+    navigated: "页面已刷新或跳转，实时字幕已停止。点陪读蛙图标可重新开启"
+    audio_ended: "标签页的声音已结束，实时字幕已停止"
+    connection_lost: "连接断开，实时字幕已停止，请重新开启"
+    quota_exhausted: "本月 AI 字幕分钟数已用完，实时字幕已停止"
+    signed_out: "登录陪读蛙后才能使用实时字幕"
+    membership_required: "实时字幕需要 Pro 或 Ultra 会员"
+    payment_required: "请更新付款方式后继续使用实时字幕"
+    idle: "30 分钟没有声音，实时字幕已停止"
+    server_shutdown: "服务器正在重启，实时字幕已停止，请稍后再开启"
+    recognition_failed: "语音识别出错，实时字幕已停止，请稍后再试"
+    server_error: "服务器出错，实时字幕已停止，请稍后再试"
+    not_granted: "请点工具栏上的陪读蛙图标来开启实时字幕"
+    failed: "无法在这个标签页开启实时字幕"
+    no_player: "这个页面上没有找到有声音的播放器"
+    protected: "播放器的内容受版权保护，无法生成字幕"
+    silent_source: "这个网站不允许读取声音，无法生成字幕"
 contextMenu:
+  liveCaptions: "开启或停止实时字幕"
   translate: 翻译
   translateSelection: 翻译“%s”
   readAloudSelection: 朗读“%s”
@@ -276,6 +298,17 @@ popup:
       translationOnly:
         current: 当前为仅译文
         action: 点击切换为双语对照
+  liveCaptions:
+    language: 语音语言
+    start: 实时字幕
+    stop: 停止实时字幕
+    status:
+      connecting: "正在连接…"
+      listening: "正在听"
+      silent: "没有声音，已暂停"
+      reconnecting: "正在重连…"
+      otherTab: "正在另一个标签页运行"
+      remaining: "剩余 $1 分钟"
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   usage:
@@ -2483,6 +2516,7 @@ subtitles:
     downloadSource: 下载原字幕
   state:
     loading: Read Frog 字幕加载中
+    listening: Read Frog 正在聆听…
     translating: 翻译中…
     error: 发生错误
   errors:
@@ -2511,6 +2545,7 @@ subtitles:
     aiVideoMismatch: 视频与所在帖子不匹配，请打开帖子详情页后重试
     aiLiveReplayUnsupported: 暂不支持为直播及直播回放生成 AI 字幕
     aiLiveStreamUnsupported: 直播进行中暂不支持 AI 字幕，回放上线后再请求
+    useLiveCaptions: "想边播边看字幕，请点工具栏上的陪读蛙图标，选择“实时字幕”"
     aiPrivateVideoUnsupported: 私享视频无法生成 AI 字幕，请在 YouTube 工作室把视频设为「不公开列出」，再刷新此页面后重试
     aiStillProcessing: 转录仍在进行中，几分钟后再点一次即可继续获取
     aiRequestFailed: AI 字幕请求失败，请稍后重试

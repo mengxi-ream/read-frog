@@ -4,7 +4,12 @@ import { act, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { currentSubtitleAtom, currentTimeMsAtom, sourceTrackAtom } from "../../atoms"
+import {
+  currentSubtitleAtom,
+  currentTimeMsAtom,
+  liveCaptionAtom,
+  sourceTrackAtom,
+} from "../../atoms"
 import { MainSubtitle, TranslationSubtitle } from "../subtitle-lines"
 
 const mockedAtoms = vi.hoisted(() => ({
@@ -142,6 +147,55 @@ describe("subtitle lines", () => {
 
     const line = screen.getByText("你好")
     expect(line).toHaveClass("animate-subtitle-fade-in")
+  })
+
+  it("renders the forming tail's translation below the settled one, no ellipsis prefix", () => {
+    const store = createStoreWithLanguage("en")
+    store.set(liveCaptionAtom, {
+      text: "first\nforming",
+      start: 0,
+      end: 1,
+      translation: "settled",
+      tentativeTranslation: "forming-zh",
+    })
+
+    const { container } = render(
+      <Provider store={store}>
+        <TranslationSubtitle />
+      </Provider>,
+    )
+
+    const forming = container.querySelector(".rf-tentative-translation")
+    expect(forming).not.toBeNull()
+    // The class stays for custom CSS, but no longer dims by default.
+    expect(forming).not.toHaveClass("opacity-60")
+    expect(forming!.textContent).toContain("forming-zh")
+    expect(container.textContent).toContain("settled")
+    // The forming tail replaces the old "… " prefix entirely.
+    expect(container.textContent).not.toContain("…")
+  })
+
+  it("shows the tentative translation even before any sentence has settled", () => {
+    const store = createStoreWithLanguage("en")
+    store.set(liveCaptionAtom, {
+      text: "forming",
+      start: 0,
+      end: 1,
+      translation: "",
+      tentativeTranslation: "forming-zh",
+    })
+
+    const { container } = render(
+      <Provider store={store}>
+        <TranslationSubtitle />
+      </Provider>,
+    )
+
+    // A tentative translation is content, so it must not read as "still pending".
+    expect(container.querySelector("[data-pending='true']")).toBeNull()
+    expect(container.querySelector(".rf-tentative-translation")?.textContent).toContain(
+      "forming-zh",
+    )
   })
 
   it("does not fade translation in for an already translated cue", () => {

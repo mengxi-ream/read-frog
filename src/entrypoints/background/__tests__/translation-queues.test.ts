@@ -228,6 +228,8 @@ describe("translation queue helpers", () => {
       "getOrGenerateWebPageSummary",
       "cancelPageTranslationRequests",
       "enqueueSubtitlesTranslateRequest",
+      "getCachedSubtitleTranslation",
+      "saveSubtitleTranslation",
       "translateSubtitleWithMachine",
       "getSubtitlesSummary",
     ])

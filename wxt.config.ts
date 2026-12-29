@@ -75,8 +75,20 @@ export default defineConfig({
       ...(browser !== "safari" ? ["identity"] : []),
       "scripting",
       "webNavigation",
-      ...(browser !== "firefox" && browser !== "safari" ? ["offscreen", "sidePanel"] : []),
+      // tabCapture: live captions read the audio of the tab the reader starts them on.
+      ...(browser !== "firefox" && browser !== "safari"
+        ? ["offscreen", "sidePanel", "tabCapture"]
+        : []),
     ],
+    ...(browser !== "firefox" &&
+      browser !== "safari" && {
+        commands: {
+          "toggle-live-captions": {
+            suggested_key: { default: "Alt+Shift+L" },
+            description: "__MSG_liveCaptionsCommand__",
+          },
+        },
+      }),
     host_permissions: [
       "*://*/*", // Required for scripting.executeScript in any frame
     ],

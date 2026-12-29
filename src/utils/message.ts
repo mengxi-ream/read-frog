@@ -357,6 +357,10 @@ interface ProtocolMap {
     providerRef: PromptableProviderRef
     summary: string
   }) => Promise<void>
+  // Live-caption streaming shares the subtitle translation cache (keyed by the same
+  // hash the batched path uses), so a streamed line and a batched line reuse each other.
+  getCachedSubtitleTranslation: (data: { hash: string }) => Promise<string | null>
+  saveSubtitleTranslation: (data: { hash: string; translation: string }) => Promise<void>
   backgroundGenerateText: (
     data: BackgroundGenerateTextPayload,
   ) => Promise<BackgroundGenerateTextResponse>
