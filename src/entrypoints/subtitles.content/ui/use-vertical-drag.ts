@@ -244,6 +244,8 @@ export function useVerticalDrag(options?: SubtitlesFrameOptions) {
     if (!rects) return
 
     const { videoRect, containerRect } = rects
+    // A hidden player has no height to be a percentage of.
+    if (videoRect.height <= 0) return
     const maxPercent = ((videoRect.height - containerRect.height) / videoRect.height) * 100
     const clampedPercent = Math.max(0, Math.min(maxPercent, position.percent))
 
