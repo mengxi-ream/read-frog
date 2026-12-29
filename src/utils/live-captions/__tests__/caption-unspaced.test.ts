@@ -34,7 +34,7 @@ describe("captions of speech written without spaces", () => {
 
     const early = views.find((view) => view.lines[0]?.tentative && view.lines[0].translation)
     expect(early).toBeDefined()
-    expect(sentences[0]!.startsWith(early!.lines[0]!.translatedText!)).toBe(true)
+    expect(`[${sentences[0]}`).toContain(early!.lines[0]!.translation.slice(0, -1))
     expect(requests.length).toBeGreaterThan(sentences.length)
 
     expect(views.at(-1)!.lines).toEqual(
@@ -42,7 +42,8 @@ describe("captions of speech written without spaces", () => {
         key: `c${index}`,
         text,
         translation: `[${text}]`,
-        translatedText: text,
+        translating: false,
+        failed: false,
       })),
     )
   })

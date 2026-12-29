@@ -51,24 +51,47 @@ describe("the sentence being said", () => {
     expect(t.calls).toHaveLength(1)
   })
 
-  it("asks again no sooner than 700 ms, and only for the latest text", async () => {
+  it("does not wait for a second transcript, and leaves out the word still being heard", () => {
+    const t = setup()
+    t.pipeline.handleEvent({ kind: "partial", text: "hello world fo" })
+    expect(t.calls.map((call) => call.text)).toEqual(["hello world"])
+  })
+
+  it("asks again no sooner than 400 ms, and only for the latest text", async () => {
     const t = setup()
     t.say("hello world foo")
-    t.calls[0]!.resolve("一")
     await t.wait(100)
     t.say("hello world foo bar")
     t.say("hello world foo bar baz")
-    await t.wait(599)
+    await t.wait(299)
     expect(t.calls).toHaveLength(1)
     await t.wait(1)
-    expect(t.calls.map((call) => call.text)).toEqual(["hello world foo", "hello world foo bar baz"])
+    expect(t.calls.map((call) => call.text)).toEqual(["hello world", "hello world foo bar baz"])
+  })
+
+  it("does not wait for a slow service, up to three requests at once", async () => {
+    const t = setup()
+    let text = "hello world"
+    for (const word of ["one", "two", "three", "four", "five"]) {
+      text += ` ${word}`
+      t.say(text)
+      await t.wait(400)
+    }
+    expect(t.calls).toHaveLength(3)
+    // The newest is done first: the older ones are of no more use, and may not replace it.
+    t.calls[2]!.resolve("一二三")
+    await t.wait()
+    expect(t.calls.slice(0, 2).every((call) => call.signal.aborted)).toBe(true)
+    t.calls[1]!.onPartial!("一二三四五六")
+    expect(t.lines()[0]![2]).toBe("一二三")
+    expect(t.calls.at(-1)!.text).toBe(text)
   })
 
   it("does not take back what is shown while a longer translation is generated", async () => {
     const t = setup()
     t.say("hello world foo")
     t.calls[0]!.resolve("你好世界")
-    await t.wait(700)
+    await t.wait(400)
     t.say("hello world foo bar")
     await t.wait()
     t.calls[1]!.onPartial!("你")
@@ -82,7 +105,7 @@ describe("the sentence being said", () => {
     t.say("hello world foo")
     t.say("hello there")
     expect(t.calls[0]!.signal.aborted).toBe(true)
-    await t.wait(700)
+    await t.wait(400)
     expect(t.calls.at(-1)!.text).toBe("hello there")
   })
 
@@ -115,24 +138,44 @@ describe("a finished sentence", () => {
   it("takes over the finished translation of the same text", async () => {
     const t = setup()
     t.say("hello world foo")
-    t.calls[0]!.resolve("你好世界")
+    await t.wait(400)
+    t.calls[1]!.resolve("你好世界")
     await t.wait()
     t.finish("hello world foo")
     expect(t.lines()).toEqual([["c0", "hello world foo", "你好世界"]])
-    expect(t.calls).toHaveLength(1)
+    expect(t.views.at(-1)!.lines[0]!.translating).toBe(false)
+    expect(t.calls).toHaveLength(2)
   })
 
-  it("waits for the whole translation when only some of it had been generated", async () => {
+  it("goes on with a translation of the same text that is only half generated", async () => {
     const t = setup()
     t.say("the mayor will speak tonight")
-    t.calls[0]!.onPartial!("市长")
+    await t.wait(400)
+    t.calls[1]!.onPartial!("市长")
     t.finish("the mayor will speak tonight")
-    expect(t.lines()).toEqual([["c0", "the mayor will speak tonight", ""]])
-    expect(t.calls[0]!.signal.aborted).toBe(false)
-    t.calls[0]!.resolve("市长今晚将发表讲话")
+    expect(t.lines()).toEqual([["c0", "the mayor will speak tonight", "市长"]])
+    expect(t.views.at(-1)!.lines[0]!.translating).toBe(true)
+    expect(t.calls[1]!.signal.aborted).toBe(false)
+    t.calls[1]!.onPartial!("市长今晚")
+    expect(t.lines()[0]![2]).toBe("市长今晚")
+    t.calls[1]!.resolve("市长今晚将发表讲话")
     await t.wait()
     expect(t.lines()).toEqual([["c0", "the mayor will speak tonight", "市长今晚将发表讲话"]])
-    expect(t.calls).toHaveLength(1)
+    expect(t.views.at(-1)!.lines[0]!.translating).toBe(false)
+    expect(t.calls).toHaveLength(2)
+  })
+
+  it("keeps what was shown of it until its own translation is as long", async () => {
+    const t = setup()
+    t.say("the mayor will speak")
+    t.calls[0]!.resolve("市长将")
+    await t.wait()
+    t.finish("the mayor will speak tonight.")
+    expect(t.lines()[0]![2]).toBe("市长将")
+    t.calls.at(-1)!.onPartial!("市长")
+    expect(t.lines()[0]![2]).toBe("市长将")
+    t.calls.at(-1)!.onPartial!("市长今晚")
+    expect(t.lines()[0]![2]).toBe("市长今晚")
   })
 
   it("is asked for once more after a failure", async () => {
@@ -144,6 +187,35 @@ describe("a finished sentence", () => {
     await t.wait()
     expect(t.lines()).toEqual([["c0", "hello world.", "你好，世界。"]])
     expect(t.calls).toHaveLength(2)
+  })
+})
+
+describe("a service that keeps failing", () => {
+  it("marks each sentence, and is asked only once for each until it works again", async () => {
+    const t = setup(false)
+    const isFailed = () => t.views.at(-1)!.lines.map((line) => line.failed)
+    t.finish("One is here.")
+    t.calls[0]!.reject(new Error("down"))
+    await t.wait(1_000)
+    expect(isFailed()).toEqual([false])
+    t.calls[1]!.reject(new Error("down"))
+    await t.wait()
+    expect(isFailed()).toEqual([true])
+
+    t.finish("Two is here.")
+    t.calls[2]!.reject(new Error("down"))
+    await t.wait(5_000)
+    expect(t.calls).toHaveLength(3)
+    expect(isFailed()).toEqual([true, true])
+
+    t.finish("Three is here.")
+    t.calls[3]!.resolve("三")
+    await t.wait()
+    expect(isFailed()).toEqual([true, true, false])
+    t.finish("Four is here.")
+    t.calls[4]!.reject(new Error("down"))
+    await t.wait(1_000)
+    expect(t.calls).toHaveLength(6)
   })
 })
 
@@ -166,12 +238,26 @@ describe("the context of a request", () => {
     t.say("hello world foo")
     expect(t.calls[0]!.context.shown).toBeUndefined()
     t.calls[0]!.resolve("你好世界")
-    await t.wait(700)
-    const shown = { source: "hello world foo", translation: "你好世界" }
+    await t.wait(400)
+    const shown = { source: "hello world", translation: "你好世界" }
     t.say("hello world foo bar")
     expect(t.calls[1]!.context.shown).toEqual(shown)
     t.finish("hello world foo bar baz.")
     expect(t.calls[2]!.context.shown).toEqual(shown)
+  })
+})
+
+it("gives the final request the last complete translation while a newer one is half done", async () => {
+  const t = setup()
+  t.say("the mayor will speak now")
+  t.calls[0]!.resolve("市长将讲话")
+  await t.wait(400)
+  t.say("the mayor will speak tonight at")
+  t.calls.at(-1)!.onPartial!("市长将在今晚")
+  t.finish("the mayor will speak tonight at eight.")
+  expect(t.calls.at(-1)!.context.shown).toEqual({
+    source: "the mayor will speak",
+    translation: "市长将讲话",
   })
 })
 
