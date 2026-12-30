@@ -97,6 +97,12 @@ export function setupInPagePopupMessageHandler({
   registerMessageHandler("setOwnTabDifficultWordsEnabled", ({ sender, data }) =>
     sendMessage("setDifficultWordsEnabled", data, { tabId: senderTabId(sender), ...TOP_FRAME }),
   )
+  registerMessageHandler("getOwnTabMangaState", ({ sender }) =>
+    sendMessage("getMangaTabState", undefined, { tabId: senderTabId(sender), ...TOP_FRAME }),
+  )
+  registerMessageHandler("setOwnTabMangaEnabled", ({ sender, data }) =>
+    sendMessage("setMangaEnabled", data, { tabId: senderTabId(sender), ...TOP_FRAME }),
+  )
   registerMessageHandler("toggleOwnTabPageTranslationDiagnostics", ({ sender }) =>
     sendMessage("togglePageTranslationDiagnostics", undefined, {
       tabId: senderTabId(sender),

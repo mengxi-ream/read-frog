@@ -1853,11 +1853,7 @@ export class MangaController {
   // ---------------------------------------------------------------- the popup
 
   tabState(): MangaTabState {
-    return {
-      available: this.snapshot.available,
-      enabled: this.enabled,
-      inPage: this.buttonMounted,
-    }
+    return { available: this.snapshot.available, enabled: this.enabled }
   }
 
   async setEnabledFromPopup(enabled: boolean): Promise<MangaTabState> {
