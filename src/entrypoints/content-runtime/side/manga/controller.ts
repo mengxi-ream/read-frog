@@ -219,6 +219,8 @@ export class MangaController {
   private starting = false
   /** What turned it on last, or is turning it on. */
   private trigger: TurnOnTrigger = "restore"
+  /** The reader turned it on, and hasn't moved on since. */
+  private justTurnedOn = false
   /**
    * Goes up as the reader turns it on, as the credit dialog looks up its offer, and as the browser
    * brings the page back: whatever was still to be answered then is too late.
@@ -1014,6 +1016,7 @@ export class MangaController {
     this.emit()
     if (this.trigger !== "restore") this.armNotFound()
     this.followNow()
+    this.justTurnedOn = this.trigger !== "restore"
   }
 
   /** Back to the site's own pages: what wasn't sent won't be; results are kept for later. */
@@ -1201,6 +1204,7 @@ export class MangaController {
   private followNow() {
     clearTimeout(this.followTimer)
     this.followTimer = undefined
+    this.justTurnedOn = false
     this.follow()
   }
 
@@ -1365,6 +1369,14 @@ export class MangaController {
     }
     if (generation !== page.generation || !this.enabled || this.disposed) return
     if (capture.kind === "missed") {
+      if (this.justTurnedOn) {
+        // The recorder comes once the server has let the account in, and the first time the site
+        // may have drawn its pages by then. Loaded again, it finds the recorder there, and manga
+        // translation turns on by itself, as on a next chapter.
+        this.justTurnedOn = false
+        window.location.reload()
+        return
+      }
       // Not the site's doing: it doesn't count towards the failures that stop manga translation.
       page.status = "failed"
       page.needsReload = true

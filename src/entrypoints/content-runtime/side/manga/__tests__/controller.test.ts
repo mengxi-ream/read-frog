@@ -2194,18 +2194,69 @@ describe("failures", () => {
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ id: "manga-blocked" }))
   })
 
-  // A tab that was open before the account was let in: a reload would make them readable.
-  it("doesn't take canvases drawn before the recorder came for a site that keeps its pictures", async () => {
-    canvasChapter(["a", "b", "c", "d"])
-    captureMock.mockResolvedValue({ kind: "missed" })
-    const controller = await load()
-    scrollTo(1)
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(0)
-    expect(controller.getSnapshot().enabled).toBe(true)
-    expect(statuses(controller)).toEqual(["failed", "failed", "failed", "failed"])
-    expect(controller.getSnapshot().pages.every((page) => page.needsReload)).toBe(true)
-    expect(toastAddMock).not.toHaveBeenCalled()
+  describe("where the recorder came after the site had drawn its pages", () => {
+    const reload = vi.fn<() => void>()
+
+    beforeEach(() => {
+      canvasChapter(["a", "b", "c", "d"])
+      captureMock.mockResolvedValue({ kind: "missed" })
+      reload.mockReset()
+      const { href, hostname, origin } = window.location
+      vi.stubGlobal("location", { href, hostname, origin, reload })
+    })
+
+    // The server has only just let the account in, on its first visit to a canvas site.
+    it.each([
+      ["all the pages", []],
+      // A cover that is a picture, say.
+      ["the pages after the one on screen", ["a"]],
+    ])("loads the page again, once, for a reader who turns it on over %s", async (_, readable) => {
+      captureMock.mockImplementation(async (element) =>
+        readable.includes(element.getAttribute("data-key") ?? "")
+          ? { kind: "source", method: "pixels", source: { kind: "bytes", base64: "AAAA" } }
+          : { kind: "missed" },
+      )
+      const controller = await load()
+      scrollTo(1)
+      controller.onButtonClick()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(reload).toHaveBeenCalledTimes(1)
+      // As the page comes again, it turns on by itself.
+      expect(tabSite).toBe(window.location.hostname)
+
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(reload).toHaveBeenCalledTimes(1)
+      expect(toastAddMock).not.toHaveBeenCalled()
+    })
+
+    it("never loads it again by itself, nor takes the site for one that keeps its pictures", async () => {
+      tabSite = window.location.hostname
+      const controller = await load()
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(reload).not.toHaveBeenCalled()
+      expect(statuses(controller)).toEqual(["failed", "failed", "failed", "failed"])
+      expect(controller.getSnapshot().pages.every((page) => page.needsReload)).toBe(true)
+      expect(controller.getSnapshot().enabled).toBe(true)
+      expect(toastAddMock).not.toHaveBeenCalled()
+    })
+
+    it("leaves a reader where they are once they have read on", async () => {
+      captureMock.mockImplementation(async (element) =>
+        element.getAttribute("data-key") === "a"
+          ? { kind: "missed" }
+          : { kind: "source", method: "pixels", source: { kind: "bytes", base64: "AAAA" } },
+      )
+      const controller = await load()
+      // The reader is on the second page, drawn since, and goes back to the first.
+      scrollTo(2)
+      controller.onButtonClick()
+      await vi.advanceTimersByTimeAsync(0)
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(statuses(controller)[0]).toBe("failed")
+      expect(reload).not.toHaveBeenCalled()
+    })
   })
 
   // Its canvas has no name to tell the next page by, only that it was drawn on again.
