@@ -162,12 +162,20 @@ it.each([
   ["https://www.lezhinus.com/en/comic/villainess_tyrant/1", "https://www.lezhinus.com/en/page/wuf"],
   ["https://renta.papy.co.jp/read/?ser=2031024&smpl=1", "https://renta.papy.co.jp/item/100716"],
   ["https://www.postype.com/@some-channel/post/23149103", "https://www.postype.com/@some-channel"],
+  [
+    "https://www.postype.com/en/@some-channel/post/23149103",
+    "https://www.postype.com/en/@some-channel",
+  ],
   ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
   [
     "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
     "https://bs.web-viewer.honto.jp/some-book/",
   ],
   ["https://yaoiscan.com/read/some-series/chapter-12", "https://yaoiscan.com/read/some-series"],
+  [
+    "https://yaoiscan.com/read/some-series/vol-1-chapter-3",
+    "https://yaoiscan.com/read/some-series/",
+  ],
 ])("has pages at %s, not at %s", (chapter, elsewhere) => {
   expect(resolveMangaSite(chapter, BUILT_IN_SITE_RULES, [], [])).not.toBeNull()
   expect(resolveMangaSite(elsewhere, BUILT_IN_SITE_RULES, [], [])).toBeNull()
@@ -180,6 +188,39 @@ it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovide
     expect(resolveMangaSite(page, BUILT_IN_SITE_RULES, [], [])?.canvas).toBe(true)
   },
 )
+
+// Its reader keeps the spreads before and after beside the one on screen, with a strip of each in a
+// wide window, under curtains of the site's own. The one before would be translated for nothing.
+// Once it is translated it stays a page: turned back to, it would show the original for a moment.
+it.each([
+  {
+    reading: "right to left",
+    style: "flex-direction: row-reverse",
+    before: "right",
+    after: "left",
+  },
+  { reading: "left to right", style: "", before: "left", after: "right" },
+])("leaves out Renta!'s spread before, until translated, read $reading", (reader) => {
+  const spread = (id: string, pages: number[]) =>
+    `<div class="pageWrap" id="${id}"><div class="imgWrap" style="${reader.style}">${pages
+      .map((page) => `<canvas class="canvas" data-num="${page}"></canvas>`)
+      .join("")}</div></div>`
+  document.body.innerHTML = `<div id="viewWrap">${spread(reader.before, [2, 3])}${spread("center", [4, 5])}${spread(reader.after, [6, 7])}</div>`
+  const { imageSelector } = resolveMangaSite(
+    "https://renta.papy.co.jp/read/?ser=2031024",
+    BUILT_IN_SITE_RULES,
+    [],
+    [],
+  )!
+  const pages = () =>
+    [...document.querySelectorAll<HTMLElement>(imageSelector)].map(({ dataset }) => dataset.num)
+  expect(pages()).toEqual(["4", "5", "6", "7"])
+  document
+    .querySelector(`#${reader.before} .imgWrap`)!
+    .append(document.createElement("read-frog-manga-page"))
+  expect(pages()).toEqual(["2", "3", "4", "5", "6", "7"])
+  document.body.replaceChildren()
+})
 
 describe("resolveMangaSite", () => {
   const reader: SiteRule = {
