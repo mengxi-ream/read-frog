@@ -875,6 +875,31 @@ describe("the gear's popup", () => {
     expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "second" }])
   })
 
+  it("gives the focus back to the gear as the popup closes, but not after a click that leaves it to the page", async () => {
+    answerTokens("first", "second", "third")
+    renderFloatingButton()
+    const closeWith = async (opening: number, message: object) => {
+      act(() => gear().focus())
+      fireEvent.click(gear())
+      await waitFor(() => expect(popupFrameParts.frames).toHaveLength(opening))
+      act(() => {
+        popupFrameParts.frames[opening - 1]!.dispatchEvent(new Event("load"))
+      })
+      // As the frame has it while the reader is in the popup.
+      act(() => gear().blur())
+      popupFrameParts.ports[opening - 1]!.postMessage(message)
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: SETTINGS })).toBeNull())
+      await act(async () => {})
+    }
+
+    await closeWith(1, { type: "close", returnFocus: false })
+    expect(gear()).not.toHaveFocus()
+    await closeWith(2, { type: "close" })
+    expect(gear()).toHaveFocus()
+    await closeWith(3, { type: "close", returnFocus: true })
+    expect(gear()).toHaveFocus()
+  })
+
   it("opens the options page instead on a page its server sandboxes, where the popup can't show", () => {
     answerTokens("unused")
     Object.defineProperty(window, "origin", { configurable: true, value: "null" })
