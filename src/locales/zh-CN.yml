@@ -2887,7 +2887,7 @@ manga:
       title: "剩下的页数不够翻这一张"
       description: "还剩 $1 页，这张长图算 $2 页。"
     credit:
-      description: "翻译漫画也会用到这份额度。剩下的漫画页数还在，重置后可以接着翻。"
+      description: "翻译漫画也会用到这份额度，重置后可以接着翻。"
   toast:
     notFound:
       title: "这一页还没找到漫画图片"

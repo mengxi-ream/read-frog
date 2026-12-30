@@ -2882,7 +2882,7 @@ manga:
       title: "No quedan páginas suficientes para esta imagen"
       description: "Páginas restantes: $1. Esta imagen larga cuenta como $2."
     credit:
-      description: "Traducir manga también gasta parte de ella. Las páginas de manga que te quedan siguen ahí cuando se restablezca."
+      description: "Traducir manga también gasta parte de ella. Podrás seguir cuando se restablezca."
   toast:
     notFound:
       title: "Todavía no hay páginas de manga en esta página"
