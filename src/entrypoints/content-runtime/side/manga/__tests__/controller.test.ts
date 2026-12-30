@@ -1538,6 +1538,9 @@ describe("coming back to a page with the browser's Back", () => {
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
     answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    // The next page's half second isn't over as the reader leaves: it goes on when they are back.
+    scrollTo(6)
+    await vi.advanceTimersByTimeAsync(300)
     leave()
     tabSite = null
     posted = []
@@ -1548,10 +1551,12 @@ describe("coming back to a page with the browser's Back", () => {
       return await other(type, data)
     })
     comeBack()
-    await vi.advanceTimersByTimeAsync(3000)
+    await vi.advanceTimersByTimeAsync(500)
+    scrollTo(7)
+    await vi.advanceTimersByTimeAsync(2500)
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(statuses(controller)).toEqual([])
-    scrollTo(6)
+    scrollTo(8)
     await vi.advanceTimersByTimeAsync(3000)
     expect(posted).toEqual([])
   })
@@ -1602,9 +1607,11 @@ describe("coming back to a page with the browser's Back", () => {
         : await other(type, data),
     )
     comeBack()
+    posted = []
     controller.onButtonClick()
     controller.onButtonClick()
     await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
     say(null)
     await vi.advanceTimersByTimeAsync(1000)
     expect(controller.getSnapshot().enabled).toBe(true)

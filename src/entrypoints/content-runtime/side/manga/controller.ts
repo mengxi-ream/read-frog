@@ -261,6 +261,11 @@ export class MangaController {
    * brings the page back: whatever was still to be answered then is too late.
    */
   private asks = 0
+  /**
+   * `asks`, while `checkStillOn` waits for its answer. No page is sent till then: one that is goes
+   * on, and counts, also where the answer is that it is off.
+   */
+  private checking: number | null = null
   private dialog: MangaDialog | null = null
   private hint: "waiting" | "pending" | "shown" | "done" = "waiting"
   private hintTimer: ReturnType<typeof setTimeout> | undefined
@@ -988,8 +993,10 @@ export class MangaController {
   private async checkStillOn() {
     if (!this.enabled) return
     const { asks } = this
+    this.checking = asks
     const site = await sendMessage("getMangaTabSite").catch(() => undefined)
     if (asks !== this.asks) return
+    this.checking = null
     if (site === null) {
       this.turnOff(false)
     } else if (site === MANGA_RAN_OUT) {
@@ -1324,7 +1331,7 @@ export class MangaController {
   }
 
   private follow() {
-    if (!this.showing) return
+    if (!this.showing || this.checking === this.asks) return
     // A reader may move its pages in the document instead of adding and removing them.
     this.ordered = null
     const wanted = this.wantedPages()
