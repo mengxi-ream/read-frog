@@ -255,9 +255,9 @@ popup:
   sourceLang: Kaynak
   targetLang: Hedef
   providers:
-    title: Providers
-    description: Choose which provider to use for each feature
-    open: Open provider settings
+    title: Sağlayıcılar
+    description: Her özellik için kullanılacak sağlayıcıyı seçin
+    open: Sağlayıcı ayarlarını aç
   translate: Çevir
   showOriginal: Orijinali Göster
   enabledFloatingButton: Yüzen butonu etkinleştir
@@ -605,6 +605,7 @@ options:
         cancel: İptal
       atLeastOneLLMProvider: En az bir LLM çeviri sağlayıcısı gereklidir.
       featureWouldLoseProvider: 'Silinemiyor: "$1" özelliğini çalıştırabilecek hiçbir sağlayıcı kalmayacak.'
+      providerInUseCannotDisable: '"$1" şu anda $2 özellik tarafından kullanıldığı için devre dışı bırakılamaz.'
       duplicateProviderName: 'Yinelenen sağlayıcı adı "$1"'
       defaultProvider:
         translate: Varsayılan çeviri sağlayıcısı olarak ayarla
@@ -635,7 +636,7 @@ options:
       temperature: Sıcaklık
       temperatureHint: Yanıtlardaki rastgeleliği kontrol eder. Düşük değerler (0) daha belirleyici, yüksek değerler daha yaratıcıdır. Aralık sağlayıcıya göre değişir. Sağlayıcı varsayılanını kullanmak için boş bırakın.
       reasoning:
-        title: Reasoning
+        title: Akıl yürütme
       chatImages:
         title: "Sohbette görselleri okur"
         hint: "Sohbette eklediğin görseller bu modele gönderilir. Yalnızca model görselleri okuyabiliyorsa aç."
@@ -1353,6 +1354,8 @@ options:
           confirm: Sil
           cancel: İptal
       templates:
+        dialogTitle: Şablon seçin
+        dialogDescription: Hızlıca yeni bir AI eylemi oluşturmak için bir şablon seçin veya sıfırdan başlayın.
         dictionary:
           name: "Sözlük"
           description: "Sözcükleri tanım, okunuş ve paragraf çevirisiyle arayın"
@@ -1535,6 +1538,8 @@ options:
           unchangedLabel: "Değiştirilecek bir şey yok"
           removeLabel: "sil"
         blank:
+          name: Boş
+          description: Boş bir eylemle sıfırdan başlayın
           prompt: |-
             ## Girdi
             Seçim: {{selection}}
