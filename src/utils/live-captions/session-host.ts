@@ -11,6 +11,7 @@ import type { LiveCaptionsSession } from "./session"
 import { env } from "@/env"
 import { createLogger } from "@/utils/logging/logger"
 import { AudioSourceError } from "./audio-source"
+import { authFrame } from "./protocol"
 import { createLiveCaptionsSession } from "./session"
 
 const log = createLogger("live-captions/session-host")
@@ -41,7 +42,10 @@ export function createLiveCaptionsHost(
 ): LiveCaptionsHost {
   let running: { tabId: number; session: LiveCaptionsSession } | null = null
 
-  async function startSession({ tabId, language }: LiveCaptionsCapture, source: AudioSource) {
+  async function startSession(
+    { tabId, language, sessionTokens }: LiveCaptionsCapture,
+    source: AudioSource,
+  ) {
     // Debug level: it stays in this page's console and wakes no service worker.
     const statsLog = setInterval(() => log.debug("stats", session.stats()), STATS_LOG_INTERVAL_MS)
     const release = () => {
@@ -51,7 +55,11 @@ export function createLiveCaptionsHost(
     const session: LiveCaptionsSession = createLiveCaptionsSession({
       source,
       language,
-      connect: (spoken) => new WebSocket(liveTranscriptionUrl(spoken)),
+      connect: (spoken) => {
+        const socket = new WebSocket(liveTranscriptionUrl(spoken))
+        socket.addEventListener("open", () => socket.send(authFrame(sessionTokens)))
+        return socket
+      },
       onEvent: (event) => {
         if (event.kind === "ended") {
           log.debug("ended", { reason: event.reason, ...session.stats() })

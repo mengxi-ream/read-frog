@@ -50,7 +50,11 @@ export type ServerMessage =
   | { type: "usage"; audioMs: number; remainingSec: number }
   | { type: "ended"; reason: ServerEndReason; remainingSec: number | null }
 
-/** The one text frame the extension sends: finish the last sentence, then end. */
+/** The first frame of every connection: who is signed in. */
+export const authFrame = (sessionTokens: readonly string[]) =>
+  JSON.stringify({ type: "auth", tokens: sessionTokens })
+
+/** Finish the last sentence, then end. */
 export const STOP_FRAME = JSON.stringify({ type: "stop" })
 
 export type LiveCaptionsEndReason =
@@ -75,9 +79,14 @@ export type AudioSourceFailure =
   /** It plays, but only silence comes out, as from another site's media without CORS. */
   | "silent_source"
 
-export interface LiveCaptionsCapture {
-  tabId: number
+export interface LiveCaptionsStart {
   language: LiveCaptionsLanguage
+  /** The values of the site's session cookies: a WebSocket from an extension carries no Lax cookie. */
+  sessionTokens: string[]
+}
+
+export interface LiveCaptionsCapture extends LiveCaptionsStart {
+  tabId: number
 }
 
 /**

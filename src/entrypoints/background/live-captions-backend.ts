@@ -1,6 +1,7 @@
 import type {
   LiveCaptionsEndReason,
   LiveCaptionsLanguage,
+  LiveCaptionsStart,
   LiveCaptionsStartError,
   LiveCaptionsStartResponse,
   LiveCaptionsState,
@@ -16,5 +17,5 @@ export interface LiveCaptionsBackend {
 }
 
 export type PreparedCapture =
-  | { ok: true; start: (language: LiveCaptionsLanguage) => Promise<LiveCaptionsStartResponse> }
+  | { ok: true; start: (options: LiveCaptionsStart) => Promise<LiveCaptionsStartResponse> }
   | { ok: false; error: LiveCaptionsStartError }

@@ -14,8 +14,8 @@ export function createPlayersBackend(
       if (!found) return { ok: false, error: "no_player" }
       return {
         ok: true,
-        start: (language) =>
-          host.start({ tabId, language }, createPlayerAudioSource(tabId, found.frameId)),
+        start: (options) =>
+          host.start({ ...options, tabId }, createPlayerAudioSource(tabId, found.frameId)),
       }
     },
     stop: async (reason) => host.stop(reason),

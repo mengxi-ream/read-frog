@@ -19,11 +19,11 @@ export function createOffscreenBackend(): LiveCaptionsBackend {
       }
       return {
         ok: true,
-        async start(language) {
+        async start(options) {
           await ensureOffscreenDocument()
           return sendLiveCaptionsMessage("liveCaptionsOffscreenStart", {
+            ...options,
             tabId,
-            language,
             streamId,
           })
         },

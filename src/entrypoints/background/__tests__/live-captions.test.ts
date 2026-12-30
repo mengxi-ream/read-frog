@@ -68,6 +68,12 @@ beforeEach(async () => {
   vi.stubGlobal("browser", browser)
   Object.assign(browser, {
     tabCapture: { getMediaStreamId },
+    cookies: {
+      getAll: async () => [
+        { name: "better-auth.session_token", value: "signed.value" },
+        { name: "theme", value: "dark" },
+      ],
+    },
     webNavigation: {
       onCommitted: { addListener: (listener: typeof committed) => (committed = listener) },
     },
@@ -83,6 +89,7 @@ describe("live captions in the background", () => {
     expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenStart", {
       tabId: 1,
       language: "en",
+      sessionTokens: ["signed.value"],
       streamId: "stream",
     })
     expect(await ask("liveCaptionsState")).toMatchObject({ tabId: 1, phase: "listening" })

@@ -35,7 +35,7 @@ Connecting and opening the audio run at the same time.
 
 ## 1. Extension and server
 
-`wss://<API>/live-transcription?language=en|ja|zh`, signed in by the site's cookie. The types are
+`wss://<API>/live-transcription?language=en|ja|zh`. The types are
 `ServerMessage` and `ServerEndReason` in `protocol.ts`; `parseServerMessage` checks what arrives and ignores
 what this version does not know.
 
@@ -51,6 +51,10 @@ what this version does not know.
 | `usage {audioMs, remainingSec}`                   | minutes as they are used                                       |
 | `ended {reason, remainingSec}`                    | the last message; `remainingSec` is null where it is not known |
 
+- Every connection begins with `{"type":"auth","tokens":[…]}`, the values of the site's session cookies. An
+  extension's WebSocket carries no `SameSite=Lax` cookie, which its `fetch` does. There can be several, as
+  staging and production share a domain: the server takes the one it signed. They go in a frame and not in the
+  URL, which servers log.
 - Silence is not sent, so it uses no minutes. Offsets count the audio sent on this connection.
 - `ended` with `server_shutdown`, or a close with no `ended`, makes the extension connect again. Every other
   reason ends the session and is shown to the reader.

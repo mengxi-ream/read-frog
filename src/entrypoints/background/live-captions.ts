@@ -5,6 +5,7 @@ import type {
   LiveCaptionsStartResponse,
 } from "@/utils/live-captions/protocol"
 import { browser, storage } from "#imports"
+import { readApiSessionCookies } from "@/utils/auth/api-session"
 import { getLiveCaptionsLanguage, watchLiveCaptionsLanguage } from "@/utils/live-captions/language"
 import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
@@ -84,7 +85,14 @@ async function startSession(
     }
     await pendingNotice.removeValue()
     await capturedTab.setValue(tabId)
-    return await capture.start(await getLiveCaptionsLanguage())
+    const [language, cookies] = await Promise.all([
+      getLiveCaptionsLanguage(),
+      readApiSessionCookies(),
+    ])
+    return await capture.start({
+      language,
+      sessionTokens: (cookies ?? []).map((cookie) => cookie.value),
+    })
   } catch (error) {
     log.error("live captions failed to start", { error })
     return { ok: false, error: "failed" }
