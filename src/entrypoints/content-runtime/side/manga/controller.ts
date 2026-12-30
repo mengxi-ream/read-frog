@@ -398,8 +398,11 @@ export class MangaController {
 
   private resolveSite() {
     if (!this.config) return
-    this.url = window.location.href
-    const site = getMangaSite(this.config, this.url)
+    const { href } = window.location
+    // The server may have been out of reach on the last chapter.
+    if (href !== this.url) this.accessAsked = false
+    this.url = href
+    const site = getMangaSite(this.config, href)
     const changed =
       (site === null) !== (this.site === null) ||
       (site !== null && this.site !== null && site.imageSelector !== this.site.imageSelector)
@@ -424,7 +427,7 @@ export class MangaController {
    * A single-page app's moves, which the host part reports (host/listen.ts), heard on every
    * page: the tick notices them too, but runs on reading pages only, and a reader comes to one
    * from a page that isn't. The browser's Back and Forward, which may bring a page back as it was
-   * left. And the reader's going to another tab and back.
+   * left. And the reader's going to another tab or window and back.
    */
   private hearMoves(hear: boolean) {
     if (hear === this.hearingMoves) return
@@ -433,6 +436,8 @@ export class MangaController {
     window[change](URL_CHANGE_EVENT, this.onMove)
     window[change]("pagehide", this.onPageHide)
     window[change]("pageshow", this.onPageShow)
+    window[change]("blur", this.onLeave)
+    window[change]("focus", this.onReturn)
     document[change]("visibilitychange", this.onVisibilityChange)
   }
 
@@ -942,6 +947,14 @@ export class MangaController {
       .then((allowed) => this.setAllowed(allowed))
   }
 
+  // The reader may log in on another tab, or in a window beside this one: asked again as they
+  // come back, or they would have to load the page again to find the button.
+  private onLeave = () => {
+    this.accessAsked = false
+  }
+
+  private onReturn = () => this.askAccess()
+
   private setAllowed(allowed: boolean) {
     if (this.disposed) return
     if (!allowed) this.turnOff(true)
@@ -1162,10 +1175,8 @@ export class MangaController {
   // ---------------------------------------------------------------- the hint
 
   private onVisibilityChange = () => {
-    // The reader may log in on another tab: asked again as they come back, or they would have to
-    // load the page again to find the button.
-    if (document.visibilityState !== "visible") this.accessAsked = false
-    this.askAccess()
+    if (document.visibilityState === "visible") this.onReturn()
+    else this.onLeave()
     // In a tab behind nobody sees the hint, and its time waits.
     if (this.hint === "shown") this.timeHint()
   }

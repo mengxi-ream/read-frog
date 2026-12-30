@@ -1353,17 +1353,44 @@ describe("an account the server doesn't let in", () => {
     expect(controller.getSnapshot().available).toBe(true)
   })
 
-  it("has the button once the reader is back from the tab they logged in on", async () => {
+  // The page stays in sight beside the window they log in in.
+  it.each([
+    ["tab they logged in on", () => look("hidden"), () => look("visible")],
+    [
+      "window they logged in in",
+      () => window.dispatchEvent(new Event("blur")),
+      () => window.dispatchEvent(new Event("focus")),
+    ],
+  ])("has the button once the reader is back from the %s", async (_, leave, comeBackFromThere) => {
     let loggedIn = false
     answerAccess(() => loggedIn)
     const controller = await load()
-    look("hidden")
+    leave()
     loggedIn = true
     await vi.advanceTimersByTimeAsync(10_000)
     expect(controller.getSnapshot().available).toBe(false)
-    look("visible")
+    comeBackFromThere()
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot().available).toBe(true)
+  })
+
+  // On a single-page site no page loads again to ask.
+  it("has the button on the next chapter when the API was out of reach on the last", async () => {
+    const stopListening = setupUrlChangeListener()
+    try {
+      let reachable = false
+      answerAccess(() => reachable)
+      const controller = await load()
+      reachable = true
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(controller.getSnapshot().available).toBe(false)
+
+      window.history.pushState(null, "", "/c2")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.getSnapshot().available).toBe(true)
+    } finally {
+      stopListening()
+    }
   })
 })
 
