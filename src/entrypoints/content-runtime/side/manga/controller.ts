@@ -262,8 +262,8 @@ export class MangaController {
    */
   private asks = 0
   /**
-   * `asks`, while `checkStillOn` waits for its answer. No page is sent till then: one that is goes
-   * on, and counts, also where the answer is that it is off.
+   * `asks`, while `checkStillOn` waits for its answer. Till then no page is sent by itself, only by
+   * a click on Retry: one that is sent may go on, and count, though the answer is that it is off.
    */
   private checking: number | null = null
   private dialog: MangaDialog | null = null

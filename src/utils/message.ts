@@ -210,7 +210,7 @@ interface ProtocolMap {
   // Manga translation (background/manga). The pages go over a port (utils/manga/protocol.ts).
   /** Whether the server lets the account use it (background/manga/access.ts). */
   getMangaAccess: (data?: { fresh?: boolean }) => boolean
-  /** The allowance, asked of the server: as manga translation turns on, and on the usage page. */
+  /** The allowance, asked of the server. */
   fetchMangaUsage: () => MangaPrepareResult
   /**
    * The site the sender's tab has manga translation on for, for its next page to start with it.

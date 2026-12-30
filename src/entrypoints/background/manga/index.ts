@@ -319,7 +319,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
   return true
 }
 
-/** May this account use manga translation, and how much is left: asked as it turns on, and by the usage page. */
+/** May this account use manga translation, and how much is left. */
 async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
     const signal = AbortSignal.timeout(ACCOUNT_TIMEOUT_MS)
