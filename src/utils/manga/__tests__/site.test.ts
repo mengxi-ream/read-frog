@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { SiteRule } from "@/types/config/site-rules"
 import { describe, expect, it } from "vitest"
+import { version } from "@/../package.json"
 import { BUILT_IN_SITE_RULES } from "@/utils/site-rules/built-in"
 import rawBuiltInRules from "@/utils/site-rules/built-in/rules.json"
 import { parseRemoteSiteRule } from "@/utils/site-rules/remote/document"
@@ -47,6 +48,9 @@ function manifestMatches(pattern: string, page: string): boolean {
     : url.hostname === host
 }
 
+/** The version a rule's `minExtensionVersion` names when it needs code that isn't released yet. */
+const NEXT_VERSION = version.replace(/\d+$/, (patch) => String(Number(patch) + 1))
+
 const MANGA_RULE_KEYS = new Set(["id", "matches", "excludeMatches", "manga", "minExtensionVersion"])
 
 describe("the manga site list", () => {
@@ -54,7 +58,10 @@ describe("the manga site list", () => {
   // them as translation rules.
   it("keeps every manga rule from builds before manga translation", () => {
     expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.71.2") !== null)).toEqual([])
-    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.71.3") === null)).toEqual([])
+  })
+
+  it("has no manga rule that the next version would skip", () => {
+    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, NEXT_VERSION) === null)).toEqual([])
   })
 
   // They match sites people also translate: a manga rule must change nothing there.
@@ -153,6 +160,14 @@ it.each([
   ["https://jcomic.net/page/some-comic", "https://jcomic.net/cat/some-tag"],
   ["https://yanmaga.jp/viewer/comics/MADE_IN_YAMATO/e03697a8", "https://yanmaga.jp/comics/series"],
   ["https://www.lezhinus.com/en/comic/villainess_tyrant/1", "https://www.lezhinus.com/en/page/wuf"],
+  ["https://renta.papy.co.jp/read/?ser=2031024&smpl=1", "https://renta.papy.co.jp/item/100716"],
+  ["https://www.postype.com/@some-channel/post/23149103", "https://www.postype.com/@some-channel"],
+  ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
+  [
+    "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
+    "https://bs.web-viewer.honto.jp/some-book/",
+  ],
+  ["https://yaoiscan.com/read/some-series/chapter-12", "https://yaoiscan.com/read/some-series"],
 ])("has pages at %s, not at %s", (chapter, elsewhere) => {
   expect(resolveMangaSite(chapter, BUILT_IN_SITE_RULES, [], [])).not.toBeNull()
   expect(resolveMangaSite(elsewhere, BUILT_IN_SITE_RULES, [], [])).toBeNull()
