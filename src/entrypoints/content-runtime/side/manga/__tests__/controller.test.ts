@@ -45,8 +45,8 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 /** The site's rule: which pictures are its pages. */
 const IMAGE_SELECTOR = ".page:not(.crowded)"
 let imageSelector = IMAGE_SELECTOR
-/** The site's rule: side by side, its pages are read from right to left. */
-let rightToLeft = false
+/** The site's rule: its pages are read as they lie, from right to left where this finds something. */
+let rightToLeft: string | null = null
 
 vi.mock("@/utils/manga/site", () => ({
   getMangaSite: (_config: unknown, url: string) =>
@@ -183,6 +183,19 @@ function pages() {
   return [...document.querySelectorAll<HTMLElement>(".page")]
 }
 
+function numberOf(picture: HTMLElement) {
+  return Number((picture as HTMLImageElement).src.match(/(\d+)\.jpg$/)?.[1])
+}
+
+function pageOf(index: number) {
+  return pages().find((page) => numberOf(page) === index)!
+}
+
+/** Puts pages at the end of the document that belong between the others. */
+function shuffle() {
+  for (const at of [1, 5, 7]) document.body.append(pages()[at]!)
+}
+
 function addPage(index: number) {
   const image = document.createElement("img")
   image.className = "page"
@@ -198,6 +211,7 @@ function chapter(count: number, height = PAGE_HEIGHT) {
     this: HTMLElement,
   ) {
     const index = pages().indexOf(this)
+    if (index === -1) return new DOMRect()
     const top = index * height - scrollTop
     return {
       x: 0,
@@ -219,13 +233,14 @@ function chapter(count: number, height = PAGE_HEIGHT) {
   vi.spyOn(picture, "naturalHeight", "get").mockImplementation(whenLoaded(height))
 }
 
-/** Each page lies so far from the one before it in the document. */
+/** Each page lies so far from page 1 for every number it is after it, wherever it is in the document. */
 function layOut(across: number, down: number) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
-    const index = pages().indexOf(this)
-    return new DOMRect(index * across, index * down, 800, PAGE_HEIGHT)
+    if (!pages().includes(this)) return new DOMRect()
+    const after = numberOf(this) - 1
+    return new DOMRect(after * across, after * down - scrollTop, 800, PAGE_HEIGHT)
   })
 }
 
@@ -365,7 +380,7 @@ beforeEach(() => {
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   scrollTop = 0
   imageSelector = IMAGE_SELECTOR
-  rightToLeft = false
+  rightToLeft = null
   posted = []
   toPage = null
   disconnectPort = null
@@ -442,6 +457,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   document.body.replaceChildren()
+  document.body.removeAttribute("class")
   Reflect.deleteProperty(document, "elementsFromPoint")
 })
 
@@ -704,24 +720,66 @@ describe("following the reader", () => {
     expect(translations()).toHaveLength(2)
   })
 
-  // Cmoa's reader has its last page first in the document. One that goes from left to right looks
-  // the same, so the site's rule tells.
+  // Cmoa's reader has the last page of most books first in the document, and the first one of those
+  // read from left to right. Bookhodai's puts back pages it took out at the end.
   it.each([
-    { rule: true, place: "to the right", across: 800, down: 0, sent: [6, 5, 4, 3, 2] },
-    { rule: true, place: "to the left", across: -800, down: 0, sent: [6, 7, 8, 9, 10] },
-    { rule: true, place: "below", across: 800, down: PAGE_HEIGHT, sent: [6, 7, 8, 9, 10] },
-    { rule: false, place: "to the right", across: 800, down: 0, sent: [6, 7, 8, 9, 10] },
-  ])("goes on from right to left: rule $rule, each page $place", async (layout) => {
-    const { rule, across, down, sent } = layout
-    chapter(12)
-    rightToLeft = rule
-    layOut(across, down)
+    { book: "rtl", document: "last page first", across: -800, down: 0 },
+    { book: "rtl", document: "in no order", across: -800, down: 0 },
+    { book: "ltr", document: "in order", across: 800, down: 0 },
+    { book: "ltr", document: "in no order", across: 800, down: 0 },
+    // Pages of several heights, in the middle of the window.
+    { book: "rtl", document: "in no order", across: -800, down: -10 },
+    // Both have a mode that puts the pages one below the other, and a zoomed window rounds.
+    { book: "rtl", document: "in no order", across: 0, down: PAGE_HEIGHT - 1 },
+  ])(
+    "goes on as the pages lie: a $book book, $document, each $across across and $down down",
+    async ({ book, document: order, across, down }) => {
+      chapter(12)
+      if (order === "last page first") for (const page of pages()) document.body.prepend(page)
+      if (order === "in no order") shuffle()
+      rightToLeft = "body.rtl"
+      document.body.className = book
+      layOut(across, down)
+      const controller = await load()
+      seeOnly(pages().indexOf(pageOf(6)) + 1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentPages()).toEqual([6, 7, 8, 9, 10])
+      expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4, 5])
+    },
+  )
+
+  // A reader from right to left whose document is in order: most have no need of the rule.
+  it("goes on in the document's order without such a rule, wherever the pages lie", async () => {
+    document.body.className = "rtl"
+    layOut(-800, 0)
     const controller = await load()
     seeOnly(6)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(sentPages()).toEqual(sent)
-    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4, 5])
+    expect(sentPages()).toEqual([6, 7, 8, 9, 10])
+  })
+
+  // It lies nowhere any more, and is known until the next scan.
+  it("isn't led astray by a page the site just took out", async () => {
+    chapter(12)
+    shuffle()
+    rightToLeft = "body.rtl"
+    document.body.className = "rtl"
+    layOut(-800, 0)
+    const see = (index: number) => seeOnly(pages().indexOf(pageOf(index)) + 1)
+    const controller = await load()
+    see(5)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    posted = []
+    see(6)
+    await vi.advanceTimersByTimeAsync(400)
+    pageOf(12).remove()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(sentPages()).toEqual([10])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sentPages()).toEqual([10])
   })
 
   // Cmoa's reader has the page that was turned right at the window's edge.
@@ -740,11 +798,12 @@ describe("following the reader", () => {
     expect(sentPages()).toEqual([2, 3, 4, 5, 6])
   })
 
-  // Chrome and Safari add the two margins up, and kept eight windows' height of drawings.
+  // Chrome and Safari add the two margins up, and kept eight windows' height of drawings. Without
+  // the pixel, Chrome never tells that a page turned right to the window's edge is gone.
   it.each([
     { margin: "scrollMargin", browser: "a browser that has it" },
     { margin: "rootMargin", browser: "one without the other" },
-  ])("asks for near pages by $margin alone in $browser", async ({ margin }) => {
+  ])("asks for pages near and on screen by $margin alone in $browser", async ({ margin }) => {
     const asked: (IntersectionObserverInit | undefined)[] = []
     class Observer extends FakeIntersectionObserver {
       constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
@@ -1594,10 +1653,6 @@ describe("a page whose picture isn't there yet", () => {
 
 // `loading="lazy"`: until the reader is near it.
 describe("a page whose picture the site leaves to the browser", () => {
-  function numberOf(picture: HTMLElement) {
-    return Number((picture as HTMLImageElement).src.match(/(\d+)\.jpg$/)?.[1])
-  }
-
   // jsdom has no `loading`.
   beforeEach(() => {
     Object.defineProperty(HTMLImageElement.prototype, "loading", {
@@ -1631,7 +1686,7 @@ describe("a page whose picture the site leaves to the browser", () => {
 
   /** The picture of page `index` loaded. */
   function arrive(index: number) {
-    const picture = pages().find((page) => numberOf(page) === index)!
+    const picture = pageOf(index)
     picture.removeAttribute("data-loading")
     picture.dispatchEvent(new Event("load"))
   }
@@ -1659,23 +1714,31 @@ describe("a page whose picture the site leaves to the browser", () => {
   })
 
   it("has it where the site has its last page first", async () => {
-    rightToLeft = true
-    layOut(800, 0)
+    for (const page of pages()) document.body.prepend(page)
+    rightToLeft = "body.rtl"
+    document.body.className = "rtl"
+    layOut(-800, 0)
     leaveToBrowser(1)
     const controller = await load()
-    seeOnly(7)
+    seeOnly(10 - 3)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(leftToBrowser()).toEqual([1, 2, 7, 8, 9, 10])
+    expect(leftToBrowser()).toEqual([10, 9, 4, 3, 2, 1])
   })
 
-  it("has the first four while the reader is still above the chapter", async () => {
+  it.each([
+    ["is still above the chapter", 1, -PAGE_HEIGHT],
+    ["is at a long advert after the third page", 4, 2 * 3000 + 1500],
+  ])("has the next four while the reader %s", async (_, first, scrolled) => {
+    layOut(0, 3000)
     leaveToBrowser(1)
     const controller = await load()
-    scrollTo(-1)
+    scrollTop = scrolled
+    seeOnly(null)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
-    expect(leftToBrowser()).toEqual([5, 6, 7, 8, 9, 10])
+    const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    expect(leftToBrowser()).toEqual(numbers.filter((n) => n < first || n >= first + 4))
   })
 
   // It is no page until then. An advert that is there is none either, and isn't one of the four.

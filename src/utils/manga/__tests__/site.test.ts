@@ -71,7 +71,8 @@ describe("the manga site list", () => {
     const probe = document.createDocumentFragment()
     const invalid: string[] = []
     for (const siteRule of MANGA_SITE_RULES) {
-      for (const selector of siteRule.manga!.images) {
+      const { images, rightToLeft } = siteRule.manga!
+      for (const selector of [...images, ...(rightToLeft === undefined ? [] : [rightToLeft])]) {
         try {
           probe.querySelector(selector)
         } catch {
@@ -169,12 +170,12 @@ describe("resolveMangaSite", () => {
   const reader: SiteRule = {
     id: "manga-reader",
     matches: ["reader.example/chapter/*"],
-    manga: { images: [".page img"], ignoreSources: ["loading.gif"], rightToLeft: true },
+    manga: { images: [".page img"], ignoreSources: ["loading.gif"], rightToLeft: "body.rtl" },
   }
   const readerCanvas: SiteRule = {
     id: "manga-reader-canvas",
     matches: ["reader.example/*"],
-    manga: { images: ["canvas.page"], canvas: true },
+    manga: { images: ["canvas.page"], canvas: true, rightToLeft: ".horizontal" },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
 
@@ -191,7 +192,7 @@ describe("resolveMangaSite", () => {
       imageSelector: ".page img,canvas.page",
       canvas: true,
       strips: false,
-      rightToLeft: true,
+      rightToLeft: "body.rtl,.horizontal",
       ignoreSources: ["loading.gif"],
     })
   })

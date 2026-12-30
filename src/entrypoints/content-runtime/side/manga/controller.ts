@@ -192,17 +192,22 @@ function asForLazy(selector: string): string {
   return selector.replace(LOADING_TEST, (test) => (lazy.matches(test) ? ":where(*)" : ":not(*)"))
 }
 
-/** Whether `element` comes after `other` in the document. */
-function comesAfter(element: Element, other: Element): boolean {
-  return (other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+/** Which of two pages is read first, as the numbers `sort` takes. */
+type ReadingOrder = (a: Element, b: Element) => number
+
+const byDocument: ReadingOrder = (a, b) => {
+  if (a === b) return 0
+  return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
 }
 
-/** Whether pages lie side by side, each to the right of the one before it. */
-function goRight(pages: Page[]): boolean {
-  if (pages.length < 2) return false
-  const first = pages[0]!.element.getBoundingClientRect()
-  const last = pages.at(-1)!.element.getBoundingClientRect()
-  return first.right <= last.left + 1 && first.top < last.bottom && last.top < first.bottom
+/** By where they lie: the upper one first, and of two side by side the left one, or the right one. */
+function byPlace(rightToLeft: boolean): ReadingOrder {
+  return (a, b) => {
+    const [one, other] = [a.getBoundingClientRect(), b.getBoundingClientRect()]
+    const shared = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top)
+    if (shared <= Math.min(one.height, other.height) / 2) return one.top - other.top
+    return rightToLeft ? other.left - one.left : one.left - other.left
+  }
 }
 
 /**
@@ -248,8 +253,6 @@ export class MangaController {
 
   private readonly pages = new Map<MangaPageElement, Page>()
   private ordered: Page[] | null = null
-  /** The site has its last page first in the document (`orderedPages`). */
-  private lastFirst = false
   /** The background's requests under way, by id: also those of sent pages that were let go of. */
   private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
@@ -893,24 +896,21 @@ export class MangaController {
     page.overlay.setPeeking(false)
   }
 
-  /**
-   * The pages as they are read: in the document's order, unless the site's rule has them go from
-   * right to left, and in the document they go to the right.
-   */
-  private orderedPages(): Page[] {
-    if (!this.ordered) {
-      this.ordered = [...this.pages.values()].sort((a, b) =>
-        comesAfter(b.element, a.element) ? -1 : 1,
-      )
-      this.lastFirst = !!this.site?.rightToLeft && goRight(this.ordered)
-      if (this.lastFirst) this.ordered.reverse()
-    }
-    return this.ordered
+  /** How the site has its pages read: in the document's order, or by where they lie. */
+  private readingOrder(): ReadingOrder {
+    const rightToLeft = this.site?.rightToLeft
+    return rightToLeft ? byPlace(document.querySelector(rightToLeft) !== null) : byDocument
   }
 
-  /** Whether `element` is read after `other`. */
-  private isReadAfter(element: Element, other: Element): boolean {
-    return this.lastFirst ? comesAfter(other, element) : comesAfter(element, other)
+  /** The pages as they are read, but for those the site took out or hid, until a scan removes them. */
+  private orderedPages(): Page[] {
+    if (!this.ordered) {
+      const order = this.readingOrder()
+      this.ordered = [...this.pages.values()]
+        .filter(({ element }) => element.getBoundingClientRect().width > 0)
+        .sort((a, b) => order(a.element, b.element))
+    }
+    return this.ordered
   }
 
   // ---------------------------------------------------------------- access, turning on and off
@@ -1269,11 +1269,10 @@ export class MangaController {
     const [first] = wanted.keys()
     if (!first || !this.site) return
     const last = [...wanted.keys()].findLast((page) => page.onScreen)?.element
-    const pointedAt = this.pointedAt(this.site)
-    if (this.lastFirst) pointedAt.reverse()
-    const toCome = pointedAt.filter((element) =>
-      last ? this.isReadAfter(element, last) : !this.isReadAfter(first.element, element),
-    )
+    const order = this.readingOrder()
+    const toCome = this.pointedAt(this.site)
+      .sort(order)
+      .filter((element) => (last ? order(element, last) > 0 : order(element, first.element) >= 0))
     const mayBePages = toCome.filter((element) => {
       const page = this.pages.get(element)
       return page ? !page.skipped : !isLoaded(element)

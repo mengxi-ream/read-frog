@@ -6017,7 +6017,7 @@
     "manga": {
       "images": [".pt-img", ".slick-slide img", "img[id*='r-bannerImg-after_viewer']"],
       "strips": true,
-      "rightToLeft": true
+      "rightToLeft": "body.rtl"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6027,7 +6027,7 @@
     "manga": {
       "images": [".pt-img"],
       "strips": true,
-      "rightToLeft": true
+      "rightToLeft": "body.rtl"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6062,7 +6062,7 @@
     "manga": {
       "images": [".pt-img", ".slick-slide img", "img[id*='r-bannerImg-after_viewer']"],
       "strips": true,
-      "rightToLeft": true
+      "rightToLeft": "body.rtl"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6379,7 +6379,7 @@
     "manga": {
       "images": [".swiper-slide canvas"],
       "canvas": true,
-      "rightToLeft": true
+      "rightToLeft": ".swiper-horizontal"
     },
     "minExtensionVersion": "1.71.3"
   },
