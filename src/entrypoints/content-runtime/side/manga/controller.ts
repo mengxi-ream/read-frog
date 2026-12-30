@@ -995,11 +995,17 @@ export class MangaController {
     const { asks } = this
     this.checking = asks
     const site = await sendMessage("getMangaTabSite").catch(() => undefined)
+    let ranOut = site === MANGA_RAN_OUT
+    if (site && !ranOut) {
+      // The tab keeps its site with no page of the allowance left (`onFailure`).
+      const prepared = await sendMessage("fetchMangaUsage").catch(() => null)
+      ranOut = prepared?.kind === "ok" && prepared.usage.remainingPages <= 0
+    }
     if (asks !== this.asks) return
     this.checking = null
     if (site === null) {
       this.turnOff(false)
-    } else if (site === MANGA_RAN_OUT) {
+    } else if (ranOut) {
       this.runOut()
       this.emit()
     }

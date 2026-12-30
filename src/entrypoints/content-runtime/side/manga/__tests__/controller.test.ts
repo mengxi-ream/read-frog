@@ -1561,23 +1561,35 @@ describe("coming back to a page with the browser's Back", () => {
     expect(posted).toEqual([])
   })
 
-  it("keeps its translations, and sends nothing more, once the credit ran out on one", async () => {
-    const controller = await load()
-    scrollTo(1)
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(0)
-    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
-    leave()
-    tabSite = MANGA_RAN_OUT
-    posted = []
-    comeBack()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
-    expect(statuses(controller)).toEqual(["done"])
-    scrollTo(6)
-    await vi.advanceTimersByTimeAsync(3000)
-    expect(posted).toEqual([])
-  })
+  it.each([
+    ["the credit", MANGA_RAN_OUT, USAGE],
+    // The tab keeps its site then, for a next chapter to ask again.
+    ["the allowance", "localhost", { ...USAGE, usedPages: 500, remainingPages: 0 }],
+  ])(
+    "keeps its translations, and sends nothing more, once %s ran out on one",
+    async (...ranOut) => {
+      const [, site, usage] = ranOut
+      const controller = await load()
+      scrollTo(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+      leave()
+      tabSite = site
+      const other = sendMessageMock.getMockImplementation()!
+      sendMessageMock.mockImplementation(async (type, data) =>
+        type === "fetchMangaUsage" ? { kind: "ok", usage } : await other(type, data),
+      )
+      posted = []
+      comeBack()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+      expect(statuses(controller)).toEqual(["done"])
+      scrollTo(6)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(posted).toEqual([])
+    },
+  )
 
   it("stays on where the background can't say whether it was turned off", async () => {
     const controller = await load()
