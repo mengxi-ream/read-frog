@@ -2410,8 +2410,33 @@ describe("failures", () => {
     answer({ type: "failure", id: jobOf(1), failure: REFUSED })
     await vi.advanceTimersByTimeAsync(0)
     expect(captureMock).toHaveBeenLastCalledWith(pages()[0], "address")
-    expect(translations().at(-1)!.source).toEqual({ kind: "bytes", base64: "AAAA" })
+    // Under the same id, or it would have lost its place in the line.
+    expect(translations().at(-1)).toMatchObject({
+      id: jobOf(1),
+      source: { kind: "bytes", base64: "AAAA" },
+    })
     expect(statuses(controller)[0]).toBe("working")
+  })
+
+  it.each([
+    ["the page can't read it either", UNREADABLE, () => {}],
+    ["the reader went on meanwhile", null, () => scrollTo(6)],
+  ])("gives up the place kept for a picture when %s", async (_, capture, act) => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    captureMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        if (capture) setTimeout(resolve, 1_000, capture)
+      }),
+    )
+    const id = jobOf(1)
+    answer({ type: "failure", id, failure: REFUSED })
+    act()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(posted).toContainEqual(expect.objectContaining({ type: "cancel", id }))
+    expect(translations().filter((message) => message.id === id)).toHaveLength(1)
   })
 
   it("gives up on a site that keeps every picture from us", async () => {

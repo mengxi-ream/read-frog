@@ -70,7 +70,7 @@ export type MangaPortRequest =
       id: string
       source: MangaSourceRequest
       targetLanguage: string
-      /** Its place in the line: 0 for the page on screen, then by distance from it. */
+      /** Its place in the line: 0 for the page being read, 1 for others on screen, then by distance. */
       priority: number
     }
   | { type: "priority"; id: string; priority: number }
@@ -111,7 +111,10 @@ export type MangaFailure =
   | { kind: "credit"; resetAt: string | null }
   /** The server can't read the picture: trying again won't help. */
   | { kind: "rejected" }
-  /** The background couldn't get the picture that way: the page may have another. */
+  /**
+   * The background couldn't get the picture that way: the page may have another. Its place in the
+   * line is kept for a while, for a `translate` with the same `id`.
+   */
   | ({ kind: "unreadable" } & MangaReadFailure)
   /**
    * Left as it is: an animated picture, or, as `isLayer`, one that is no page, and may lie over

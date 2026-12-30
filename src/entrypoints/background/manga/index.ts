@@ -147,12 +147,13 @@ async function translatePage(
     prepared = await prepareMangaPage(source, signal)
   } catch (error) {
     if (signal.aborted) return
-    queue.cancel(job.id, error)
     if (error instanceof MangaSkippedPageError) {
+      queue.cancel(job.id, error)
       const failure: MangaFailure = { kind: "skipped", isLayer: error.isLayer }
       post(job.port, { type: "failure", id: job.id, failure })
       return
     }
+    // Its place in the line stays: the page may read the picture itself, and ask again.
     const failure: MangaFailure = { kind: "unreadable", ...toReadFailure(error) }
     post(job.port, { type: "failure", id: job.id, failure })
     return
@@ -273,13 +274,14 @@ function startJob(
 
 function stopJob(id: string, force: boolean) {
   const job = jobs.get(id)
-  if (!job) return
-  if (job.sent && !force) {
+  if (job?.sent && !force) {
     job.letGo = true
     return
   }
-  job.controller.abort()
+  job?.controller.abort()
+  // Also the place kept for a page whose picture couldn't be had: its job has ended.
   queue.cancel(id, new DOMException("Cancelled", "AbortError"))
+  if (!job) return
   jobs.delete(id)
   // One the server refused waits again, and its page may still take it for sent.
   if (!force) post(job.port, { type: "failure", id, failure: { kind: "dropped" } })
@@ -298,8 +300,8 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
         if (job) {
           job.letGo = false
           job.priority = message.priority
-          queue.setPriority(message.id, message.priority)
         }
+        queue.setPriority(message.id, message.priority)
         break
       }
       case "cancel":

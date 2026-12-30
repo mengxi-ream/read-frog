@@ -133,7 +133,7 @@ interface Page {
   /** When its turn came before its picture did: it goes when the picture is there. */
   waitingSince: number | null
   startsAt: number | null
-  /** The background's request for this page, while one runs. */
+  /** The background's request for this page, while one runs, or the page looks for another way. */
   job: string | null
   /**
    * The background asked the server for it: as the reader scrolls on it goes on, unless the server
@@ -1467,7 +1467,7 @@ export class MangaController {
       this.emit()
       return
     }
-    const id = `${this.session}-job-${this.nextJobId++}`
+    const id = page.job ?? `${this.session}-job-${this.nextJobId++}`
     const posted = this.post({
       type: "translate",
       id,
@@ -1590,9 +1590,14 @@ export class MangaController {
         this.onResult(page, message.result)
         return
       case "failure":
+        page.sent = false
+        if (message.failure.kind === "unreadable") {
+          // Read another way, it goes under the same id, which keeps its place in the line.
+          void this.submit(page, page.method, message.failure)
+          return
+        }
         this.jobs.delete(message.id)
         page.job = null
-        page.sent = false
         this.onFailure(page, message.failure)
         return
       default:
@@ -1670,7 +1675,7 @@ export class MangaController {
       })
   }
 
-  private onFailure(page: Page, failure: MangaFailure) {
+  private onFailure(page: Page, failure: Exclude<MangaFailure, { kind: "unreadable" }>) {
     if (!this.enabled) {
       // It went off while the page was under way.
       page.status = "idle"
@@ -1714,9 +1719,6 @@ export class MangaController {
         this.updateOnScreen()
         this.lookAgain()
         return
-      case "unreadable":
-        void this.submit(page, page.method, failure)
-        return
       case "rejected":
         page.status = "failed"
         this.emit()
@@ -1735,6 +1737,7 @@ export class MangaController {
 
   /** No way to read the page's picture worked. */
   private onUnreadable(page: Page, failure: MangaReadFailure) {
+    this.cancelJob(page, true)
     if (failure.reason === "unreachable") {
       this.onTryFailed(page)
       return

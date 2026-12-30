@@ -296,15 +296,51 @@ describe("the account's token bucket", () => {
     },
   )
 
-  it("keeps no turn for a page whose picture can't be had", async () => {
+  // Its server gives it to the page only, which then reads it, and asks again.
+  it("keeps the turn of a page whose picture it couldn't get, until the page has none either", async () => {
     const { dispatchMangaPort } = await load()
-    prepareMock.mockRejectedValueOnce(new Error("404"))
+    prepareMock.mockRejectedValueOnce(new Error("403")).mockRejectedValueOnce(new Error("403"))
     translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
     const page = connect(dispatchMangaPort)
     page.translate("on-screen", 0)
+    page.translate("beside", 1)
+    for (const id of ["p3", "p4", "p5", "p6"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(page.typesOf("p4").at(-1)).toBe("result")
+    expect(page.typesOf("p5").at(-1)).toBe("queued")
+
+    page.translate("on-screen", 0)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("on-screen")).toEqual(["failure", "working", "result"])
+    expect(page.typesOf("p5").at(-1)).toBe("queued")
+    page.send({ type: "cancel", id: "beside", force: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("p5").at(-1)).toBe("result")
+  })
+
+  it("keeps it no longer from those ahead once the reader has passed the page", async () => {
+    const { dispatchMangaPort } = await load()
+    prepareMock.mockRejectedValueOnce(new Error("403"))
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    page.translate("passed", 0, { width: 800, height: 12_000 })
+    page.translate("p2")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("p2")).toEqual(["queued"])
+    page.send({ type: "priority", id: "passed", priority: 3 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("p2").at(-1)).toBe("result")
+  })
+
+  it("keeps no turn for a picture that is no page", async () => {
+    const { dispatchMangaPort } = await load()
+    const { MangaSkippedPageError } = await import("../page-source")
+    prepareMock.mockRejectedValueOnce(new MangaSkippedPageError("small", true))
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    page.translate("icon", 0)
     for (const id of ["p2", "p3", "p4", "p5"]) page.translate(id)
     await vi.advanceTimersByTimeAsync(0)
-    expect(page.typesOf("on-screen")).toEqual(["failure"])
     expect(page.typesOf("p5").at(-1)).toBe("result")
   })
 
