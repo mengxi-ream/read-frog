@@ -27,7 +27,12 @@ function formatResetDate(resetAt: string | null): string {
   if (!resetAt) return ""
   const date = new Date(resetAt)
   if (Number.isNaN(date.getTime())) return ""
-  return new Intl.DateTimeFormat(getUiLocale(), { month: "long", day: "numeric" }).format(date)
+  const locale = getUiLocale()
+  return new Intl.DateTimeFormat(
+    locale,
+    // Chrome has no Azerbaijani month names and would write "M12 31".
+    locale === "az" ? { dateStyle: "short" } : { month: "long", day: "numeric" },
+  ).format(date)
 }
 
 function formatPages(pages: number): string {
