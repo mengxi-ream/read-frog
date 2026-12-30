@@ -4,12 +4,14 @@ import type { SidePanelToggleResult } from "@/utils/message"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { PopupTiles } from ".."
 import { mangaTabAtom } from "../../../atoms/manga"
+import { setPopupHost } from "../../../host"
+import { toolbarPopupHost } from "../../../host/toolbar"
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(),
@@ -153,6 +155,25 @@ describe("popup tiles", () => {
       renderOnMangaPage()
       expect((await tileRow()).names).toEqual([MANGA, PANEL, SETTINGS])
     })
+  })
+
+  // On the gear, the next Space would open the popup again instead of reading on.
+  it.each([
+    ["the page the keyboard after a click", { detail: 1 }, { returnFocus: false }],
+    ["the focus back after Enter or Space", { detail: 0 }, { returnFocus: true }],
+  ])("gives %s on the manga tile", async (_, click, closedWith) => {
+    const close = vi.fn<(options?: { returnFocus: boolean }) => void>()
+    setPopupHost({ ...toolbarPopupHost, kind: "page", close })
+    onTestFinished(() => setPopupHost(toolbarPopupHost))
+    mocks.sendMessage.mockImplementation(async (type: string) =>
+      type === "setMangaEnabled" ? { available: true, enabled: true } : undefined,
+    )
+    const store = createStore()
+    store.set(mangaTabAtom, { available: true, enabled: false })
+    renderTiles(store)
+
+    fireEvent.click(await screen.findByRole("button", { name: MANGA }), click)
+    await waitFor(() => expect(close).toHaveBeenCalledExactlyOnceWith(closedWith))
   })
 
   describe("difficult words", () => {

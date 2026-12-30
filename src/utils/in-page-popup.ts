@@ -19,7 +19,8 @@ export interface InPagePopupHostInfo {
 
 /** From the popup to the shell, over the port. */
 export type InPagePopupMessage =
-  | { type: "close" }
+  /** The focus goes back to the gear, unless `returnFocus` is false: then the page has it. */
+  | { type: "close"; returnFocus?: boolean }
   /** The popup's content is this tall now: the frame takes the height. */
   | { type: "size"; height: number }
   /** The page loads again, as after the site is turned off or on for Read Frog. */

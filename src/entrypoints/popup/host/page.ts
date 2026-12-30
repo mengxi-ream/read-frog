@@ -29,7 +29,7 @@ export function createPagePopupHost({
     setMangaEnabled: (_tabId, enabled) => sendMessage("setOwnTabMangaEnabled", { enabled }),
     // The gear that opened it runs in the page.
     canScriptTab: async () => true,
-    close: () => post({ type: "close" }),
+    close: (options) => post({ type: "close", ...options }),
   }
 }
 

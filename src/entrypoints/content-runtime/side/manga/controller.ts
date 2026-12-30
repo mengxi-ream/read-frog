@@ -1067,6 +1067,8 @@ export class MangaController {
         break
     }
     this.enabled = true
+    // Turned on from the popup: the hint would still say to click the button, which turns it off.
+    this.hideHint(null)
     this.showing = true
     this.failuresInARow = 0
     this.unreadableInARow = 0
