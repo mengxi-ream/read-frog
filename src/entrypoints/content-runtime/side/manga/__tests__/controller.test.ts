@@ -216,6 +216,16 @@ function chapter(count: number, height = PAGE_HEIGHT) {
   vi.spyOn(picture, "naturalHeight", "get").mockImplementation(whenLoaded(height))
 }
 
+/** Each page lies so far from the one before it in the document. */
+function layOut(across: number, down: number) {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const index = pages().indexOf(this)
+    return new DOMRect(index * across, index * down, 800, PAGE_HEIGHT)
+  })
+}
+
 /** A chapter on canvases, each showing the picture of `keys`, or nothing yet for null. */
 function canvasChapter(keys: (string | null)[]) {
   document.body.replaceChildren()
@@ -660,6 +670,22 @@ describe("following the reader", () => {
     seeOnly(null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(translations()).toHaveLength(2)
+  })
+
+  // Side by side, the next page is the one to the left. A site may have its last page first.
+  it.each([
+    { place: "to the left", across: -800, down: 0, sent: [6, 7, 8, 9, 10] },
+    { place: "to the right", across: 800, down: 0, sent: [6, 5, 4, 3, 2] },
+    { place: "below, to the right", across: 800, down: PAGE_HEIGHT, sent: [6, 7, 8, 9, 10] },
+  ])("goes on as manga is read, each page $place", async ({ across, down, sent }) => {
+    chapter(12)
+    layOut(across, down)
+    const controller = await load()
+    seeOnly(6)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual(sent)
+    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4, 5])
   })
 
   // Chrome and Safari add the two margins up, and kept eight windows' height of drawings.
@@ -1578,6 +1604,16 @@ describe("a page whose picture the site leaves to the browser", () => {
     await vi.advanceTimersByTimeAsync(0)
     // Page 3 is on screen: the browser has it by itself.
     expect(leftToBrowser()).toEqual([1, 2, 3, 8, 9, 10])
+  })
+
+  it("has it where the site has its last page first", async () => {
+    layOut(800, 0)
+    leaveToBrowser(1)
+    const controller = await load()
+    seeOnly(7)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([1, 2, 7, 8, 9, 10])
   })
 
   it("has the first four while the reader is still above the chapter", async () => {

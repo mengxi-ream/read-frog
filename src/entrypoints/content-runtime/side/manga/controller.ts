@@ -197,6 +197,14 @@ function comesAfter(element: Element, other: Element): boolean {
   return (other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 }
 
+/** Whether pages lie side by side, each to the right of the one before it. */
+function goRight(pages: Page[]): boolean {
+  if (pages.length < 2) return false
+  const first = pages[0]!.element.getBoundingClientRect()
+  const last = pages.at(-1)!.element.getBoundingClientRect()
+  return first.right <= last.left + 1 && first.top < last.bottom && last.top < first.bottom
+}
+
 /**
  * Manga translation on one page: finds the manga pages the site's rules point at, follows the
  * reader through them (the page on screen and the next `PAGES_AHEAD`, as they settle), asks the
@@ -240,6 +248,8 @@ export class MangaController {
 
   private readonly pages = new Map<MangaPageElement, Page>()
   private ordered: Page[] | null = null
+  /** The site has its last page first in the document (`orderedPages`). */
+  private lastFirst = false
   /** The background's requests under way, by id: also those of sent pages that were let go of. */
   private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
@@ -883,13 +893,24 @@ export class MangaController {
     page.overlay.setPeeking(false)
   }
 
+  /**
+   * The pages as they are read. Side by side, manga goes from right to left; of the listed sites
+   * that show it so, some have the last page first in the document, as Cmoa.
+   */
   private orderedPages(): Page[] {
     if (!this.ordered) {
       this.ordered = [...this.pages.values()].sort((a, b) =>
         comesAfter(b.element, a.element) ? -1 : 1,
       )
+      this.lastFirst = goRight(this.ordered)
+      if (this.lastFirst) this.ordered.reverse()
     }
     return this.ordered
+  }
+
+  /** Whether `element` is read after `other`. */
+  private isReadAfter(element: Element, other: Element): boolean {
+    return this.lastFirst ? comesAfter(other, element) : comesAfter(element, other)
   }
 
   // ---------------------------------------------------------------- access, turning on and off
@@ -1248,8 +1269,10 @@ export class MangaController {
     const [first] = wanted.keys()
     if (!first || !this.site) return
     const last = [...wanted.keys()].findLast((page) => page.onScreen)?.element
-    const toCome = this.pointedAt(this.site).filter((element) =>
-      last ? comesAfter(element, last) : !comesAfter(first.element, element),
+    const pointedAt = this.pointedAt(this.site)
+    if (this.lastFirst) pointedAt.reverse()
+    const toCome = pointedAt.filter((element) =>
+      last ? this.isReadAfter(element, last) : !this.isReadAfter(first.element, element),
     )
     const mayBePages = toCome.filter((element) => {
       const page = this.pages.get(element)
@@ -1268,7 +1291,8 @@ export class MangaController {
     this.ordered = null
     const wanted = this.wantedPages()
     this.hurryPages(wanted)
-    for (const page of this.pages.values()) {
+    // As they are read: the first ones to go take the tokens there are.
+    for (const page of this.orderedPages()) {
       const priority = wanted.get(page) ?? null
       const moved = priority !== page.priority
       page.priority = priority
