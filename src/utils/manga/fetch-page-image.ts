@@ -41,7 +41,13 @@ async function ask(
     return await withCookies()
   } catch {
     signal.throwIfAborted()
-    const response = await whileLetRead?.(url, withCookies, signal)
-    return response ?? (await request(url, { credentials: "omit", headers, signal }))
   }
+  try {
+    const response = await whileLetRead?.(url, withCookies, signal)
+    if (response) return response
+  } catch {
+    // The leave is for this one address: it does nothing for one that redirects.
+    signal.throwIfAborted()
+  }
+  return await request(url, { credentials: "omit", headers, signal })
 }

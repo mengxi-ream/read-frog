@@ -57,10 +57,7 @@ describe("a picture's file", () => {
 describe("a picture whose server doesn't let the page read it", () => {
   /** The browser keeps the answer from the page, unless it is let read it. */
   let mayRead = false
-  const server = vi.fn<typeof fetch>(async () => {
-    if (!mayRead) throw new TypeError("Failed to fetch")
-    return new Response("the picture")
-  })
+  const server = vi.fn<typeof fetch>()
   const letting = vi.fn<WhileLetRead>(async (_url, ask) => {
     mayRead = true
     try {
@@ -73,7 +70,10 @@ describe("a picture whose server doesn't let the page read it", () => {
 
   beforeEach(() => {
     mayRead = false
-    server.mockClear()
+    server.mockReset().mockImplementation(async () => {
+      if (!mayRead) throw new TypeError("Failed to fetch")
+      return new Response("the picture")
+    })
     letting.mockClear()
   })
 
@@ -86,6 +86,16 @@ describe("a picture whose server doesn't let the page read it", () => {
     letting.mockResolvedValueOnce(null)
     await expect(fetchPageImage(PICTURE, server, letting)).rejects.toThrow("Failed to fetch")
     expect(credentials()).toEqual(["include", "omit"])
+  })
+
+  // One that redirects, to a server that lets every origin read.
+  it("is asked for without cookies when the leave did nothing for it", async () => {
+    server.mockImplementation(async (_url, init) => {
+      if (init?.credentials === "include") throw new TypeError("Failed to fetch")
+      return new Response("the picture")
+    })
+    expect(await (await fetchPageImage(PICTURE, server, letting)).text()).toBe("the picture")
+    expect(credentials()).toEqual(["include", "include", "omit"])
   })
 
   it("needs no leave where the page can read it", async () => {
