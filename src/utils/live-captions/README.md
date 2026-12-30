@@ -123,6 +123,9 @@ interface TranslationContext {
 - Machine translators ignore the context. The source language is the one in `listening`, not the setting:
   after a change the setting is ahead of what is being recognized.
 - `previousSentences` starts empty at every `listening`.
+- While a sentence is being said, a translation that only adds to the one shown is shown at once. One that
+  rewords it waits until the shown wording has been there 2 s: machine translators reword nearly every
+  longer text. The mark at the end of a translation is left out until the sentence ends.
 - A finished sentence shows the translation it had while it was being said, until its own is as long. It
   changes no more once `translating` is false.
 - With `liveCaptions.translateWhileSpeaking` off, a sentence is translated only once it has ended. The

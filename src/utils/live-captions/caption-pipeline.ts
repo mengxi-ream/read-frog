@@ -13,6 +13,11 @@ const MAX_SENTENCE_LETTERS = 160
 const MIN_INTERVAL_MS = 400
 /** How many translations of it may be under way at once. */
 const MAX_REQUESTS = 3
+/**
+ * How long the translation of the sentence being said stays before it is reworded. Machine
+ * translators word nearly every longer text anew, too often to be read.
+ */
+const MIN_REWORD_INTERVAL_MS = 2_000
 /** Too little to be worth translating before more is said. */
 const MIN_WORDS = 2
 const MIN_LETTERS = 10
@@ -90,6 +95,13 @@ function getTranslatable({ tail, stableTail }: SplitResult): string {
   return heard.length > stableTail.length ? heard : stableTail
 }
 
+const END_MARKS_PATTERN = /[\s.,;:!?…。，、；：！？]+$/u
+
+/** Translators end every text like a sentence, and the mark would go again with the next word. */
+function dropEndMarks(translation: string): string {
+  return translation.replace(END_MARKS_PATTERN, "")
+}
+
 /** One session of captions. Made anew for each, so nothing late can reach the next one. */
 function createSession({ translate, onView, isProvisional = () => true }: CaptionPipelineOptions) {
   const splitter = new SentenceSplitter({
@@ -105,6 +117,10 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
   let shown: ShownTranslation | undefined
   /** The last of them that was complete: what a new one is asked to keep to. */
   let completed: ShownTranslation | undefined
+  /** A newer complete one that rewords `shown`, until it may take its place. */
+  let held: ShownTranslation | undefined
+  let rewordTimer: ReturnType<typeof setTimeout> | undefined
+  let nextRewordAt = 0
 
   /** Oldest first. More than one, so that a slow service does not hold up what was said since. */
   let requests: ProvisionalRequest[] = []
@@ -130,7 +146,7 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
       lines.push({
         key: `f${sentences.length}`,
         text: forming,
-        translation: current?.translation ?? "",
+        translation: dropEndMarks(current?.translation ?? ""),
         translating: !current?.complete || current.source !== forming,
         tentative: true,
       })
@@ -171,11 +187,12 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
   const finishSentences = (texts: string[]) => {
     for (const text of texts) {
       const previousSentences = getPreviousSentences(sentences)
+      const own = [held, shown].find((it) => it?.complete && it.source === text)
       const current = shown && isWholeWordPrefix(shown.source, text) ? shown : undefined
-      const translating = !(current?.complete && current.source === text)
+      const translating = !own
       const sentence = {
         text,
-        translation: current?.translation ?? "",
+        translation: own?.translation ?? dropEndMarks(current?.translation ?? ""),
         translating,
       }
       sentences.push(sentence)
@@ -188,6 +205,8 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
       }
       shown = undefined
       completed = undefined
+      dropHeld()
+      nextRewordAt = 0
     }
   }
 
@@ -196,6 +215,31 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
       ? { source: completed.source, translation: completed.translation }
       : undefined
 
+  const dropHeld = () => {
+    clearTimeout(rewordTimer)
+    held = undefined
+  }
+
+  /** Shows at once what only adds to the translation on screen, and rewords that at intervals. */
+  const present = (next: ShownTranslation) => {
+    dropHeld()
+    const before = dropEndMarks(shown?.translation ?? "")
+    const isRewording = !next.translation.startsWith(before)
+    const delay = nextRewordAt - Date.now()
+    if (isRewording && delay > 0) {
+      held = next
+      rewordTimer = setTimeout(() => {
+        if (isWholeWordPrefix(next.source, forming)) present(next)
+        else dropHeld()
+      }, delay)
+      return
+    }
+    if (isRewording || !before) nextRewordAt = Date.now() + MIN_REWORD_INTERVAL_MS
+    shown = next
+    if (next.complete) completed = next
+    emit()
+  }
+
   const requestProvisional = () => {
     const source = translatable
     const id = ++lastRequestId
@@ -203,18 +247,17 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
     const show = (translation: string, complete: boolean) => {
       if (!isWholeWordPrefix(source, forming)) return
       const next = { source, translation, complete, requestId: id }
-      if (complete && !(completed && completed.requestId > id)) completed = next
-      if (shown && shown.requestId > id) return
-      shown = next
-      emit()
+      const newest = held ?? shown
+      if (!newest || newest.requestId <= id) present(next)
+      else if (complete && !(completed && completed.requestId > id)) completed = next
     }
     const request: ProvisionalRequest = {
       id,
       source,
       abort,
       onPartial(partial) {
-        const before = shown?.translation ?? ""
-        if (keepShownUntilLonger(before, partial) !== before) show(partial, false)
+        const before = dropEndMarks(shown?.translation ?? "")
+        if (partial.length > before.length && partial.startsWith(before)) show(partial, false)
       },
       result: translate(source, {
         context: {
@@ -251,7 +294,8 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
     clearTimeout(timer)
     if (!isProvisional() || ended.signal.aborted || requests.length >= MAX_REQUESTS) return
     if (!translatable || requests.at(-1)?.source === translatable) return
-    if (shown?.complete && shown.source === translatable) return
+    const newest = held ?? shown
+    if (newest?.complete && newest.source === translatable) return
     if (
       splitIntoWords(translatable).length < MIN_WORDS ||
       getSpokenLength(translatable) < MIN_LETTERS
@@ -292,6 +336,7 @@ function createSession({ translate, onView, isProvisional = () => true }: Captio
     },
     end() {
       clearTimeout(timer)
+      dropHeld()
       ended.abort()
     },
   }
