@@ -2899,7 +2899,9 @@ manga:
     pools:
       free: "Trang miễn phí"
       monthly: "Trang hằng tháng"
+      grant: "Trang được tặng"
     remainingOf: "Còn $1 / $2 trang"
     used: "Đã dùng $1 trang"
     resetsOn: "Đặt lại vào $1"
+    expiresOn: "Hết hạn vào $1"
     loadError: "Không thể tải hạn mức. Vui lòng thử lại sau."

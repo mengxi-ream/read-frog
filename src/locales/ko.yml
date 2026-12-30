@@ -2899,7 +2899,9 @@ manga:
     pools:
       free: "무료 페이지"
       monthly: "월간 페이지"
+      grant: "보너스 페이지"
     remainingOf: "$1 / $2페이지 남음"
     used: "$1페이지 사용"
     resetsOn: "$1 초기화"
+    expiresOn: "$1에 만료"
     loadError: "사용량을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."

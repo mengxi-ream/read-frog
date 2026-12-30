@@ -2899,7 +2899,9 @@ manga:
     pools:
       free: "無料ページ"
       monthly: "毎月のページ"
+      grant: "ボーナスページ"
     remainingOf: "残り $1 / $2 ページ"
     used: "$1 ページ使用"
     resetsOn: "$1 にリセット"
+    expiresOn: "$1 に失効"
     loadError: "利用枠を読み込めませんでした。しばらくしてから再試行してください。"

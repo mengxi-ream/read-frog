@@ -2904,7 +2904,9 @@ manga:
     pools:
       free: "免費頁數"
       monthly: "每月頁數"
+      grant: "贈送頁數"
     remainingOf: "剩餘 $1 / $2 頁"
     used: "已用 $1 頁"
     resetsOn: "$1 重置"
+    expiresOn: "$1 過期"
     loadError: "無法載入額度，請稍後重試。"

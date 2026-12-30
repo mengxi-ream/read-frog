@@ -189,6 +189,34 @@ describe("whether the account may use manga", () => {
   })
 })
 
+describe("the pools an account's pages come from", () => {
+  const PLAN = { id: "plan", source: "plan", limitPages: 20, usedPages: 20, remainingPages: 0 }
+  const GIVEN = { id: "g1", source: "grant", limitPages: 500, usedPages: 500, remainingPages: 0 }
+  const DATES = { resetAt: null, expiresAt: null }
+  const expiresAt = "2027-01-30T00:00:00.000Z"
+  const TOTALS = { plan: "free", limitPages: 520, remainingPages: 0, resetAt: null }
+
+  it.each([
+    [
+      "given pages",
+      [
+        { ...GIVEN, ...DATES, expiresAt },
+        { ...PLAN, ...DATES },
+      ],
+    ],
+    ["a source added after this build", [{ ...GIVEN, ...DATES, source: "later" }]],
+    ["none, from a server that predates them", undefined],
+  ])("reach the page: %s", async (_, pools) => {
+    const usage = { ...TOTALS, usedPages: 520, rate: { burst: 4, refillMs: 5_000 }, pools }
+    usageMock.mockResolvedValue(usage)
+    expect(await ask("fetchMangaUsage")).toEqual({ kind: "ok", usage })
+
+    const data = { ...TOTALS, pages: 1, pools }
+    translateMock.mockRejectedValue(new ORPCError("MANGA_QUOTA_EXCEEDED", { status: 429, data }))
+    expect(await sendPage()).toMatchObject({ failure: { kind: "quota", data } })
+  })
+})
+
 describe("an API that takes a question about the account and never answers", () => {
   const never: Call<never> = (_input, options) =>
     new Promise((_resolve, reject) => {

@@ -2899,7 +2899,9 @@ manga:
     pools:
       free: "Páginas gratis"
       monthly: "Páginas del mes"
+      grant: "Páginas de regalo"
     remainingOf: "Quedan $1 / $2 páginas"
     used: "$1 páginas usadas"
     resetsOn: "Se renueva el $1"
+    expiresOn: "Caduca el $1"
     loadError: "No se pudo cargar tu cuota. Inténtalo de nuevo más tarde."
