@@ -54,8 +54,10 @@ const VERTICAL_FORMS: Record<string, string> = {
 const NO_LINE_START = new Set(
   "，。！？、：；…‥）」』》〉】”’,.!?:;)]~～〜ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ",
 )
-/** The same, turned for a column. */
-const NO_COLUMN_START = new Set([...NO_LINE_START].map((char) => VERTICAL_FORMS[char] ?? char))
+/** The same for a column, where some of them are turned. */
+const NO_COLUMN_START = new Set(
+  [...NO_LINE_START].flatMap((char) => [char, VERTICAL_FORMS[char] ?? char]),
+)
 
 /** Scripts that take a hyphen where a word is cut. */
 const HYPHENATED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u
@@ -286,14 +288,23 @@ export function fitHorizontal(
   }
 }
 
+/** A mark inside a number or a word ends nothing: "8,000", "3.5", "No.1". */
+const INNER_MARK =
+  /(?<=[\p{Script=Latin}\p{Nd}])[.．](?=[\p{Script=Latin}\p{Nd}])|(?<=\p{Nd})[,，](?=\p{Nd}{3}(?!\p{Nd}))/u
+const COLUMN_CELL = new RegExp(
+  `(?<!\\d)\\d{1,2}(?!\\d)|\\.{2,3}|(${INNER_MARK.source})|[^\\n]`,
+  "gu",
+)
+
 /**
  * A column's cells: one character each, except that a number of one or two digits stays whole,
  * and dots in a row are an ellipsis.
  */
 export function columnCells(text: string): string[] {
   const cells: string[] = []
-  for (const [cell] of text.matchAll(/(?<!\d)\d{1,2}(?!\d)|\.{2,3}|[^\n]/gu)) {
-    cells.push(VERTICAL_FORMS[cell.startsWith("..") ? "…" : cell] ?? cell)
+  for (const [cell, innerMark] of text.matchAll(COLUMN_CELL)) {
+    const turned = VERTICAL_FORMS[cell.startsWith("..") ? "…" : cell] ?? cell
+    cells.push(innerMark?.normalize("NFKC") ?? turned)
   }
   return cells
 }
@@ -304,14 +315,18 @@ function columnWords(cells: string[]): string[][] {
   let inWord = false
   for (const cell of cells) {
     const goesOn = inWord
-    inWord = /^[\p{Script=Latin}\d]+$/u.test(cell)
+    // Any other "." or "," is turned by now.
+    inWord = /^[\p{Script=Latin}\p{Nd}.,]+$/u.test(cell)
     if (goesOn && inWord) words.at(-1)!.push(cell)
     else words.push([cell])
   }
   return words
 }
 
-/** Fits a text into columns, cutting a word only where it would be too small to read whole. */
+/**
+ * Fits a text into columns, as large as it goes: with every word whole if there is a readable size
+ * for that, and otherwise with words cut wherever a column ends.
+ */
 export function fitVertical(
   text: string,
   width: number,

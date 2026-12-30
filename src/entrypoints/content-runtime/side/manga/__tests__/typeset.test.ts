@@ -185,6 +185,17 @@ describe("columns", () => {
     expect(columnCells("【注】ラーメン〜‥").join("")).toBe("︻注︼ラ丨メン︴︰")
   })
 
+  // Turned, "8,000" would be an 8 that ends a clause, and three noughts.
+  it.each([
+    ["8,000日元。", "8,000日元︒"],
+    ["１，０００，０００人", "1,000,000人".replaceAll(/\d/g, (digit) => "０１"[Number(digit)]!)],
+    ["3.5米.", "3.5米︒"],
+    ["全国No.1,", "全国No.1︐"],
+    ["1,2,3, 10,00", "1︐2︐3︐ 10︐00"],
+  ])("turns no mark inside a number or a word: %s", (text, column) => {
+    expect(columnCells(text).join("")).toBe(column)
+  })
+
   it("makes an ellipsis of dots in a row, and leaves the one that ends a sentence", () => {
     expect(columnCells("等等...走.").join("")).toBe("等等︙走︒")
     expect(columnCells("我......").join("")).toBe("我︙︙")
@@ -195,12 +206,13 @@ describe("columns", () => {
     "你在说什么呢～快点过来啊～",
     "他说：快走；别回头~好",
     "ちょっと、ラーメン食べてっちゃったの〜？",
+    "一共1,000,000日元。第1.25话",
   ])("never starts a column with what belongs to the one before: %s", (text) => {
     for (const height of [30, 40, 50, 60, 70]) {
       const { columns } = fitVertical(text, 200, height, 10, 10)
       expect(columns.flat()).toEqual(columnCells(text))
       for (const column of columns) {
-        expect("︐︑︒︓︔︕︖︙︶﹂﹄︾︴丨ょっゃ").not.toContain(column[0])
+        expect(",.︐︑︒︓︔︕︖︙︶﹂﹄︾︴丨ょっゃ").not.toContain(column[0])
       }
     }
   })
@@ -220,6 +232,13 @@ describe("columns", () => {
       "大学毕业",
     ])
     expect(columnsOf("就能very快", 100, 180, 30, 12)).toEqual([30, "就能", "very快"])
+    expect(columnsOf("一共8,000日元", 100, 180, 30, 12)).toEqual([27, "一共", "8,000", "日元"])
+    expect(columnsOf("一共８，０００日元", 100, 180, 30, 12)).toEqual([
+      27,
+      "一共",
+      "８,０００",
+      "日元",
+    ])
   })
 
   it("makes the text smaller for it, and cuts it only where it couldn't be read whole", () => {
