@@ -45,6 +45,8 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 /** The site's rule: which pictures are its pages. */
 const IMAGE_SELECTOR = ".page:not(.crowded)"
 let imageSelector = IMAGE_SELECTOR
+/** The site's rule: side by side, its pages are read from right to left. */
+let rightToLeft = false
 
 vi.mock("@/utils/manga/site", () => ({
   getMangaSite: (_config: unknown, url: string) =>
@@ -55,6 +57,7 @@ vi.mock("@/utils/manga/site", () => ({
           imageSelector,
           canvas: true,
           strips: true,
+          rightToLeft,
           ignoreSources: [],
         },
 }))
@@ -362,6 +365,7 @@ beforeEach(() => {
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   scrollTop = 0
   imageSelector = IMAGE_SELECTOR
+  rightToLeft = false
   posted = []
   toPage = null
   disconnectPort = null
@@ -700,13 +704,17 @@ describe("following the reader", () => {
     expect(translations()).toHaveLength(2)
   })
 
-  // Side by side, the next page is the one to the left. A site may have its last page first.
+  // Cmoa's reader has its last page first in the document. One that goes from left to right looks
+  // the same, so the site's rule tells.
   it.each([
-    { place: "to the left", across: -800, down: 0, sent: [6, 7, 8, 9, 10] },
-    { place: "to the right", across: 800, down: 0, sent: [6, 5, 4, 3, 2] },
-    { place: "below, to the right", across: 800, down: PAGE_HEIGHT, sent: [6, 7, 8, 9, 10] },
-  ])("goes on as manga is read, each page $place", async ({ across, down, sent }) => {
+    { rule: true, place: "to the right", across: 800, down: 0, sent: [6, 5, 4, 3, 2] },
+    { rule: true, place: "to the left", across: -800, down: 0, sent: [6, 7, 8, 9, 10] },
+    { rule: true, place: "below", across: 800, down: PAGE_HEIGHT, sent: [6, 7, 8, 9, 10] },
+    { rule: false, place: "to the right", across: 800, down: 0, sent: [6, 7, 8, 9, 10] },
+  ])("goes on from right to left: rule $rule, each page $place", async (layout) => {
+    const { rule, across, down, sent } = layout
     chapter(12)
+    rightToLeft = rule
     layOut(across, down)
     const controller = await load()
     seeOnly(6)
@@ -1651,6 +1659,7 @@ describe("a page whose picture the site leaves to the browser", () => {
   })
 
   it("has it where the site has its last page first", async () => {
+    rightToLeft = true
     layOut(800, 0)
     leaveToBrowser(1)
     const controller = await load()

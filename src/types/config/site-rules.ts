@@ -18,6 +18,9 @@ export const mangaSiteRuleSchema = z.object({
   // The reader cuts each page into strips and lays them over one another: an element of `images`
   // that is no picture holds one page, put together again from all the pictures in it.
   strips: z.boolean().optional(),
+  // The reader has its pages side by side with the next one to the left, and the last one first in
+  // the document. Pages are taken to be read in the document's order otherwise.
+  rightToLeft: z.boolean().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),

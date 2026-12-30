@@ -169,7 +169,7 @@ describe("resolveMangaSite", () => {
   const reader: SiteRule = {
     id: "manga-reader",
     matches: ["reader.example/chapter/*"],
-    manga: { images: [".page img"], ignoreSources: ["loading.gif"] },
+    manga: { images: [".page img"], ignoreSources: ["loading.gif"], rightToLeft: true },
   }
   const readerCanvas: SiteRule = {
     id: "manga-reader-canvas",
@@ -191,6 +191,7 @@ describe("resolveMangaSite", () => {
       imageSelector: ".page img,canvas.page",
       canvas: true,
       strips: false,
+      rightToLeft: true,
       ignoreSources: ["loading.gif"],
     })
   })

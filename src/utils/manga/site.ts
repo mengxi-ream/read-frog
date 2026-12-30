@@ -16,6 +16,8 @@ export interface MangaSite {
   canvas: boolean
   /** Whether what `imageSelector` finds holds one page in strips, where it isn't a picture. */
   strips: boolean
+  /** Whether pages side by side are read from right to left, whatever their order in the document. */
+  rightToLeft: boolean
   /** A picture whose address contains one of these is a placeholder. */
   ignoreSources: string[]
 }
@@ -47,6 +49,7 @@ export function resolveMangaSite(
   const ignoreSources = new Set<string>()
   let canvas = false
   let strips = false
+  let rightToLeft = false
   for (const rule of matched) {
     for (const selector of rule.manga!.images) {
       const trimmed = selector.trim()
@@ -57,6 +60,7 @@ export function resolveMangaSite(
     }
     canvas ||= rule.manga!.canvas === true
     strips ||= rule.manga!.strips === true
+    rightToLeft ||= rule.manga!.rightToLeft === true
   }
   if (selectors.size === 0) return null
   return {
@@ -64,6 +68,7 @@ export function resolveMangaSite(
     imageSelector: [...selectors].join(","),
     canvas,
     strips,
+    rightToLeft,
     ignoreSources: [...ignoreSources],
   }
 }

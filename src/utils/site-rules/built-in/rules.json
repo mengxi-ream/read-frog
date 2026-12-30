@@ -6016,7 +6016,8 @@
     "matches": ["booklive.jp", "www.yomonga.com", "www.cmoa.jp"],
     "manga": {
       "images": [".pt-img", ".slick-slide img", "img[id*='r-bannerImg-after_viewer']"],
-      "strips": true
+      "strips": true,
+      "rightToLeft": true
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6025,7 +6026,8 @@
     "matches": "televikun-super-hero-comics.com",
     "manga": {
       "images": [".pt-img"],
-      "strips": true
+      "strips": true,
+      "rightToLeft": true
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6059,7 +6061,8 @@
     "matches": ["yanmaga.jp/viewer/*", "viewer.bookhodai.jp"],
     "manga": {
       "images": [".pt-img", ".slick-slide img", "img[id*='r-bannerImg-after_viewer']"],
-      "strips": true
+      "strips": true,
+      "rightToLeft": true
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6375,7 +6378,8 @@
     "matches": "ynjn.jp",
     "manga": {
       "images": [".swiper-slide canvas"],
-      "canvas": true
+      "canvas": true,
+      "rightToLeft": true
     },
     "minExtensionVersion": "1.71.3"
   },

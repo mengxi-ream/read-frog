@@ -894,15 +894,15 @@ export class MangaController {
   }
 
   /**
-   * The pages as they are read. Side by side, manga goes from right to left; of the listed sites
-   * that show it so, some have the last page first in the document, as Cmoa.
+   * The pages as they are read: in the document's order, unless the site's rule has them go from
+   * right to left, and in the document they go to the right.
    */
   private orderedPages(): Page[] {
     if (!this.ordered) {
       this.ordered = [...this.pages.values()].sort((a, b) =>
         comesAfter(b.element, a.element) ? -1 : 1,
       )
-      this.lastFirst = goRight(this.ordered)
+      this.lastFirst = !!this.site?.rightToLeft && goRight(this.ordered)
       if (this.lastFirst) this.ordered.reverse()
     }
     return this.ordered
