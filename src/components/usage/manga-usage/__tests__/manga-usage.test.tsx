@@ -9,6 +9,8 @@ import { MangaUsageSection } from ".."
 interface Account {
   allowed: boolean
   usedPages: number
+  /** Let in as it was asked about, and refused a moment later. */
+  refusedSince?: boolean
 }
 
 const state = vi.hoisted(() => ({
@@ -54,6 +56,7 @@ vi.mock("@/utils/message", () => ({
     const account = state.accounts[state.userId ?? ""]
     if (type === "getMangaAccess")
       return (state.allowedLast = account?.allowed ?? state.allowedLast)
+    if (account?.refusedSince) return { kind: "restricted" }
     return account ? { kind: "ok", usage: usageOf(account.usedPages) } : { kind: "signedOut" }
   },
 }))
@@ -94,6 +97,7 @@ describe("manga usage", () => {
       ada: { allowed: true, usedPages: 12 },
       ben: { allowed: true, usedPages: 340 },
       refused: { allowed: false, usedPages: 0 },
+      refusedSince: { allowed: true, usedPages: 0, refusedSince: true },
     }
   })
 
@@ -124,6 +128,21 @@ describe("manga usage", () => {
     await vi.waitFor(() => expect(state.sent).toEqual([["getMangaAccess", { fresh: true }]]))
     await act(async () => {})
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it("goes when the server refuses the account after all", async () => {
+    state.userId = "refusedSince"
+    const { container } = renderUsage()
+    await vi.waitFor(() => expect(state.sent).toHaveLength(2))
+    await act(async () => {})
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it("doesn't ask for the allowance of a reader who logged out", async () => {
+    state.allowedLast = true
+    renderUsage()
+    expect(await screen.findByText("options.usage.logInToView")).toBeInTheDocument()
+    expect(state.sent).toEqual([["getMangaAccess", { fresh: true }]])
   })
 
   it("asks nothing before it knows who is logged in", async () => {

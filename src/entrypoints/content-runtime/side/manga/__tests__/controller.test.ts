@@ -1059,7 +1059,25 @@ describe("an account the server doesn't let in", () => {
     // Not looked through, nor watched.
     expect(query.mock.calls.filter(([selector]) => selector.includes(".page"))).toEqual([])
     expect(visibleCallback).toBeNull()
+    // Nor does a popup that was open before turn it on.
+    await controller.setEnabledFromPopup(true)
     expect(sendMessageMock.mock.calls).toEqual([["getMangaAccess", {}]])
+  })
+
+  // Or every page of the web would ask the server.
+  it("is only asked about on a manga site", async () => {
+    const stopListening = setupUrlChangeListener()
+    try {
+      window.history.replaceState(null, "", "/title")
+      await load()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(sendMessageMock).not.toHaveBeenCalled()
+
+      window.history.pushState(null, "", "/")
+      expect(sendMessageMock.mock.calls).toEqual([["getMangaAccess", {}]])
+    } finally {
+      stopListening()
+    }
   })
 
   it.each([
@@ -1068,6 +1086,9 @@ describe("an account the server doesn't let in", () => {
   ])("loses the button when it is refused %s, and the page is left alone", async (_, on) => {
     const controller = await load()
     scrollTo(1)
+    // The site goes on adding pages: they were last seen a moment ago.
+    addPage(11)
+    await vi.advanceTimersByTimeAsync(500)
     if (on) {
       await controller.turnOn("button")
       await vi.advanceTimersByTimeAsync(0)
@@ -1084,7 +1105,7 @@ describe("an account the server doesn't let in", () => {
     expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false, pages: [] })
     expect(tabSite).toBeNull()
     posted = []
-    addPage(11)
+    addPage(12)
     scrollTo(4)
     await vi.advanceTimersByTimeAsync(3000)
     expect(posted).toEqual([])

@@ -116,6 +116,13 @@ describe("whether the account may use manga", () => {
     expect(await getMangaAccess()).toBe(true)
   })
 
+  it("is asked again at once where the API couldn't be reached", async () => {
+    statusMock.mockRejectedValue(new TypeError("Failed to fetch"))
+    expect(await getMangaAccess()).toBe(false)
+    statusMock.mockResolvedValue({ allowed: true })
+    expect(await getMangaAccess()).toBe(true)
+  })
+
   it("is a no from the moment manga translation was refused", async () => {
     statusMock.mockResolvedValue({ allowed: true })
     expect(await getMangaAccess()).toBe(true)
