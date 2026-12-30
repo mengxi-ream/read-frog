@@ -319,6 +319,36 @@ export type MangaAnalyticsEvent = {
   properties: { rule_id: string; status: number | null }
 }
 
+/**
+ * An experiment's two arms: `control` keeps things as they were, `test` is the change. The
+ * extension draws the arm; PostHog only reads it, from the exposure event.
+ */
+export const EXPERIMENT_VARIANTS = ["control", "test"] as const
+
+export type ExperimentVariant = (typeof EXPERIMENT_VARIANTS)[number]
+
+/** Sent once per install, the first time its arm is shown with analytics on. */
+export interface ExperimentExposedEvent {
+  event: "experiment_exposed"
+  properties: {
+    experiment: "popup-mode-switch"
+    variant: ExperimentVariant
+    /** Where PostHog's experiment looks for the arm; the same value as `variant`. */
+    "$feature/popup-mode-switch": ExperimentVariant
+  }
+}
+
+/** Where page translation can be switched between its modes. */
+export const TRANSLATION_MODE_SURFACES = ["popup", "shortcut", "options"] as const
+
+export type TranslationModeSurface = (typeof TRANSLATION_MODE_SURFACES)[number]
+
+/** Someone switched page translation to `translation_mode`. */
+export interface TranslationModeChangedEvent {
+  event: "translation_mode_changed"
+  properties: { translation_mode: TranslationMode; surface: TranslationModeSurface }
+}
+
 /** The side panel's tools, as its rail lists them. */
 export const SIDE_PANEL_ANALYTICS_TOOLS = ["chat", "translate", "review"] as const
 

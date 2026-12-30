@@ -139,7 +139,7 @@ export function getCheckoutCurrency(locale: SupportedUiLocale = getUiLocale()): 
 
 /** Billing lives in the app's settings dialog, not on the marketing page. */
 export function billingUrl(): string {
-  return websiteUrl("/home")
+  return websiteUrl("/home?settings=billing")
 }
 
 export function logInUrl(): string {

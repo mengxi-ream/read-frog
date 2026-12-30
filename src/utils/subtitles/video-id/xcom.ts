@@ -5,6 +5,7 @@ const XCOM_STATUS_PATH_PATTERNS = [
   /^\/[^/]+\/status\/(\d+)\/?$/,
   /^\/[^/]+\/status\/(\d+)\/(?:video|photo)\/\d+\/?$/,
 ]
+const XCOM_MEDIA_VIEW_PATH_PATTERN = /\/(?:video|photo)\/\d+\/?$/
 
 function isXcomHostname(hostname: string): boolean {
   return (
@@ -40,4 +41,8 @@ export function getXcomStatusIdFromUrl(url: string): string | null {
 
 export function getXcomStatusId(): string | null {
   return getXcomStatusIdFromUrl(window.location.href)
+}
+
+export function getXcomMediaViewStatusId(): string | null {
+  return XCOM_MEDIA_VIEW_PATH_PATTERN.test(window.location.pathname) ? getXcomStatusId() : null
 }

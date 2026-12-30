@@ -1,6 +1,10 @@
 import type { CaptureResult, PostHog } from "posthog-js/dist/module.no-external"
 import type { FeatureUsageCache } from "../analytics-feature-cache"
-import type { DifficultWordsLevelEvent, FeatureUsedEventProperties } from "@/types/analytics"
+import type {
+  DifficultWordsLevelEvent,
+  ExperimentExposedEvent,
+  FeatureUsedEventProperties,
+} from "@/types/analytics"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
   createBackgroundAnalytics,
@@ -1267,6 +1271,112 @@ describe("background analytics", () => {
       })
 
       await captureDifficultWordsLevelEventInBackground(shown("en"))
+
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+      expect(cache.setLastReportedDay).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("an experiment's exposure", () => {
+    const exposed: ExperimentExposedEvent = {
+      event: "experiment_exposed",
+      properties: {
+        experiment: "popup-mode-switch",
+        variant: "test",
+        "$feature/popup-mode-switch": "test",
+      },
+    }
+
+    it("reaches PostHog with the arm where its experiments look for it", async () => {
+      mockEnabledAnalyticsStorage()
+      const { captureExperimentExposedInBackground } = createAnalytics()
+
+      await expect(captureExperimentExposedInBackground(exposed)).resolves.toBe(true)
+
+      const [event, properties] = posthogCaptureMock.mock.calls.at(-1) as [string, object]
+      const sent = filterAnalyticsCaptureResult({ event, properties } as unknown as CaptureResult)
+      expect(sent).toEqual(exposed)
+    })
+
+    it("says that it did not go out with analytics off", async () => {
+      storageGetItemMock.mockImplementation(async (key: string) =>
+        key === "local:analyticsEnabled" ? false : undefined,
+      )
+      const { captureExperimentExposedInBackground } = createAnalytics()
+
+      await expect(captureExperimentExposedInBackground(exposed)).resolves.toBe(false)
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("switches of the translation mode", () => {
+    const switched = (translation_mode: "bilingual" | "translationOnly") =>
+      ({
+        event: "translation_mode_changed",
+        properties: { translation_mode, surface: "popup" },
+      }) as const
+
+    it("sends one a day for each mode, apart from feature_used", async () => {
+      mockEnabledAnalyticsStorage()
+      const { cache } = createMemoryFeatureUsageCache()
+      let now = new Date("2027-01-10T03:00:00.000Z")
+      const {
+        captureTranslationModeChangedInBackground: captureSwitch,
+        captureFeatureUsedEventInBackground,
+      } = createAnalytics({ featureUsageCache: cache, getCurrentDate: () => now })
+      const translated: FeatureUsedEventProperties = {
+        feature: "page_translation",
+        surface: "popup",
+        outcome: "success",
+        latency_ms: 100,
+        ...PAGE_EVENT_FIELDS,
+      }
+      const sent = () =>
+        posthogCaptureMock.mock.calls.splice(0).map(([event, properties]) => {
+          return [event, (properties as { translation_mode?: string }).translation_mode]
+        })
+
+      await captureSwitch(switched("translationOnly"))
+      await captureSwitch(switched("bilingual"))
+      await captureSwitch(switched("translationOnly"))
+      await captureFeatureUsedEventInBackground(translated)
+      expect(sent()).toEqual([
+        ["translation_mode_changed", "translationOnly"],
+        ["translation_mode_changed", "bilingual"],
+        ["feature_used", "bilingual"],
+      ])
+
+      now = new Date("2027-01-11T03:00:00.000Z")
+      await captureSwitch(switched("translationOnly"))
+      expect(sent()).toEqual([["translation_mode_changed", "translationOnly"]])
+    })
+
+    it("drops one with a mode or a surface it doesn't know, and any other property", async () => {
+      mockEnabledAnalyticsStorage()
+      const { captureTranslationModeChangedInBackground } = createAnalytics()
+      const { event, properties } = switched("translationOnly")
+
+      for (const candidate of [
+        { ...properties, translation_mode: "sideBySide" },
+        { ...properties, surface: "side_panel" },
+        { ...properties, site_domain: "example.com" },
+      ]) {
+        await captureTranslationModeChangedInBackground({ event, properties: candidate } as never)
+      }
+
+      expect(posthogCaptureMock.mock.calls).toEqual([[event, properties]])
+    })
+
+    it("sends none with analytics off", async () => {
+      storageGetItemMock.mockImplementation(async (key: string) =>
+        key === "local:analyticsEnabled" ? false : undefined,
+      )
+      const { cache } = createMemoryFeatureUsageCache()
+      const { captureTranslationModeChangedInBackground } = createAnalytics({
+        featureUsageCache: cache,
+      })
+
+      await captureTranslationModeChangedInBackground(switched("translationOnly"))
 
       expect(posthogCaptureMock).not.toHaveBeenCalled()
       expect(cache.setLastReportedDay).not.toHaveBeenCalled()

@@ -2,6 +2,7 @@ import "@/utils/zod-config"
 import type { PopupHost } from "./host/types"
 import type { Config } from "@/types/config/config"
 import type { ThemeMode } from "@/types/config/theme"
+import type { PopupModeSwitch } from "@/utils/experiments/popup-mode-switch"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { Provider as JotaiProvider } from "jotai"
 import { useHydrateAtoms } from "jotai/utils"
@@ -20,6 +21,7 @@ import { queryClient } from "@/utils/tanstack-query"
 import App from "./app"
 import { isCurrentSiteInPatternsAtom, isPageTranslatedAtom } from "./atoms/auto-translate"
 import { isIgnoreTabAtom } from "./atoms/ignore"
+import { popupModeSwitchAtom } from "./atoms/popup-mode-switch"
 import { isCurrentSiteInBlacklistAtom, isCurrentSiteInWhitelistAtom } from "./atoms/site-control"
 import { setPopupHost } from "./host"
 import { readPopupStartupState } from "./startup"
@@ -39,6 +41,7 @@ function HydrateAtoms({
     [typeof isCurrentSiteInWhitelistAtom, boolean],
     [typeof isCurrentSiteInBlacklistAtom, boolean],
     [typeof baseThemeModeAtom, ThemeMode],
+    [typeof popupModeSwitchAtom, PopupModeSwitch | null],
   ]
   children: React.ReactNode
 }) {
@@ -65,6 +68,7 @@ export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
     isIgnoreTab,
     isInWhitelist,
     isInBlacklist,
+    popupModeSwitch,
   } = await readPopupStartupState()
 
   await initI18n(config.uiLanguage)
@@ -91,6 +95,7 @@ export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
               [isCurrentSiteInWhitelistAtom, isInWhitelist],
               [isCurrentSiteInBlacklistAtom, isInBlacklist],
               [baseThemeModeAtom, themeMode],
+              [popupModeSwitchAtom, popupModeSwitch],
             ]}
           >
             <ThemeProvider>

@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: Hazırda yalnız tərcümə göstərilir
         action: İkidilli rejimə keçmək üçün klikləyin
+  translationModeMenu:
+    bilingual:
+      name: İkidilli
+      description: Orijinalın altında tərcümə
+    translationOnly:
+      name: Yalnız tərcümə
+      description: Orijinalın yerinə tərcümə
   hub:
     tooltip: Mətni eyni anda bir neçə modellə tərcümə edin
   usage:
@@ -301,6 +308,11 @@ popup:
     title: "Tərcümə ayarları"
     tooltip: "Bu sayt və səhifə tərcüməsi üçün açarlar"
     thisSite: "Bu sayt"
+  paymentDue:
+    title: "$1 abunəliyinin yenilənməsi üçün ödəniş alınmadı"
+    description: "$1 tarixinədək ödəyin, əks halda hesabınız pulsuz plana keçəcək."
+    action: "İndi ödə"
+    dismiss: "Bağla"
   storeReview:
     title: Read Frog xoşunuza gəlir?
     description: Mağazada yazacağınız qısa rəy digər oxucuların onu tapmasına kömək edir.

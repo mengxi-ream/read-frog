@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: 目前為僅譯文
         action: 點選切換為雙語對照
+  translationModeMenu:
+    bilingual:
+      name: 雙語對照
+      description: 原文下方顯示譯文
+    translationOnly:
+      name: 僅譯文
+      description: 用譯文取代原文
   hub:
     tooltip: 一次使用多個翻譯模型翻譯文字
   usage:
@@ -301,6 +308,11 @@ popup:
     title: "翻譯設定"
     tooltip: "這個網站和網頁翻譯的開關"
     thisSite: "這個網站"
+  paymentDue:
+    title: "$1 續費沒有扣款成功"
+    description: "請在 $1 前付款，否則會變回免費版。"
+    action: "去付款"
+    dismiss: "關閉"
   storeReview:
     title: 用得還順手嗎？
     description: 到商店留個評價，能幫助更多人發現陪讀蛙。

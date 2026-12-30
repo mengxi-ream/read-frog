@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: Currently translation only
         action: Click to switch to bilingual
+  translationModeMenu:
+    bilingual:
+      name: Bilingual
+      description: Translation under the original
+    translationOnly:
+      name: Translation only
+      description: Translation replaces the original
   hub:
     tooltip: Translate text with multiple models simultaneously
   usage:
@@ -301,6 +308,11 @@ popup:
     title: "Translation settings"
     tooltip: "Switches for this site and for Page Translation"
     thisSite: "This site"
+  paymentDue:
+    title: "Your $1 renewal didn't go through"
+    description: "Pay by $1, or your account moves to Free."
+    action: "Pay now"
+    dismiss: "Dismiss"
   storeReview:
     title: Enjoying Read Frog?
     description: A quick store review helps other readers find it.

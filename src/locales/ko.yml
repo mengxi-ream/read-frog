@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: 현재 번역만 모드
         action: 클릭하여 이중 언어로 전환
+  translationModeMenu:
+    bilingual:
+      name: 이중 언어
+      description: 원문 아래에 번역 표시
+    translationOnly:
+      name: 번역만
+      description: 원문을 번역으로 대체
   hub:
     tooltip: 여러 번역 모델로 동시에 텍스트 번역
   usage:
@@ -301,6 +308,11 @@ popup:
     title: "번역 설정"
     tooltip: "이 사이트와 페이지 번역 스위치"
     thisSite: "이 사이트"
+  paymentDue:
+    title: "$1 갱신 결제가 완료되지 않았습니다"
+    description: "$1까지 결제하지 않으면 무료 플랜으로 전환됩니다."
+    action: "지금 결제"
+    dismiss: "닫기"
   storeReview:
     title: Read Frog 잘 쓰고 계신가요?
     description: 스토어에 리뷰를 남기면 더 많은 사람이 찾을 수 있어요.

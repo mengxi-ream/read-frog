@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: "Текущий режим: только перевод"
         action: Нажмите, чтобы переключиться на двуязычный
+  translationModeMenu:
+    bilingual:
+      name: Двуязычный
+      description: Перевод под оригиналом
+    translationOnly:
+      name: Только перевод
+      description: Перевод вместо оригинала
   hub:
     tooltip: Переводите текст несколькими моделями одновременно
   usage:
@@ -301,6 +308,11 @@ popup:
     title: "Настройки перевода"
     tooltip: "Переключатели для этого сайта и перевода страниц"
     thisSite: "Этот сайт"
+  paymentDue:
+    title: "Не удалось списать оплату за продление $1"
+    description: "Оплатите до $1, иначе аккаунт перейдёт на бесплатный тариф."
+    action: "Оплатить"
+    dismiss: "Закрыть"
   storeReview:
     title: Нравится Read Frog?
     description: Отзыв в магазине поможет другим читателям найти расширение.
