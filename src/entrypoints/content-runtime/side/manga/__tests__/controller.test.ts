@@ -47,6 +47,8 @@ const IMAGE_SELECTOR = ".page:not(.crowded)"
 let imageSelector = IMAGE_SELECTOR
 /** The site's rule: its pages are read as they lie, from right to left where this finds something. */
 let rightToLeft: string | null = null
+/** The site's rule: what its reader hides the pages with that are beside those it shows. */
+let curtain: string | null = null
 
 vi.mock("@/utils/manga/site", () => ({
   getMangaSite: (_config: unknown, url: string) =>
@@ -58,6 +60,8 @@ vi.mock("@/utils/manga/site", () => ({
           canvas: true,
           strips: true,
           rightToLeft,
+          holder: null,
+          curtain,
           ignoreSources: [],
         },
 }))
@@ -383,6 +387,7 @@ beforeEach(() => {
   scrollTop = 0
   imageSelector = IMAGE_SELECTOR
   rightToLeft = null
+  curtain = null
   posted = []
   toPage = null
   disconnectPort = null
@@ -949,6 +954,28 @@ describe("following the reader", () => {
     top = 4
     await vi.advanceTimersByTimeAsync(1_600)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  // The page before shows at the window's edge, but for the curtain over it.
+  it("doesn't translate a page the reader has passed under the site's curtain", async () => {
+    curtain = ".curtain"
+    chapter(3)
+    const cover = document.createElement("div")
+    cover.className = "curtain"
+    document.body.append(cover)
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === cover) return new DOMRect(0, 0, 100, PAGE_HEIGHT)
+      return new DOMRect(-500 + 600 * pages().findIndex((page) => page === this), 0, 600, 800)
+    })
+    document.elementsFromPoint = (x) =>
+      x < 100 ? [cover, pages()[0]!] : [pages()[x < 700 ? 1 : 2]!]
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([2, 3])
   })
 
   // It has one more canvas over each page, which never gets a picture.

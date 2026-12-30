@@ -781,6 +781,7 @@ export class MangaController {
     const covered = coveredPages(
       inWindow.map(({ element }) => element),
       new Set(opaque.map(({ element }) => element)),
+      this.site?.curtain ? [...document.querySelectorAll(this.site.curtain)] : [],
     )
     let turned = false
     for (const page of pages) {
@@ -950,7 +951,11 @@ export class MangaController {
     const page: Page = {
       ...newPicture(element, pageKey(element)),
       id: `${this.session}-${this.nextPageId++}`,
-      overlay: new MangaPageOverlay(element, (over) => this.pages.get(over)?.isLayer ?? false),
+      overlay: new MangaPageOverlay(
+        element,
+        (over) => this.pages.get(over)?.isLayer ?? false,
+        this.site?.holder,
+      ),
       large: false,
       needsReload: false,
       prepared: null,

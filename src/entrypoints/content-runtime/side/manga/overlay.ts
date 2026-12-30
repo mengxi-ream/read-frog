@@ -247,10 +247,11 @@ interface Surroundings {
  * The lettering goes beside the picture, at the end of what holds it. There it moves, fades and
  * is clipped with the page, and lies under the site's menus as the page does, without our doing;
  * it takes no room, so nothing of the site's moves. Where the site's own rules go by a picture's
- * neighbours all the same, it goes to the end of <body> instead.
+ * neighbours all the same, it goes to the end of <body> instead; where its scripts do, the site
+ * rule says what it goes in (`holder`).
  *
- * The bar is always there: it has to be above the layers a reader lays over its pages to catch
- * clicks, and clear of its menus (./bar-place.ts).
+ * The bar always goes to the end of <body>: it has to be above the layers a reader lays over its
+ * pages to catch clicks, and clear of its menus (./bar-place.ts).
  */
 export class MangaPageOverlay {
   /** Takes the page's bar (ui/page-bars.tsx). */
@@ -269,7 +270,10 @@ export class MangaPageOverlay {
   private peeking = false
   private visible = false
   private barState: "none" | "waiting" | "out" = "none"
-  /** Whether the drawing goes beside the picture. */
+  /**
+   * Whether the drawing goes beside the picture, or in what `holder` finds; once false, it goes to
+   * the end of <body> for good.
+   */
   private beside = true
   /** Where the picture was when the overlay was put over it: see `whereabouts`. */
   private placedFor = ""
@@ -278,6 +282,8 @@ export class MangaPageOverlay {
   constructor(
     readonly element: MangaPageElement,
     private readonly isLayer: LayerCheck,
+    /** The site rule's `holder`. */
+    private readonly holder: string | null = null,
   ) {
     this.bands.className = "rf-bands"
     this.drawing.frame.classList.add("rf-drawing")
@@ -319,7 +325,10 @@ export class MangaPageOverlay {
     this.bar.frame.style.display = "none"
   }
 
-  /** Whether another page lies over this one: then nothing of it shows, its bar neither. */
+  /**
+   * Whether another page, or a curtain of the site's, lies over this one: then nothing of it
+   * shows, its bar neither.
+   */
   setCovered(covered: boolean) {
     this.covered = covered
   }
@@ -385,8 +394,9 @@ export class MangaPageOverlay {
   }
 
   /**
-   * Takes the drawing from beside the picture for good; false when it isn't there. The rule
-   * that says which pictures are pages may go by their neighbours (`:only-child`).
+   * Takes the drawing from beside the picture, or from what `holder` finds, to the end of <body>
+   * for good; false when it was sent there before, or isn't in the page. The rule that says which
+   * pictures are pages may go by their neighbours (`:only-child`).
    */
   leavePicture(): boolean {
     if (!this.beside || !this.drawing.host.isConnected) return false
@@ -474,7 +484,9 @@ export class MangaPageOverlay {
   private joinDrawing(container: Element): boolean {
     if (!this.prepared || !this.near) return false
     const { host } = this.drawing
-    const holder = this.element.closest("picture")?.parentElement ?? this.element.parentElement
+    const holder = this.holder
+      ? this.element.closest(this.holder)
+      : (this.element.closest("picture")?.parentElement ?? this.element.parentElement)
     const parent = this.beside && holder ? holder : container
     if (host.parentNode === parent) return false
     const before = layoutPlace(this.element)

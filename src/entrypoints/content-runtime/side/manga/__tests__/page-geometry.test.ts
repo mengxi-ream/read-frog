@@ -138,6 +138,17 @@ describe("the pages another one lies over", () => {
     expect([...coveredPages([under!, page!, layer!], opaque)]).toEqual([under])
   })
 
+  it("are those a curtain of the site's hides, not one it only reaches", () => {
+    const [before, page, curtain] = pagesAt([
+      [-400, 0, 500, 700],
+      [100, 0, 500, 700],
+      [0, 0, 101, 700],
+    ])
+    const pages = [before!, page!]
+    expect([...coveredPages(pages, new Set(pages), [curtain!])]).toEqual([before])
+    expect([...coveredPages(pages, new Set(pages))]).toEqual([])
+  })
+
   it("don't count one that lets the pointer through, which nothing tells of", () => {
     const pages = pagesAt([[...FULL], [...FULL]])
     pages[0]!.style.pointerEvents = "none"
