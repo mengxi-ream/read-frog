@@ -43,6 +43,12 @@ export type ExtensionPricingEntry =
   | "extension_notebase_limit"
 
 /**
+ * What a pricing link names as the feature that sent someone: the analytics features, and
+ * manga translation, which has no usage events of its own.
+ */
+export type PricingLinkFeature = AnalyticsFeature | "manga"
+
+/**
  * `feature` names the feature that hit the wall, by its analytics name, so the website
  * can tell which features send people to pricing. A wall that no single feature raised,
  * such as the plan badge, leaves it off. A website that predates the parameter ignores it.
@@ -52,7 +58,7 @@ export type ExtensionPricingEntry =
  */
 export function pricingUrl(
   entry: ExtensionPricingEntry = "extension_upgrade",
-  feature?: AnalyticsFeature,
+  feature?: PricingLinkFeature,
   campaign?: string,
 ): string {
   const url = new URL(websiteUrl("/pricing"))
@@ -103,7 +109,7 @@ const CREDIT_PACK_PATH = "/billing/credit-packs"
 export function creditPackUrl(
   pack: CreditPackId,
   entry: ExtensionPricingEntry,
-  feature?: AnalyticsFeature,
+  feature?: PricingLinkFeature,
 ): string {
   const url = new URL(websiteUrl(CREDIT_PACK_PATH))
   url.searchParams.set("pack", pack)
@@ -112,7 +118,7 @@ export function creditPackUrl(
   return url.toString()
 }
 
-function setAttribution(url: URL, feature?: AnalyticsFeature, campaign?: string): void {
+function setAttribution(url: URL, feature?: PricingLinkFeature, campaign?: string): void {
   if (feature) {
     url.searchParams.set("feature", feature)
   }

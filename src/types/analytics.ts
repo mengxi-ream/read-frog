@@ -298,7 +298,7 @@ export interface SiteIntroEventProperties {
 /**
  * A site intro card's events, built in the background, which owns the intro's record and
  * adds the sender tab's `site_domain`. A card stays until someone closes it, so dismissed
- * has no timeout.
+ * has no timeout. The manga button's hint goes by itself, and nothing is sent for that.
  */
 export type SiteIntroEvent =
   | { event: "site_intro_shown"; properties: SiteIntroEventProperties }
@@ -307,6 +307,17 @@ export type SiteIntroEvent =
       event: "site_intro_dismissed"
       properties: SiteIntroEventProperties & { method: Exclude<SiteIntroAction, "open"> }
     }
+
+/**
+ * Manga translation's events, built in the background, which adds the sender tab's
+ * `site_domain`. `manga_image_blocked`: a supported site kept the extension from reading its
+ * pages, so its rule needs fixing. `status` is the HTTP status the picture answered, or null
+ * when there was none to read.
+ */
+export type MangaAnalyticsEvent = {
+  event: "manga_image_blocked"
+  properties: { rule_id: string; status: number | null }
+}
 
 /**
  * An experiment's two arms: `control` keeps things as they were, `test` is the change. The

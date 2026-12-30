@@ -567,6 +567,7 @@ options:
         inputTranslation: Dịch đầu vào
         languageDetection: Phát hiện ngôn ngữ
         pdfTranslation: Dịch PDF
+        mangaTranslation: Dịch manga
         chat: Trò chuyện
     sponsorCta: Nhận AI nhanh, tiết kiệm chi phí
     sponsorCtaIfapi: Tặng thêm 10% với mã READFROG
@@ -2842,3 +2843,63 @@ connectedApps:
       notepadMissing: "Không có “$1” trong tài khoản Maimemo đang kết nối. Hãy chọn sổ khác, hoặc tạo sổ mới."
       createFailed: "Không tạo được sổ từ. Maimemo trả lời: $1"
       wordOnly: "Maimemo chỉ lưu chính từ đó; các trường khác không được lưu."
+manga:
+  button:
+    translate: "Dịch manga"
+    "on": "Đang bật · nhấp để xem manga gốc"
+  hint:
+    title: "Nhấp vào đây để dịch manga"
+    description: "Khi bật, trang được dịch theo chỗ bạn đang đọc"
+    close: "Đóng"
+  bar:
+    working: "Đang dịch…"
+    queued: "Đang chờ · khoảng $1 giây"
+    failed: "Chưa dịch được"
+    retry: "Thử lại"
+    holdToPeek: "Nhấn giữ để xem bản gốc"
+    cancel: "Không dịch trang này"
+    close: "Đóng"
+    restore: "Xem bản gốc của trang này"
+  dialog:
+    login:
+      title: "Đăng nhập để dịch manga"
+      description: "Đăng nhập để có số trang dịch manga miễn phí."
+    free:
+      title: "Đã dùng hết số trang dịch manga miễn phí"
+      description: "Nâng cấp lên Pro để manga được dịch tiếp ngay."
+      benefit1: "500 trang manga mỗi tháng, gói miễn phí tổng cộng $1 trang"
+      benefit2: "Khoảng 3.000 trang web và khoảng 200 giờ phụ đề video mỗi tháng"
+      benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
+      note: "Mỗi trang cũng dùng một chút hạn mức hằng tuần của AI tích hợp. Những trang chưa dịch vẫn giữ nguyên."
+    paid:
+      title: "Đã dùng hết số trang dịch manga của tháng này"
+    pro:
+      description: "Pro có $1 trang mỗi tháng, được cấp lại vào $2. Ultra có 1.400 trang mỗi tháng: nâng cấp để manga được dịch tiếp ngay."
+    ultra:
+      description: "Ultra có $1 trang mỗi tháng, được cấp lại vào $2. Những trang chưa dịch vẫn giữ nguyên."
+      ok: "Đã hiểu"
+    short:
+      title: "Không đủ số trang cho hình này"
+      description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
+    credit:
+      description: "Dịch manga cũng dùng hạn mức này. Số trang manga còn lại vẫn được giữ, và bạn có thể dịch tiếp khi hạn mức được đặt lại."
+  toast:
+    notFound:
+      title: "Chưa tìm thấy trang manga nào trên trang này"
+      description: "Khi trang manga xuất hiện, việc dịch sẽ tự bắt đầu."
+    blocked:
+      title: "Trang web này không cho tiện ích đọc trang manga"
+      description: "Hiện chưa dịch được ở đây nên tính năng dịch manga đã tắt."
+    unavailable:
+      title: "Hiện không dùng được tính năng dịch manga"
+      description: "Đã tạm tắt. Hãy thử bật lại sau ít phút."
+  usage:
+    title: "Số trang dịch manga"
+    description: "Dịch các trang manga trên trang web manga, tính theo trang"
+    pools:
+      free: "Trang miễn phí"
+      monthly: "Trang hằng tháng"
+    remainingOf: "Còn $1 / $2 trang"
+    used: "Đã dùng $1 trang"
+    resetsOn: "Đặt lại vào $1"
+    loadError: "Không thể tải hạn mức. Vui lòng thử lại sau."

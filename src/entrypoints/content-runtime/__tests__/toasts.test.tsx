@@ -11,9 +11,13 @@ import { applyTheme } from "@/utils/theme"
 import SelectionApp from "../selection/app"
 import SideApp from "../side/app"
 
-vi.mock("@/utils/atoms/config", () => ({
-  configFieldsAtomMap: { selectionToolbar: atom({ opacity: 100 }) },
-}))
+vi.mock("@/utils/atoms/config", async () => {
+  const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
+  return {
+    configAtom: atom(DEFAULT_CONFIG),
+    configFieldsAtomMap: { selectionToolbar: atom({ opacity: 100 }) },
+  }
+})
 
 vi.mock("../selection/input-translation", () => ({
   useInputTranslation: () => {},

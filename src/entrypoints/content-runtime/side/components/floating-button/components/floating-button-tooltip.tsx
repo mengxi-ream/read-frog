@@ -11,6 +11,7 @@ interface FloatingButtonTooltipProps extends Pick<
   content: ReactNode
   render: ReactElement
   side: FloatingButtonSide
+  sideOffset?: number
 }
 
 export function FloatingButtonTooltip({
@@ -20,6 +21,7 @@ export function FloatingButtonTooltip({
   open,
   render,
   side,
+  sideOffset = 8,
 }: FloatingButtonTooltipProps) {
   return (
     <Tooltip open={open} onOpenChange={onOpenChange}>
@@ -27,7 +29,7 @@ export function FloatingButtonTooltip({
       <TooltipContent
         container={shadowWrapper ?? document.body}
         side={side === "right" ? "left" : "right"}
-        sideOffset={8}
+        sideOffset={sideOffset}
         className="notranslate pointer-events-none whitespace-nowrap"
         positionerClassName="pointer-events-none"
       >

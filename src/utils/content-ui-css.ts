@@ -13,3 +13,6 @@ function toShadowCss(css: string) {
 export const SELECTION_UI_CSS = `${OVERLAY_SHADOW_ROOT_CSS}\n${toShadowCss(themeCSS)}`
 
 export const SIDE_UI_CSS = `${OVERLAY_SHADOW_ROOT_CSS}\n${toShadowCss(`${themeCSS}\n${textSmallCSS}`)}`
+
+/** The page UI manga translation lays over a manga page (content-runtime/side/manga/overlay.ts). */
+export const MANGA_PAGE_UI_CSS = toShadowCss(`${themeCSS}\n${textSmallCSS}`)

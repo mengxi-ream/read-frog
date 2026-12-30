@@ -169,6 +169,7 @@ describe("the names of the sync format", () => {
         "reflowLatexmlTextBoxes",
         "injectedCss",
         "injectedCss_add",
+        "manga",
         "enabled",
       ]),
     )

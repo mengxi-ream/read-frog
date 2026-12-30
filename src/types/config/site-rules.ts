@@ -2,11 +2,41 @@ import { z } from "zod"
 import { MAX_CUSTOM_CSS_LENGTH } from "./translate"
 
 /**
+ * A manga site: where its pages are, for manga translation (utils/manga). Only these sites
+ * get the manga button, and only on a page where `images` find a page.
+ */
+export const mangaSiteRuleSchema = z.object({
+  // The page pictures: <img> elements, or the <canvas> a site's reader draws a page on. An
+  // element of another kind stands for the pictures inside it.
+  images: z.array(z.string()).min(1),
+  // The reader draws its pages on a canvas: a script in the page records how (see
+  // entrypoints/manga-canvas.content). It comes only to the hosts of the rules this version
+  // ships with (`MANGA_CANVAS_MATCHES`). At those of a rule published since, or a user's own, a
+  // canvas is known by its pixels: one that another site's pictures keep from being read can't be
+  // translated.
+  canvas: z.boolean().optional(),
+  // The reader cuts each page into strips and lays them over one another: an element of `images`
+  // that is no picture holds one page, put together again from all the pictures in it.
+  strips: z.boolean().optional(),
+  // For a reader whose pages aren't in the order they are read in the document: they are read as
+  // they lie, from top to bottom, and side by side from right to left while this selector finds
+  // something on the page, or else from left to right.
+  rightToLeft: z.string().optional(),
+  // A picture whose address has one of these in it is a placeholder, such as a spinner, not
+  // a page.
+  ignoreSources: z.array(z.string()).optional(),
+})
+
+export type MangaSiteRule = z.infer<typeof mangaSiteRuleSchema>
+
+/**
  * A per-site translation rule. Built-in rules ship with the extension (and
  * update between releases, see utils/site-rules/remote) and user rules live in
  * config; every rule whose `matches` hits the current URL applies.
  * Array fields are unioned across matching rules; scalar fields are last-wins
- * (user rules come after built-in rules, so user values take precedence).
+ * (user rules come after built-in rules, so user values take precedence), but
+ * for those of `manga`: a switch is on once any rule sets it, and every rule's
+ * `rightToLeft` counts.
  *
  * URL patterns accept bare hostnames ("github.com"), subdomain wildcards
  * ("*.example.com"), path wildcards (e.g. "github.com/<user>/settings"), and
@@ -98,6 +128,7 @@ export const siteRuleSchema = z.object({
   injectedCss: z.string().max(MAX_CUSTOM_CSS_LENGTH).optional(),
   "injectedCss.add": z.array(z.string().max(MAX_CUSTOM_CSS_LENGTH)).optional(),
   enabled: z.boolean().optional(),
+  manga: mangaSiteRuleSchema.optional(),
 })
 
 export type SiteRule = z.infer<typeof siteRuleSchema>

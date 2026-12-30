@@ -39,6 +39,12 @@ vi.mock("@/components/usage/ai-subtitles-usage", () => ({
   ),
 }))
 
+vi.mock("@/components/usage/manga-usage", () => ({
+  MangaUsageSection: (props: { sessionCheckFailed: boolean }) => (
+    <div data-testid="quota" data-check-failed={props.sessionCheckFailed} />
+  ),
+}))
+
 vi.mock("@/utils/error-action", () => ({
   billingUrl: () => "https://readfrog.test/home",
   pricingUrl: (entry: string) => `https://readfrog.test/pricing?entry=${entry}`,
@@ -107,7 +113,7 @@ describe("UsageCard", () => {
     expect(screen.getByText("options.usage.footer.logIn")).toBeInTheDocument()
     expect(screen.queryByText("options.usage.manageSubscription")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: SIGNED_IN_BROWSERS_NAME })).not.toBeInTheDocument()
-    expect(quotasCheckFailed()).toEqual(["false", "false"])
+    expect(quotasCheckFailed()).toEqual(["false", "false", "false"])
 
     fireEvent.click(screen.getByRole("button", { name: "account.login" }))
     expect(account.value.logIn).toHaveBeenCalledTimes(1)
@@ -123,7 +129,7 @@ describe("UsageCard", () => {
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "account.checkFailedRetry",
     ])
-    expect(quotasCheckFailed()).toEqual(["true", "true"])
+    expect(quotasCheckFailed()).toEqual(["true", "true", "true"])
   })
 
   it("offers a free account the upgrade, opened on pricing in a new tab", () => {

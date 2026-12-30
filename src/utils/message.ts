@@ -70,6 +70,12 @@ import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel
 import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
+import type {
+  MangaPictureAddress,
+  MangaPrepareResult,
+  MangaReadFailure,
+  MangaTabState,
+} from "@/utils/manga/protocol"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PdfHandoffTarget } from "@/utils/pdf-reader-handoff/viewer-button"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
@@ -199,6 +205,30 @@ interface ProtocolMap {
   claimSiteIntro: (data: { introId: SiteIntroId }) => boolean
   // What someone did with the card. Its button ends the intro for good.
   reportSiteIntroAction: (data: { introId: SiteIntroId; action: SiteIntroAction }) => void
+  /** The feature was found without its intro: none shows for it again. No analytics. */
+  markSiteIntroOpened: (data: { introId: SiteIntroId }) => void
+  // Manga translation (background/manga). The pages go over a port (utils/manga/protocol.ts).
+  /** Whether the server lets the account use it (background/manga/access.ts). */
+  getMangaAccess: (data?: { fresh?: boolean }) => boolean
+  /** The allowance, asked of the server: as manga translation turns on, and on the usage page. */
+  fetchMangaUsage: () => MangaPrepareResult
+  /**
+   * The site the sender's tab has manga translation on for, for its next page to start with it.
+   * Null once the reader turned it off, or it can't work there; it stays when it only stopped for
+   * now, after failures or with no page of the allowance left. With the credit spent, or fewer
+   * pages left than a strip counts, it is `MANGA_RAN_OUT`: the next page would turn it on, only to
+   * be refused.
+   */
+  getMangaTabSite: () => string | null
+  setMangaTabSite: (data: { site: string | null }) => void
+  reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
+  /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
+  recordMangaCanvases: () => void
+  /** A canvas page's source file the page may not fetch, as base64. */
+  fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
+  // to a tab's top frame, from the popup: its tile where the floating button is off
+  getMangaTabState: () => MangaTabState
+  setMangaEnabled: (data: { enabled: boolean }) => MangaTabState
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left

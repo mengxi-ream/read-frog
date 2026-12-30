@@ -11,14 +11,15 @@ import {
   useDifficultWordsSignedIn,
   useDifficultWordsTabState,
 } from "@/utils/difficult-words/tab-state"
-import { getFloatingButtonTools } from "@/utils/floating-button-tools"
+import { getFloatingButtonTools, isToolUsefulOn } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
 import { enablePageTranslationAtom } from "../../atoms"
+import { useMangaSwitch } from "../../manga/ui/use-manga"
 
-export interface FloatingButtonToolView {
+interface ToolView {
   id: FloatingButtonToolId
   pinned: boolean
   /** Its row in the Toolkit panel. */
@@ -33,12 +34,23 @@ export interface FloatingButtonToolView {
   run: () => void
 }
 
+export interface FloatingButtonToolView extends ToolView {
+  /** Whether its button may show on this page: one that is on always may, to be switched off. */
+  comesOut: boolean
+}
+
 /** The floating button's tools as they show on this page, top to bottom. */
-export function useFloatingButtonTools({
-  toggleSidePanel,
-}: {
+export function useFloatingButtonTools(options: {
   toggleSidePanel: () => void
 }): FloatingButtonToolView[] {
+  const content = useMangaSwitch("available") ? "manga" : "text"
+  return useToolViews(options).map((tool) => ({
+    ...tool,
+    comesOut: tool.on || isToolUsefulOn(tool.id, content),
+  }))
+}
+
+function useToolViews({ toggleSidePanel }: { toggleSidePanel: () => void }): ToolView[] {
   const config = useAtomValue(configAtom)
   const sidePanelShortcut = getSidePanelShortcuts(config.sidePanel).panel
   const translationState = useAtomValue(enablePageTranslationAtom)
@@ -47,7 +59,7 @@ export function useFloatingButtonTools({
   const signedIn = useDifficultWordsSignedIn(config.difficultWords.enabled)
   const difficultWords = useDifficultWordsTabState()
 
-  return getFloatingButtonTools(config).flatMap((tool): FloatingButtonToolView[] => {
+  return getFloatingButtonTools(config).flatMap((tool): ToolView[] => {
     if (tool.id === "sidePanel") {
       return [
         {

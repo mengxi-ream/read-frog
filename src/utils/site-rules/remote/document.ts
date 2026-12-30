@@ -1,6 +1,6 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { z } from "zod"
-import { siteRuleSchema } from "@/types/config/site-rules"
+import { mangaSiteRuleSchema, siteRuleSchema } from "@/types/config/site-rules"
 
 /**
  * The built-in rules also reach installed extensions between releases. Every
@@ -22,7 +22,7 @@ export const REMOTE_SITE_RULES_URL = `https://rules.readfrog.app/v${REMOTE_SITE_
  */
 export const REMOTE_SITE_RULES_ENABLED = !import.meta.env.DEV
 
-/** Far above the published file (about 150 KB for 500 rules). */
+/** Far above the published file (about 185 KB for 650 rules). */
 export const MAX_REMOTE_SITE_RULES_LENGTH = 2 * 1024 * 1024
 const MAX_REMOTE_SITE_RULES = 5000
 
@@ -42,6 +42,9 @@ const extensionVersionSchema = z.string().regex(/^\d+(?:\.\d+){0,3}$/)
  */
 export const remoteSiteRuleSchema = z.strictObject({
   ...siteRuleSchema.shape,
+  // Strict inside as well: a manga field this build does not know may be what
+  // finds a site's pages.
+  manga: z.strictObject(mangaSiteRuleSchema.shape).optional(),
   minExtensionVersion: extensionVersionSchema.optional(),
 })
 

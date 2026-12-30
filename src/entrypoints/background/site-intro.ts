@@ -133,6 +133,10 @@ export function setupSiteIntroHandlers(): void {
     return true
   })
 
+  onMessage("markSiteIntroOpened", async ({ data }) => {
+    if (isSiteIntroId(data.introId)) await recordSiteIntroAction(data.introId, "open")
+  })
+
   onMessage("reportSiteIntroAction", async ({ data, sender }) => {
     const { introId, action } = data
     if (!isSiteIntroId(introId) || !isSiteIntroAction(action)) {

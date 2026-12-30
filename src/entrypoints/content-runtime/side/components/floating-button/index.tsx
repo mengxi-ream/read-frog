@@ -30,6 +30,8 @@ import {
   isFloatingButtonHiddenUntilReloadAtom,
 } from "../../atoms"
 import { shadowWrapper } from "../../main"
+import { MangaButton } from "../../manga/ui/manga-button"
+import { useMangaSwitch } from "../../manga/ui/use-manga"
 import HiddenButton from "./components/hidden-button"
 import { SettingsButton } from "./settings-popover"
 import { ToolkitButton } from "./toolkit"
@@ -81,6 +83,24 @@ const floatingButtonControlOffsetClassNames = {
 
 function getFloatingButtonSide(side: string | undefined): FloatingButtonSide {
   return side === "left" ? "left" : "right"
+}
+
+/** What sticks out of the screen's edge: the frog, or the tab it shares with the manga button. */
+function getEdgeTabClassName({
+  side,
+  out,
+  opaque,
+}: {
+  side: FloatingButtonSide
+  out: boolean
+  opaque: boolean
+}) {
+  return cn(
+    "pointer-events-auto relative flex w-11 border border-border bg-white shadow-lg duration-300 dark:bg-neutral-900",
+    side === "right" ? "rounded-l-[20px] border-r-0" : "rounded-r-[20px] border-l-0",
+    out ? "translate-x-0" : side === "right" ? "translate-x-6" : "-translate-x-6",
+    opaque ? "opacity-100" : "opacity-60",
+  )
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -137,7 +157,12 @@ export default function FloatingButton() {
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
   const isFloatingButtonExpanded =
     isHitAreaExpanded || isDropdownOpen || isToolkitOpen || isSettingsOpen
-  const isMainButtonAttached = isFloatingButtonLocked || isFloatingButtonExpanded
+  const isMangaOn = useMangaSwitch("enabled")
+  const isMangaHintShown = useMangaSwitch("hint")
+  /** On a manga page the frog shares its tab with the manga button. Dragged, it is by itself. */
+  const hasMangaTab = useMangaSwitch("available") && !isDraggingButton
+  /** Off, manga translation is an offer: the tab stays out for it, and opaque. */
+  const isMangaOffered = hasMangaTab && !isMangaOn
 
   useEffect(() => {
     if (!isDraggingButton) return undefined
@@ -425,6 +450,14 @@ export default function FloatingButton() {
           transform: `translateY(min(0px, calc(${100 - floatingButton.position * 100}vh - 100%)))`,
         }
 
+  const edgeTabClassName = getEdgeTabClassName({
+    side: floatingButtonSide,
+    out: isFloatingButtonLocked || isFloatingButtonExpanded || isMangaOffered,
+    opaque: isFloatingButtonExpanded || isMangaOffered,
+  })
+  // Where they come out, the manga button's hint has its arrow.
+  const areControlsOut = isFloatingButtonExpanded && !isMangaHintShown
+
   // Locked, the tools stay out with the frog. The gear still waits for the
   // pointer to come over them: until it fades in, its place is the page's.
   const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded
@@ -494,7 +527,7 @@ export default function FloatingButton() {
       >
         {!isDraggingButton &&
           tools
-            .filter((tool) => tool.pinned)
+            .filter((tool) => tool.pinned && tool.comesOut)
             .map((tool) => (
               <HiddenButton
                 key={tool.id}
@@ -524,50 +557,52 @@ export default function FloatingButton() {
         )}
         <div className="relative">
           <div
-            ref={mainButtonRef}
-            data-testid="floating-main-button"
             className={cn(
-              "pointer-events-auto relative flex h-10 items-center border-border bg-white shadow-lg transition-transform duration-300 dark:bg-neutral-900",
-              isDraggingButton
-                ? "w-10 cursor-grabbing touch-none justify-center rounded-full border opacity-100"
-                : floatingButtonSide === "right"
-                  ? "w-11 justify-start rounded-l-full border border-r-0"
-                  : "w-11 justify-end rounded-r-full border border-l-0",
-              !isDraggingButton &&
-                (isMainButtonAttached
-                  ? "translate-x-0"
-                  : floatingButtonSide === "right"
-                    ? "translate-x-6"
-                    : "-translate-x-6"),
-              !isDraggingButton && (isFloatingButtonExpanded ? "opacity-100" : "opacity-60"),
-              !isDraggingButton && "cursor-pointer",
+              hasMangaTab && [
+                edgeTabClassName,
+                "flex-col transition-[translate,opacity] has-focus-visible:translate-x-0 has-focus-visible:opacity-100",
+              ],
             )}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerCancel}
           >
-            <img
-              src={readFrogLogoUrl}
-              alt={APP_NAME}
+            {!isDraggingButton && <MangaButton side={floatingButtonSide} />}
+            {/* Kept as the tab comes and goes: it has captured the pointer that drags it. */}
+            <div
+              ref={mainButtonRef}
+              data-testid="floating-main-button"
               className={cn(
-                "h-8 w-8 rounded-full",
-                !isDraggingButton && (floatingButtonSide === "right" ? "ml-1" : "mr-1"),
+                "flex items-center transition-transform duration-300",
+                isDraggingButton
+                  ? "pointer-events-auto size-10 cursor-grabbing touch-none justify-center rounded-full border border-border bg-white shadow-lg dark:bg-neutral-900"
+                  : [
+                      "cursor-pointer",
+                      floatingButtonSide === "right" ? "justify-start" : "justify-end",
+                      hasMangaTab ? "h-[38px]" : [edgeTabClassName, "h-10"],
+                    ],
               )}
-            />
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerCancel}
+            >
+              <img
+                src={readFrogLogoUrl}
+                alt={APP_NAME}
+                className={cn(
+                  "h-8 w-8 rounded-full",
+                  !isDraggingButton && (floatingButtonSide === "right" ? "ml-1" : "mr-1"),
+                )}
+              />
+            </div>
           </div>
 
           {!isDraggingButton && (
             <>
               <FloatingButtonCloseMenu
-                expanded={isFloatingButtonExpanded}
+                expanded={areControlsOut}
                 side={floatingButtonSide}
                 onDropdownOpenChange={handleDropdownOpenChange}
               />
-              <FloatingButtonLockControl
-                expanded={isFloatingButtonExpanded}
-                side={floatingButtonSide}
-              />
+              <FloatingButtonLockControl expanded={areControlsOut} side={floatingButtonSide} />
             </>
           )}
         </div>

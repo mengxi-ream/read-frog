@@ -10,6 +10,20 @@ export interface FloatingButtonTool {
   pinned: boolean
 }
 
+/** What a page gives the tools to work on: its text, or the pictures of a manga reader. */
+export type PageContent = "text" | "manga"
+
+/** Where each tool has something to do. Elsewhere it stays in the Toolkit panel, pinned or not. */
+const USEFUL_ON: Record<FloatingButtonToolId, readonly PageContent[]> = {
+  sidePanel: ["text", "manga"],
+  difficultWords: ["text"],
+  translate: ["text"],
+}
+
+export function isToolUsefulOn(id: FloatingButtonToolId, content: PageContent): boolean {
+  return USEFUL_ON[id].includes(content)
+}
+
 /**
  * What a click on the frog does: the side panel only where it can show, so not on phones and
  * tablets, nor with simple mode's switch for it off. Elsewhere the frog translates, whatever its

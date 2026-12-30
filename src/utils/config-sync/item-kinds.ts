@@ -200,6 +200,7 @@ export const SITE_RULE_FIELDS: readonly (readonly [key: keyof SiteRule, field: s
   ["reflowLatexmlTextBoxes", "reflowLatexmlTextBoxes"],
   ["injectedCss", "injectedCss"],
   ["injectedCss.add", "injectedCss_add"],
+  ["manga", "manga"],
   ["enabled", "enabled"],
 ]
 
