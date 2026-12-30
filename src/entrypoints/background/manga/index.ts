@@ -144,7 +144,7 @@ async function translatePage(
   queue.expect(job.id, queue.costOf(expectedPages(source)), job.priority)
   let prepared: PreparedMangaPage
   try {
-    prepared = await prepareMangaPage(source, signal)
+    prepared = await prepareMangaPage(source, signal, job.port.sender?.tab)
   } catch (error) {
     if (signal.aborted) return
     if (error instanceof MangaSkippedPageError) {
@@ -374,9 +374,9 @@ export function setupMangaHandlers(): void {
       else sites[String(tabId)] = data.site
     })
   })
-  onMessage("fetchMangaImageBytes", async ({ data }) => {
+  onMessage("fetchMangaImageBytes", async ({ data, sender }) => {
     try {
-      return { base64: bytesToBase64(await fetchMangaImage(data)) }
+      return { base64: bytesToBase64(await fetchMangaImage(data, sender.tab)) }
     } catch (error) {
       return toReadFailure(error)
     }

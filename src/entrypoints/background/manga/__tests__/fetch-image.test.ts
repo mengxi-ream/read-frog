@@ -1,3 +1,4 @@
+import type { Browser } from "#imports"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import { fetchMangaImage, MangaImageFetchError } from "../fetch-image"
@@ -26,9 +27,26 @@ function redirectedTo(url: string) {
   return Object.defineProperty(new Response("the picture"), "url", { value: url })
 }
 
+const NORMAL_TAB = { incognito: false, cookieStoreId: "firefox-default" }
+
 /** Asks for the picture at `url` as the page at `page` does, with `referrer` as its Referer. */
-function fetchFor(url: string, page: string, referrer = page, signal?: AbortSignal) {
-  return fetchMangaImage({ url, page: new URL(page).origin, referrer }, signal)
+function fetchFor(
+  url: string,
+  page: string,
+  referrer = page,
+  signal?: AbortSignal,
+  tab: object = NORMAL_TAB,
+) {
+  const address = { url, page: new URL(page).origin, referrer }
+  return fetchMangaImage(address, tab as Browser.tabs.Tab, signal)
+}
+
+/** The background of a Firefox that always browses privately is private too. */
+function setBackgroundPrivate(inIncognitoContext: boolean) {
+  Object.defineProperty(browser, "extension", {
+    configurable: true,
+    value: { inIncognitoContext },
+  })
 }
 
 function credentialsSent() {
@@ -48,11 +66,13 @@ beforeEach(() => {
     configurable: true,
     value: { updateSessionRules },
   })
+  setBackgroundPrivate(false)
 })
 
 afterEach(() => {
   vi.useRealTimers()
   Reflect.deleteProperty(browser, "declarativeNetRequest")
+  Reflect.deleteProperty(browser, "extension")
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -69,6 +89,23 @@ describe("the reader's cookies", () => {
     ["another numbered host", "http://203.0.113.7/1.jpg", "http://198.51.113.7/c1", "omit"],
   ] as const)("for %s", async (_, url, page, credentials) => {
     await fetchFor(url, page)
+    expect(credentialsSent()).toEqual([credentials])
+  })
+
+  // The background has one set of them, whichever tab asks.
+  it.each([
+    ["a Chrome tab", { incognito: false }, false, "include"],
+    ["a private window", { incognito: true }, false, "omit"],
+    ["a Firefox container", { ...NORMAL_TAB, cookieStoreId: "firefox-container-2" }, false, "omit"],
+    [
+      "a Firefox that always browses privately",
+      { incognito: true, cookieStoreId: "firefox-private" },
+      true,
+      "include",
+    ],
+  ] as const)("for %s", async (_, tab, backgroundPrivate, credentials) => {
+    setBackgroundPrivate(backgroundPrivate)
+    await fetchFor("https://manga.example/1.jpg", PAGE, undefined, undefined, tab)
     expect(credentialsSent()).toEqual([credentials])
   })
 

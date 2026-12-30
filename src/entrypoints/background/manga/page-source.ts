@@ -1,4 +1,5 @@
 import type { MangaCanvasDraw, MangaPageSource } from "@read-frog/api-contract"
+import type { Browser } from "#imports"
 import type { MangaImageInfo } from "@/utils/manga/image-info"
 import type { MangaPictureSize, MangaSourceRequest } from "@/utils/manga/protocol"
 import {
@@ -237,13 +238,14 @@ async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPa
   }
 }
 
-/** Gets a page's picture and works out what a request for it carries. */
+/** Gets the picture of a page in `tab` and works out what a request for it carries. */
 export async function prepareMangaPage(
   source: MangaSourceRequest,
   signal: AbortSignal,
+  tab?: Browser.tabs.Tab,
 ): Promise<PreparedMangaPage> {
   if (source.kind === "url") {
-    return await prepareImage(await fetchMangaImage(source, signal), source.shown)
+    return await prepareImage(await fetchMangaImage(source, tab, signal), source.shown)
   }
   if (source.kind === "bytes") {
     return await prepareImage(base64ToBytes(source.base64), source.shown)
