@@ -284,7 +284,14 @@ export class DifficultWordsScanner {
   private readonly blocks = new Map<Element, ScanBlock>()
   private readonly near = new Set<ScanBlock>()
   private readonly pending = new Set<ScanBlock>()
+  /** Paragraphs skipped until the reader gives a level in their language, or learns it after all. */
   private readonly awaitingLevel = new Map<VocabLang, Set<ScanBlock>>()
+  /**
+   * Whether the reader is not learning a language (`skipped`), as last said here,
+   * in another tab or by an answer, and when (`performance.now()`): an answer to
+   * a request sent before that does not know it yet.
+   */
+  private readonly notLearning = new Map<VocabLang, { skipped: boolean; at: number }>()
   private readonly byLemma = new Map<string, Set<DifficultWordMark>>()
   /**
    * Words the reader said they know, unmarked here whatever an answer says,
@@ -623,8 +630,12 @@ export class DifficultWordsScanner {
     })
   }
 
-  /** The reader gave a level in `lang`: its paragraphs waiting for it are judged. */
+  /**
+   * The reader gave a level in `lang`, or is learning it after all: its
+   * paragraphs waiting for that are judged.
+   */
   retryLevel(lang: VocabLang) {
+    this.notLearning.set(lang, { skipped: false, at: performance.now() })
     const waiting = this.awaitingLevel.get(lang)
     this.awaitingLevel.delete(lang)
     for (const block of waiting ?? []) {
@@ -633,6 +644,22 @@ export class DifficultWordsScanner {
       if (this.near.has(block)) this.pending.add(block)
     }
     this.scheduleFlush(0)
+  }
+
+  /**
+   * The reader is not learning `lang`: its marks go, and its paragraphs wait
+   * for `retryLevel`. Those on their way are left alone as they come back.
+   */
+  noteNotLearning(lang: VocabLang) {
+    this.notLearning.set(lang, { skipped: true, at: performance.now() })
+    for (const block of this.blocks.values()) {
+      if (block.state !== "judged" || block.lang !== lang) continue
+      this.pending.delete(block)
+      this.skip(block)
+      this.awaitLevel(block, lang)
+    }
+    this.host.onMarksChange()
+    this.host.onAsks()
   }
 
   /** Newer thresholds, as a request in any tab found them. */
@@ -671,6 +698,7 @@ export class DifficultWordsScanner {
     this.hidden.clear()
     this.onScreenMs.clear()
     this.awaitingLevel.clear()
+    this.notLearning.clear()
     this.pending.clear()
     pageSeen = null
     for (const block of this.blocks.values()) {
@@ -1017,20 +1045,22 @@ export class DifficultWordsScanner {
   }
 
   private apply(block: ScanBlock, result: VocabJudgedBlock | VocabSkippedBlock, sentAt: number) {
-    if (isSkipped(result)) {
-      block.state = "skipped"
-      block.hard = null
-      block.ask = null
-      block.lang = isVocabLang(result.lang) ? result.lang : null
-      this.clearMarks(block)
-      if (result.skip === "level" && block.lang) {
-        let waiting = this.awaitingLevel.get(block.lang)
-        if (!waiting) {
-          waiting = new Set()
-          this.awaitingLevel.set(block.lang, waiting)
-        }
-        waiting.add(block)
-      }
+    const lang = isVocabLang(result.lang) ? result.lang : null
+    const skip = isSkipped(result) ? result.skip : null
+    // The other reasons are found before the reader's languages are looked at.
+    const tellsLearning = skip === null || skip === "level" || skip === "not-learning"
+    if (lang && tellsLearning && this.isNotLearning(lang, skip === "not-learning", sentAt)) {
+      block.lang = lang
+      this.skip(block)
+      this.awaitLevel(block, lang)
+    } else if (skip === "not-learning") {
+      // The reader took that back since the request went: judged like any other.
+      block.state = "new"
+      if (this.near.has(block)) this.pending.add(block)
+    } else if (isSkipped(result)) {
+      block.lang = lang
+      this.skip(block)
+      if (skip === "level" && lang) this.awaitLevel(block, lang)
     } else {
       block.state = "judged"
       block.lang = result.lang
@@ -1047,6 +1077,38 @@ export class DifficultWordsScanner {
       block.dirty = false
       this.rereadSoon(block)
     }
+  }
+
+  /**
+   * Whether the reader is not learning `lang`, once an answer to a request sent
+   * at `sentAt` found them learning it or not (`skipped`). What they said here
+   * since the request went stands; otherwise the answer is right, and one that
+   * differs is news from another device, for the rest of the page too.
+   */
+  private isNotLearning(lang: VocabLang, skipped: boolean, sentAt: number): boolean {
+    const said = this.notLearning.get(lang)
+    const known = said?.skipped ?? false
+    if (skipped === known || (said && sentAt < said.at)) return known
+    if (skipped) this.noteNotLearning(lang)
+    else this.retryLevel(lang)
+    return skipped
+  }
+
+  /** Leaves a paragraph alone: no marks, and no words to ask about. */
+  private skip(block: ScanBlock) {
+    block.state = "skipped"
+    block.hard = null
+    block.ask = null
+    this.clearMarks(block)
+  }
+
+  private awaitLevel(block: ScanBlock, lang: VocabLang) {
+    let waiting = this.awaitingLevel.get(lang)
+    if (!waiting) {
+      waiting = new Set()
+      this.awaitingLevel.set(lang, waiting)
+    }
+    waiting.add(block)
   }
 
   /**

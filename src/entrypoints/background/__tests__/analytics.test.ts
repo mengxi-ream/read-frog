@@ -1181,6 +1181,10 @@ describe("background analytics", () => {
           event: "difficult_words_level_dismissed",
           properties: { lang: "fr", method: "scan_off" },
         },
+        {
+          event: "difficult_words_level_dismissed",
+          properties: { lang: "es", method: "not_learning" },
+        },
       ]) {
         await captureDifficultWordsLevelEventInBackground({
           ...event,
@@ -1193,6 +1197,7 @@ describe("background analytics", () => {
         ["difficult_words_level_picked", { lang: "zh-Hans" }],
         ["difficult_words_level_dismissed", { lang: "ja", method: "close" }],
         ["difficult_words_level_dismissed", { lang: "fr", method: "scan_off" }],
+        ["difficult_words_level_dismissed", { lang: "es", method: "not_learning" }],
       ])
     })
 

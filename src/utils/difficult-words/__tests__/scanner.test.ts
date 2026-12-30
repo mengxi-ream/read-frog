@@ -1169,6 +1169,131 @@ describe("DifficultWordsScanner", () => {
     expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
   })
 
+  describe("a language the reader is not learning", () => {
+    const skipping: Judge = (blocks) =>
+      answer(blocks.map((block) => ({ id: block.id, lang: "en", skip: "not-learning" })))
+
+    /** `#a` judged with its marks and a word to ask about, `#b` still far away. */
+    async function startJudged(judge: Judge) {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p>`
+      const host = createHost(judge)
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      return { host, marker: started.scanner, observer: started.observer }
+    }
+
+    const marking: Judge = (blocks) =>
+      answer(
+        blocks.map((block) => ({
+          id: block.id,
+          lang: "en",
+          v: 1,
+          hard: findWords(block.text, ["ubiquitous"]),
+          ask: findWords(block.text, ["mat"]).map((word) => ({ ...word, p: 0.5 })),
+        })),
+      )
+
+    it("loses its marks and the words to ask about at once, and has them back once taken back", async () => {
+      const { host, marker } = await startJudged(marking)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+      expect(marker.asks()).toHaveLength(1)
+
+      host.onMarksChange.mockClear()
+      marker.noteNotLearning("en")
+      expect(painted()).toEqual([])
+      expect(marker.count).toBe(0)
+      expect(marker.asks()).toEqual([])
+      expect(host.onMarksChange).toHaveBeenCalled()
+
+      // A newer threshold is for the marks it no longer has.
+      marker.noteLevel("en", 2)
+      await flush()
+      expect(host.judge).toHaveBeenCalledTimes(1)
+
+      marker.retryLevel("en")
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
+    it("stays without marks when the answer to a request sent before that brings some", async () => {
+      const answerHeld = hold()
+      const { host, marker } = await startJudged(async (blocks) => {
+        await answerHeld.held
+        return marking(blocks)
+      })
+      await vi.advanceTimersByTimeAsync(10)
+      marker.noteNotLearning("en")
+      answerHeld.release()
+      await settle()
+      expect(painted()).toEqual([])
+      expect(marker.asks()).toEqual([])
+
+      marker.retryLevel("en")
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
+    it("is judged again when an answer still says so after it was taken back", async () => {
+      const answerHeld = hold()
+      let isLate = true
+      const { host, marker } = await startJudged(async (blocks) => {
+        if (!isLate) return marking(blocks)
+        await answerHeld.held
+        return skipping(blocks)
+      })
+      await vi.advanceTimersByTimeAsync(10)
+      marker.retryLevel("en")
+      isLate = false
+      answerHeld.release()
+      await flush()
+
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
+    it("is found by an answer, as said on another device, for the paragraphs judged before too", async () => {
+      let judge: Judge = marking
+      const { host, marker, observer } = await startJudged((blocks) => judge(blocks))
+      await vi.advanceTimersByTimeAsync(10)
+
+      judge = skipping
+      observer.fire([$("#b")])
+      await flush()
+      expect(painted()).toEqual([])
+      expect(host.onNeedsLevel).not.toHaveBeenCalled()
+
+      // Taken back there as well: `#a` goes again as `#c` comes back with its marks.
+      judge = marking
+      const c = document.createElement("p")
+      c.id = "c"
+      c.textContent = "An ubiquitous dog."
+      document.body.append(c)
+      await vi.advanceTimersByTimeAsync(100)
+      observer.fire([c])
+      await flush()
+      await settle()
+      expect(painted()).toHaveLength(5)
+      expect(marker.count).toBe(1)
+    })
+
+    it("is left alone by an answer that never came to the reader's languages", async () => {
+      const { host, marker, observer } = await startJudged(marking)
+      marker.noteNotLearning("en")
+      host.judge.mockImplementation(async (blocks) =>
+        answer(blocks.map((block) => ({ id: block.id, lang: "en", skip: "unsure" }))),
+      )
+      await vi.advanceTimersByTimeAsync(10)
+      observer.fire([$("#b")])
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual([])
+    })
+  })
+
   describe("when a request fails", () => {
     it("stops asking while signed out, and picks up again when resumed", async () => {
       document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p>`

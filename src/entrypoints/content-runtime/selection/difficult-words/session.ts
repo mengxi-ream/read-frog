@@ -30,6 +30,7 @@ import type {
   DifficultWordsFailure,
   DifficultWordsThresholdChange,
 } from "@/utils/difficult-words/types"
+import { ORPCError } from "@orpc/client"
 import { VOCAB_WORD_MAX_LENGTH } from "@read-frog/api-contract"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { createSelectionToolbarPrecheckError } from "@/components/ui/selection-popover/inline-error"
@@ -37,6 +38,7 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { trackDifficultWordsLevelEvent } from "@/utils/analytics"
 import { resolveDifficultWordLookupAction } from "@/utils/custom-actions"
 import { DocumentLayer } from "@/utils/difficult-words/layer"
+import { getVocabLanguageName } from "@/utils/difficult-words/levels"
 import { uuidv7 } from "@/utils/difficult-words/uuid"
 import { getEbookReaderBookId } from "@/utils/ebook-section"
 import { logInUrl } from "@/utils/error-action"
@@ -142,6 +144,12 @@ export function showSignInRequiredNotice() {
       },
     },
   })
+}
+
+/** A choice in the level picker could not be saved. */
+function showSaveFailedNotice(error: unknown, title: string) {
+  if (error instanceof ORPCError && error.code === "UNAUTHORIZED") showSignInRequiredNotice()
+  else toastManager.add({ type: "error", title })
 }
 
 /** The account is not in the test the feature is open to. */
@@ -261,6 +269,8 @@ export class DifficultWordsSession {
   private readonly levelQueue: VocabLang[] = []
   /** When the reader gave a level here, by language. */
   private readonly levelSavedAt = new Map<VocabLang, number>()
+  /** Languages the reader said they are not learning, and when it was heard here. */
+  private readonly notLearningSince = new Map<VocabLang, number>()
   /** The page's spot-check while it is asked: its words, the one up now and since when, and the page's keys. */
   private spotCheck: {
     words: DifficultWordAsk[]
@@ -429,7 +439,7 @@ export class DifficultWordsSession {
     try {
       profile = await orpcClient.vocab.setLevel({ lang, level })
     } catch (error) {
-      toastManager.add({ type: "error", title: i18n.t("difficultWords.level.saveFailed") })
+      showSaveFailedNotice(error, i18n.t("difficultWords.level.saveFailed"))
       throw error
     }
     void trackDifficultWordsLevelEvent({
@@ -448,10 +458,96 @@ export class DifficultWordsSession {
    */
   private levelGiven(lang: VocabLang) {
     this.levelSavedAt.set(lang, performance.now())
+    this.notLearningSince.delete(lang)
     for (const layer of this.layers()) layer.retryLevel(lang)
+    this.levelAnswered(lang)
+  }
+
+  /** `lang` is no longer asked about, now or later. */
+  private levelAnswered(lang: VocabLang) {
     const queued = this.levelQueue.indexOf(lang)
     if (queued !== -1) this.levelQueue.splice(queued, 1)
     if (this.view.levelLang === lang) this.askNextLevel()
+  }
+
+  /** The reader is not learning the language asked about: it is left alone from now on. */
+  pickNotLearning = async () => {
+    const lang = this.view.levelLang
+    if (!lang) return
+    await this.saveNotLearning(lang, true)
+    void trackDifficultWordsLevelEvent({
+      event: "difficult_words_level_dismissed",
+      properties: { lang, method: "not_learning" },
+    })
+    if (!this.disposed) this.setNotLearning(lang)
+    this.offerLearning(lang)
+  }
+
+  /**
+   * Saves whether the reader is not learning `lang` (`skipped`), and tells the
+   * other tabs. Rejects, having told the reader, when it could not be saved.
+   */
+  private async saveNotLearning(lang: VocabLang, skipped: boolean) {
+    try {
+      await orpcClient.vocab.setSkipped({ lang, skipped })
+    } catch (error) {
+      showSaveFailedNotice(error, i18n.t("difficultWords.level.notSaved"))
+      throw error
+    }
+    void sendMessage("broadcastDifficultWordsNotLearning", { lang, skipped })
+  }
+
+  /** The reader is not learning `lang`, as said here or in another tab. */
+  private setNotLearning(lang: VocabLang) {
+    this.notLearningSince.set(lang, performance.now())
+    for (const layer of this.layers()) layer.noteNotLearning(lang)
+    this.passUnaskable()
+    this.levelAnswered(lang)
+  }
+
+  /** Offers to take back that the reader is not learning `lang`, which is saved by now. */
+  private offerLearning(lang: VocabLang) {
+    let pressed = false
+    const toastId = toastManager.add({
+      title: i18n.t("difficultWords.level.notLearningSaved", [getVocabLanguageName(lang)]),
+      timeout: UNDO_MS,
+      actionProps: {
+        children: i18n.t("difficultWords.undo"),
+        onClick: () => {
+          if (pressed) return
+          pressed = true
+          toastManager.close(toastId)
+          this.saveNotLearning(lang, false).then(
+            () => {
+              if (!this.disposed) this.askAgain(lang)
+              // Marking switched off and on since: that session never asked.
+              else DifficultWordsSession.live?.setLearning(lang)
+            },
+            // Still saved as not learning: offered again.
+            () => this.offerLearning(lang),
+          )
+        },
+      },
+    })
+  }
+
+  /** The reader is learning `lang` after all: the server says if it needs a level. */
+  private setLearning(lang: VocabLang) {
+    this.notLearningSince.delete(lang)
+    for (const layer of this.layers()) layer.retryLevel(lang)
+  }
+
+  /**
+   * Back to the question about `lang` that "not learning" answered, before the
+   * one that came up since. Not when it was taken back elsewhere meanwhile, by
+   * a level given in the settings, say.
+   */
+  private askAgain(lang: VocabLang) {
+    if (!this.notLearningSince.has(lang)) return
+    this.setLearning(lang)
+    const current = this.view.levelLang
+    this.levelQueue.unshift(lang, ...(current ? [current] : []))
+    if (!this.view.spotCheck) this.askNextLevel()
   }
 
   dismissLevel = () => {
@@ -547,8 +643,12 @@ export class DifficultWordsSession {
     } else if (change.kind === "level") {
       this.levelGiven(change.lang)
       for (const layer of this.layers()) layer.noteLevel(change.lang, change.v)
+    } else if (change.kind === "notLearning") {
+      if (change.skipped) this.setNotLearning(change.lang)
+      else this.setLearning(change.lang)
     } else {
       this.hiddenLemmas.clear()
+      this.notLearningSince.clear()
       // Another account: its own first answer says whether it is signed in.
       this.signedOut = false
       for (const layer of this.layers()) layer.resetAccount()
@@ -850,7 +950,11 @@ export class DifficultWordsSession {
   }
 
   private isAskable({ lang, word, lemma }: DifficultWordAsk) {
-    return !this.touched.has(wordKey(lang, word)) && !this.touched.has(wordKey(lang, lemma))
+    return (
+      !this.notLearningSince.has(lang) &&
+      !this.touched.has(wordKey(lang, word)) &&
+      !this.touched.has(wordKey(lang, lemma))
+    )
   }
 
   /**
@@ -860,6 +964,11 @@ export class DifficultWordsSession {
    */
   private touch(lang: VocabLang, ...words: string[]) {
     for (const word of words) this.touched.add(wordKey(lang, word))
+    this.passUnaskable()
+  }
+
+  /** A question about a word not to be asked about any more gives way to the next one. */
+  private passUnaskable() {
     const check = this.spotCheck
     if (!check || this.isAskable(check.words[check.at]!)) return
     do {
@@ -965,6 +1074,10 @@ export class DifficultWordsSession {
         for (const layer of this.layers()) layer.retryLevel(lang)
         continue
       }
+      const notLearningSince = this.notLearningSince.get(lang)
+      // Judged before the reader said they are not learning it.
+      if (notLearningSince !== undefined && sentAt < notLearningSince) continue
+      this.notLearningSince.delete(lang)
       if (this.dismissedLevels.has(lang) || this.view.levelLang === lang) continue
       if (!this.levelQueue.includes(lang)) this.levelQueue.push(lang)
     }

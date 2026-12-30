@@ -2893,7 +2893,7 @@ describe("the allowance running out", () => {
         pools: [
           { id: "plan", source: "plan", ...count(own, 0), resetAt: planResetAt, expiresAt: null },
           { id: "g1", source: "grant", ...count(500, left), resetAt: null, expiresAt },
-        ],
+        ] satisfies MangaUsage["pools"],
       }
     }
 

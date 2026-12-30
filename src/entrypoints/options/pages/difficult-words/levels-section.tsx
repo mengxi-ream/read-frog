@@ -1,4 +1,4 @@
-import type { VocabLevel, VocabProfile } from "@read-frog/api-contract"
+import type { VocabLang, VocabLevel, VocabProfile } from "@read-frog/api-contract"
 import type { ReactNode } from "react"
 import { ORPCError } from "@orpc/client"
 import { VOCAB_LEVELS } from "@read-frog/api-contract"
@@ -9,6 +9,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
@@ -19,6 +20,7 @@ import {
   getLevelDescription,
   getLevelLabel,
   getVocabLanguageName,
+  NOT_LEARNING,
 } from "@/utils/difficult-words/levels"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -34,7 +36,9 @@ function errorCode(error: unknown): string | null {
 /**
  * The reader's level in each language they have scanned, read from the
  * server, which keeps it with what they did with the words. Picking another
- * moves where the marking starts; the words already counted still count.
+ * moves where the marking starts; the words already counted still count. A
+ * language they are not learning has a row too, whether it ever had a level or
+ * not; the server keeps the level it had, and lists it still.
  */
 export function LevelsSection() {
   const { data: session, isPending: isSessionPending } = authClient.useSession()
@@ -46,6 +50,8 @@ export function LevelsSection() {
       enabled: isSignedIn,
       retry: false,
       staleTime: 60_000,
+      // A page may have asked, and been answered, since this one was last looked at.
+      refetchOnWindowFocus: "always",
       meta: { suppressToast: true },
     }),
   )
@@ -54,19 +60,40 @@ export function LevelsSection() {
       onSuccess: (profile) => {
         // The pages open judge the language again with it.
         void sendMessage("broadcastDifficultWordsLevel", { lang: profile.lang, v: profile.v })
-        queryClient.setQueryData(orpc.vocab.profiles.queryKey(), (previous) =>
-          previous
-            ? {
-                profiles: previous.profiles.map((entry) =>
-                  entry.lang === profile.lang ? profile : entry,
-                ),
-              }
-            : previous,
+        queryClient.setQueryData(
+          orpc.vocab.profiles.queryKey(),
+          (previous) =>
+            previous && {
+              profiles: [
+                ...previous.profiles.filter((entry) => entry.lang !== profile.lang),
+                profile,
+              ],
+              // A level ends "not learning".
+              skipped: previous.skipped?.filter((lang) => lang !== profile.lang),
+            },
         )
       },
       meta: { errorDescription: i18n.t("difficultWords.level.saveFailed") },
     }),
   )
+  const setNotLearning = useMutation(
+    orpc.vocab.setSkipped.mutationOptions({
+      onSuccess: ({ skipped }, { lang }) => {
+        // The pages open leave the language alone.
+        void sendMessage("broadcastDifficultWordsNotLearning", { lang, skipped: true })
+        queryClient.setQueryData(
+          orpc.vocab.profiles.queryKey(),
+          (previous) => previous && { ...previous, skipped },
+        )
+      },
+      meta: { errorDescription: i18n.t("difficultWords.level.notSaved") },
+    }),
+  )
+
+  const profiles = new Map(profilesQuery.data?.profiles.map((profile) => [profile.lang, profile]))
+  const notLearning = new Set(profilesQuery.data?.skipped)
+  // By language, as the server lists the levels: a row stays where it is whatever is picked in it.
+  const languages = [...new Set([...profiles.keys(), ...notLearning])].sort()
 
   function renderContent() {
     if (isSessionPending || (isSignedIn && profilesQuery.isPending)) {
@@ -88,7 +115,7 @@ export function LevelsSection() {
     if (profilesQuery.isError || !profilesQuery.data) {
       return <Notice>{i18n.t("options.difficultWords.levels.loadError")}</Notice>
     }
-    if (profilesQuery.data.profiles.length === 0) {
+    if (languages.length === 0) {
       return <Notice>{i18n.t("options.difficultWords.levels.empty")}</Notice>
     }
     return null
@@ -108,12 +135,18 @@ export function LevelsSection() {
         {content}
       </ConfigItem>
       {content === null &&
-        profilesQuery.data?.profiles.map((profile) => (
+        languages.map((lang) => (
           <LevelItem
-            key={profile.lang}
-            profile={profile}
-            disabled={setLevel.isPending}
-            onChange={(level) => setLevel.mutate({ lang: profile.lang, level })}
+            key={lang}
+            lang={lang}
+            profile={notLearning.has(lang) ? null : profiles.get(lang)!}
+            // One at a time: two saves out at once have no order on the server.
+            disabled={setLevel.isPending || setNotLearning.isPending}
+            onChange={(choice) =>
+              choice === NOT_LEARNING
+                ? setNotLearning.mutate({ lang, skipped: true })
+                : setLevel.mutate({ lang, level: choice })
+            }
           />
         ))}
     </ConfigSection>
@@ -121,50 +154,86 @@ export function LevelsSection() {
 }
 
 function LevelItem({
+  lang,
   profile,
   disabled,
   onChange,
 }: {
-  profile: VocabProfile
+  lang: VocabLang
+  /** `null` for a language the reader is not learning. */
+  profile: VocabProfile | null
   disabled: boolean
-  onChange: (level: VocabLevel) => void
+  onChange: (choice: VocabLevel | typeof NOT_LEARNING) => void
 }) {
-  const languageName = getVocabLanguageName(profile.lang)
+  const languageName = getVocabLanguageName(lang)
+  const notLearningHint = i18n.t("options.difficultWords.levels.notLearning")
+  const value = profile?.level ?? NOT_LEARNING
 
   return (
     <ConfigItem
-      id={`difficult-words-level-${profile.lang}`}
+      id={`difficult-words-level-${lang}`}
       title={languageName}
-      description={i18n.t("options.difficultWords.levels.known", [
-        profile.thresholdRank.toLocaleString(),
-      ])}
+      description={
+        profile
+          ? i18n.t("options.difficultWords.levels.known", [profile.thresholdRank.toLocaleString()])
+          : notLearningHint
+      }
     >
       <Select
-        value={profile.level}
+        value={value}
         disabled={disabled}
-        onValueChange={(level) => {
-          if (level && level !== profile.level) onChange(level)
+        onValueChange={(choice) => {
+          if (choice && choice !== value) onChange(choice)
         }}
       >
         <SelectTrigger size="sm" aria-label={i18n.t("difficultWords.level.title", [languageName])}>
-          <SelectValue>{getLevelLabel(profile.level)}</SelectValue>
+          <SelectValue>
+            {profile ? getLevelLabel(profile.level) : i18n.t("difficultWords.level.notLearning")}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent {...SELECT_CONTENT_PROPS} className="max-w-80">
           <SelectGroup>
             {VOCAB_LEVELS.map((level) => (
-              <SelectItem key={level} value={level}>
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-medium">{getLevelLabel(level)}</span>
-                  <span className="text-xs leading-relaxed text-pretty text-muted-foreground">
-                    {getLevelDescription(level)}
-                  </span>
-                </span>
-              </SelectItem>
+              <ChoiceItem
+                key={level}
+                value={level}
+                label={getLevelLabel(level)}
+                description={getLevelDescription(level)}
+              />
             ))}
+          </SelectGroup>
+          <SelectSeparator />
+          <SelectGroup>
+            <ChoiceItem
+              value={NOT_LEARNING}
+              label={i18n.t("difficultWords.level.notLearning")}
+              description={notLearningHint}
+            />
           </SelectGroup>
         </SelectContent>
       </Select>
     </ConfigItem>
+  )
+}
+
+function ChoiceItem({
+  value,
+  label,
+  description,
+}: {
+  value: VocabLevel | typeof NOT_LEARNING
+  label: string
+  description: string
+}) {
+  return (
+    <SelectItem value={value}>
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium">{label}</span>
+        <span className="text-xs leading-relaxed text-pretty text-muted-foreground">
+          {description}
+        </span>
+      </span>
+    </SelectItem>
   )
 }
 

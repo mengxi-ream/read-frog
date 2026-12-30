@@ -93,6 +93,10 @@ export class FrameLayer implements DifficultWordsLayer {
     this.send({ kind: "noteLevel", lang, v })
   }
 
+  noteNotLearning(lang: VocabLang) {
+    this.send({ kind: "noteNotLearning", lang })
+  }
+
   resetAccount() {
     this.send({ kind: "resetAccount" })
   }

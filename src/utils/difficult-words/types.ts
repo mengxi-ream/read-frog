@@ -41,6 +41,8 @@ export type DifficultWordsThresholdChange =
   | { kind: "versions"; versions: VocabLangVersion[] }
   /** The reader picked a level: the language's paragraphs on screen are judged again too. */
   | { kind: "level"; lang: VocabLang; v: number }
+  /** The reader is not learning a language (`skipped`), or takes that back: its marks go, or it is judged again. */
+  | { kind: "notLearning"; lang: VocabLang; skipped: boolean }
   /** The account changed: every mark and version goes, and all is judged afresh. */
   | { kind: "account" }
 

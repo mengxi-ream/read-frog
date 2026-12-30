@@ -86,6 +86,7 @@ export type DifficultWordsFrameCommand =
   | { kind: "retryLevel"; lang: VocabLang }
   | { kind: "noteVersions"; versions: VocabLangVersion[] }
   | { kind: "noteLevel"; lang: VocabLang; v: number }
+  | { kind: "noteNotLearning"; lang: VocabLang }
   | { kind: "resetAccount" }
   | { kind: "resume" }
   | { kind: "noteSeen"; mark: LayerMark }
