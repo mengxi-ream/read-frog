@@ -1,5 +1,17 @@
 # @read-frog/extension
 
+## 1.72.1
+
+### Patch Changes
+
+- [#2859](https://github.com/mengxi-ream/read-frog/pull/2859) [`496de4e`](https://github.com/mengxi-ream/read-frog/commit/496de4e44a5103e4f43668a15fd95fae92c3c42f) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): make the bar on a translated page see-through until the pointer comes to it, so the lettering under it can be read
+
+- [#2858](https://github.com/mengxi-ream/read-frog/pull/2858) [`05de9b1`](https://github.com/mengxi-ream/read-frog/commit/05de9b105970067e5904795c77966144befa84af) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): show given manga pages and the day they expire on the usage page, apart from the plan's own
+
+- [#2862](https://github.com/mengxi-ream/read-frog/pull/2862) [`9124a20`](https://github.com/mengxi-ream/read-frog/commit/9124a2032577b8dbe5c25567cc2b55a97201654a) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): stop promising, when Built-in AI's weekly quota runs out, that the manga pages left are kept until it resets
+
+- [#2863](https://github.com/mengxi-ream/read-frog/pull/2863) [`4c265e7`](https://github.com/mengxi-ream/read-frog/commit/4c265e71c4f7778a9037ebc2d40fb37fbe3a5c61) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): put Translate manga in the place of Difficult words in the popup on manga pages
+
 ## 1.72.0
 
 ### Minor Changes
