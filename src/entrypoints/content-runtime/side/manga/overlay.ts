@@ -11,6 +11,7 @@ import {
   isFixedIn,
   isShown,
   layoutPlace,
+  paneBox,
   sharedBox,
   stackingIndex,
 } from "./page-geometry"
@@ -448,7 +449,7 @@ export class MangaPageOverlay {
     const { drawn, content } = drawnRect(element, rect, style)
     const crop = /cover|none/.test(style.objectFit) ? [drawn, content] : [drawn]
     const shownOf = (panes: Element[]) =>
-      sharedBox([...crop, ...panes.map((pane) => pane.getBoundingClientRect())])
+      sharedBox([...crop, ...panes.map((pane) => paneBox(pane, drawn))])
     const clip = shownOf(this.surroundings.drawingPanes)
     const seen = besidePanel(shownOf(this.surroundings.panes))
     const toBar = bar.ruler()

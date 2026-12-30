@@ -59,6 +59,15 @@ it("finds the panes that clip a page, not the container itself", () => {
   expect(clippingAncestors(picture, outer!)).toEqual([inner])
 })
 
+// `overflow` counts only on a box, which an inline one and `display: contents` haven't.
+it.each(["display: inline", "display: contents"])(
+  "finds no pane in a wrapper with %s",
+  (display) => {
+    const picture = pictureIn(["overflow: hidden", `${display}; overflow: hidden`])
+    expect(clippingAncestors(picture, document.body)).toEqual([document.querySelector("div")])
+  },
+)
+
 describe("a page laid out past the boxes around it", () => {
   const HIDDEN = "overflow: hidden"
 

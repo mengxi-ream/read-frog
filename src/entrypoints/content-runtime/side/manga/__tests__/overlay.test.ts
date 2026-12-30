@@ -223,6 +223,20 @@ describe("how much of the page they take", () => {
     expect(overlay.barSlot.style.top).toBe("0px")
   })
 
+  // `overflow-x: clip` leaves the other axis as it is: a chapter goes on below such a box.
+  it.each([
+    ["overflow-x: clip", [100, -300, 600, 1200]],
+    ["overflow-y: clip", [0, 100, 800, 500]],
+  ])("is what the picture shows of itself in a box with %s", (style, shown) => {
+    openLayers()
+    const { overlay, holder, picture } = pageIn([style])
+    places.set(holder, { rect: new DOMRect(100, 100, 600, 500) })
+    places.set(picture, { rect: new DOMRect(0, -300, 800, 1200) })
+    overlay.setBar("out")
+    overlay.align()
+    expect(boxOf(frameOf(bar()))).toEqual(shown)
+  })
+
   // Where the browser has no side panel of its own, ours is in the page and over all of it: a
   // reader's fixed pages stay under it. The bar has to be left of it, and the pointer over it is
   // over no page.

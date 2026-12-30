@@ -245,12 +245,25 @@ export function clippingAncestors(element: Element, container: Element): Element
   let { position } = getComputedStyle(element)
   for (let node = element.parentElement; node && node !== container; node = node.parentElement) {
     const style = getComputedStyle(node)
+    // Without a box of its own it holds nothing, and clips nothing.
+    if (style.display === "contents") continue
     const holds =
       holdsFixed(style) ||
       (position !== "fixed" && (position !== "absolute" || style.position !== "static"))
     if (!holds) continue
-    if (style.overflowX !== "visible" || style.overflowY !== "visible") panes.push(node)
+    const clips = style.overflowX !== "visible" || style.overflowY !== "visible"
+    // `overflow` does nothing to an inline box, which is only as high as a line of text.
+    if (clips && style.display !== "inline") panes.push(node)
     position = style.position
   }
   return panes
+}
+
+/** What `pane` clips `box` to: nothing is cut along an axis whose `overflow` is `visible`. */
+export function paneBox(pane: Element, box: Box): Box {
+  const rect = pane.getBoundingClientRect()
+  const { overflowX, overflowY } = getComputedStyle(pane)
+  const { left, width } = overflowX === "visible" ? box : rect
+  const { top, height } = overflowY === "visible" ? box : rect
+  return { left, top, width, height }
 }
