@@ -22,6 +22,12 @@ export const mangaSiteRuleSchema = z.object({
   // they lie, from top to bottom, and side by side from right to left while this selector finds
   // something on the page, or else from left to right.
   rightToLeft: z.string().optional(),
+  // For a reader that counts what is around its pages, or takes the last of it for its own: a
+  // page's translation goes in the closest element around it that this selector matches, or else
+  // at the end of <body>, and not beside the picture.
+  holder: z.string().optional(),
+  // What the reader lays over its pages to hide the ones beside those it shows.
+  curtain: z.string().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),
@@ -36,7 +42,7 @@ export type MangaSiteRule = z.infer<typeof mangaSiteRuleSchema>
  * Array fields are unioned across matching rules; scalar fields are last-wins
  * (user rules come after built-in rules, so user values take precedence), but
  * for those of `manga`: a switch is on once any rule sets it, and every rule's
- * `rightToLeft` counts.
+ * selectors count.
  *
  * URL patterns accept bare hostnames ("github.com"), subdomain wildcards
  * ("*.example.com"), path wildcards (e.g. "github.com/<user>/settings"), and

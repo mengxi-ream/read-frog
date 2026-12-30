@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { SiteRule } from "@/types/config/site-rules"
 import { describe, expect, it } from "vitest"
+import { version } from "@/../package.json"
 import { BUILT_IN_SITE_RULES } from "@/utils/site-rules/built-in"
 import rawBuiltInRules from "@/utils/site-rules/built-in/rules.json"
 import { parseRemoteSiteRule } from "@/utils/site-rules/remote/document"
@@ -47,6 +48,9 @@ function manifestMatches(pattern: string, page: string): boolean {
     : url.hostname === host
 }
 
+/** The version a rule's `minExtensionVersion` names when it needs code that isn't released yet. */
+const NEXT_VERSION = version.replace(/\d+$/, (patch) => String(Number(patch) + 1))
+
 const MANGA_RULE_KEYS = new Set(["id", "matches", "excludeMatches", "manga", "minExtensionVersion"])
 
 describe("the manga site list", () => {
@@ -54,7 +58,10 @@ describe("the manga site list", () => {
   // them as translation rules.
   it("keeps every manga rule from builds before manga translation", () => {
     expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.71.2") !== null)).toEqual([])
-    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.71.3") === null)).toEqual([])
+  })
+
+  it("has no manga rule that the next version would skip", () => {
+    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, NEXT_VERSION) === null)).toEqual([])
   })
 
   // They match sites people also translate: a manga rule must change nothing there.
@@ -71,8 +78,9 @@ describe("the manga site list", () => {
     const probe = document.createDocumentFragment()
     const invalid: string[] = []
     for (const siteRule of MANGA_SITE_RULES) {
-      const { images, rightToLeft } = siteRule.manga!
-      for (const selector of [...images, ...(rightToLeft === undefined ? [] : [rightToLeft])]) {
+      const { images, rightToLeft, holder, curtain } = siteRule.manga!
+      for (const selector of [...images, rightToLeft, holder, curtain]) {
+        if (selector === undefined) continue
         try {
           probe.querySelector(selector)
         } catch {
@@ -153,9 +161,113 @@ it.each([
   ["https://jcomic.net/page/some-comic", "https://jcomic.net/cat/some-tag"],
   ["https://yanmaga.jp/viewer/comics/MADE_IN_YAMATO/e03697a8", "https://yanmaga.jp/comics/series"],
   ["https://www.lezhinus.com/en/comic/villainess_tyrant/1", "https://www.lezhinus.com/en/page/wuf"],
+  ["https://renta.papy.co.jp/read/?ser=2031024&smpl=1", "https://renta.papy.co.jp/item/100716"],
+  ["https://www.postype.com/@some-channel/post/23149103", "https://www.postype.com/@some-channel"],
+  [
+    "https://www.postype.com/en/@some-channel/post/23149103",
+    "https://www.postype.com/en/@some-channel",
+  ],
+  ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
+  [
+    "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
+    "https://bs.web-viewer.honto.jp/some-book/",
+  ],
+  ["https://yaoiscan.com/read/some-series/chapter-12", "https://yaoiscan.com/read/some-series"],
+  [
+    "https://yaoiscan.com/read/some-series/vol-1-chapter-3",
+    "https://yaoiscan.com/read/some-series/",
+  ],
 ])("has pages at %s, not at %s", (chapter, elsewhere) => {
   expect(resolveMangaSite(chapter, BUILT_IN_SITE_RULES, [], [])).not.toBeNull()
   expect(resolveMangaSite(elsewhere, BUILT_IN_SITE_RULES, [], [])).toBeNull()
+})
+
+// Readers as these sites build them, and what lies around the pages. `data-page` marks the pages.
+describe("readers that were built anew", () => {
+  const LAZY_SVG = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3C/svg%3E"
+  it.each([
+    {
+      site: "hentairox.com",
+      chapter: "https://hentairox.com/g/1/2/",
+      reader: `<main id="readerApp"><div id="readerAnchor" class="reader_img">
+        <img id="readerImg" data-page src="https://m1.example/2.webp"></div></main>`,
+      elsewhere: {
+        url: "https://hentairox.com/gallery/1/",
+        html: `<div class="container"><a href="/g/1/1/"><img class="image" src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "rawdex.net",
+      chapter: "https://rawdex.net/manga/some-series/2/",
+      reader: `<div class="rdx-ad-slot"><img src="/advert.gif"></div>
+        <div class="rdx-reader-mode-content--list"><div class="rdx-longstrip-pages">
+        <figure class="rdx-reader-page"><img class="wp-manga-chapter-img" data-page src="/1.webp"></figure>
+        <figure class="rdx-reader-page"><img class="wp-manga-chapter-img" data-page src="/2.webp" loading="lazy"></figure>
+        </div></div>`,
+      elsewhere: {
+        url: "https://rawdex.net/manga/some-series/",
+        html: `<a href="/manga/some-series/"><img class="wp-post-image" src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "topcomicporno.com",
+      chapter: "https://topcomicporno.com/manga/some-series/capitulo-2/",
+      reader: `<div class="mq-reader-pages">
+        <figure class="mq-reader-page"><img class="wp-manga-chapter-img" data-page src="/1.webp"></figure>
+        <figure class="mq-reader-page"><img class="wp-manga-chapter-img" data-page src="http://topcomicporno.com/2.webp"></figure>
+        </div>`,
+      elsewhere: {
+        url: "https://topcomicporno.com/manga/some-series/",
+        html: `<a href="/manga/some-series/"><img class="wp-post-image" src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "asurascanz.com",
+      chapter: "https://asurascanz.com/some-series-chapter-4/",
+      reader: `<div id="readerarea"><p><img data-page src="/1.jpg"><img class="lazyload" src="${LAZY_SVG}"></p></div>
+        <div class="listupd"><a href="/manga/other/"><img class="ts-post-image" src="/cover.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://asurascanz.com/manga/some-series/",
+        html: `<div class="listupd"><a href="/manga/other/"><img class="ts-post-image" src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "18mh.net",
+      chapter: "https://18mh.net/comic/chapter/1/5",
+      reader: `<section class="jm-rd-pages">
+        <div class="jm-rd-frame"><img data-page src="blob:https://18mh.net/1"></div>
+        <div class="jm-rd-frame"><img src="/static/frontend/images/loading.svg"></div></section>
+        <div class="apd"><a href="/advert"><img class="apd__girl-pc" src="/advert.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://18mh.net/comic/detail/1",
+        html: `<a href="/comic/chapter/1/5"><img src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "www.wmanhua.com",
+      chapter: "https://www.wmanhua.com/chapter/1-2.html",
+      reader: `<div id="comicPages"><div class="comic-ad-banner"><a href="/advert"><img src="/advert.png"></a></div>
+        <div class="page-img"><img class="chapter-image" data-page src="/1.webp"></div>
+        <div class="page-img is-loading"><img class="chapter-image" src="/resource/image/loading.svg"></div></div>`,
+      elsewhere: {
+        url: "https://www.wmanhua.com/comic/1.html",
+        html: `<a href="/chapter/1-2.html"><img src="/cover.jpg"></a>`,
+      },
+    },
+  ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
+    const pagesAt = (url: string, html: string) => {
+      const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
+      document.body.innerHTML = html
+      if (!site) return []
+      return [...document.querySelectorAll<HTMLImageElement>(site.imageSelector)].filter(
+        ({ src }) => !site.ignoreSources.some((source) => src.includes(source)),
+      )
+    }
+    const pages = pagesAt(chapter, reader)
+    expect(pages.length).toBeGreaterThan(0)
+    expect(pages).toEqual([...document.querySelectorAll("[data-page]")])
+    expect(pagesAt(elsewhere.url, elsewhere.html)).toEqual([])
+  })
 })
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
@@ -166,16 +278,56 @@ it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovide
   },
 )
 
+// Renta!'s readers count what is around their pages, and take the last of it for their own. With a
+// translation in there, one skips pages and stops turning, and the other never lets go of a canvas.
+it.each([
+  {
+    reader: "spreads",
+    around: "viewWrap",
+    html: `<div class="pageWrap" id="center"><div class="imgWrap">
+      <canvas class="canvas"></canvas><canvas class="canvas"></canvas></div><div></div></div>`,
+  },
+  {
+    reader: "a strip",
+    around: "viewer",
+    html: `<div id="mainSlider"><div class="pageWrap"><canvas class="canvas"></canvas></div></div>`,
+  },
+])("keeps translations out of what Renta! counts, in $reader", ({ around, html }) => {
+  document.body.innerHTML = `<div id="viewer"><div id="viewWrap">${html}</div></div>`
+  const { imageSelector, holder } = resolveMangaSite(
+    "https://renta.papy.co.jp/read/?ser=2031024",
+    BUILT_IN_SITE_RULES,
+    [],
+    [],
+  )!
+  for (const page of document.querySelectorAll("canvas")) {
+    expect(page.matches(imageSelector)).toBe(true)
+    expect(page.closest(holder!)?.id).toBe(around)
+  }
+  document.body.replaceChildren()
+})
+
 describe("resolveMangaSite", () => {
   const reader: SiteRule = {
     id: "manga-reader",
     matches: ["reader.example/chapter/*"],
-    manga: { images: [".page img"], ignoreSources: ["loading.gif"], rightToLeft: "body.rtl" },
+    manga: {
+      images: [".page img"],
+      ignoreSources: ["loading.gif"],
+      rightToLeft: "body.rtl",
+      holder: ".row",
+    },
   }
   const readerCanvas: SiteRule = {
     id: "manga-reader-canvas",
     matches: ["reader.example/*"],
-    manga: { images: ["canvas.page"], canvas: true, rightToLeft: ".horizontal" },
+    manga: {
+      images: ["canvas.page"],
+      canvas: true,
+      rightToLeft: ".horizontal",
+      holder: "#reader",
+      curtain: ".curtain",
+    },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
 
@@ -193,6 +345,8 @@ describe("resolveMangaSite", () => {
       canvas: true,
       strips: false,
       rightToLeft: "body.rtl,.horizontal",
+      holder: ".row,#reader",
+      curtain: ".curtain",
       ignoreSources: ["loading.gif"],
     })
   })
