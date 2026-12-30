@@ -6,9 +6,9 @@
  *   npm i puppeteer-core
  *   node harness-template.mjs <name> /abs/path/to/.output/chrome-mv3 "/abs/path/to/Google Chrome for Testing"
  *
- * The key and the ID are made up, but the build needs the ID, and without a key analytics is off.
- * The host can be any name under readfrog.app: the browser takes them all to the stand-in and can
- * reach nothing else.
+ * The build stops without a key and an ID, but takes any. The host must be ph.readfrog.app: the
+ * stand-in counts events and flag requests for that name only. The browser can reach nothing but
+ * the stand-in, so no test event gets to the real project.
  *
  * It worked on 2026-12-29 with puppeteer-core 26.3.0, Chrome for Testing 158 and the
  * popup-mode-switch experiment. It needs openssl on the PATH.
