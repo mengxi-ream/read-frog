@@ -1,6 +1,6 @@
 import type { Browser } from "wxt/browser"
 import type { Config } from "@/types/config/config"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
@@ -28,7 +28,8 @@ function storedConfig(): Config {
 beforeEach(async () => {
   fakeBrowser.reset()
   vi.restoreAllMocks()
-  vi.mocked(sendMessage).mockClear()
+  vi.mocked(sendMessage).mockReset()
+  vi.mocked(sendMessage).mockResolvedValue({ available: false, enabled: false })
   await storage.setItem("local:config", storedConfig())
   await storage.setMeta("local:config", { schemaVersion: CONFIG_SCHEMA_VERSION })
   vi.spyOn(fakeBrowser.tabs, "query").mockResolvedValue([TAB] as any)
@@ -56,7 +57,11 @@ describe("readPopupStartupState", () => {
       popupModeSwitch: { variant: "test", running: true },
     })
     expect(state.config.uiLanguage).toBe("ja")
-    expect(sendMessage).not.toHaveBeenCalled()
+    // To the page, which answers for itself.
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("getMangaTabState", undefined, {
+      tabId: TAB.id,
+      frameId: 0,
+    })
     expect(runtimeSend).not.toHaveBeenCalled()
   })
 
@@ -100,5 +105,52 @@ describe("readPopupStartupState", () => {
     expect(state.themeMode).toBe("system")
     expect(state.isPageTranslated).toBe(false)
     expect(state.popupModeSwitch).toBeNull()
+  })
+})
+
+describe("whether the popup is on a manga page", () => {
+  const MANGA = { available: true, enabled: false }
+  const NO_MANGA = { available: false, enabled: false }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Starts the reads, and says after how many milliseconds the popup could draw, and what. */
+  async function drawnAfter() {
+    const from = Date.now()
+    const drawn = readPopupStartupState().then(({ mangaTab }) => ({
+      mangaTab,
+      ms: Date.now() - from,
+    }))
+    await vi.advanceTimersByTimeAsync(5_000)
+    return drawn
+  }
+
+  it("is in the popup's first drawing, from a page that takes a moment to answer", async () => {
+    vi.mocked(sendMessage).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(MANGA), 60)),
+    )
+    await expect(drawnAfter()).resolves.toEqual({ mangaTab: MANGA, ms: 60 })
+  })
+
+  it("doesn't hold the popup on a page Read Frog doesn't run in", async () => {
+    vi.mocked(sendMessage).mockRejectedValue(new Error("Receiving end does not exist."))
+    await expect(drawnAfter()).resolves.toEqual({ mangaTab: NO_MANGA, ms: 0 })
+  })
+
+  it.each<[string, () => Promise<any>]>([
+    ["never answers", () => new Promise(() => {})],
+    ["answers too late", () => new Promise((resolve) => setTimeout(() => resolve(MANGA), 400))],
+    [
+      "fails too late",
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error("Tab closed")), 400)),
+    ],
+  ])("holds the popup for 150 ms at most when the page %s", async (_, answer) => {
+    vi.mocked(sendMessage).mockImplementation(answer)
+    await expect(drawnAfter()).resolves.toEqual({ mangaTab: NO_MANGA, ms: 150 })
   })
 })

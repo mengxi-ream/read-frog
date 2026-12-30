@@ -7,7 +7,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
-import { followPopupInPage } from "../page"
+import { sendMessage } from "@/utils/message"
+import { createPagePopupHost, followPopupInPage } from "../page"
+
+vi.mock("@/utils/message", () => ({
+  sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(),
+}))
 
 class ResizeObserverMock {
   observe() {}
@@ -25,6 +30,27 @@ afterEach(() => {
 })
 
 describe("the popup in a page", () => {
+  // From the page's frame, `tabs` is missing in Firefox, and takes the page down in Safari.
+  it("asks for its page's manga translation through the background, naming no tab", async () => {
+    const host = createPagePopupHost({
+      info: {
+        tabId: 7,
+        windowId: 3,
+        windowType: "normal",
+        url: "https://booklive.jp/bviewer/",
+        pageTranslationEnabled: false,
+        token: "token",
+      },
+      port: { postMessage: vi.fn<(message: unknown) => void>() } as unknown as MessagePort,
+    })
+    vi.mocked(sendMessage).mockResolvedValue({ available: true, enabled: false })
+
+    await expect(host.getMangaTabState(7)).resolves.toEqual({ available: true, enabled: false })
+    expect(sendMessage).toHaveBeenLastCalledWith("getOwnTabMangaState")
+    await host.setMangaEnabled(7, true)
+    expect(sendMessage).toHaveBeenLastCalledWith("setOwnTabMangaEnabled", { enabled: true })
+  })
+
   it("leaves an Escape to a menu open in it, and asks the gear to close it on the next", async () => {
     const postMessage = vi.fn<(message: unknown) => void>()
     const { container } = render(

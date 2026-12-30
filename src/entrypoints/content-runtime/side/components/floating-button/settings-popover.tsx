@@ -66,6 +66,7 @@ export function SettingsButton({
   // A new frame for each opening, as one opened again while it fades out would keep the old
   // frame, which has said how tall it is already.
   const [frameKey, setFrameKey] = useState(0)
+  const [returnFocus, setReturnFocus] = useState(true)
   const label = i18n.t("options.floatingButton.tooltips.settings")
 
   // The popover closes with its button, whatever takes the button away: the floating button
@@ -85,6 +86,7 @@ export function SettingsButton({
         if (nextOpen) {
           setFrameHeight(null)
           setFrameKey((key) => key + 1)
+          setReturnFocus(true)
         }
         onOpenChange(nextOpen)
       }}
@@ -123,6 +125,8 @@ export function SettingsButton({
         // Its bottom by the gear's, growing up as a drawer in it holds it taller.
         align="end"
         collisionAvoidance={{ align: "shift" }}
+        // Not a function: Base UI would then take the focus back from what the reader clicked too.
+        finalFocus={returnFocus}
         sideOffset={8}
         positionerClassName={OVERLAY_Z_INDEX_CLASS_NAME}
         className={cn(
@@ -136,7 +140,10 @@ export function SettingsButton({
           open={open}
           height={frameHeight}
           onHeight={setFrameHeight}
-          onClose={() => onOpenChange(false)}
+          onClose={(focusGear = true) => {
+            setReturnFocus(focusGear)
+            onOpenChange(false)
+          }}
         />
       </PopoverContent>
     </Popover>
@@ -153,12 +160,12 @@ function PopupFrame({
   open: boolean
   height: number | null
   onHeight: (height: number) => void
-  onClose: () => void
+  onClose: (focusGear?: boolean) => void
 }) {
   const slotRef = useRef<HTMLDivElement | null>(null)
   const handleMessage = useEffectEvent((message: InPagePopupMessage | undefined) => {
     if (message?.type === "size") onHeight(message.height)
-    else if (message?.type === "close") onClose()
+    else if (message?.type === "close") onClose(message.returnFocus)
     else if (message?.type === "reload") window.location.reload()
   })
   const close = useEffectEvent(() => onClose())

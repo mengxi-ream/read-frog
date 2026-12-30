@@ -25,13 +25,11 @@ export function createPagePopupHost({
     setDifficultWordsEnabled: (_tabId, enabled) =>
       sendMessage("setOwnTabDifficultWordsEnabled", { enabled }),
     togglePageTranslationDiagnostics: () => sendMessage("toggleOwnTabPageTranslationDiagnostics"),
-    // This popup opens from the floating button's gear, so the page's manga button is out
-    // beside it, and the popup has no manga tile.
-    getMangaTabState: async () => ({ available: false, enabled: false, inPage: true }),
-    setMangaEnabled: async () => ({ available: false, enabled: false, inPage: true }),
+    getMangaTabState: () => sendMessage("getOwnTabMangaState"),
+    setMangaEnabled: (_tabId, enabled) => sendMessage("setOwnTabMangaEnabled", { enabled }),
     // The gear that opened it runs in the page.
     canScriptTab: async () => true,
-    close: () => post({ type: "close" }),
+    close: (options) => post({ type: "close", ...options }),
   }
 }
 
