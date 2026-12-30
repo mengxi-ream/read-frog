@@ -39,6 +39,10 @@ export interface PopupHost {
   setMangaEnabled: (tabId: number, enabled: boolean) => Promise<MangaTabState>
   /** Whether the extension can run scripts in the tab's page, as it could after a refresh. */
   canScriptTab: (tabId: number) => Promise<boolean>
-  /** The toolbar's popup closes its window; the popup in a page asks the gear to take it off. */
-  close: () => void
+  /**
+   * The toolbar's popup closes its window; the popup in a page asks the gear to take it off, and
+   * to take the focus back unless `returnFocus` is false. The browser gives the page the focus
+   * itself as the toolbar's popup closes.
+   */
+  close: (options?: { returnFocus: boolean }) => void
 }

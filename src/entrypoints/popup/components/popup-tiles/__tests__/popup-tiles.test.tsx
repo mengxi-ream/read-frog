@@ -4,17 +4,21 @@ import type { SidePanelToggleResult } from "@/utils/message"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { PopupTiles } from ".."
+import { mangaTabAtom } from "../../../atoms/manga"
+import { setPopupHost } from "../../../host"
+import { toolbarPopupHost } from "../../../host/toolbar"
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(),
   openLogIn: vi.fn<() => void>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
   signedIn: true,
+  featuresOn: true,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -27,7 +31,7 @@ vi.mock("@/utils/difficult-words/tab-state", () => ({
 }))
 vi.mock("@/components/user-account-menu/shared", () => ({ openLogIn: mocks.openLogIn }))
 vi.mock("@/utils/navigation", () => ({ openInNewTab: mocks.openInNewTab }))
-vi.mock("@/hooks/use-feature-on", () => ({ useFeatureOn: () => true }))
+vi.mock("@/hooks/use-feature-on", () => ({ useFeatureOn: () => mocks.featuresOn }))
 vi.mock("@/utils/atoms/config", async () => {
   const jotai = await import("jotai")
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
@@ -56,6 +60,7 @@ vi.mock("../../always-translate", () => ({ AlwaysTranslate: () => null }))
 vi.mock("../../node-translation-hotkey-selector", () => ({ default: () => null }))
 vi.mock("../../site-control-toggle", () => ({ SiteControlToggle: () => null }))
 
+const MANGA = "manga.button.translate"
 const SCAN = "difficultWords.name"
 const FILES = "options.simpleMode.features.fileTranslation.title"
 const PANEL = "options.simpleMode.features.sidePanel.title"
@@ -98,6 +103,7 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.signedIn = true
+  mocks.featuresOn = true
   siteBlocked.value = false
   vi.unstubAllEnvs()
   vi.clearAllMocks()
@@ -126,6 +132,48 @@ describe("popup tiles", () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  describe("on a manga page", () => {
+    function renderOnMangaPage() {
+      const store = createStore()
+      store.set(mangaTabAtom, { available: true, enabled: false })
+      renderTiles(store)
+    }
+
+    it("has manga translation in the place of difficult words, also while those are marked", async () => {
+      mocks.sendMessage.mockImplementation(async (type: string) =>
+        type === "getDifficultWordsState" ? { enabled: true, count: 3 } : undefined,
+      )
+      renderOnMangaPage()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(await tileRow()).toEqual({ names: [MANGA, FILES, PANEL, SETTINGS], columns: 4 })
+    })
+
+    it("keeps manga translation when difficult words are off, as in simple mode", async () => {
+      mocks.featuresOn = false
+      renderOnMangaPage()
+      expect((await tileRow()).names).toEqual([MANGA, PANEL, SETTINGS])
+    })
+  })
+
+  // On the gear, the next Space would open the popup again instead of reading on.
+  it.each([
+    ["the page the keyboard after a click", { detail: 1 }, { returnFocus: false }],
+    ["the focus back after Enter or Space", { detail: 0 }, { returnFocus: true }],
+  ])("gives %s on the manga tile", async (_, click, closedWith) => {
+    const close = vi.fn<(options?: { returnFocus: boolean }) => void>()
+    setPopupHost({ ...toolbarPopupHost, kind: "page", close })
+    onTestFinished(() => setPopupHost(toolbarPopupHost))
+    mocks.sendMessage.mockImplementation(async (type: string) =>
+      type === "setMangaEnabled" ? { available: true, enabled: true } : undefined,
+    )
+    const store = createStore()
+    store.set(mangaTabAtom, { available: true, enabled: false })
+    renderTiles(store)
+
+    fireEvent.click(await screen.findByRole("button", { name: MANGA }), click)
+    await waitFor(() => expect(close).toHaveBeenCalledExactlyOnceWith(closedWith))
   })
 
   describe("difficult words", () => {

@@ -143,6 +143,4 @@ export interface MangaTabState {
   /** A reading page of a supported site, and an account the server lets use manga translation. */
   available: boolean
   enabled: boolean
-  /** The manga button shows in the page, above the floating button: the popup has no tile. */
-  inPage: boolean
 }
