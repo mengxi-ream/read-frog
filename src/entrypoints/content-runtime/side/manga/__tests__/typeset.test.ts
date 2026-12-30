@@ -255,18 +255,18 @@ describe("columns", () => {
     }
   })
 
-  // Also where a word is longer than a column, and cut.
-  it.each([
-    "这种情况下，「每点单价」，也就是说（笑）",
-    "叫『Constantinople』的「（城）」",
-    "说“好”",
-  ])("never ends a column with a mark that opens something: %s", (text) => {
-    for (const height of [30, 40, 50, 60, 70, 80]) {
-      const { columns } = fitVertical(text, 300, height, 10, 10)
-      expect(columns.flat()).toEqual(columnCells(text))
-      for (const column of columns) expect("﹁﹃︵").not.toContain(column.at(-1))
-    }
-  })
+  // Also where a word is longer than a column, and cut, or a column has room for one character.
+  it.each(["这种情况下，「每点单价」，也就是说（笑）", "叫『Constantinople』的「（城）」", "“好”"])(
+    "never ends a column with a mark that opens something: %s",
+    (text) => {
+      for (const height of [10, 20, 30, 40, 50, 60, 70, 80]) {
+        const { columns } = fitVertical(text, 300, height, 10, 10)
+        expect(columns.flat()).toEqual(columnCells(text))
+        for (const column of columns)
+          expect(["﹁", "﹃", "︵", undefined]).not.toContain(column.at(-1))
+      }
+    },
+  )
 
   const columnsOf = (...args: Parameters<typeof fitVertical>) => {
     const { size, columns } = fitVertical(...args)

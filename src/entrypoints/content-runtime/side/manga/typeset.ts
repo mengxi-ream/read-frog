@@ -372,7 +372,7 @@ export function fitVertical(
     for (const word of words) {
       const parts = word.length > perColumn ? columnWords(word, true) : [word]
       for (const part of parts) {
-        if (index + part.length > end && !NO_COLUMN_START.has(part[0]!)) {
+        if (index > 0 && index + part.length > end && !NO_COLUMN_START.has(part[0]!)) {
           columns.push([])
           end = Math.min(index, end) + perColumn
         }
