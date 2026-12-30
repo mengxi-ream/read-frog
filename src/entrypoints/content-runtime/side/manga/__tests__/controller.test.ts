@@ -165,8 +165,8 @@ let nearCallback: IntersectionObserverCallback | null = null
 
 class FakeIntersectionObserver {
   constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-    if (options?.rootMargin) nearCallback = callback
-    else visibleCallback = callback
+    if (options?.threshold) visibleCallback = callback
+    else nearCallback = callback
   }
   observe() {}
   unobserve() {}
@@ -505,7 +505,51 @@ describe("following the reader", () => {
     await vi.advanceTimersByTimeAsync(300)
     read.get(pages()[6]!)!()
     await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([7])
+    await vi.advanceTimersByTimeAsync(500)
     expect(sentPages()).toEqual([7, 9, 10])
+  })
+
+  // It turns on by itself as the next chapter opens, before the browser has told of any page.
+  it("sends none below the window before it is known what is in it", async () => {
+    const controller = await load()
+    await controller.turnOn("restore")
+    await vi.advanceTimersByTimeAsync(300)
+    expect(sentPages()).toEqual([])
+    seeOnly(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it("sends none ahead that loads while those on screen are still being read", async () => {
+    for (const page of pages().slice(2)) page.setAttribute("data-loading", "")
+    const controller = await load()
+    const capture = captureMock.getMockImplementation()!
+    const read: (() => void)[] = []
+    captureMock.mockImplementation(async (element, after) => {
+      if (pages().indexOf(element as HTMLElement) < 2) {
+        await new Promise<void>((resolve) => read.push(resolve))
+      }
+      return capture(element, after)
+    })
+    seeOnly("all")
+    visibleCallback!(
+      pages()
+        .slice(2)
+        .map((target) => ({ target, intersectionRect: { width: 0, height: 0 } }) as never),
+      {} as IntersectionObserver,
+    )
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    pages()[2]!.removeAttribute("data-loading")
+    pages()[2]!.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(1_000)
+    read[0]!()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1])
+    read[1]!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2, 3])
   })
 
   it("lets go of its pages when the reader jumps ahead, and shows one that comes all the same", async () => {
@@ -816,7 +860,9 @@ describe("following the reader", () => {
     chapter(1)
     const controller = await load()
     await controller.turnOn("button")
-    expect(asked.filter((options) => !options?.threshold)).toEqual([{ [margin]: "150%" }])
+    const [onScreen, near] = asked
+    expect(near).toEqual({ [margin]: "150%" })
+    expect(onScreen).toEqual({ [margin]: "-1px", threshold: expect.any(Array) })
   })
 
   // Every page is in the window, one over the other, and all but one are hidden.
@@ -1543,23 +1589,38 @@ describe("coming back to a page with the browser's Back", () => {
 
 // Its turn came first: a slow picture, or a canvas the site draws only as the reader comes.
 describe("a page whose picture isn't there yet", () => {
-  it("goes as soon as its picture loaded, without waiting for the reader to move", async () => {
+  // Those ahead would take the tokens there are, and it would wait for the next one.
+  it("goes as soon as its picture loaded, and those ahead right after it", async () => {
     pages()[0]!.setAttribute("data-loading", "")
     const controller = await load()
     scrollTo(1)
     await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(700)
-    expect(translations()).toHaveLength(4)
-    expect(statuses(controller)).toHaveLength(4)
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(translations()).toEqual([])
 
     pages()[0]!.removeAttribute("data-loading")
     pages()[0]!.dispatchEvent(new Event("load"))
-    expect(statuses(controller)[0]).toBe("working")
+    expect(statuses(controller)).toEqual(["working"])
     await vi.advanceTimersByTimeAsync(0)
-    expect(translations().at(-1)).toMatchObject({
-      source: { url: "https://manga.example/c1/1.jpg" },
-      priority: 0,
-    })
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    expect(translations()[0]).toMatchObject({ priority: 0 })
+  })
+
+  // Page 1 may never come, and page 3 be an empty canvas over the page.
+  it("keeps those ahead waiting a few seconds at most, and only once", async () => {
+    for (const index of [1, 3]) pages()[index - 1]!.setAttribute("data-loading", "")
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(sentPages()).toEqual([])
+    await vi.advanceTimersByTimeAsync(1_100)
+    expect(sentPages()).toEqual([2, 4, 5])
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sentPages()).toEqual([2, 4, 5, 6, 7])
   })
 
   // Many lazy sites hold a page's place with an SVG.
@@ -1628,13 +1689,12 @@ describe("a page whose picture isn't there yet", () => {
     seeOnly(1)
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(500)
-    expect(sentKeys()).toEqual(["b"])
-
     box!.removeAttribute("data-loading")
     box!.setAttribute("data-key", "a")
+    expect(sentKeys()).toEqual([])
     box!.lastElementChild!.dispatchEvent(new Event("load"))
     await vi.advanceTimersByTimeAsync(0)
-    expect(sentKeys()).toEqual(["b", "a"])
+    expect(sentKeys()).toEqual(["a", "b"])
   })
 
   // Drawn in a way the recorder doesn't see, or on a site without one.
@@ -1728,6 +1788,7 @@ describe("a page whose picture the site leaves to the browser", () => {
 
   it.each([
     ["is still above the chapter", 1, -PAGE_HEIGHT],
+    ["has its first half a pixel at the window's edge", 1, 0.5 - window.innerHeight],
     ["is at a long advert after the third page", 4, 2 * 3000 + 1500],
   ])("has the next four while the reader %s", async (_, first, scrolled) => {
     layOut(0, 3000)
@@ -2447,9 +2508,15 @@ describe("failures", () => {
 
     it("never loads it again by itself, nor takes the site for one that keeps its pictures", async () => {
       tabSite = window.location.hostname
+      const other = sendMessageMock.getMockImplementation()!
+      sendMessageMock.mockImplementation(async (type, data) => {
+        if (type === "getMangaTabSite") await new Promise((resolve) => setTimeout(resolve, 50))
+        return await other(type, data)
+      })
       const controller = await load()
+      // By the time it turns on, the browser has told what is on screen.
       scrollTo(1)
-      await vi.advanceTimersByTimeAsync(500)
+      await vi.advanceTimersByTimeAsync(600)
       expect(reload).not.toHaveBeenCalled()
       expect(statuses(controller)).toEqual(["failed", "failed", "failed", "failed"])
       expect(controller.getSnapshot().pages.every((page) => page.needsReload)).toBe(true)

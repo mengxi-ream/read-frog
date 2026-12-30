@@ -48,6 +48,8 @@ const MIN_DISPLAY_PX = 150
 const PAGES_AHEAD = 4
 /** The reader stays this long before the pages that came into view are sent. */
 const DWELL_MS = 500
+/** Pages ahead wait this long at most for the picture of one on screen that isn't there yet. */
+const MAX_HOLD_MS = 5000
 /** Turned on, and no page found this long after: the reader is told. */
 const NOT_FOUND_AFTER_MS = 3000
 /** The button stays this long without a page: a reader may be between two. */
@@ -128,8 +130,8 @@ interface Page {
   /** It has been as large as a page: `isPageSize` takes it for one at any size since. */
   large: boolean
   status: MangaPageStatus
-  /** Its turn came before its picture did: it goes when the picture is there. */
-  waiting: boolean
+  /** When its turn came before its picture did: it goes when the picture is there. */
+  waitingSince: number | null
   startsAt: number | null
   /** The background's request for this page, while one runs. */
   job: string | null
@@ -208,6 +210,23 @@ function byPlace(rightToLeft: boolean): ReadingOrder {
     if (shared <= Math.min(one.height, other.height) / 2) return one.top - other.top
     return rightToLeft ? other.left - one.left : one.left - other.left
   }
+}
+
+/** Whether a page lies in the window, by more than its outermost pixel, whether it shows or not. */
+function isInWindow({ element }: Page): boolean {
+  const { left, right, top, bottom } = element.getBoundingClientRect()
+  return right > 1 && left < window.innerWidth - 1 && bottom > 1 && top < window.innerHeight - 1
+}
+
+/**
+ * A margin around the window that also counts for the pages of a slider or a pane, which clips
+ * them: `scrollMargin`, in browsers that have it. With `rootMargin` too, Chrome and Safari would
+ * add the two up.
+ */
+function margin(size: string): IntersectionObserverInit {
+  return "scrollMargin" in IntersectionObserver.prototype
+    ? { scrollMargin: size }
+    : { rootMargin: size }
 }
 
 /**
@@ -476,23 +495,19 @@ export class MangaController {
         for (const page of moved) if (!this.isNear(page)) this.applyNear(page)
         if (moved.length > 0) this.awaitStay()
       },
-      { threshold: [0, 0.01, 0.1, 0.25, 0.5, 0.75, 1] },
+      // The window without its outermost pixel: once less than a hundredth of a page shows, Chrome
+      // says no more of it until it is out. One that was turned may stop right at the edge, or
+      // with a part of a pixel in the window, and would count as on screen for good.
+      { ...margin("-1px"), threshold: [0, 0.01, 0.1, 0.25, 0.5, 0.75, 1] },
     )
-    this.nearObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const page = this.pages.get(entry.target as MangaPageElement)
-          if (!page) continue
-          page.near = entry.isIntersecting
-          this.applyNear(page)
-        }
-      },
-      // `scrollMargin` counts for the window, and for the pages of a slider or a pane, which clips
-      // them. With `rootMargin` too, Chrome and Safari would take eight windows' height for near.
-      "scrollMargin" in IntersectionObserver.prototype
-        ? { scrollMargin: "150%" }
-        : { rootMargin: "150%" },
-    )
+    this.nearObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const page = this.pages.get(entry.target as MangaPageElement)
+        if (!page) continue
+        page.near = entry.isIntersecting
+        this.applyNear(page)
+      }
+    }, margin("150%"))
     this.resizeObserver = new ResizeObserver(() => this.scheduleAlign())
     document.addEventListener("load", this.onLoad, true)
     document.addEventListener("scroll", this.onScroll, { capture: true, passive: true })
@@ -667,7 +682,7 @@ export class MangaController {
     const inWindow = pages.filter((page) => page.visibleArea > 0 && isShown(page.element))
     // One that turned out to have no picture may be a layer over the page too. A page without
     // text is none: the page under it doesn't show.
-    const opaque = inWindow.filter(({ waiting, isLayer }) => !waiting && !isLayer)
+    const opaque = inWindow.filter(({ waitingSince, isLayer }) => waitingSince === null && !isLayer)
     const covered = coveredPages(
       inWindow.map(({ element }) => element),
       new Set(opaque.map(({ element }) => element)),
@@ -723,7 +738,7 @@ export class MangaController {
     this.updateOnScreen()
     for (const page of this.laidOver()) page.overlay.align(true)
     // Not every canvas says that it was drawn.
-    if ([...this.pages.values()].some((page) => page.waiting)) this.lookAgain()
+    if ([...this.pages.values()].some((page) => page.waitingSince !== null)) this.lookAgain()
     if (this.showing) {
       for (const page of this.pages.values()) if (page.onScreen) this.lookForRedraw(page)
     }
@@ -835,7 +850,7 @@ export class MangaController {
       key: pageKey(element),
       large: false,
       status: "idle",
-      waiting: false,
+      waitingSince: null,
       startsAt: null,
       job: null,
       sent: false,
@@ -880,7 +895,7 @@ export class MangaController {
     this.cancelJob(page, true)
     page.generation++
     page.status = "idle"
-    page.waiting = false
+    page.waitingSince = null
     page.startsAt = null
     page.attempts = 0
     page.skipped = false
@@ -1047,7 +1062,7 @@ export class MangaController {
       this.cancelJob(page, false)
       page.generation++
       page.status = "idle"
-      page.waiting = false
+      page.waitingSince = null
       page.startsAt = null
       page.attempts = 0
       page.overlay.setResult(null)
@@ -1247,10 +1262,13 @@ export class MangaController {
       for (const page of onScreen) wanted.set(page, page === current ? 0 : 1)
       next = ordered.indexOf(onScreen.at(-1)!) + 1
     } else {
+      // One in the window that isn't on screen will be, and goes first then: the browser hasn't
+      // told of it yet, or the site fades it in.
+      if (ordered.some(isInWindow)) return wanted
       // The pages below the window are still to come. In a reader that goes sideways none is
       // below it, and the pages the reader passed are as high up as the others.
       next = ordered.findIndex(
-        (page) => page.element.getBoundingClientRect().top >= window.innerHeight,
+        (page) => page.element.getBoundingClientRect().top >= window.innerHeight - 1,
       )
       if (next === -1) return wanted
     }
@@ -1297,7 +1315,7 @@ export class MangaController {
       page.priority = priority
       if (moved) this.applyNear(page)
       if (priority === null) {
-        page.waiting = false
+        page.waitingSince = null
         const underWay = page.status === "queued" || page.status === "working"
         if (underWay && (moved || !page.sent)) this.letGo(page)
         continue
@@ -1308,24 +1326,19 @@ export class MangaController {
       }
       if (this.isUntried(page)) untried.push(page)
     }
-    void this.startAll(untried)
+    for (const page of untried) if (page.onScreen) void this.start(page)
+    // The background keeps its tokens for the pages nearest the reader, but only of those it knows.
+    if (!this.orderedPages().some((page) => this.isStillToGo(page))) {
+      for (const page of untried) if (!page.onScreen) void this.start(page)
+    }
     this.emit()
   }
 
-  /**
-   * Those on screen first, and the others as they are read: the first to reach the background
-   * take the tokens there are, and a picture that is put together here may take a second.
-   */
-  private async startAll(pages: Page[]) {
-    const onScreen = pages.filter((page) => page.onScreen)
-    const ahead = pages.filter((page) => !page.onScreen)
-    const generations = ahead.map((page) => page.generation)
-    await Promise.all(onScreen.map((page) => this.start(page)))
-    ahead.forEach((page, index) => {
-      // It may be gone by now, or started.
-      const isSame = page.generation === generations[index]
-      if (isSame && this.isUntried(page)) void this.start(page)
-    })
+  /** Whether a page is on screen and not with the background yet: its picture may come, or is read. */
+  private isStillToGo({ onScreen, waitingSince, status, job }: Page): boolean {
+    if (!onScreen) return false
+    if (waitingSince !== null) return Date.now() - waitingSince < MAX_HOLD_MS
+    return status === "working" && job === null
   }
 
   private isUntried(page: Page) {
@@ -1347,7 +1360,7 @@ export class MangaController {
     this.cancelJob(page, false)
     page.generation++
     page.status = "idle"
-    page.waiting = false
+    page.waitingSince = null
     page.startsAt = null
     page.attempts = 0
   }
@@ -1374,12 +1387,13 @@ export class MangaController {
 
   private async start(page: Page) {
     const look = lookAtPage(page.element)
-    page.waiting = look === null
     if (!look) {
+      page.waitingSince ??= Date.now()
       page.status = "idle"
       this.emit()
       return
     }
+    page.waitingSince = null
     page.key = look.key
     if (this.closed.has(this.closedKey(page)) || this.showKept(page)) return
     // After the allowance or the credit ran out, the pages kept from before still show.
@@ -1390,14 +1404,24 @@ export class MangaController {
     await this.submit(page, null)
   }
 
-  /**
-   * Sends the page's picture the first way that works after `after`: the one the background
-   * couldn't use, for `failure`.
-   */
   private async submit(
     page: Page,
     after: MangaCaptureMethod | null,
     failure: MangaReadFailure | null = null,
+  ) {
+    await this.sendPicture(page, after, failure)
+    // Those ahead waited for it.
+    if (page.onScreen) this.lookAgain()
+  }
+
+  /**
+   * Sends the page's picture the first way that works after `after`: the one the background
+   * couldn't use, for `failure`.
+   */
+  private async sendPicture(
+    page: Page,
+    after: MangaCaptureMethod | null,
+    failure: MangaReadFailure | null,
   ) {
     const generation = page.generation
     let capture: MangaCaptureResult
@@ -1752,7 +1776,7 @@ export class MangaController {
     this.closed.add(this.closedKey(page))
     this.cancelJob(page, true)
     page.generation++
-    page.waiting = false
+    page.waitingSince = null
     page.status = "idle"
     page.startsAt = null
     page.overlay.setPeeking(false)
