@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import type { MangaUsage } from "@read-frog/api-contract"
-import type { MangaAccess, MangaPrepareResult } from "@/utils/manga/protocol"
+import type { MangaPrepareResult } from "@/utils/manga/protocol"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, render, screen } from "@testing-library/react"
-import { atom } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { MangaUsageSection } from ".."
 
 interface Account {
-  access: MangaAccess
+  allowed: boolean
   usedPages: number
 }
 
@@ -17,12 +15,10 @@ const state = vi.hoisted(() => ({
   userId: null as string | null,
   sessionPending: false,
   accounts: {} as Record<string, Account>,
+  /** What the server last said in this browser, as the background keeps it. */
+  allowedLast: false,
   sessionListeners: new Set<() => void>(),
   sent: [] as [type: string, data?: unknown][],
-}))
-
-vi.mock("@/utils/atoms/config", () => ({
-  configAtom: atom({ ...DEFAULT_CONFIG, betaExperience: { manga: true } }),
 }))
 
 vi.mock("@/utils/auth/auth-client", async () => {
@@ -53,10 +49,11 @@ const usageOf = (usedPages: number): MangaUsage => ({
 
 // The background answers for whoever is logged in as it is asked.
 vi.mock("@/utils/message", () => ({
-  sendMessage: async (type: string, data?: unknown): Promise<MangaAccess | MangaPrepareResult> => {
+  sendMessage: async (type: string, data?: unknown): Promise<boolean | MangaPrepareResult> => {
     state.sent.push([type, data])
     const account = state.accounts[state.userId ?? ""]
-    if (type === "getMangaAccess") return account?.access ?? "signedOut"
+    if (type === "getMangaAccess")
+      return (state.allowedLast = account?.allowed ?? state.allowedLast)
     return account ? { kind: "ok", usage: usageOf(account.usedPages) } : { kind: "signedOut" }
   },
 }))
@@ -92,42 +89,47 @@ describe("manga usage", () => {
     state.userId = null
     state.sessionPending = false
     state.sent = []
+    state.allowedLast = false
     state.accounts = {
-      ada: { access: "allowed", usedPages: 12 },
-      ben: { access: "allowed", usedPages: 340 },
-      refused: { access: "denied", usedPages: 0 },
+      ada: { allowed: true, usedPages: 12 },
+      ben: { allowed: true, usedPages: 340 },
+      refused: { allowed: false, usedPages: 0 },
     }
   })
 
   // The page stays open while the reader logs in, or into another account, on the website.
   it("follows the account that is logged in", async () => {
+    state.userId = "ada"
     renderUsage()
-    expect(await screen.findByText("options.usage.logInToView")).toBeInTheDocument()
-
-    await logInAs("ada")
     expect(await screen.findByText(usedBy(12))).toBeInTheDocument()
-    expect(screen.queryByText("options.usage.logInToView")).toBeNull()
 
     await logInAs("ben")
     expect(await screen.findByText(usedBy(340))).toBeInTheDocument()
     expect(screen.queryByText(usedBy(12))).toBeNull()
 
-    await logInAs("refused")
-    await vi.waitFor(() => expect(screen.queryByText("manga.usage.title")).toBeNull())
-
     await logInAs(null)
     expect(await screen.findByText("options.usage.logInToView")).toBeInTheDocument()
     expect(screen.queryByText(usedBy(340))).toBeNull()
+
+    await logInAs("refused")
+    await vi.waitFor(() => expect(screen.queryByText("manga.usage.title")).toBeNull())
+  })
+
+  it.each([
+    ["who is logged out", null],
+    ["the server doesn't let in", "refused"],
+  ])("says nothing of manga to a reader %s", async (_, userId) => {
+    state.userId = userId
+    const { container } = renderUsage()
+    await vi.waitFor(() => expect(state.sent).toEqual([["getMangaAccess", { fresh: true }]]))
+    await act(async () => {})
+    expect(container).toBeEmptyDOMElement()
   })
 
   it("asks nothing before it knows who is logged in", async () => {
     state.sessionPending = true
     renderUsage()
     await act(async () => {})
-    expect(screen.queryByText("options.usage.logInToView")).toBeNull()
-
-    await logInAs(null)
-    expect(screen.getByText("options.usage.logInToView")).toBeInTheDocument()
     expect(state.sent).toEqual([])
   })
 

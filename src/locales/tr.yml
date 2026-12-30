@@ -956,10 +956,6 @@ options:
       empty:
         title: "Şu anda betada özellik yok"
         description: "Yeni özellikler teste açıldığında burada görünür. Sırada ne olduğunu görmek için yol haritasına göz atın."
-      features:
-        manga:
-          title: "Manga çevirisi"
-          description: "Desteklenen manga sitelerinde, kayan düğmenin üstündeki düğme manga sayfalarını dilinize çevirir"
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.

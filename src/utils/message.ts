@@ -71,7 +71,6 @@ import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type {
-  MangaAccess,
   MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
@@ -209,7 +208,8 @@ interface ProtocolMap {
   /** The feature was found without its intro: none shows for it again. No analytics. */
   markSiteIntroOpened: (data: { introId: SiteIntroId }) => void
   // Manga translation (background/manga). The pages go over a port (utils/manga/protocol.ts).
-  getMangaAccess: (data?: { fresh?: boolean }) => MangaAccess
+  /** Whether the server lets the account use it (background/manga/access.ts). */
+  getMangaAccess: (data?: { fresh?: boolean }) => boolean
   /** The allowance, asked of the server: as manga translation turns on, and on the usage page. */
   fetchMangaUsage: () => MangaPrepareResult
   /**

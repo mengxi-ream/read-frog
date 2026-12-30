@@ -4,7 +4,6 @@ import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { configAtom } from "@/utils/atoms/config"
-import { isBetaFeatureOn } from "@/utils/beta-features"
 import { useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { isSidePanelEnabled } from "@/utils/side-panel"
 import { popupHost } from "../../host"
@@ -42,7 +41,7 @@ export function PopupTiles() {
   const { data: signedIn } = useDifficultWordsSignedIn(difficultWordsOn)
   const scan = useDifficultWordsScan(difficultWordsOn)
   const popupWindow = usePopupWindow()
-  const mangaTab = useMangaTab(isBetaFeatureOn(config, "manga"))
+  const mangaTab = useMangaTab()
 
   const tiles: Array<{ id: string; node: ReactNode }> = []
   // On a manga site's reading page whose floating button is off: the manga button is with it.

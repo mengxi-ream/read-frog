@@ -957,10 +957,6 @@ options:
       empty:
         title: "No hay funciones en beta ahora mismo"
         description: "Las nuevas funciones aparecerán aquí cuando se abran para pruebas. Para ver lo que viene, consulta la hoja de ruta."
-      features:
-        manga:
-          title: "Traducción de manga"
-          description: "En los sitios de manga compatibles, un botón encima del botón flotante traduce las páginas de manga a tu idioma"
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.

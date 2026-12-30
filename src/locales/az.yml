@@ -957,10 +957,6 @@ options:
       empty:
         title: "Hazırda beta funksiya yoxdur"
         description: "Yeni funksiyalar sınaq üçün açılanda burada görünəcək. Növbəti nələrin gəldiyini görmək üçün inkişaf planına baxın."
-      features:
-        manga:
-          title: "Manqa tərcüməsi"
-          description: "Dəstəklənən manqa saytlarında üzən düymənin üstündəki düymə manqa səhifələrini sizin dilinizə tərcümə edir"
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.

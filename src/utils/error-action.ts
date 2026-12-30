@@ -44,7 +44,7 @@ export type ExtensionPricingEntry =
 
 /**
  * What a pricing link names as the feature that sent someone: the analytics features, and
- * manga translation, which has no usage events of its own while it is in beta.
+ * manga translation, which has no usage events of its own.
  */
 export type PricingLinkFeature = AnalyticsFeature | "manga"
 

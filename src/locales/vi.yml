@@ -956,10 +956,6 @@ options:
       empty:
         title: "Hiện chưa có tính năng nào đang thử nghiệm"
         description: "Tính năng mới sẽ xuất hiện ở đây khi mở thử nghiệm. Xem lộ trình để biết sắp tới có gì."
-      features:
-        manga:
-          title: "Dịch manga"
-          description: "Trên các trang manga được hỗ trợ, một nút phía trên nút nổi sẽ dịch các trang manga sang ngôn ngữ của bạn"
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.

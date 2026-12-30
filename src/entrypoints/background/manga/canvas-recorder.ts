@@ -1,9 +1,7 @@
-import type { Config } from "@/types/config/config"
-import { browser, storage } from "#imports"
-import { isBetaFeatureOn } from "@/utils/beta-features"
-import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
+import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_CANVAS_MATCHES } from "@/utils/manga/canvas-sites"
+import { watchMangaAccess } from "./access"
 
 const log = createLogger("background/manga/canvas-recorder")
 
@@ -29,8 +27,8 @@ async function recordOpenTabs() {
 
 /**
  * The page-world recorder of canvas readers (entrypoints/manga-canvas.content.ts) goes on the
- * canvas manga sites while manga translation's Beta is on, and off them otherwise: it wraps the
- * page's canvas drawing, which no one without the Beta should carry.
+ * canvas manga sites where the server lets the account use manga translation, and off them
+ * otherwise: it wraps the page's canvas drawing, which no one it is of no use to should carry.
  */
 async function apply(on: boolean) {
   const scripting = browser.scripting
@@ -60,18 +58,12 @@ async function apply(on: boolean) {
   await recordOpenTabs()
 }
 
-function sync(config: Config | null) {
-  pending = pending
-    // The config is as stored: one from before the Beta settings fails here, until it is migrated.
-    .then(() => apply(!!config && isBetaFeatureOn(config, "manga")))
-    .catch((error: unknown) => {
-      log.warn("Could not change the manga canvas recorder", { error })
-    })
-}
-
 export function setupMangaCanvasRecorder() {
-  void storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`).then(sync)
-  storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
-    sync(config)
+  watchMangaAccess((allowed) => {
+    pending = pending
+      .then(() => apply(allowed))
+      .catch((error: unknown) => {
+        log.warn("Could not change the manga canvas recorder", { error })
+      })
   })
 }

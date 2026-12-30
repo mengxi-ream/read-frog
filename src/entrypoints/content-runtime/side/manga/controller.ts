@@ -5,7 +5,6 @@ import type { MangaPageElement } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import type { Config } from "@/types/config/config"
 import type {
-  MangaAccess,
   MangaFailure,
   MangaPageResult,
   MangaPortRequest,
@@ -17,7 +16,6 @@ import type {
 import type { MangaSite } from "@/utils/manga/site"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { isBetaFeatureOn } from "@/utils/beta-features"
 import { canBuyCreditPack } from "@/utils/credit-packs"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
@@ -111,7 +109,7 @@ export type MangaDialog =
     }
 
 export interface MangaSnapshot {
-  /** The button shows: a reading page, the Beta on, and no account known to be kept out. */
+  /** The button shows: a reading page, and an account the server lets use manga translation. */
   available: boolean
   enabled: boolean
   /** Turning on is under way: the allowance is being asked for. */
@@ -209,7 +207,8 @@ export class MangaController {
   private config: Config | null = null
   private site: MangaSite | null = null
   private url = ""
-  private access: MangaAccess | null = null
+  /** The server lets the account use manga translation: until then the page is left alone. */
+  private allowed = false
   private accessAsked = false
   private enabled = false
   /**
@@ -329,15 +328,9 @@ export class MangaController {
   private isAvailable() {
     return (
       !!this.site &&
-      this.betaOn() &&
-      this.access !== null &&
-      this.access !== "denied" &&
+      this.allowed &&
       (this.pages.size > 0 || Date.now() - this.hadPagesAt < LEFT_AFTER_MS)
     )
-  }
-
-  private betaOn() {
-    return !!this.config && isBetaFeatureOn(this.config, "manga")
   }
 
   private get targetLanguage() {
@@ -350,11 +343,6 @@ export class MangaController {
     if (this.disposed) return
     const previous = this.config
     this.config = config
-    if (!this.betaOn()) {
-      this.stop()
-      this.emit()
-      return
-    }
     this.hearMoves(true)
     if (previous && previous.language.targetCode !== config.language.targetCode) {
       // Every translation is into the old language.
@@ -382,9 +370,10 @@ export class MangaController {
       (site === null) !== (this.site === null) ||
       (site !== null && this.site !== null && site.imageSelector !== this.site.imageSelector)
     this.site = site
-    if (!site) {
+    if (!site || !this.allowed) {
       this.stopWatching()
       for (const page of [...this.pages.values()]) this.removePage(page)
+      this.askAccess()
       return
     }
     if (changed || !this.listening) {
@@ -399,9 +388,9 @@ export class MangaController {
 
   /**
    * A single-page app's moves, which the host part reports (host/listen.ts), heard on every
-   * page while the Beta is on: the tick notices them too, but runs on reading pages only, and
-   * a reader comes to one from a page that isn't. The browser's Back and Forward, which may
-   * bring a page back as it was left. And the reader's going to another tab and back.
+   * page: the tick notices them too, but runs on reading pages only, and a reader comes to one
+   * from a page that isn't. The browser's Back and Forward, which may bring a page back as it was
+   * left. And the reader's going to another tab and back.
    */
   private hearMoves(hear: boolean) {
     if (hear === this.hearingMoves) return
@@ -432,9 +421,10 @@ export class MangaController {
     this.asks++
     this.starting = false
     for (const page of this.pages.values()) if (page.status === "working") this.drop(page)
-    if (this.access === null) this.accessAsked = false
+    this.accessAsked = false
+    this.askAccess()
     if (!this.enabled) this.restoreChecked = false
-    if (this.pages.size > 0) this.askBackground()
+    if (this.pages.size > 0) void this.checkRestore()
     this.emit()
     void this.checkStillOn().then(() => this.awaitStay())
   }
@@ -769,7 +759,7 @@ export class MangaController {
       this.ordered = null
       if (this.pages.size > 0) {
         toastManager.close(MANGA_TOAST_IDS.notFound)
-        this.askBackground()
+        void this.checkRestore()
       }
       this.emit()
       // Many sites add and swap pages as the reader goes past them: that hurries nothing.
@@ -902,26 +892,26 @@ export class MangaController {
 
   // ---------------------------------------------------------------- access, turning on and off
 
-  private askBackground = () => {
+  private askAccess = () => {
+    if (this.accessAsked || !this.site) return
     // Chrome may render the next chapter before the reader goes to it, if they ever do: until
     // then nothing of it is sent, and the hint would show to nobody. (`prerendering` isn't in
     // TypeScript's DOM types yet.)
     if ((document as Document & { prerendering?: boolean }).prerendering === true) {
-      document.addEventListener("prerenderingchange", this.askBackground, { once: true })
+      document.addEventListener("prerenderingchange", this.askAccess, { once: true })
       return
     }
-    void this.askAccess()
-    void this.checkRestore()
+    this.accessAsked = true
+    void sendMessage("getMangaAccess", {})
+      .catch(() => this.allowed)
+      .then((allowed) => this.setAllowed(allowed))
   }
 
-  private async askAccess() {
-    if (this.accessAsked || !this.site) return
-    this.accessAsked = true
-    try {
-      this.access = await sendMessage("getMangaAccess", {})
-    } catch {
-      this.access = "unknown"
-    }
+  private setAllowed(allowed: boolean) {
+    if (this.disposed) return
+    if (!allowed) this.turnOff(true)
+    this.allowed = allowed
+    this.resolveSite()
     this.emit()
   }
 
@@ -972,7 +962,7 @@ export class MangaController {
   }
 
   async turnOn(trigger: TurnOnTrigger) {
-    if (this.enabled || !this.site || !this.betaOn()) return
+    if (this.enabled || !this.site || !this.allowed) return
     // It may be turning on by itself: a reader who clicks meanwhile is told what comes of it.
     if (!this.starting || trigger !== "restore") this.trigger = trigger
     if (this.starting) return
@@ -987,23 +977,20 @@ export class MangaController {
     }
     if (this.disposed || ask !== this.asks) return
     this.starting = false
-    // The reader may have left the reading page meanwhile, or switched the Beta off.
-    if (!this.site || !this.betaOn()) {
+    // The reader may have left the reading page meanwhile.
+    if (!this.site) {
       this.emit()
       return
     }
     switch (prepared.kind) {
       case "signedOut":
-        this.access = "signedOut"
         if (this.trigger !== "restore") this.openDialog({ kind: "login" })
         this.emit()
         return
       case "restricted":
-        this.access = "denied"
-        this.emit()
+        this.setAllowed(false)
         return
       case "ok":
-        this.access = "allowed"
         if (prepared.usage.remainingPages <= 0) {
           if (this.trigger !== "restore") this.openQuotaDialog(prepared.usage, null)
           this.emit()
@@ -1606,13 +1593,11 @@ export class MangaController {
     }
     switch (failure.kind) {
       case "signedOut":
-        this.access = "signedOut"
         this.turnOff(true)
         this.openDialog({ kind: "login" })
         return
       case "restricted":
-        this.access = "denied"
-        this.turnOff(true)
+        this.setAllowed(false)
         return
       case "quota": {
         const { remainingPages: left, pages: needed } = failure.data
@@ -1755,18 +1740,13 @@ export class MangaController {
 
   // ---------------------------------------------------------------- the end
 
-  private stop() {
+  dispose() {
     this.turnOff(false)
-    // Nobody hears any more that the page is left, which would end it (`onPageHide`).
     this.losePort()
     this.hearMoves(false)
     this.stopWatching()
     for (const page of [...this.pages.values()]) this.removePage(page)
     this.site = null
-  }
-
-  dispose() {
-    this.stop()
     this.disposed = true
     clearTimeout(this.hintTimer)
     clearTimeout(this.notFoundTimer)

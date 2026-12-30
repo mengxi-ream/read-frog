@@ -1,10 +1,7 @@
 import type { MangaUsage } from "@read-frog/api-contract"
 import { useQuery } from "@tanstack/react-query"
-import { useAtomValue } from "jotai"
 import { Separator } from "@/components/ui/base-ui/separator"
-import { configAtom } from "@/utils/atoms/config"
 import { authClient } from "@/utils/auth/auth-client"
-import { isBetaFeatureOn } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatQuotaDate } from "@/utils/subtitles/ai/entitlement"
@@ -18,17 +15,14 @@ import {
 } from "../usage-group"
 
 /**
- * Manga translation's page allowance, on the usage card while manga translation is in beta: with
- * its Beta on, unless the server keeps manga from the account. Free pages are a total that
- * doesn't come back; a plan's come back each month.
+ * Manga translation's page allowance, on the usage card of an account the server lets use it. Free
+ * pages are a total that doesn't come back; a plan's come back each month.
  */
 export function MangaUsageSection({
   sessionCheckFailed = false,
 }: {
   sessionCheckFailed?: boolean
 }) {
-  const config = useAtomValue(configAtom)
-  const beta = isBetaFeatureOn(config, "manga")
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   // In both keys: an answer is one account's, and the page stays open while another logs in.
   const userId = session?.user?.id
@@ -36,24 +30,22 @@ export function MangaUsageSection({
     queryKey: ["mangaAccess", userId],
     // `fresh`: someone the server has let in since it refused them comes here to see.
     queryFn: () => sendMessage("getMangaAccess", { fresh: true }),
-    enabled: beta && userId !== undefined,
+    enabled: !isSessionPending,
     staleTime: 60_000,
     meta: { suppressToast: true },
   })
-  const isSignedOut = !isSessionPending && userId === undefined
-  const mayUse = access.data === "allowed" || access.data === "unknown"
   const usage = useQuery({
     queryKey: ["mangaUsage", userId],
     queryFn: () => sendMessage("fetchMangaUsage"),
-    enabled: beta && userId !== undefined && mayUse,
+    enabled: userId !== undefined && access.data === true,
     staleTime: 60_000,
     meta: { suppressToast: true },
   })
-  if (!beta || !(isSignedOut || mayUse || access.data === "signedOut")) return null
+  if (!access.data || usage.data?.kind === "restricted") return null
 
   function renderContent() {
-    if (isSignedOut) return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
-    if (access.data === "signedOut" || usage.data?.kind === "signedOut") {
+    if (userId === undefined) return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
+    if (usage.data?.kind === "signedOut") {
       return <UsageNotice>{i18n.t("options.usage.logInToView")}</UsageNotice>
     }
     if (usage.isPending) return <UsagePoolRowSkeleton />
@@ -62,9 +54,6 @@ export function MangaUsageSection({
     }
     return <MangaPool usage={usage.data.usage} />
   }
-
-  // The server keeps manga from this account after all.
-  if (usage.data?.kind === "restricted") return null
 
   return (
     <>

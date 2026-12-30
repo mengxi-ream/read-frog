@@ -32,11 +32,9 @@ export const betaExperienceSchema = z
       // without it (through Google Drive sync, or an imported file) as its Beta off, and stops
       // syncing.
       cloudSync: z.boolean().optional(),
-      // Manga translation on manga sites (content-runtime/side/manga).
-      manga: z.boolean().default(false),
     }),
   )
-  .default({ manga: false })
+  .default({})
 
 export type BetaExperienceConfig = z.infer<typeof betaExperienceSchema>
 export type BetaFeatureId = Exclude<keyof BetaExperienceConfig, "sidePanel" | "cloudSync">

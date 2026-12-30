@@ -957,10 +957,6 @@ options:
       empty:
         title: "暫時沒有測試中的功能"
         description: "有新功能開放測試時，會出現在這裡。想知道接下來在做什麼，可以看看產品路線圖。"
-      features:
-        manga:
-          title: "漫畫翻譯"
-          description: "在支援的漫畫網站上，點懸浮球上方的按鈕，把漫畫頁翻成你的語言"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。

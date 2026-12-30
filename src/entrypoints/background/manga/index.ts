@@ -3,7 +3,6 @@ import type { Browser } from "#imports"
 import type { PreparedMangaPage } from "./page-source"
 import type { MangaCallFailure } from "./translate"
 import type {
-  MangaAccess,
   MangaFailure,
   MangaPortRequest,
   MangaPortResponse,
@@ -11,18 +10,17 @@ import type {
   MangaReadFailure,
   MangaSourceRequest,
 } from "@/utils/manga/protocol"
-import { ORPCError } from "@orpc/client"
 import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, MangaUsageSchema } from "@read-frog/api-contract"
-import { GATED_FEATURES } from "@read-frog/definitions"
 import { z } from "zod"
 import { browser, storage } from "#imports"
-import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
+import { readApiSession } from "@/utils/auth/api-session"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
+import { ACCOUNT_TIMEOUT_MS, getMangaAccess, keepMangaAccess } from "./access"
 import { setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
@@ -31,24 +29,8 @@ import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from ".
 
 const log = createLogger("background/manga")
 
-/** Every page with the manga button asks, so the verdict is kept a while; a new session asks again. */
-const ACCESS_TTL_MS = 60 * 60_000
-/** A refusal, for less: someone let in since would find no button, whatever they switch or reload. */
-const REFUSED_ACCESS_TTL_MS = 5 * 60_000
-const ACCESS_CACHE_KEY = "session:mangaAccess" as const
 /** The site each tab has manga translation on for: on stays on for the next chapter, in that tab. */
 const TAB_SITES_KEY = "session:mangaTabSites" as const
-/**
- * How long the API may take over a question about the account. A click on the button waits for
- * the answer: one that never comes counts as an API that can't be reached.
- */
-const ACCOUNT_TIMEOUT_MS = 10_000
-
-const accessCacheSchema = z.object({
-  access: z.enum(["allowed", "denied", "signedOut"]),
-  session: z.string().nullable(),
-  cachedAt: z.number(),
-})
 
 interface Job {
   id: string
@@ -326,50 +308,6 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
   return true
 }
 
-async function readCachedAccess(session: string | null): Promise<MangaAccess | null> {
-  const parsed = accessCacheSchema.safeParse(await storage.getItem(ACCESS_CACHE_KEY))
-  if (!parsed.success) return null
-  const { access, session: cachedSession, cachedAt } = parsed.data
-  const ttl = access === "denied" ? REFUSED_ACCESS_TTL_MS : ACCESS_TTL_MS
-  if (cachedSession !== session || Date.now() - cachedAt > ttl) return null
-  return access
-}
-
-async function cacheAccess(access: Exclude<MangaAccess, "unknown">, session: string | null) {
-  await storage.setItem(ACCESS_CACHE_KEY, { access, session, cachedAt: Date.now() }).catch(() => {})
-}
-
-async function checkAccess(): Promise<MangaAccess> {
-  try {
-    const status = await backgroundOrpcClient.featureAccess.status(
-      { featureKey: GATED_FEATURES.manga },
-      { signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS) },
-    )
-    return status.allowed ? "allowed" : "denied"
-  } catch (error) {
-    if (error instanceof ORPCError) {
-      if (error.code === "UNAUTHORIZED" || error.status === 401) return "signedOut"
-      // An API from before manga doesn't know the key yet: no access.
-      if (error.code === "BAD_REQUEST") return "denied"
-    }
-    log.warn("Manga access check failed", { error })
-    return "unknown"
-  }
-}
-
-/** Whether the account may use manga translation, cached for every tab. */
-export async function getMangaAccess(fresh = false): Promise<MangaAccess> {
-  if (!(await mayBeSignedIn())) return "signedOut"
-  const session = await readApiSession()
-  if (!fresh) {
-    const cached = await readCachedAccess(session)
-    if (cached) return cached
-  }
-  const access = await checkAccess()
-  if (access !== "unknown") await cacheAccess(access, session)
-  return access
-}
-
 /** May this account use manga translation, and how much is left: asked as it turns on, and by the usage page. */
 async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
@@ -381,7 +319,7 @@ async function fetchMangaUsage(): Promise<MangaPrepareResult> {
     const failure = classifyMangaError(error)
     if (failure.code === "signedOut") return { kind: "signedOut" }
     if (failure.code === "restricted") {
-      await cacheAccess("denied", await readApiSession())
+      await keepMangaAccess(false, await readApiSession())
       return { kind: "restricted" }
     }
     log.warn("Manga usage failed", { error })

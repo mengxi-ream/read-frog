@@ -148,7 +148,6 @@ const UNREADABLE = { kind: "unreadable", reason: "unusable", status: null } as c
 
 const CONFIG: Config = {
   ...DEFAULT_CONFIG,
-  betaExperience: { ...DEFAULT_CONFIG.betaExperience, manga: true },
   siteIntros: { ...DEFAULT_CONFIG.siteIntros, enabled: false },
 }
 
@@ -355,7 +354,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", FakeResizeObserver)
   sendMessageMock.mockReset()
   sendMessageMock.mockImplementation(async (type, data) => {
-    if (type === "getMangaAccess") return "allowed"
+    if (type === "getMangaAccess") return true
     if (type === "getMangaTabSite") return tabSite
     if (type === "setMangaTabSite") tabSite = (data as { site: string | null }).site
     if (type === "fetchMangaUsage") return { kind: "ok", usage: USAGE }
@@ -1038,6 +1037,82 @@ describe("telling a chapter from the rest of the site", () => {
   )
 })
 
+// The server decides who may use manga translation, and nothing else keeps it from anyone.
+describe("an account the server doesn't let in", () => {
+  /** The background's answers, with `allowed` for whether the account may. */
+  function answerAccess(allowed: () => boolean | Promise<boolean>) {
+    const other = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) =>
+      type === "getMangaAccess" ? await allowed() : await other(type, data),
+    )
+  }
+
+  it("has its manga pages left alone", async () => {
+    answerAccess(() => false)
+    // On in this tab for the account that was logged in before.
+    tabSite = window.location.hostname
+    const query = vi.spyOn(document, "querySelectorAll")
+    const controller = await load()
+    addPage(11)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false, pages: [] })
+    // Not looked through, nor watched.
+    expect(query.mock.calls.filter(([selector]) => selector.includes(".page"))).toEqual([])
+    expect(visibleCallback).toBeNull()
+    expect(sendMessageMock.mock.calls).toEqual([["getMangaAccess", {}]])
+  })
+
+  it.each([
+    ["as it turns on", false],
+    ["as a page is sent", true],
+  ])("loses the button when it is refused %s, and the page is left alone", async (_, on) => {
+    const controller = await load()
+    scrollTo(1)
+    if (on) {
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+      answer({ type: "failure", id: jobOf(2), failure: { kind: "restricted" } })
+    } else {
+      const other = sendMessageMock.getMockImplementation()!
+      sendMessageMock.mockImplementation(async (type, data) =>
+        type === "fetchMangaUsage" ? { kind: "restricted" } : await other(type, data),
+      )
+      controller.onButtonClick()
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false, pages: [] })
+    expect(tabSite).toBeNull()
+    posted = []
+    addPage(11)
+    scrollTo(4)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(posted).toEqual([])
+    expect(controller.getSnapshot().available).toBe(false)
+  })
+
+  it("is asked about again as the reader comes back to the page", async () => {
+    let allowed: boolean | Promise<boolean> = new Promise(() => {})
+    answerAccess(() => allowed)
+    const comeBack = () => {
+      window.dispatchEvent(new Event("pagehide"))
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    }
+    // The page was left before the server had answered.
+    const controller = await load()
+    allowed = true
+    comeBack()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().available).toBe(true)
+
+    // The background is gone: what it said last stands.
+    answerAccess(() => Promise.reject(new Error("The background didn't answer")))
+    comeBack()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().available).toBe(true)
+  })
+})
+
 describe("the hint at the button", () => {
   let visibility: DocumentVisibilityState = "visible"
 
@@ -1227,34 +1302,11 @@ describe("coming back to a page with the browser's Back", () => {
     expect(controller.getSnapshot().enabled).toBe(true)
   })
 
-  // With the Beta off nothing hears that the page is left, and Chrome closes its port silently.
-  it("translates again after the Beta was off as the reader left, and on since", async () => {
-    const controller = await load()
-    scrollTo(1)
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(0)
-    controller.setConfig({
-      ...CONFIG,
-      betaExperience: { ...CONFIG.betaExperience, manga: false },
-    })
-    expect(ports).toEqual([{ closed: true }])
-    leave()
-    comeBack()
-
-    controller.setConfig(CONFIG)
-    seeOnly(1)
-    posted = []
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(500)
-    expect(ports).toEqual([{ closed: true }, { closed: false }])
-    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
-  })
-
   // Neither Chrome nor Firefox ever answers what a page asked before it was left.
   it("can be turned on after the reader left while the allowance was asked for", async () => {
     let asked = 0
     sendMessageMock.mockImplementation(async (type: string) => {
-      if (type === "getMangaAccess") return "allowed"
+      if (type === "getMangaAccess") return true
       if (type !== "fetchMangaUsage") return null
       return asked++ === 0 ? await new Promise(() => {}) : { kind: "ok", usage: USAGE }
     })
@@ -2036,7 +2088,7 @@ describe("failures", () => {
     answer({ type: "failure", id: jobOf(1), failure: { kind: "signedOut" } })
 
     expect(controller.getSnapshot().dialog).toEqual({ kind: "login" })
-    expect(controller.getSnapshot().enabled).toBe(false)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
   })
 
   // The background can't fetch some sites' pictures; the page may still read them.
@@ -2142,7 +2194,7 @@ describe("failures", () => {
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ id: "manga-blocked" }))
   })
 
-  // Turned on in a tab that was open before the Beta: a reload would make them readable.
+  // A tab that was open before the account was let in: a reload would make them readable.
   it("doesn't take canvases drawn before the recorder came for a site that keeps its pictures", async () => {
     canvasChapter(["a", "b", "c", "d"])
     captureMock.mockResolvedValue({ kind: "missed" })
@@ -2354,10 +2406,13 @@ describe("a page rendered before the reader goes to it", () => {
 
   it("asks for nothing and sends nothing until they do", async () => {
     Object.defineProperty(document, "prerendering", { value: true, configurable: true })
+    let answerUsage: (value: unknown) => void = () => {}
     sendMessageMock.mockImplementation(async (type: string) => {
       if (type === "getMangaTabSite") return window.location.hostname
-      if (type === "getMangaAccess") return "allowed"
-      return type === "fetchMangaUsage" ? { kind: "ok", usage: USAGE } : null
+      if (type === "getMangaAccess") return true
+      return type === "fetchMangaUsage"
+        ? await new Promise((resolve) => (answerUsage = resolve))
+        : null
     })
     const controller = await load()
     scrollTo(1)
@@ -2370,16 +2425,20 @@ describe("a page rendered before the reader goes to it", () => {
     Object.defineProperty(document, "prerendering", { value: false, configurable: true })
     document.dispatchEvent(new Event("prerenderingchange"))
     await vi.advanceTimersByTimeAsync(0)
+    scrollTo(1)
+    answerUsage({ kind: "ok", usage: USAGE })
+    await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
   })
 })
 
 describe("turning on", () => {
-  it("opens the sign-in dialog without turning on for a reader who isn't signed in", async () => {
+  // Someone the server let in before (background/manga/access.ts).
+  it("opens the sign-in dialog without turning on for a reader whose session ended", async () => {
     sendMessageMock.mockImplementation(async (type: string) => {
       if (type === "fetchMangaUsage") return { kind: "signedOut" }
-      if (type === "getMangaAccess") return "signedOut"
+      if (type === "getMangaAccess") return true
       return null
     })
     const controller = await load()
@@ -2388,7 +2447,8 @@ describe("turning on", () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(controller.getSnapshot().dialog).toEqual({ kind: "login" })
-    expect(controller.getSnapshot().enabled).toBe(false)
+    // The button is there for them to click again once they are logged in.
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
     expect(translations()).toEqual([])
   })
 
@@ -2407,7 +2467,7 @@ describe("turning on", () => {
           },
         }
       }
-      if (type === "getMangaAccess") return "allowed"
+      if (type === "getMangaAccess") return true
       return null
     })
     const controller = await load()
@@ -2431,7 +2491,7 @@ describe("turning on", () => {
     let answerUsage: (value: unknown) => void = () => {}
     const usage = new Promise((resolve) => (answerUsage = resolve))
     sendMessageMock.mockImplementation(async (type: string) => {
-      if (type === "getMangaAccess") return "allowed"
+      if (type === "getMangaAccess") return true
       return type === "fetchMangaUsage" ? await usage : null
     })
     const stopListening = setupUrlChangeListener()
@@ -2496,7 +2556,7 @@ describe("turning on", () => {
   it("turns on by itself on the next chapter in the same tab, silently", async () => {
     sendMessageMock.mockImplementation(async (type: string) => {
       if (type === "getMangaTabSite") return window.location.hostname
-      if (type === "getMangaAccess") return "allowed"
+      if (type === "getMangaAccess") return true
       if (type === "fetchMangaUsage") return { kind: "signedOut" }
       return null
     })

@@ -968,7 +968,7 @@ describe("a page its reader puts together out of sight", () => {
   })
 })
 
-// The Beta was turned on with the site open: the recorder comes to canvases already drawn.
+// The account was let in with the site open: the recorder comes to canvases already drawn.
 describe("a recorder that came late", () => {
   it("missed what was drawn, not what is drawn from then on", async () => {
     const canvas = canvasOf()

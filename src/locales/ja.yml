@@ -956,10 +956,6 @@ options:
       empty:
         title: "現在テスト中の機能はありません"
         description: "新しい機能のテストが始まると、ここに表示されます。今後の予定はロードマップで確認できます。"
-      features:
-        manga:
-          title: "漫画翻訳"
-          description: "対応する漫画サイトで、フローティングボタンの上のボタンから漫画ページをあなたの言語に翻訳します"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。

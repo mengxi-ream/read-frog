@@ -139,12 +139,9 @@ export type MangaPrepareResult =
   /** The server couldn't tell: it is let try, and each page then says. */
   | { kind: "unknown" }
 
-/** Whether the account may use manga translation while it is in beta. */
-export type MangaAccess = "allowed" | "denied" | "signedOut" | "unknown"
-
 /** A tab's manga translation, as the popup's tile shows it. */
 export interface MangaTabState {
-  /** A reading page of a supported site, with the Beta on, and no account known to be kept out. */
+  /** A reading page of a supported site, and an account the server lets use manga translation. */
   available: boolean
   enabled: boolean
   /** The manga button shows in the page, above the floating button: the popup has no tile. */

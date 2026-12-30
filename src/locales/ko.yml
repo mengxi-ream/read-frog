@@ -956,10 +956,6 @@ options:
       empty:
         title: "지금은 테스트 중인 기능이 없습니다"
         description: "새 기능의 테스트가 시작되면 여기에 표시됩니다. 앞으로의 계획은 로드맵에서 확인하세요."
-      features:
-        manga:
-          title: "만화 번역"
-          description: "지원하는 만화 사이트에서 플로팅 버튼 위의 버튼으로 만화 페이지를 내 언어로 번역합니다"
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.

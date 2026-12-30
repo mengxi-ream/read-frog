@@ -957,10 +957,6 @@ options:
       empty:
         title: "Nothing in beta right now"
         description: "New features show up here when they open for testing. To see what's coming next, check the roadmap."
-      features:
-        manga:
-          title: "Manga translation"
-          description: "On supported manga sites, a button above the floating button translates the manga pages into your language"
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.

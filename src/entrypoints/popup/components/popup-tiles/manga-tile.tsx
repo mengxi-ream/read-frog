@@ -20,14 +20,14 @@ function useActiveTabId() {
 }
 
 /** Manga translation on the active tab, as the page says. */
-export function useMangaTab(beta: boolean) {
+export function useMangaTab() {
   const queryClient = useQueryClient()
   const tabId = useActiveTabId()
   const key = ["mangaTabState", tabId] as const
   const { data: state = UNAVAILABLE } = useQuery({
     queryKey: key,
     queryFn: () => popupHost().getMangaTabState(tabId!),
-    enabled: beta && tabId !== null,
+    enabled: tabId !== null,
     retry: false,
     meta: { suppressToast: true },
   })
