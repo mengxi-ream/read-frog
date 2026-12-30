@@ -55,11 +55,14 @@ export function LevelsSection() {
       meta: { suppressToast: true },
     }),
   )
+  // A refetch still out may have been answered before the save: it would put the old choice back.
+  const dropRefetch = () => queryClient.cancelQueries({ queryKey: orpc.vocab.profiles.queryKey() })
   const setLevel = useMutation(
     orpc.vocab.setLevel.mutationOptions({
-      onSuccess: (profile) => {
+      onSuccess: async (profile) => {
         // The pages open judge the language again with it.
         void sendMessage("broadcastDifficultWordsLevel", { lang: profile.lang, v: profile.v })
+        await dropRefetch()
         queryClient.setQueryData(
           orpc.vocab.profiles.queryKey(),
           (previous) =>
@@ -78,9 +81,10 @@ export function LevelsSection() {
   )
   const setNotLearning = useMutation(
     orpc.vocab.setSkipped.mutationOptions({
-      onSuccess: ({ skipped }, { lang }) => {
+      onSuccess: async ({ skipped }, { lang }) => {
         // The pages open leave the language alone.
         void sendMessage("broadcastDifficultWordsNotLearning", { lang, skipped: true })
+        await dropRefetch()
         queryClient.setQueryData(
           orpc.vocab.profiles.queryKey(),
           (previous) => previous && { ...previous, skipped },

@@ -555,6 +555,27 @@ describe("DifficultWordsSession", () => {
       expect(session.getView().levelLang).toBeNull()
     })
 
+    it("ends the question of the session marking the page now, when marking was off and on during the save", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      let saved = () => {}
+      mocks.setSkipped.mockReturnValueOnce(
+        new Promise((resolve) => {
+          saved = () => resolve({ skipped: ["es"] })
+        }),
+      )
+      const saving = session.pickNotLearning()
+      session.dispose()
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      expect(session.getView().levelLang).toBe("es")
+
+      saved()
+      await saving
+      expect(session.getView().levelLang).toBeNull()
+      expect(mocks.scanner!.noteNotLearning).toHaveBeenCalledWith("es")
+    })
+
     it("follows what is said in another tab or the settings", () => {
       session = createSession()
       mocks.host!.onNeedsLevel(["es", "de"], performance.now())

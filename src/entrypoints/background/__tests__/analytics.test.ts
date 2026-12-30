@@ -1266,6 +1266,26 @@ describe("background analytics", () => {
       ])
     })
 
+    it("counts not learning a language apart from closing its picker the same day", async () => {
+      mockEnabledAnalyticsStorage()
+      const { cache } = createMemoryFeatureUsageCache()
+      const { captureDifficultWordsLevelEventInBackground } = createAnalytics({
+        featureUsageCache: cache,
+      })
+
+      for (const method of ["close", "scan_off", "not_learning", "not_learning"] as const) {
+        await captureDifficultWordsLevelEventInBackground({
+          event: "difficult_words_level_dismissed",
+          properties: { lang: "es", method },
+        })
+      }
+
+      expect(posthogCaptureMock.mock.calls).toEqual([
+        ["difficult_words_level_dismissed", { lang: "es", method: "close" }],
+        ["difficult_words_level_dismissed", { lang: "es", method: "not_learning" }],
+      ])
+    })
+
     it("sends none with analytics off", async () => {
       storageGetItemMock.mockImplementation(async (key: string) =>
         key === "local:analyticsEnabled" ? false : undefined,

@@ -1280,6 +1280,44 @@ describe("DifficultWordsScanner", () => {
       expect(marker.count).toBe(1)
     })
 
+    it("is not sent again and again when it is one this build does not know", async () => {
+      const { host } = await startJudged((blocks) =>
+        answer(blocks.map((block) => ({ id: block.id, lang: "hi", skip: "not-learning" }))),
+      )
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(host.judge).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([{ kind: "error" }, { kind: "offline" }] satisfies DifficultWordsFailure[])(
+      "keeps no marks when a paragraph was being judged again and that fails: $kind",
+      async (failure) => {
+        const held = hold()
+        let judge: Judge = marking
+        const { host, marker } = await startJudged((blocks) => judge(blocks))
+        judge = async (blocks) => {
+          await held.held
+          return failing(failure)(blocks)
+        }
+        marker.noteLevel("en", 2)
+        await vi.advanceTimersByTimeAsync(100)
+        expect(host.judge).toHaveBeenCalledTimes(2)
+        expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+
+        marker.noteNotLearning("en")
+        expect(painted()).toEqual([])
+        judge = skipping
+        held.release()
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(painted()).toEqual([])
+        expect(marker.count).toBe(0)
+
+        judge = marking
+        marker.retryLevel("en")
+        await settle()
+        expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+      },
+    )
+
     it("is left alone by an answer that never came to the reader's languages", async () => {
       const { host, marker, observer } = await startJudged(marking)
       marker.noteNotLearning("en")

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import type { VocabLang, VocabLevel, VocabProfile } from "@read-frog/api-contract"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { LevelsSection } from "../levels-section"
 
 /** The server's side: a language not being learned keeps the level it had, listed still. */
@@ -13,6 +13,8 @@ const server = vi.hoisted(() => ({
   calls: [] as unknown[],
   /** Holds or refuses the next save. */
   beforeSave: null as (() => Promise<void>) | null,
+  /** Holds the next list's answer, read before. */
+  beforeList: null as Promise<void> | null,
 }))
 const sendMessageMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<void>>())
 
@@ -32,10 +34,16 @@ vi.mock("@/utils/orpc/client", async () => {
   }
   const client = {
     vocab: {
-      profiles: async () => ({
-        profiles: (Object.keys(server.levels) as VocabLang[]).sort().map(profileOf),
-        skipped: server.skipped,
-      }),
+      profiles: async () => {
+        const answer = {
+          profiles: (Object.keys(server.levels) as VocabLang[]).sort().map(profileOf),
+          skipped: server.skipped,
+        }
+        const wait = server.beforeList
+        server.beforeList = null
+        await wait
+        return answer
+      },
       setLevel: async (input: { lang: VocabLang; level: VocabLevel }) => {
         await save(input)
         server.levels[input.lang] = input.level
@@ -100,6 +108,7 @@ describe("LevelsSection", () => {
     server.skipped = []
     server.calls = []
     server.beforeSave = null
+    server.beforeList = null
     sendMessageMock.mockReset()
     sendMessageMock.mockResolvedValue()
   })
@@ -146,6 +155,31 @@ describe("LevelsSection", () => {
       ["English", "C1"],
       ["Spanish", "A2"],
     ])
+  })
+
+  it.each([
+    [/^difficultWords\.level\.notLearning/, NOT_LEARNING],
+    [/^A2/, "A2"],
+  ])("keeps a choice saved while an older list is on its way: %s", async (choice, shown) => {
+    await renderSection()
+    let answer = () => {}
+    server.beforeList = new Promise((resolve) => {
+      answer = resolve
+    })
+    // The settings are looked at again.
+    act(() => focusManager.setFocused(false))
+    act(() => focusManager.setFocused(true))
+    onTestFinished(() => focusManager.setFocused(undefined))
+    await waitFor(() => expect(server.beforeList).toBeNull())
+
+    await pick("Spanish", choice)
+    await waitFor(() => expect(selectOf("Spanish")).toHaveTextContent(shown))
+    await act(async () => {
+      answer()
+      // Long enough for the older list to be shown, if it is taken.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(selectOf("Spanish")).toHaveTextContent(shown)
   })
 
   it("takes one choice at a time, and keeps the level when a save fails", async () => {

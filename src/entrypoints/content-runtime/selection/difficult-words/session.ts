@@ -479,7 +479,9 @@ export class DifficultWordsSession {
       event: "difficult_words_level_dismissed",
       properties: { lang, method: "not_learning" },
     })
-    if (!this.disposed) this.setNotLearning(lang)
+    // Marking switched off and on while it was saved: that session may be asking about it.
+    const session = this.disposed ? DifficultWordsSession.live : this
+    session?.setNotLearning(lang)
     this.offerLearning(lang)
   }
 
@@ -520,7 +522,7 @@ export class DifficultWordsSession {
           this.saveNotLearning(lang, false).then(
             () => {
               if (!this.disposed) this.askAgain(lang)
-              // Marking switched off and on since: that session never asked.
+              // Marking switched off and on since: that session asks if the server says to.
               else DifficultWordsSession.live?.setLearning(lang)
             },
             // Still saved as not learning: offered again.
