@@ -1,4 +1,3 @@
-import type { MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./page-geometry"
@@ -14,6 +13,7 @@ import type {
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
+import type { MangaUsage } from "@/utils/manga/usage-schema"
 import { MANGA_RATE_BURST, mangaPageCount } from "@read-frog/api-contract"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -1169,10 +1169,12 @@ export class MangaController {
   }
 
   private openQuotaDialog(
-    { plan, limitPages, resetAt }: Pick<MangaUsage, "plan" | "limitPages" | "resetAt">,
+    usage: Pick<MangaUsage, "plan" | "limitPages" | "resetAt" | "pools">,
     short: { left: number; needed: number } | null,
   ) {
-    this.openDialog({ kind: "quota", plan, limitPages, resetAt, short })
+    // The dialog says what the plan has, and the totals count given pages too.
+    const { limitPages, resetAt } = usage.pools?.find((pool) => pool.source === "plan") ?? usage
+    this.openDialog({ kind: "quota", plan: usage.plan, limitPages, resetAt, short })
   }
 
   /** Offers what every Built-in AI feature does then: a bigger plan, or a credit pack. */

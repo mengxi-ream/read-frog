@@ -3041,7 +3041,9 @@ manga:
     pools:
       free: "Free pages"
       monthly: "Monthly pages"
+      grant: "Bonus pages"
     remainingOf: "$1 / $2 pages left"
     used: "Used $1 pages"
     resetsOn: "Resets on $1"
+    expiresOn: "Expires on $1"
     loadError: "Unable to load your pages. Please try again later."

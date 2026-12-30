@@ -2892,7 +2892,9 @@ manga:
     pools:
       free: "Pulsuz səhifələr"
       monthly: "Aylıq səhifələr"
+      grant: "Bonus səhifələr"
     remainingOf: "$1 / $2 səhifə qalıb"
     used: "$1 səhifə istifadə olunub"
     resetsOn: "$1 tarixində sıfırlanır"
+    expiresOn: "$1 tarixində bitir"
     loadError: "Kvotanızı yükləmək mümkün olmadı. Daha sonra yenidən cəhd edin."

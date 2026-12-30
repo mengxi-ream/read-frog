@@ -2899,7 +2899,9 @@ manga:
     pools:
       free: "Ücretsiz sayfalar"
       monthly: "Aylık sayfalar"
+      grant: "Hediye sayfalar"
     remainingOf: "$1 / $2 sayfa kaldı"
     used: "$1 sayfa kullanıldı"
     resetsOn: "$1 tarihinde sıfırlanır"
+    expiresOn: "$1 tarihinde sona erer"
     loadError: "Kotanız yüklenemedi. Lütfen daha sonra tekrar deneyin."

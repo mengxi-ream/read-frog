@@ -2850,6 +2850,74 @@ describe("the allowance running out", () => {
     expect(tabSite).toBe(MANGA_RAN_OUT)
   })
 
+  describe("with given pages too", () => {
+    const resetAt = "2027-01-01T00:00:00.000Z"
+    const expiresAt = "2027-01-30T00:00:00.000Z"
+    /** 500 given pages beside the plan's, `left` of them in all: the plan's go last. */
+    const usageOf = (plan: "free" | "pro", left: number) => {
+      const own = plan === "free" ? 20 : 500
+      const count = (limitPages: number, remainingPages: number) => ({
+        limitPages,
+        usedPages: limitPages - remainingPages,
+        remainingPages,
+      })
+      const planResetAt = plan === "free" ? null : resetAt
+      return {
+        ...USAGE,
+        plan,
+        ...count(own + 500, left),
+        resetAt: planResetAt,
+        pools: [
+          { id: "g1", source: "grant", ...count(500, 0), resetAt: null, expiresAt },
+          {
+            id: "plan",
+            source: "plan",
+            ...count(own, left),
+            resetAt: planResetAt,
+            expiresAt: null,
+          },
+        ],
+      }
+    }
+
+    it.each([
+      ["free", DIALOG],
+      ["pro", { ...DIALOG, plan: "pro", limitPages: 500, resetAt }],
+    ] as const)("tells what %s has, and not the total, once all are used", async (plan, dialog) => {
+      const usage = usageOf(plan, 0)
+      const controller = await load()
+      scrollTo(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      answer({
+        type: "failure",
+        id: jobOf(1),
+        failure: { kind: "quota", data: { ...usage, pages: 1 } },
+      })
+      expect(controller.getSnapshot().dialog).toEqual(dialog)
+
+      controller.closeDialog()
+      sendMessageMock.mockImplementation(async (type) =>
+        type === "fetchMangaUsage" ? { kind: "ok", usage } : null,
+      )
+      controller.onButtonClick()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog })
+    })
+
+    it("counts those left of every pool when a long strip counts more", async () => {
+      const usage = usageOf("free", 1)
+      usage.pools[0] = { ...usage.pools[0]!, usedPages: 498, remainingPages: 2 }
+      const data = { ...usage, usedPages: 517, remainingPages: 3, pages: 4 }
+      const controller = await load()
+      scrollTo(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      answer({ type: "failure", id: jobOf(1), failure: { kind: "quota", data } })
+      expect(controller.getSnapshot().dialog).toEqual({ ...DIALOG, short: { left: 3, needed: 4 } })
+    })
+  })
+
   // It stays off there by itself, and starts translated again once there are pages.
   it("leaves it on for the tab's next chapters when none is left", async () => {
     await runOut()

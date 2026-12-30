@@ -1,10 +1,5 @@
-import type {
-  MangaBlock,
-  MangaCanvasDraw,
-  MangaPatch,
-  MangaQuotaExceededData,
-  MangaUsage,
-} from "@read-frog/api-contract"
+import type { MangaBlock, MangaCanvasDraw, MangaPatch } from "@read-frog/api-contract"
+import type { MangaQuotaExceededData, MangaUsage } from "./usage-schema"
 
 /**
  * The port a page's manga translation talks to the background over (background/manga). The
