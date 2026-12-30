@@ -88,6 +88,7 @@ export interface MangaPageView {
   slot: HTMLElement
   /** A finished page's bar is out: it just finished, or the pointer is over the page. */
   barOut: boolean
+  justDone: boolean
   peeking: boolean
   /** Can't be read before the site's page is loaded again, or its reader draws it again. */
   needsReload: boolean
@@ -339,11 +340,8 @@ export class MangaController {
         page.overlay.setBar("none")
         continue
       }
-      const barOut =
-        page.status !== "done" ||
-        page.hovered ||
-        page.overlay.isPeeking ||
-        (page.doneAt !== null && Date.now() - page.doneAt < DONE_BAR_MS)
+      const justDone = page.doneAt !== null && Date.now() - page.doneAt < DONE_BAR_MS
+      const barOut = page.status !== "done" || page.hovered || page.overlay.isPeeking || justDone
       page.overlay.setBar(barOut ? "out" : "waiting")
       pages.push({
         id: page.id,
@@ -351,6 +349,7 @@ export class MangaController {
         startsAt: page.startsAt,
         slot: page.overlay.barSlot,
         barOut,
+        justDone,
         peeking: page.overlay.isPeeking,
         // Without its id, the extension was updated or reloaded since: nothing here reaches it.
         needsReload: page.needsReload || !browser.runtime?.id,

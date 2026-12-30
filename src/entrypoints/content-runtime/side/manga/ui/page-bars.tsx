@@ -65,12 +65,14 @@ function QueuedLabel({ startsAt }: { startsAt: number }) {
 
 function PageBar({ page }: { page: MangaPageView }) {
   const controller = getMangaController()
+  const isResting = page.status === "done" && !page.justDone && !page.peeking
   return (
     <div
       data-testid="manga-page-bar"
       data-status={page.status}
       className={cn(
         "pointer-events-auto transition-opacity duration-300",
+        isResting && "opacity-70 focus-within:opacity-100 hover:opacity-100",
         !page.barOut &&
           "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100",
       )}
