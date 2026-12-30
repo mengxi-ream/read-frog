@@ -241,6 +241,14 @@ function drawOn(index: number, key: string) {
   canvas.dispatchEvent(new CustomEvent(MANGA_CANVAS_DRAWN_EVENT, { bubbles: true }))
 }
 
+let visibility: DocumentVisibilityState = "visible"
+
+/** The reader goes to another tab, or comes to this one. */
+function look(state: DocumentVisibilityState) {
+  visibility = state
+  document.dispatchEvent(new Event("visibilitychange"))
+}
+
 let scrollTop = 0
 
 /** The browser says what is in the window: page `index`, or none, or all of a stack. */
@@ -340,6 +348,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.resetModules()
   fakeBrowser.reset()
+  visibility = "visible"
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
   scrollTop = 0
   imageSelector = IMAGE_SELECTOR
   posted = []
@@ -1159,17 +1169,22 @@ describe("an account the server doesn't let in", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot().available).toBe(true)
   })
+
+  it("has the button once the reader is back from the tab they logged in on", async () => {
+    let loggedIn = false
+    answerAccess(() => loggedIn)
+    const controller = await load()
+    look("hidden")
+    loggedIn = true
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(controller.getSnapshot().available).toBe(false)
+    look("visible")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().available).toBe(true)
+  })
 })
 
 describe("the hint at the button", () => {
-  let visibility: DocumentVisibilityState = "visible"
-
-  /** The reader goes to another tab, or comes to this one. */
-  function look(state: DocumentVisibilityState) {
-    visibility = state
-    document.dispatchEvent(new Event("visibilitychange"))
-  }
-
   async function loadWithHint() {
     const other = sendMessageMock.getMockImplementation()!
     sendMessageMock.mockImplementation(async (type, data) =>
@@ -1180,11 +1195,6 @@ describe("the hint at the button", () => {
     controller.setConfig({ ...CONFIG, siteIntros: { ...CONFIG.siteIntros, enabled: true } })
     return controller
   }
-
-  beforeEach(() => {
-    visibility = "visible"
-    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
-  })
 
   it("shows on a page to translate, not where the button only stays a while", async () => {
     const controller = await loadWithHint()
@@ -2505,6 +2515,7 @@ describe("a page rendered before the reader goes to it", () => {
 
   it("asks for nothing and sends nothing until they do", async () => {
     Object.defineProperty(document, "prerendering", { value: true, configurable: true })
+    visibility = "hidden"
     let answerUsage: (value: unknown) => void = () => {}
     sendMessageMock.mockImplementation(async (type: string) => {
       if (type === "getMangaTabSite") return window.location.hostname
@@ -2523,12 +2534,15 @@ describe("a page rendered before the reader goes to it", () => {
 
     Object.defineProperty(document, "prerendering", { value: false, configurable: true })
     document.dispatchEvent(new Event("prerenderingchange"))
+    look("visible")
     await vi.advanceTimersByTimeAsync(0)
     scrollTo(1)
     answerUsage({ kind: "ok", usage: USAGE })
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    const asked = sendMessageMock.mock.calls.filter(([type]) => type === "getMangaAccess")
+    expect(asked).toHaveLength(1)
   })
 })
 

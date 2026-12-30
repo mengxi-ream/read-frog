@@ -123,6 +123,24 @@ describe("whether the account may use manga", () => {
     expect(await getMangaAccess()).toBe(true)
   })
 
+  it.each([
+    ["found the session ended", new ORPCError("UNAUTHORIZED", { status: 401 })],
+    ["never reached the API", new TypeError("Failed to fetch")],
+  ])("stays as another tab was told while a question that %s was under way", async (_, error) => {
+    let fail = () => {}
+    statusMock.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => (fail = () => reject(error))),
+    )
+    const slow = getMangaAccess()
+    await vi.waitFor(() => expect(statusMock).toHaveBeenCalledTimes(1))
+    session.value = "session-2"
+    statusMock.mockResolvedValue({ allowed: true })
+    expect(await getMangaAccess()).toBe(true)
+    fail()
+    expect(await slow).toBe(true)
+    expect(await getMangaAccess()).toBe(true)
+  })
+
   it("is a no from the moment manga translation was refused", async () => {
     statusMock.mockResolvedValue({ allowed: true })
     expect(await getMangaAccess()).toBe(true)

@@ -1128,8 +1128,12 @@ export class MangaController {
 
   // ---------------------------------------------------------------- the hint
 
-  // A chapter opened in a tab behind isn't looked at yet: the hint waits, and so does its time.
   private onVisibilityChange = () => {
+    // The reader may log in on another tab: asked about again as they come back, they needn't
+    // load the page again to find the button.
+    if (document.visibilityState === "visible") this.askAccess()
+    else this.accessAsked = false
+    // A chapter opened in a tab behind isn't looked at yet: the hint waits, and so does its time.
     if (this.hint === "shown") this.timeHint()
     else this.maybeScheduleHint()
   }

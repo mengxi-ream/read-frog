@@ -34,6 +34,10 @@ function parseAccess(stored: unknown): Access | null {
   return parsed.success ? parsed.data : null
 }
 
+async function lastAccess(): Promise<Access | null> {
+  return parseAccess(await storage.getItem(ACCESS_KEY))
+}
+
 export async function keepMangaAccess(allowed: boolean, session: string | null) {
   const access: Access = { allowed, session, askedAt: Date.now() }
   await storage.setItem(ACCESS_KEY, access).catch(() => {})
@@ -46,9 +50,8 @@ export async function keepMangaAccess(allowed: boolean, session: string | null) 
  * in, and one the server never let in sees nothing.
  */
 export async function getMangaAccess(fresh = false): Promise<boolean> {
-  const last = parseAccess(await storage.getItem(ACCESS_KEY))
-  const lastAnswer = last?.allowed ?? false
-  if (!(await mayBeSignedIn())) return lastAnswer
+  const last = await lastAccess()
+  if (!(await mayBeSignedIn())) return last?.allowed ?? false
   const session = await readApiSession()
   if (last && !fresh && last.session === session) {
     const ttl = last.allowed ? ALLOWED_TTL_MS : REFUSED_TTL_MS
@@ -62,10 +65,12 @@ export async function getMangaAccess(fresh = false): Promise<boolean> {
     await keepMangaAccess(allowed, session)
     return allowed
   } catch (error) {
+    // The last one by now: another tab may have had its answer while this one waited.
+    const allowed = (await lastAccess())?.allowed ?? false
     // The session ended, which its cookie doesn't tell.
-    if (classifyMangaError(error).code === "signedOut") await keepMangaAccess(lastAnswer, session)
+    if (classifyMangaError(error).code === "signedOut") await keepMangaAccess(allowed, session)
     else log.warn("Manga access check failed", { error })
-    return lastAnswer
+    return allowed
   }
 }
 
