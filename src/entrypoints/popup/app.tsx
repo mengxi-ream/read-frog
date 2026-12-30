@@ -10,6 +10,7 @@ import { version } from "../../../package.json"
 import { AISmartContext } from "./components/ai-smart-context"
 import LanguageOptionsSelector from "./components/language-options-selector"
 import { MoreMenu } from "./components/more-menu"
+import { PaymentDueNotice } from "./components/payment-due-notice"
 import { PopupTiles } from "./components/popup-tiles"
 import ProvidersField from "./components/providers-field"
 import { SimpleModeButton } from "./components/simple-mode-button"
@@ -53,6 +54,7 @@ function App() {
           </div>
           <ConfigSyncOnOpen />
           <ConfigSyncNotices />
+          <PaymentDueNotice />
           <LanguageOptionsSelector />
           <ProvidersField />
           {/* Not page translation's alone: it changes subtitles, selection and input
