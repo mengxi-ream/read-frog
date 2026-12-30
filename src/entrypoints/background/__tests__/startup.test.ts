@@ -62,14 +62,21 @@ describe("background startup", () => {
     await vi.waitFor(() => expect(setupUninstallSurvey).toHaveBeenCalled())
   })
 
-  it("draws an experiment arm for a new install, never for an update", async () => {
+  it("draws an experiment arm for a new install and asks if the experiment runs, never for an update", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: POPUP_MODE_SWITCH_ENROLLMENT_ENDS_AT - 1 })
     const { onInstalled } = fakeBrowser.runtime
 
+    const asksWhetherItRuns = () =>
+      vi.mocked(fetch).mock.calls.filter(([request]) => {
+        return request instanceof Request && request.url.endsWith("/extensionExperiment/status")
+      }).length
+
     await onInstalled.trigger({ reason: "update" })
     expect(await readPopupModeSwitchEnrollment()).toBeNull()
+    expect(asksWhetherItRuns()).toBe(0)
 
     await onInstalled.trigger({ reason: "install" })
     expect(await readPopupModeSwitchEnrollment()).toMatchObject({ exposed: false })
+    await vi.waitFor(() => expect(asksWhetherItRuns()).toBe(1))
   })
 })

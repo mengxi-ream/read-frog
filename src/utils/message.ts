@@ -269,8 +269,9 @@ interface ProtocolMap {
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
   trackDifficultWordsLevelEvent: (data: DifficultWordsLevelEvent) => void
   trackTranslationModeChangedEvent: (data: TranslationModeChangedEvent) => void
-  // The popup showed an install its arm of an experiment (background/popup-mode-switch.ts)
-  popupModeSwitchShown: () => void
+  // The popup opened in an install that has an arm of the experiment, and showed that arm or,
+  // while the experiment isn't known to run, the icon (background/popup-mode-switch.ts)
+  popupModeSwitchShown: (data: { armShown: boolean }) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean

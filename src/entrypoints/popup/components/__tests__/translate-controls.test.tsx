@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PopupModeSwitchEnrollment } from "@/utils/experiments/popup-mode-switch"
+import type { PopupModeSwitch } from "@/utils/experiments/popup-mode-switch"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -16,13 +16,13 @@ vi.mock("@/utils/message", () => ({
 }))
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("../translate-button", () => ({ default: () => null }))
-vi.mock("../translation-mode-selector", () => ({ default: () => null }))
+vi.mock("../translation-mode-selector", () => ({ default: () => <i data-testid="mode-icon" /> }))
 
-const TEST_ARM: PopupModeSwitchEnrollment = { variant: "test", exposed: true }
+const TEST_ARM: PopupModeSwitch = { variant: "test", running: true }
 const MODE = (name: string) => new RegExp(`^popup\\.translationModeMenu\\.${name}\\.name`)
 
 async function renderControls(
-  enrollment: PopupModeSwitchEnrollment | null,
+  experiment: PopupModeSwitch | null,
   providerId = "google-translate-default",
 ) {
   const config = structuredClone(DEFAULT_CONFIG)
@@ -32,7 +32,7 @@ async function renderControls(
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
-  store.set(popupModeSwitchAtom, enrollment)
+  store.set(popupModeSwitchAtom, experiment)
   render(
     <Provider store={store}>
       <TranslateControls />
@@ -70,23 +70,33 @@ afterEach(() => {
 })
 
 describe("TranslateControls", () => {
-  it.each(["control", "test"] as const)("reports the %s arm as it is first seen", async (arm) => {
-    await renderControls({ variant: arm, exposed: false })
+  it.each(["control", "test"] as const)("reports the %s arm as shown", async (variant) => {
+    await renderControls({ variant, running: true })
 
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("popupModeSwitchShown")
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("popupModeSwitchShown", { armShown: true })
   })
 
-  it.each([
-    ["takes no part", null],
-    ["was already reported", TEST_ARM],
-  ])("reports nothing for an install that %s", async (_, enrollment) => {
-    await renderControls(enrollment)
+  it.each(["control", "test"] as const)(
+    "shows the icon instead of the %s arm while the experiment isn't running, and says so",
+    async (variant) => {
+      await renderControls({ variant, running: false })
+
+      expect(screen.getByTestId("mode-icon")).toBeInTheDocument()
+      expect(sendMessage).toHaveBeenCalledExactlyOnceWith("popupModeSwitchShown", {
+        armShown: false,
+      })
+    },
+  )
+
+  it("reports nothing for an install without an arm", async () => {
+    await renderControls(null)
 
     expect(sendMessage).not.toHaveBeenCalled()
   })
 
   it("counts a switch to the other mode, but not picking the mode it is in", async () => {
     const { mode } = await renderControls(TEST_ARM)
+    vi.mocked(sendMessage).mockClear()
 
     await pick("bilingual")
     expect(sendMessage).not.toHaveBeenCalled()
@@ -102,6 +112,7 @@ describe("TranslateControls", () => {
 
   it("keeps translation only out of reach for a provider that can't do it, and says why", async () => {
     const { mode } = await renderControls(TEST_ARM, "microsoft-translate-default")
+    vi.mocked(sendMessage).mockClear()
 
     const item = await pick("translationOnly")
 

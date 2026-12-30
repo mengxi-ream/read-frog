@@ -2,7 +2,7 @@ import "@/utils/zod-config"
 import type { PopupHost } from "./host/types"
 import type { Config } from "@/types/config/config"
 import type { ThemeMode } from "@/types/config/theme"
-import type { PopupModeSwitchEnrollment } from "@/utils/experiments/popup-mode-switch"
+import type { PopupModeSwitch } from "@/utils/experiments/popup-mode-switch"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { Provider as JotaiProvider } from "jotai"
 import { useHydrateAtoms } from "jotai/utils"
@@ -41,7 +41,7 @@ function HydrateAtoms({
     [typeof isCurrentSiteInWhitelistAtom, boolean],
     [typeof isCurrentSiteInBlacklistAtom, boolean],
     [typeof baseThemeModeAtom, ThemeMode],
-    [typeof popupModeSwitchAtom, PopupModeSwitchEnrollment | null],
+    [typeof popupModeSwitchAtom, PopupModeSwitch | null],
   ]
   children: React.ReactNode
 }) {

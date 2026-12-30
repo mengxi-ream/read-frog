@@ -11,21 +11,24 @@ const log = createLogger("popup/translate-controls")
 
 /**
  * The Translate button and the switch between translation's two modes, as this install's arm of
- * the popup-mode-switch experiment has them. Both arms count as seen from here, on the same
- * terms: the controls are on screen, whether or not anyone uses them.
+ * the popup-mode-switch experiment has them while it runs. Both arms count as seen from here, on
+ * the same terms: the controls are on screen, whether or not anyone uses them.
  */
 export function TranslateControls() {
-  const enrollment = useAtomValue(popupModeSwitchAtom)
-  const firstShown = enrollment !== null && !enrollment.exposed
+  const experiment = useAtomValue(popupModeSwitchAtom)
+  const hasArm = experiment !== null
+  const shownArm = experiment?.running ? experiment.variant : null
 
   useEffect(() => {
-    if (!firstShown) return
-    void sendMessage("popupModeSwitchShown").catch((error: unknown) => {
-      log.warn("Could not report the experiment arm shown", { error })
-    })
-  }, [firstShown])
+    if (!hasArm) return
+    void sendMessage("popupModeSwitchShown", { armShown: shownArm !== null }).catch(
+      (error: unknown) => {
+        log.warn("Could not report what the popup showed of the experiment", { error })
+      },
+    )
+  }, [hasArm, shownArm])
 
-  if (enrollment?.variant === "test") return <TranslateWithModeMenu />
+  if (shownArm === "test") return <TranslateWithModeMenu />
 
   return (
     <div className="flex w-full items-center gap-2">

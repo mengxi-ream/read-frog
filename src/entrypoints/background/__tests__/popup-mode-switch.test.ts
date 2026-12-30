@@ -6,26 +6,32 @@ import {
 } from "@/utils/experiments/popup-mode-switch"
 import { setupPopupModeSwitchHandler } from "../popup-mode-switch"
 
-const { handlers, captureMock } = vi.hoisted(() => ({
-  handlers: new Map<string, () => Promise<void>>(),
+type Handler = (message: { data: { armShown: boolean } }) => Promise<void>
+
+const { handlers, captureMock, refreshMock } = vi.hoisted(() => ({
+  handlers: new Map<string, Handler>(),
   captureMock: vi.fn<(event: unknown) => Promise<boolean>>(),
+  refreshMock: vi.fn<() => Promise<void>>(),
 }))
 
 vi.mock("@/utils/message", () => ({
-  onMessage: (type: string, handler: () => Promise<void>) => {
+  onMessage: (type: string, handler: Handler) => {
     handlers.set(type, handler)
   },
 }))
+vi.mock("../extension-experiments", () => ({ refreshExtensionExperiments: () => refreshMock() }))
 vi.mock("../analytics", () => ({
   captureExperimentExposedInBackground: (event: unknown) => captureMock(event),
 }))
 
 const drawTestArm = () => enrollNewInstall(0, () => 0.9)
-const popupShows = () => handlers.get("popupModeSwitchShown")!()
+const popupShows = (armShown = true) =>
+  handlers.get("popupModeSwitchShown")!({ data: { armShown } })
 
 beforeEach(() => {
   fakeBrowser.reset()
   captureMock.mockReset().mockResolvedValue(true)
+  refreshMock.mockReset().mockResolvedValue(undefined)
   setupPopupModeSwitchHandler()
 })
 
@@ -53,6 +59,17 @@ describe("the popup-mode-switch exposure", () => {
     expect(captureMock).not.toHaveBeenCalled()
   })
 
+  it("waits until the popup shows the arm, not the icon it shows until the experiment runs", async () => {
+    await drawTestArm()
+
+    await popupShows(false)
+    expect(captureMock).not.toHaveBeenCalled()
+    expect(await readPopupModeSwitchEnrollment()).toEqual({ variant: "test", exposed: false })
+
+    await popupShows()
+    expect(captureMock).toHaveBeenCalledTimes(1)
+  })
+
   it("goes out the next time when it could not go out the first", async () => {
     await drawTestArm()
     captureMock.mockResolvedValueOnce(false)
@@ -75,5 +92,22 @@ describe("the popup-mode-switch exposure", () => {
     await expect(failed).rejects.toThrow("storage unavailable")
     await next
     expect(await readPopupModeSwitchEnrollment()).toEqual({ variant: "test", exposed: true })
+  })
+
+  it("is not held up by an API that never answers", async () => {
+    await drawTestArm()
+    refreshMock.mockReturnValue(new Promise(() => {}))
+
+    await popupShows()
+
+    expect(captureMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("whether the popup-mode-switch experiment runs", () => {
+  it.each([true, false])("is asked each time the popup opens (arm shown: %s)", async (armShown) => {
+    await popupShows(armShown)
+
+    expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 })

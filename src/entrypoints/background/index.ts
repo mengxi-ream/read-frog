@@ -5,7 +5,6 @@ import { env } from "@/env"
 import { storageAdapter } from "@/utils/atoms/storage-adapter"
 import { getFreeTranslateProviderId } from "@/utils/config/free-translate-provider"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
-import { enrollNewInstall } from "@/utils/experiments/popup-mode-switch"
 import { initI18n, setUiLanguage } from "@/utils/i18n"
 import { ensureInstalledAtRecorded } from "@/utils/install-time"
 import { createLogger } from "@/utils/logging/logger"
@@ -49,7 +48,7 @@ import { newUserGuide } from "./new-user-guide"
 import { setupNotebasePendingSaveProcessor } from "./notebase-pending-save"
 import { setupPageTranslationHandlers } from "./page-translation"
 import { setupPdfReaderHandoff } from "./pdf-reader-handoff"
-import { setupPopupModeSwitchHandler } from "./popup-mode-switch"
+import { joinPopupModeSwitch, setupPopupModeSwitchHandler } from "./popup-mode-switch"
 import { proxyFetch } from "./proxy-fetch"
 import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidden"
 import { setupSidePanelMessageHandler, syncSidePanelEnabled } from "./side-panel"
@@ -79,7 +78,7 @@ export default defineBackground({
 
       // Before the guide tab opens below: its steps send people to the popup.
       if (details.reason === "install") {
-        await enrollNewInstall().catch((error: unknown) => {
+        await joinPopupModeSwitch().catch((error: unknown) => {
           log.warn("Could not draw this install's experiment arm", { error })
         })
       }

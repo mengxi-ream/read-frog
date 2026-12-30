@@ -1,11 +1,13 @@
 import type { ExperimentVariant } from "@/types/analytics"
 import {
+  enrollNewInstall,
   markPopupModeSwitchExposed,
   POPUP_MODE_SWITCH_EXPERIMENT,
   readPopupModeSwitchEnrollment,
 } from "@/utils/experiments/popup-mode-switch"
 import { onMessage } from "@/utils/message"
 import { captureExperimentExposedInBackground } from "./analytics"
+import { refreshExtensionExperiments } from "./extension-experiments"
 
 function captureExposure(variant: ExperimentVariant): Promise<boolean> {
   return captureExperimentExposedInBackground({
@@ -38,7 +40,22 @@ export function recordPopupModeSwitchExposure(): Promise<void> {
   return lastRecord
 }
 
-/** The popup sends this rather than the event: it can close before a request leaves it. */
+/**
+ * Draws a new install's arm and asks our API at once whether the experiment runs, so that the
+ * answer is there when the popup first opens. The ask isn't waited for: it can take seconds.
+ */
+export async function joinPopupModeSwitch(): Promise<void> {
+  await enrollNewInstall()
+  if (await readPopupModeSwitchEnrollment()) void refreshExtensionExperiments()
+}
+
+/**
+ * The popup sends this rather than the event: it can close before a request leaves it. Asking
+ * here is how an install learns that the experiment has stopped: its next popup goes by it.
+ */
 export function setupPopupModeSwitchHandler(): void {
-  onMessage("popupModeSwitchShown", () => recordPopupModeSwitchExposure())
+  onMessage("popupModeSwitchShown", async ({ data: { armShown } }) => {
+    void refreshExtensionExperiments()
+    if (armShown) await recordPopupModeSwitchExposure()
+  })
 }

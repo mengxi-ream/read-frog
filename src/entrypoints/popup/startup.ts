@@ -1,10 +1,10 @@
 import type { Config } from "@/types/config/config"
 import type { ThemeMode } from "@/types/config/theme"
-import type { PopupModeSwitchEnrollment } from "@/utils/experiments/popup-mode-switch"
+import type { PopupModeSwitch } from "@/utils/experiments/popup-mode-switch"
 import { DEFAULT_THEME_MODE } from "@/types/config/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { readPopupModeSwitchEnrollment } from "@/utils/experiments/popup-mode-switch"
+import { readPopupModeSwitch } from "@/utils/experiments/popup-mode-switch"
 import { createLogger } from "@/utils/logging/logger"
 import { getLocalThemeMode } from "@/utils/theme"
 import { getIsInPatterns } from "./atoms/auto-translate"
@@ -22,7 +22,7 @@ export interface PopupStartupState {
   isIgnoreTab: boolean
   isInWhitelist: boolean
   isInBlacklist: boolean
-  popupModeSwitch: PopupModeSwitchEnrollment | null
+  popupModeSwitch: PopupModeSwitch | null
 }
 
 /**
@@ -51,7 +51,7 @@ export async function readPopupStartupState(): Promise<PopupStartupState> {
     readOr("config", getLocalConfig, null),
     readOr("theme", getLocalThemeMode, DEFAULT_THEME_MODE),
     readOr("active tab", host.readTab, undefined),
-    readOr("popup mode switch", readPopupModeSwitchEnrollment, null),
+    readOr("popup mode switch", readPopupModeSwitch, null),
   ])
   const config = storedConfig ?? DEFAULT_CONFIG
 
