@@ -301,6 +301,11 @@ popup:
     title: "翻译设置"
     tooltip: "这个网站和网页翻译的开关"
     thisSite: "这个网站"
+  paymentDue:
+    title: "$1 续费没有扣款成功"
+    description: "请在 $1 前付款，否则会变回免费版。"
+    action: "去付款"
+    dismiss: "关闭"
   storeReview:
     title: 用得还顺手吗？
     description: 去商店留个评价，能帮更多人发现陪读蛙。

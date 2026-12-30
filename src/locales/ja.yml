@@ -301,6 +301,11 @@ popup:
     title: "翻訳設定"
     tooltip: "このサイトとページ翻訳のスイッチ"
     thisSite: "このサイト"
+  paymentDue:
+    title: "$1 の更新のお支払いが完了しませんでした"
+    description: "$1 までにお支払いください。お支払いがない場合は無料プランに切り替わります。"
+    action: "今すぐ支払う"
+    dismiss: "閉じる"
   storeReview:
     title: Read Frog はいかがですか？
     description: ストアでのレビューが、他の読者に見つけてもらう助けになります。

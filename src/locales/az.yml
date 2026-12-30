@@ -301,6 +301,11 @@ popup:
     title: "Tərcümə ayarları"
     tooltip: "Bu sayt və səhifə tərcüməsi üçün açarlar"
     thisSite: "Bu sayt"
+  paymentDue:
+    title: "$1 abunəliyinin yenilənməsi üçün ödəniş alınmadı"
+    description: "$1 tarixinədək ödəyin, əks halda hesabınız pulsuz plana keçəcək."
+    action: "İndi ödə"
+    dismiss: "Bağla"
   storeReview:
     title: Read Frog xoşunuza gəlir?
     description: Mağazada yazacağınız qısa rəy digər oxucuların onu tapmasına kömək edir.

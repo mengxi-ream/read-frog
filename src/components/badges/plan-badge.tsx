@@ -17,7 +17,7 @@ export type Plan = (typeof PLANS)[number]
  * Plan names are brand names — identical in every locale — so they are literals
  * here rather than i18n keys. Anything explanatory belongs in `upgradeTooltip`.
  */
-const PLAN_LABEL: Record<Plan, string> = {
+export const PLAN_LABEL: Record<Plan, string> = {
   free: "Free",
   pro: "Pro",
   ultra: "Ultra",

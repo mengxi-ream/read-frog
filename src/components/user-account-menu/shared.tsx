@@ -1,3 +1,4 @@
+import type { BillingPaymentDue } from "@read-frog/api-contract"
 import type { ComponentProps } from "react"
 import type { Plan } from "@/components/badges/plan-badge"
 import type { SessionStatus } from "@/utils/auth/session-status"
@@ -284,6 +285,30 @@ export function useAccountAudience(): AccountAudience | null | undefined {
 export function useResolvedAccountPlan(): Plan | null | undefined {
   const audience = useAccountAudience()
   return audience === "guest" ? null : audience
+}
+
+/**
+ * The failed renewal the signed-in account has until `dueBy` to pay: `undefined` while the
+ * session or billing is still loading, `null` when there is none or no telling. A read that
+ * fails drops the last answer: it may have been paid since.
+ */
+export function usePaymentDue(): {
+  userId: string | undefined
+  paymentDue: BillingPaymentDue | null | undefined
+} {
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
+  const userId = session?.user?.id
+  const { data, dataUpdatedAt, isPaused, isPending, isSuccess } = useAccountPlanQuery(userId)
+
+  const readPaymentDue = () => {
+    if (userId === undefined) return isSessionPending ? undefined : null
+    // Offline, the read waits for a connection: no telling.
+    if (isPending) return isPaused ? null : undefined
+    if (!isSuccess || !data.paymentDue) return null
+    // The server keeps sending the renewal after its deadline, until a job cancels the plan.
+    return data.paymentDue.dueBy.getTime() <= dataUpdatedAt ? null : data.paymentDue
+  }
+  return { userId, paymentDue: readPaymentDue() }
 }
 
 /**

@@ -215,7 +215,10 @@ describe("requestAiSubtitles", () => {
       name: "ToastSubtitlesError",
       message: "subtitles.errors.aiPaymentRequired",
       // "Upgrade" would say the wrong thing to someone who already subscribes.
-      action: { label: "action.updatePayment", url: "https://readfrog.app/home" },
+      action: {
+        label: "action.updatePayment",
+        url: "https://readfrog.app/home?settings=billing",
+      },
     })
     expect(get).not.toHaveBeenCalled()
   })

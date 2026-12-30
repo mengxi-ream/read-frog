@@ -301,6 +301,11 @@ popup:
     title: "Cài đặt dịch"
     tooltip: "Các công tắc cho trang web này và cho Dịch trang"
     thisSite: "Trang web này"
+  paymentDue:
+    title: "Thanh toán gia hạn $1 chưa thành công"
+    description: "Hãy thanh toán chậm nhất vào ngày $1, nếu không tài khoản sẽ chuyển sang gói miễn phí."
+    action: "Thanh toán ngay"
+    dismiss: "Đóng"
   storeReview:
     title: Bạn thấy Read Frog thế nào?
     description: Một đánh giá trên cửa hàng sẽ giúp nhiều người đọc khác tìm thấy nó.
