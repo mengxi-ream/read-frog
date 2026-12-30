@@ -460,9 +460,9 @@ export class MangaController {
         for (const entry of entries) {
           const page = this.pages.get(entry.target as MangaPageElement)
           if (!page) continue
-          const area = entry.isIntersecting
-            ? entry.intersectionRect.width * entry.intersectionRect.height
-            : 0
+          const { width, height } = entry.intersectionRect
+          // Of a page that lies right beside the window, a hundred-thousandth of a pixel may show.
+          const area = width < 1 || height < 1 ? 0 : width * height
           // A page just found further down says so too: the reader didn't move for that.
           if (area === page.visibleArea) continue
           page.visibleArea = area
@@ -1291,7 +1291,7 @@ export class MangaController {
     this.ordered = null
     const wanted = this.wantedPages()
     this.hurryPages(wanted)
-    // As they are read: the first ones to go take the tokens there are.
+    const untried: Page[] = []
     for (const page of this.orderedPages()) {
       const priority = wanted.get(page) ?? null
       const moved = priority !== page.priority
@@ -1307,9 +1307,26 @@ export class MangaController {
         if (moved) this.post({ type: "priority", id: page.job, priority })
         continue
       }
-      if (this.isUntried(page)) void this.start(page)
+      if (this.isUntried(page)) untried.push(page)
     }
+    void this.startAll(untried)
     this.emit()
+  }
+
+  /**
+   * Those on screen first, and the others as they are read: the first to reach the background
+   * take the tokens there are, and a picture that is put together here may take a second.
+   */
+  private async startAll(pages: Page[]) {
+    const onScreen = pages.filter((page) => page.onScreen)
+    const ahead = pages.filter((page) => !page.onScreen)
+    const generations = ahead.map((page) => page.generation)
+    await Promise.all(onScreen.map((page) => this.start(page)))
+    ahead.forEach((page, index) => {
+      // It may be gone by now, or started.
+      const isSame = page.generation === generations[index]
+      if (isSame && this.isUntried(page)) void this.start(page)
+    })
   }
 
   private isUntried(page: Page) {

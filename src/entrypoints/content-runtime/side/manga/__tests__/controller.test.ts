@@ -460,6 +460,34 @@ describe("following the reader", () => {
     ).toBe(true)
   })
 
+  // Of pages put together here, those ahead may be ready first, and would take all the tokens.
+  it("sends none ahead before those on screen, nor one that is past or gone by then", async () => {
+    const controller = await load()
+    const capture = captureMock.getMockImplementation()!
+    const read = new Map<Element, () => void>()
+    captureMock.mockImplementation(async (element, after) => {
+      if (pages().indexOf(element as HTMLElement) % 6 === 0) {
+        await new Promise<void>((resolve) => read.set(element, resolve))
+      }
+      return capture(element, after)
+    })
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(400)
+    expect(sentPages()).toEqual([])
+
+    scrollTo(7)
+    await vi.advanceTimersByTimeAsync(500)
+    read.get(pages()[0]!)!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([])
+    pages()[7]!.remove()
+    await vi.advanceTimersByTimeAsync(300)
+    read.get(pages()[6]!)!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([7, 9, 10])
+  })
+
   it("lets go of its pages when the reader jumps ahead, and shows one that comes all the same", async () => {
     const controller = await load()
     scrollTo(1)
@@ -686,6 +714,22 @@ describe("following the reader", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(sentPages()).toEqual(sent)
     expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4, 5])
+  })
+
+  // Cmoa's reader has the page that was turned right at the window's edge.
+  it("doesn't take a page beside the window for one on screen", async () => {
+    const controller = await load()
+    visibleCallback!(
+      pages().map((target, index) => {
+        const width = [0.00001, 800][index] ?? 0
+        const intersectionRect = { width, height: width && 800 }
+        return { target, isIntersecting: width > 0, intersectionRect } as never
+      }),
+      {} as IntersectionObserver,
+    )
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([2, 3, 4, 5, 6])
   })
 
   // Chrome and Safari add the two margins up, and kept eight windows' height of drawings.
