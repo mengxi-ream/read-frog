@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TRUST_BUCKETS } from "./config.js"
 import { computeContributorScore, getTrustBucket } from "./score-author.js"
 
@@ -25,6 +25,14 @@ describe("getTrustBucket", () => {
     expect(getTrustBucket(30)).toBe(TRUST_BUCKETS.MODERATE)
     expect(getTrustBucket(29)).toBe(TRUST_BUCKETS.NEW)
   })
+})
+
+// The score rises with the account's age, so the real date would change the expected totals.
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2026-06-01T00:00:00Z"), toFake: ["Date"] })
+})
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe("computeContributorScore", () => {
