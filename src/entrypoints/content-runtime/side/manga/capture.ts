@@ -194,8 +194,9 @@ function askRecorder(
 }
 
 /**
- * What the recorder knows of `canvas`; null without one: no rule bundled with this version marks
- * the site as a canvas site, or the browser runs no scripts in the page's world.
+ * What the recorder knows of `canvas`; null without one: the page is from before it came, no rule
+ * bundled with this version marks the site as a canvas site, or the browser runs no scripts in the
+ * page's world.
  */
 function recordedState(canvas: HTMLCanvasElement): MangaCanvasState | null {
   let state: MangaCanvasState | null = null

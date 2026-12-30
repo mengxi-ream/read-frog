@@ -138,13 +138,13 @@ export class MangaUploadQueue {
     this.pump()
   }
 
-  /** Held tokens the server didn't take: it answered from its cache, or refused first. */
+  /** Held tokens the server didn't take: it refused first, or the request was stopped. */
   release(cost: number): void {
     this.held = Math.max(0, this.held - cost)
     this.pump()
   }
 
-  /** Taken tokens the server didn't take after all: the upload was answered from the cache, or refused. */
+  /** Taken tokens the server didn't take after all: it answered from its cache, or refused. */
   giveBack(cost: number): void {
     this.refill()
     this.tokens = Math.min(this.rate.burst, this.tokens + cost)
