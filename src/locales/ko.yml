@@ -255,9 +255,9 @@ popup:
   sourceLang: 원본
   targetLang: 대상
   providers:
-    title: Providers
-    description: Choose which provider to use for each feature
-    open: Open provider settings
+    title: 제공업체
+    description: 각 기능에 사용할 제공업체를 선택
+    open: 제공업체 설정 열기
   translate: 번역
   showOriginal: 원문 보기
   enabledFloatingButton: 플로팅 버튼 활성화
@@ -606,6 +606,7 @@ options:
         cancel: 취소
       atLeastOneLLMProvider: 최소 하나의 LLM 번역 제공업체가 필요합니다.
       featureWouldLoseProvider: '삭제할 수 없습니다: "$1"을(를) 실행할 수 있는 제공업체가 없어집니다.'
+      providerInUseCannotDisable: '현재 $2개 기능에서 사용 중이므로 "$1"을(를) 비활성화할 수 없습니다.'
       duplicateProviderName: '중복된 제공업체 이름 "$1"'
       defaultProvider:
         translate: 기본 번역 제공업체로 설정
@@ -636,7 +637,7 @@ options:
       temperature: 온도
       temperatureHint: 응답의 무작위성을 제어합니다. 낮은 값(0)은 더 결정적이고, 높은 값은 더 창의적입니다. 범위는 제공자에 따라 다릅니다. 비워두면 제공자 기본값을 사용합니다.
       reasoning:
-        title: Reasoning
+        title: 추론
       chatImages:
         title: "채팅에서 이미지 읽기"
         hint: "채팅에 첨부한 이미지를 이 모델에 보냅니다. 모델이 이미지를 읽을 수 있을 때만 켜세요."
@@ -1354,6 +1355,8 @@ options:
           confirm: 삭제
           cancel: 취소
       templates:
+        dialogTitle: 템플릿 선택
+        dialogDescription: 템플릿을 선택해 새 AI 액션을 빠르게 만들거나 처음부터 직접 만드세요.
         dictionary:
           name: "사전"
           description: "뜻, 발음, 문단 번역과 함께 단어 찾기"
@@ -1536,6 +1539,8 @@ options:
           unchangedLabel: "고칠 곳이 없어요"
           removeLabel: "삭제"
         blank:
+          name: 빈 템플릿
+          description: 빈 액션으로 처음부터 시작합니다
           prompt: |-
             ## 입력
             선택 텍스트: {{selection}}

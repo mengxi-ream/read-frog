@@ -255,9 +255,9 @@ popup:
   sourceLang: Исходный
   targetLang: Целевой
   providers:
-    title: Providers
-    description: Choose which provider to use for each feature
-    open: Open provider settings
+    title: Провайдеры
+    description: Выберите провайдера для каждой функции
+    open: Открыть настройки провайдеров
   translate: Перевести
   showOriginal: Показать оригинал
   enabledFloatingButton: Включить плавающую кнопку
@@ -606,6 +606,7 @@ options:
         cancel: Отмена
       atLeastOneLLMProvider: Требуется как минимум один LLM-провайдер перевода.
       featureWouldLoseProvider: "Невозможно удалить: у функции «$1» не останется ни одного работающего провайдера."
+      providerInUseCannotDisable: "Невозможно отключить «$1»: этот провайдер сейчас используется (функций: $2)."
       duplicateProviderName: 'Дублирующееся имя провайдера "$1"'
       defaultProvider:
         translate: Установить как провайдер перевода по умолчанию
@@ -636,7 +637,7 @@ options:
       temperature: Температура
       temperatureHint: Контролирует случайность ответов. Низкие значения (0) более детерминированы, высокие — более креативны. Диапазон зависит от провайдера. Оставьте пустым для использования значения по умолчанию.
       reasoning:
-        title: Reasoning
+        title: Рассуждения
       chatImages:
         title: "Читает изображения в чате"
         hint: "Изображения, прикреплённые в чате, будут отправляться этой модели. Включайте, только если модель умеет читать изображения."
@@ -1354,6 +1355,8 @@ options:
           confirm: Удалить
           cancel: Отмена
       templates:
+        dialogTitle: Выбрать шаблон
+        dialogDescription: Выберите шаблон, чтобы быстро создать новое AI-действие, или начните с нуля.
         dictionary:
           name: "Словарь"
           description: "Поиск слов с определениями, транскрипцией и переводом абзацев"
@@ -1536,6 +1539,8 @@ options:
           unchangedLabel: "Исправлять нечего"
           removeLabel: "удалить"
         blank:
+          name: Пустой шаблон
+          description: Начните с нуля с пустого действия
           prompt: |-
             ## Ввод
             Выделение: {{selection}}

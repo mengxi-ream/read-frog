@@ -255,9 +255,9 @@ popup:
   sourceLang: Nguồn
   targetLang: Đích
   providers:
-    title: Providers
-    description: Choose which provider to use for each feature
-    open: Open provider settings
+    title: Nhà cung cấp
+    description: Chọn nhà cung cấp sử dụng cho mỗi tính năng
+    open: Mở cài đặt nhà cung cấp
   translate: Dịch
   showOriginal: Hiển thị bản gốc
   enabledFloatingButton: Bật nút nổi
@@ -606,6 +606,7 @@ options:
         cancel: Hủy
       atLeastOneLLMProvider: Cần ít nhất một nhà cung cấp dịch LLM.
       featureWouldLoseProvider: 'Không thể xóa: "$1" sẽ không còn nhà cung cấp nào có thể chạy được.'
+      providerInUseCannotDisable: 'Không thể tắt "$1" vì hiện có $2 tính năng đang sử dụng.'
       duplicateProviderName: 'Tên nhà cung cấp trùng lặp "$1"'
       defaultProvider:
         translate: Đặt làm nhà cung cấp dịch mặc định
@@ -636,7 +637,7 @@ options:
       temperature: Nhiệt độ
       temperatureHint: Kiểm soát tính ngẫu nhiên trong phản hồi. Giá trị thấp (0) mang tính xác định hơn, giá trị cao mang tính sáng tạo hơn. Phạm vi thay đổi theo nhà cung cấp. Để trống để sử dụng giá trị mặc định của nhà cung cấp.
       reasoning:
-        title: Reasoning
+        title: Suy luận
       chatImages:
         title: "Đọc hình ảnh trong Trò chuyện"
         hint: "Gửi các hình ảnh bạn đính kèm trong Trò chuyện cho mô hình này. Chỉ bật khi mô hình đọc được hình ảnh."
@@ -1354,6 +1355,8 @@ options:
           confirm: Xóa
           cancel: Hủy
       templates:
+        dialogTitle: Chọn mẫu
+        dialogDescription: Chọn một mẫu để tạo nhanh hành động AI mới hoặc bắt đầu từ đầu.
         dictionary:
           name: "Từ điển"
           description: "Tra từ kèm định nghĩa, phiên âm và bản dịch đoạn văn"
@@ -1536,6 +1539,8 @@ options:
           unchangedLabel: "Không cần sửa"
           removeLabel: "xóa"
         blank:
+          name: Mẫu trống
+          description: Bắt đầu từ đầu với một hành động trống
           prompt: |-
             ## Đầu vào
             Văn bản chọn: {{selection}}

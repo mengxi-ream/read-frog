@@ -255,9 +255,9 @@ popup:
   sourceLang: ソース言語
   targetLang: 翻訳言語
   providers:
-    title: Providers
-    description: Choose which provider to use for each feature
-    open: Open provider settings
+    title: プロバイダー
+    description: 各機能に使用するプロバイダーを選択
+    open: プロバイダー設定を開く
   translate: 翻訳
   showOriginal: 原文を表示
   enabledFloatingButton: フローティングボタンを有効化
@@ -606,6 +606,7 @@ options:
         cancel: キャンセル
       atLeastOneLLMProvider: 最低1つのLLM翻訳プロバイダーが必要です。
       featureWouldLoseProvider: "削除できません:「$1」を実行できるプロバイダーがなくなります。"
+      providerInUseCannotDisable: "「$1」は現在 $2 件の機能で使用されているため、無効にできません。"
       duplicateProviderName: '重複するプロバイダー名 "$1"'
       defaultProvider:
         translate: デフォルト翻訳プロバイダーに設定
@@ -636,7 +637,7 @@ options:
       temperature: 温度
       temperatureHint: 応答のランダム性を制御します。低い値（0）はより決定的で、高い値はより創造的です。範囲はプロバイダーによって異なります。空欄の場合はプロバイダーのデフォルト値を使用します。
       reasoning:
-        title: Reasoning
+        title: 推論
       chatImages:
         title: "チャットで画像を読める"
         hint: "チャットで添付した画像をこのモデルに送ります。モデルが画像を読める場合のみオンにしてください。"
@@ -1354,6 +1355,8 @@ options:
           confirm: 削除
           cancel: キャンセル
       templates:
+        dialogTitle: テンプレートを選択
+        dialogDescription: テンプレートを選んで新しい AI アクションをすばやく作成するか、空白の状態から始めます。
         dictionary:
           name: "辞書"
           description: "意味・発音・段落の翻訳付きで単語を調べる"
@@ -1536,6 +1539,8 @@ options:
           unchangedLabel: "直すところはありません"
           removeLabel: "削除"
         blank:
+          name: 空白
+          description: 空のアクションを一から作成する
           prompt: |-
             ## 入力
             選択テキスト：{{selection}}
