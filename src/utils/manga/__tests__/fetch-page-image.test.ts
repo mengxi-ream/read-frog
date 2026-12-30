@@ -1,3 +1,4 @@
+import type { WhileLetRead } from "../fetch-page-image"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fetchPageImage } from "../fetch-page-image"
 
@@ -50,5 +51,61 @@ describe("a picture's file", () => {
   it("isn't what a server answers that has none", async () => {
     const missing = vi.fn<typeof fetch>(async () => new Response("Not found", { status: 404 }))
     await expect(fetchPageImage(PICTURE, missing)).rejects.toThrow("404")
+  })
+})
+
+describe("a picture whose server doesn't let the page read it", () => {
+  /** The browser keeps the answer from the page, unless it is let read it. */
+  let mayRead = false
+  const server = vi.fn<typeof fetch>(async () => {
+    if (!mayRead) throw new TypeError("Failed to fetch")
+    return new Response("the picture")
+  })
+  const letting = vi.fn<WhileLetRead>(async (_url, ask) => {
+    mayRead = true
+    try {
+      return await ask()
+    } finally {
+      mayRead = false
+    }
+  })
+  const credentials = () => server.mock.calls.map(([, init]) => init?.credentials)
+
+  beforeEach(() => {
+    mayRead = false
+    server.mockClear()
+    letting.mockClear()
+  })
+
+  it("is asked for again, with the page let read it", async () => {
+    expect(await (await fetchPageImage(PICTURE, server, letting)).text()).toBe("the picture")
+    expect(credentials()).toEqual(["include", "include"])
+  })
+
+  it("is asked for without cookies when the page can't be let", async () => {
+    letting.mockResolvedValueOnce(null)
+    await expect(fetchPageImage(PICTURE, server, letting)).rejects.toThrow("Failed to fetch")
+    expect(credentials()).toEqual(["include", "omit"])
+  })
+
+  it("needs no leave where the page can read it", async () => {
+    mayRead = true
+    await fetchPageImage(PICTURE, server, letting)
+    expect(letting).not.toHaveBeenCalled()
+  })
+
+  it("needs none any more once its server was silent for too long", async () => {
+    const silent = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason as Error))
+        }),
+    )
+    const file = fetchPageImage(PICTURE, silent, letting)
+    file.catch(() => {})
+    await vi.advanceTimersByTimeAsync(30_000)
+    await expect(file).rejects.toThrow("aborted")
+    expect(letting).not.toHaveBeenCalled()
+    expect(silent).toHaveBeenCalledTimes(1)
   })
 })
