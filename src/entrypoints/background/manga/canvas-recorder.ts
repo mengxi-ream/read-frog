@@ -10,19 +10,32 @@ const SCRIPT_FILE = "/content-scripts/manga-canvas.js"
 
 let pending: Promise<void> = Promise.resolve()
 
+async function putInto(tabId: number) {
+  await browser.scripting
+    .executeScript({ target: { tabId }, files: [SCRIPT_FILE], world: "MAIN" })
+    // A page the browser doesn't let scripts into, or a tab it put to sleep.
+    .catch(() => {})
+}
+
+async function openTabs(): Promise<number[]> {
+  const tabs = await browser.tabs.query({ url: MANGA_CANVAS_MATCHES })
+  return tabs.flatMap(({ id }) => (id === undefined ? [] : [id]))
+}
+
 /**
  * The recorder in the tabs already open on those sites, where a script registered now doesn't
  * run: what their readers draw from here on can be translated without a reload.
  */
 async function recordOpenTabs() {
-  const tabs = await browser.tabs.query({ url: MANGA_CANVAS_MATCHES })
-  for (const { id: tabId } of tabs) {
-    if (tabId === undefined) continue
-    void browser.scripting
-      .executeScript({ target: { tabId }, files: [SCRIPT_FILE], world: "MAIN" })
-      // A page the browser doesn't let scripts into, or a tab it put to sleep.
-      .catch(() => {})
-  }
+  for (const tabId of await openTabs()) void putInto(tabId)
+}
+
+/**
+ * The same for the page a tab shows, which asks because it has no recorder: going back, the
+ * browser may bring a page as it was before the recorder came, and that one was in no tab then.
+ */
+export async function recordTab(tabId: number | undefined) {
+  if (tabId !== undefined && (await openTabs()).includes(tabId)) await putInto(tabId)
 }
 
 /**

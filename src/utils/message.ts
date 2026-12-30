@@ -222,6 +222,8 @@ interface ProtocolMap {
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
+  /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
+  recordMangaCanvases: () => void
   /** A canvas page's source file the page may not fetch, as base64. */
   fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
   // to a tab's top frame, from the popup: its tile where the floating button is off

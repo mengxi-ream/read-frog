@@ -7,6 +7,12 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
 let registered: { id: string; matches?: string[] }[]
 const executeScript = vi.fn<(injection: { target: { tabId: number } }) => Promise<unknown>>()
 
+const putInto = (tabId: number) => ({
+  target: { tabId },
+  files: ["/content-scripts/manga-canvas.js"],
+  world: "MAIN",
+})
+
 /** The background as it starts, and what the server says of the account from then on. */
 async function start() {
   vi.resetModules()
@@ -54,17 +60,19 @@ describe("the canvas recorder", () => {
     await serverSays(true)
     expect(registered).toHaveLength(1)
     expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: MANGA_CANVAS_MATCHES })
-    expect(executeScript.mock.calls.map(([injection]) => injection)).toEqual(
-      [7, 9].map((tabId) => ({
-        target: { tabId },
-        files: ["/content-scripts/manga-canvas.js"],
-        world: "MAIN",
-      })),
-    )
+    expect(executeScript.mock.calls).toEqual([[putInto(7)], [putInto(9)]])
 
     // Asked again an hour later.
     await serverSays(true)
     expect(executeScript).toHaveBeenCalledTimes(2)
+  })
+
+  // Going back, the browser may bring a chapter as it was before the account was let in.
+  it("comes to a page that asks for it, on the canvas sites only", async () => {
+    const { recordTab } = await import("../canvas-recorder")
+    for (const tabId of [undefined, 5, 9]) await recordTab(tabId)
+    expect(fakeBrowser.tabs.query).toHaveBeenCalledWith({ url: MANGA_CANVAS_MATCHES })
+    expect(executeScript.mock.calls).toEqual([[putInto(9)]])
   })
 
   it("goes once the account is let in no more", async () => {

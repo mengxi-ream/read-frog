@@ -996,6 +996,29 @@ describe("a recorder that came late", () => {
   })
 })
 
+// Going back, the browser may bring a chapter as it was before the account was let in.
+describe("a page without a recorder", () => {
+  it("gets one as it is first captured, and its canvases count as missed", async () => {
+    const canvas = canvasOf()
+    draw(canvas, picture("p1.jpg"), 0, 0)
+    sendMessageMock.mockImplementation(async (type) => {
+      if (type === "recordMangaCanvases") installRecorder({ late: true })
+    })
+    expect(await captured(canvas)).toEqual({ kind: "missed" })
+    expect(await captured(canvas)).toEqual({ kind: "missed" })
+    expect(sendMessageMock).toHaveBeenCalledTimes(1)
+  })
+
+  // One a user's own rule names, say.
+  it("is known by its pixels where the site is none that has it", async () => {
+    const [readable, taken] = [canvasOf(), canvasOf()]
+    draw(readable, picture("p1.jpg", { readable: true }), 0, 0)
+    draw(taken, picture("p2.jpg"), 0, 0)
+    expect(await captured(readable)).toMatchObject({ kind: "source", method: "pixels" })
+    expect(await captured(taken)).toMatchObject({ kind: "unreadable", reason: "unusable" })
+  })
+})
+
 describe("an <img> page", () => {
   it("isn't there while it loads, nor while the site shows an SVG in its place", () => {
     const image = picture("p1.jpg")

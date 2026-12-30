@@ -337,7 +337,11 @@ export async function captureMangaPage(
       return { kind: "source", method: "file", source: { kind: "bytes", base64: file, shown } }
     }
   } else if (element instanceof HTMLCanvasElement && after === null) {
-    const state = recordedState(element)
+    let state = recordedState(element)
+    if (!state) {
+      await sendMessage("recordMangaCanvases")
+      state = recordedState(element)
+    }
     if (state && state.picture !== null) {
       const pixels = state.exact ? null : await readPixels(element)
       if (pixels) return asPixels(pixels)

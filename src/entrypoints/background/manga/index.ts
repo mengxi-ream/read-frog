@@ -25,7 +25,7 @@ import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
 import { ACCOUNT_TIMEOUT_MS, getMangaAccess, keepMangaRefusal } from "./access"
-import { setupMangaCanvasRecorder } from "./canvas-recorder"
+import { recordTab, setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
 import { classifyMangaError, requestMangaPage } from "./translate"
@@ -379,6 +379,7 @@ export function setupMangaHandlers(): void {
       return toReadFailure(error)
     }
   })
+  onMessage("recordMangaCanvases", ({ sender }) => recordTab(sender.tab?.id))
   onMessage("reportMangaBlocked", async ({ data, sender }) => {
     await captureMangaEventInBackground(
       { event: "manga_image_blocked", properties: { rule_id: data.ruleId, status: data.status } },
