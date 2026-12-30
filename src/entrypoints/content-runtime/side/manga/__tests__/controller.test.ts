@@ -1650,6 +1650,77 @@ describe("a page whose picture isn't there yet", () => {
     expect(sentPages()).toEqual([2, 4, 5, 6, 7])
   })
 
+  describe("and may never be: an empty canvas on screen", () => {
+    /** Canvas pages of these heights at a width of 800, the first `onScreen` of them on screen. */
+    async function read(keys: (string | null)[], onScreen: number, heights: number[] = []) {
+      canvasChapter(keys)
+      for (const [index, canvas] of pages().entries()) {
+        Object.assign(canvas, { width: 800, height: heights[index] ?? PAGE_HEIGHT })
+      }
+      const controller = await load()
+      seeOnly("all")
+      visibleCallback!(
+        pages()
+          .slice(onScreen)
+          .map((target) => ({ target, intersectionRect: { width: 0, height: 0 } }) as never),
+        {} as IntersectionObserver,
+      )
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+    }
+
+    // ynjn.jp has one beside the first page of nearly every chapter.
+    it("leaves the tokens it doesn't take to the pages ahead", async () => {
+      await read([null, "b", "c", "d", "e", "f"], 2)
+      expect(sentKeys()).toEqual(["b", "c", "d"])
+      await vi.advanceTimersByTimeAsync(4_900)
+      expect(sentKeys()).toHaveLength(3)
+      await vi.advanceTimersByTimeAsync(1_100)
+      expect(sentKeys()).toEqual(["b", "c", "d", "e", "f"])
+    })
+
+    it("leaves them to the nearest, though those further on are drawn first", async () => {
+      await read([null, "b", null, "d", "e", "f"], 2)
+      expect(sentKeys()).toEqual(["b", "d"])
+      drawOn(3, "c")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentKeys()).toEqual(["b", "d", "c"])
+    })
+
+    it("goes once it is drawn", async () => {
+      await read([null, "b", "c", "d", "e"], 1)
+      expect(sentKeys()).toEqual(["b", "c", "d"])
+      drawOn(1, "a")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentKeys()).toEqual(["b", "c", "d", "a", "e"])
+    })
+
+    // That one will go, and the bucket may not be full.
+    it("leaves them none while another one on screen is being read", async () => {
+      const source = { kind: "bytes", base64: "b" }
+      captureMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          setTimeout(resolve, 1_000, { kind: "source", method: "pixels", source })
+        }),
+      )
+      await read([null, "b", "c", "d"], 2)
+      await vi.advanceTimersByTimeAsync(900)
+      expect(sentKeys()).toEqual([])
+      await vi.advanceTimersByTimeAsync(100)
+      expect(sentKeys()).toEqual(["b", "c", "d"])
+    })
+
+    it.each([
+      ["a long strip on screen takes them all", [12_000], []],
+      ["one ahead takes more than there are", [PAGE_HEIGHT, 12_000], []],
+      ["one ahead takes two of them", [PAGE_HEIGHT, 4_800], ["b", "c"]],
+      ["one further on takes fewer than the next", [4_800, 7_200], []],
+    ])("goes by what each page takes: %s", async (_, heights, sent) => {
+      await read([null, "b", "c", "d"], 1, heights)
+      expect(sentKeys()).toEqual(sent)
+    })
+  })
+
   // Many lazy sites hold a page's place with an SVG.
   it("goes as soon as its picture is in the placeholder's place", async () => {
     pages()[1]!.setAttribute("src", "https://manga.example/loading.svg")

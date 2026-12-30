@@ -14,6 +14,7 @@ import type {
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
+import { MANGA_RATE_BURST, mangaPageCount } from "@read-frog/api-contract"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { canBuyCreditPack } from "@/utils/credit-packs"
@@ -182,6 +183,12 @@ function takePages(
   // Not as large as they are shown: Firefox rounds that, and one of 1 : 3 may count as two pages.
   const sizes = next.slice(0, PAGES_AHEAD).map(ownSize)
   return next.slice(0, picturesForPages(sizes, pages, last && ownSize(last)))
+}
+
+/** The tokens a page takes, as far as its size is known. */
+function tokensOf({ element }: Page): number {
+  const { width, height } = ownSize(element)
+  return width && height ? mangaPageCount(width, height) : 1
 }
 
 /** `[loading="lazy"]` in a rule, however it is written. */
@@ -1319,7 +1326,6 @@ export class MangaController {
     this.ordered = null
     const wanted = this.wantedPages()
     this.hurryPages(wanted)
-    const untried: Page[] = []
     for (const page of this.orderedPages()) {
       const priority = wanted.get(page) ?? null
       const moved = priority !== page.priority
@@ -1329,25 +1335,39 @@ export class MangaController {
         page.waitingSince = null
         const underWay = page.status === "queued" || page.status === "working"
         if (underWay && (moved || !page.sent)) this.letGo(page)
-        continue
+      } else if (moved && page.job) {
+        this.post({ type: "priority", id: page.job, priority })
       }
-      if (page.job) {
-        if (moved) this.post({ type: "priority", id: page.job, priority })
-        continue
-      }
-      if (this.isUntried(page)) untried.push(page)
     }
-    for (const page of untried) if (page.onScreen) void this.start(page)
-    // The background keeps its tokens for the pages nearest the reader, but only of those it knows.
-    if (!this.orderedPages().some((page) => this.isStillToGo(page))) {
-      for (const page of untried) if (!page.onScreen) void this.start(page)
+    const onScreen = [...wanted.keys()].filter((page) => page.onScreen)
+    for (const page of onScreen) if (this.isUntried(page)) void this.start(page)
+    let tokens = this.tokensForAhead(onScreen)
+    for (const page of wanted.keys()) {
+      if (page.onScreen) continue
+      tokens -= tokensOf(page)
+      if (tokens < 0) break
+      if (this.isUntried(page)) void this.start(page)
     }
     this.emit()
   }
 
-  /** Whether a page is on screen and not with the background yet: its picture may come, or is read. */
-  private isStillToGo({ onScreen, waitingSince, status, job }: Page): boolean {
-    if (!onScreen) return false
+  /**
+   * The tokens that the pages ahead may take now. The background keeps them for the pages nearest
+   * the reader, but only of those it knows: as long as one on screen isn't with it yet, none. An
+   * empty canvas may never be drawn, though, which nothing tells: then those of a full bucket that
+   * the pages on screen don't need.
+   */
+  private tokensForAhead(onScreen: Page[]): number {
+    const toCome = onScreen.filter((page) => this.isStillToGo(page))
+    if (toCome.length === 0) return Number.POSITIVE_INFINITY
+    const isEmptyCanvas = ({ element, waitingSince }: Page) =>
+      waitingSince !== null && element instanceof HTMLCanvasElement
+    if (!toCome.every(isEmptyCanvas)) return 0
+    return onScreen.reduce((left, page) => left - tokensOf(page), MANGA_RATE_BURST)
+  }
+
+  /** Whether a page on screen isn't with the background yet: its picture may come, or is read. */
+  private isStillToGo({ waitingSince, status, job }: Page): boolean {
     if (waitingSince !== null) return Date.now() - waitingSince < MAX_HOLD_MS
     return status === "working" && job === null
   }
