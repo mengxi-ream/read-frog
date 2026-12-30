@@ -209,6 +209,18 @@ describe("columns", () => {
     ])
     expect(columnCells("2026年")).toEqual(["2", "0", "2", "6", "年"])
     expect(columnCells("【注】ラーメン〜‥").join("")).toBe("︻注︼ラ丨メン︴︰")
+    expect(columnCells("まさか――—").join("")).toBe("まさか︱︱︱")
+  })
+
+  it.each([
+    ["an emoji", ["爱", "❤️", "哦"]],
+    ["its skin tone", ["好", "👍🏻", "走"]],
+    ["one of several joined", ["一", "👨‍👩‍👧", "人"]],
+    ["a flag", ["去", "🇯🇵", "吧"]],
+    ["a number in a key", ["按", "1️⃣", "12"]],
+    ["a kana's marks", ["か\u3099", "ん", "ｶﾞ"]],
+  ])("keeps a character whole that is made of several: %s", (_, cells) => {
+    expect(columnCells(cells.join(""))).toEqual(cells)
   })
 
   // Turned, "8,000" would be an 8 that ends a clause, and three noughts.
@@ -271,6 +283,7 @@ describe("columns", () => {
       "大学毕业",
     ])
     expect(columnsOf("就能very快", 100, 180, 30, 12)).toEqual([30, "就能", "very快"])
+    expect(columnsOf("就能cafe\u0301快", 100, 180, 30, 12)).toEqual([30, "就能", "cafe\u0301快"])
     expect(columnsOf("一共8,000日元", 100, 180, 30, 12)).toEqual([27, "一共", "8,000", "日元"])
     expect(columnsOf("一共８，０００日元", 100, 180, 30, 12)).toEqual([
       27,

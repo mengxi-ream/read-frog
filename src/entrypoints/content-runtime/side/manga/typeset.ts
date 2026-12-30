@@ -21,6 +21,7 @@ const VERTICAL_FORMS: Record<string, string> = {
   "…": "︙",
   "‥": "︰",
   "—": "︱",
+  "―": "︱",
   "─": "︱",
   "－": "︱",
   // As heavy as the kana around it, which "︱" isn't.
@@ -320,16 +321,20 @@ const COLUMN_CELL = new RegExp(
  * and dots in a row are an ellipsis.
  */
 export function columnCells(text: string): string[] {
+  // The pattern goes by code points, and an accent or a part of an emoji is one too.
+  const starts = new Set(Array.from(characterSegmenter.segment(text), ({ index }) => index))
   const cells: string[] = []
-  for (const [cell, innerMark] of text.matchAll(COLUMN_CELL)) {
-    const turned = VERTICAL_FORMS[cell.startsWith("..") ? "…" : cell] ?? cell
-    cells.push(innerMark?.normalize("NFKC") ?? turned)
+  for (const { 0: match, 1: innerMark, index } of text.matchAll(COLUMN_CELL)) {
+    const turned = VERTICAL_FORMS[match.startsWith("..") ? "…" : match] ?? match
+    const cell = innerMark?.normalize("NFKC") ?? turned
+    if (starts.has(index)) cells.push(cell)
+    else cells[cells.length - 1] += cell
   }
   return cells
 }
 
 /** One of a number, or of a word in Latin letters. Any other "." or "," is turned by now. */
-const WORD_CELL = /^[\p{Script=Latin}\p{Nd}.,]+$/u
+const WORD_CELL = /^[\p{Script=Latin}\p{M}\p{Nd}.,]+$/u
 
 /**
  * Cells that stay in one column: a mark that opens something with the one after it, and those of
