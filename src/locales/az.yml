@@ -2875,7 +2875,7 @@ manga:
       title: "Qalan səhifələr bu şəkil üçün çatmır"
       description: "Qalan səhifə: $1. Bu uzun şəkil $2 səhifə sayılır."
     credit:
-      description: "Manqa tərcüməsi də bu kvotadan istifadə edir. Qalan manqa səhifələriniz yerindədir, kvota yenilənəndə davam edə bilərsiniz."
+      description: "Manqa tərcüməsi də bu kvotadan istifadə edir. Kvota yenilənəndə davam edə bilərsiniz."
   toast:
     notFound:
       title: "Bu səhifədə hələ manqa səhifəsi tapılmadı"

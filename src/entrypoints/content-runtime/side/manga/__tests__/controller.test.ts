@@ -2853,7 +2853,7 @@ describe("the allowance running out", () => {
   describe("with given pages too", () => {
     const resetAt = "2027-01-01T00:00:00.000Z"
     const expiresAt = "2027-01-30T00:00:00.000Z"
-    /** 500 given pages beside the plan's, `left` of them in all: the plan's go last. */
+    /** 500 given pages beside the plan's, `left` of them in all: the plan's go first. */
     const usageOf = (plan: "free" | "pro", left: number) => {
       const own = plan === "free" ? 20 : 500
       const count = (limitPages: number, remainingPages: number) => ({
@@ -2868,14 +2868,8 @@ describe("the allowance running out", () => {
         ...count(own + 500, left),
         resetAt: planResetAt,
         pools: [
-          { id: "g1", source: "grant", ...count(500, 0), resetAt: null, expiresAt },
-          {
-            id: "plan",
-            source: "plan",
-            ...count(own, left),
-            resetAt: planResetAt,
-            expiresAt: null,
-          },
+          { id: "plan", source: "plan", ...count(own, 0), resetAt: planResetAt, expiresAt: null },
+          { id: "g1", source: "grant", ...count(500, left), resetAt: null, expiresAt },
         ],
       }
     }
@@ -2897,8 +2891,10 @@ describe("the allowance running out", () => {
       expect(controller.getSnapshot().dialog).toEqual(dialog)
 
       controller.closeDialog()
+      // The plan's pool isn't told by its place: a server may take given pages first.
+      const givenFirst = { ...usage, pools: usage.pools.toReversed() }
       sendMessageMock.mockImplementation(async (type) =>
-        type === "fetchMangaUsage" ? { kind: "ok", usage } : null,
+        type === "fetchMangaUsage" ? { kind: "ok", usage: givenFirst } : null,
       )
       controller.onButtonClick()
       await vi.advanceTimersByTimeAsync(0)
@@ -2906,9 +2902,7 @@ describe("the allowance running out", () => {
     })
 
     it("counts those left of every pool when a long strip counts more", async () => {
-      const usage = usageOf("free", 1)
-      usage.pools[0] = { ...usage.pools[0]!, usedPages: 498, remainingPages: 2 }
-      const data = { ...usage, usedPages: 517, remainingPages: 3, pages: 4 }
+      const data = { ...usageOf("free", 3), pages: 4 }
       const controller = await load()
       scrollTo(1)
       await controller.turnOn("button")

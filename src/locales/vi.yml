@@ -2882,7 +2882,7 @@ manga:
       title: "Không đủ số trang cho hình này"
       description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
     credit:
-      description: "Dịch manga cũng dùng hạn mức này. Số trang manga còn lại vẫn được giữ, và bạn có thể dịch tiếp khi hạn mức được đặt lại."
+      description: "Dịch manga cũng dùng hạn mức này. Bạn có thể dịch tiếp khi hạn mức được đặt lại."
   toast:
     notFound:
       title: "Chưa tìm thấy trang manga nào trên trang này"

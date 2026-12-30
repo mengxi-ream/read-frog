@@ -136,16 +136,16 @@ describe("manga usage", () => {
     const pool = { limitPages: 500, resetAt: null, expiresAt: null }
     const expiresAt = "2027-01-30T00:00:00.000Z"
     state.accounts.ada!.pools = [
-      { ...pool, id: "a", source: "grant", usedPages: 9, remainingPages: 491, expiresAt },
-      { ...pool, id: "b", source: "later", usedPages: 0, remainingPages: 500, expiresAt },
       {
         ...pool,
-        id: "c",
+        id: "a",
         source: "plan",
         usedPages: 3,
         remainingPages: 497,
         resetAt: "2027-01-01T00:00:00.000Z",
       },
+      { ...pool, id: "b", source: "grant", usedPages: 9, remainingPages: 491, expiresAt },
+      { ...pool, id: "c", source: "later", usedPages: 0, remainingPages: 500, expiresAt },
     ]
     state.userId = "ada"
     renderUsage()
@@ -153,17 +153,17 @@ describe("manga usage", () => {
     const texts = (pattern: RegExp) =>
       screen.getAllByText(pattern).map((element) => element.textContent?.split(":")[0])
     expect(texts(/^manga\.usage\.pools\./)).toEqual([
-      "manga.usage.pools.grant",
-      "manga.usage.pools.grant",
       "manga.usage.pools.monthly",
+      "manga.usage.pools.grant",
+      "manga.usage.pools.grant",
     ])
     expect(texts(/^manga\.usage\.(resets|expires)On:/)).toEqual([
-      "manga.usage.expiresOn",
-      "manga.usage.expiresOn",
       "manga.usage.resetsOn",
+      "manga.usage.expiresOn",
+      "manga.usage.expiresOn",
     ])
     expect(screen.getAllByText(/^manga\.usage\.used:/).map((used) => used.textContent)).toEqual(
-      [9, 0, 3].map(usedBy),
+      [3, 9, 0].map(usedBy),
     )
   })
 
