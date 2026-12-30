@@ -353,7 +353,7 @@ function columnWords(cells: string[], cut = false): string[][] {
 
 /**
  * Fits a text into columns, as large as it goes: with every word whole if there is a readable size
- * for that, and otherwise with words cut wherever a column ends.
+ * for that, and otherwise with those longer than a column cut where it ends.
  */
 export function fitVertical(
   text: string,

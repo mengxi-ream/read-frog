@@ -35,7 +35,8 @@ export type MangaSiteRule = z.infer<typeof mangaSiteRuleSchema>
  * config; every rule whose `matches` hits the current URL applies.
  * Array fields are unioned across matching rules; scalar fields are last-wins
  * (user rules come after built-in rules, so user values take precedence), but
- * for those of `manga`, which are on once any rule sets them.
+ * for those of `manga`: a switch is on once any rule sets it, and every rule's
+ * `rightToLeft` counts.
  *
  * URL patterns accept bare hostnames ("github.com"), subdomain wildcards
  * ("*.example.com"), path wildcards (e.g. "github.com/<user>/settings"), and
