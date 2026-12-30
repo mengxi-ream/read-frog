@@ -174,15 +174,11 @@ function isTyping() {
   )
 }
 
-/** Those of `next`, the pictures after `last`, that make up `pages` pages of the allowance. */
-function takePages(
-  next: MangaPageElement[],
-  last?: MangaPageElement,
-  pages = PAGES_AHEAD,
-): MangaPageElement[] {
+/** Those of `next`, the pictures after `last`, that make up `PAGES_AHEAD` pages of the allowance. */
+function takePages(next: MangaPageElement[], last?: MangaPageElement): MangaPageElement[] {
   // Not as large as they are shown: Firefox rounds that, and one of 1 : 3 may count as two pages.
   const sizes = next.slice(0, PAGES_AHEAD).map(ownSize)
-  return next.slice(0, picturesForPages(sizes, pages, last && ownSize(last)))
+  return next.slice(0, picturesForPages(sizes, PAGES_AHEAD, last && ownSize(last)))
 }
 
 /** The tokens a page takes, as far as its size is known. */
@@ -1316,15 +1312,15 @@ export class MangaController {
     const toCome = this.pointedAt(this.site)
       .sort(order)
       .filter((element) => (last ? order(element, last) > 0 : order(element, first.element) >= 0))
-    const mayBePages = toCome.filter((element) => {
+    const lastKnown = toCome.findLastIndex((element) => this.pages.has(element))
+    const mayBePages = toCome.filter((element, index) => {
       const page = this.pages.get(element)
-      return page ? !page.skipped : !isLoaded(element)
+      if (page) return !page.skipped
+      // Past the last page known, one that loaded for nothing keeps its place: or the covers under
+      // a chapter would load one after the other, to the last.
+      return !isLoaded(element) || (index > lastKnown && wasHurried(element))
     })
-    // Past the last page known, one that loaded for nothing still counts as a page: or the covers
-    // under a chapter would load one after the other, to the last.
-    const afterPages = toCome.slice(toCome.findLastIndex((element) => this.pages.has(element)) + 1)
-    const inVain = afterPages.filter((element) => isLoaded(element) && wasHurried(element))
-    takePages(mayBePages, last, PAGES_AHEAD - inVain.length).forEach(hurryPictures)
+    takePages(mayBePages, last).forEach(hurryPictures)
   }
 
   private follow() {

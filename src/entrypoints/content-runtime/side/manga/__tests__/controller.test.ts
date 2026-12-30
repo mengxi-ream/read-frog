@@ -2070,6 +2070,24 @@ describe("a page whose picture the site leaves to the browser", () => {
     expect(leftToBrowser()).toEqual([7, 8, 9, 10])
   })
 
+  it("is asked for as far ahead as ever after covers were loaded for nothing", async () => {
+    leaveToBrowser(1)
+    measuring((element, rect) =>
+      numberOf(element) > 6 ? new DOMRect(rect.x, rect.y, 100, 140) : rect,
+    )
+    const controller = await load()
+    scrollTo(6)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([1, 2, 3, 4, 5, 6])
+    for (const index of [7, 8, 9, 10]) arrive(index)
+
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    // The browser has pages 1 and 6 by itself: they were on screen.
+    expect(leftToBrowser()).toEqual([1, 6])
+  })
+
   it("is asked for as the reader comes nearer, with those before it still on their way", async () => {
     leaveToBrowser(3)
     // Without a height until they are there, none of them is known for a page.
