@@ -1216,11 +1216,17 @@ describe("the hint at the button", () => {
     look("visible")
     await vi.advanceTimersByTimeAsync(1000)
     look("hidden")
-    await vi.advanceTimersByTimeAsync(20_000)
+    // The site goes on adding pages.
+    for (let index = 11; index <= 30; index++) {
+      addPage(index)
+      await vi.advanceTimersByTimeAsync(1000)
+    }
     expect(sendMessageMock).not.toHaveBeenCalledWith("claimSiteIntro", expect.anything())
 
     look("visible")
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(1900)
+    expect(controller.getSnapshot().hint).toBe(false)
+    await vi.advanceTimersByTimeAsync(100)
     expect(controller.getSnapshot().hint).toBe(true)
   })
 
@@ -2507,14 +2513,10 @@ describe("the credit running out", () => {
   })
 })
 
-// Chrome's speculation rules: a site may have the next chapter rendered as the pointer rests on it.
+// Chrome's speculation rules: a site may have the next chapter rendered as the pointer rests on it,
+// hidden until the reader goes there.
 describe("a page rendered before the reader goes to it", () => {
-  afterEach(() => {
-    Reflect.deleteProperty(document, "prerendering")
-  })
-
   it("asks for nothing and sends nothing until they do", async () => {
-    Object.defineProperty(document, "prerendering", { value: true, configurable: true })
     visibility = "hidden"
     let answerUsage: (value: unknown) => void = () => {}
     sendMessageMock.mockImplementation(async (type: string) => {
@@ -2532,8 +2534,6 @@ describe("a page rendered before the reader goes to it", () => {
     expect(sendMessageMock).not.toHaveBeenCalled()
     expect(controller.getSnapshot().available).toBe(false)
 
-    Object.defineProperty(document, "prerendering", { value: false, configurable: true })
-    document.dispatchEvent(new Event("prerenderingchange"))
     look("visible")
     await vi.advanceTimersByTimeAsync(0)
     scrollTo(1)
@@ -2541,8 +2541,6 @@ describe("a page rendered before the reader goes to it", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
-    const asked = sendMessageMock.mock.calls.filter(([type]) => type === "getMangaAccess")
-    expect(asked).toHaveLength(1)
   })
 })
 

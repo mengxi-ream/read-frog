@@ -894,15 +894,12 @@ export class MangaController {
 
   // ---------------------------------------------------------------- access, turning on and off
 
-  private askAccess = () => {
-    if (this.accessAsked || !this.site) return
-    // Chrome may render the next chapter before the reader goes to it, if they ever do: until
-    // then nothing of it is sent, and the hint would show to nobody. (`prerendering` isn't in
-    // TypeScript's DOM types yet.)
-    if ((document as Document & { prerendering?: boolean }).prerendering === true) {
-      document.addEventListener("prerenderingchange", this.askAccess, { once: true })
-      return
-    }
+  /**
+   * Asked once the reader looks at the page: Chrome may render the next chapter before they go to
+   * it, if they ever do. Until then nothing of it is sent, and the hint would show to nobody.
+   */
+  private askAccess() {
+    if (this.accessAsked || !this.site || document.visibilityState !== "visible") return
     this.accessAsked = true
     void sendMessage("getMangaAccess", {})
       .catch(() => this.allowed)
@@ -1129,13 +1126,12 @@ export class MangaController {
   // ---------------------------------------------------------------- the hint
 
   private onVisibilityChange = () => {
-    // The reader may log in on another tab: asked about again as they come back, they needn't
+    // The reader may log in on another tab: asked again as they come back, or they would have to
     // load the page again to find the button.
-    if (document.visibilityState === "visible") this.askAccess()
-    else this.accessAsked = false
-    // A chapter opened in a tab behind isn't looked at yet: the hint waits, and so does its time.
+    if (document.visibilityState !== "visible") this.accessAsked = false
+    this.askAccess()
+    // In a tab behind nobody sees the hint, and its time waits.
     if (this.hint === "shown") this.timeHint()
-    else this.maybeScheduleHint()
   }
 
   private maybeScheduleHint() {
