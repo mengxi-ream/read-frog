@@ -101,7 +101,7 @@ function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
     send: (message: MangaPortRequest) => {
       for (const listener of onMessage) listener(message)
     },
-    translate: (id: string, priority = 2) => {
+    translate: (id: string, priority = 2, shown = { width: 800, height: 1200 }) => {
       for (const listener of onMessage) {
         listener({
           type: "translate",
@@ -111,7 +111,7 @@ function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
             url: `https://manga.example/${id}.jpg`,
             page: "https://manga.example",
             referrer: "",
-            shown: { width: 800, height: 1200 },
+            shown,
           },
           targetLanguage: "zh-Hans",
           priority,
@@ -266,6 +266,46 @@ describe("the account's token bucket", () => {
     expect(page.typesOf("p5")).not.toContain("working")
     await vi.advanceTimersByTimeAsync(1)
     expect(page.typesOf("p5")).toContain("working")
+  })
+
+  // The first page of a chapter is often its largest file, and its picture the last to be here.
+  it.each([
+    ["a page", { width: 800, height: 1200 }, 3],
+    ["a long strip", { width: 800, height: 12_000 }, 0],
+  ])(
+    "sends %s on screen before those ahead, though its picture comes last",
+    async (_, shown, rest) => {
+      const { dispatchMangaPort } = await load()
+      prepareMock.mockImplementation(async (source) => {
+        const isOnScreen = source.url.includes("on-screen")
+        if (isOnScreen) await new Promise((resolve) => setTimeout(resolve, 900))
+        const pages = isOnScreen && shown.height > 2_400 ? 5 : 1
+        return { fingerprint: source.url, page: { kind: "image", data: "AAAA" }, pages }
+      })
+      translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+      const page = connect(dispatchMangaPort)
+      page.translate("on-screen", 0, shown)
+      const ahead = ["p2", "p3", "p4", "p5"]
+      for (const [index, id] of ahead.entries()) page.translate(id, 2 + index)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentInputs()).toHaveLength(rest)
+      await vi.advanceTimersByTimeAsync(900)
+      expect(page.typesOf("on-screen")).toEqual(["working", "result"])
+      for (const id of ahead.slice(rest))
+        expect(new Set(page.typesOf(id))).toEqual(new Set(["queued"]))
+    },
+  )
+
+  it("keeps no turn for a page whose picture can't be had", async () => {
+    const { dispatchMangaPort } = await load()
+    prepareMock.mockRejectedValueOnce(new Error("404"))
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    page.translate("on-screen", 0)
+    for (const id of ["p2", "p3", "p4", "p5"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("on-screen")).toEqual(["failure"])
+    expect(page.typesOf("p5").at(-1)).toBe("result")
   })
 
   it("gives a turn back when the answer came whole from the cache", async () => {
@@ -641,6 +681,56 @@ describe("leaving a page", () => {
       expect(page.typesOf("p6").at(-1)).toBe("result")
     },
   )
+
+  const unanswered = ({ signal }: { signal: AbortSignal }) =>
+    new Promise<never>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason))
+    })
+  /** The answer begins as soon as the server has the request, and then says `parts`. */
+  async function* answering(parts: unknown[], options: { signal: AbortSignal }) {
+    yield* parts
+    yield* pending(options)
+  }
+
+  // The next chapter, opened a moment after this one, with another tab's page under way.
+  it.each<[string, (...call: Call) => unknown, number]>([
+    [
+      "before the server answered whether it knows them",
+      (_input, options) => answering([], options),
+      3,
+    ],
+    [
+      "with their pictures on their way",
+      ({ page }, options) => (page ? unanswered(options) : Promise.reject(imageRequired())),
+      3,
+    ],
+    [
+      "as the server worked on them",
+      ({ page }, options) => (page ? answering([], options) : Promise.reject(imageRequired())),
+      0,
+    ],
+    [
+      "as the server translated them, having read them for another reader",
+      (_input, options) => answering([ERASED], options),
+      0,
+    ],
+  ])("has the turns of pages stopped %s that the server didn't take", async (_, serve, left) => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async (_input, options) => unanswered(options))
+    connect(dispatchMangaPort).translate("other")
+    await vi.advanceTimersByTimeAsync(0)
+    translateMock.mockImplementation(async (...call) => await serve(...call))
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+    page.disconnect()
+
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const next = connect(dispatchMangaPort)
+    for (const id of ["n1", "n2", "n3", "n4"]) next.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next.posted.filter(({ type }) => type === "result")).toHaveLength(left)
+  })
 
   it("lets a picture on its way get there when the reader scrolls past its page", async () => {
     const { dispatchMangaPort } = await load()

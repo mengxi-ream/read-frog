@@ -84,6 +84,47 @@ describe("mangaUploadQueue", () => {
     expect(went.map((entry) => entry.id)).toEqual(["first", "strip", "page"])
   })
 
+  // Its picture is being fetched, and those of the pages ahead came first.
+  it("keeps the tokens of a page that is still to come from those behind it", async () => {
+    const start = Date.now()
+    const queue = new MangaUploadQueue(RATE)
+    const { went, add } = track(queue, start)
+    queue.expect("on-screen", 1, 0)
+    for (const [index, id] of ["a", "b", "c", "d"].entries()) void add(id, 1, 2 + index)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(went.map((entry) => entry.id)).toEqual(["a", "b", "c"])
+    expect(queue.isWaiting("on-screen")).toBe(false)
+    expect(queue.startsAt("d")).toBe(start + 5_000)
+
+    void add("on-screen", 1, 0)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(went.at(-1)).toEqual({ id: "on-screen", at: 300 })
+    await vi.advanceTimersByTimeAsync(4_700)
+    expect(went.at(-1)).toEqual({ id: "d", at: 5_000 })
+  })
+
+  it("lets those behind have the tokens of a page that comes to nothing, or falls behind", async () => {
+    const queue = new MangaUploadQueue(RATE)
+    const { went, add } = track(queue, Date.now())
+    queue.expect("strip", 4, 0)
+    void add("a", 4, 2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(went).toEqual([])
+    // Its picture can't be had.
+    expect(queue.cancel("strip", new Error("404"))).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(went.map((entry) => entry.id)).toEqual(["a"])
+
+    await vi.advanceTimersByTimeAsync(20_000)
+    queue.expect("passed", 4, 0)
+    void add("b", 4, 2)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(went).toHaveLength(1)
+    queue.setPriority("passed", 3)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(went.map((entry) => entry.id)).toEqual(["a", "b"])
+  })
+
   it("moves a waiting request up when its page comes on screen", async () => {
     const start = Date.now()
     const queue = new MangaUploadQueue(RATE)

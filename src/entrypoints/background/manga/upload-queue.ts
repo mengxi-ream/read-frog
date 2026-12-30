@@ -24,8 +24,8 @@ interface Waiter {
   /** When it came, which breaks ties of priority: first come, first served. */
   order: number
   deadline: number
-  resolve: () => void
-  reject: (error: unknown) => void
+  /** Null while the page's picture is on its way: when its turn comes, its tokens are kept for it. */
+  turn: { resolve: () => void; reject: (error: unknown) => void } | null
 }
 
 /**
@@ -46,7 +46,8 @@ interface Waiter {
  * A request for a page costs `min(pages, burst)` tokens. Waiting requests go in priority order,
  * lowest number first: the page on screen is 0. The head of the line waits for its tokens even
  * when a cheaper page behind it could go now: the page nearer the reader comes first, as the
- * design asks.
+ * design asks. So a page is in the line before its picture is here (`expect`): those behind it
+ * whose pictures come sooner go with the tokens it leaves.
  *
  * Tokens may go below zero: after a refusal the server said how long until `cost` tokens are
  * there, and the count is set so that it reaches `cost` then.
@@ -92,17 +93,20 @@ export class MangaUploadQueue {
    */
   acquire(id: string, cost: number, priority: number, deadline: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      this.waiters.push({
-        id,
-        cost: Math.min(cost, this.rate.burst),
-        priority,
-        order: this.nextOrder++,
-        deadline,
-        resolve,
-        reject,
-      })
-      this.pump()
+      this.join({ id, cost, priority, deadline, turn: { resolve, reject } })
     })
+  }
+
+  /** Keeps a place in the line for a page whose picture is still to come, until `acquire` or `cancel`. */
+  expect(id: string, cost: number, priority: number): void {
+    this.join({ id, cost, priority, deadline: Number.POSITIVE_INFINITY, turn: null })
+  }
+
+  private join(waiter: Omit<Waiter, "order">): void {
+    this.waiters = this.waiters.filter(({ id }) => id !== waiter.id)
+    const cost = Math.min(waiter.cost, this.rate.burst)
+    this.waiters.push({ ...waiter, cost, order: this.nextOrder++ })
+    this.pump()
   }
 
   setPriority(id: string, priority: number): void {
@@ -112,18 +116,18 @@ export class MangaUploadQueue {
     this.pump()
   }
 
-  /** Takes a waiting request out of the line; false when it was not waiting. */
+  /** Takes a request out of the line, or the place kept for one; false when it was not in it. */
   cancel(id: string, reason: unknown): boolean {
     const index = this.waiters.findIndex((candidate) => candidate.id === id)
     if (index === -1) return false
     const [waiter] = this.waiters.splice(index, 1)
-    waiter!.reject(reason)
+    waiter!.turn?.reject(reason)
     this.pump()
     return true
   }
 
   isWaiting(id: string): boolean {
-    return this.waiters.some((candidate) => candidate.id === id)
+    return this.waiters.some((candidate) => candidate.id === id && candidate.turn !== null)
   }
 
   /** The server took held tokens: it has an upload, or translated the page a probe asked for. */
@@ -197,21 +201,30 @@ export class MangaUploadQueue {
     const now = this.now()
     for (const waiter of this.waiters.filter((candidate) => candidate.deadline <= now)) {
       this.waiters.splice(this.waiters.indexOf(waiter), 1)
-      waiter.reject(new MangaQueueBusyError())
+      waiter.turn?.reject(new MangaQueueBusyError())
     }
-    let head = this.sorted()[0]
-    while (head && this.tokens - this.held >= head.cost) {
-      this.held += head.cost
-      this.waiters.splice(this.waiters.indexOf(head), 1)
-      head.resolve()
-      head = this.sorted()[0]
+    let kept = 0
+    let head: Waiter | undefined
+    for (const waiter of this.sorted()) {
+      if (this.tokens - this.held - kept < waiter.cost) {
+        head = waiter
+        break
+      }
+      if (waiter.turn) {
+        this.held += waiter.cost
+        this.waiters.splice(this.waiters.indexOf(waiter), 1)
+        waiter.turn.resolve()
+      } else {
+        kept += waiter.cost
+      }
     }
     if (head) {
       // The bucket fills to the burst at most: past that, the head waits for a held request to
-      // settle, which pumps again.
+      // settle, or for a picture that tokens are kept for, and both pump again.
+      const needed = head.cost + this.held + kept
       const refillIn =
-        head.cost + this.held <= this.rate.burst
-          ? (head.cost - (this.tokens - this.held)) * this.rate.refillMs
+        needed <= this.rate.burst
+          ? (needed - this.tokens) * this.rate.refillMs
           : Number.POSITIVE_INFINITY
       const deadlineIn = Math.min(...this.waiters.map((waiter) => waiter.deadline)) - now
       const wait = Math.min(refillIn, deadlineIn)

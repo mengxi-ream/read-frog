@@ -95,13 +95,15 @@ function uploadSize({ page }: MangaTranslatePageInput): number {
  * Asks for a page and reads the answer: `erased` and `translated` in either order, then
  * `done`. The page is only answered at `done`; an error anywhere before it, or a stream that
  * ends without it, fails the page, and takes nothing from the allowance. Parts of a type this
- * build doesn't know are passed over. `onArrived` is called as the answer begins: the API then
- * has all of the request.
+ * build doesn't know are passed over. `onTaken` is called, more than once, when the API has taken
+ * the tokens, as far as the answer tells: as it begins for a request with the picture, all of
+ * which the API then has, and at its first part for one without. That answer begins before the
+ * API has looked for the page, and has no parts when it doesn't know it.
  */
 export async function requestMangaPage(
   input: MangaTranslatePageInput,
   signal: AbortSignal,
-  onArrived: () => void,
+  onTaken: () => void,
 ): Promise<MangaPageAnswer> {
   const tooLong = new AbortController()
   const giveUpIn = (ms: number) => setTimeout(() => tooLong.abort(), ms)
@@ -115,8 +117,9 @@ export async function requestMangaPage(
     })
     clearTimeout(timer)
     timer = giveUpIn(MANGA_STREAM_TIMEOUT_MS)
-    onArrived()
+    if (input.page) onTaken()
     for await (const raw of stream) {
+      onTaken()
       const part = MangaPagePartSchema.safeParse(raw)
       if (!part.success) continue
       if (part.data.type === "erased") erased = part.data

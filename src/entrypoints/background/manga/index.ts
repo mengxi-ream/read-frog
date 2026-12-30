@@ -10,7 +10,12 @@ import type {
   MangaReadFailure,
   MangaSourceRequest,
 } from "@/utils/manga/protocol"
-import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, MangaUsageSchema } from "@read-frog/api-contract"
+import {
+  MANGA_RATE_BURST,
+  MANGA_RATE_REFILL_MS,
+  mangaPageCount,
+  MangaUsageSchema,
+} from "@read-frog/api-contract"
 import { z } from "zod"
 import { browser, storage } from "#imports"
 import { readApiSession } from "@/utils/auth/api-session"
@@ -125,17 +130,25 @@ function refusedBeforeBucket(failure: MangaCallFailure): boolean {
   return REFUSED_BEFORE_BUCKET.includes(failure.code)
 }
 
+/** What a page counts, as far as that can be told before its picture is here. */
+function expectedPages(source: MangaSourceRequest): number {
+  const size = source.kind === "canvas" ? source : source.shown
+  return size?.width && size.height ? mangaPageCount(size.width, size.height) : 1
+}
+
 async function translatePage(
   job: Job,
   source: MangaSourceRequest,
   targetLanguage: string,
 ): Promise<void> {
   const { signal } = job.controller
+  queue.expect(job.id, queue.costOf(expectedPages(source)), job.priority)
   let prepared: PreparedMangaPage
   try {
     prepared = await prepareMangaPage(source, signal)
   } catch (error) {
     if (signal.aborted) return
+    queue.cancel(job.id, error)
     if (error instanceof MangaSkippedPageError) {
       const failure: MangaFailure = { kind: "skipped", isLayer: error.isLayer }
       post(job.port, { type: "failure", id: job.id, failure })
@@ -189,20 +202,16 @@ async function translatePage(
       const answer = await requestMangaPage(
         withPage ? { fingerprint, targetLanguage, page } : { fingerprint, targetLanguage },
         signal,
-        () => {
-          if (withPage) take()
-        },
+        take,
       )
-      if (answer.done.cached) returnTokens(taken, cost)
-      else take()
+      if (answer.done.cached) queue.giveBack(cost)
       rememberUsage(answer.done.usage)
       post(job.port, { type: "result", id: job.id, result: answer.result })
       return
     } catch (error) {
       job.sent = false
       if (signal.aborted) {
-        // The server may have taken them before it stopped.
-        take()
+        if (!taken) queue.release(cost)
         return
       }
       const failure = classifyMangaError(error)
