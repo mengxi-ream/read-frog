@@ -2882,7 +2882,7 @@ manga:
       title: "Kalan sayfalar bu görsele yetmiyor"
       description: "Kalan sayfa: $1. Bu uzun görsel $2 sayfa sayılır."
     credit:
-      description: "Manga çevirisi de bu kotadan kullanır. Kalan manga sayfalarınız duruyor; kota sıfırlanınca devam edebilirsiniz."
+      description: "Manga çevirisi de bu kotadan kullanır. Kota sıfırlanınca devam edebilirsiniz."
   toast:
     notFound:
       title: "Bu sayfada henüz manga sayfası bulunamadı"

@@ -200,8 +200,8 @@ describe("the pools an account's pages come from", () => {
     [
       "given pages",
       [
-        { ...GIVEN, ...DATES, expiresAt },
         { ...PLAN, ...DATES },
+        { ...GIVEN, ...DATES, expiresAt },
       ],
     ],
     ["a source added after this build", [{ ...GIVEN, ...DATES, source: "later" }]],
