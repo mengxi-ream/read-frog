@@ -521,6 +521,40 @@ describe("following the reader", () => {
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
   })
 
+  // A site that shows its pages once they have loaded, and the first one never does.
+  it("sends them after a few seconds all the same when nothing in it shows", async () => {
+    const controller = await load()
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(sentPages()).toEqual([])
+    await vi.advanceTimersByTimeAsync(1_100)
+    expect(sentPages()).toEqual([2, 3, 4, 5])
+
+    // Counted anew once one was on screen.
+    scrollTo(5)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sentPages()).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
+    seeOnly(null)
+    scrollTop = 0
+    pages()[9]!.dispatchEvent(new Event("load"))
+    controller.turnOff(true)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(sentPages()).toHaveLength(8)
+  })
+
+  it("waits for one as long again after the reader was where there is none", async () => {
+    const controller = await load()
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(3_000)
+    scrollTop = pages().length * PAGE_HEIGHT
+    await vi.advanceTimersByTimeAsync(3_000)
+    scrollTop = 0
+    pages()[9]!.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(sentPages()).toEqual([])
+  })
+
   it("sends none ahead that loads while those on screen are still being read", async () => {
     for (const page of pages().slice(2)) page.setAttribute("data-loading", "")
     const controller = await load()

@@ -49,7 +49,7 @@ const MIN_DISPLAY_PX = 150
 const PAGES_AHEAD = 4
 /** The reader stays this long before the pages that came into view are sent. */
 const DWELL_MS = 500
-/** Pages ahead wait this long at most for the picture of one on screen that isn't there yet. */
+/** Pages ahead wait this long at most for one in the window to show, or for its picture to come. */
 const MAX_HOLD_MS = 5000
 /** Turned on, and no page found this long after: the reader is told. */
 const NOT_FOUND_AFTER_MS = 3000
@@ -279,6 +279,8 @@ export class MangaController {
 
   private readonly pages = new Map<MangaPageElement, Page>()
   private ordered: Page[] | null = null
+  /** Since when a page lies in the window and none is on screen. */
+  private noneShownSince: number | null = null
   /** The background's requests under way, by id: also those of sent pages that were let go of. */
   private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
@@ -749,8 +751,9 @@ export class MangaController {
     }
     this.updateOnScreen()
     for (const page of this.laidOver()) page.overlay.align(true)
-    // Not every canvas says that it was drawn.
-    if ([...this.pages.values()].some((page) => page.waitingSince !== null)) this.lookAgain()
+    // Nothing else tells of some canvases that they are drawn, nor when `MAX_HOLD_MS` is over.
+    const isWaiting = [...this.pages.values()].some((page) => page.waitingSince !== null)
+    if (isWaiting || this.noneShownSince !== null) this.lookAgain()
     if (this.showing) {
       for (const page of this.pages.values()) if (page.onScreen) this.lookForRedraw(page)
     }
@@ -1275,14 +1278,18 @@ export class MangaController {
     const onScreen = ordered.filter((page) => page.onScreen)
     let next: number
     if (onScreen.length > 0) {
+      this.noneShownSince = null
       let current = onScreen[0]!
       for (const page of onScreen) if (page.visibleArea > current.visibleArea) current = page
       for (const page of onScreen) wanted.set(page, page === current ? 0 : 1)
       next = ordered.indexOf(onScreen.at(-1)!) + 1
     } else {
       // One in the window that isn't on screen will be, and goes first then: the browser hasn't
-      // told of it yet, or the site fades it in.
-      if (ordered.some(isInWindow)) return wanted
+      // told of it yet, or the site fades it in once its picture is there, if that ever comes.
+      this.noneShownSince = ordered.some(isInWindow) ? (this.noneShownSince ?? Date.now()) : null
+      if (this.noneShownSince !== null && Date.now() - this.noneShownSince < MAX_HOLD_MS) {
+        return wanted
+      }
       // The pages below the window are still to come. In a reader that goes sideways none is
       // below it, and the pages the reader passed are as high up as the others.
       next = ordered.findIndex(
