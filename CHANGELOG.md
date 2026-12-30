@@ -1,5 +1,35 @@
 # @read-frog/extension
 
+## 1.72.0
+
+### Minor Changes
+
+- [#2809](https://github.com/mengxi-ream/read-frog/pull/2809) [`b7f97bd`](https://github.com/mengxi-ream/read-frog/commit/b7f97bd3226377a538945a56656b24d9cd16abfe) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): translate manga pages in place on manga sites, for the accounts it's open to so far. A button in the frog's tab on a supported reading page translates the page on screen and the next four as you read; each page shows a small bar (translating, queued, done, failed), holding the eye shows the original, and a page or all pages can go back to the original. Built-in AI only: pages count against an allowance of their own, shown on the usage page, and each uses a little Built-in AI credit too.
+
+### Patch Changes
+
+- [#2846](https://github.com/mengxi-ream/read-frog/pull/2846) [`706cf5c`](https://github.com/mengxi-ream/read-frog/commit/706cf5c063d91e11c557f1601f4dc62df95215b0) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(background): keep sign-in working in browsers without right-click menus for extensions
+
+- [#2851](https://github.com/mengxi-ream/read-frog/pull/2851) [`339b6b6`](https://github.com/mengxi-ream/read-frog/commit/339b6b6291c31828f413ed4bb64d42d56a74c9a7) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - chore: update ui
+
+- [#2853](https://github.com/mengxi-ream/read-frog/pull/2853) [`baa8c04`](https://github.com/mengxi-ream/read-frog/commit/baa8c046ea4f8fc2370e236be5f604b7b950ff38) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(translation): keep Korean words whole at line ends in translations and subtitles
+
+- [#2856](https://github.com/mengxi-ream/read-frog/pull/2856) [`70559b8`](https://github.com/mengxi-ream/read-frog/commit/70559b8ecd0e317404771207254f38d725962a50) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): send no page after the browser's Back once manga translation was turned off or the month's pages ran out, load the next pages again at a chapter's start after its end was read, and fetch pictures in private windows and Firefox containers without the normal window's login
+
+- [#2843](https://github.com/mengxi-ream/read-frog/pull/2843) [`4bab82a`](https://github.com/mengxi-ream/read-frog/commit/4bab82a2730821444f1fcbd0fe208f5c84e6ae56) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - perf(translation): use far less CPU and memory on pages full of ad iframes
+
+- [#2850](https://github.com/mengxi-ream/read-frog/pull/2850) [`e56c2de`](https://github.com/mengxi-ream/read-frog/commit/e56c2de881648e40cdd2b5358e2f6fd69776f8c8) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(popup): say when a renewal payment fails, with the deadline and a button to pay
+
+- [#2844](https://github.com/mengxi-ream/read-frog/pull/2844) [`edb67af`](https://github.com/mengxi-ream/read-frog/commit/edb67afedd6176765baddc395846ec7d81a369a3) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(selection-toolbar): show the translation popup's title in the interface language
+
+- [#2746](https://github.com/mengxi-ream/read-frog/pull/2746) [`9421201`](https://github.com/mengxi-ream/read-frog/commit/942120146517ebf49212548a4f21d89fca3ab81f) Thanks [@taiiiyang](https://github.com/taiiiyang)! - fix(subtitles): stop reporting cancelled subtitle starts as failures and say why a start failed
+
+- [#2852](https://github.com/mengxi-ream/read-frog/pull/2852) [`e83af98`](https://github.com/mengxi-ream/read-frog/commit/e83af98d0cb48172f43bfe34c0f8890ff148dde4) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - i18n: translate the popup's "Providers" row and other strings that still showed English in Japanese, Korean, Russian, Turkish, Vietnamese and Spanish
+
+- [#2848](https://github.com/mengxi-ream/read-frog/pull/2848) [`205e07d`](https://github.com/mengxi-ream/read-frog/commit/205e07dfa9c90f30d383452455e15a7f70350f77) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(subtitles): follow the video you point at, work in the media view and show the Read Frog button on X's new page
+
+- [#2842](https://github.com/mengxi-ream/read-frog/pull/2842) [`00cbf24`](https://github.com/mengxi-ream/read-frog/commit/00cbf2491d4983c71dcf63a1359a72e0b853ad6f) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(site-rules): on YouTube in bilingual mode, show the whole translation of long comments, channel posts, search result descriptions and the title in the Shorts player, instead of hiding it in the part YouTube folds away
+
 ## 1.71.2
 
 ### Patch Changes
