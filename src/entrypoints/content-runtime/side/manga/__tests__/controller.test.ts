@@ -74,9 +74,11 @@ vi.mock("../overlay", () => ({
     readonly barSlot = document.createElement("div")
     hasResult = false
     isPeeking = false
-    screenRect = null
     trail = trailMock
     constructor(readonly element: Element) {}
+    get screenRect() {
+      return this.element.getBoundingClientRect()
+    }
     align() {}
     followScroll() {}
     leavePicture() {
@@ -2325,6 +2327,27 @@ describe("a page without text", () => {
     scrollTo(1)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(translations()).toHaveLength(5)
+  })
+})
+
+describe("a finished page's bar", () => {
+  it.each([
+    ["stays out", "on the page", 400, true],
+    ["goes", "beside it", 1000, false],
+  ])("%s after its first seconds with the pointer %s", async (_, __, clientX, barOut) => {
+    const controller = await load()
+    const bar = () => controller.getSnapshot().pages[0]
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    document.dispatchEvent(new PointerEvent("pointermove", { clientX, clientY: 400 }))
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(bar()).toMatchObject({ status: "done", barOut: true, justDone: true })
+
+    // The pointer doesn't move again: only the clock tells that the time is up.
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(bar()).toMatchObject({ status: "done", barOut, justDone: false })
   })
 })
 
