@@ -132,7 +132,10 @@ export function isShown(element: Element): boolean {
   return style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0"
 }
 
-/** Where a page is looked at to see whether another lies over it, in parts of what shows of it. */
+/**
+ * Where a page is looked at to see whether another, or a curtain, lies over it, in parts of what
+ * shows of it.
+ */
 const LOOKED_AT = [
   [0.5, 0.5],
   [0.2, 0.2],
