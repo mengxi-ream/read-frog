@@ -1,54 +1,30 @@
-import type { MangaTabState } from "@/utils/manga/protocol"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useMutation } from "@tanstack/react-query"
+import { useAtom } from "jotai"
 import { manga } from "@/components/icons/animated/defs"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { i18n } from "@/utils/i18n"
+import { mangaTabAtom } from "../../atoms/manga"
 import { popupHost } from "../../host"
 import { TileButton, TileTooltipContent } from "./tile"
 
-const UNAVAILABLE: MangaTabState = { available: false, enabled: false, inPage: false }
-
-function useActiveTabId() {
-  const [tabId, setTabId] = useState<number | null>(null)
-  useEffect(() => {
-    void popupHost()
-      .readTab()
-      .then((tab) => setTabId(tab?.id ?? null))
-  }, [])
-  return tabId
-}
-
-/** Manga translation on the active tab, as the page says. */
-export function useMangaTab() {
-  const queryClient = useQueryClient()
-  const tabId = useActiveTabId()
-  const key = ["mangaTabState", tabId] as const
-  const { data: state = UNAVAILABLE } = useQuery({
-    queryKey: key,
-    queryFn: () => popupHost().getMangaTabState(tabId!),
-    enabled: tabId !== null,
-    retry: false,
-    meta: { suppressToast: true },
-  })
+/** Manga translation on a manga site's reading page, on or off, as the page's own manga button. */
+export function MangaTile() {
+  const [state, setState] = useAtom(mangaTabAtom)
   const toggle = useMutation({
-    mutationFn: (next: boolean) => popupHost().setMangaEnabled(tabId!, next),
-    onSuccess: (next) => {
-      queryClient.setQueryData(key, next)
-      // What happens next is on the page: the translation, or a dialog to log in.
-      popupHost().close()
+    mutationFn: async ({ enabled }: { enabled: boolean; byKeyboard: boolean }) => {
+      const tab = await popupHost().readTab()
+      if (!tab) throw new Error("The popup has no tab")
+      return popupHost().setMangaEnabled(tab.id, enabled)
+    },
+    onSuccess: (next, { byKeyboard }) => {
+      setState(next)
+      // What happens next is on the page: the translation, or a dialog to log in. After a click
+      // the page has the keyboard too, as after one on its own manga button: with the focus on
+      // the gear, Space would open the popup again instead of reading on.
+      popupHost().close({ returnFocus: byKeyboard })
     },
     meta: { suppressToast: true },
   })
-  return { state, toggle }
-}
-
-/**
- * The way to manga translation when the floating button, and the manga button above it, are off
- * on a manga site's reading page.
- */
-export function MangaTile({ tab }: { tab: ReturnType<typeof useMangaTab> }) {
-  const { state, toggle } = tab
   const name = i18n.t("manga.button.translate")
   return (
     <Tooltip>
@@ -59,15 +35,15 @@ export function MangaTile({ tab }: { tab: ReturnType<typeof useMangaTab> }) {
             label={name}
             variant={state.enabled ? "outline-accent" : "outline"}
             aria-pressed={state.enabled}
-            onClick={() => {
-              if (!toggle.isPending) toggle.mutate(!state.enabled)
+            onClick={(event) => {
+              if (toggle.isPending) return
+              // A click made with Enter or Space has no count.
+              toggle.mutate({ enabled: !state.enabled, byKeyboard: event.detail === 0 })
             }}
           />
         }
       />
-      <TileTooltipContent>
-        {state.enabled ? i18n.t("manga.button.on") : i18n.t("manga.button.translate")}
-      </TileTooltipContent>
+      <TileTooltipContent>{state.enabled ? i18n.t("manga.button.on") : name}</TileTooltipContent>
     </Tooltip>
   )
 }

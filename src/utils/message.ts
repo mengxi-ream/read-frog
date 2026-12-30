@@ -191,6 +191,8 @@ interface ProtocolMap {
    */
   getOwnTabDifficultWordsState: () => DifficultWordsTabState
   setOwnTabDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  getOwnTabMangaState: () => MangaTabState
+  setOwnTabMangaEnabled: (data: { enabled: boolean }) => MangaTabState
   toggleOwnTabPageTranslationDiagnostics: () => void
   // config
   getInitialConfig: () => Config | null
@@ -226,7 +228,7 @@ interface ProtocolMap {
   recordMangaCanvases: () => void
   /** A canvas page's source file the page may not fetch, as base64. */
   fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
-  // to a tab's top frame, from the popup: its tile where the floating button is off
+  // to a tab's top frame, for the popup's tile
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState
   // glossary — the terms live in IndexedDB, which a content script cannot open,

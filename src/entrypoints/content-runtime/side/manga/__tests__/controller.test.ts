@@ -1488,6 +1488,17 @@ describe("the hint at the button", () => {
     expect(controller.getSnapshot().hint).toBe(false)
   })
 
+  // It says to click the button, which would turn manga off again.
+  it("goes when manga is turned on from the popup, without counting as clicked", async () => {
+    const controller = await loadWithHint()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().hint).toBe(true)
+
+    await controller.setEnabledFromPopup(true)
+    expect(controller.getSnapshot()).toMatchObject({ enabled: true, hint: false })
+    expect(sendMessageMock).not.toHaveBeenCalledWith("reportSiteIntroAction", expect.anything())
+  })
+
   // The frog's × and lock stay away while it shows.
   it("goes with its button when the reader leaves the chapter", async () => {
     const stopListening = setupUrlChangeListener()
