@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/base-ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { TRANSLATION_MODES } from "@/types/config/translate"
+import { trackTranslationModeChanged } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { getTranslationOnlyBlockedReason } from "@/utils/providers/translation-only-gate"
@@ -28,9 +29,10 @@ export function TranslationModeSelect() {
     <Select
       value={mode}
       onValueChange={(nextMode: TranslationMode | null) => {
-        if (!nextMode) return
+        if (!nextMode || nextMode === mode) return
         if (nextMode === "translationOnly" && translationOnlyBlockedReason !== null) return
         void setTranslateConfig({ mode: nextMode })
+        void trackTranslationModeChanged({ translation_mode: nextMode, surface: "options" })
       }}
     >
       <SelectTrigger size="sm">

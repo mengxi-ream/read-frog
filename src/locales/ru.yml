@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: "Текущий режим: только перевод"
         action: Нажмите, чтобы переключиться на двуязычный
+  translationModeMenu:
+    bilingual:
+      name: Двуязычный
+      description: Перевод под оригиналом
+    translationOnly:
+      name: Только перевод
+      description: Перевод вместо оригинала
   hub:
     tooltip: Переводите текст несколькими моделями одновременно
   usage:

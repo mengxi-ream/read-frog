@@ -37,6 +37,12 @@ beforeEach(async () => {
 describe("readPopupStartupState", () => {
   it("reads the tab's state from storage, without a message the background would have to wake up for", async () => {
     await setPageTranslationEnabled(TAB.id!, true, TAB.url)
+    await storage.setItem("local:popupModeSwitch", { variant: "test", exposed: false })
+    await storage.setItem("local:extensionExperiments", {
+      askedAt: 0,
+      answered: true,
+      running: { "popup-mode-switch": true },
+    })
     const runtimeSend = vi.spyOn(fakeBrowser.runtime, "sendMessage")
 
     const state = await readPopupStartupState()
@@ -47,10 +53,27 @@ describe("readPopupStartupState", () => {
       isInBlacklist: true,
       isInWhitelist: false,
       isIgnoreTab: false,
+      popupModeSwitch: { variant: "test", running: true },
     })
     expect(state.config.uiLanguage).toBe("ja")
     expect(sendMessage).not.toHaveBeenCalled()
     expect(runtimeSend).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["has said nothing yet", null],
+    ["doesn't know the experiment", { askedAt: 0, answered: true, running: {} }],
+    [
+      "says it has stopped",
+      { askedAt: 0, answered: true, running: { "popup-mode-switch": false } },
+    ],
+  ])("doesn't take the experiment as running when the API %s", async (_, answers) => {
+    await storage.setItem("local:popupModeSwitch", { variant: "test", exposed: true })
+    await storage.setItem("local:extensionExperiments", answers)
+
+    const { popupModeSwitch } = await readPopupStartupState()
+
+    expect(popupModeSwitch).toEqual({ variant: "test", running: false })
   })
 
   it("takes a tab it cannot read as no tab, and still reads the config", async () => {
@@ -76,5 +99,6 @@ describe("readPopupStartupState", () => {
     expect(state.config).toEqual(DEFAULT_CONFIG)
     expect(state.themeMode).toBe("system")
     expect(state.isPageTranslated).toBe(false)
+    expect(state.popupModeSwitch).toBeNull()
   })
 })

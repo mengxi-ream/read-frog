@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
+import { trackTranslationModeChanged } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { formatHotkeyParts } from "@/utils/os"
@@ -55,6 +56,7 @@ export default function TranslationModeSelector() {
   const handleModeToggle = () => {
     if (nextModeBlocked) return
     void setTranslateConfig({ mode: nextMode })
+    void trackTranslationModeChanged({ translation_mode: nextMode, surface: "popup" })
   }
 
   return (

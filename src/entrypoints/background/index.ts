@@ -48,6 +48,7 @@ import { newUserGuide } from "./new-user-guide"
 import { setupNotebasePendingSaveProcessor } from "./notebase-pending-save"
 import { setupPageTranslationHandlers } from "./page-translation"
 import { setupPdfReaderHandoff } from "./pdf-reader-handoff"
+import { joinPopupModeSwitch, setupPopupModeSwitchHandler } from "./popup-mode-switch"
 import { proxyFetch } from "./proxy-fetch"
 import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidden"
 import { setupSidePanelMessageHandler, syncSidePanelEnabled } from "./side-panel"
@@ -74,6 +75,13 @@ export default defineBackground({
       // install time is ever recorded, and it must not be lost to a service worker dying
       // during the slower work below.
       await ensureInstalledAtRecorded()
+
+      // Before the guide tab opens below: its steps send people to the popup.
+      if (details.reason === "install") {
+        await joinPopupModeSwitch().catch((error: unknown) => {
+          log.warn("Could not draw this install's experiment arm", { error })
+        })
+      }
 
       await ensureInitializedConfig()
 
@@ -183,6 +191,7 @@ export default defineBackground({
 
     newUserGuide()
     setupFeatureUsedEventHandlers()
+    setupPopupModeSwitchHandler()
     translationMessage()
     registerActionIconListeners()
 

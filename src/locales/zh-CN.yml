@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: 当前为仅译文
         action: 点击切换为双语对照
+  translationModeMenu:
+    bilingual:
+      name: 双语对照
+      description: 原文下面显示译文
+    translationOnly:
+      name: 仅译文
+      description: 用译文替换原文
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   usage:

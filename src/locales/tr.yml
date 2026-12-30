@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: "Geçerli mod: Yalnızca çeviri"
         action: İki dilli moda geçmek için tıklayın
+  translationModeMenu:
+    bilingual:
+      name: İki dilli
+      description: Orijinalin altında çeviri
+    translationOnly:
+      name: Yalnızca çeviri
+      description: Orijinalin yerine çeviri
   hub:
     tooltip: Birden fazla çeviri modeliyle aynı anda metin çevirin
   usage:

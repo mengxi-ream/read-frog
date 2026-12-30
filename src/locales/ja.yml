@@ -276,6 +276,13 @@ popup:
       translationOnly:
         current: 現在は翻訳のみ
         action: クリックしてバイリンガルへ切り替え
+  translationModeMenu:
+    bilingual:
+      name: バイリンガル
+      description: 原文の下に翻訳を表示
+    translationOnly:
+      name: 翻訳のみ
+      description: 原文を翻訳に置き換え
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
   usage:
