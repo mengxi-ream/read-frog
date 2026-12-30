@@ -6478,5 +6478,13 @@
       "images": [".reading-content .page-break img.wp-manga-chapter-img"]
     },
     "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-myreadingmanga",
+    "matches": "myreadingmanga.info",
+    "manga": {
+      "images": ["body.single-post .entry-content img.img-myreadingmanga"]
+    },
+    "minExtensionVersion": "1.71.3"
   }
 ]
