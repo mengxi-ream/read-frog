@@ -158,6 +158,94 @@ it.each([
   expect(resolveMangaSite(elsewhere, BUILT_IN_SITE_RULES, [], [])).toBeNull()
 })
 
+// Readers as these sites build them, and what lies around the pages. `data-page` marks the pages.
+describe("readers that were built anew", () => {
+  const LAZY_SVG = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3C/svg%3E"
+  it.each([
+    {
+      site: "hentairox.com",
+      chapter: "https://hentairox.com/g/1/2/",
+      reader: `<main id="readerApp"><div id="readerAnchor" class="reader_img">
+        <img id="readerImg" data-page src="https://m1.example/2.webp"></div></main>`,
+      elsewhere: {
+        url: "https://hentairox.com/gallery/1/",
+        html: `<div class="container"><a href="/g/1/1/"><img class="image" src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "rawdex.net",
+      chapter: "https://rawdex.net/manga/some-series/2/",
+      reader: `<div class="rdx-ad-slot"><img src="/advert.gif"></div>
+        <div class="rdx-reader-mode-content--list"><div class="rdx-longstrip-pages">
+        <figure class="rdx-reader-page"><img class="wp-manga-chapter-img" data-page src="/1.webp"></figure>
+        <figure class="rdx-reader-page"><img class="wp-manga-chapter-img" data-page src="/2.webp" loading="lazy"></figure>
+        </div></div>`,
+      elsewhere: {
+        url: "https://rawdex.net/manga/some-series/",
+        html: `<a href="/manga/some-series/"><img class="wp-post-image" src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "topcomicporno.com",
+      chapter: "https://topcomicporno.com/manga/some-series/capitulo-2/",
+      reader: `<div class="mq-reader-pages">
+        <figure class="mq-reader-page"><img class="wp-manga-chapter-img" data-page src="/1.webp"></figure>
+        <figure class="mq-reader-page"><img class="wp-manga-chapter-img" data-page src="http://topcomicporno.com/2.webp"></figure>
+        </div>`,
+      elsewhere: {
+        url: "https://topcomicporno.com/manga/some-series/",
+        html: `<a href="/manga/some-series/"><img class="wp-post-image" src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "asurascanz.com",
+      chapter: "https://asurascanz.com/some-series-chapter-4/",
+      reader: `<div id="readerarea"><p><img data-page src="/1.jpg"><img class="lazyload" src="${LAZY_SVG}"></p></div>
+        <div class="listupd"><a href="/manga/other/"><img class="ts-post-image" src="/cover.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://asurascanz.com/manga/some-series/",
+        html: `<div class="listupd"><a href="/manga/other/"><img class="ts-post-image" src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "18mh.net",
+      chapter: "https://18mh.net/comic/chapter/1/5",
+      reader: `<section class="jm-rd-pages">
+        <div class="jm-rd-frame"><img data-page src="blob:https://18mh.net/1"></div>
+        <div class="jm-rd-frame"><img src="/static/frontend/images/loading.svg"></div></section>
+        <div class="apd"><a href="/advert"><img class="apd__girl-pc" src="/advert.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://18mh.net/comic/detail/1",
+        html: `<a href="/comic/chapter/1/5"><img src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "www.wmanhua.com",
+      chapter: "https://www.wmanhua.com/chapter/1-2.html",
+      reader: `<div id="comicPages"><div class="comic-ad-banner"><a href="/advert"><img src="/advert.png"></a></div>
+        <div class="page-img"><img class="chapter-image" data-page src="/1.webp"></div>
+        <div class="page-img is-loading"><img class="chapter-image" src="/resource/image/loading.svg"></div></div>`,
+      elsewhere: {
+        url: "https://www.wmanhua.com/comic/1.html",
+        html: `<a href="/chapter/1-2.html"><img src="/cover.jpg"></a>`,
+      },
+    },
+  ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
+    const pagesAt = (url: string, html: string) => {
+      const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
+      document.body.innerHTML = html
+      if (!site) return []
+      return [...document.querySelectorAll<HTMLImageElement>(site.imageSelector)].filter(
+        ({ src }) => !site.ignoreSources.some((source) => src.includes(source)),
+      )
+    }
+    const pages = pagesAt(chapter, reader)
+    expect(pages.length).toBeGreaterThan(0)
+    expect(pages).toEqual([...document.querySelectorAll("[data-page]")])
+    expect(pagesAt(elsewhere.url, elsewhere.html)).toEqual([])
+  })
+})
+
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
 it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovideo.jp/watch/mg1"])(
   "is a canvas site where Nico Nico Manga is now: %s",
