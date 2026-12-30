@@ -3024,7 +3024,7 @@ manga:
       title: "Not enough pages left for this one"
       description: "Pages left: $1. This long page counts as $2."
     credit:
-      description: "Translating manga uses some of it too. The manga pages you have left are still there once it resets."
+      description: "Translating manga uses some of it too. It can go on once the quota resets."
   toast:
     notFound:
       title: "No manga pages found on this page yet"
