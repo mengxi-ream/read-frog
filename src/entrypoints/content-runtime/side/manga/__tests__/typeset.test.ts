@@ -197,12 +197,34 @@ describe("columns", () => {
     "ちょっと、ラーメン食べてっちゃったの〜？",
   ])("never starts a column with what belongs to the one before: %s", (text) => {
     for (const height of [30, 40, 50, 60, 70]) {
-      const { columns } = fitVertical(text, 200, height, 10)
+      const { columns } = fitVertical(text, 200, height, 10, 10)
       expect(columns.flat()).toEqual(columnCells(text))
       for (const column of columns) {
         expect("︐︑︒︓︔︕︖︙︶﹂﹄︾︴丨ょっゃ").not.toContain(column[0])
       }
     }
+  })
+
+  const columnsOf = (...args: Parameters<typeof fitVertical>) => {
+    const { size, columns } = fitVertical(...args)
+    return [size, ...columns.map((column) => column.join(""))]
+  }
+
+  it("keeps a number or a word in one column", () => {
+    const text = "每年有8000人从全国81所医科大学毕业"
+    expect(columnsOf(text, 190, 260, 38, 12)).toEqual([
+      38,
+      "每年有",
+      "8000人从",
+      "全国81所医科",
+      "大学毕业",
+    ])
+    expect(columnsOf("就能very快", 100, 180, 30, 12)).toEqual([30, "就能", "very快"])
+  })
+
+  it("makes the text smaller for it, and cuts it only where it couldn't be read whole", () => {
+    expect(columnsOf("38000日元", 100, 170, 40, 12)).toEqual([32, "38000", "日元"])
+    expect(columnsOf("38000日元", 100, 170, 40, 33)).toEqual([40, "3800", "0日元"])
   })
 
   it("sets Chinese and Japanese in columns, other languages in lines", () => {

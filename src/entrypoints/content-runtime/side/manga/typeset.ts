@@ -298,34 +298,65 @@ export function columnCells(text: string): string[] {
   return cells
 }
 
+/** Cells that stay in one column: those of a number, or of a word in Latin letters. */
+function columnWords(cells: string[]): string[][] {
+  const words: string[][] = []
+  let inWord = false
+  for (const cell of cells) {
+    const goesOn = inWord
+    inWord = /^[\p{Script=Latin}\d]+$/u.test(cell)
+    if (goesOn && inWord) words.at(-1)!.push(cell)
+    else words.push([cell])
+  }
+  return words
+}
+
+/** Fits a text into columns, cutting a word only where it would be too small to read whole. */
 export function fitVertical(
   text: string,
   width: number,
   height: number,
   maxSize: number,
+  readableSize: number,
 ): { size: number; columns: string[][] } {
   const cells = columnCells(text)
+  const words = columnWords(cells)
+  const longestWord = Math.max(...words.map((word) => word.length))
   const split = (perColumn: number) => {
-    const columns: string[][] = []
-    for (let index = 0; index < cells.length; index += perColumn) {
-      columns.push(cells.slice(index, index + perColumn))
-    }
-    for (let index = 1; index < columns.length; index++) {
-      while (columns[index]!.length > 0 && NO_COLUMN_START.has(columns[index]![0]!)) {
-        columns[index - 1]!.push(columns[index]!.shift()!)
+    const columns: string[][] = [[]]
+    let index = 0
+    let end = perColumn
+    for (const word of words) {
+      const parts = word.length > perColumn ? word.map((cell) => [cell]) : [word]
+      for (const part of parts) {
+        if (index + part.length > end && !NO_COLUMN_START.has(part[0]!)) {
+          columns.push([])
+          end = Math.min(index, end) + perColumn
+        }
+        columns.at(-1)!.push(...part)
+        index += part.length
       }
     }
-    return columns.filter((column) => column.length > 0)
+    return columns
   }
-  for (let size = Math.floor(maxSize); size >= MIN_FONT_PX; size--) {
-    const step = size * VERTICAL_STEP
-    const perColumn = Math.max(1, Math.floor(height / step))
-    // As many columns, evened out, so the last doesn't hold one stray character.
-    const count = Math.ceil(cells.length / perColumn)
-    const columns = split(Math.max(1, Math.ceil(cells.length / count)))
-    const tallest = Math.max(...columns.map((column) => column.length))
-    if (columns.length * size * COLUMN_WIDTH <= width && tallest * step <= height * 1.08) {
-      return { size, columns }
+  for (const [smallest, shortest] of [
+    [readableSize, longestWord],
+    [MIN_FONT_PX, 1],
+  ] as const) {
+    for (let size = Math.floor(maxSize); size >= smallest; size--) {
+      const step = size * VERTICAL_STEP
+      const most = Math.max(1, Math.floor(height / step))
+      // As many columns, evened out, so the last doesn't hold one stray character: each longer by
+      // no more than a word may lack to stay whole.
+      const even = Math.ceil(cells.length / Math.ceil(cells.length / most))
+      const longest = Math.min(most, even + longestWord - 1)
+      for (let perColumn = Math.max(even, shortest); perColumn <= longest; perColumn++) {
+        const columns = split(perColumn)
+        const tallest = Math.max(...columns.map((column) => column.length))
+        if (columns.length * size * COLUMN_WIDTH <= width && tallest * step <= height * 1.08) {
+          return { size, columns }
+        }
+      }
     }
   }
   const step = MIN_FONT_PX * VERTICAL_STEP
@@ -458,6 +489,7 @@ export function typesetBlock(
       area.width,
       area.height,
       largestSize(sourceSize, area),
+      options.readableSize,
     )
     return {
       mode: "vertical",
