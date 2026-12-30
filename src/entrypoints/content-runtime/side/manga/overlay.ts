@@ -247,7 +247,8 @@ interface Surroundings {
  * The lettering goes beside the picture, at the end of what holds it. There it moves, fades and
  * is clipped with the page, and lies under the site's menus as the page does, without our doing;
  * it takes no room, so nothing of the site's moves. Where the site's own rules go by a picture's
- * neighbours all the same, it goes to the end of <body> instead.
+ * neighbours all the same, it goes to the end of <body> instead; where its scripts do, the site
+ * rule says what it goes in (`holder`).
  *
  * The bar is always there: it has to be above the layers a reader lays over its pages to catch
  * clicks, and clear of its menus (./bar-place.ts).
@@ -278,6 +279,8 @@ export class MangaPageOverlay {
   constructor(
     readonly element: MangaPageElement,
     private readonly isLayer: LayerCheck,
+    /** The site rule's `holder`. */
+    private readonly holder: string | null = null,
   ) {
     this.bands.className = "rf-bands"
     this.drawing.frame.classList.add("rf-drawing")
@@ -474,7 +477,9 @@ export class MangaPageOverlay {
   private joinDrawing(container: Element): boolean {
     if (!this.prepared || !this.near) return false
     const { host } = this.drawing
-    const holder = this.element.closest("picture")?.parentElement ?? this.element.parentElement
+    const holder = this.holder
+      ? this.element.closest(this.holder)
+      : (this.element.closest("picture")?.parentElement ?? this.element.parentElement)
     const parent = this.beside && holder ? holder : container
     if (host.parentNode === parent) return false
     const before = layoutPlace(this.element)

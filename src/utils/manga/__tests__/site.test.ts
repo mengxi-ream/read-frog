@@ -78,8 +78,9 @@ describe("the manga site list", () => {
     const probe = document.createDocumentFragment()
     const invalid: string[] = []
     for (const siteRule of MANGA_SITE_RULES) {
-      const { images, rightToLeft } = siteRule.manga!
-      for (const selector of [...images, ...(rightToLeft === undefined ? [] : [rightToLeft])]) {
+      const { images, rightToLeft, holder, curtain } = siteRule.manga!
+      for (const selector of [...images, rightToLeft, holder, curtain]) {
+        if (selector === undefined) continue
         try {
           probe.querySelector(selector)
         } catch {
@@ -189,36 +190,32 @@ it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovide
   },
 )
 
-// Its reader keeps the spreads before and after beside the one on screen, with a strip of each in a
-// wide window, under curtains of the site's own. The one before would be translated for nothing.
-// Once it is translated it stays a page: turned back to, it would show the original for a moment.
+// Renta!'s readers count what is around their pages, and take the last of it for their own. With a
+// translation in there, one skips pages and stops turning, and the other never lets go of a canvas.
 it.each([
   {
-    reading: "right to left",
-    style: "flex-direction: row-reverse",
-    before: "right",
-    after: "left",
+    reader: "spreads",
+    around: "viewWrap",
+    html: `<div class="pageWrap" id="center"><div class="imgWrap">
+      <canvas class="canvas"></canvas><canvas class="canvas"></canvas></div><div></div></div>`,
   },
-  { reading: "left to right", style: "", before: "left", after: "right" },
-])("leaves out Renta!'s spread before, until translated, read $reading", (reader) => {
-  const spread = (id: string, pages: number[]) =>
-    `<div class="pageWrap" id="${id}"><div class="imgWrap" style="${reader.style}">${pages
-      .map((page) => `<canvas class="canvas" data-num="${page}"></canvas>`)
-      .join("")}</div></div>`
-  document.body.innerHTML = `<div id="viewWrap">${spread(reader.before, [2, 3])}${spread("center", [4, 5])}${spread(reader.after, [6, 7])}</div>`
-  const { imageSelector } = resolveMangaSite(
+  {
+    reader: "a strip",
+    around: "viewer",
+    html: `<div id="mainSlider"><div class="pageWrap"><canvas class="canvas"></canvas></div></div>`,
+  },
+])("keeps translations out of what Renta! counts, in $reader", ({ around, html }) => {
+  document.body.innerHTML = `<div id="viewer"><div id="viewWrap">${html}</div></div>`
+  const { imageSelector, holder } = resolveMangaSite(
     "https://renta.papy.co.jp/read/?ser=2031024",
     BUILT_IN_SITE_RULES,
     [],
     [],
   )!
-  const pages = () =>
-    [...document.querySelectorAll<HTMLElement>(imageSelector)].map(({ dataset }) => dataset.num)
-  expect(pages()).toEqual(["4", "5", "6", "7"])
-  document
-    .querySelector(`#${reader.before} .imgWrap`)!
-    .append(document.createElement("read-frog-manga-page"))
-  expect(pages()).toEqual(["2", "3", "4", "5", "6", "7"])
+  for (const page of document.querySelectorAll("canvas")) {
+    expect(page.matches(imageSelector)).toBe(true)
+    expect(page.closest(holder!)?.id).toBe(around)
+  }
   document.body.replaceChildren()
 })
 
@@ -226,12 +223,23 @@ describe("resolveMangaSite", () => {
   const reader: SiteRule = {
     id: "manga-reader",
     matches: ["reader.example/chapter/*"],
-    manga: { images: [".page img"], ignoreSources: ["loading.gif"], rightToLeft: "body.rtl" },
+    manga: {
+      images: [".page img"],
+      ignoreSources: ["loading.gif"],
+      rightToLeft: "body.rtl",
+      holder: ".row",
+    },
   }
   const readerCanvas: SiteRule = {
     id: "manga-reader-canvas",
     matches: ["reader.example/*"],
-    manga: { images: ["canvas.page"], canvas: true, rightToLeft: ".horizontal" },
+    manga: {
+      images: ["canvas.page"],
+      canvas: true,
+      rightToLeft: ".horizontal",
+      holder: "#reader",
+      curtain: ".curtain",
+    },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
 
@@ -249,6 +257,8 @@ describe("resolveMangaSite", () => {
       canvas: true,
       strips: false,
       rightToLeft: "body.rtl,.horizontal",
+      holder: ".row,#reader",
+      curtain: ".curtain",
       ignoreSources: ["loading.gif"],
     })
   })

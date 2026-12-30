@@ -140,12 +140,13 @@ const LOOKED_AT = [
 ] as const
 
 /**
- * Those of `pages` that one of `opaque` lies over. A reader may keep its whole chapter in one
- * place, none of it hidden, and turn the pages by which one is on top.
+ * Those of `pages` that one of `opaque` lies over, or one of `curtains`. A reader may keep its
+ * whole chapter in one place, none of it hidden, and turn the pages by which one is on top.
  */
 export function coveredPages(
   pages: readonly MangaPageElement[],
   opaque: ReadonlySet<Element>,
+  curtains: readonly Element[] = [],
 ): Set<MangaPageElement> {
   const inWindow = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
   const places = pages.flatMap((page) => {
@@ -161,16 +162,19 @@ export function coveredPages(
   }
   const covered = places.filter(({ page, place }) => {
     const { left, top, width, height } = place
-    const isStacked = places.some((other) => {
-      if (other.page === page || !opaque.has(other.page)) return false
-      const shared = sharedBox([place, other.place])
+    const isUnder = (box: Box) => {
+      const shared = sharedBox([place, box])
       return shared !== null && shared.width * shared.height > (width * height) / 2
-    })
+    }
+    const isStacked =
+      places.some(
+        (other) => other.page !== page && opaque.has(other.page) && isUnder(other.place),
+      ) || curtains.some((curtain) => isUnder(curtain.getBoundingClientRect()))
     // One that lets the pointer through isn't found at a point, whatever is over it.
     if (!isStacked || getComputedStyle(page).pointerEvents === "none") return false
     return LOOKED_AT.every(([x, y]) => {
       const seen = hitsAt(left + width * x, top + height * y).find(
-        (element) => element === page || opaque.has(element),
+        (element) => element === page || opaque.has(element) || curtains.includes(element),
       )
       return seen !== undefined && seen !== page
     })

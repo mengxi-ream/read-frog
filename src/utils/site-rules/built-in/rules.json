@@ -6425,7 +6425,7 @@
       "images": [".js-page-image"],
       "canvas": true
     },
-    "minExtensionVersion": "1.72.1"
+    "minExtensionVersion": "1.72.2"
   },
   {
     "id": "manga-takecomic",
@@ -6434,7 +6434,7 @@
       "images": [".-cv-page-canvas > canvas"],
       "canvas": true
     },
-    "minExtensionVersion": "1.72.1"
+    "minExtensionVersion": "1.72.2"
   },
   {
     "id": "manga-honto",
@@ -6443,22 +6443,19 @@
       "images": ["#screen_layer > canvas:first-child"],
       "canvas": true
     },
-    "minExtensionVersion": "1.72.1"
+    "minExtensionVersion": "1.72.2"
   },
   {
     "id": "manga-renta",
     "matches": "renta.papy.co.jp/read/*",
     "manga": {
-      "images": [
-        ".pageWrap:not(#right) > .imgWrap[style*='row-reverse'] > canvas.canvas",
-        ".pageWrap:not(#left) > .imgWrap:not([style*='row-reverse']) > canvas.canvas",
-        ".imgWrap:has(> read-frog-manga-page) > canvas.canvas",
-        "#mainSlider canvas.canvas"
-      ],
+      "images": ["#viewWrap canvas.canvas"],
       "canvas": true,
-      "rightToLeft": "#viewWrap .imgWrap[style*='row-reverse']"
+      "rightToLeft": "#viewWrap .imgWrap[style*='row-reverse']",
+      "holder": "#viewWrap:has(> .pageWrap), #viewer",
+      "curtain": ".curtain"
     },
-    "minExtensionVersion": "1.71.3"
+    "minExtensionVersion": "1.72.2"
   },
   {
     "id": "manga-postype",
