@@ -108,7 +108,7 @@ describe("mangaUploadQueue", () => {
     const { went, add } = track(queue, Date.now())
     queue.expect("strip", 4, 0)
     void add("a", 4, 2)
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(9_000)
     expect(went).toEqual([])
     // Its picture can't be had.
     expect(queue.cancel("strip", new Error("404"))).toBe(true)
@@ -124,6 +124,30 @@ describe("mangaUploadQueue", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(went.map((entry) => entry.id)).toEqual(["a", "b"])
   })
+
+  // The server of its picture may have fallen silent.
+  it("keeps them for ten seconds at most", async () => {
+    const queue = new MangaUploadQueue(RATE)
+    const { went, add } = track(queue, Date.now())
+    queue.expect("strip", 4, 0)
+    void add("ahead", 1, 2)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(went).toEqual([{ id: "ahead", at: 10_000 }])
+  })
+
+  // In another tab, say, or beside a long strip, which takes them all.
+  it.each([0, 1])(
+    "keeps none from a page on screen that can go, of priority %i",
+    async (priority) => {
+      const queue = new MangaUploadQueue(RATE)
+      const { went, add } = track(queue, Date.now())
+      queue.expect("strip", 4, 0)
+      void add("ahead", 1, 2)
+      void add("on-screen", 1, priority)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(went).toEqual([{ id: "on-screen", at: 0 }])
+    },
+  )
 
   it("moves a waiting request up when its page comes on screen", async () => {
     const start = Date.now()

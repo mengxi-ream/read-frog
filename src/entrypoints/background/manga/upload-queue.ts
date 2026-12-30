@@ -10,6 +10,12 @@ export interface MangaRate {
  */
 export const MANGA_MAX_BUSY_WAIT_MS = 30_000
 
+/** A place is kept this long for a page's picture, which takes its time on a slow line. */
+const MAX_KEPT_MS = 10_000
+
+/** The page being read is 0, any other on screen 1, and those ahead count on from there. */
+const LAST_ON_SCREEN = 1
+
 export class MangaQueueBusyError extends Error {
   constructor() {
     super("Waited too long for a turn")
@@ -44,10 +50,10 @@ interface Waiter {
  * its tokens were there, all of its picture only to be refused.
  *
  * A request for a page costs `min(pages, burst)` tokens. Waiting requests go in priority order,
- * lowest number first: the page on screen is 0. The head of the line waits for its tokens even
- * when a cheaper page behind it could go now: the page nearer the reader comes first, as the
- * design asks. So a page is in the line before its picture is here (`expect`): those behind it
- * whose pictures come sooner go with the tokens it leaves.
+ * lowest number first. The head of the line waits for its tokens even when a cheaper page behind
+ * it could go now: the page nearer the reader comes first, as the design asks. So a page is in
+ * the line before its picture is here (`expect`), and those further away whose pictures come
+ * sooner go with the tokens it leaves.
  *
  * Tokens may go below zero: after a refusal the server said how long until `cost` tokens are
  * there, and the count is set so that it reaches `cost` then.
@@ -97,9 +103,12 @@ export class MangaUploadQueue {
     })
   }
 
-  /** Keeps a place in the line for a page whose picture is still to come, until `acquire` or `cancel`. */
+  /**
+   * Keeps a place in the line for a page whose picture is still to come: until `acquire` or
+   * `cancel`, or for `MAX_KEPT_MS`.
+   */
   expect(id: string, cost: number, priority: number): void {
-    this.join({ id, cost, priority, deadline: Number.POSITIVE_INFINITY, turn: null })
+    this.join({ id, cost, priority, deadline: this.now() + MAX_KEPT_MS, turn: null })
   }
 
   private join(waiter: Omit<Waiter, "order">): void {
@@ -180,8 +189,14 @@ export class MangaUploadQueue {
     return null
   }
 
+  /**
+   * In the order they go. What is on screen and can go never waits for a picture that isn't here:
+   * the tokens of pages still to come are only kept from those further away than the screen.
+   */
   private sorted(): Waiter[] {
-    return [...this.waiters].sort((a, b) => a.priority - b.priority || a.order - b.order)
+    const rank = ({ priority, turn }: Waiter) =>
+      turn ? priority : Math.max(priority, LAST_ON_SCREEN + 0.5)
+    return [...this.waiters].sort((a, b) => rank(a) - rank(b) || a.order - b.order)
   }
 
   private refill(): void {
