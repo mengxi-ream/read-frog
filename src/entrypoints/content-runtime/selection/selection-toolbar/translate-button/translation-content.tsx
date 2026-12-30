@@ -7,6 +7,7 @@ import { Thinking } from "@/components/thinking"
 import { CopyButton } from "@/components/ui/selection-popover/copy-button"
 import { EditableSelectionSource } from "@/components/ui/selection-popover/source-text-edit"
 import { SpeakButton } from "@/components/ui/selection-popover/speak-button"
+import { cn } from "@/utils/styles/utils"
 
 interface TranslationContentProps {
   /** The selected text, as shown and as the reader may fix it. */
@@ -31,7 +32,12 @@ export function TranslationContent({
       <EditableSelectionSource edit={sourceEdit} separatorClassName="mb-3" />
       <div className="space-y-2">
         {thinking && <Thinking status={thinking.status} content={thinking.text} />}
-        <p className="text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+        <p
+          className={cn(
+            "text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap",
+            targetLanguage === "ko" && "break-keep",
+          )}
+        >
           {showLoadingIndicator && <IconLoader2 className="inline size-4 animate-spin" />}
           {translatedText}
           {showStreamingIndicator && " ●"}

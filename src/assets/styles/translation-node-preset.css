@@ -66,6 +66,21 @@
     BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
 }
 
+/* Korean - break lines at spaces, not inside words. Only Korean: Chinese and Japanese have no
+ * spaces to break at. */
+.read-frog-translated-content-wrapper[lang="ko"],
+.read-frog-translated-content-wrapper[lang="ko"]
+  *:not(:where(.read-frog-inline-atom, .read-frog-inline-atom *)) {
+  word-break: keep-all;
+}
+
+/* Translation-only mode writes into the page's own elements, so nothing above lets a word longer
+ * than its line break. `anywhere` would also let a table squeeze a column to one letter. */
+[data-read-frog-translation-only][lang="ko"] {
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+
 /* Arabic script languages - common typography features */
 .read-frog-translated-content-wrapper[lang="ar"],
 .read-frog-translated-content-wrapper[lang="ar"]

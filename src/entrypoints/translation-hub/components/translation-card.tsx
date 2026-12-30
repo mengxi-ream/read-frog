@@ -47,6 +47,7 @@ import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import { cn } from "@/utils/styles/utils"
 import {
   selectedProviderIdsAtom,
   translateRequestAtom,
@@ -363,7 +364,10 @@ export function TranslationCard({
             <>
               <p
                 key={mutation.data}
-                className="animate-in text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap duration-300 fade-in"
+                className={cn(
+                  "animate-in text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap duration-300 fade-in",
+                  mutation.variables?.targetLanguage === "ko" && "break-keep",
+                )}
               >
                 {mutation.data}
               </p>

@@ -19,3 +19,10 @@
   font-weight: var(--rf-subtitle-font-weight, inherit);
   white-space: pre-line;
 }
+
+/* Korean breaks lines at spaces, not inside words. `:where()` adds no specificity, so custom CSS
+ * for the line still wins. */
+.subtitles-translation:where([lang="ko"]) {
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
