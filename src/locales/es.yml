@@ -255,9 +255,9 @@ popup:
   sourceLang: Origen
   targetLang: Destino
   providers:
-    title: Providers
-    description: Choose which provider to use for each feature
-    open: Open provider settings
+    title: Proveedores
+    description: Elige qué proveedor usar para cada función
+    open: Abrir la configuración de proveedores
   translate: Traducir
   showOriginal: Mostrar original
   enabledFloatingButton: Activar botón flotante
@@ -636,7 +636,7 @@ options:
       temperature: Temperatura
       temperatureHint: Controla la aleatoriedad en las respuestas. Los valores más bajos (0) son más deterministas; los más altos son más creativos. El rango varía según el proveedor. Déjalo vacío para usar el valor predeterminado del proveedor.
       reasoning:
-        title: Reasoning
+        title: Razonamiento
       chatImages:
         title: "Lee imágenes en el chat"
         hint: "Envía a este modelo las imágenes que adjuntes en el chat. Actívalo solo si el modelo puede leer imágenes."
