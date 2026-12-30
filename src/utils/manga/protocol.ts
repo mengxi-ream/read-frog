@@ -10,8 +10,8 @@ import type {
  * The port a page's manga translation talks to the background over (background/manga). The
  * background makes every API call: a content script's oRPC client can't read a stream, and
  * the background keeps the account's token bucket for every tab. A port and not one message
- * per page, so the background can tell the page where a page stands in the line, and so the
- * pages of a closed tab leave the line.
+ * per page, so the background can tell the page where a page stands in the line, and so its
+ * work on the pages of a closed tab ends with the tab.
  */
 export const MANGA_PORT_NAME = "manga"
 
@@ -113,7 +113,8 @@ export type MangaFailure =
   | { kind: "rejected" }
   /**
    * The background couldn't get the picture that way: the page may have another. Its place in the
-   * line is kept for a while, for a `translate` with the same `id`.
+   * line is kept for a while, for a `translate` with the same `id`; a `cancel` gives it up, and
+   * isn't answered.
    */
   | ({ kind: "unreadable" } & MangaReadFailure)
   /**

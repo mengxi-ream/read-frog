@@ -281,7 +281,7 @@ export class MangaController {
   private ordered: Page[] | null = null
   /** Since when a page lies in the window and none is on screen. */
   private noneShownSince: number | null = null
-  /** The background's requests under way, by id: also those of sent pages that were let go of. */
+  /** The pages with a `job`, by its id: also sent ones that were let go of. */
   private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
   /**
