@@ -78,6 +78,32 @@ describe("line breaking", () => {
     expect(tokens.at(-1)).toMatch(/แผน…$/)
   })
 
+  it("never ends a line with a quote or a bracket that opens, or starts one with one that closes", () => {
+    for (const text of [
+      "他说「你好」（『真的』），",
+      "说“很好吃”吧（笑）",
+      "그는 “안녕”이라고 했다",
+    ]) {
+      for (let width = 40; width <= 70; width += 5) {
+        const { lines } = wrapHorizontal(lineTokens(text), 10, width, measure)
+        expect(lines.join("").replaceAll(" ", "")).toBe(text.replaceAll(" ", ""))
+        expect(lines.filter((line) => /[「（『“]$|^[」）』”，]/.test(line))).toEqual([])
+      }
+    }
+  })
+
+  it.each([
+    ["He got ’em, ’cause I said “no”", ["He ", "got ", "’em, ", "’cause ", "I ", "said ", "“no”"]],
+    ["Han sa ”Hej” och gick", ["Han ", "sa ", "”Hej” ", "och ", "gick"]],
+    ["»Hallo«, sagte er", ["»Hallo«, ", "sagte ", "er"]],
+    ["Er sagte „Hallo“ und", ["Er ", "sagte ", "„Hallo“ ", "und"]],
+    ["Il a dit « oui, merci » !", ["Il ", "a ", "dit ", "« oui, ", "merci » !"]],
+    ["(  so …what?)\n ”Nej”", ["(  so …", "what?)", "\n", " ", "”Nej”"]],
+    ["the dogs’ bowl", ["the ", "dogs’ ", "bowl"]],
+  ])("tells a quote that opens from one that closes, and an apostrophe: %s", (text, tokens) => {
+    expect(lineTokens(text)).toEqual(tokens)
+  })
+
   it("never starts a line with punctuation that ends one", () => {
     const text = "我们快走吧，他们来了！不要回头。快点，再快点！"
     for (const width of [2, 3, 4, 5, 6, 7]) {
@@ -217,6 +243,19 @@ describe("columns", () => {
     }
   })
 
+  // Also where a word is longer than a column, and cut.
+  it.each([
+    "这种情况下，「每点单价」，也就是说（笑）",
+    "叫『Constantinople』的「（城）」",
+    "说“好”",
+  ])("never ends a column with a mark that opens something: %s", (text) => {
+    for (const height of [30, 40, 50, 60, 70, 80]) {
+      const { columns } = fitVertical(text, 300, height, 10, 10)
+      expect(columns.flat()).toEqual(columnCells(text))
+      for (const column of columns) expect("﹁﹃︵").not.toContain(column.at(-1))
+    }
+  })
+
   const columnsOf = (...args: Parameters<typeof fitVertical>) => {
     const { size, columns } = fitVertical(...args)
     return [size, ...columns.map((column) => column.join(""))]
@@ -265,6 +304,18 @@ describe("typesetBlock", () => {
     const vertical = block({ box: [100, 100, 160, 300], vertical: true, text: "我们走吧。" })
     expect(typesetBlock(vertical, columns)?.mode).toBe("vertical")
     expect(typesetBlock({ ...vertical, text: "Let's go." }, lines)?.mode).toBe("horizontal")
+  })
+
+  // Straight, a quote doesn't tell whether it opens. Some models write them so in Chinese.
+  it.each([
+    [true, '他说"你好"了', "他说﹁你好﹂了"],
+    [true, '说"Hello"和"走"', "说﹁Hello﹂和﹁走﹂"],
+    [false, '他说"你好"了', "他说“你好”了"],
+    [true, '高5"的', '高5"的'],
+    [false, '"Hello"', '"Hello"'],
+  ])("tells the quotes that open from those that close: columns %s, %s", (vertical, text, set) => {
+    const layout = typesetBlock(block({ box: [0, 0, 400, 400], vertical, text }), columns)!
+    expect(layout.lines.flat().join("")).toBe(set)
   })
 
   it("turns the text as the original was turned", () => {

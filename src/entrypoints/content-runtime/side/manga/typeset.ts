@@ -50,14 +50,16 @@ const VERTICAL_FORMS: Record<string, string> = {
   "〜": "︴",
 }
 
-/** What never starts a line: it stays at the end of the one before. */
+/** What never starts a line, but for a quote that opens: it stays at the end of the one before. */
 const NO_LINE_START = new Set(
-  "，。！？、：；…‥）」』》〉】”’,.!?:;)]~～〜ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ",
+  "，。！？、：；…‥）」』》〉】”’»›,.!?:;)]~～〜ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ",
 )
 /** The same for a column, where some of them are turned. */
 const NO_COLUMN_START = new Set(
   [...NO_LINE_START].flatMap((char) => [char, VERTICAL_FORMS[char] ?? char]),
 )
+/** What ends with an opening quote or bracket, or is one and spaces: no line or column ends there. */
+const OPENS_AT_END = /[\p{Ps}\p{Pi}]$|^[\p{Ps}\p{Pi}]+ +$/u
 
 /** Scripts that take a hyphen where a word is cut. */
 const HYPHENATED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u
@@ -121,6 +123,11 @@ function breaksAnywhere(char: string): boolean {
   return /[⺀-鿿가-힯豈-﫿︰-﹏＀-￯　-〿]/u.test(char)
 }
 
+/** Straight quotes don't tell which of them opens, and may not end a line: curly ones do. */
+function curlQuotes(text: string): string {
+  return breaksAnywhere(text) ? text.replaceAll(/"([^"]*)"/g, "“$1”") : text
+}
+
 const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" })
 const characterSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 
@@ -147,28 +154,40 @@ function endsWord(word: string, next: string): boolean {
 
 /**
  * What a line may break between: each CJK character on its own, a word with the spaces after
- * it, and punctuation that may not start a line glued to what comes before.
+ * it, and punctuation glued to what comes before where it may not start a line, or to what comes
+ * after where it may not end one.
  */
 export function lineTokens(text: string): string[] {
   const tokens: string[] = []
   let word = ""
+  const add = (token: string) => {
+    if (OPENS_AT_END.test(tokens.at(-1) ?? "")) tokens[tokens.length - 1] += token
+    else tokens.push(token)
+  }
   const flush = () => {
-    if (word) tokens.push(...(UNSPACED.test(word) ? unspacedWords(word) : [word]))
+    if (word) for (const part of UNSPACED.test(word) ? unspacedWords(word) : [word]) add(part)
     word = ""
   }
-  for (const char of text) {
+  const chars = Array.from(text)
+  for (const [index, char] of chars.entries()) {
+    // What closes a quote in one language opens it in another, or is an apostrophe: ”Hej”, ’em.
+    const startsWord =
+      /\p{Pf}/u.test(char) &&
+      !chars[index - 1]?.trim() &&
+      /[\p{L}\p{N}]/u.test(chars[index + 1] ?? "")
     if (char === "\n") {
       flush()
       tokens.push("\n")
-    } else if (NO_LINE_START.has(char) && (word || tokens.length > 0)) {
+    } else if (NO_LINE_START.has(char) && !startsWord && (word || tokens.length > 0)) {
       if (word) word += char
       else if (tokens.at(-1) !== "\n") tokens[tokens.length - 1] += char
       else word = char
     } else if (breaksAnywhere(char)) {
       flush()
-      tokens.push(char)
+      add(char)
     } else if (char === " ") {
-      word += char
+      if (!word && tokens.length > 0 && tokens.at(-1) !== "\n") tokens[tokens.length - 1] += char
+      else word += char
       flush()
     } else {
       if (endsWord(word, char)) flush()
@@ -309,15 +328,19 @@ export function columnCells(text: string): string[] {
   return cells
 }
 
-/** Cells that stay in one column: those of a number, or of a word in Latin letters. */
-function columnWords(cells: string[]): string[][] {
+/** One of a number, or of a word in Latin letters. Any other "." or "," is turned by now. */
+const WORD_CELL = /^[\p{Script=Latin}\p{Nd}.,]+$/u
+
+/**
+ * Cells that stay in one column: a mark that opens something with the one after it, and those of
+ * a word, unless it is `cut`.
+ */
+function columnWords(cells: string[], cut = false): string[][] {
   const words: string[][] = []
-  let inWord = false
   for (const cell of cells) {
-    const goesOn = inWord
-    // Any other "." or "," is turned by now.
-    inWord = /^[\p{Script=Latin}\p{Nd}.,]+$/u.test(cell)
-    if (goesOn && inWord) words.at(-1)!.push(cell)
+    const before = words.at(-1)?.at(-1) ?? ""
+    const inWord = !cut && WORD_CELL.test(before) && WORD_CELL.test(cell)
+    if (inWord || OPENS_AT_END.test(before)) words.at(-1)!.push(cell)
     else words.push([cell])
   }
   return words
@@ -342,7 +365,7 @@ export function fitVertical(
     let index = 0
     let end = perColumn
     for (const word of words) {
-      const parts = word.length > perColumn ? word.map((cell) => [cell]) : [word]
+      const parts = word.length > perColumn ? columnWords(word, true) : [word]
       for (const part of parts) {
         if (index + part.length > end && !NO_COLUMN_START.has(part[0]!)) {
           columns.push([])
@@ -488,7 +511,7 @@ export function typesetBlock(
     measure: MeasureText
   },
 ): TypesetLayout | null {
-  const text = block.text?.trim()
+  const text = curlQuotes(block.text?.trim() ?? "")
   if (!text) return null
   const area = textArea(block.box, block.angle, block.bubble, options.others.length > 0)
   const [x0, y0, x1, y1] = block.box
