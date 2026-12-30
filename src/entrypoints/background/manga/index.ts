@@ -144,7 +144,7 @@ async function translatePage(
   queue.expect(job.id, queue.costOf(expectedPages(source)), job.priority)
   let prepared: PreparedMangaPage
   try {
-    prepared = await prepareMangaPage(source, signal)
+    prepared = await prepareMangaPage(source, signal, job.port.sender?.tab)
   } catch (error) {
     if (signal.aborted) return
     if (error instanceof MangaSkippedPageError) {
@@ -319,7 +319,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
   return true
 }
 
-/** May this account use manga translation, and how much is left: asked as it turns on, and by the usage page. */
+/** May this account use manga translation, and how much is left. */
 async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
     const signal = AbortSignal.timeout(ACCOUNT_TIMEOUT_MS)
@@ -374,9 +374,9 @@ export function setupMangaHandlers(): void {
       else sites[String(tabId)] = data.site
     })
   })
-  onMessage("fetchMangaImageBytes", async ({ data }) => {
+  onMessage("fetchMangaImageBytes", async ({ data, sender }) => {
     try {
-      return { base64: bytesToBase64(await fetchMangaImage(data)) }
+      return { base64: bytesToBase64(await fetchMangaImage(data, sender.tab)) }
     } catch (error) {
       return toReadFailure(error)
     }

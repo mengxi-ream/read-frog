@@ -1,3 +1,4 @@
+import type { Browser } from "#imports"
 import type { MangaPictureAddress } from "@/utils/manga/protocol"
 import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
@@ -122,13 +123,33 @@ function credentialsFor(url: string, page: string): RequestCredentials | null {
   return siteOf(picture.hostname) === siteOf(hostname) ? "include" : "omit"
 }
 
-/** The picture's file as its site serves it to the page. */
+/**
+ * Whether the pages of `tab` have the cookies the background has. A private window has its own, and
+ * so has a Firefox container; in a Firefox that always browses privately, the background is private
+ * too.
+ */
+function sharesCookies(tab: Browser.tabs.Tab | undefined): boolean {
+  // Firefox alone has `cookieStoreId`, which isn't in Chrome's types.
+  const { incognito, cookieStoreId } = (tab ?? {}) as {
+    incognito?: boolean
+    cookieStoreId?: string
+  }
+  return (
+    incognito === browser.extension.inIncognitoContext &&
+    !cookieStoreId?.startsWith("firefox-container-")
+  )
+}
+
+/** The picture's file as its site serves it to the page, which is in `tab`. */
 export async function fetchMangaImage(
   { url, page, referrer }: MangaPictureAddress,
+  tab: Browser.tabs.Tab | undefined,
   signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const credentials = credentialsFor(url, page)
-  if (!credentials) throw new Error("Not a picture's address")
+  const allowed = credentialsFor(url, page)
+  if (!allowed) throw new Error("Not a picture's address")
+  // A site that wants cookies then refuses, and the page tries to read the picture itself.
+  const credentials = sharesCookies(tab) ? allowed : "omit"
 
   async function ask(): Promise<Uint8Array<ArrayBuffer>> {
     try {
@@ -136,7 +157,7 @@ export async function fetchMangaImage(
         const options = { headers: { Accept: MANGA_IMAGE_ACCEPT }, signal: unlessSilent }
         let response = await fetch(url, {
           ...options,
-          credentials: credentials!,
+          credentials,
           redirect: "manual",
         })
         if (response.type === "opaqueredirect") {

@@ -1538,6 +1538,9 @@ describe("coming back to a page with the browser's Back", () => {
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(0)
     answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    // The next page's half second isn't over as the reader leaves: it goes on when they are back.
+    scrollTo(6)
+    await vi.advanceTimersByTimeAsync(300)
     leave()
     tabSite = null
     posted = []
@@ -1548,31 +1551,45 @@ describe("coming back to a page with the browser's Back", () => {
       return await other(type, data)
     })
     comeBack()
-    await vi.advanceTimersByTimeAsync(3000)
+    await vi.advanceTimersByTimeAsync(500)
+    scrollTo(7)
+    await vi.advanceTimersByTimeAsync(2500)
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(statuses(controller)).toEqual([])
-    scrollTo(6)
+    scrollTo(8)
     await vi.advanceTimersByTimeAsync(3000)
     expect(posted).toEqual([])
   })
 
-  it("keeps its translations, and sends nothing more, once the credit ran out on one", async () => {
-    const controller = await load()
-    scrollTo(1)
-    await controller.turnOn("button")
-    await vi.advanceTimersByTimeAsync(0)
-    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
-    leave()
-    tabSite = MANGA_RAN_OUT
-    posted = []
-    comeBack()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
-    expect(statuses(controller)).toEqual(["done"])
-    scrollTo(6)
-    await vi.advanceTimersByTimeAsync(3000)
-    expect(posted).toEqual([])
-  })
+  it.each([
+    ["the credit", MANGA_RAN_OUT, USAGE],
+    // The tab keeps its site then, for a next chapter to ask again.
+    ["the allowance", "localhost", { ...USAGE, usedPages: 500, remainingPages: 0 }],
+  ])(
+    "keeps its translations, and sends nothing more, once %s ran out on one",
+    async (...ranOut) => {
+      const [, site, usage] = ranOut
+      const controller = await load()
+      scrollTo(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+      leave()
+      tabSite = site
+      const other = sendMessageMock.getMockImplementation()!
+      sendMessageMock.mockImplementation(async (type, data) =>
+        type === "fetchMangaUsage" ? { kind: "ok", usage } : await other(type, data),
+      )
+      posted = []
+      comeBack()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+      expect(statuses(controller)).toEqual(["done"])
+      scrollTo(6)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(posted).toEqual([])
+    },
+  )
 
   it("stays on where the background can't say whether it was turned off", async () => {
     const controller = await load()
@@ -1602,9 +1619,11 @@ describe("coming back to a page with the browser's Back", () => {
         : await other(type, data),
     )
     comeBack()
+    posted = []
     controller.onButtonClick()
     controller.onButtonClick()
     await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
     say(null)
     await vi.advanceTimersByTimeAsync(1000)
     expect(controller.getSnapshot().enabled).toBe(true)
@@ -2068,6 +2087,24 @@ describe("a page whose picture the site leaves to the browser", () => {
     scrollTo(2)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(leftToBrowser()).toEqual([7, 8, 9, 10])
+  })
+
+  it("is asked for as far ahead as ever after covers were loaded for nothing", async () => {
+    leaveToBrowser(1)
+    measuring((element, rect) =>
+      numberOf(element) > 6 ? new DOMRect(rect.x, rect.y, 100, 140) : rect,
+    )
+    const controller = await load()
+    scrollTo(6)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([1, 2, 3, 4, 5, 6])
+    for (const index of [7, 8, 9, 10]) arrive(index)
+
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    // The browser has pages 1 and 6 by itself: they were on screen.
+    expect(leftToBrowser()).toEqual([1, 6])
   })
 
   it("is asked for as the reader comes nearer, with those before it still on their way", async () => {

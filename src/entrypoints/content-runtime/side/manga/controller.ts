@@ -174,15 +174,11 @@ function isTyping() {
   )
 }
 
-/** Those of `next`, the pictures after `last`, that make up `pages` pages of the allowance. */
-function takePages(
-  next: MangaPageElement[],
-  last?: MangaPageElement,
-  pages = PAGES_AHEAD,
-): MangaPageElement[] {
+/** Those of `next`, the pictures after `last`, that make up `PAGES_AHEAD` pages of the allowance. */
+function takePages(next: MangaPageElement[], last?: MangaPageElement): MangaPageElement[] {
   // Not as large as they are shown: Firefox rounds that, and one of 1 : 3 may count as two pages.
   const sizes = next.slice(0, PAGES_AHEAD).map(ownSize)
-  return next.slice(0, picturesForPages(sizes, pages, last && ownSize(last)))
+  return next.slice(0, picturesForPages(sizes, PAGES_AHEAD, last && ownSize(last)))
 }
 
 /** The tokens a page takes, as far as its size is known. */
@@ -265,6 +261,11 @@ export class MangaController {
    * brings the page back: whatever was still to be answered then is too late.
    */
   private asks = 0
+  /**
+   * `asks`, while `checkStillOn` waits for its answer. Till then no page is sent by itself, only by
+   * a click on Retry: one that is sent may go on, and count, though the answer is that it is off.
+   */
+  private checking: number | null = null
   private dialog: MangaDialog | null = null
   private hint: "waiting" | "pending" | "shown" | "done" = "waiting"
   private hintTimer: ReturnType<typeof setTimeout> | undefined
@@ -992,11 +993,19 @@ export class MangaController {
   private async checkStillOn() {
     if (!this.enabled) return
     const { asks } = this
+    this.checking = asks
     const site = await sendMessage("getMangaTabSite").catch(() => undefined)
+    let ranOut = site === MANGA_RAN_OUT
+    if (site && !ranOut) {
+      // The tab keeps its site with no page of the allowance left (`onFailure`).
+      const prepared = await sendMessage("fetchMangaUsage").catch(() => null)
+      ranOut = prepared?.kind === "ok" && prepared.usage.remainingPages <= 0
+    }
     if (asks !== this.asks) return
+    this.checking = null
     if (site === null) {
       this.turnOff(false)
-    } else if (site === MANGA_RAN_OUT) {
+    } else if (ranOut) {
       this.runOut()
       this.emit()
     }
@@ -1316,19 +1325,19 @@ export class MangaController {
     const toCome = this.pointedAt(this.site)
       .sort(order)
       .filter((element) => (last ? order(element, last) > 0 : order(element, first.element) >= 0))
-    const mayBePages = toCome.filter((element) => {
+    const lastKnown = toCome.findLastIndex((element) => this.pages.has(element))
+    const mayBePages = toCome.filter((element, index) => {
       const page = this.pages.get(element)
-      return page ? !page.skipped : !isLoaded(element)
+      if (page) return !page.skipped
+      // Past the last page known, one that loaded for nothing keeps its place: or the covers under
+      // a chapter would load one after the other, to the last.
+      return !isLoaded(element) || (index > lastKnown && wasHurried(element))
     })
-    // Past the last page known, one that loaded for nothing still counts as a page: or the covers
-    // under a chapter would load one after the other, to the last.
-    const afterPages = toCome.slice(toCome.findLastIndex((element) => this.pages.has(element)) + 1)
-    const inVain = afterPages.filter((element) => isLoaded(element) && wasHurried(element))
-    takePages(mayBePages, last, PAGES_AHEAD - inVain.length).forEach(hurryPictures)
+    takePages(mayBePages, last).forEach(hurryPictures)
   }
 
   private follow() {
-    if (!this.showing) return
+    if (!this.showing || this.checking === this.asks) return
     // A reader may move its pages in the document instead of adding and removing them.
     this.ordered = null
     const wanted = this.wantedPages()

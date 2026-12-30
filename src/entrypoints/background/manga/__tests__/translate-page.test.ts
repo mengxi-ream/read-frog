@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 
 const { prepareMock, translateMock } = vi.hoisted(() => ({
-  prepareMock: vi.fn<(source: { url: string }) => Promise<unknown>>(),
+  prepareMock:
+    vi.fn<(source: { url: string }, signal: AbortSignal, tab: unknown) => Promise<unknown>>(),
   translateMock:
     vi.fn<(input: MangaTranslatePageInput, options: { signal: AbortSignal }) => Promise<unknown>>(),
 }))
@@ -82,6 +83,8 @@ async function load() {
   return import("../index")
 }
 
+const TAB = { id: 7, incognito: true }
+
 /** A page's port, as the content script opens it. */
 function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
   const onMessage: ((message: MangaPortRequest) => void)[] = []
@@ -89,6 +92,7 @@ function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
   const posted: MangaPortResponse[] = []
   const port = {
     name: MANGA_PORT_NAME,
+    sender: { tab: TAB },
     onMessage: {
       addListener: (listener: (message: MangaPortRequest) => void) => onMessage.push(listener),
     },
@@ -150,6 +154,15 @@ afterEach(() => {
 })
 
 describe("a page's request", () => {
+  // A private window's cookies aren't the background's.
+  it("has its picture fetched for the tab it is in", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(true)]))
+    connect(dispatchMangaPort).translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(prepareMock.mock.calls.map(([, , tab]) => tab)).toEqual([TAB])
+  })
+
   it("asks without the picture first, and sends it only when the server doesn't know the page", async () => {
     const { dispatchMangaPort } = await load()
     translateMock
