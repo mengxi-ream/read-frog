@@ -979,8 +979,8 @@ export class MangaController {
     }
     if (this.disposed || ask !== this.asks) return
     this.starting = false
-    // The reader may have left the reading page meanwhile.
-    if (!this.site) {
+    // The reader may have left the reading page meanwhile, or the server no longer lets them in.
+    if (!this.site || !this.allowed) {
       this.emit()
       return
     }

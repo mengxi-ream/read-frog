@@ -1091,13 +1091,40 @@ describe("an account the server doesn't let in", () => {
     expect(controller.getSnapshot().available).toBe(false)
   })
 
+  function comeBack() {
+    window.dispatchEvent(new Event("pagehide"))
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+  }
+
+  it("gets nothing for a click from before it was refused", async () => {
+    const controller = await load()
+    let refuse = () => {}
+    answerAccess(() => new Promise((resolve) => (refuse = () => resolve(false))))
+    let fail = () => {}
+    const other = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) =>
+      type === "fetchMangaUsage"
+        ? await new Promise((_, reject) => (fail = () => reject(new Error("No answer"))))
+        : await other(type, data),
+    )
+    // The button is still there from before the page was left.
+    comeBack()
+    controller.onButtonClick()
+    expect(controller.getSnapshot()).toMatchObject({ available: true, starting: true })
+    refuse()
+    await vi.advanceTimersByTimeAsync(0)
+    fail()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot()).toMatchObject({
+      available: false,
+      enabled: false,
+      starting: false,
+    })
+  })
+
   it("is asked about again as the reader comes back to the page", async () => {
     let allowed: boolean | Promise<boolean> = new Promise(() => {})
     answerAccess(() => allowed)
-    const comeBack = () => {
-      window.dispatchEvent(new Event("pagehide"))
-      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
-    }
     // The page was left before the server had answered.
     const controller = await load()
     allowed = true
