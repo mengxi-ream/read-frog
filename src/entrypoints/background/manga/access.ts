@@ -43,6 +43,11 @@ export async function keepMangaAccess(allowed: boolean, session: string | null) 
   await storage.setItem(ACCESS_KEY, access).catch(() => {})
 }
 
+/** The server turned the account away as it asked for something else: that is its answer now. */
+export async function keepMangaRefusal() {
+  await keepMangaAccess(false, await readApiSession())
+}
+
 /**
  * Whether the server lets the account use manga translation: only then does anything of it show.
  * Where there is no asking, the reader being signed out or the API out of reach, the last answer

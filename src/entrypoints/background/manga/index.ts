@@ -18,14 +18,13 @@ import {
 } from "@read-frog/api-contract"
 import { z } from "zod"
 import { browser, storage } from "#imports"
-import { readApiSession } from "@/utils/auth/api-session"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
-import { ACCOUNT_TIMEOUT_MS, getMangaAccess, keepMangaAccess } from "./access"
+import { ACCOUNT_TIMEOUT_MS, getMangaAccess, keepMangaRefusal } from "./access"
 import { setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
@@ -234,6 +233,7 @@ async function translatePage(
       // A page that failed otherwise may have cost the server its tokens.
       else take()
       if (failure.code === "badRequest") log.warn("The API refused a manga page", { fingerprint })
+      if (failure.code === "restricted") await keepMangaRefusal()
       post(job.port, { type: "failure", id: job.id, failure: toPageFailure(failure) })
       return
     }
@@ -328,7 +328,7 @@ async function fetchMangaUsage(): Promise<MangaPrepareResult> {
     const failure = classifyMangaError(error)
     if (failure.code === "signedOut") return { kind: "signedOut" }
     if (failure.code === "restricted") {
-      await keepMangaAccess(false, await readApiSession())
+      await keepMangaRefusal()
       return { kind: "restricted" }
     }
     log.warn("Manga usage failed", { error })

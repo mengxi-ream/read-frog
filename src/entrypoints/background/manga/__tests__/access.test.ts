@@ -1,19 +1,25 @@
+import type { MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
 import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
+import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 
 type Call<Answer> = (input: unknown, options?: { signal: AbortSignal }) => Promise<Answer>
 
-const { statusMock, usageMock, onMessageMock } = vi.hoisted(() => ({
+const { statusMock, usageMock, translateMock, onMessageMock } = vi.hoisted(() => ({
   statusMock: vi.fn<Call<{ allowed: boolean }>>(),
   usageMock: vi.fn<Call<unknown>>(),
+  translateMock: vi.fn<Call<unknown>>(),
   onMessageMock: vi.fn<(type: string, handler: (message: unknown) => unknown) => void>(),
 }))
 /** The session of whoever is logged in, null for nobody. */
 const session = vi.hoisted((): { value: string | null } => ({ value: "session-1" }))
 
 vi.mock("@/utils/orpc/background-client", () => ({
-  backgroundOrpcClient: { manga: { usage: usageMock }, featureAccess: { status: statusMock } },
+  backgroundOrpcClient: {
+    manga: { usage: usageMock, translatePage: translateMock },
+    featureAccess: { status: statusMock },
+  },
 }))
 vi.mock("@/utils/auth/api-session", () => ({
   mayBeSignedIn: async () => session.value !== null,
@@ -22,9 +28,13 @@ vi.mock("@/utils/auth/api-session", () => ({
 vi.mock("../../analytics", () => ({ captureMangaEventInBackground: vi.fn<() => void>() }))
 vi.mock("@/utils/message", () => ({ onMessage: onMessageMock }))
 vi.mock("../canvas-recorder", () => ({ setupMangaCanvasRecorder: vi.fn<() => void>() }))
+vi.mock("../page-source", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../page-source")>()),
+  prepareMangaPage: async () => ({ fingerprint: "page-1", page: { kind: "image" }, pages: 1 }),
+}))
 
 const { getMangaAccess } = await import("../access")
-const { setupMangaHandlers } = await import("../index")
+const { dispatchMangaPort, setupMangaHandlers } = await import("../index")
 
 const MINUTE = 60_000
 
@@ -32,6 +42,29 @@ const MINUTE = 60_000
 function ask(type: string): unknown {
   setupMangaHandlers()
   return onMessageMock.mock.calls.findLast(([name]) => name === type)![1]({})
+}
+
+/** What becomes of a page sent over a chapter's port. */
+function sendPage(): Promise<MangaPortResponse> {
+  return new Promise((resolve) => {
+    dispatchMangaPort({
+      name: MANGA_PORT_NAME,
+      onDisconnect: { addListener: () => {} },
+      onMessage: {
+        addListener: (listener: (message: MangaPortRequest) => void) =>
+          listener({
+            type: "translate",
+            id: "page-1",
+            source: { kind: "bytes", base64: "" },
+            targetLanguage: "zh-Hans",
+            priority: 0,
+          }),
+      },
+      postMessage: (message: MangaPortResponse) => {
+        if (message.type === "failure") resolve(message)
+      },
+    } as never)
+  })
 }
 
 describe("whether the account may use manga", () => {
@@ -141,11 +174,16 @@ describe("whether the account may use manga", () => {
     expect(await getMangaAccess()).toBe(true)
   })
 
-  it("is a no from the moment manga translation was refused", async () => {
+  it.each([
+    ["as it turned on", () => ask("fetchMangaUsage"), { kind: "restricted" }],
+    ["for a page", sendPage, expect.objectContaining({ failure: { kind: "restricted" } })],
+  ])("is a no from the moment manga translation was refused %s", async (_, use, refusal) => {
     statusMock.mockResolvedValue({ allowed: true })
     expect(await getMangaAccess()).toBe(true)
-    usageMock.mockRejectedValue(new ORPCError("MANGA_BETA_RESTRICTED", { status: 403 }))
-    expect(await ask("fetchMangaUsage")).toEqual({ kind: "restricted" })
+    const refused = new ORPCError("MANGA_BETA_RESTRICTED", { status: 403 })
+    usageMock.mockRejectedValue(refused)
+    translateMock.mockRejectedValue(refused)
+    expect(await use()).toEqual(refusal)
     expect(await getMangaAccess()).toBe(false)
     expect(statusMock).toHaveBeenCalledTimes(1)
   })
