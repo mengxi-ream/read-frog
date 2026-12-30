@@ -207,8 +207,10 @@ function progressOf(picture: Picture) {
   return { status, startsAt, job, sent, method, attempts, skipped, isLayer, priority }
 }
 
-/** Whether something came of a picture that isn't to be done again. */
-function isTried({ job, attempts, skipped, leftForReader, status }: Picture): boolean {
+/** Whether something was done for a picture that isn't to be done again. Its result is kept apart. */
+function isTried(picture: Picture): boolean {
+  const { result, job, attempts, skipped, leftForReader, status } = picture
+  if (result) return false
   return job !== null || attempts > 0 || skipped || leftForReader || status === "failed"
 }
 
@@ -1511,7 +1513,7 @@ export class MangaController {
    * on as in one that scrolls, and what came of the picture is kept for a reader who turns back.
    */
   private setAside(page: Page) {
-    if (page.key === null || !this.firstKeys.has(pictureId(page.key)) || page.result) return
+    if (page.key === null || !this.firstKeys.has(pictureId(page.key))) return
     if (page.job === null ? !isTried(page) : !page.sent) return
     const picture = { ...newPicture(document.createElement("img"), page.key), ...progressOf(page) }
     this.ahead.set(this.keptAs(page.key), picture)
