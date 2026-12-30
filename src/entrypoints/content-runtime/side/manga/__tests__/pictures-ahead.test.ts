@@ -10,7 +10,7 @@ describe("the number in a picture's name", () => {
     ["one of another format, on another server", "i3.example/g/3.webp", "i7.example/g/6.jpg", 3],
     ["one written with zeros", "a.example/c/009.jpg", "a.example/c/010.jpg", 1],
     ["one with a number of its own after it", "a.example/c/2_6325.jpg", "a.example/c/3_1.jpg", 1],
-    ["one whose name isn't in Latin letters", "a.example/%E7%AC%AC9.jpg", "a.example/第10.jpg", 1],
+    ["one whose name isn't in Latin letters", "a.example/%E9%A1%B59.jpg", "a.example/页10.jpg", 1],
     ["the one before", "a.example/c/3.jpg", "a.example/c/2.jpg", -1],
     [
       "itself with another token",
@@ -105,8 +105,8 @@ describe("the pictures a site has loaded", () => {
 
   it("has the next page's among them, once it is there", () => {
     const { next, onCome } = setUp()
-    sizes = { "4.jpg": "coming" }
-    load("a.example/3.jpg", "a.example/4.jpg")
+    sizes = { "4.jpg?w=100": { width: 100, height: 150 }, "4.jpg": "coming" }
+    load("a.example/3.jpg", "a.example/4.jpg?w=100", "a.example/4.jpg")
     expect(onCome).toHaveBeenCalledOnce()
     expect(next(1)).toBeNull()
     expect(next(2)).toBeNull()

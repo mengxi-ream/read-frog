@@ -2511,7 +2511,11 @@ describe("a reader that shows one page at a time", () => {
   ] as const)("sends nothing more once %s", async (_, failure) => {
     const controller = await open()
     finish(1)
+    const waiting = [3, 4].map(jobOf)
     answer({ type: "failure", id: jobOf(2), failure })
+    for (const id of waiting) {
+      expect(posted).toContainEqual(expect.objectContaining({ type: "cancel", id }))
+    }
     for (const index of [2, 3, 4]) {
       show(index)
       preload(index + 3, index + 3)
@@ -2631,6 +2635,21 @@ describe("a reader that shows one page at a time", () => {
       ).toEqual(["a", "b", "c"])
     })
 
+    it("has none without numbers where pages are read as they lie", async () => {
+      rightToLeft = "body"
+      chapter(2)
+      const [first, second] = pages()
+      first!.setAttribute("src", "https://manga.example/a.jpg")
+      second!.setAttribute("src", "https://manga.example/b.jpg")
+      measureHidden()
+      second!.style.display = "none"
+      const controller = await load()
+      seeOnly(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(translations()).toHaveLength(1)
+    })
+
     it("takes no cover for a page, which leads elsewhere", async () => {
       chapter(3)
       for (const page of pages()) {
@@ -2733,6 +2752,42 @@ describe("a reader that shows one page at a time", () => {
     expect(statuses(controller)).toEqual(["done"])
   })
 
+  it("goes on with the same request on a new element, whatever loads between the two", async () => {
+    const controller = await open()
+    working(1)
+    answer({ type: "queued", id: jobOf(2), startsAt: Date.now() + 5_000 })
+    posted = []
+    pages()[0]!.remove()
+    addPage(2)
+    preload(5, 5)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(1)
+    expect(statuses(controller)).toEqual(["queued"])
+    await replace(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(statuses(controller)).toEqual(["working"])
+    expect(sentPages()).not.toContain(1)
+  })
+
+  it("lets a page that waits go as soon as the reader turns past it", async () => {
+    await open()
+    working(1)
+    answer({ type: "queued", id: jobOf(2), startsAt: Date.now() + 5_000 })
+    show(2)
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel" }))
+    show(3)
+    expect(posted.at(-1)).toEqual({ type: "cancel", id: jobOf(2), force: true })
+  })
+
+  it("ends those of another chapter, which the reader won't see", async () => {
+    await open()
+    working(1, 2)
+    const second = jobOf(2)
+    show(1, (index) => `https://manga.example/c2/${index}.jpg`)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(posted).toContainEqual({ type: "cancel", id: second, force: true })
+  })
+
   it("lets those go that wait as the reader goes elsewhere, and sends the page on screen first", async () => {
     await open()
     working(1, 2)
@@ -2777,6 +2832,22 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages()).toEqual([1, 2, 3])
   })
 
+  it("doesn't ask again for a picture ahead that is no page", async () => {
+    await open()
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "skipped", isLayer: false } })
+    preload(5, 5)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  // Without its size, nothing tells a page from a thumbnail.
+  it("looks for none while the page on screen has no picture", async () => {
+    pages()[0]!.setAttribute("data-loading", "")
+    await open()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(sentPages()).toEqual([])
+  })
+
   it("ends them all once the reader has left the chapter for a while", async () => {
     await open()
     working(1, 2)
@@ -2792,7 +2863,7 @@ describe("a reader that shows one page at a time", () => {
     await open()
     working(1, 2)
     window.history.pushState(null, "", "/title")
-    await vi.advanceTimersByTimeAsync(1_000)
+    window.dispatchEvent(new Event("extension:URLChange"))
     expect(posted).toContainEqual({ type: "cancel", id: jobOf(2), force: true })
   })
 
@@ -2815,6 +2886,23 @@ describe("a reader that shows one page at a time", () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(sentPages()).toEqual([])
+  })
+
+  // The browser gives no answer to what was asked for one before it was left.
+  it("sends one after Back whose picture was being read", async () => {
+    const capture = captureMock.getMockImplementation()!
+    captureMock.mockImplementation(async (element, after) =>
+      (element as HTMLImageElement).src === file(2) && captureMock.mock.calls.length < 3
+        ? await new Promise(() => {})
+        : await capture(element, after),
+    )
+    await open(1)
+    expect(sentPages()).toEqual([1])
+    tabSite = window.location.hostname
+    window.dispatchEvent(new Event("pagehide"))
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 1, 2])
   })
 
   it("sends nothing after Back once the month's pages are gone", async () => {

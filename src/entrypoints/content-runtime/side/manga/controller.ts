@@ -877,7 +877,8 @@ export class MangaController {
       if (!page) {
         page = this.addPage(element)
         // Translated before the reader turned to it, it needs no wait for them to stay.
-        if (this.showing && this.isUntried(page) && lookAtPage(element)) this.showKept(page)
+        const isNamed = page.key !== null && isLoaded(element)
+        if (this.showing && isNamed && this.isUntried(page)) this.showKept(page)
         changed = true
       } else if (!(element instanceof HTMLCanvasElement) && pageKey(element) !== page.key) {
         // Another page's picture, still loading: a loaded one has told.
@@ -1524,7 +1525,7 @@ export class MangaController {
     this.ahead.delete(key)
     // What is still being read for it is of no use now.
     picture.generation++
-    if (picture.leftForReader || !isTried(picture)) return false
+    if (!isTried(picture)) return false
     Object.assign(page, progressOf(picture))
     if (page.job) this.jobs.set(page.job, page)
     this.emit()
