@@ -5,6 +5,7 @@ import { env } from "@/env"
 import { isExtensionExperimentRunning } from "@/utils/experiments/extension-experiments"
 import {
   EXPERIMENTS_ANSWER_LIFETIME_MS,
+  EXPERIMENTS_RETRY_AFTER_MS,
   refreshExtensionExperiments,
 } from "../extension-experiments"
 
@@ -62,13 +63,15 @@ describe("refreshExtensionExperiments", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it("asks again the next time when it got no answer", async () => {
+  it("asks again a minute after an ask that got no answer, not before", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"))
     await refreshExtensionExperiments(T0)
     answerWith({ experiments: { "popup-mode-switch": true } })
 
-    await refreshExtensionExperiments(T0 + 1)
+    await refreshExtensionExperiments(T0 + EXPERIMENTS_RETRY_AFTER_MS - 1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
 
+    await refreshExtensionExperiments(T0 + EXPERIMENTS_RETRY_AFTER_MS)
     expect(await isExtensionExperimentRunning("popup-mode-switch")).toBe(true)
   })
 

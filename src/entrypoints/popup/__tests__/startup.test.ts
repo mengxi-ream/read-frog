@@ -39,7 +39,8 @@ describe("readPopupStartupState", () => {
     await setPageTranslationEnabled(TAB.id!, true, TAB.url)
     await storage.setItem("local:popupModeSwitch", { variant: "test", exposed: false })
     await storage.setItem("local:extensionExperiments", {
-      answeredAt: 0,
+      askedAt: 0,
+      answered: true,
       running: { "popup-mode-switch": true },
     })
     const runtimeSend = vi.spyOn(fakeBrowser.runtime, "sendMessage")
@@ -61,8 +62,11 @@ describe("readPopupStartupState", () => {
 
   it.each([
     ["has said nothing yet", null],
-    ["doesn't know the experiment", { answeredAt: 0, running: {} }],
-    ["says it has stopped", { answeredAt: 0, running: { "popup-mode-switch": false } }],
+    ["doesn't know the experiment", { askedAt: 0, answered: true, running: {} }],
+    [
+      "says it has stopped",
+      { askedAt: 0, answered: true, running: { "popup-mode-switch": false } },
+    ],
   ])("doesn't take the experiment as running when the API %s", async (_, answers) => {
     await storage.setItem("local:popupModeSwitch", { variant: "test", exposed: true })
     await storage.setItem("local:extensionExperiments", answers)

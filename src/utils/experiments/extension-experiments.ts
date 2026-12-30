@@ -5,8 +5,9 @@ import { storage } from "#imports"
 const STATE_STORAGE_KEY = "local:extensionExperiments" as const
 
 const stateSchema = z.object({
-  /** When the API last answered, in ms. */
-  answeredAt: z.number(),
+  /** When the API was last asked, in ms, and whether it answered. */
+  askedAt: z.number(),
+  answered: z.boolean(),
   /**
    * Each experiment's last clear answer: true running, false not. One that the API leaves out
    * is one it doesn't know of, and keeps the answer from before.
