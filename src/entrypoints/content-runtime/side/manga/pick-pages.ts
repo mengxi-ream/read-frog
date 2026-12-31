@@ -5,9 +5,9 @@ import { imageAddress, isLoaded } from "./capture"
 import { isShown, ownSize } from "./page-geometry"
 import { isReadingSize, linkedPage, withoutCovers } from "./reading-page"
 
-// Picks a chapter's pages from the page alone, for a site none of our rules works on: what it
-// takes for them is only translated once the reader has seen it framed and said yes, or on
-// another chapter of a site where they did (controller.ts).
+// Picks a chapter's pages from the page alone, for a site none of our rules works on. Nothing it
+// picks is translated till the reader has seen the pages framed and said yes. From then on more
+// pictures like them are, unasked, and what it picks on other chapters of the site (controller.ts).
 
 /** What the controller goes by where no rule names the site: every page of it is picked. */
 export const UNRULED_SITE: MangaSite = {
@@ -235,7 +235,7 @@ function textAmong(holder: Element, group: readonly Picture[]): number {
   return length
 }
 
-/** Each group of pictures shown alike in one box, with the innermost box that holds it. */
+/** The largest group of pictures shown alike in each box: each once, with the innermost one. */
 function groupsByHolder(pictures: readonly Picture[]): { holder: Element; group: Picture[] }[] {
   const held = new Map<Element, Picture[]>()
   for (const picture of pictures) {
@@ -272,8 +272,8 @@ function areStrips(pages: readonly MangaPageElement[]): boolean {
 }
 
 /**
- * The pictures that are most likely the chapter's pages: a large group, with little text in it. Of
- * those like the pages in `known` only, if there are any: the reader has seen what is taken.
+ * The pictures that are most likely the chapter's pages: a large group, with little text in it.
+ * With the sizes of its pages so far in `known`, only pictures like those.
  */
 export function pickMangaPages(known: readonly Size[] = []): PickedPages {
   const large = largePictures().map((element) => ({

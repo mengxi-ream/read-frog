@@ -114,7 +114,8 @@ describe("pickMangaPages", () => {
     expect(names(pickMangaPages(known).pages)).toEqual(["1.jpg", "2-3.jpg"])
   })
 
-  // mangasushi.org: one page is higher than the others, and not half as wide as a double one is.
+  // mangasushi.org: no page is shown like all the others. The double one has twice the shape of the
+  // first only, and is as wide as the last only.
   it("takes the pages of a chapter whose scans differ in size", () => {
     const sizes = ["950x1350", "1080x767", "950x1430", "1080x1511"]
     show(`<div>${sizes.map((size, index) => page(`${index}.jpg`, size)).join("")}</div>`)

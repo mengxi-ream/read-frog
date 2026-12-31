@@ -375,7 +375,10 @@ export class MangaController {
   /** A page's picture could be read here: the site doesn't keep its pictures from extensions. */
   private readable = false
   private restoreChecked = false
-  /** The patterns of the reader's list that have the page's address: with one, it starts by itself. */
+  /**
+   * The patterns of the reader's list that have the page's address: with one, it starts by itself
+   * once pages are found.
+   */
   private listedAs: string[] = []
   /**
    * `checkRestore` looked with it there, or manga translation was on: from then on this page stays

@@ -187,7 +187,10 @@ export interface MangaTabState {
    */
   available: boolean
   enabled: boolean
-  /** The site is on the reader's list: its manga is translated as it opens. */
+  /**
+   * The site is on the reader's list: its manga is translated as it opens, but where none of our
+   * rules works, only once the reader had the site adapted.
+   */
   startsByItself: boolean
   /** The reader had this site adapted: it can be undone from the popup. */
   adapted: boolean
