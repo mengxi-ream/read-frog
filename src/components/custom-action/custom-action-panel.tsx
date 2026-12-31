@@ -103,10 +103,21 @@ function useCustomActionPanelState(
   const actionId = request?.actionId ?? null
   const cleanSelection = request?.cleanSelection ?? ""
 
-  const action = useMemo(() => {
+  const actionInUse = useMemo(() => {
     const found = actionId && findSelectionToolbarAction(selectionToolbarConfig, actionId)
     return found && found.enabled !== false ? found : null
   }, [actionId, selectionToolbarConfig])
+  // The action as this card had it last, for when it is turned off or gone while the card is open:
+  // Chat's Save to toolbar turns off one of Read Frog's own, and its Undo deletes the user's copy.
+  // The answer on the card stays then, where an error would take its place.
+  const sessionKey = request?.sessionKey
+  const [kept, setKept] = useState({ action: actionInUse, sessionKey })
+  if (actionInUse && (kept.action !== actionInUse || kept.sessionKey !== sessionKey)) {
+    setKept({ action: actionInUse, sessionKey })
+  }
+  const action =
+    actionInUse ??
+    (kept.sessionKey === sessionKey && kept.action?.id === actionId ? kept.action : null)
   const { models: builtInAiModels } = useBuiltInAiModels()
   const provider = useMemo(
     () =>
