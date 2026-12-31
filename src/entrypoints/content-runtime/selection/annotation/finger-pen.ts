@@ -61,6 +61,11 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   const { signal } = controller
   const active = { capture: true, passive: false, signal }
 
+  const preventSelection = (event: Event) => {
+    if (!isInOverlayHost(event) && !isOnControl(event)) event.preventDefault()
+  }
+
+  document.addEventListener("selectstart", preventSelection, active)
   document.addEventListener(
     "touchstart",
     (event) => {
@@ -68,6 +73,10 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
       const touch = event.touches[0]
       if (event.touches.length !== 1 || !touch || isInOverlayHost(event) || isOnControl(event))
         return
+      // `selectstart` doesn't leave a shadow root, and Edge takes the finger away as it selects.
+      const [target] = event.composedPath()
+      const root = target instanceof Node ? target.getRootNode() : document
+      if (root !== document) root.addEventListener("selectstart", preventSelection, active)
       first = wordAtPoint(touch.clientX, touch.clientY)
     },
     { capture: true, passive: true, signal },
@@ -79,13 +88,6 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
       event.preventDefault()
       event.stopPropagation()
       draw(first)
-    },
-    active,
-  )
-  document.addEventListener(
-    "selectstart",
-    (event) => {
-      if (!isInOverlayHost(event) && !isOnControl(event)) event.preventDefault()
     },
     active,
   )

@@ -142,8 +142,15 @@ describe("startFingerPen", () => {
     document.elementFromPoint = () => host
     host.shadowRoot!.elementFromPoint = () => host.shadowRoot!.querySelector("p")
 
-    tap(CHARACTER_PX, host.shadowRoot!.querySelector("p")!)
+    const paragraph = host.shadowRoot!.querySelector("p")!
+    tap(CHARACTER_PX, paragraph)
     expect(marked).toEqual(["Told"])
+
+    // The browser would take the finger for its own selection, and this never reaches the document.
+    touch("touchstart", CHARACTER_PX, paragraph)
+    const selectStart = new Event("selectstart", { bubbles: true, cancelable: true })
+    paragraph.firstChild!.dispatchEvent(selectStart)
+    expect(selectStart.defaultPrevented).toBe(true)
   })
 
   it("leaves a scroll alone: a finger that moves before the phone takes it for a hold", () => {

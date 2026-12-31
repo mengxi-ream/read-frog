@@ -15,6 +15,8 @@ export interface BlockSpan {
 /** A finger is wider than the letters: this far off a word still is on it. */
 const FINGER_SLOP_PX = 8
 
+const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u
+
 /** The open shadow roots at a point, outermost first: a caret stops at them unless it is given them. */
 function getShadowRootsAt(x: number, y: number): ShadowRoot[] {
   const roots: ShadowRoot[] = []
@@ -74,7 +76,10 @@ export function wordAtPoint(
   // The caret is in something the block's text leaves out: furigana, or our own translation.
   if (!isInBlockText || text === "") return null
 
-  const segments = new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)
+  // Edge on Android has no dictionary of Japanese. It takes every letter for a word, unless it is
+  // told the language: it has another way to find words then.
+  const language = KANA.test(text) ? "ja" : undefined
+  const segments = new Intl.Segmenter(language, { granularity: "word" }).segment(text)
   const index = offset + caret.offset
   // The caret is between two letters, on whichever side of the one under the finger is nearer: past
   // the middle of a word's last letter it has the next word after it.
