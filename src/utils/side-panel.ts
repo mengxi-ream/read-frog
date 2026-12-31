@@ -11,7 +11,7 @@ function navigatorUaData(): NavigatorUaData | undefined {
 }
 
 /** iPadOS asks for desktop pages as a Mac does: an iPad is a "Macintosh" with a touch screen. */
-function isPhoneOrTabletBrowser(): boolean {
+export function isPhoneOrTabletBrowser(): boolean {
   const uaData = navigatorUaData()
   if (uaData?.mobile || uaData?.platform === "Android") return true
   const userAgent = globalThis.navigator?.userAgent ?? ""

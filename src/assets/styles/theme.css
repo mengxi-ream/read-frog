@@ -8,6 +8,9 @@
 @source not "../../**/*.test.*";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones and tablets, marked by `applyTheme`. Not `pointer: coarse`: Firefox in an Android
+   emulator doesn't match it. */
+@custom-variant touch (&:is(.touch *));
 /* Base UI uses data-orientation="horizontal|vertical", map to short variants for Tailwind */
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
