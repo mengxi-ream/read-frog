@@ -48,14 +48,21 @@ export interface MangaTabMemory {
    */
   ranOut: boolean
   /**
-   * The sites (`siteOf`) the reader turned it off on, or it can't work on. Their next page doesn't
-   * start by itself, whether the site is on the reader's list or not.
+   * The patterns of the reader's list that had a page the reader turned it off on, or it can't work
+   * on. No page they have starts by itself: what is a site is for the list to say, as several may
+   * share a domain, and one may have many.
    */
   off: string[]
 }
 
-/** What came of manga translation on a page. `ended`: the account can't use it any more. */
-export type MangaTabChange = "on" | "off" | "ranOut" | "ended"
+/** What came of manga translation on a page. */
+export interface MangaTabChange {
+  /** `ended`: the account can't use it any more. */
+  kind: "on" | "off" | "ranOut" | "ended"
+  host: string
+  /** The patterns of the reader's list that have the page. */
+  listedAs: string[]
+}
 
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000

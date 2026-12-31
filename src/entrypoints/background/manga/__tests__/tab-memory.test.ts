@@ -25,13 +25,15 @@ beforeEach(() => {
 })
 
 it("keeps what came of manga translation on every site of a tab, until the tab closes", async () => {
-  await ask(7, "changeMangaTabMemory", { host: "www.a.example", change: "off" })
-  // Two pages of a tab may say so at the same moment, as the reader leaves one for the other.
+  const a = { host: "www.a.example", listedAs: ["*.a.example"] }
+  const b = { host: "b.example", listedAs: ["*.b.example"] }
+  // All tabs share one stored record, and may write to it at the same moment.
   await Promise.all([
-    ask(7, "changeMangaTabMemory", { host: "b.example", change: "on" }),
-    ask(9, "changeMangaTabMemory", { host: "b.example", change: "ranOut" }),
+    ask(7, "changeMangaTabMemory", { kind: "off", ...a }),
+    ask(9, "changeMangaTabMemory", { kind: "ranOut", ...b }),
+    ask(7, "changeMangaTabMemory", { kind: "on", ...b }),
   ])
-  const memory = { on: "b.example", ranOut: false, off: ["a.example"] }
+  const memory = { on: "b.example", ranOut: false, off: ["*.a.example"] }
   expect(await ask(7, "getMangaTabMemory")).toEqual(memory)
   expect(await ask(9, "getMangaTabMemory")).toEqual({ on: null, ranOut: true, off: [] })
   expect(await ask(8, "getMangaTabMemory")).toEqual(EMPTY_MANGA_TAB_MEMORY)

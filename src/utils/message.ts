@@ -218,7 +218,7 @@ interface ProtocolMap {
   fetchMangaUsage: () => MangaPrepareResult
   /** What the sender's tab remembers for its next page. */
   getMangaTabMemory: () => MangaTabMemory
-  changeMangaTabMemory: (data: { host: string; change: MangaTabChange }) => void
+  changeMangaTabMemory: (data: MangaTabChange) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void

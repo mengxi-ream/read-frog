@@ -100,7 +100,7 @@ export function getMangaSite(config: Config, url: string): MangaSite | null {
   )
 }
 
-/** Whether `url` is on the reader's list of sites whose manga is translated as it opens. */
-export function isAutoTranslatedMangaUrl(config: Config, url: string): boolean {
-  return config.manga.autoTranslatePatterns.some((pattern) => urlMatchesPattern(url, pattern))
+/** The patterns of the reader's list that have `url`: where there is one, its manga is translated as it opens. */
+export function getAutoTranslatePatterns(config: Config, url: string): string[] {
+  return config.manga.autoTranslatePatterns.filter((pattern) => urlMatchesPattern(url, pattern))
 }

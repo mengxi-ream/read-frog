@@ -378,7 +378,7 @@ export function setupMangaHandlers(): void {
     if (tabId === undefined) return
     await changeTabMemories((memories) => {
       const memory = memories[String(tabId)] ?? EMPTY_MANGA_TAB_MEMORY
-      memories[String(tabId)] = changeMangaTabMemory(memory, data.host, data.change)
+      memories[String(tabId)] = changeMangaTabMemory(memory, data)
     })
   })
   onMessage("fetchMangaImageBytes", async ({ data, sender }) => {

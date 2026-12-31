@@ -55,11 +55,11 @@ let imageSelector = IMAGE_SELECTOR
 let rightToLeft: string | null = null
 /** The site's rule: what its reader hides the pages with that are beside those it shows. */
 let curtain: string | null = null
-/** The reader's list of the sites whose manga is translated as it opens. */
-let startsByItself: (url: string) => boolean = () => false
+/** What the reader's list of the sites translated as they open has for an address. */
+let listedAs: (url: string) => string[] = () => []
 
 vi.mock("@/utils/manga/site", () => ({
-  isAutoTranslatedMangaUrl: (_config: unknown, url: string) => startsByItself(url),
+  getAutoTranslatePatterns: (_config: unknown, url: string) => listedAs(url),
   getMangaSite: (_config: unknown, url: string) =>
     new URL(url).pathname === "/title"
       ? null
@@ -374,12 +374,13 @@ let tabMemory: MangaTabMemory
 
 const HERE = window.location.hostname
 const ON_HERE: MangaTabMemory = { on: HERE, ranOut: false, off: [] }
-const OFF_HERE: MangaTabMemory = { on: null, ranOut: false, off: [HERE] }
 const RAN_OUT: MangaTabMemory = { on: null, ranOut: true, off: [] }
+const LISTED = [`*.${HERE}`]
 
-/** What came of it on another page in the tab, one of `host`. */
-function inTab(change: MangaTabChange, host = HERE) {
-  tabMemory = changeMangaTabMemory(tabMemory, host, change)
+/** What came of it on another page in the tab: of this site, or of `host`, which is on the list. */
+function inTab(kind: MangaTabChange["kind"], host = HERE) {
+  const patterns = host === HERE ? listedAs(window.location.href) : [host]
+  tabMemory = changeMangaTabMemory(tabMemory, { kind, host, listedAs: patterns })
 }
 
 const controllers: { dispose: () => void }[] = []
@@ -407,7 +408,7 @@ beforeEach(() => {
   imageSelector = IMAGE_SELECTOR
   rightToLeft = null
   curtain = null
-  startsByItself = () => false
+  listedAs = () => []
   posted = []
   toPage = null
   disconnectPort = null
@@ -423,8 +424,7 @@ beforeEach(() => {
     if (type === "getMangaAccess") return true
     if (type === "getMangaTabMemory") return tabMemory
     if (type === "changeMangaTabMemory") {
-      const { host, change } = data as { host: string; change: MangaTabChange }
-      inTab(change, host)
+      tabMemory = changeMangaTabMemory(tabMemory, data as MangaTabChange)
     }
     if (type === "fetchMangaUsage") return { kind: "ok", usage: USAGE }
     return undefined
@@ -1683,7 +1683,7 @@ describe("coming back to a page with the browser's Back", () => {
     controller.onButtonClick()
     await vi.advanceTimersByTimeAsync(0)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
-    say(OFF_HERE)
+    say(EMPTY_MANGA_TAB_MEMORY)
     await vi.advanceTimersByTimeAsync(1000)
     expect(controller.getSnapshot().enabled).toBe(true)
   })
@@ -2451,7 +2451,7 @@ describe("turning off", () => {
       ],
     )
     expect(statuses(controller)).toEqual([])
-    expect(tabMemory).toEqual(OFF_HERE)
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
 
     const sent = translations().length
     await controller.turnOn("button")
@@ -2678,7 +2678,7 @@ describe("failures", () => {
 
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ id: "manga-blocked" }))
-    expect(tabMemory).toEqual(OFF_HERE)
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
     expect(sendMessageMock).toHaveBeenCalledWith("reportMangaBlocked", {
       ruleId: "manga-test",
       status: 403,
@@ -3249,7 +3249,7 @@ describe("a site on the reader's list of those translated as they open", () => {
   }
 
   beforeEach(() => {
-    startsByItself = () => true
+    listedAs = () => LISTED
   })
 
   it("starts translated, the page on screen and the next four", async () => {
@@ -3260,10 +3260,47 @@ describe("a site on the reader's list of those translated as they open", () => {
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
   })
 
+  // They open chapters in tabs behind, and go past them with Ctrl+Tab: each would send five pages.
+  it.each([
+    ["at once", 0],
+    ["as they have gone on", 1_000],
+  ])(
+    "sends nothing in a tab the reader only goes past, with the allowance known %s",
+    async (_, ms) => {
+      const other = sendMessageMock.getMockImplementation()!
+      sendMessageMock.mockImplementation(async (type, data) => {
+        if (type === "fetchMangaUsage") await new Promise((resolve) => setTimeout(resolve, ms))
+        return await other(type, data)
+      })
+      visibility = "hidden"
+      const controller = await load()
+      for (const index of [11, 12, 13]) {
+        look("visible")
+        scrollTo(1)
+        await vi.advanceTimersByTimeAsync(400)
+        look("hidden")
+        // The rest of the chapter goes on loading.
+        addPage(index)
+        await vi.advanceTimersByTimeAsync(10_000)
+      }
+      expect(controller.getSnapshot().enabled).toBe(true)
+      expect(sentPages()).toEqual([])
+
+      look("visible")
+      await vi.advanceTimersByTimeAsync(600)
+      expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    },
+  )
+
   it("stays off in a tab where the reader turned it off, and not in another tab", async () => {
     const chapter1 = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    answer({ type: "working", id: jobOf(1) })
     chapter1.onButtonClick()
     expect(chapter1.getSnapshot().enabled).toBe(false)
+    // The server had it already.
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
     chapter1.dispose()
 
     const chapter2 = await load()
@@ -3280,11 +3317,11 @@ describe("a site on the reader's list of those translated as they open", () => {
     expect((await load()).getSnapshot().enabled).toBe(true)
   })
 
-  it.each<[string, MangaTabChange, boolean]>([
+  it.each([
     ["starts though it was turned off on another site", "off", true],
     ["starts coming from a site it was on for", "on", true],
     ["stays off once the credit was spent in this tab", "ranOut", false],
-  ])("%s", async (_, change, enabled) => {
+  ] as const)("%s", async (_, change, enabled) => {
     inTab(change, "a.example")
     expect((await load()).getSnapshot().enabled).toBe(enabled)
   })
@@ -3334,30 +3371,60 @@ describe("a site on the reader's list of those translated as they open", () => {
     ],
     ["the session ended", { kind: "signedOut" }],
   ] as const)("goes off without a word where the first page finds that %s", async (_, failure) => {
-    const controller = await load()
-    scrollTo(1)
-    await vi.advanceTimersByTimeAsync(600)
-    answer({ type: "failure", id: jobOf(1), failure })
-    await vi.advanceTimersByTimeAsync(0)
-    expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
-    expect(statuses(controller)).not.toContain("failed")
+    // The reader may have loaded the page again, or gone on, before the server had answered.
+    for (const again of [false, true]) {
+      tabMemory = EMPTY_MANGA_TAB_MEMORY
+      const first = await load()
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(600)
+      if (again) first.dispose()
+      const controller = again ? await load() : first
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(600)
+      answer({ type: "failure", id: jobOf(1), failure })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+      expect(statuses(controller)).not.toContain("failed")
+      controller.dispose()
+    }
   })
 
-  // They were reading along, and it stopped.
-  it("tells the reader why it stops once a page has been translated", async () => {
+  // They were reading along, and it stopped. A page without text shows nothing of it.
+  it.each([
+    ["tells the reader why it stops once a page is translated", PAGE_RESULT, "quota", ON_HERE],
+    [
+      "goes off without a word after a page that has no text",
+      { ...PAGE_RESULT, patches: [], blocks: [] },
+      undefined,
+      EMPTY_MANGA_TAB_MEMORY,
+    ],
+  ])("%s", async (_, result, dialog, memory) => {
     const controller = await load()
     scrollTo(1)
     await vi.advanceTimersByTimeAsync(600)
-    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
+    answer({ type: "result", id: jobOf(1), result })
+    expect(tabMemory).toEqual(memory)
     answer({ type: "failure", id: jobOf(2), failure: QUOTA })
-    expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: { kind: "quota" } })
+    expect(controller.getSnapshot().enabled).toBe(false)
+    expect(controller.getSnapshot().dialog?.kind).toBe(dialog)
+  })
+
+  it("is on for the tab once the reader has a page tried again", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    answer({ type: "failure", id: jobOf(1), failure: { kind: "rejected" } })
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
+    controller.retry(controller.getSnapshot().pages[0]!.id)
+    expect(tabMemory).toEqual(ON_HERE)
   })
 
   // It may be open in many tabs, and each would send five pages.
   it("starts nothing in a chapter that was open as its site came on the list", async () => {
-    startsByItself = () => false
+    listedAs = () => []
     const controller = await load()
-    startsByItself = () => true
+    listedAs = () => LISTED
     controller.setConfig({ ...CONFIG })
     addPage(11)
     await vi.advanceTimersByTimeAsync(5_000)
@@ -3389,11 +3456,11 @@ describe("a site on the reader's list of those translated as they open", () => {
   ])("stays off where failures stopped it, on a site listed %s", async (_, before) => {
     const stopListening = setupUrlChangeListener()
     try {
-      startsByItself = () => before
+      listedAs = () => (before ? LISTED : [])
       const controller = await load()
       if (!before) {
         await controller.setEnabledFromPopup(true)
-        startsByItself = () => true
+        listedAs = () => LISTED
         controller.setConfig({ ...CONFIG })
       }
       expect(controller.getSnapshot().enabled).toBe(true)
@@ -3428,7 +3495,7 @@ describe("a site on the reader's list of those translated as they open", () => {
     }
     try {
       // The reader's list has a part of the site only.
-      startsByItself = (url) => url.includes("/manga/")
+      listedAs = (url) => (url.includes("/manga/") ? LISTED : [])
       window.history.replaceState(null, "", "/novel/1")
       const controller = await load()
       expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
