@@ -1,5 +1,5 @@
 import type { Config } from "@/types/config/config"
-import { hasSidePanel } from "./side-panel"
+import { isPhoneOrTabletBrowser } from "./side-panel"
 
 /** The value at `Path` in `T`, or `never` when the path leaves `T`. */
 type ValueAt<T, Path extends readonly string[]> = Path extends readonly [
@@ -84,12 +84,18 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
 
 /**
- * Whether this browser lists the feature's switch. On a phone or tablet, which has no side panel
- * (`hasSidePanel`), a switch for one would do nothing but turn it off on the user's other
- * browsers, as it syncs.
+ * What no phone or tablet browser shows: they have no side panel (`hasSidePanel`), and their own
+ * menu on a selection takes no items from an extension. Edge on Android has the `contextMenus` API
+ * all the same.
+ */
+const DESKTOP_ONLY_FEATURES: ReadonlySet<FeatureId> = new Set(["sidePanel", "contextMenu"])
+
+/**
+ * Whether this browser lists the feature's switch. On a phone or tablet, a switch for one it can't
+ * show would do nothing but turn it off on the user's other browsers, as it syncs.
  */
 export function hasFeatureSwitch(id: FeatureId): boolean {
-  return id !== "sidePanel" || hasSidePanel()
+  return !DESKTOP_ONLY_FEATURES.has(id) || !isPhoneOrTabletBrowser()
 }
 
 /**

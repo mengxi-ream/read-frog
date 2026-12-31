@@ -1,5 +1,6 @@
 import type { GeneratedI18nStructure } from "#i18n"
 import type { FeatureTag } from "@/utils/features"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 /**
  * Every options page. A page with a `titleKey` has an entry in the sidebar named by it, and the
@@ -11,6 +12,9 @@ import type { FeatureTag } from "@/utils/features"
  * Page Translation's pages are untagged for that reason: selection translation, input
  * translation and the Translation Hub use its prompts, its translation queue and the cache it
  * clears, so they stay while Page Translation is off.
+ *
+ * A `desktopOnly` page sets what a phone or tablet can't use. There it is in neither the sidebar
+ * nor the search, and a link to it lands on Preferences.
  */
 export const ROUTE_DEFS = [
   { path: "/" },
@@ -32,7 +36,12 @@ export const ROUTE_DEFS = [
     feature: "selectionToolbar",
     titleKey: "options.selectionToolbar.title",
   },
-  { path: "/context-menu", feature: "contextMenu", titleKey: "options.contextMenu.title" },
+  {
+    path: "/context-menu",
+    feature: "contextMenu",
+    desktopOnly: true,
+    titleKey: "options.contextMenu.title",
+  },
   {
     path: "/input-translation",
     feature: "inputTranslation",
@@ -70,7 +79,7 @@ export const ROUTE_DEFS = [
   { path: "/preference/config-backup" },
   { path: "/preference/manual-sync" },
   { path: "/preference/extension-activation" },
-  { path: "/preference/shortcuts" },
+  { path: "/preference/shortcuts", desktopOnly: true },
   { path: "/page-translation/custom-css" },
   { path: "/page-translation/prompts" },
   { path: "/page-translation/translation-control" },
@@ -89,6 +98,7 @@ export const ROUTE_DEFS = [
 ] as const satisfies readonly {
   path: string
   feature?: FeatureTag
+  desktopOnly?: true
   titleKey?: keyof GeneratedI18nStructure
 }[]
 
@@ -112,4 +122,13 @@ const ROUTE_FEATURES = new Map<string, FeatureTag>(
 /** The feature a page belongs to, if any. */
 export function getRouteFeature(path: RoutePath): FeatureTag | undefined {
   return ROUTE_FEATURES.get(path)
+}
+
+const DESKTOP_ONLY_PATHS = new Set<string>(
+  ROUTE_DEFS.flatMap((def) => ("desktopOnly" in def ? [def.path] : [])),
+)
+
+/** Whether this browser has the page: a phone or tablet goes without the `desktopOnly` ones. */
+export function hasPage(path: string): boolean {
+  return !DESKTOP_ONLY_PATHS.has(path) || !isPhoneOrTabletBrowser()
 }
