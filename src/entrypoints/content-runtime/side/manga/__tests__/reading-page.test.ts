@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import type { MangaPageElement } from "../page-geometry"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isNextPageSize, isReadingSize, picturesForPages, withoutCovers } from "../reading-page"
+import {
+  isNextPageSize,
+  isPageFile,
+  isReadingSize,
+  picturesForPages,
+  withoutCovers,
+} from "../reading-page"
 
 /** Pictures in the page, each inside a link to `links[index]`, or in none for null. */
 function pictures(...links: (string | null)[]) {
@@ -25,6 +31,26 @@ function pictures(...links: (string | null)[]) {
 afterEach(() => {
   document.body.replaceChildren()
   vi.restoreAllMocks()
+})
+
+describe("isPageFile", () => {
+  const page = { width: 1280, height: 1807 }
+  it.each([
+    ["a page of another scan", { width: 1000, height: 1422 }, true],
+    ["a spread", { width: 2560, height: 1807 }, true],
+    ["a spread made as wide as a page", { width: 1280, height: 903 }, true],
+    ["a spread as wide as a page is high", { width: 1807, height: 1390 }, true],
+    ["a thumbnail", { width: 350, height: 494 }, false],
+    ["a preview half as large", { width: 640, height: 903 }, false],
+    ["a banner", { width: 1280, height: 200 }, false],
+    ["a small banner", { width: 728, height: 90 }, false],
+  ])("tells %s", (_, size, expected) => {
+    expect(isPageFile(size, page)).toBe(expected)
+  })
+
+  it("takes a page after a spread", () => {
+    expect(isPageFile(page, { width: 2560, height: 1807 })).toBe(true)
+  })
 })
 
 describe("withoutCovers", () => {
