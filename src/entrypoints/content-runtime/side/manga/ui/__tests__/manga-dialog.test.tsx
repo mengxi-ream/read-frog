@@ -43,7 +43,8 @@ describe("the key that turns the page, pressed as a dialog opens by itself", () 
 })
 
 describe("what a reader out of pages is told", () => {
-  // Noon, or the day would be another one in most time zones.
+  // Noon: at midnight UTC it is still December 31 west of Greenwich. From UTC+12 on, noon is
+  // January 2 already.
   const resetAt = "2027-01-01T12:00:00.000Z"
   const quota = (plan: "free" | "pro", limitPages: number, at: string | null = resetAt) =>
     ({ kind: "quota", plan, limitPages, resetAt: at, short: null }) satisfies MangaDialogState
