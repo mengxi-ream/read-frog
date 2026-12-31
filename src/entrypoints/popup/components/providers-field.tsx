@@ -136,7 +136,7 @@ export default function ProvidersField() {
   return (
     <Drawer>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[13px] font-medium">
+        <span className="flex items-center gap-1.5 text-[13px] font-medium touch:text-[15px]">
           {i18n.t("popup.providers.title")}
           <HelpTooltip>{i18n.t("popup.providers.description")}</HelpTooltip>
         </span>

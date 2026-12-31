@@ -28,12 +28,17 @@ export function TranslateControls() {
     )
   }, [hasArm, shownArm])
 
-  if (shownArm === "test") return <TranslateWithModeMenu />
-
   return (
-    <div className="flex w-full items-center gap-2">
-      <TranslationModeSelector />
-      <TranslateButton className="min-w-0 flex-1" />
+    // The buttons the popup is for: 48 high on a phone, whichever arm shows.
+    <div className="touch:[&_button]:h-12 touch:[&_button]:text-lg">
+      {shownArm === "test" ? (
+        <TranslateWithModeMenu />
+      ) : (
+        <div className="flex w-full items-center gap-2">
+          <TranslationModeSelector />
+          <TranslateButton className="min-w-0 flex-1" />
+        </div>
+      )}
     </div>
   )
 }

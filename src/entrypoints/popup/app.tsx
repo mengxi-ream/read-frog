@@ -40,11 +40,11 @@ function App() {
   return (
     <>
       <div className="relative">
-        <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4">
+        <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4 touch:gap-5 touch:pb-5">
           {/* The account side is just the avatar (or the avatar and Log in or Retry), with
               the name and plan in the avatar's menu: a name beside these buttons in the
               320px popup was cut to a letter or two. */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 touch:[&_button]:h-9 touch:[&_button]:min-w-9 touch:[&_button]:text-[13px]">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">
               {translationHubOn && sessionRead && <TranslationHubButton />}
@@ -67,7 +67,7 @@ function App() {
             grow the popup would shift every control out from under the user's cursor. */}
         <StoreReviewPrompt />
       </div>
-      <div className="flex items-center justify-between bg-neutral-200 px-2 py-1 dark:bg-neutral-800">
+      <div className="flex items-center justify-between bg-neutral-200 px-2 py-1 dark:bg-neutral-800 touch:px-4 touch:py-2.5">
         <button
           type="button"
           className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 hover:bg-neutral-300 dark:hover:bg-neutral-700"
@@ -76,7 +76,9 @@ function App() {
           }}
         >
           <IconSettings className="size-4" />
-          <span className="text-[13px] font-medium">{i18n.t("popup.options")}</span>
+          <span className="text-[13px] font-medium touch:text-[15px]">
+            {i18n.t("popup.options")}
+          </span>
         </button>
         <span className="text-sm text-neutral-500 dark:text-neutral-400">{version}</span>
         <MoreMenu />

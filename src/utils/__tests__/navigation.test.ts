@@ -51,6 +51,51 @@ describe("navigation", () => {
   })
 })
 
+describe("openOptionsPage in the popup", () => {
+  const popup = { close: vi.fn<() => void>() }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal("window", popup)
+    browser.extension.getViews = vi.fn<(...args: any[]) => any>(() => [popup])
+    browser.runtime.openOptionsPage = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    browser.tabs.create = vi.fn<(...args: any[]) => any>().mockResolvedValue({})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ["the tab", () => {}],
+    [
+      "the browser's own way in",
+      () => {
+        browser.tabs.create = vi
+          .fn<(...args: any[]) => any>()
+          .mockRejectedValue(new Error("failed"))
+      },
+    ],
+  ])("closes the popup, which phones leave in front, after %s opened", async (_, arrange) => {
+    arrange()
+
+    await openOptionsPage()
+
+    expect(popup.close).toHaveBeenCalledOnce()
+  })
+
+  it("leaves the popup open when the page couldn't be opened", async () => {
+    browser.tabs.create = vi.fn<(...args: any[]) => any>().mockRejectedValue(new Error("failed"))
+    browser.runtime.openOptionsPage = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new Error("failed"))
+
+    await expect(openOptionsPage()).rejects.toThrow("failed")
+
+    expect(popup.close).not.toHaveBeenCalled()
+  })
+})
+
 describe("openInNewTab", () => {
   const PAGE_URL = "https://www.readfrog.app/log-in"
   /** The page `openInNewTab` runs in. */

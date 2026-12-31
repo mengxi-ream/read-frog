@@ -28,7 +28,9 @@ function createLanguageItem(code: LanguageTag): LanguageItem<LanguageTag> {
   }
 }
 
-const langSelectorTriggerClasses = "!h-14 w-30 rounded-lg pr-2 gap-1 justify-between bg-transparent"
+// A phone has the width for most names whole. One longer than that wraps, and both boxes grow with it.
+const langSelectorTriggerClasses =
+  "!h-14 w-30 rounded-lg pr-2 gap-1 justify-between bg-transparent touch:h-auto! touch:min-h-14 touch:w-auto touch:min-w-0 touch:flex-1 touch:py-1.5"
 
 const langSelectorContentClasses = "flex flex-col items-start text-base font-medium min-w-0 flex-1"
 
@@ -54,7 +56,9 @@ function LanguageComboboxTrigger({
       }
     >
       <div className={langSelectorContentClasses}>
-        <span className="w-full truncate text-left">{label}</span>
+        <span className="w-full truncate text-left touch:wrap-anywhere touch:break-keep touch:whitespace-normal">
+          {label}
+        </span>
         <span className="text-sm text-neutral-500">{subtitle}</span>
       </div>
       <IconChevronDown className="size-4 text-muted-foreground" />
@@ -107,7 +111,7 @@ export default function LanguageOptionsSelector() {
   const targetLangLabel = currentTargetItem?.label ?? getLanguageLabel(language.targetCode)
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between touch:items-stretch touch:gap-1">
       <Combobox
         value={currentSourceItem}
         onValueChange={handleSourceLangChange}
@@ -138,7 +142,7 @@ export default function LanguageOptionsSelector() {
           <ComboboxEmpty>{i18n.t("translationHub.noLanguagesFound")}</ComboboxEmpty>
         </ComboboxContent>
       </Combobox>
-      <IconArrowRight className="h-4 w-4 text-neutral-500" />
+      <IconArrowRight className="h-4 w-4 text-neutral-500 touch:shrink-0 touch:self-center" />
       <Combobox
         value={currentTargetItem}
         onValueChange={handleTargetLangChange}
