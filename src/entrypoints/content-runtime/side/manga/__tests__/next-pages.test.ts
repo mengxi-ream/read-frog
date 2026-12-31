@@ -150,11 +150,11 @@ describe("the pages after the one on screen", () => {
     expect(asked).toHaveLength(1)
   })
 
-  it("are as many as the allowance counts for long strips", async () => {
+  it("are fewer where long strips make up the allowance", async () => {
     const shown = await turnToTwo()
-    sizes = { "3.webp": STRIP, "4.webp": STRIP }
+    sizes = { "4.webp": STRIP }
     expect(await follow(shown, 10_000)).toEqual(["3.webp", "4.webp"])
-    expect(asked).toHaveLength(2)
+    expect(asked.map(({ number }) => number)).toEqual([3, 4])
   })
 
   it.each([

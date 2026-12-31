@@ -75,8 +75,9 @@ export class NextPages {
     this.turnsInPlace ||= this.find(shown, site) !== null
     const most = this.turnsInPlace ? pages : 1
     const images: HTMLImageElement[] = []
+    const oneMore = { width: 0, height: 0 }
     const areEnough = () =>
-      picturesForPages(images.map(ownSize), pages, ownSize(shown)) < images.length
+      picturesForPages([...images.map(ownSize), oneMore], pages, ownSize(shown)) <= images.length
     let address = nextAddress(document, window.location.href, site)
     for (let count = 0; address && count < most && !areEnough(); count++) {
       const page = this.pages.get(address)

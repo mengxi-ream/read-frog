@@ -1731,10 +1731,11 @@ export class MangaController {
       numbered.length > 0 || hasNumbers
         ? numbered
         : this.nextInOrder(hidden, shown, isPageSize).filter(isPageAfter)
-    const found =
-      onPage.length > 0
-        ? onPage
-        : this.nextPages.after(shown, site, PAGES_AHEAD).filter(isPageAfter)
+    // Safari counts what `nextPages` has loaded among what the site has: to go by that where the
+    // files are numbered would end at the last one asked for.
+    const found = site.nextPage
+      ? this.nextPages.after(shown, site, PAGES_AHEAD).filter(isPageAfter)
+      : onPage
     if (found.length === 0) return []
     for (const name of [...known.map((page) => page.key), ...found.map(pageKey)]) {
       if (name === null || this.firstKeys.has(pictureId(name))) continue

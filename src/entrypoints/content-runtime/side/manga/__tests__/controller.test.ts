@@ -57,6 +57,8 @@ let rightToLeft: string | null = null
 let curtain: string | null = null
 /** The site's rule: its link to the next page. */
 let nextPage: string | null = null
+/** The site's rule: what is in the address of a picture that is no page. */
+let ignoreSources: string[] = []
 /** What the reader's list of the sites translated as they open has for an address. */
 let listedAs: (url: string) => string[] = () => []
 
@@ -75,7 +77,7 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
           holder: null,
           curtain,
           nextPage,
-          ignoreSources: [],
+          ignoreSources,
         },
 }))
 
@@ -435,6 +437,7 @@ beforeEach(() => {
   rightToLeft = null
   curtain = null
   nextPage = null
+  ignoreSources = []
   listedAs = () => []
   posted = []
   toPage = null
@@ -3281,21 +3284,38 @@ describe("a reader that has an address for each page, and loads none of the next
   let asked: number[] = []
   /** Part of a picture's address, which the site changes every few minutes. */
   let stamp = ""
+  /** Where the site has a page's picture. */
+  let pictureOf: (index: number) => string
+  /** The browser tells of a picture that the page has loaded. */
+  let hearOf: (name: string) => void
   /** The last page, which links to itself. */
   let last = 0
 
   const markup = (index: number) =>
     `<a id="next" href="/s/${Math.min(index + 1, last)}"></a>
-    <img class="page" src="https://n${index}.files.example/h${index}/${stamp}/${index}.jpg">`
+    <img class="page" src="${pictureOf(index)}">`
 
   beforeEach(() => {
     nextPage = "#next"
     asked = []
     stamp = "found"
+    pictureOf = (index) => `https://n${index}.files.example/h${index}/${stamp}/${index}.jpg`
     last = 100
+    vi.stubGlobal(
+      "PerformanceObserver",
+      class {
+        constructor(callback: (list: { getEntries: () => unknown[] }) => void) {
+          hearOf = (name) => callback({ getEntries: () => [{ name, initiatorType: "img" }] })
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
     vi.stubGlobal("fetch", async (address: string) => {
       const index = Number(address.split("/").at(-1))
       asked.push(index)
+      // The controller has the picture loaded then. Safari tells of that as of the site's own.
+      setTimeout(() => hearOf(pictureOf(index)), 10)
       return new Response(markup(index))
     })
     chapter(1)
@@ -3325,7 +3345,7 @@ describe("a reader that has an address for each page, and loads none of the next
     return controller
   }
 
-  /** On page 2, with the next four sent ahead: a full bucket, and one more. */
+  /** On page 2, with the next four sent ahead: they are asked for a second apart. */
   async function openOnTwo() {
     const controller = await open()
     finish(1, 2)
@@ -3367,6 +3387,50 @@ describe("a reader that has an address for each page, and loads none of the next
     controller.turnOff("off")
     await vi.advanceTimersByTimeAsync(5_000)
     expect(asked).toEqual([2])
+  })
+
+  it("asks for as many where the files are numbered in one folder", async () => {
+    pictureOf = (index) => `https://files.example/c1/${index}.jpg`
+    await openOnTwo()
+    expect(asked).toEqual([2, 3, 4, 5, 6])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it("sends neither the site's signs in a page's place, nor what is too small for one", async () => {
+    ignoreSources = ["/limit.gif"]
+    const ordinary = pictureOf
+    pictureOf = (index) => (index === 3 ? "https://files.example/limit.gif" : ordinary(index))
+    for (const [side, small, large] of [
+      ["naturalWidth", 100, 800],
+      ["naturalHeight", 150, PAGE_HEIGHT],
+    ] as const) {
+      vi.spyOn(HTMLImageElement.prototype, side, "get").mockImplementation(function (
+        this: HTMLImageElement,
+      ) {
+        return this.src.endsWith("/4.jpg") ? small : large
+      })
+    }
+    await openOnTwo()
+    expect(asked).toEqual([2, 3, 4, 5, 6])
+    expect(sentPages()).toEqual([1, 2, 5, 6])
+  })
+
+  it("sends a page once its picture is there, and those after it meanwhile", async () => {
+    const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!
+    const setter = vi.spyOn(HTMLImageElement.prototype, "src", "set")
+    setter.mockImplementation(function (this: HTMLImageElement, address: string) {
+      source.set!.call(this, address)
+      this.toggleAttribute("data-loading", address.endsWith("/3.jpg"))
+    })
+    await openOnTwo()
+    expect(sentPages()).toEqual([1, 2, 4, 5, 6])
+
+    const pictures = setter.mock.contexts as HTMLImageElement[]
+    const third = pictures.find(({ src }) => src.endsWith("/3.jpg"))!
+    third.removeAttribute("data-loading")
+    third.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2, 4, 5, 6, 3])
   })
 
   it("asks for none where its rule doesn't say so", async () => {
