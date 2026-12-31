@@ -165,25 +165,26 @@ function historyInChat(
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-/** The actions this conversation is about, by id: those whose cards the user ran, or opened it for. */
-function subjectActionIds(messages: readonly ChatUIMessage[]): ReadonlySet<string> {
-  return new Set(
-    messages.flatMap((message) =>
-      message.parts.flatMap((part) => {
-        if (part.type === "data-action" && part.data.kind === "change") return part.data.actionId
-        return part.type === "data-cardRun" && part.data.source.kind === "action"
-          ? part.data.source.actionId
-          : []
-      }),
-    ),
-  )
+/** The actions this conversation is about, by id: those the user opened it for, or whose cards they ran. */
+function subjectActionIds(messages: readonly ChatUIMessage[]) {
+  const opened = new Set<string>()
+  const ran = new Set<string>()
+  for (const part of messages.flatMap((message) => message.parts)) {
+    if (part.type === "data-action" && part.data.kind === "change") {
+      opened.add(part.data.actionId)
+    } else if (part.type === "data-cardRun" && part.data.source.kind === "action") {
+      ran.add(part.data.source.actionId)
+    }
+  }
+  return { opened, ran }
 }
 
 /**
- * The action the model names, by its id or its name. Two may share a name: one
- * that is on is meant, and of those the one this chat has changed, or else the
- * one the user ran in it. Read Frog's own that is off, as a copy this chat made
- * took its place, is that copy, which may have another name.
+ * The action the model names, by its id or its name. Two may share a name: the
+ * user's own that they opened this chat for is meant, on or off; else one that
+ * is on, and of those the one this chat has changed, or else the one the user
+ * ran in it. Read Frog's own that is off, as a copy this chat made took its
+ * place, is that copy, which may have another name.
  */
 function findAction(
   actions: readonly ActionInChat[],
@@ -197,11 +198,12 @@ function findAction(
   )
   const on = matches.filter(({ saved }) => saved?.enabled !== false)
   const candidates = on.length > 0 ? on : matches
-  const subjects = subjectActionIds(messages)
+  const { opened, ran } = subjectActionIds(messages)
   const found =
     actions.find((action) => idOf(action) === named || action.definition.id === named) ??
+    matches.find((action) => opened.has(idOf(action)) && !isBuiltInActionId(idOf(action))) ??
     candidates.find(({ last }) => last) ??
-    candidates.find((action) => subjects.has(idOf(action))) ??
+    candidates.find((action) => opened.has(idOf(action)) || ran.has(idOf(action))) ??
     candidates[0]
   if (found?.saved?.enabled !== false) return found
   return actions.find(({ last }) => last?.replaces === idOf(found)) ?? found
@@ -289,7 +291,7 @@ const LEFT_ASIDE =
 
 /** Told of a version the user has saved, which nothing else in the chat tells the model of. */
 const savedNote = ({ from }: ChatActionVersion) =>
-  `The user has saved the version you made: “${i18n.t("sidePanel.chat.actionVersion.undo")}” on its card ${from ? "puts back what they had before" : "takes the action away again"}.`
+  `The user has saved a version you made: “${i18n.t("sidePanel.chat.actionVersion.undo")}” on its card ${from ? "puts back what they had before" : "takes the action away again"}.`
 
 const TOKENS = SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS.map(
   getSelectionToolbarCustomActionTokenCellText,
@@ -335,7 +337,7 @@ const DRAFT_ACTION_SCHEMA: ChatToolEntry["inputSchema"] = {
     start_over: {
       type: "boolean",
       description:
-        "True to start from the action as the user has it saved, without what this chat changed since.",
+        "True to leave out what the user turned down: starts from the action as they have it saved, or, when your last version is the one they saved, from what they had before it.",
     },
     name: {
       type: "string",
@@ -445,6 +447,12 @@ function isAnnotationList(value: unknown): boolean {
   }
 }
 
+/** Text that closed its tag itself would pass what follows it as the tool's own words. */
+function inTag(tag: "text" | "answer", text: string): string {
+  const closing = new RegExp(`<\\s*/\\s*${tag}\\s*>`, "gi")
+  return `<${tag}>\n${text.replace(closing, `<\\/${tag}>`)}\n</${tag}>`
+}
+
 /** Marks a card would show as they are: it draws no Markdown. */
 const MARKDOWN = /\*\*[^*\n]+\*\*|^#{1,6} |^\|.*\|$|```/m
 
@@ -511,14 +519,19 @@ export function createActionTools({
       )
     }
     const startsOver = args.start_over === true
-    const turnedDown = startsOver ? (current?.version ?? current?.savedVersion) : undefined
-    if (turnedDown && !turnedDown.from) {
+    // They turn down the last version, also when they have saved it. One they saved before that is
+    // what they kept.
+    const isLastSaved = current?.savedVersion === current?.last
+    const last = current?.version ?? (isLastSaved ? current?.last : undefined)
+    const turnedDown = startsOver ? last : undefined
+    const start = turnedDown?.startedFrom ?? turnedDown?.from
+    if (turnedDown && !start) {
       return failed(
         `No version was made: this action was made in this chat, so \`start_over\` has nothing to go back to. Call ${DRAFT_ACTION_TOOL} again without it, and take out what the user turned down with \`edits\` and \`parts\`. If they do not want the action any more: ${current?.savedVersion ? savedNote(turnedDown) : "it is not saved, so there is nothing to do."}`,
       )
     }
 
-    const definition = turnedDown?.from ? toActionDefinition(turnedDown.from) : current?.definition
+    const definition: ActionDefinition | undefined = start ?? current?.definition
     const original =
       current?.saved && isBuiltInActionId(current.saved.id) ? current.saved.id : undefined
     // The chat's versions of an action are all of the one, those of its copy of Read Frog's own too.
@@ -540,6 +553,11 @@ export function createActionTools({
         [
           `No version was made:\n${drafted.problems.map((problem) => `- ${problem}`).join("\n")}`,
           ...(current?.leftAside ? [`${LEFT_ASIDE} Read it with ${READ_ACTIONS_TOOL}.`] : []),
+          ...(turnedDown
+            ? [
+                "With `start_over`, all that your last version changed is out already: leave out what was to undo it.",
+              ]
+            : []),
           `Correct this and call ${DRAFT_ACTION_TOOL} again.`,
         ].join("\n"),
       )
@@ -561,11 +579,12 @@ export function createActionTools({
       }),
     }
     if (
-      turnedDown &&
-      turnedDown === current?.savedVersion &&
-      isSameDefinition(action, turnedDown.from)
+      startsOver &&
+      current?.savedVersion &&
+      !current.version &&
+      isSameDefinition(action, definition)
     ) {
-      return failed(`No version was made. ${savedNote(turnedDown)} Tell them so.`)
+      return failed(`No version was made. ${savedNote(current.savedVersion)} Tell them so.`)
     }
     if (isSameDefinition(action, current?.definition)) {
       if (!startsOver) {
@@ -575,7 +594,9 @@ export function createActionTools({
       }
       if (turnedDown) {
         return failed(
-          "No version was made: this gives the version that they turned down again. Pass what they want instead.",
+          madeInTurn.some(({ id: made }) => made === turnedDown.id)
+            ? "No version was made: it would be the one you have just made. Tell the user of that one, or pass what is to be different."
+            : "No version was made: this gives the version that they turned down again. Pass what they want instead.",
         )
       }
       return failed(
@@ -684,7 +705,16 @@ export function createActionTools({
       )
     }
     const from = actionVersionBase(selectionToolbar, made, "open")
-    const version: ChatActionVersion = JSON.parse(JSON.stringify({ ...made, from }))
+    // One they saved and then turned down is still in the settings. It stays out of the versions
+    // after this one too, unless they pressed a card meanwhile.
+    const without = startsOver ? start : current?.version?.startedFrom
+    const startedFrom =
+      without &&
+      isSameDefinition(from, current?.saved) &&
+      ![from, action].some((one) => isSameDefinition(one, without))
+        ? toActionDefinition(without)
+        : undefined
+    const version: ChatActionVersion = JSON.parse(JSON.stringify({ ...made, from, startedFrom }))
     madeInTurn.push(version)
 
     const asked = (Array.isArray(args.asked) ? args.asked : []).filter(
@@ -716,8 +746,9 @@ export function createActionTools({
       dropped,
       unmarked.length > 0 &&
         `${quoteNames(unmarked)} is no longer the JSON the card draws its marks from, so the card shows nothing of it. Take back what you changed of its format.`,
-      leavesPageOut &&
-        "The action reads the page, which you may not do without asking the user: it was tried with no page. On their pages it gets the text.",
+      readsPage(action) &&
+        !webContent &&
+        `The action reads the page, ${leavesPageOut ? "which you may not do without asking the user" : "and there was none to read"}: it was tried with no page. On the user's pages it gets the text.`,
       // An answer that repeats what it was given has the marks of that.
       !MARKDOWN.test([text, paragraphs, webContent].join("\n")) &&
         MARKDOWN.test(Object.values(answer).join("\n")) &&
@@ -732,8 +763,8 @@ export function createActionTools({
         ...notes,
         // The model wrote all of a new one.
         ...(version.from && !isAsBefore ? [`What it changes:\n${describeChanges(version)}`] : []),
-        `Tried on:\n<text>\n${text}\n</text>`,
-        `Its AI answered:\n<answer>\n${cardAnswerText({ answer })}\n</answer>`,
+        `Tried on:\n${inTag("text", text)}`,
+        `Its AI answered:\n${inTag("answer", cardAnswerText({ answer }))}`,
         `The card shows it as ${describeCard(action)}.`,
         `The user asked for:\n${asked.map((item, index) => `${index + 1}. ${item}`).join("\n")}\nLook for each of these in the answer and on the card${current?.leftAside ? ", but for what only the version they passed over had" : ""}. ${
           triesLeft > 0
@@ -766,7 +797,7 @@ export function createActionTools({
           action.version &&
             `As its last version in this chat has it, which is not saved.${action.saved ? " If the user turned that one down, pass `start_over` when you change the action." : ""}`,
           action.leftAside && LEFT_ASIDE,
-          action.savedVersion && savedNote(action.savedVersion),
+          action.savedVersion && !action.version && savedNote(action.savedVersion),
           action.saved &&
             isBuiltInActionId(action.saved.id) &&
             `Read Frog's own action. It cannot be changed itself: ${DRAFT_ACTION_TOOL} changes a copy, which takes its place once saved.`,

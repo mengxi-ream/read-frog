@@ -47,19 +47,19 @@ const versionOf = (id: string, systemPrompt: string): ChatActionVersion => ({
   example: { selection: "frog", targetCode: "en", answer: { Explanation: "An animal." } },
 })
 
-const answer = (id: string, version: ChatActionVersion): ChatUIMessage => ({
+const answer = (id: string, ...versions: ChatActionVersion[]): ChatUIMessage => ({
   id,
   role: "assistant",
   metadata: { turn: { status: "done" } },
   parts: [
-    {
-      type: "dynamic-tool",
+    ...versions.map((version) => ({
+      type: "dynamic-tool" as const,
       toolName: "draft_action",
-      toolCallId: `call-${id}`,
-      state: "output-available",
+      toolCallId: `call-${version.id}`,
+      state: "output-available" as const,
       input: {},
       output: { text: "A version was made.", version },
-    },
+    })),
     { type: "text", text: "It is shorter now.", state: "done" },
   ],
 })
@@ -77,11 +77,10 @@ const savedPrompt = async () =>
 async function renderChat(
   messages: ChatUIMessage[],
   action = explain,
-  unpinned: string[] = DEFAULT_CONFIG.selectionToolbar.unpinned,
+  toolbar: Partial<Config["selectionToolbar"]> = {},
 ) {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.selectionToolbar.customActions = [action]
-  config.selectionToolbar.unpinned = unpinned
+  Object.assign(config.selectionToolbar, { customActions: [action] }, toolbar)
   await storage.setItem("local:config", config)
   const store = createStore()
   store.set(configAtom, config)
@@ -135,6 +134,34 @@ describe("the card of a version of an AI action", () => {
     fireEvent.click(button("Explain sidePanel.chat.actionVersion.label.earlier")!)
     fireEvent.click(screen.getAllByRole("button", { name: SAVE })[0]!)
     await waitFor(async () => expect(await savedPrompt()).toBe("Explain briefly."))
+  })
+
+  it("keeps within reach what undoes a version saved while its answer went on to try another", async () => {
+    const first = versionOf("v1", "Explain briefly.")
+    const second = {
+      ...versionOf("v2", "Explain in a word."),
+      from: { ...explain, ...first.action },
+    }
+    await renderChat([question("u1"), answer("a1", first, second)], second.from)
+    expect(button(SAVE)).toBeInTheDocument()
+
+    fireEvent.click(button("Explain sidePanel.chat.actionVersion.label.saved")!)
+    fireEvent.click(button(UNDO)!)
+    await waitFor(async () => expect(await savedPrompt()).toBe(explain.systemPrompt))
+    // A try that is not saved, which the answer did not end up with.
+    await waitFor(() => expect(button(UNDO)).toBeNull())
+    expect(screen.getAllByRole("button", { name: SAVE })).toHaveLength(1)
+  })
+
+  it("is there once for a version an answer left and came back to", async () => {
+    const first = versionOf("v1", "Explain briefly.")
+    const second = versionOf("v2", "Explain in a word.")
+    const again = versionOf("v3", "Explain briefly.")
+    await renderChat([question("u1"), answer("a1", first, second, again)])
+    fireEvent.click(button(SAVE)!)
+    await waitFor(async () => expect(await savedPrompt()).toBe("Explain briefly."))
+    expect(screen.getAllByRole("button", { name: UNDO })).toHaveLength(1)
+    expect(button("Explain sidePanel.chat.actionVersion.label.saved")).toBeNull()
   })
 
   it("says what saving an earlier version would change of the later one that is saved", async () => {
@@ -195,16 +222,22 @@ describe("the card of a version of an AI action", () => {
     expect(button(REGENERATE)).toBeInTheDocument()
   })
 
-  it("says where to find the action once it is saved: on the toolbar, or in its menu", async () => {
+  it("says where to find the action once it is saved: on the toolbar, or in its menu, unless it is hidden", async () => {
     const messages = [question("u1"), answer("a1", versionOf("v1", "Explain briefly."))]
-    await renderChat(messages, explain, ["explain"])
+    await renderChat(messages, explain, { unpinned: ["explain"] })
     fireEvent.click(button(SAVE)!)
     expect(await screen.findByText("sidePanel.chat.actionVersion.useFromMenu")).toBeInTheDocument()
     cleanup()
 
-    await renderChat(messages, explain, [])
+    await renderChat(messages, explain, { unpinned: [] })
     fireEvent.click(button(SAVE)!)
     expect(await screen.findByText("sidePanel.chat.actionVersion.use")).toBeInTheDocument()
+    cleanup()
+
+    await renderChat(messages, explain, { unpinned: [], visible: false })
+    fireEvent.click(button(SAVE)!)
+    expect(await screen.findByRole("button", { name: UNDO })).toBeInTheDocument()
+    expect(screen.queryByText("sidePanel.chat.actionVersion.use")).toBeNull()
   })
 
   it("does not save over a change made on the options page since: it offers to try again", async () => {

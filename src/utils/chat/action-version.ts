@@ -37,6 +37,12 @@ export interface ChatActionVersion {
   /** The action it is a version of, as the settings had it. None for a new action. */
   from?: SelectionToolbarCustomAction
   /**
+   * What this version, or one it was made on, was started over from, where that
+   * is not `from`: the user had saved the version they turned down. Starting
+   * over from this one goes back to the same.
+   */
+  startedFrom?: ActionDefinition
+  /**
    * Read Frog's own action that this is the user's copy of. The versions made
    * before one is saved are `from` that one, and the first to be saved takes
    * its place.
@@ -52,7 +58,7 @@ export interface ChatActionVersion {
   }
 }
 
-export function toActionDefinition(action: SelectionToolbarCustomAction): ActionDefinition {
+export function toActionDefinition(action: ActionDefinition): ActionDefinition {
   const { id, name, icon, systemPrompt, prompt, outputSchema, layout } = action
   return {
     id,

@@ -1,5 +1,6 @@
 import type { ActionDefinition } from "../action-version"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import { analyzeLayout } from "@read-frog/layout-engine/editor"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { describe, expect, it } from "vitest"
 import {
@@ -9,7 +10,7 @@ import {
 } from "@/utils/constants/config"
 import { isAnnotationField } from "@/utils/layout-host/slots"
 import { applyActionDraft, describeAction } from "../action-draft"
-import { describeCard, isSameLook, partsNotShown, readCardSlots } from "../action-look"
+import { describeCard, isNamedIn, isSameLook, partsNotShown, readCardSlots } from "../action-look"
 import { toActionDefinition } from "../action-version"
 
 /** One of Read Frog's own actions, its parts named by the end of their texts' keys: "Term". */
@@ -90,6 +91,27 @@ describe("an action's instructions, as Chat's model changes them", () => {
     expect(draft(own, { edits: [{ find: "", replace: "Be brief." }] }).systemPrompt).toBe(
       "Explain the text. \nBe brief.",
     )
+  })
+
+  it("leaves the white space around a text as it is when the edit has it around both", () => {
+    const edit = (find: string, replace: string) => ({ edits: [{ find, replace }] })
+    const french = draft(explain, edit("Write in English.\n", "Write in French.\n"))
+    expect(french.systemPrompt).toBe("Explain the text.\nWrite in French.\nKeep it short.")
+    expect(draft(french, edit(" French", " English"))).toEqual(explain)
+    // What only the new text has is part of it.
+    expect(draft(explain, edit("Write in English.", "Write in English.\n")).systemPrompt).toBe(
+      "Explain the text.\nWrite in English.\n\nKeep it short.",
+    )
+  })
+
+  it("adds no rule that is there already, line for line", () => {
+    const add = (replace: string) =>
+      draft(explain, { edits: [{ find: "", replace }] }).systemPrompt.slice(
+        explain.systemPrompt.length,
+      )
+    expect(add("Write in English.\nKeep it short.")).toBe("")
+    expect(add("Keep it")).toBe("\nKeep it")
+    expect(add("Keep it short.\nBe kind.")).toBe("\nKeep it short.\nBe kind.")
   })
 
   it("takes a whole rule out with its line, and part of one without", () => {
@@ -185,6 +207,14 @@ describe("the parts of an action's answer, as Chat's model changes them", () => 
         parts: explain.outputSchema.map(({ name }) => ({ name, remove: true })),
       }),
     ).toMatch(/at least one part/)
+  })
+
+  it("takes a part that only the last version had for one that is out already", () => {
+    const last = draft(explain, { parts: [{ name: "Origin", new_name: "History" }] })
+    const startedOver = applyActionDraft(explain, { ...remove("History"), name: "Meaning" }, [last])
+    expect(startedOver).toMatchObject({ ok: true, action: { ...explain, name: "Meaning" } })
+    // On from the last version, a name it has no more is a slip.
+    expect(applyActionDraft(last, remove("Origin"), [last, explain])).toMatchObject({ ok: false })
   })
 
   it("knows a part by the name it had, when the same call gives that name to another", () => {
@@ -320,14 +350,43 @@ describe("an action's card after a change of its parts", () => {
   })
 
   it("is left alone when the user designed it, and says which new parts it has no place for", () => {
-    const own = { ...explain, layout: '<b>{{ ctx.value["Explanation"] }}</b> {{ value.Origin }}' }
+    const own = { ...explain, layout: '<b title="Tone">{{ ["Explanation"] }}</b> {{-Origin-}}' }
     const changed = draft(own, { parts: [{ name: "Tone", description: "Its tone." }] })
     expect(changed.layout).toBe(own.layout)
+    // A word of the design is no place for the part of that name.
     expect(partsNotShown(changed)).toEqual(["Tone"])
+    expect(names(draft(changed, { parts: [{ name: "Tone", new_name: "Mood" }] }))).toContain("Mood")
     // It shows the part by its name: renamed, the part would be gone from it.
     expect(problems(own, { parts: [{ name: "Origin", new_name: "History" }] })).toMatch(
       /cannot be renamed here/,
     )
+  })
+
+  it.each([
+    ["Tips", "<b>{{ Tips }}</b>"],
+    ["Tips", "{%- if Tips != blank -%}<b>…</b>{%- endif -%}"],
+    ["Tips", "{{ Origin | default: Tips }}"],
+    ["Part of speech", "{{ ['Part of speech'] | upcase }}"],
+    ['The "why", 100%', '{{ ["The \\"why\\", 100\\u0025"] }}'],
+    ["Tip", "<b>{{ Tips }}</b>"],
+    ["例句", "<b>{{ 例句翻译 }}</b>"],
+    ["note", '<style>.note { color: red }</style><p class="note">A note: {{ Origin }}</p>'],
+    ["name", "{% for f in ctx.other %}{{ f.name }}{% endfor %}"],
+  ])("shows %j where the layout engine finds it: %s", (name, layout) => {
+    const isRead = analyzeLayout(layout).refs.some((ref) => ref.name === name)
+    expect(isNamedIn(layout, name)).toBe(isRead)
+  })
+
+  it("has a part renamed in a list, whatever words the list is written with", () => {
+    const parts = ["name", "value", "type", "f", "if"]
+    const list = {
+      ...explain,
+      outputSchema: parts.map((name) => ({ ...explain.outputSchema[0]!, id: name, name })),
+    }
+    const renamed = draft(list, {
+      parts: parts.map((name) => ({ name, new_name: `The ${name}` })),
+    })
+    expect(names(renamed)).toEqual(parts.map((name) => `The ${name}`))
   })
 })
 

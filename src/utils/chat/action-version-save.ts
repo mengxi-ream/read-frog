@@ -5,6 +5,8 @@ import {
   findSelectionToolbarAction,
   removeCustomAction,
   replaceSelectionToolbarAction,
+  resolveDifficultWordLookupAction,
+  resolveWordLookupAction,
 } from "@/utils/custom-actions"
 import { syncLayoutSampleData } from "@/utils/layout-host/sample"
 import { sanitizeSelectionToolbarCustomAction } from "@/utils/notebase/connection"
@@ -96,7 +98,9 @@ function withDefinition(
  * reasoning levels that one runs at.
  */
 function takePlace(config: Config, fromId: string, toId: string): Partial<Config> {
-  const pick = (id: string) => (id === fromId ? toId : id)
+  // `runs` is the action a pick comes down to: for one that is off or gone, the Dictionary.
+  const pick = (id: string, runs?: SelectionToolbarCustomAction) =>
+    id === fromId || runs?.id === fromId ? toId : id
   const { selectionToolbar, videoSubtitles, difficultWords, builtInAi } = config
   const items = getSelectionToolbarItems(config)
   const order = items.map((item) => item.id).filter((id) => id !== toId)
@@ -117,9 +121,12 @@ function takePlace(config: Config, fromId: string, toId: string): Partial<Config
     },
     videoSubtitles: {
       ...videoSubtitles,
-      wordLookupActionId: pick(videoSubtitles.wordLookupActionId),
+      wordLookupActionId: pick(videoSubtitles.wordLookupActionId, resolveWordLookupAction(config)),
     },
-    difficultWords: { ...difficultWords, lookupActionId: pick(difficultWords.lookupActionId) },
+    difficultWords: {
+      ...difficultWords,
+      lookupActionId: pick(difficultWords.lookupActionId, resolveDifficultWordLookupAction(config)),
+    },
     builtInAi: {
       models: Object.fromEntries(
         Object.entries(builtInAi.models).map(([model, settings]) => {

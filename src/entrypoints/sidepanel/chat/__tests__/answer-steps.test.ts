@@ -146,11 +146,13 @@ describe("answerSegments", () => {
       "version",
       "text",
     ])
-    expect(
-      answerSegments(message, false).flatMap((segment) =>
+    const shown = (saved?: ReadonlySet<string>) =>
+      answerSegments(message, false, saved).flatMap((segment) =>
         segment.kind === "version" ? segment.version.id : [],
-      ),
-    ).toEqual(["c2-version", "c3-version"])
+      )
+    expect(shown()).toEqual(["c2-version", "c3-version"])
+    // Saved while the answer went on: its Undo is nowhere else.
+    expect(shown(new Set(["c1-version"]))).toEqual(["c1-version", "c2-version", "c3-version"])
     expect(actionVersionsOf(message)).toHaveLength(3)
   })
 

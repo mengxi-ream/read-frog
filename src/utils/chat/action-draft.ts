@@ -15,7 +15,14 @@ import {
 } from "@/utils/constants/custom-action"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import { isAnnotationField } from "@/utils/layout-host/slots"
-import { CARD_PLACES, describeCard, drawsMarks, MARKED_CARDS, readCardSlots } from "./action-look"
+import {
+  CARD_PLACES,
+  describeCard,
+  drawsMarks,
+  isNamedIn,
+  MARKED_CARDS,
+  readCardSlots,
+} from "./action-look"
 
 // How Chat's model reads an AI action (`read_actions`) and changes one
 // (`draft_action`): as its name, its instructions, the parts of its answer and
@@ -100,6 +107,20 @@ function placesOf(find: string, source: string): [start: number, end: number][] 
   )
 }
 
+/**
+ * What goes in the place of `find`, which is looked for without the white space
+ * around it. That stays in the text, so where `replace` has the same around it,
+ * as a model copies it into both, it would be there twice.
+ */
+function withoutSpaceOf(find: string, replace: string): string {
+  const before = find.slice(0, find.length - find.trimStart().length)
+  const after = find.slice(find.trimEnd().length)
+  return replace.slice(
+    replace.startsWith(before) ? before.length : 0,
+    replace.endsWith(after) ? replace.length - after.length : undefined,
+  )
+}
+
 /** The text without what is from `start` to `end`: a line taken out whole goes with its line break. */
 function cutOut(source: string, start: number, end: number): string {
   const [before, after] = [source.slice(0, start), source.slice(end)]
@@ -117,11 +138,16 @@ function editTexts(
   problems: string[],
 ): Pick<ActionDefinition, "systemPrompt" | "prompt"> {
   for (const edit of edits) {
-    const find = text(edit.find)?.trim() ?? ""
-    const replace = text(edit.replace) ?? ""
+    const given = text(edit.find) ?? ""
+    const find = given.trim()
+    const replace = withoutSpaceOf(given, text(edit.replace) ?? "")
     if (find === "") {
       const added = replace.trim()
-      if (added) systemPrompt += systemPrompt && !systemPrompt.endsWith("\n") ? `\n${added}` : added
+      const lines = systemPrompt.split("\n").map((line) => line.trim())
+      // Starting over, a model adds again what that alone has brought back.
+      if (added && !added.split("\n").every((line) => lines.includes(line.trim()))) {
+        systemPrompt += systemPrompt && !systemPrompt.endsWith("\n") ? `\n${added}` : added
+      }
       continue
     }
     const inInstructions = placesOf(find, systemPrompt)
@@ -265,7 +291,8 @@ function changeParts(
     const newName = text(change.new_name)?.trim()
     if (change.remove === true) {
       if (field) fields = fields.filter((candidate) => candidate !== field)
-      else
+      // Where this starts from before the last version, what only that one had is out already.
+      else if (!history[1]?.outputSchema.some((had) => sameName(had.name, name)))
         problems.push(
           `parts: there is no part named ${quote(name)} to remove. The parts are ${fields.map((candidate) => quote(candidate.name)).join(", ")}.`,
         )
@@ -461,7 +488,7 @@ function changeLook(
     const marked = MARKED_CARDS.flatMap((build) => build(fields) ?? [])[0]
     return { layout: marked ?? DEFAULT_LAYOUT, fields }
   }
-  for (const oldName of renamed.filter((old) => layout?.includes(old))) {
+  for (const oldName of renamed.filter((old) => !isList && isNamedIn(layout ?? "", old))) {
     problems.push(
       `parts: the action's card has a design of its own that shows ${quote(oldName)} by its name, so the part cannot be renamed here. Leave its name as it is, and tell the user that they can rename it in Read Frog's options.`,
     )

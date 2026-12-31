@@ -48,7 +48,7 @@ export type AnswerSegment =
   /** The calls of a step that wait for the user, answered on one card. */
   | { kind: "approval"; key: string; calls: ToolCallPart[] }
   | { kind: "card"; key: string; part: Extract<Part, { type: "data-card" }> }
-  /** The version of an AI action the answer ends up with, for the user to see and save. */
+  /** The version of an AI action the answer ends up with, for the user to see and save, or one they saved. */
   | { kind: "version"; key: string; version: ChatActionVersion }
   | { kind: "compaction"; key: string; part: Extract<Part, { type: "data-compaction" }> }
 
@@ -134,19 +134,26 @@ export function isRecordDrawn(data: ChatCompactionData): boolean {
 }
 
 /**
- * An answer's parts in the order they are drawn. The steps between two
- * stretches of text are one group, also across a record the panel does not
+ * An answer's parts in the order they are drawn. The steps with nothing else
+ * drawn between them are one group, also across a record the panel does not
  * draw; calls that read one part after another of the same page or transcript
  * are one row ("parts 1–10"). Every cut of the conversation reads the same, so
  * one that left out results shows only where none showed before it; a
  * summary, which opens to what it says, always shows.
+ *
+ * Of an AI action the answer tried more than once, the last version is drawn
+ * and the others are steps, but for one of `savedVersions`, by its id: the
+ * button that undoes it is on its card.
  */
-export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSegment[] {
+export function answerSegments(
+  message: ChatUIMessage,
+  live: boolean,
+  savedVersions: ReadonlySet<string> = new Set(),
+): AnswerSegment[] {
   const segments: AnswerSegment[] = []
   let steps: Extract<AnswerSegment, { kind: "steps" }> | null = null
   let approval: Extract<AnswerSegment, { kind: "approval" }> | null = null
   let cutTold = false
-  // An answer that tried an action more than once shows its last version: the others are steps.
   const lastVersions = new Map(
     actionVersionsOf(message).map((version) => [version.action.id, version.id]),
   )
@@ -191,7 +198,10 @@ export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSeg
         group.rows.push({ kind: "tool", key: part.toolCallId, calls: [part], state, output })
       }
       const version = output?.version
-      if (version && lastVersions.get(version.action.id) === version.id) {
+      if (
+        version &&
+        (lastVersions.get(version.action.id) === version.id || savedVersions.has(version.id))
+      ) {
         steps = null
         segments.push({ kind: "version", key: `${key}-version`, version })
       }

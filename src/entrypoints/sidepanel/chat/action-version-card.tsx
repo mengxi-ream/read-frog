@@ -223,8 +223,8 @@ export function ActionVersionCard({
   /** Asks the last question again. Missing on an answer that is not the last. */
   onTryAgain?: () => void
 }) {
-  // A version never changes, but the chat copies the answer it is in with each
-  // word that streams after it, which would draw the card anew.
+  // A version never changes, but is another object once the conversation is read
+  // back at the end of a turn, which would draw the card anew.
   const [version] = useState(given)
   const config = useAtomValue(configAtom)
   const writeConfig = useSetAtom(writeConfigAtom)
@@ -290,7 +290,9 @@ export function ActionVersionCard({
         >
           {i18n.t("sidePanel.chat.actionVersion.undo")}
         </Button>
-        {toolbarItem?.shown && <UseHint action={action} pinned={toolbarItem.pinned} />}
+        {selectionToolbar.visible && toolbarItem?.shown && (
+          <UseHint action={action} pinned={toolbarItem.pinned} />
+        )}
       </>
     ),
     unchanged: null,

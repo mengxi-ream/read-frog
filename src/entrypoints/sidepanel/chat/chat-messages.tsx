@@ -106,6 +106,7 @@ function AssistantMessage({
   message,
   live,
   versionsInChat,
+  savedVersions,
   onRegenerate,
   onAnswer,
 }: {
@@ -114,13 +115,15 @@ function AssistantMessage({
   live: boolean
   /** The versions of AI actions the whole conversation has, in order. */
   versionsInChat: readonly ChatActionVersion[]
+  /** The ids of those the settings have now. */
+  savedVersions: ReadonlySet<string>
   /** Set on the last answer, once it is over. */
   onRegenerate?: () => void
   /** Set on the last answer while its calls wait for the user and nothing runs. */
   onAnswer?: (calls: ToolCallPart[], answer: ApprovalAnswer) => void
 }) {
   const text = getMessageText(message)
-  const segments = answerSegments(message, live)
+  const segments = answerSegments(message, live, savedVersions)
   const waiting = segments.some((segment) => segment.kind === "approval")
 
   const view = (segment: AnswerSegment): ReactNode => {
@@ -301,12 +304,18 @@ export function ChatMessages({
   const waiting = busy && !hasVisibleParts(last)
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const versionsInChat = messages.flatMap(actionVersionsOf)
+  // By action: of two versions that are the same, the last is the one that is saved.
+  const savedByAction = new Map(
+    versionsInChat
+      .filter(
+        (version) => actionVersionState(selectionToolbar, version, versionsInChat) === "saved",
+      )
+      .map((version) => [version.action.id, version.id]),
+  )
+  const savedVersions = new Set(savedByAction.values())
   // Written again, the answer would be gone, and with it what its Undo puts back.
   const lastIsSaved =
-    last !== undefined &&
-    actionVersionsOf(last).some(
-      (version) => actionVersionState(selectionToolbar, version, versionsInChat) === "saved",
-    )
+    last !== undefined && actionVersionsOf(last).some(({ id }) => savedVersions.has(id))
 
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
@@ -331,6 +340,7 @@ export function ChatMessages({
                       message={message}
                       live={live}
                       versionsInChat={versionsInChat}
+                      savedVersions={savedVersions}
                       onRegenerate={
                         isLast && !busy && !failure && !lastIsSaved ? onRegenerate : undefined
                       }

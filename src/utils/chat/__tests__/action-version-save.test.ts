@@ -16,6 +16,8 @@ import {
   findSelectionToolbarAction,
   getBuiltInDictionaryAction,
   patchSelectionToolbarAction,
+  resolveDifficultWordLookupAction,
+  resolveWordLookupAction,
 } from "@/utils/custom-actions"
 import { skipNotebaseFields } from "@/utils/notebase/mapping"
 import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
@@ -247,6 +249,37 @@ describe("saving the user's copy of one of Read Frog's own actions", () => {
     expect(after.difficultWords.lookupActionId).toBe(COPY)
     expect(after.builtInAi.models[MODEL]!.reasoning).toMatchObject({ [COPY]: "high" })
   })
+
+  it.each([
+    ["deleted, so that the Dictionary does", "gone", DICTIONARY, COPY],
+    ["turned off, so that the Dictionary does", "explain", DICTIONARY, COPY],
+    ["one that is on", BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID, DICTIONARY, undefined],
+    [
+      "the original",
+      BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+      BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+      COPY,
+    ],
+  ] as const)(
+    "looks words up as before when the action picked for that is %s",
+    async (_, picked, replaces, copyLooksUp) => {
+      const before = await seed((config) => {
+        config.selectionToolbar.customActions = [{ ...explain, enabled: false }]
+        config.videoSubtitles.wordLookupActionId = picked
+        config.difficultWords.lookupActionId = picked
+      })
+      const lookups = (config: Config) =>
+        [resolveWordLookupAction(config), resolveDifficultWordLookupAction(config)].map(
+          ({ id, enabled }) => (enabled ? id : `${id} is off`),
+        )
+      const from = actionIn(before, replaces)!
+      const copy = version({ id: COPY, systemPrompt: "Shorter." }, { from, replaces })
+
+      const now = copyLooksUp ?? picked
+      expect(lookups(await save(copy))).toEqual([now, now])
+      expect(lookups(await undo(copy))).toEqual(lookups(before))
+    },
+  )
 
   it("puts everything back with an undo, and keeps what the user set for the copy since", async () => {
     const before = await seedDictionary()

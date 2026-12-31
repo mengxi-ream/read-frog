@@ -1,5 +1,6 @@
 import type { DictionarySlot } from "@read-frog/layout-engine/presets"
 import type { ActionDefinition } from "./action-version"
+import { formatFieldRef } from "@read-frog/layout-engine/contract"
 import {
   buildDictionaryLayout,
   DEFAULT_LAYOUT,
@@ -64,6 +65,23 @@ export function readCardSlots(layout: string | undefined): CardSlots | null {
 }
 
 /**
+ * Whether the code of a layout names the part, as a word of its own or in
+ * quotes. The engine's own analysis (`analyzeLayout`) is exact, but would bring
+ * its parser into the background script.
+ */
+export function isNamedIn(layout: string, name: string): boolean {
+  const code = Array.from(layout.matchAll(/\{[{%]-?(.*?)-?[%}]\}/gs), ([, inside]) => inside).join(
+    "\n",
+  )
+  // With its dot, so that a key of something else, as in `f.name`, is not the part "name".
+  const words: readonly string[] = code.match(/\.?[\w?\u0080-\uFFFF-]+/g) ?? []
+  return (
+    words.includes(name) ||
+    [formatFieldRef(name), `"${name}"`, `'${name}'`].some((quoted) => code.includes(quoted))
+  )
+}
+
+/**
  * The names of the parts the action's card has no place for. A layout that goes
  * through all the fields shows any part, a new one included; one the user wrote
  * may name its parts one by one.
@@ -71,7 +89,7 @@ export function readCardSlots(layout: string | undefined): CardSlots | null {
 export function partsNotShown({ layout, outputSchema }: Look): string[] {
   const source = resolveActionLayout({ layout })
   if (/\bctx\s*(?:\.\s*fields\b|\[\s*["']fields["'])/.test(source)) return []
-  return outputSchema.map((field) => field.name).filter((name) => !source.includes(name))
+  return outputSchema.map((field) => field.name).filter((name) => !isNamedIn(source, name))
 }
 
 /** How the card shows an answer: its look, and its parts where the look puts them. */

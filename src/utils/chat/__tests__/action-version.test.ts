@@ -222,7 +222,7 @@ describe("what a version changes", () => {
     const [first, second] = explain.outputSchema
     expect(
       actionVersionChanges(
-        { ...explain, outputSchema: [second!, first!], layout: "<b>{{ value.Origin }}</b>" },
+        { ...explain, outputSchema: [second!, first!], layout: "<b>{{ Origin }}</b>" },
         explain,
       ),
     ).toEqual([
