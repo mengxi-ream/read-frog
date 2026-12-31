@@ -54,6 +54,11 @@ export const translationModeSchema = z.enum(TRANSLATION_MODES)
 export const pageTranslateRangeSchema = z.enum(["main", "all"])
 export type PageTranslateRange = z.infer<typeof pageTranslateRangeSchema>
 
+export const PARAGRAPH_GESTURES = ["none", "twoFingerTap", "doubleTap"] as const
+export type ParagraphGesture = (typeof PARAGRAPH_GESTURES)[number]
+export const PAGE_GESTURES = ["none", "fourFingerTap"] as const
+export type PageGesture = (typeof PAGE_GESTURES)[number]
+
 export const preloadConfigSchema = z.object({
   margin: z.number().min(MIN_PRELOAD_MARGIN).max(MAX_PRELOAD_MARGIN),
   threshold: z.number().min(MIN_PRELOAD_THRESHOLD).max(MAX_PRELOAD_THRESHOLD),
@@ -212,6 +217,15 @@ export const translateConfigSchema = z.object({
     // which its next write keeps in the backups.
     forceRetranslation: z.boolean().default(false),
   }),
+  // What a phone or a tablet translates with. Computers neither read nor show it, and it has
+  // nothing to do with `node`, which syncs too: a gesture picked there would take a computer's
+  // hotkey away. `.default()`: pre-v163 config must still parse before the migration.
+  gestures: z
+    .object({
+      paragraph: z.enum(PARAGRAPH_GESTURES),
+      page: z.enum(PAGE_GESTURES),
+    })
+    .default({ paragraph: "twoFingerTap", page: "fourFingerTap" }),
   page: z.object({
     range: pageTranslateRangeSchema,
     // Whether the browser tab title is translated along with the page. Only

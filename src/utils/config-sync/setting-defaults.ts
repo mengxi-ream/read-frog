@@ -40,6 +40,8 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "pageTranslation.node.hotkey": ["shift", "control"],
   "pageTranslation.node.shortcut": ["Alt+Q"],
   "pageTranslation.node.forceRetranslation": [false],
+  "pageTranslation.gestures.paragraph": ["twoFingerTap"],
+  "pageTranslation.gestures.page": ["fourFingerTap"],
   "pageTranslation.page.range": ["main", "all"],
   "pageTranslation.page.translateTitle": [true],
   "pageTranslation.page.autoTranslatePatterns": [

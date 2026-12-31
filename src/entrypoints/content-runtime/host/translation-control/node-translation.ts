@@ -10,8 +10,10 @@ import {
 } from "@/utils/host/translate/translation-session"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { sendMessage } from "@/utils/message"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { createNodeTranslationPreview } from "./node-translation-preview"
 import { registerNodeTranslationTriggerListeners } from "./node-translation-trigger"
+import { registerParagraphGestures } from "./paragraph-gestures"
 
 /**
  * Registers node translation triggers based on the current config.
@@ -100,10 +102,20 @@ export function registerNodeTranslationTriggers(): () => void {
     preview,
   })
 
+  const teardownGestures = isPhoneOrTabletBrowser()
+    ? registerParagraphGestures({
+        getConfig: getCurrentConfig,
+        onTrigger: (block, config) => {
+          void translateNode(block, config)
+        },
+      })
+    : undefined
+
   // Teardown: abort all listeners + cancel pending timers
   return () => {
     ac.abort()
     teardownTriggerListeners()
+    teardownGestures?.()
     preview.destroy()
   }
 }
