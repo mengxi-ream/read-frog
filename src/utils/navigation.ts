@@ -312,10 +312,21 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
 }
 
 /**
- * Opens `url` in a new tab from one of the extension's pages, then closes the
- * popup if that is where it was called. In Safari, `window.open` in the popup
- * opens a new window instead of a tab, and WebKit closes the popup only when
- * the popup closes itself; other browsers close it as the tab takes focus.
+ * Closes the popup if that is where it was called, once it has opened a tab. A
+ * computer's browser closes it as the tab takes focus, but not Safari, and on
+ * Android neither Edge nor Firefox, which leave it in front of the new tab.
+ */
+export function closePopupIfHere() {
+  // `openOptionsPage` runs in the background too, a service worker in Chrome.
+  if (typeof window === "undefined") return
+  // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
+  // popup belongs to, as it does in a tab. A content script has no `getViews`.
+  if (browser.extension?.getViews?.({ type: "popup" }).includes(window)) window.close()
+}
+
+/**
+ * Opens `url` in a new tab from one of the extension's pages. In Safari,
+ * `window.open` in the popup opens a new window instead of a tab.
  */
 export async function openInNewTab(url: string) {
   if (isInPageFrame()) {
@@ -323,9 +334,7 @@ export async function openInNewTab(url: string) {
     return
   }
   await browser.tabs.create({ url })
-  // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
-  // popup belongs to, as it does in a tab.
-  if (browser.extension.getViews({ type: "popup" }).includes(window)) window.close()
+  closePopupIfHere()
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {
@@ -340,12 +349,11 @@ export async function openOptionsPage(options?: OpenOptionsPageOptions) {
       active: true,
       url: browser.runtime.getURL(`/options.html${route ? `#${route}` : ""}`),
     })
-    return
   } catch (error) {
     if (!browser.runtime.openOptionsPage) {
       throw error
     }
+    await browser.runtime.openOptionsPage()
   }
-
-  await browser.runtime.openOptionsPage()
+  closePopupIfHere()
 }
