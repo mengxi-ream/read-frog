@@ -6,7 +6,10 @@ import { MANGA_SITE_GROUPS, MANGA_SITES, UNLISTED_ADDRESSES } from "./site-table
 export interface MangaSite {
   /** What the site calls itself; null where its address is all there is to call it. */
   name: string | null
-  /** As a reader knows them: no scheme, path, `www.` or `m.`. A `*` stands for any text. */
+  /**
+   * As a reader knows them: no scheme, path or `www.`, and `m.` only where the rules are for the
+   * mobile site alone. A `*` stands for any text.
+   */
   addresses: string[]
 }
 
@@ -15,10 +18,25 @@ export interface MangaSiteGroup {
   sites: MangaSite[]
 }
 
+const MOBILE = /^(?:m|mobile)\./
+
 /** The address a reader knows a pattern's site by, or the one in what they typed or pasted. */
-export function toAddress(pattern: string): string {
+function toAddress(pattern: string): string {
   const [host = ""] = pattern.replace(/^.*?:\/\//, "").split("/", 1)
-  return host.replace(/^(?:\*\.?|www\d?\.|m\.|mobile\.)+(?=[^.]+\.)/, "")
+  return host.replace(/^(?:\*\.?|www\d?\.)+(?=[^.]+\.)/, "")
+}
+
+/** The addresses `rules` translate manga on, with a mobile site only where its desktop one isn't. */
+export function getMangaAddresses(rules: readonly SiteRule[]): Set<string> {
+  const addresses = new Set(
+    rules.flatMap((rule) => (rule.manga ? rule.matches : [])).map((match) => toAddress(match)),
+  )
+  for (const address of addresses) {
+    if (MOBILE.test(address) && addresses.has(address.replace(MOBILE, ""))) {
+      addresses.delete(address)
+    }
+  }
+  return addresses
 }
 
 /**
@@ -26,9 +44,7 @@ export function toAddress(pattern: string): string {
  * that lost its rule isn't listed, and one that got a rule since is among the others by its address.
  */
 export function listMangaSites(rules: readonly SiteRule[]): MangaSiteGroup[] {
-  const covered = new Set(
-    rules.flatMap((rule) => (rule.manga ? rule.matches : [])).map((match) => toAddress(match)),
-  )
+  const covered = getMangaAddresses(rules)
   const groups = MANGA_SITE_GROUPS.map((id): MangaSiteGroup => ({
     id,
     sites: MANGA_SITES[id].flatMap(([name, ...all]) => {
@@ -70,8 +86,11 @@ export function searchMangaSites(
   const text = fold(query)
   if (!text) return groups
   const typed = toAddress(query.trim().toLowerCase())
+  const isPage = query.includes("/")
   const isFound = (address: string) =>
-    fold(address).includes(fold(typed)) || urlMatchesPattern(`https://${typed}/`, `*.${address}`)
+    urlMatchesPattern(`https://${typed}/`, `*.${address}`) ||
+    // The rule for a mobile site alone translates no page of the desktop one, and none leads there.
+    (fold(address).includes(fold(typed)) && !(isPage && MOBILE.test(address)))
   return groups
     .map(({ id, sites }) => ({
       id,

@@ -8,7 +8,7 @@ type SiteEntry = readonly [name: string | null, ...addresses: string[]]
 
 /**
  * The sites the built-in manga rules are for, by what each calls itself. A test wants every address
- * of a rule here or in `UNLISTED_ADDRESSES`, written as `toAddress` has it.
+ * of the rules here or in `UNLISTED_ADDRESSES`, as `getMangaAddresses` has them.
  */
 export const MANGA_SITES: Record<MangaSiteGroupId, readonly SiteEntry[]> = {
   ja: [
@@ -125,7 +125,7 @@ export const MANGA_SITES: Record<MangaSiteGroupId, readonly SiteEntry[]> = {
     ["Eva Scans", "evascans.net"],
     ["EZmanga", "ezmanga.org"],
     ["Failure Frame", "failurframe.com"],
-    ["Manga Fox", "fanfox.net"],
+    ["Manga Fox", "m.fanfox.net"],
     ["GlobalComix", "globalcomix.com"],
     ["Kaiji Manga", "w9.kaijimanga.com"],
     ["Kayn Scans", "kaynscan.org"],
@@ -209,12 +209,12 @@ export const MANGA_SITES: Record<MangaSiteGroupId, readonly SiteEntry[]> = {
     ["蚂蚁搬运网", "antbyw.com"],
     ["哔哩哔哩漫画", "manga.bilibili.com"],
     ["来漫画", "comemh8.com"],
-    ["动漫之家", "idmzj.com"],
+    ["动漫之家", "m.idmzj.com"],
     ["Komiic", "komiic.com"],
     ["快看漫画", "kuaikanmanhua.com"],
     ["云漫漫画", "mangayun.com"],
     ["漫蛙漫画", "manwa.me", "manwa*.*", "manwadd.cc", "manwath.cc"],
-    ["腾讯动漫", "ac.qq.com"],
+    ["腾讯动漫", "m.ac.qq.com"],
     ["包子漫畫", "twbzmg.com", "cn.twbzmg.com", "twmanga.com"],
     ["W漫画", "wmanhua.com"],
     ["百合会", "yamibo.com"],

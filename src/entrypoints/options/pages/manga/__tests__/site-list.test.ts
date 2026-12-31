@@ -1,7 +1,7 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { describe, expect, it } from "vitest"
 import { BUILT_IN_SITE_RULES } from "@/utils/site-rules/built-in"
-import { countMangaSites, listMangaSites, searchMangaSites, toAddress } from "../site-list"
+import { countMangaSites, getMangaAddresses, listMangaSites, searchMangaSites } from "../site-list"
 import { MANGA_SITES, UNLISTED_ADDRESSES } from "../site-table"
 
 const rule = (matches: SiteRule["matches"], manga = true): SiteRule => ({
@@ -17,12 +17,11 @@ const read = (groups: ReturnType<typeof searchMangaSites>) =>
 describe("the table of manga sites", () => {
   // Its message lists what to write down for a new rule, or to take out for one that went.
   it("has every address of the built-in manga rules once, and no other", () => {
-    const ofRules = BUILT_IN_SITE_RULES.flatMap((built) => (built.manga ? built.matches : []))
     const written = Object.values(MANGA_SITES).flatMap((sites) =>
       sites.flatMap(([, ...addresses]) => addresses),
     )
     expect([...written, ...UNLISTED_ADDRESSES].sort()).toEqual(
-      [...new Set(ofRules.map((match) => toAddress(match)))].sort(),
+      [...getMangaAddresses(BUILT_IN_SITE_RULES)].sort(),
     )
   })
 })
@@ -32,17 +31,20 @@ describe("listMangaSites", () => {
     const groups = listMangaSites([
       rule(["*://www.webtoons.com/*/viewer", "m.webtoons.com"]),
       rule(["comix.li", "comix.ws"]),
+      rule("m.fanfox.net"),
       rule("https://*.new-since.example/read/*"),
       rule("newtoki*.com"),
       rule("shonenjumpplus.com", false),
     ])
     expect(read(groups)).toEqual([
       ["Comix", "comix.li", "comix.ws"],
+      // Its desktop site has no rule.
+      ["Manga Fox", "m.fanfox.net"],
       ["WEBTOON", "webtoons.com"],
       [null, "new-since.example"],
     ])
     expect(groups.find(({ id }) => id === "other")!.sites).toHaveLength(1)
-    expect(countMangaSites(groups)).toBe(3)
+    expect(countMangaSites(groups)).toBe(4)
   })
 })
 
@@ -59,8 +61,25 @@ describe("searchMangaSites", () => {
       ["MANGA Plus", "mangaplus.shueisha.*"],
     ],
     ["a mobile page's address", "https://m.webtoons.com/en/x", ["WEBTOON", "webtoons.com"]],
+    [
+      "a page's address, where only the mobile site has a rule",
+      "https://m.fanfox.net/manga/x/v01/c001/1.html",
+      ["Manga Fox", "m.fanfox.net"],
+    ],
+    ["the desktop site's address, to its mobile one", "fanfox.net", ["Manga Fox", "m.fanfox.net"]],
+    // Its reader is on another host.
+    [
+      "the address of a page that isn't in its reader",
+      "https://www.amazon.co.jp/dp/B00JGI56B0",
+      ["Kindle", "read.amazon.co.jp", "read.amazon.com"],
+    ],
   ])("finds a site by %s", (_, query, site) => {
     expect(search(query)).toEqual([site])
+  })
+
+  it("finds none for a page of a desktop site where only the mobile one has a rule", () => {
+    expect(search("https://fanfox.net/manga/x/v01/c001/1.html")).toEqual([])
+    expect(search("https://ac.qq.com/ComicView/index/id/1/cid/1")).toEqual([])
   })
 
   it("puts the address that was looked up first", () => {
