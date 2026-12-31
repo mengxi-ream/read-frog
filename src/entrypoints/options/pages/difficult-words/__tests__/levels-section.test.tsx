@@ -13,7 +13,7 @@ const server = vi.hoisted(() => ({
   calls: [] as unknown[],
   /** Holds or refuses the next save. */
   beforeSave: null as (() => Promise<void>) | null,
-  /** Holds the next list's answer, read before. */
+  /** Holds the next list's answer, read before, or refuses it. */
   beforeList: null as Promise<void> | null,
 }))
 const sendMessageMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<void>>())
@@ -160,26 +160,49 @@ describe("LevelsSection", () => {
   it.each([
     [/^difficultWords\.level\.notLearning/, NOT_LEARNING],
     [/^A2/, "A2"],
-  ])("keeps a choice saved while an older list is on its way: %s", async (choice, shown) => {
-    await renderSection()
-    let answer = () => {}
-    server.beforeList = new Promise((resolve) => {
-      answer = resolve
-    })
-    // The settings are looked at again.
-    act(() => focusManager.setFocused(false))
-    act(() => focusManager.setFocused(true))
-    onTestFinished(() => focusManager.setFocused(undefined))
-    await waitFor(() => expect(server.beforeList).toBeNull())
+  ])(
+    "keeps a choice saved while an older list is on its way, and shows what changed elsewhere since: %s",
+    async (choice, shown) => {
+      await renderSection()
+      let answer = () => {}
+      server.beforeList = new Promise((resolve) => {
+        answer = resolve
+      })
+      // The settings are looked at again.
+      act(() => focusManager.setFocused(false))
+      act(() => focusManager.setFocused(true))
+      onTestFinished(() => focusManager.setFocused(undefined))
+      await waitFor(() => expect(server.beforeList).toBeNull())
+      server.levels.de = "B1"
 
-    await pick("Spanish", choice)
-    await waitFor(() => expect(selectOf("Spanish")).toHaveTextContent(shown))
-    await act(async () => {
-      answer()
-      // Long enough for the older list to be shown, if it is taken.
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    })
-    expect(selectOf("Spanish")).toHaveTextContent(shown)
+      await pick("Spanish", choice)
+      await waitFor(() => expect(selectOf("Spanish")).toHaveTextContent(shown))
+      await act(async () => {
+        answer()
+        // Long enough for the older list to be shown, if it is taken.
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(rows()).toEqual([
+        ["German", "B1"],
+        ["English", "C1"],
+        ["Spanish", shown],
+      ])
+    },
+  )
+
+  it("keeps the rows when the list can't be loaded again after a save", async () => {
+    await renderSection()
+    const refused = Promise.reject(new Error("offline"))
+    refused.catch(() => {})
+    server.beforeList = refused
+
+    await pick("Spanish", /^A2/)
+    await waitFor(() => expect(server.beforeList).toBeNull())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(rows()).toEqual([
+      ["English", "C1"],
+      ["Spanish", "A2"],
+    ])
   })
 
   it("takes one choice at a time, and keeps the level when a save fails", async () => {

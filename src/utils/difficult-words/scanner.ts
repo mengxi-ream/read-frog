@@ -984,7 +984,7 @@ export class DifficultWordsScanner {
   ) {
     for (const { block, seq } of sent) {
       if (block.seq !== seq) continue
-      if (failure.kind === "error") {
+      if (failure.kind === "error" && !this.isLearnedSince(block)) {
         // Refused as sent: not sent again until it changes.
         block.state = block.hard ? "judged" : "skipped"
       } else {
@@ -1102,6 +1102,16 @@ export class DifficultWordsScanner {
     if (skipped) this.noteNotLearning(lang)
     else this.retryLevel(lang)
     return skipped
+  }
+
+  /**
+   * Whether the reader took "not learning" back, or gave a level, in the
+   * paragraph's language since it was last sent: marks it lost meanwhile are
+   * only had back by sending it again.
+   */
+  private isLearnedSince({ lang, sentAt }: ScanBlock): boolean {
+    const said = lang && this.notLearning.get(lang)
+    return !!said && !said.skipped && said.at > sentAt
   }
 
   /** Leaves a paragraph alone: no marks, and no words to ask about. */

@@ -55,14 +55,15 @@ export function LevelsSection() {
       meta: { suppressToast: true },
     }),
   )
-  // A refetch still out may have been answered before the save: it would put the old choice back.
-  const dropRefetch = () => queryClient.cancelQueries({ queryKey: orpc.vocab.profiles.queryKey() })
+  // Instead of a refetch still out, which may have been answered before the save and would put the
+  // old choice back.
+  const refetchProfiles = () =>
+    void queryClient.invalidateQueries({ queryKey: orpc.vocab.profiles.queryKey() })
   const setLevel = useMutation(
     orpc.vocab.setLevel.mutationOptions({
-      onSuccess: async (profile) => {
+      onSuccess: (profile) => {
         // The pages open judge the language again with it.
         void sendMessage("broadcastDifficultWordsLevel", { lang: profile.lang, v: profile.v })
-        await dropRefetch()
         queryClient.setQueryData(
           orpc.vocab.profiles.queryKey(),
           (previous) =>
@@ -75,20 +76,21 @@ export function LevelsSection() {
               skipped: previous.skipped?.filter((lang) => lang !== profile.lang),
             },
         )
+        refetchProfiles()
       },
       meta: { errorDescription: i18n.t("difficultWords.level.saveFailed") },
     }),
   )
   const setNotLearning = useMutation(
     orpc.vocab.setSkipped.mutationOptions({
-      onSuccess: async ({ skipped }, { lang }) => {
+      onSuccess: ({ skipped }, { lang }) => {
         // The pages open leave the language alone.
         void sendMessage("broadcastDifficultWordsNotLearning", { lang, skipped: true })
-        await dropRefetch()
         queryClient.setQueryData(
           orpc.vocab.profiles.queryKey(),
           (previous) => previous && { ...previous, skipped },
         )
+        refetchProfiles()
       },
       meta: { errorDescription: i18n.t("difficultWords.level.notSaved") },
     }),
@@ -116,7 +118,8 @@ export function LevelsSection() {
     if (errorCode(profilesQuery.error) === "VOCAB_BETA_RESTRICTED") {
       return <Notice>{i18n.t("difficultWords.restricted")}</Notice>
     }
-    if (profilesQuery.isError || !profilesQuery.data) {
+    // A refetch that fails leaves the rows there are.
+    if (!profilesQuery.data) {
       return <Notice>{i18n.t("options.difficultWords.levels.loadError")}</Notice>
     }
     if (languages.length === 0) {

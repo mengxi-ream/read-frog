@@ -1318,6 +1318,33 @@ describe("DifficultWordsScanner", () => {
       },
     )
 
+    it.each([
+      ["and answered, has its marks back", marking, ["ubiquitous", "ubiquitous"]],
+      ["and refused again, is not sent without end", failing({ kind: "error" }), []],
+    ] as const)(
+      "taken back while a request was out that is refused, is sent once more: %s",
+      async (_, next, marks) => {
+        const held = hold()
+        let judge: Judge = marking
+        const { host, marker } = await startJudged((blocks) => judge(blocks))
+        judge = async (blocks) => {
+          await held.held
+          return failing({ kind: "error" })(blocks)
+        }
+        marker.noteLevel("en", 2)
+        await vi.advanceTimersByTimeAsync(100)
+        marker.noteNotLearning("en")
+        await vi.advanceTimersByTimeAsync(10)
+        marker.retryLevel("en")
+
+        judge = next
+        held.release()
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(host.judge).toHaveBeenCalledTimes(3)
+        expect(painted()).toEqual(marks)
+      },
+    )
+
     it("is left alone by an answer that never came to the reader's languages", async () => {
       const { host, marker, observer } = await startJudged(marking)
       marker.noteNotLearning("en")

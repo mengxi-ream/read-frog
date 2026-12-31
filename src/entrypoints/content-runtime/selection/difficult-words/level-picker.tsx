@@ -88,7 +88,7 @@ export function LevelPicker({
         NOTRANSLATE_CLASS,
         SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
         // Short of the notices' corner: the one about the language before is up with this question.
-        "pointer-events-auto fixed top-4 right-4 flex max-h-[calc(100vh-7rem)] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg",
+        "pointer-events-auto fixed top-4 right-4 flex max-h-[calc(100vh-7rem)] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover text-popover-foreground shadow-lg",
       )}
       style={{ marginRight: CLEAR_OF_IN_PAGE_PANEL }}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
@@ -114,7 +114,8 @@ export function LevelPicker({
           <IconX className="size-4" />
         </button>
       </div>
-      <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-2 pb-2">
+      {/* Where even this much of the list doesn't fit, a short or zoomed window, all of it scrolls. */}
+      <ul className="flex min-h-32 flex-col gap-1 overflow-y-auto px-2 pb-2">
         {VOCAB_LEVELS.map((level) => (
           <li key={level}>
             {renderChoice(level, getLevelLabel(level), getLevelDescription(level))}
