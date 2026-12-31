@@ -12,9 +12,9 @@ export type AddPatternResult = "added" | "empty" | "duplicate" | "gluedWildcard"
  *
  * A typed pattern is stored EXACTLY as typed. `example.com` is valid match-pattern syntax
  * meaning that exact host, and quietly widening it to `*.example.com` would be answering a
- * question the user did not ask — the row would then not say what they wrote. The popup's
- * per-site toggles are the other case, where the extension picks the pattern itself and
- * `sitePatternForHost` does expand it.
+ * question the user did not ask — the row would then not say what they wrote. `sitePatternForHost`
+ * does expand it in two other cases: the popup's per-site toggles, where the extension picks the
+ * pattern itself, and the list of manga sites, which asks for an address (`typedSitePattern`).
  */
 export function usePatternList(
   patterns: string[],
