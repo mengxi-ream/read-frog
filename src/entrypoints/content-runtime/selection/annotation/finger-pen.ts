@@ -1,6 +1,7 @@
 import type { BlockSpan } from "./word-at-point"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { offsetsToRange } from "@/utils/annotate/text-offsets"
+import { isInOverlayHost } from "@/utils/dom/overlay-host"
 import { PageHighlight } from "@/utils/page-highlight"
 import { wordAtPoint, wordOfLinkNear } from "./word-at-point"
 
@@ -10,8 +11,6 @@ const CONTROLS =
 const LAYER_PARTS = ".x, .g"
 
 export interface FingerPenOptions {
-  /** Whether an event is on our own UI over the page. */
-  isInOverlay: (event: Event) => boolean
   isAnnotated: (span: BlockSpan) => boolean
   onMark: (span: BlockSpan) => void
 }
@@ -33,13 +32,14 @@ function join(a: BlockSpan, b: BlockSpan): BlockSpan {
  * for it. The selection, handles and menu it would bring are kept away: a page can't tell when a
  * reader lets go of a handle, so with them the mark would come too early, or need one more button.
  */
-export function startFingerPen({ isInOverlay, isAnnotated, onMark }: FingerPenOptions): () => void {
+export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () => void {
   const paint = new PageHighlight("read-frog-pen", "oklch(0.693 0.17 162.48 / 0.28)")
   /** The word under the finger as it came down. */
   let first: BlockSpan | null = null
   /** From the hold on: what the finger has slid over. */
   let drawn: BlockSpan | null = null
-  let finger: { x: number; y: number } | null = null
+  /** Where the finger lifted, until the click that comes of it. */
+  let lifted: { x: number; y: number } | null = null
 
   const draw = (span: BlockSpan) => {
     drawn = span
@@ -66,7 +66,8 @@ export function startFingerPen({ isInOverlay, isAnnotated, onMark }: FingerPenOp
     (event) => {
       drop()
       const touch = event.touches[0]
-      if (event.touches.length !== 1 || !touch || isInOverlay(event) || isOnControl(event)) return
+      if (event.touches.length !== 1 || !touch || isInOverlayHost(event) || isOnControl(event))
+        return
       first = wordAtPoint(touch.clientX, touch.clientY)
     },
     { capture: true, passive: true, signal },
@@ -84,7 +85,7 @@ export function startFingerPen({ isInOverlay, isAnnotated, onMark }: FingerPenOp
   document.addEventListener(
     "selectstart",
     (event) => {
-      if (!isInOverlay(event) && !isOnControl(event)) event.preventDefault()
+      if (!isInOverlayHost(event) && !isOnControl(event)) event.preventDefault()
     },
     active,
   )
@@ -114,9 +115,16 @@ export function startFingerPen({ isInOverlay, isAnnotated, onMark }: FingerPenOp
   )
   document.addEventListener("touchcancel", drop, { capture: true, passive: true, signal })
   document.addEventListener(
+    "pointerdown",
+    () => {
+      lifted = null
+    },
+    { capture: true, passive: true, signal },
+  )
+  document.addEventListener(
     "pointerup",
     (event) => {
-      finger = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : null
+      lifted = { x: event.clientX, y: event.clientY }
     },
     { capture: true, passive: true, signal },
   )
@@ -124,12 +132,16 @@ export function startFingerPen({ isInOverlay, isAnnotated, onMark }: FingerPenOp
   document.addEventListener(
     "click",
     (event) => {
-      if (isInOverlay(event)) return
+      // A script or a key made it, as Enter in a form does.
+      if (event.detail === 0) return
+      // The first click after a tap is the tap's own: a label sends its control another.
+      const tap = lifted
+      lifted = null
+      const [target] = event.composedPath()
+      if (!tap || isInOverlayHost(event) || !(target instanceof Element)) return
       // Firefox gives a tap to the nearest thing it takes for a button, coordinates and all: a
       // link beside the word, or the × of an annotation that this very tap brought out.
-      const { x, y } = finger ?? { x: event.clientX, y: event.clientY }
-      const [target] = event.composedPath()
-      if (!(target instanceof Element)) return
+      const { x, y } = tap
 
       const isInLayer = event
         .composedPath()

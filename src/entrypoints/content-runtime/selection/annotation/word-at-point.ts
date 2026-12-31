@@ -15,18 +15,41 @@ export interface BlockSpan {
 /** A finger is wider than the letters: this far off a word still is on it. */
 const FINGER_SLOP_PX = 8
 
+/** The open shadow roots at a point, outermost first: a caret stops at them unless it is given them. */
+function getShadowRootsAt(x: number, y: number): ShadowRoot[] {
+  const roots: ShadowRoot[] = []
+  let root: ShadowRoot | null | undefined = document.elementFromPoint(x, y)?.shadowRoot
+  while (root && !roots.includes(root)) {
+    roots.push(root)
+    root = root.elementFromPoint(x, y)?.shadowRoot
+  }
+  return roots
+}
+
 function caretAt(x: number, y: number): { node: Node; offset: number } | null {
-  const position = document.caretPositionFromPoint?.(x, y)
+  const position = document.caretPositionFromPoint?.(x, y, { shadowRoots: getShadowRootsAt(x, y) })
   if (position) return { node: position.offsetNode, offset: position.offset }
   // Chromium before 128.
   const range = document.caretRangeFromPoint?.(x, y)
   return range ? { node: range.startContainer, offset: range.startOffset } : null
 }
 
+function getDistanceToText(block: Element, start: number, end: number, x: number, y: number) {
+  const rects = offsetsToRange(block, start, end)?.getClientRects() ?? []
+  return Math.min(
+    ...[...rects].map((rect) =>
+      Math.hypot(
+        Math.max(rect.left - x, 0, x - rect.right),
+        Math.max(rect.top - y, 0, y - rect.bottom),
+      ),
+    ),
+  )
+}
+
 /**
  * The word at a point of the screen, read from its block's text: a word can be in several
- * elements, as one with a bold letter is. With `nearest`, a point between two words has the one
- * before it, or the block's first.
+ * elements, as one with a bold letter is. With `nearest`, a point beside the words has the one
+ * closest to it in the text.
  */
 export function wordAtPoint(
   x: number,
@@ -52,31 +75,37 @@ export function wordAtPoint(
   if (!isInBlockText || text === "") return null
 
   const segments = new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)
-  const wordFrom = (index: number, step: -1 | 1) => {
-    let segment = segments.containing(index)
-    while (segment && !segment.isWordLike) {
-      segment = segments.containing(
-        step < 0 ? segment.index - 1 : segment.index + segment.segment.length,
-      )
+  const index = offset + caret.offset
+  // The caret is between two letters, on whichever side of the one under the finger is nearer: past
+  // the middle of a word's last letter it has the next word after it.
+  let word: Intl.SegmentData | undefined
+  let distance = Number.POSITIVE_INFINITY
+  for (const segment of [segments.containing(index - 1), segments.containing(index)]) {
+    if (!segment?.isWordLike || segment.index === word?.index) continue
+    const end = segment.index + segment.segment.length
+    const segmentDistance = getDistanceToText(block, segment.index, end, x, y)
+    if (segmentDistance < distance) {
+      word = segment
+      distance = segmentDistance
     }
-    return segment
   }
-  const index = Math.min(offset + caret.offset, text.length - 1)
-  const word = nearest ? (wordFrom(index, -1) ?? wordFrom(index, 1)) : segments.containing(index)
-  if (!word?.isWordLike) return null
 
-  const span = { block, start: word.index, end: word.index + word.segment.length }
-  if (nearest) return span
+  if (nearest && !word) {
+    const wordFrom = (from: number, step: -1 | 1) => {
+      let segment = segments.containing(from)
+      while (segment && !segment.isWordLike) {
+        segment = segments.containing(
+          step < 0 ? segment.index - 1 : segment.index + segment.segment.length,
+        )
+      }
+      return segment
+    }
+    const from = Math.min(index, text.length - 1)
+    word = wordFrom(from, -1) ?? wordFrom(from, 1)
+  }
   // A caret is found for any point of the page: the end of a line for one right of it.
-  const rects = offsetsToRange(block, span.start, span.end)?.getClientRects() ?? []
-  const isOnWord = [...rects].some(
-    (rect) =>
-      x > rect.left - FINGER_SLOP_PX &&
-      x < rect.right + FINGER_SLOP_PX &&
-      y > rect.top - FINGER_SLOP_PX &&
-      y < rect.bottom + FINGER_SLOP_PX,
-  )
-  return isOnWord ? span : null
+  if (!word || (!nearest && distance > FINGER_SLOP_PX)) return null
+  return { block, start: word.index, end: word.index + word.segment.length }
 }
 
 /** The word of a link nearest to a point beside it. */

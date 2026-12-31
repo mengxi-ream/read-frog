@@ -319,13 +319,6 @@ export function SelectionToolbar() {
       return true
     },
   )
-  const isInOverlay = useEffectEvent((event: Event) =>
-    isEventInsideSelectionOverlay(
-      event,
-      tooltipContainerRef.current,
-      getSelectionOverlayShadowRoot(tooltipContainerRef.current),
-    ),
-  )
   const annotateSpan = useEffectEvent(({ block, start, end }: BlockSpan) => {
     const range = offsetsToRange(block, start, end)
     if (!range) return
@@ -350,7 +343,6 @@ export function SelectionToolbar() {
     // The word the toolbar was opened for, which the pen has nothing to do with.
     clearPageSelection()
     return startFingerPen({
-      isInOverlay: (event) => isInOverlay(event),
       isAnnotated: ({ block, start, end }) =>
         (peekAnnotationController()?.registry.overlapping(block, start, end).length ?? 0) > 0,
       onMark: (span) => annotateSpan(span),

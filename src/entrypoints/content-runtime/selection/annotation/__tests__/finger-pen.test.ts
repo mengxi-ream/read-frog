@@ -3,7 +3,7 @@
 import type { BlockSpan } from "../word-at-point"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getBlockText } from "@/utils/annotate/text-offsets"
-import { CONTENT_WRAPPER_CLASS } from "@/utils/constants/dom-labels"
+import { CONTENT_WRAPPER_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { startFingerPen } from "../finger-pen"
 
 // jsdom lays nothing out: here every character of the page is 10px wide, all on one line, and a
@@ -11,8 +11,10 @@ import { startFingerPen } from "../finger-pen"
 const CHARACTER_PX = 10
 const LINE = { top: 100, bottom: 120, height: 20 }
 
-function getTextNodes(): Text[] {
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+type CaretOptions = { shadowRoots?: ShadowRoot[] }
+
+function getTextNodes(root: Node = document.body): Text[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   while (walker.nextNode()) nodes.push(walker.currentNode as Text)
   return nodes
@@ -20,7 +22,8 @@ function getTextNodes(): Text[] {
 
 function getLeft(node: Node, offset: number): number {
   let characters = 0
-  for (const text of getTextNodes()) {
+  const root = node.getRootNode()
+  for (const text of getTextNodes(root === document ? document.body : root)) {
     if (text === node) return (characters + offset) * CHARACTER_PX
     characters += text.length
   }
@@ -37,14 +40,16 @@ let stop: () => void
 
 beforeEach(() => {
   document.body.innerHTML = `<p><b>M</b>emory is the <a href="/wiki/Mind">mind</a> at work.</p><p class="${CONTENT_WRAPPER_CLASS}">Translated</p><button>Buy</button>`
-  document.caretPositionFromPoint = ((x: number) => {
-    let characters = Math.floor(x / CHARACTER_PX)
-    for (const node of getTextNodes()) {
+  // A browser's caret goes to whichever side of a letter is nearer.
+  document.caretPositionFromPoint = ((x: number, _y: number, options?: CaretOptions) => {
+    let characters = Math.round(x / CHARACTER_PX)
+    for (const node of getTextNodes(options?.shadowRoots?.[0])) {
       if (characters < node.length) return { offsetNode: node, offset: characters }
       characters -= node.length
     }
     return null
   }) as typeof document.caretPositionFromPoint
+  document.elementFromPoint = () => null
   Range.prototype.getClientRects = function getClientRects(this: Range) {
     return toRects(
       getLeft(this.startContainer, this.startOffset),
@@ -54,7 +59,6 @@ beforeEach(() => {
   marked.length = 0
   isAnnotated.mockReturnValue(false)
   stop = startFingerPen({
-    isInOverlay: () => false,
     isAnnotated,
     onMark: ({ block, start, end }) => marked.push(getBlockText(block).slice(start, end)),
   })
@@ -63,6 +67,16 @@ beforeEach(() => {
 afterEach(() => stop())
 
 const at = (word: string) => (document.body.textContent.indexOf(word) + 1) * CHARACTER_PX
+/** On the right half of the word's last letter. */
+const atEndOf = (word: string) =>
+  (document.body.textContent.indexOf(word) + word.length - 0.2) * CHARACTER_PX
+
+/** `detail` is 0 for a click that a script or a key makes. */
+function click(target: Element, detail = 1) {
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, detail })
+  target.dispatchEvent(event)
+  return event
+}
 
 function touch(type: string, x: number, target: Element = document.querySelector("p")!) {
   const event = new Event(type, { bubbles: true, cancelable: true, composed: true })
@@ -81,16 +95,12 @@ function hold(x: number) {
 
 /** A tap whose click the browser gave to `target`, which needn't be under the finger. */
 function tap(x: number, target: Element) {
+  const point = { bubbles: true, composed: true, clientX: x, clientY: 110 }
+  target.dispatchEvent(new MouseEvent("pointerdown", point))
   touch("touchstart", x)
+  target.dispatchEvent(new MouseEvent("pointerup", point))
   touch("touchend", x)
-  target.dispatchEvent(
-    Object.assign(new MouseEvent("pointerup", { bubbles: true, clientX: x, clientY: 110 }), {
-      pointerType: "touch",
-    }),
-  )
-  const click = new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 })
-  target.dispatchEvent(click)
-  return click
+  return click(target)
 }
 
 describe("startFingerPen", () => {
@@ -111,6 +121,29 @@ describe("startFingerPen", () => {
     hold(at("emory"))
     touch("touchend", at("emory"))
     expect(marked).toEqual(["Memory"])
+  })
+
+  it("takes the word whose last letter is under the finger, not the one after it", () => {
+    const paragraph = document.querySelector("p")!
+    tap(atEndOf("the"), paragraph)
+    hold(atEndOf("is"))
+    touch("touchmove", atEndOf("the"))
+    touch("touchend", atEndOf("the"))
+
+    paragraph.textContent = "日本語を勉強しています"
+    tap(atEndOf("日本語"), paragraph)
+    expect(marked).toEqual(["the", "is the", "日本語"])
+  })
+
+  it("marks a word in a shadow root of the page", () => {
+    const host = document.createElement("article-text")
+    host.attachShadow({ mode: "open" }).innerHTML = "<p>Told in a shadow.</p>"
+    document.body.append(host)
+    document.elementFromPoint = () => host
+    host.shadowRoot!.elementFromPoint = () => host.shadowRoot!.querySelector("p")
+
+    tap(CHARACTER_PX, host.shadowRoot!.querySelector("p")!)
+    expect(marked).toEqual(["Told"])
   })
 
   it("leaves a scroll alone: a finger that moves before the phone takes it for a hold", () => {
@@ -148,6 +181,34 @@ describe("startFingerPen", () => {
     const button = document.querySelector("button")!
     button.getBoundingClientRect = () => ({ left: 0, right: 900, top: 0, bottom: 200 }) as DOMRect
     expect(tap(at("Buy"), button).defaultPrevented).toBe(false)
+    expect(marked).toEqual([])
+  })
+
+  it("leaves alone every click but the tap's own", () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<label><input type="checkbox"> Remember me</label><a id="next" href="#next">Next</a>`,
+    )
+    const label = document.querySelector("label")!
+    label.getBoundingClientRect = () => ({ left: 0, right: 900, top: 0, bottom: 200 }) as DOMRect
+    // The browser sends the label's click on to its checkbox, as a second one.
+    expect(tap(at("Remember"), label).defaultPrevented).toBe(false)
+    expect(click(document.querySelector("input")!).defaultPrevented).toBe(false)
+
+    // Nothing pressed it: a script, or Enter in a form.
+    tap(at("the"), document.querySelector("p")!)
+    marked.length = 0
+    expect(click(document.querySelector("#next")!, 0).defaultPrevented).toBe(false)
+    expect(marked).toEqual([])
+  })
+
+  it("leaves our own buttons over the page alone", () => {
+    const host = document.createElement("read-frog")
+    host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+    host.attachShadow({ mode: "open" }).innerHTML = "<label>Keep on screen</label>"
+    document.body.append(host)
+
+    expect(tap(at("the"), host.shadowRoot!.querySelector("label")!).defaultPrevented).toBe(false)
     expect(marked).toEqual([])
   })
 })

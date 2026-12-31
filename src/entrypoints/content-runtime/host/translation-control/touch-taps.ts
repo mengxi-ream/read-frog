@@ -1,5 +1,5 @@
 import type { Point } from "@/types/dom"
-import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { isInOverlayHost } from "@/utils/dom/overlay-host"
 
 const MAX_TAP_MS = 500
 /** Two fingers stray less than this in a tap, and more in the shortest scroll or pinch. */
@@ -73,10 +73,7 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
         })
       }
       mostAtOnce = Math.max(mostAtOnce, event.touches.length)
-      // Our own windows and buttons over the page.
-      if (event.target instanceof Element && event.target.closest(`[${OVERLAY_HOST_ATTRIBUTE}]`)) {
-        isSpoiled = true
-      }
+      if (isInOverlayHost(event)) isSpoiled = true
     },
     passive,
   )
@@ -112,7 +109,8 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
       }
 
       if (!takesDoubleTap?.()) return
-      if (event.target instanceof Element && event.target.closest(PRESSED_BY_ONE_FINGER)) return
+      const [target] = event.composedPath()
+      if (target instanceof Element && target.closest(PRESSED_BY_ONE_FINGER)) return
       const isSecond =
         previousTap !== null &&
         now - previousTap.at < DOUBLE_TAP_MS &&
