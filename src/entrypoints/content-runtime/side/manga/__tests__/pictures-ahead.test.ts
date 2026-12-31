@@ -311,6 +311,50 @@ describe("looking for the next pages among many files", () => {
     expect(settle()[0]).toBe("1-8.png?b")
   })
 
+  describe.each<[string, (chapter: number, page: number) => string]>([
+    ["before", (chapter, page) => `${chapter}-${page}.png`],
+    ["after", (chapter, page) => `${page}-${chapter}.png`],
+  ])("whose names have the chapter %s the page", (_place, name) => {
+    const pages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+    it.each([
+      [2, 3],
+      [3, 2],
+    ])("stays in the chapter, be it %i, then %i, or the first again", (first, second) => {
+      const { hearOf, turnTo } = setUp({ widthOf: () => PAGE })
+      const read = (chapter: number) =>
+        pages.map((page) => turnTo(name(chapter, page))[0]).slice(0, -1)
+      const nextIn = (chapter: number) => pages.slice(1).map((page) => name(chapter, page))
+      turnTo(name(first, 1))
+      hearOf(pages.map((page) => name(first, page)))
+      expect(read(first)).toEqual(nextIn(first))
+      hearOf(pages.map((page) => name(second, page)))
+      expect(read(second)).toEqual(nextIn(second))
+      expect(read(first)).toEqual(nextIn(first))
+    })
+
+    it("finds the next page before hundreds of small files that came later", () => {
+      const { hearOf, turnTo } = setUp({
+        widthOf: (file) => (pages.some((page) => file === name(1, page)) ? PAGE : SMALL),
+      })
+      turnTo(name(1, 1))
+      hearOf(pages.map((page) => name(1, page)))
+      turnTo(name(1, 2))
+      const upTo30 = Array.from({ length: 30 }, (_, index) => index + 1)
+      hearOf(upTo30.flatMap((page) => upTo30.map((chapter) => name(chapter + 1, page))))
+      expect(turnTo(name(1, 3))).toEqual([4, 5, 6, 7].map((page) => name(1, page)))
+    })
+  })
+
+  it("doesn't go by the turns in one folder when it is in another", () => {
+    const { hearOf, turnTo } = setUp({ widthOf: () => PAGE })
+    turnTo("a/1-2.png")
+    turnTo("a/2-2.png")
+    turnTo("b/1-1.png")
+    hearOf(["b/1-2.png", "b/2-1.png"])
+    expect(turnTo("b/1-1.png")[0]).toBe("b/1-2.png")
+  })
+
   it("doesn't let go of a page for files that are none", () => {
     const { hearOf, settle } = setUp({
       widthOf: (name) => (name === "1-8.png" ? PAGE : SMALL),

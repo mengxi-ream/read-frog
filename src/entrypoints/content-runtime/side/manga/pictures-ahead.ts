@@ -18,8 +18,9 @@ const SIGNATURE_LENGTH = 10
 /** Pictures kept at hand, for a reader who turns back and forth. */
 const MAX_HELD = 24
 /**
- * How many files are tried for one page. Hundreds may have its number and be none, such as tiles, or
- * the thumbnails of another chapter.
+ * How many files are looked at for one page at a time: the likeliest, and of those the ones loaded
+ * last. Hundreds may have its number and be none, such as tiles, or the thumbnails of another
+ * chapter.
  */
 const MAX_TRIED = 24
 
@@ -65,15 +66,15 @@ function nameOf(key: string | null): PictureName | null {
   }
 }
 
-/** Which of the numbers in two names is the first that differs; -1 for none. */
-function firstDifference(from: PictureName, to: PictureName): number {
-  return from.numbers.findIndex((number, index) => number !== to.numbers[index])
+/** Which of the numbers in two names differ, by their place in the name. */
+function differences(from: PictureName, to: PictureName): number[] {
+  return from.numbers.flatMap((number, place) => (number === to.numbers[place] ? [] : [place]))
 }
 
 function pagesBetween(from: PictureName, to: PictureName): number | null {
   if (from.folder !== to.folder || from.words !== to.words) return null
-  const at = firstDifference(from, to)
-  return at === -1 ? 0 : Number(to.numbers[at]) - Number(from.numbers[at])
+  const [at] = differences(from, to)
+  return at === undefined ? 0 : Number(to.numbers[at]) - Number(from.numbers[at])
 }
 
 /** Tells the picture of `key` by its file, however its address is signed; else it is the key. */
@@ -103,6 +104,9 @@ export class LoadedPictures {
   /** By address, for as long as the site is watched: zero where no picture came. */
   private readonly sizes = new Map<string, Size>()
   private readonly held = new Map<string, HTMLImageElement>()
+  private shown: PictureName | null = null
+  /** Which number in the names counts the pages, by its place: null before a turn has told. */
+  private pageNumber: number | null = null
   private observer: PerformanceObserver | null = null
   private watching = new AbortController()
 
@@ -139,7 +143,8 @@ export class LoadedPictures {
 
   /**
    * The picture `pages` after that of `key`, once it is there: of several addresses for it, such as
-   * of a thumbnail too, the one loaded last that `fits` takes. `beside` is the page it comes after.
+   * of a thumbnail too, the likeliest that `fits` takes, and of those the one loaded last. `beside` is
+   * the page it comes after.
    */
   after(
     key: string | null,
@@ -149,11 +154,12 @@ export class LoadedPictures {
   ): HTMLImageElement | null {
     const from = nameOf(key)
     if (!from) return null
+    this.noteTurn(from)
     const isRight = (address: string, size: Size) => size.width > 0 && fits(address, size)
     const addresses = [...this.names]
       .filter(([, name]) => pagesBetween(from, name) === pages)
-      // After 1-7.jpg, 1-8.jpg comes before any of 2-1.jpg to 2-9.jpg: the last here is tried first.
-      .toSorted(([, one], [, other]) => firstDifference(from, one) - firstDifference(from, other))
+      // The last here is tried first.
+      .toSorted(([, one], [, other]) => this.likeness(from, one) - this.likeness(from, other))
       .map(([other]) => other.slice("img:".length))
     for (const address of addresses.slice(-MAX_TRIED).toReversed()) {
       const known = this.sizes.get(address)
@@ -167,6 +173,29 @@ export class LoadedPictures {
       this.held.delete(address)
     }
     return null
+  }
+
+  private noteTurn(to: PictureName) {
+    const from = this.shown
+    this.shown = to
+    if (!from || pagesBetween(from, to) === null) {
+      this.pageNumber = null
+      return
+    }
+    const changed = differences(from, to)
+    // Where two did, as from 1-20.jpg to 2-1.jpg, the chapter may be another too.
+    if (changed.length === 1) this.pageNumber = changed[0]!
+  }
+
+  /**
+   * The higher, the likelier `to` is of the same chapter as `from`. After 1-7.jpg may come 1-8.jpg or
+   * 2-7.jpg: the reader's turns tell which number is the page's. Before the first turn it is taken to
+   * be the later one, as in most names.
+   */
+  private likeness(from: PictureName, to: PictureName): number {
+    const [first = 0, ...others] = differences(from, to)
+    const isSameChapter = first === this.pageNumber && others.length === 0
+    return isSameChapter ? from.numbers.length : first
   }
 
   /** The browser has the file: an `<img>` of our own only tells how large the picture is. */
