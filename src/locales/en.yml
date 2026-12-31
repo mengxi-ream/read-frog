@@ -1828,6 +1828,7 @@ options:
       description: Each language has its own. You're asked the first time you scan a page in it, and it adjusts as you mark the words you know.
       empty: None yet. The first time you scan a page in a language, you'll be asked your level in it.
       known: You likely know the $1 most common words
+      notLearning: Its words aren't highlighted, and you won't be asked again
       loginRequired: Sign in to see and change your level in each language
       loadError: Couldn't load your reading levels. Try again later.
   contextMenu:
@@ -2803,7 +2804,11 @@ difficultWords:
     footer: It adjusts as you mark words you know.
     later: Not now
     unsure: Not sure
+    notLearning: Not learning
+    notLearningDescription: $1 words won't be highlighted, and you won't be asked again
+    notLearningSaved: No longer scanning $1
     saveFailed: Couldn't save your level. Try again later.
+    notSaved: Couldn't save that. Try again later.
     descriptions:
       A1: Familiar names, words and very simple sentences, like those on notices, posters and catalogues
       A2: Very short, simple texts; finding what you need in ads, menus and timetables; short personal letters

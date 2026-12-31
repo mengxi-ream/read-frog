@@ -1,3 +1,4 @@
+import type { MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./page-geometry"
@@ -15,7 +16,6 @@ import type {
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
-import type { MangaUsage } from "@/utils/manga/usage-schema"
 import { MANGA_RATE_BURST, mangaPageCount } from "@read-frog/api-contract"
 import { browser, storage } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -56,7 +56,14 @@ import {
   UNRULED_SITE,
   withoutDoubles,
 } from "./pick-pages"
-import { isNextPageSize, isReadingSize, picturesForPages, withoutCovers } from "./reading-page"
+import { areTogether, LoadedPictures, pagesAfter, pictureId } from "./pictures-ahead"
+import {
+  isNextPageSize,
+  isPageFile,
+  isReadingSize,
+  picturesForPages,
+  withoutCovers,
+} from "./reading-page"
 import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
 const log = createLogger("content-runtime/manga")
@@ -149,14 +156,11 @@ export interface MangaSnapshot {
   pages: readonly MangaPageView[]
 }
 
-interface Page {
-  id: string
+/** A picture to translate, and how far that is. */
+interface Picture {
   element: MangaPageElement
-  overlay: MangaPageOverlay
-  /** Names the picture it shows (`MangaPageLook`). */
+  /** Names the picture `element` shows (`MangaPageLook`). */
   key: string | null
-  /** It has been as large as a page: `isPageSize` takes it for one at any size since. */
-  large: boolean
   status: MangaPageStatus
   /** When its turn came before its picture did: it goes when the picture is there. */
   waitingSince: number | null
@@ -174,8 +178,21 @@ interface Page {
   skipped: boolean
   /** It is no page, and may lie over one. */
   isLayer: boolean
-  needsReload: boolean
+  /** Its picture couldn't be had ahead of the reader. A page has more ways, and tries them all. */
+  leftForReader: boolean
   result: MangaPageResult | null
+  priority: number | null
+  /** Goes up whenever what is being read or drawn for it is no use any more. */
+  generation: number
+}
+
+/** A page of the site's that shows a picture, and what is laid over it. */
+interface Page extends Picture {
+  id: string
+  overlay: MangaPageOverlay
+  /** It has been as large as a page: `isPageSize` takes it for one at any size since. */
+  large: boolean
+  needsReload: boolean
   prepared: PreparedMangaPage | null
   /** How much of it is in the window, where its reader may still hide it. */
   visibleArea: number
@@ -183,11 +200,52 @@ interface Page {
   near: boolean
   hovered: boolean
   doneAt: number | null
-  priority: number | null
-  /** Goes up whenever what is being read or drawn for the page is no use any more. */
-  generation: number
   /** What a canvas known by its pixels showed a second ago, be it the picture of `key` or not. */
   otherKey: string | null
+}
+
+/** Nothing done for a picture yet. */
+function newPicture(element: MangaPageElement, key: string | null): Picture {
+  return {
+    element,
+    key,
+    status: "idle",
+    waitingSince: null,
+    startsAt: null,
+    job: null,
+    sent: false,
+    method: null,
+    attempts: 0,
+    skipped: false,
+    isLayer: false,
+    leftForReader: false,
+    result: null,
+    priority: null,
+    generation: 0,
+  }
+}
+
+/** How far a picture is, as it goes from an element that shows it to one that does next. */
+function progressOf(picture: Picture) {
+  const { startsAt, job, sent, method, attempts, skipped, isLayer, priority } = picture
+  // Without a job it is still being read, from the element it leaves.
+  const status = picture.status === "working" && job === null ? "idle" : picture.status
+  return { status, startsAt, job, sent, method, attempts, skipped, isLayer, priority }
+}
+
+/** Whether something was done for a picture that isn't to be done again. Its result is kept apart. */
+function isTried(picture: Picture): boolean {
+  const { result, job, attempts, skipped, leftForReader, status } = picture
+  if (result) return false
+  return job !== null || attempts > 0 || skipped || leftForReader || status === "failed"
+}
+
+function isOnPage(picture: Picture): picture is Page {
+  return "overlay" in picture
+}
+
+function isOnScreen(picture: Picture): boolean {
+  return isOnPage(picture) && picture.onScreen
 }
 
 type TurnOnTrigger = "button" | "popup" | "restore"
@@ -209,7 +267,7 @@ function takePages(next: MangaPageElement[], last?: MangaPageElement): MangaPage
 }
 
 /** The tokens a page takes, as far as its size is known. */
-function tokensOf({ element }: Page): number {
+function tokensOf({ element }: Picture): number {
   const { width, height } = ownSize(element)
   return width && height ? mangaPageCount(width, height) : 1
 }
@@ -330,11 +388,24 @@ export class MangaController {
   private ordered: Page[] | null = null
   /** Since when a page lies in the window and none is on screen. */
   private noneShownSince: number | null = null
-  /** The pages with a `job`, by its id: also sent ones that were let go of. */
-  private readonly jobs = new Map<string, Page>()
+  /** The pictures with a `job`, by its id: also sent ones that were let go of. */
+  private readonly jobs = new Map<string, Picture>()
   private readonly results = new Map<string, MangaPageResult>()
   /**
-   * The pages the reader closed, by `closedKey`: they stay as they are until manga translation
+   * The pictures of pages to come that no page shows yet, by `keptAs`, and those of pages the reader
+   * turned from while they were under way. The page that shows one takes it over (`takeOver`).
+   */
+  private readonly ahead = new Map<string, Picture>()
+  private readonly loaded = new LoadedPictures(() => this.onLoadedAhead())
+  /** The next pages are looked for among what the site has loaded: too few are in the document. */
+  private looksPast = false
+  /**
+   * By `pictureId`, the key by which each picture that `picturesAhead` found, and each page it found
+   * them for, was first known.
+   */
+  private readonly firstKeys = new Map<string, string>()
+  /**
+   * The pages the reader closed, by `keptAs`: they stay as they are until manga translation
    * turns on again, also when the reader turns away and back.
    */
   private readonly closed = new Set<string>()
@@ -445,6 +516,7 @@ export class MangaController {
     if (previous && previous.language.targetCode !== config.language.targetCode) {
       // Every translation is into the old language.
       this.results.clear()
+      this.forgetAhead()
       for (const page of this.pages.values()) this.resetPage(page)
     }
     this.resolveSite()
@@ -483,8 +555,13 @@ export class MangaController {
       (site !== null && this.site !== null && site.imageSelector !== this.site.imageSelector)
     this.site = site
     if (!isPicked) this.forgetPick()
+    // Before the server has let the account in: what the site clears from the browser's list till
+    // then would never be heard of.
+    if (site) this.loaded.watch()
+    else this.loaded.stop()
     if (!site || !this.allowed) {
       this.stopWatching()
+      this.forgetAhead()
       for (const page of [...this.pages.values()]) this.removePage(page)
       this.askAccess()
       return
@@ -537,7 +614,7 @@ export class MangaController {
     // What was asked of the background before gets no answer either.
     this.asks++
     this.starting = false
-    for (const page of this.pages.values()) if (page.status === "working") this.drop(page)
+    for (const picture of this.everyPicture()) if (picture.status === "working") this.drop(picture)
     this.accessAsked = false
     this.askAccess()
     if (!this.enabled) this.restoreChecked = false
@@ -637,6 +714,16 @@ export class MangaController {
     // The page itself, or a strip of it.
     const page = [...this.pages.values()].find(({ element }) => element.contains(image))
     if (page) this.onPicture(page)
+    else this.onLoadedAhead()
+  }
+
+  /** The site loaded a picture that may be one of the next pages. */
+  private onLoadedAhead() {
+    if (!this.looksPast) return
+    // Or it is on the page that comes in now. Until a scan finds that page, the picture counts as
+    // one the site shows besides, and what is under way for it would be let go of.
+    this.scan()
+    this.lookAgain()
   }
 
   private onScroll = () => this.scheduleAlign(true)
@@ -662,6 +749,7 @@ export class MangaController {
     const unnamed = key === null && page.status === "failed" && !this.readable
     if (key !== page.key || unnamed) {
       const turned = page.key !== null || unnamed
+      this.setAside(page)
       this.resetPage(page)
       page.key = key
       this.emit()
@@ -819,7 +907,11 @@ export class MangaController {
     if (this.pages.size === 0) {
       // A reader may open its pages with nothing but a change of size.
       this.scan()
-      if (this.snapshot.available && !this.isAvailable()) this.emit()
+      if (!this.isAvailable()) {
+        // The reader left the chapter, and won't see the pages under way.
+        this.forgetAhead()
+        if (this.snapshot.available) this.emit()
+      }
     }
     this.updateOnScreen()
     for (const page of this.laidOver()) page.overlay.align(true)
@@ -856,6 +948,7 @@ export class MangaController {
     for (const page of [...this.pages.values()]) {
       if (!found.has(page.element)) {
         turned ||= page.onScreen
+        this.setAside(page)
         this.removePage(page)
         changed = true
       }
@@ -864,6 +957,9 @@ export class MangaController {
       let page = this.pages.get(element)
       if (!page) {
         page = this.addPage(element)
+        // Translated before the reader turned to it, it needs no wait for them to stay.
+        const isNamed = page.key !== null && isLoaded(element)
+        if (this.showing && isNamed && this.isUntried(page)) this.showKept(page)
         changed = true
       } else if (!(element instanceof HTMLCanvasElement) && pageKey(element) !== page.key) {
         // Another page's picture, still loading: a loaded one has told.
@@ -992,34 +1088,21 @@ export class MangaController {
 
   private addPage(element: MangaPageElement): Page {
     const page: Page = {
+      ...newPicture(element, pageKey(element)),
       id: `${this.session}-${this.nextPageId++}`,
-      element,
       overlay: new MangaPageOverlay(
         element,
         (over) => this.pages.get(over)?.isLayer ?? false,
         this.site?.holder,
       ),
-      key: pageKey(element),
       large: false,
-      status: "idle",
-      waitingSince: null,
-      startsAt: null,
-      job: null,
-      sent: false,
-      method: null,
-      attempts: 0,
-      skipped: false,
-      isLayer: false,
       needsReload: false,
-      result: null,
       prepared: null,
       visibleArea: 0,
       onScreen: false,
       near: false,
       hovered: false,
       doneAt: null,
-      priority: null,
-      generation: 0,
       otherKey: null,
     }
     this.pages.set(element, page)
@@ -1213,9 +1296,9 @@ export class MangaController {
     this.failuresInARow = 0
     this.unreadableInARow = 0
     this.closed.clear()
-    for (const page of this.pages.values()) {
+    for (const picture of this.everyPicture()) {
       // Sent before it went off, and still under way.
-      if (page.job) page.status = "working"
+      if (picture.job) picture.status = "working"
     }
     this.rememberForTab(window.location.hostname)
     this.applyCachedResults()
@@ -1243,6 +1326,10 @@ export class MangaController {
       if (page.prepared) releaseMangaPage(page.prepared)
       page.prepared = null
     }
+    for (const [key, picture] of this.ahead) {
+      if (picture.sent) this.letGo(picture)
+      else this.forget(key, picture)
+    }
     this.emit()
   }
 
@@ -1254,7 +1341,7 @@ export class MangaController {
    */
   private runOut() {
     this.goOff()
-    for (const page of this.pages.values()) if (page.status !== "done") this.letGo(page)
+    for (const picture of this.everyPicture()) if (picture.status !== "done") this.letGo(picture)
   }
 
   private goOff() {
@@ -1434,9 +1521,9 @@ export class MangaController {
     if (this.followTimer === undefined) this.follow()
   }
 
-  /** The pages to translate now, by priority: the page on screen 0, others on screen 1, then ahead. */
-  private wantedPages(): Map<Page, number> {
-    const wanted = new Map<Page, number>()
+  /** What to translate now, by priority: the page on screen 0, others on screen 1, then ahead. */
+  private wantedPages(): Map<Picture, number> {
+    const wanted = new Map<Picture, number>()
     const ordered = this.orderedPages().filter((page) => !page.skipped)
     const onScreen = ordered.filter((page) => page.onScreen)
     let next: number
@@ -1458,23 +1545,176 @@ export class MangaController {
       next = ordered.findIndex(
         (page) => page.element.getBoundingClientRect().top >= window.innerHeight - 1,
       )
-      if (next === -1) return wanted
+      if (next === -1) next = ordered.length
     }
-    const below = ordered.slice(next).map(({ element }) => element)
-    takePages(below, onScreen.at(-1)?.element).forEach((element, index) => {
-      wanted.set(this.pages.get(element)!, 2 + index)
+    const last = onScreen.at(-1)?.element
+    const pictures = new Map<MangaPageElement, Picture>()
+    for (const page of ordered.slice(next)) pictures.set(page.element, page)
+    const seen = this.orderedPages().filter((page) => page.onScreen)
+    this.looksPast =
+      seen.length > 0 && takePages([...pictures.keys()], last).length === pictures.size
+    if (this.looksPast) {
+      const known = [...seen, ...ordered.slice(next)]
+      for (const picture of this.picturesAhead(known)) pictures.set(picture.element, picture)
+    }
+    takePages([...pictures.keys()], last).forEach((element, index) => {
+      wanted.set(pictures.get(element)!, 2 + index)
     })
     return wanted
+  }
+
+  /**
+   * The pictures of the pages after `known` that the site has loaded and doesn't show, the next one
+   * first. No page is asked of the site that it hasn't loaded by itself.
+   */
+  private picturesAhead(known: Page[]): Picture[] {
+    const { site } = this
+    if (!site || !this.enabled) return []
+    // Of two pages side by side, the later one may be the first in the document.
+    const last = known.reduce(
+      (page, other) => ((pagesAfter(page.key, other.key) ?? 0) > 0 ? other : page),
+      known.at(-1)!,
+    )
+    const { element: shown, key } = last
+    if (!(shown instanceof HTMLImageElement) || key === null || !isLoaded(shown)) return []
+    const others = this.pointedAt(site).filter(
+      (element): element is HTMLImageElement =>
+        element instanceof HTMLImageElement && !this.pages.has(element),
+    )
+    const displayed = others.filter(isShown)
+    // Those are the next pages, in the document: they become pages as they load (`hurryPages`).
+    const order = this.readingOrder()
+    const areToCome = displayed.some(
+      (element) => imageAddress(element) && !isLoaded(element) && order(element, shown) > 0,
+    )
+    if (areToCome) return []
+
+    const inPlace = [...[...this.pages.values()].map((page) => page.key), ...displayed.map(pageKey)]
+    const seen = new Set(inPlace.map((other) => other && pictureId(other)))
+    const isNew = (image: HTMLImageElement) => {
+      const [address, name] = [imageAddress(image), pageKey(image)]
+      if (!address || !name || !isLoaded(image) || seen.has(pictureId(name))) return false
+      return !site.ignoreSources.some((source) => address.includes(source))
+    }
+    const steps = new Map(
+      others
+        .filter((element) => !displayed.includes(element))
+        .map((element) => [element, pagesAfter(key, pageKey(element))]),
+    )
+    const hidden = [...steps.keys()]
+    const isPageSize = (image: MangaPageElement) => isPageFile(ownSize(image), ownSize(shown))
+    const isPageAfter = (image: HTMLImageElement) => isNew(image) && isPageSize(image)
+    const numbered = Array.from({ length: PAGES_AHEAD }, (_, index) => index + 1).flatMap(
+      (count) =>
+        hidden.find((image) => steps.get(image) === count && isPageAfter(image)) ??
+        this.loaded.after(key, count, shown, isPageAfter) ??
+        [],
+    )
+    // One that is no step away is a copy of the page on screen, and tells nothing of the others.
+    const hasNumbers = hidden.some((image) => (steps.get(image) ?? 0) !== 0)
+    const found =
+      numbered.length > 0 || hasNumbers
+        ? numbered
+        : this.nextInOrder(hidden, shown, isPageSize).filter(isPageAfter)
+    if (found.length === 0) return []
+    for (const name of [...known.map((page) => page.key), ...found.map(pageKey)]) {
+      if (name === null || this.firstKeys.has(pictureId(name))) continue
+      this.firstKeys.set(pictureId(name), name)
+    }
+    return found
+      .slice(0, PAGES_AHEAD)
+      .map((image) => this.pictureOf(image))
+      .filter((picture) => !picture.skipped)
+  }
+
+  /** Of the `hidden` pictures without numbers to go by, those after `shown` in the document. */
+  private nextInOrder(
+    hidden: HTMLImageElement[],
+    shown: HTMLImageElement,
+    isPageSize: (image: MangaPageElement) => boolean,
+  ): HTMLImageElement[] {
+    // Where pages are read as they lie: a hidden one lies nowhere.
+    if (this.site?.rightToLeft) return []
+    const next = hidden.filter((image) => byDocument(image, shown) > 0)
+    const missing = next.findIndex((image) => !isLoaded(image))
+    const there = missing === -1 ? next : next.slice(0, missing)
+    const pages = withoutCovers(new Set([shown, ...there]), isPageSize)
+    return there.filter((image) => pages.has(image))
+  }
+
+  /** The picture `image` shows, as one ahead of the reader. */
+  private pictureOf(image: HTMLImageElement): Picture {
+    const key = pageKey(image)!
+    const known = this.ahead.get(this.keptAs(key))
+    if (known) {
+      // One the reader turned from has no picture of its own (`setAside`).
+      known.element = image
+      return known
+    }
+    const picture = newPicture(image, key)
+    this.ahead.set(this.keptAs(key), picture)
+    return picture
+  }
+
+  /**
+   * What a picture's translation and its × are kept by: the key it was first known by, as the site
+   * may show it by another address than it loaded it by.
+   */
+  private keptAs(key: string): string {
+    return this.firstKeys.get(pictureId(key)) ?? key
+  }
+
+  private everyPicture(): Picture[] {
+    return [...this.pages.values(), ...this.ahead.values()]
+  }
+
+  /**
+   * The page is about to show something else. In a reader that turns its pages, what was sent goes
+   * on as in one that scrolls, and what came of the picture is kept for a reader who turns back.
+   */
+  private setAside(page: Page) {
+    if (page.key === null || !this.firstKeys.has(pictureId(page.key))) return
+    if (page.job === null ? !isTried(page) : !page.sent) return
+    const picture = { ...newPicture(document.createElement("img"), page.key), ...progressOf(page) }
+    this.ahead.set(this.keptAs(page.key), picture)
+    if (picture.job) this.jobs.set(picture.job, picture)
+    page.job = null
+    page.sent = false
+  }
+
+  /** The page shows a picture that was ahead of the reader, and goes on where that is. */
+  private takeOver(page: Page, key: string): boolean {
+    const picture = this.ahead.get(key)
+    if (!picture) return false
+    this.ahead.delete(key)
+    // What is still being read for it is of no use now.
+    picture.generation++
+    if (!isTried(picture)) return false
+    Object.assign(page, progressOf(picture))
+    if (page.job) this.jobs.set(page.job, page)
+    this.emit()
+    return page.job !== null || page.status === "failed" || page.skipped
+  }
+
+  /** Ends all that is done for a picture ahead of the reader. */
+  private forget(key: string, picture: Picture) {
+    this.cancelJob(picture, true)
+    picture.generation++
+    this.ahead.delete(key)
+  }
+
+  private forgetAhead() {
+    for (const [key, picture] of [...this.ahead]) this.forget(key, picture)
   }
 
   /**
    * Has the pictures load that the site leaves to the browser, as far ahead as pages are wanted.
    * Until it has loaded, one may have no height, and isn't found as a page.
    */
-  private hurryPages(wanted: ReadonlyMap<Page, number>) {
+  private hurryPages(wanted: ReadonlyMap<Picture, number>) {
     const [first] = wanted.keys()
     if (!first || !this.site) return
-    const last = [...wanted.keys()].findLast((page) => page.onScreen)?.element
+    const last = [...wanted.keys()].findLast(isOnScreen)?.element
     const order = this.readingOrder()
     const toCome = this.pointedAt(this.site)
       .sort(order)
@@ -1496,29 +1736,54 @@ export class MangaController {
     this.ordered = null
     const wanted = this.wantedPages()
     this.hurryPages(wanted)
-    for (const page of this.orderedPages()) {
-      const priority = wanted.get(page) ?? null
-      const moved = priority !== page.priority
-      page.priority = priority
-      if (moved) this.applyNear(page)
+    const seen = this.orderedPages().findLast((page) => page.onScreen)
+    // Between two pages of a reader that has a new element for each, nothing tells which come next.
+    const isTurning = !seen && this.pages.size > 0
+    for (const picture of [...this.orderedPages(), ...(isTurning ? [] : this.ahead.values())]) {
+      const priority = wanted.get(picture) ?? null
+      const moved = priority !== picture.priority
+      picture.priority = priority
+      if (moved && isOnPage(picture)) this.applyNear(picture)
       if (priority === null) {
-        page.waitingSince = null
-        const underWay = page.status === "queued" || page.status === "working"
-        if (underWay && (moved || !page.sent)) this.letGo(page)
-      } else if (moved && page.job) {
-        this.post({ type: "priority", id: page.job, priority })
+        picture.waitingSince = null
+        const underWay = picture.status === "queued" || picture.status === "working"
+        if (underWay && (moved || !picture.sent)) this.letGo(picture)
+      } else if (moved && picture.job) {
+        this.post({ type: "priority", id: picture.job, priority })
       }
     }
-    const onScreen = [...wanted.keys()].filter((page) => page.onScreen)
+    if (!isTurning) this.tidyAhead()
+    const onScreen = [...wanted.keys()].filter(isOnScreen)
     for (const page of onScreen) if (this.isUntried(page)) void this.start(page)
     let tokens = this.tokensForAhead(onScreen)
-    for (const page of wanted.keys()) {
-      if (page.onScreen) continue
-      tokens -= tokensOf(page)
+    for (const picture of wanted.keys()) {
+      if (isOnScreen(picture)) continue
+      tokens -= tokensOf(picture)
       if (tokens < 0) break
-      if (this.isUntried(page)) void this.start(page)
+      if (this.isUntried(picture)) void this.start(picture)
     }
     this.emit()
+  }
+
+  /**
+   * Lets the pictures go that the reader has no use for any more. One that `picturesAhead` could
+   * find again stays, or a skipped one would be asked for without end.
+   */
+  private tidyAhead() {
+    const rest = [...this.ahead].filter(([, { priority }]) => priority === null)
+    if (rest.length === 0 || !this.site) return
+    const names = this.pointedAt(this.site).map(pageKey)
+    const inDocument = new Set(names.map((name) => name && pictureId(name)))
+    const pages = [...this.pages.values()]
+    for (const [key, picture] of rest) {
+      // Of a chapter that the reader left. Out of the document alone doesn't tell: a site may take
+      // the address off a page as soon as the reader is some pages on.
+      const isLeft =
+        pages.length > 0 &&
+        !inDocument.has(pictureId(key)) &&
+        !pages.some((page) => areTogether(page.key, key))
+      if (isLeft || !isTried(picture)) this.forget(key, picture)
+    }
   }
 
   /**
@@ -1527,43 +1792,45 @@ export class MangaController {
    * empty canvas may never be drawn, though, which nothing tells: then those of a full bucket that
    * the pages on screen don't need.
    */
-  private tokensForAhead(onScreen: Page[]): number {
+  private tokensForAhead(onScreen: Picture[]): number {
     const toCome = onScreen.filter((page) => this.isStillToGo(page))
     if (toCome.length === 0) return Number.POSITIVE_INFINITY
-    const isEmptyCanvas = ({ element, waitingSince }: Page) =>
+    const isEmptyCanvas = ({ element, waitingSince }: Picture) =>
       waitingSince !== null && element instanceof HTMLCanvasElement
     if (!toCome.every(isEmptyCanvas)) return 0
     return onScreen.reduce((left, page) => left - tokensOf(page), MANGA_RATE_BURST)
   }
 
   /** Whether a page on screen isn't with the background yet: its picture may come, or is read. */
-  private isStillToGo({ waitingSince, status, job }: Page): boolean {
+  private isStillToGo({ waitingSince, status, job }: Picture): boolean {
     if (waitingSince !== null) return Date.now() - waitingSince < MAX_HOLD_MS
     return status === "working" && job === null
   }
 
-  private isUntried(page: Page) {
-    return page.status === "idle" && !page.result && !this.closed.has(this.closedKey(page))
+  private isUntried(picture: Picture) {
+    const { status, result, leftForReader } = picture
+    return status === "idle" && !result && !leftForReader && !this.isClosed(picture)
   }
 
-  private closedKey(page: Page) {
-    return page.key ?? page.id
+  private isClosed(picture: Picture) {
+    if (picture.key !== null) return this.closed.has(this.keptAs(picture.key))
+    return isOnPage(picture) && this.closed.has(picture.id)
   }
 
-  /** The reader has no use for a page now. */
-  private letGo(page: Page) {
-    if (page.sent) this.cancelJob(page, false)
-    else this.drop(page)
+  /** The reader has no use for a picture now. */
+  private letGo(picture: Picture) {
+    if (picture.sent) this.cancelJob(picture, false)
+    else this.drop(picture)
   }
 
-  /** Lets go of a page that isn't sent yet. */
-  private drop(page: Page) {
-    this.cancelJob(page, false)
-    page.generation++
-    page.status = "idle"
-    page.waitingSince = null
-    page.startsAt = null
-    page.attempts = 0
+  /** Lets go of a picture that isn't sent yet. */
+  private drop(picture: Picture) {
+    this.cancelJob(picture, false)
+    picture.generation++
+    picture.status = "idle"
+    picture.waitingSince = null
+    picture.startsAt = null
+    picture.attempts = 0
   }
 
   private applyCachedResults() {
@@ -1573,56 +1840,58 @@ export class MangaController {
     }
   }
 
-  /** Shows the translation this tab has of the page's picture, if it has one. */
-  private showKept(page: Page): boolean {
-    const kept = page.key === null ? undefined : this.results.get(this.resultKey(page.key))
-    if (!kept) return false
-    page.result = kept
-    this.showResult(page, false)
+  /** Shows what this tab has of the picture: its translation, or how far that is; false for nothing. */
+  private showKept(picture: Picture): boolean {
+    // While the reader is asked, a page is as the site made it.
+    if (picture.key === null || this.asking !== null) return false
+    const kept = this.results.get(this.resultKey(picture.key))
+    if (!kept) return isOnPage(picture) && this.takeOver(picture, this.keptAs(picture.key))
+    picture.result = kept
+    this.showResult(picture, false)
     return true
   }
 
   private resultKey(key: string) {
-    return `${this.targetLanguage}|${key}`
+    return `${this.targetLanguage}|${this.keptAs(key)}`
   }
 
-  private async start(page: Page) {
+  private async start(picture: Picture) {
     // Manga translation may be on in the tab already, but these pages may not be any.
     if (this.asking !== null) return
-    const look = lookAtPage(page.element)
+    const look = lookAtPage(picture.element)
     if (!look) {
-      page.waitingSince ??= Date.now()
-      page.status = "idle"
+      picture.waitingSince ??= Date.now()
+      picture.status = "idle"
       this.emit()
       return
     }
-    page.waitingSince = null
-    page.key = look.key
-    if (this.closed.has(this.closedKey(page)) || this.showKept(page)) return
+    picture.waitingSince = null
+    picture.key = look.key
+    if (this.isClosed(picture) || this.showKept(picture)) return
     // After the allowance or the credit ran out, the pages kept from before still show.
     if (!this.enabled) return
-    page.needsReload = false
-    page.status = "working"
+    if (isOnPage(picture)) picture.needsReload = false
+    picture.status = "working"
     this.emit()
-    await this.submit(page, null)
+    await this.submit(picture, null)
   }
 
   private async submit(
-    page: Page,
+    picture: Picture,
     after: MangaCaptureMethod | null,
     failure: MangaReadFailure | null = null,
   ) {
-    await this.sendPicture(page, after, failure)
+    await this.sendPicture(picture, after, failure)
     // Those ahead waited for it.
-    if (page.onScreen) this.lookAgain()
+    if (isOnScreen(picture)) this.lookAgain()
   }
 
   /**
-   * Sends the page's picture the first way that works after `after`: the one the background
-   * couldn't use, for `failure`.
+   * Sends the picture the first way that works after `after`: the one the background couldn't use,
+   * for `failure`.
    */
   private async sendPicture(
-    page: Page,
+    page: Picture,
     after: MangaCaptureMethod | null,
     failure: MangaReadFailure | null,
   ) {
@@ -1646,7 +1915,7 @@ export class MangaController {
       }
       // Not the site's doing: it doesn't count towards the failures that stop manga translation.
       page.status = "failed"
-      page.needsReload = true
+      if (isOnPage(page)) page.needsReload = true
       this.emit()
       return
     }
@@ -1680,11 +1949,11 @@ export class MangaController {
   }
 
   /**
-   * Stops the background's work on a page. One that was sent goes on without `force`, unless the
+   * Stops the background's work on a picture. One that was sent goes on without `force`, unless the
    * server answers that it needs the picture first, or has no room for it; the background still
    * says how it went.
    */
-  private cancelJob(page: Page, force: boolean) {
+  private cancelJob(page: Picture, force: boolean) {
     const id = page.job
     if (!id) return
     if (force || !page.sent) {
@@ -1784,6 +2053,10 @@ export class MangaController {
       case "failure":
         page.sent = false
         if (message.failure.kind === "unreadable") {
+          if (!isOnPage(page)) {
+            this.leaveForReader(page)
+            return
+          }
           // Read another way, it goes under the same id, which keeps its place in the line.
           void this.submit(page, page.method, message.failure)
           return
@@ -1798,7 +2071,7 @@ export class MangaController {
     }
   }
 
-  private onResult(page: Page, result: MangaPageResult) {
+  private onResult(page: Picture, result: MangaPageResult) {
     this.failuresInARow = 0
     this.unreadableInARow = 0
     if (page.key) {
@@ -1818,7 +2091,7 @@ export class MangaController {
     this.showResult(page, true)
   }
 
-  private showResult(page: Page, fresh: boolean) {
+  private showResult(page: Picture, fresh: boolean) {
     page.startsAt = null
     if (!page.result || !drawsAnything(page.result)) {
       // A page without text looks as the site made it, and has no bar.
@@ -1828,9 +2101,11 @@ export class MangaController {
     }
     page.status = "done"
     this.proveAdaptation()
-    page.doneAt = fresh ? Date.now() : null
-    this.applyNear(page)
-    page.overlay.align()
+    if (isOnPage(page)) {
+      page.doneAt = fresh ? Date.now() : null
+      this.applyNear(page)
+      page.overlay.align()
+    }
     this.emit()
   }
 
@@ -1868,7 +2143,7 @@ export class MangaController {
       })
   }
 
-  private onFailure(page: Page, failure: Exclude<MangaFailure, { kind: "unreadable" }>) {
+  private onFailure(page: Picture, failure: Exclude<MangaFailure, { kind: "unreadable" }>) {
     if (!this.enabled) {
       // It went off while the page was under way.
       page.status = "idle"
@@ -1921,15 +2196,31 @@ export class MangaController {
     }
   }
 
-  /** The page gets one more try, then shows it failed. */
-  private onTryFailed(page: Page) {
+  /** The picture gets one more try, then its page shows it failed. */
+  private onTryFailed(page: Picture) {
     page.attempts++
     if (page.attempts < MAX_ATTEMPTS) void this.start(page)
     else this.fail(page, null)
   }
 
-  /** No way to read the page's picture worked. */
-  private onUnreadable(page: Page, failure: MangaReadFailure) {
+  /**
+   * The picture couldn't be had by its address, ahead of the reader. That says nothing of the site,
+   * and isn't tried again: the page that shows it will, and has more ways. One of those lets the
+   * site's scripts read the picture too (./read-leave.ts), so none is for a picture not shown yet.
+   */
+  private leaveForReader(picture: Picture) {
+    this.cancelJob(picture, true)
+    picture.leftForReader = true
+    picture.status = "idle"
+    picture.startsAt = null
+  }
+
+  /** No way to read the picture worked. */
+  private onUnreadable(page: Picture, failure: MangaReadFailure) {
+    if (!isOnPage(page)) {
+      this.leaveForReader(page)
+      return
+    }
     this.cancelJob(page, true)
     if (failure.reason === "unreachable") {
       this.onTryFailed(page)
@@ -1945,7 +2236,7 @@ export class MangaController {
     this.fail(page, failure)
   }
 
-  private fail(page: Page, unreadable: MangaReadFailure | null) {
+  private fail(page: Picture, unreadable: MangaReadFailure | null) {
     page.status = "failed"
     page.startsAt = null
     if (unreadable?.reason === "unusable" && this.readable) {
@@ -1972,7 +2263,7 @@ export class MangaController {
     page.attempts = 0
     this.failuresInARow = 0
     this.unreadableInARow = 0
-    if (page.priority === null) page.priority = PAGES_AHEAD + 2
+    page.priority ??= PAGES_AHEAD + 2
     void this.start(page)
   }
 
@@ -1980,7 +2271,7 @@ export class MangaController {
   dismiss(id: string) {
     const page = this.findPage(id)
     if (!page) return
-    this.closed.add(this.closedKey(page))
+    this.closed.add(page.key === null ? page.id : this.keptAs(page.key))
     this.cancelJob(page, true)
     page.generation++
     page.waitingSince = null
@@ -2214,6 +2505,8 @@ export class MangaController {
     this.stopHearingKept?.()
     this.stopAsking()
     this.stopWatching()
+    this.loaded.stop()
+    this.forgetAhead()
     for (const page of [...this.pages.values()]) this.removePage(page)
     this.site = null
     this.disposed = true

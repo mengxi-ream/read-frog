@@ -1686,6 +1686,7 @@ options:
       description: Hər dilin öz səviyyəsi var. O dildə səhifəni ilk dəfə axtaranda soruşulur və bildiyiniz sözləri qeyd etdikcə tənzimlənir.
       empty: Hələ yoxdur. Bir dildə səhifəni ilk dəfə axtaranda o dildəki səviyyəniz soruşulacaq.
       known: Yəqin ki, ən çox işlənən $1 sözü bilirsiniz
+      notLearning: Bu dildəki sözlər işarələnmir və bir daha soruşulmur
       loginRequired: Hər dildəki səviyyənizi görmək və dəyişmək üçün daxil olun
       loadError: Oxu səviyyələrinizi yükləmək alınmadı. Bir az sonra yenidən cəhd edin.
   contextMenu:
@@ -2654,7 +2655,11 @@ difficultWords:
     footer: Bildiyiniz sözləri qeyd etdikcə özü tənzimlənir.
     later: İndi yox
     unsure: Əmin deyiləm
+    notLearning: Öyrənmirəm
+    notLearningDescription: Sözlər işarələnməyəcək və bir daha soruşulmayacaq
+    notLearningSaved: "$1: sözlər artıq işarələnməyəcək"
     saveFailed: Səviyyənizi yadda saxlamaq alınmadı. Bir az sonra yenidən cəhd edin.
+    notSaved: Yadda saxlamaq alınmadı. Bir az sonra yenidən cəhd edin.
     descriptions:
       A1: Elanlar, afişalar və kataloqlardakı kimi tanış adlar, sözlər və çox sadə cümlələr
       A2: Çox qısa, sadə mətnlər; reklam, menyu və cədvəllərdə lazım olanı tapmaq; qısa şəxsi məktublar

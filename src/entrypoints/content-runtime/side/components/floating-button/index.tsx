@@ -66,20 +66,22 @@ interface PendingDragState {
 }
 
 const floatingButtonControlClassName = cn(
-  "pointer-events-none invisible absolute flex size-6 cursor-pointer items-center justify-center",
-  "text-neutral-300 transition-[color,left,right,transform] duration-300 hover:scale-110 hover:text-neutral-500 active:scale-90 active:text-neutral-500",
+  "pointer-events-none invisible absolute flex size-6 cursor-pointer items-center justify-center opacity-0",
+  "text-neutral-300 transition-[color,left,right,transform,opacity,visibility] duration-300 hover:scale-110 hover:text-neutral-500 active:scale-90 active:text-neutral-500",
   "dark:text-neutral-700 dark:hover:text-neutral-500 dark:active:text-neutral-500",
 )
+const floatingButtonControlShownClassName = "pointer-events-auto visible opacity-100"
+/** Beside the edge tab wherever it stands, so they move only when it does. */
 const floatingButtonControlOffsetClassNames = {
   right: {
-    collapsed: "left-0",
-    expanded: "-left-6",
+    tabTucked: "left-0",
+    tabOut: "-left-6",
   },
   left: {
-    collapsed: "right-0",
-    expanded: "-right-6",
+    tabTucked: "right-0",
+    tabOut: "-right-6",
   },
-} satisfies Record<FloatingButtonSide, { collapsed: string; expanded: string }>
+} satisfies Record<FloatingButtonSide, { tabTucked: string; tabOut: string }>
 
 function getFloatingButtonSide(side: string | undefined): FloatingButtonSide {
   return side === "left" ? "left" : "right"
@@ -451,9 +453,10 @@ export default function FloatingButton() {
           transform: `translateY(min(0px, calc(${100 - floatingButton.position * 100}vh - 100%)))`,
         }
 
+  const isEdgeTabOut = isFloatingButtonLocked || isFloatingButtonExpanded || isMangaOffered
   const edgeTabClassName = getEdgeTabClassName({
     side: floatingButtonSide,
-    out: isFloatingButtonLocked || isFloatingButtonExpanded || isMangaOffered,
+    out: isEdgeTabOut,
     opaque: isFloatingButtonExpanded || isMangaOffered,
   })
   // Where they come out, the manga button's hint has its arrow.
@@ -603,10 +606,15 @@ export default function FloatingButton() {
             <>
               <FloatingButtonCloseMenu
                 expanded={areControlsOut}
+                tabOut={isEdgeTabOut}
                 side={floatingButtonSide}
                 onDropdownOpenChange={handleDropdownOpenChange}
               />
-              <FloatingButtonLockControl expanded={areControlsOut} side={floatingButtonSide} />
+              <FloatingButtonLockControl
+                expanded={areControlsOut}
+                tabOut={isEdgeTabOut}
+                side={floatingButtonSide}
+              />
             </>
           )}
         </div>
@@ -627,12 +635,14 @@ export default function FloatingButton() {
 
 interface FloatingButtonCloseMenuProps {
   expanded: boolean
+  tabOut: boolean
   side: FloatingButtonSide
   onDropdownOpenChange: (open: boolean) => void
 }
 
 function FloatingButtonCloseMenu({
   expanded,
+  tabOut,
   side,
   onDropdownOpenChange,
 }: FloatingButtonCloseMenuProps) {
@@ -640,9 +650,7 @@ function FloatingButtonCloseMenu({
   const setHiddenUntilReload = useSetAtom(isFloatingButtonHiddenUntilReloadAtom)
   const [open, setOpen] = useState(false)
   const controlOffsetClassName =
-    !floatingButton.locked && !expanded
-      ? floatingButtonControlOffsetClassNames[side].collapsed
-      : floatingButtonControlOffsetClassNames[side].expanded
+    floatingButtonControlOffsetClassNames[side][tabOut ? "tabOut" : "tabTucked"]
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen)
@@ -678,8 +686,7 @@ function FloatingButtonCloseMenu({
               floatingButtonControlClassName,
               "-top-1",
               controlOffsetClassName,
-              expanded && "pointer-events-auto visible",
-              open && "pointer-events-auto visible",
+              (expanded || open) && floatingButtonControlShownClassName,
             )}
           />
         }
@@ -707,16 +714,15 @@ function FloatingButtonCloseMenu({
 
 interface FloatingButtonLockControlProps {
   expanded: boolean
+  tabOut: boolean
   side: FloatingButtonSide
 }
 
-function FloatingButtonLockControl({ expanded, side }: FloatingButtonLockControlProps) {
+function FloatingButtonLockControl({ expanded, tabOut, side }: FloatingButtonLockControlProps) {
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
   const locked = floatingButton.locked
   const controlOffsetClassName =
-    !locked && !expanded
-      ? floatingButtonControlOffsetClassNames[side].collapsed
-      : floatingButtonControlOffsetClassNames[side].expanded
+    floatingButtonControlOffsetClassNames[side][tabOut ? "tabOut" : "tabTucked"]
 
   const handleToggleLocked = () => {
     void setFloatingButton({ ...floatingButton, locked: !locked })
@@ -733,7 +739,7 @@ function FloatingButtonLockControl({ expanded, side }: FloatingButtonLockControl
         floatingButtonControlClassName,
         "-bottom-1",
         controlOffsetClassName,
-        expanded && "pointer-events-auto visible",
+        expanded && floatingButtonControlShownClassName,
       )}
       onClick={handleToggleLocked}
     >

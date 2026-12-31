@@ -66,6 +66,17 @@ export function isNextPageSize(shown: Size, page: Size): boolean {
 }
 
 /**
+ * Whether a file of size `next` can be the page after one of size `page`, and is no thumbnail or
+ * banner. Scans of one chapter differ in size, and sites make a spread as high as a page, as wide as
+ * one, or as wide as one is high.
+ */
+export function isPageFile(next: Size, page: Size): boolean {
+  const across = next.width / page.width
+  const down = next.height / page.height
+  return (across >= 0.4 && down >= 0.6) || (across >= 0.9 && down >= 0.3)
+}
+
+/**
  * How many of the next pictures, of these own sizes, make up `pages` pages of the allowance. A long
  * strip counts several, and one that goes past `pages` is still taken. One without a size, as
  * before it is loaded, is taken to count as much as the one before it, which is `previous` for the

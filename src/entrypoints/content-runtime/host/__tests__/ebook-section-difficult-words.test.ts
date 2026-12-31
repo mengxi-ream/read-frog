@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     lookup: ReturnType<typeof vi.fn>
     hideLemma: ReturnType<typeof vi.fn>
     showLemma: ReturnType<typeof vi.fn>
+    noteNotLearning: ReturnType<typeof vi.fn>
     noteSeen: ReturnType<typeof vi.fn>
     checkPointerEnter: ReturnType<typeof vi.fn>
     dropCheck: ReturnType<typeof vi.fn>
@@ -69,6 +70,7 @@ vi.mock("@/utils/difficult-words/layer", () => ({
     lookup = vi.fn<(range: Range, word: string) => unknown>(() => null)
     hideLemma = vi.fn<() => void>()
     showLemma = vi.fn<() => void>()
+    noteNotLearning = vi.fn<() => void>()
     noteSeen = vi.fn<() => void>()
     checkPointerEnter = vi.fn<() => void>()
     dropCheck = vi.fn<() => void>()
@@ -222,10 +224,12 @@ describe("a book section's marking", () => {
       instance,
     )
     command({ kind: "checkPointer", over: true }, instance)
+    command({ kind: "noteNotLearning", lang: "es" }, instance)
     command({ kind: "dropCheck" }, "another frame's")
     command({ kind: "ping" }, instance)
     expect(layer.noteSeen).toHaveBeenCalledWith({ lang: "en", word: "lucid", lemma: "lucid", v: 1 })
     expect(layer.checkPointerEnter).toHaveBeenCalledTimes(1)
+    expect(layer.noteNotLearning).toHaveBeenCalledWith("es")
     expect(layer.dropCheck).not.toHaveBeenCalled()
 
     command({ kind: "stop" }, instance)

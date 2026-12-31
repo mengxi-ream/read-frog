@@ -1691,6 +1691,7 @@ options:
       description: 每种语言分开算。第一次扫描某种语言的页面时会问你，之后根据你标「认识」的词自动调整。
       empty: 还没有。第一次扫描某种语言的页面时，会先问你在这种语言里的水平。
       known: 大约认识最常用的 $1 个词
+      notLearning: 不标它的词，也不再问
       loginRequired: 登录后可以查看和修改各语言的水平
       loadError: 没能读取你的阅读水平，请稍后再试
   contextMenu:
@@ -2666,7 +2667,11 @@ difficultWords:
     footer: 之后会根据你的点击自动调整
     later: 以后再说
     unsure: 不确定
+    notLearning: 没在学
+    notLearningDescription: 不标$1的词，以后也不问
+    notLearningSaved: 不再扫描$1
     saveFailed: 没能保存水平，请稍后再试
+    notSaved: 没能保存，请稍后再试
     descriptions:
       A1: 熟悉的名字、单词和很简单的句子，比如告示、海报、目录上的
       A2: 很短、很简单的文字；能在广告、菜单、时刻表里找到要的信息；简短的私人信件

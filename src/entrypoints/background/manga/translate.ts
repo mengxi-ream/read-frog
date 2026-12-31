@@ -1,17 +1,17 @@
 import type {
   MangaPagePart,
+  MangaQuotaExceededData,
   MangaTranslatePageInput,
   PublicAppErrorCode,
 } from "@read-frog/api-contract"
 import type { MangaPageResult } from "@/utils/manga/protocol"
-import type { MangaQuotaExceededData } from "@/utils/manga/usage-schema"
 import { ORPCError } from "@orpc/client"
 import {
   HostedAiQuotaExhaustedDataSchema,
   MangaPagePartSchema,
+  MangaQuotaExceededDataSchema,
   MangaRateLimitedDataSchema,
 } from "@read-frog/api-contract"
-import { mangaQuotaExceededDataSchema } from "@/utils/manga/usage-schema"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 
 /** A page the API takes longer than this over is given up on, counted from when it has it. */
@@ -63,7 +63,7 @@ export function classifyMangaError(error: unknown): MangaCallFailure {
     case "MANGA_IMAGE_REJECTED":
       return { code: "rejected" }
     case "MANGA_QUOTA_EXCEEDED": {
-      const data = mangaQuotaExceededDataSchema.safeParse(error.data)
+      const data = MangaQuotaExceededDataSchema.safeParse(error.data)
       return data.success ? { code: "quota", data: data.data } : { code: "failed" }
     }
     case "HOSTED_AI_QUOTA_EXHAUSTED": {

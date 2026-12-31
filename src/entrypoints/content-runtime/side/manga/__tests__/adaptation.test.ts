@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { MangaUsage } from "@read-frog/api-contract"
+import type { MangaPageElement } from "../page-geometry"
 import type { MangaPageResult, MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -45,15 +46,18 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/manga/site")>()),
   getMangaSite: (_config: unknown, url: string) => siteMock(url),
 }))
-vi.mock("../capture", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../capture")>()),
-  isLoaded: (element: Element) => !element.hasAttribute("data-loading"),
-  lookAtPage: (element: Element) =>
-    element.hasAttribute("data-loading") || element.hasAttribute("data-blank")
-      ? null
-      : { key: element instanceof HTMLCanvasElement ? null : element.getAttribute("src") },
-  captureMangaPage: captureMock,
-}))
+vi.mock("../capture", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../capture")>()
+  return {
+    ...original,
+    isLoaded: (element: Element) => !element.hasAttribute("data-loading"),
+    lookAtPage: (element: MangaPageElement) =>
+      element.hasAttribute("data-loading") || element.hasAttribute("data-blank")
+        ? null
+        : { key: element instanceof HTMLCanvasElement ? null : original.pageKey(element) },
+    captureMangaPage: captureMock,
+  }
+})
 vi.mock("../overlay", () => ({
   MangaPageOverlay: class {
     readonly barSlot = document.createElement("div")
@@ -834,6 +838,95 @@ describe("a reader that draws a canvas over each picture, and hides that", () =>
       "canvas",
       "canvas",
     ])
+  })
+})
+
+// The site has the next pages loaded, which only the browser's list of what it has loaded tells of.
+describe("a reader that shows one page at a time", () => {
+  beforeEach(() => {
+    const address = (name: string) => new URL(`/p/${name}`, window.location.href).href
+    const entries = ["1.jpg", "2.jpg", "3.jpg"].map((name) => ({
+      name: address(name),
+      initiatorType: "img",
+    }))
+    vi.stubGlobal(
+      "PerformanceObserver",
+      class {
+        constructor(private readonly tell: (list: object) => void) {}
+        observe() {
+          this.tell({ getEntries: () => entries })
+        }
+        disconnect() {}
+      },
+    )
+    // Those out of the document have no box here.
+    const natural = (axis: 0 | 1) =>
+      function (this: HTMLImageElement) {
+        return this.isConnected ? boxOf(this)[axis] : [800, 1200][axis]!
+      }
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockImplementation(natural(0))
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockImplementation(natural(1))
+    chapter("1.jpg")
+  })
+
+  const readOn = async () => {
+    look()
+    await vi.advanceTimersByTimeAsync(6000)
+  }
+
+  it("has the next pages sent once the reader says yes, and not before", async () => {
+    tabSite = window.location.hostname
+    await ask()
+    await readOn()
+    expect(captureMock).not.toHaveBeenCalled()
+    question()!.actionProps!.onClick()
+    await readOn()
+    expect(sentNames()).toEqual(["1.jpg", "2.jpg", "3.jpg"])
+  })
+
+  // Its first pages may be a cover and a title, and each page a load of its own.
+  it("keeps the site once a page ahead of the reader is translated", async () => {
+    await adapt()
+    await readOn()
+    answer(TEXTLESS)
+    expect(messages("keepAdaptedMangaSite")).toEqual([])
+    toPage({ type: "result", id: sent()[1]!.id, result: TRANSLATED })
+    expect(messages("keepAdaptedMangaSite")).toEqual([{ shapes: [SHAPE] }])
+  })
+
+  it.each([
+    ["no rule names the site", null],
+    ["a rule names it, and finds nothing", BROKEN_RULE],
+  ])("ends the pages ahead as the reader takes it back, where %s", async (_, rule) => {
+    siteMock.mockReturnValue(rule)
+    const controller = await adapt()
+    await readOn()
+    const ids = sent().map(({ id }) => id)
+    for (const id of ids) toPage({ type: "working", id })
+    controller.undoAdaptationFromPopup()
+    await vi.advanceTimersByTimeAsync(2000)
+    const ended = posted.flatMap((message) =>
+      message.type === "cancel" && message.force ? message.id : [],
+    )
+    expect(ids).toHaveLength(3)
+    expect(ended.toSorted()).toEqual(ids.toSorted())
+  })
+
+  it("shows no translation it has of a page while the reader is asked", async () => {
+    setupUrlChangeListener()
+    const controller = await adapt()
+    answer(TRANSLATED)
+    window.history.pushState(null, "", "/viewer?id=7")
+    document.body.replaceChildren()
+    await vi.advanceTimersByTimeAsync(6000)
+    chapter("1.jpg")
+    await controller.setEnabledFromPopup(true)
+    await readOn()
+    expect(question()!.title).toBe("manga.adapt.question")
+    expect(controller.getSnapshot().pages).toEqual([])
+    question()!.actionProps!.onClick()
+    await readOn()
+    expect(controller.getSnapshot().pages.map((page) => page.status)).toEqual(["done"])
   })
 })
 
