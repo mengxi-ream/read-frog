@@ -78,7 +78,7 @@ export function MoreMenu() {
         }
       >
         <IconDots className="size-4" />
-        <span className="text-[13px] font-medium touch:text-[15px]">
+        <span className="text-[13px] font-medium touch-wide:text-[15px]">
           {i18n.t("popup.more.title")}
         </span>
         {latestBlogPost.hasNewPost && (

@@ -6,6 +6,7 @@ import {
   buildCustomActionOptionsRoute,
   buildProviderConfigRoute,
   buildProviderTypeConfigRoute,
+  closePopupIfHere,
   consumeCustomActionDeepLink,
   CUSTOM_ACTION_ADD_QUERY_PARAM,
   getConnectedAppCardId,
@@ -143,6 +144,19 @@ describe("openInNewTab", () => {
     await expect(openInNewTab(PAGE_URL)).rejects.toThrow("failed")
 
     expect(page.close).not.toHaveBeenCalled()
+  })
+})
+
+describe("closePopupIfHere", () => {
+  it("does nothing in a content script, which has no `getViews`", () => {
+    const page = { close: vi.fn<() => void>() }
+    vi.stubGlobal("window", page)
+    browser.extension.getViews = undefined as never
+
+    closePopupIfHere()
+
+    expect(page.close).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
 

@@ -34,17 +34,17 @@ function App() {
   const pageTranslationOn = useFeatureOn("pageTranslation")
   const translationHubOn = useFeatureOn("translationHub")
   // The usage ring mounts once the session is read, right of the hub. A hub already on screen
-  // would then jump 36px left, under a click aimed at it, so it waits for the session too.
+  // would then jump left, under a click aimed at it, so it waits for the session too.
   const sessionRead = useSessionReadOnce()
 
   return (
     <>
       <div className="relative">
-        <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4 touch:gap-5 touch:pb-5">
+        <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4 touch-wide:gap-5 touch-wide:pb-5">
           {/* The account side is just the avatar (or the avatar and Log in or Retry), with
               the name and plan in the avatar's menu: a name beside these buttons in the
               320px popup was cut to a letter or two. */}
-          <div className="flex items-center justify-between gap-2 touch:[&_button]:h-9 touch:[&_button]:min-w-9 touch:[&_button]:text-[13px]">
+          <div className="flex items-center justify-between gap-2 touch-wide:[&_button]:h-9 touch-wide:[&_button]:min-w-9 touch-wide:[&_button]:text-[12px]">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">
               {translationHubOn && sessionRead && <TranslationHubButton />}
@@ -67,7 +67,7 @@ function App() {
             grow the popup would shift every control out from under the user's cursor. */}
         <StoreReviewPrompt />
       </div>
-      <div className="flex items-center justify-between bg-neutral-200 px-2 py-1 dark:bg-neutral-800 touch:px-4 touch:py-2.5">
+      <div className="flex items-center justify-between bg-neutral-200 px-2 py-1 dark:bg-neutral-800 touch-wide:px-4 touch-wide:py-2.5">
         <button
           type="button"
           className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 hover:bg-neutral-300 dark:hover:bg-neutral-700"
@@ -76,7 +76,7 @@ function App() {
           }}
         >
           <IconSettings className="size-4" />
-          <span className="text-[13px] font-medium touch:text-[15px]">
+          <span className="text-[13px] font-medium touch-wide:text-[15px]">
             {i18n.t("popup.options")}
           </span>
         </button>

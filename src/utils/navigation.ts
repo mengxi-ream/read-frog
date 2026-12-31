@@ -316,12 +316,12 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
  * computer's browser closes it as the tab takes focus, but not Safari, and on
  * Android neither Edge nor Firefox, which leave it in front of the new tab.
  */
-function closePopupIfHere() {
+export function closePopupIfHere() {
   // `openOptionsPage` runs in the background too, a service worker in Chrome.
   if (typeof window === "undefined") return
   // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
-  // popup belongs to, as it does in a tab.
-  if (browser.extension.getViews({ type: "popup" }).includes(window)) window.close()
+  // popup belongs to, as it does in a tab. A content script has no `getViews`.
+  if (browser.extension?.getViews?.({ type: "popup" }).includes(window)) window.close()
 }
 
 /**

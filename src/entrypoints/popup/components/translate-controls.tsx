@@ -2,6 +2,7 @@ import { useAtomValue } from "jotai"
 import { useEffect } from "react"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { cn } from "@/utils/styles/utils"
 import { popupModeSwitchAtom } from "../atoms/popup-mode-switch"
 import TranslateButton from "./translate-button"
 import { TranslateWithModeMenu } from "./translate-with-mode-menu"
@@ -29,8 +30,15 @@ export function TranslateControls() {
   }, [hasArm, shownArm])
 
   return (
-    // The buttons the popup is for: 48 high on a phone, whichever arm shows.
-    <div className="touch:[&_button]:h-12 touch:[&_button]:text-lg">
+    // The buttons the popup is for: 48 high on a phone, whichever arm shows. The test arm's one
+    // button also holds the mode's name, so its text is smaller: bigger cuts "Show Original" in
+    // Russian.
+    <div
+      className={cn(
+        "touch-wide:[&_button]:h-12",
+        shownArm === "test" ? "touch-wide:[&_button]:text-[13px]" : "touch-wide:[&_button]:text-lg",
+      )}
+    >
       {shownArm === "test" ? (
         <TranslateWithModeMenu />
       ) : (
