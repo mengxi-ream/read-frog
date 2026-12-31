@@ -46,7 +46,8 @@ const TITLE_AND_CHAPTER = /\*\/\*(?:\?|$)/
 /**
  * What to keep of an address whose pages the reader confirmed: its own shape, and at a later page
  * of a chapter also the chapter's, or its first page would be asked about again. Not where the
- * number may be the chapter: "/comic/5/12" would have the title's page "/comic/5" kept.
+ * number looks like the chapter: "/comic/5/12" would have the title's page "/comic/5" kept. The
+ * address doesn't always tell: of "/manga/official/984000706/11009" the title's page is kept.
  */
 export function shapesToKeep(url: string): string[] {
   const { pathname, hash } = new URL(url)

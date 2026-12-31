@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { pickChapter, pickMangaPages } from "../pick-pages"
 
-/** Puts `html` in the page. A picture is shown `data-box` large, one under the other, and loaded unless `data-loading`. */
+/**
+ * Puts `html` in the page. A picture is shown `data-box` large, one under the other. It has loaded,
+ * but for one with `data-pending`, which is still to come, or `data-loading`, which came to nothing.
+ */
 function show(html: string, address = "/read/some-title/12") {
   window.history.replaceState(null, "", address)
   document.body.innerHTML = html

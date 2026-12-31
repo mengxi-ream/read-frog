@@ -200,7 +200,7 @@ let toPage: (message: MangaPortResponse) => void = () => {}
 const sent = () => posted.filter((message) => message.type === "translate")
 const sentNames = () => captureMock.mock.calls.map(([element]) => nameOf(element))
 
-/** The background's answer to the page that was sent first and has none yet. */
+/** The background's answer to the page that was sent first, each time. */
 function answer(result: MangaPageResult) {
   toPage({ type: "result", id: sent()[0]!.id, result })
 }

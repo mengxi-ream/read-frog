@@ -30,7 +30,7 @@ const MIN_DISPLAY_PX = 150
 const MAX_LEVELS = 9
 /** An address shown this often is a placeholder: a reader shows it till each page comes. */
 const PLACEHOLDER_TIMES = 3
-/** As many text nodes are read between two pictures at most, on a page of nothing but text. */
+/** As many text nodes are read at most, from the start of the box that holds the pictures. */
 const MAX_TEXT_NODES = 4000
 /** With more text to a picture than this, in characters, it is an article. */
 const MOST_TEXT_PER_PAGE = 250

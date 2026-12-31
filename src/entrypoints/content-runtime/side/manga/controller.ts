@@ -468,7 +468,8 @@ export class MangaController {
     if (hasMoved) this.accessAsked = false
     this.url = href
     this.shapes = addressShapes(href)
-    // What was said of the last address isn't true of this one, but for a chapter's next page.
+    // What was said of the last address isn't true of this one. A question is about all addresses of
+    // its shape: a chapter's next page, and other chapters too.
     if (this.asking === null) {
       if (hasMoved) this.stopAsking()
     } else if (!this.shapes.includes(this.asking)) {
