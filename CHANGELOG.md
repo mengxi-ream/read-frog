@@ -1,5 +1,23 @@
 # @read-frog/extension
 
+## 1.72.3
+
+### Patch Changes
+
+- [#2877](https://github.com/mengxi-ream/read-frog/pull/2877) [`263cd82`](https://github.com/mengxi-ream/read-frog/commit/263cd826dda21a12752fb3afe4fd5f611c73f284) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): translate again after an account loses access to manga translation and gets it back
+
+- [#2874](https://github.com/mengxi-ream/read-frog/pull/2874) [`3d06dcf`](https://github.com/mengxi-ream/read-frog/commit/3d06dcf44aa8d6394e54085558631744c340c4d4) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(floating-button): fade the close and lock buttons in beside the frog instead of sliding them out over it on manga pages
+
+- [#2873](https://github.com/mengxi-ream/read-frog/pull/2873) [`c16a684`](https://github.com/mengxi-ream/read-frog/commit/c16a684f39f1a138ddf5766aa33239e1a5edb3ee) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): say how many manga pages a month each plan has now
+
+- [#2872](https://github.com/mengxi-ream/read-frog/pull/2872) [`7f4abb2`](https://github.com/mengxi-ream/read-frog/commit/7f4abb2617cfe8e38206934e2c89b58909ccb82d) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): add a manga settings page with every supported site and the sites to translate as they open
+
+- [#2878](https://github.com/mengxi-ream/read-frog/pull/2878) [`99864b1`](https://github.com/mengxi-ream/read-frog/commit/99864b118c6d107f927d1f41fdb45475ec3c94cd) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): translate manga on Tencent's desktop comic site and on Toonkor
+
+- [#2870](https://github.com/mengxi-ream/read-frog/pull/2870) [`cbab2a6`](https://github.com/mengxi-ream/read-frog/commit/cbab2a6d388469c975f01146e44b076c52b9fe74) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): translate the next pages ahead in readers that show one page at a time
+
+- [#2872](https://github.com/mengxi-ream/read-frog/pull/2872) [`7f4abb2`](https://github.com/mengxi-ream/read-frog/commit/7f4abb2617cfe8e38206934e2c89b58909ccb82d) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(options): move Site rules from Web Pages to Advanced
+
 ## 1.72.2
 
 ### Patch Changes
