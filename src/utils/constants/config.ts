@@ -238,7 +238,7 @@ export const DEFAULT_CONFIG: Config = {
     clickAction: "panel",
     locked: true,
     order: [...FLOATING_BUTTON_TOOL_IDS],
-    unpinned: [],
+    unpinned: ["difficultWords"],
   },
   selectionToolbar: {
     enabled: true,
