@@ -12,6 +12,7 @@ import {
   SITE_INTROS_SECTION_ID,
 } from "@/utils/navigation"
 import { SIDEBAR_PAGES } from "../app-sidebar/nav-items"
+import { MANUAL_SYNC_DESCRIPTION_KEY } from "../pages/preference/config/manual-sync/description"
 
 type I18nKey = keyof GeneratedI18nStructure
 
@@ -32,9 +33,10 @@ export interface SearchItem {
   /**
    * Found only where its section can show. sidePanel: in a browser with a side panel.
    * pdfViewerButton: in browsers whose own PDF viewer can show the button. manga: for an account
-   * the server lets use manga translation. phone and computer: on that kind of device.
+   * the server lets use manga translation. googleDrive: where the settings have Drive sync. phone
+   * and computer: on that kind of device.
    */
-  gate?: "sidePanel" | "pdfViewerButton" | "manga" | "phone" | "computer"
+  gate?: "sidePanel" | "pdfViewerButton" | "manga" | "googleDrive" | "phone" | "computer"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -197,13 +199,14 @@ const SETTING_ITEMS = [
     sectionId: "manual-sync",
     route: "/preference/manual-sync",
     titleKey: "options.preference.config.manualSyncPage.title",
-    descriptionKey: "options.preference.config.manualSyncPage.description",
+    descriptionKey: MANUAL_SYNC_DESCRIPTION_KEY,
     pageKey: "options.preference.title",
     sectionKey: "options.preference.config.title",
   },
   {
     sectionId: "google-drive-sync",
     route: "/preference/manual-sync",
+    gate: "googleDrive",
     titleKey: "options.preference.config.googleDrive.title",
     descriptionKey: "options.preference.config.googleDrive.description",
     pageKey: "options.preference.title",

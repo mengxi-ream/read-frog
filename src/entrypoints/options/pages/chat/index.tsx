@@ -37,9 +37,16 @@ function ToolRow({ tool }: { tool: ChatToolSummary }) {
           }))
         }}
       >
-        <TabsList aria-label={title}>
+        <TabsList
+          aria-label={title}
+          className="max-w-full max-lg:group-data-horizontal/tabs:h-auto max-lg:group-data-horizontal/tabs:min-h-8"
+        >
           {TOOL_PERMISSIONS.map((option) => (
-            <TabsTrigger key={option} value={option} className="px-2.5">
+            <TabsTrigger
+              key={option}
+              value={option}
+              className="px-2.5 max-lg:h-auto max-lg:flex-auto max-lg:self-stretch max-lg:whitespace-normal"
+            >
               {permissionLabel(option)}
             </TabsTrigger>
           ))}

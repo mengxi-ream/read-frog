@@ -6,7 +6,7 @@ import { lazy, Suspense } from "react"
 import { Navigate, Route, Routes, useLocation } from "react-router"
 import { configAtom } from "@/utils/atoms/config"
 import { switchedOffFeature } from "@/utils/features"
-import { getRouteFeature, ROUTE_DEFS } from "./app-sidebar/nav-items"
+import { getRouteFeature, hasPage, ROUTE_DEFS } from "./app-sidebar/nav-items"
 import { getSectionIdFromSearch } from "./command-palette/section-scroll"
 import { buildSimpleModeRowLink } from "./pages/advanced/simple-mode/links"
 
@@ -273,6 +273,9 @@ export default function App() {
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         {ROUTE_DEFS.map(({ path }) => {
+          if (!hasPage(path)) {
+            return <Route key={path} path={path} element={<Navigate to="/preference" replace />} />
+          }
           const Component = ROUTE_COMPONENTS[path]
           const feature = getRouteFeature(path)
           return (

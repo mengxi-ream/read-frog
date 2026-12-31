@@ -83,9 +83,14 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
 
-/** What a phone or tablet doesn't have: a side panel (`hasSidePanel`), and a pointer to hover. */
+/**
+ * What no phone or tablet browser shows: they have no side panel (`hasSidePanel`), no pointer to
+ * hover, and their own menu on a selection takes no items from an extension. Edge on Android has the
+ * `contextMenus` API all the same.
+ */
 const DESKTOP_ONLY_FEATURES: ReadonlySet<FeatureId> = new Set([
   "sidePanel",
+  "contextMenu",
   "pageTranslation.hover",
 ])
 

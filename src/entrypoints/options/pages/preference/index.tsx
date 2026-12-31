@@ -1,5 +1,6 @@
 import { i18n } from "@/utils/i18n"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
+import { hasPage } from "../../app-sidebar/nav-items"
 import { PageLayout } from "../../components/page-layout"
 import { AppearanceAndLanguageSection } from "./appearance-and-language"
 import { BetaExperienceSection } from "./beta-experience"
@@ -20,7 +21,7 @@ export function PreferencePage() {
       <AppearanceAndLanguageSection />
       <TranslationLanguageSection />
       <ExtensionActivationSection />
-      <ShortcutsSection />
+      {hasPage("/preference/shortcuts") && <ShortcutsSection />}
       <ConfigManagementSection />
       <BetaExperienceSection />
     </PageLayout>

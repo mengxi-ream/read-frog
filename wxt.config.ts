@@ -149,6 +149,11 @@ export default defineConfig({
     "zip:start": () => {
       if (useLocalPackages) throw new Error("Do not zip a build made with local packages")
     },
+    // WXT names the toolbar button after the popup page's title, "Popup | Read Frog", which is what
+    // Firefox on Android lists the extension by in its menu.
+    "build:manifestGenerated": (_wxt, manifest) => {
+      if (manifest.action) manifest.action.default_title = "__MSG_name__"
+    },
     // On the files themselves, as it is the bundler that decides how a character is written:
     // a new version of it left Chat unable to read any page (1.71.0), with every test passing.
     "build:done": async (wxt, output) => {
