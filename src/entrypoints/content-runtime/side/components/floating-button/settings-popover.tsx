@@ -1,3 +1,4 @@
+import type { ReactNode, RefObject } from "react"
 import type { FloatingButtonSide } from "@/types/config/floating-button"
 import type { InPagePopupMessage } from "@/utils/in-page-popup"
 import { IconSettings } from "@tabler/icons-react"
@@ -18,12 +19,18 @@ import {
 import { shadowWrapper } from "../../main"
 import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
 import { getHiddenButtonClassName } from "./components/hidden-button"
-import { OVERLAY_Z_INDEX_CLASS_NAME } from "./toolkit"
+import { OVERLAY_Z_INDEX_CLASS_NAME, PHONE_COLLISION_AVOIDANCE } from "./toolkit"
 
 const log = createLogger("content/settings-popover")
 
 function openOptionsPage() {
   void sendMessage("openOptionsPage", undefined).catch(() => {})
+}
+
+/** Shows the popover, or the options page where the page's server sandboxes it out. */
+export function showSettings(show: () => void) {
+  if (isSandboxedPage()) openOptionsPage()
+  else show()
 }
 
 const FRAME_CSS = `
@@ -36,13 +43,7 @@ iframe {
 }
 `
 
-/**
- * The gear under the frog, which shows the toolbar's popup beside itself: the popup's own page,
- * in a frame (utils/in-page-popup.ts). The frame is made as the popover opens and taken off as it
- * closes, so the popup asks the server for what it shows (the account, the usage) only while it
- * is open, as the toolbar's does: never as a page loads or the pointer passes over the column.
- * Where the popup can't show, the gear opens the options page, as it did before it had one.
- */
+/** The gear under the frog, which shows the toolbar's popup beside itself. */
 export function SettingsButton({
   side,
   expanded,
@@ -61,36 +62,10 @@ export function SettingsButton({
   onOpenChange: (open: boolean) => void
 }) {
   const [tooltipOpen, setTooltipOpen] = useState(false)
-  // Null until the popup says how tall it is: an empty popover would flash first.
-  const [frameHeight, setFrameHeight] = useState<number | null>(null)
-  // A new frame for each opening, as one opened again while it fades out would keep the old
-  // frame, which has said how tall it is already.
-  const [frameKey, setFrameKey] = useState(0)
-  const [returnFocus, setReturnFocus] = useState(true)
   const label = i18n.t("options.floatingButton.tooltips.settings")
 
-  // The popover closes with its button, whatever takes the button away: the floating button
-  // hidden, a drag, full screen.
-  const closeWithButton = useEffectEvent(() => onOpenChange(false))
-  useEffect(() => () => closeWithButton(), [])
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen, details) => {
-        if (nextOpen && isSandboxedPage()) {
-          details.cancel()
-          openOptionsPage()
-          return
-        }
-        if (nextOpen) {
-          setFrameHeight(null)
-          setFrameKey((key) => key + 1)
-          setReturnFocus(true)
-        }
-        onOpenChange(nextOpen)
-      }}
-    >
+    <SettingsPopover side={side} open={open} onOpenChange={onOpenChange}>
       <FloatingButtonTooltip
         content={label}
         side={side}
@@ -119,12 +94,77 @@ export function SettingsButton({
       >
         <IconSettings className="h-5 w-5" />
       </FloatingButtonTooltip>
+    </SettingsPopover>
+  )
+}
+
+/**
+ * The toolbar's popup beside the column: the popup's own page, in a frame
+ * (utils/in-page-popup.ts). The frame is made as the popover opens and taken off as it closes, so
+ * the popup asks the server for what it shows (the account, the usage) only while it is open, as
+ * the toolbar's does: never as a page loads or the pointer passes over the column. Where the popup
+ * can't show, the options page opens instead, as it did before the page had the popup.
+ */
+export function SettingsPopover({
+  side,
+  open,
+  onOpenChange,
+  phoneAnchor,
+  children,
+}: {
+  side: FloatingButtonSide
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** On a phone: what it stands beside, as it has no gear there and opens from the Toolkit. */
+  phoneAnchor?: RefObject<HTMLElement | null>
+  /** The gear, its trigger. */
+  children?: ReactNode
+}) {
+  // Null until the popup says how tall it is: an empty popover would flash first.
+  const [frameHeight, setFrameHeight] = useState<number | null>(null)
+  // A new frame for each opening, as one opened again while it fades out would keep the old
+  // frame, which has said how tall it is already.
+  const [frameKey, setFrameKey] = useState(0)
+  const [returnFocus, setReturnFocus] = useState(true)
+  const label = i18n.t("options.floatingButton.tooltips.settings")
+
+  // In the render that opens it, not in an effect: the new frame must not start as the old one.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setFrameHeight(null)
+      setFrameKey((key) => key + 1)
+      setReturnFocus(true)
+    }
+  }
+
+  // The popover closes with its button, whatever takes the button away: the floating button
+  // hidden, a drag, full screen.
+  const closeWithButton = useEffectEvent(() => onOpenChange(false))
+  useEffect(() => () => closeWithButton(), [])
+
+  return (
+    <Popover
+      open={open}
+      modal={phoneAnchor !== undefined}
+      onOpenChange={(nextOpen, details) => {
+        if (nextOpen && isSandboxedPage()) {
+          details.cancel()
+          openOptionsPage()
+          return
+        }
+        onOpenChange(nextOpen)
+      }}
+    >
+      {children}
       <PopoverContent
         container={shadowWrapper ?? document.body}
+        anchor={phoneAnchor}
         side={side === "right" ? "left" : "right"}
         // Its bottom by the gear's, growing up as a drawer in it holds it taller.
         align="end"
-        collisionAvoidance={{ align: "shift" }}
+        collisionAvoidance={phoneAnchor ? PHONE_COLLISION_AVOIDANCE : { align: "shift" }}
         // Not a function: Base UI would then take the focus back from what the reader clicked too.
         finalFocus={returnFocus}
         sideOffset={8}

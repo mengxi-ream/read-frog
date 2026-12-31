@@ -19,10 +19,13 @@ import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
+import { isGuideStepUrl } from "@/utils/guide/guide-url"
 import { i18n } from "@/utils/i18n"
 import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
+import { markPagePanelOpen, usePagePanelOpen } from "@/utils/page-panels"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import {
@@ -33,14 +36,20 @@ import {
 import { shadowWrapper } from "../../main"
 import { MangaButton } from "../../manga/ui/manga-button"
 import { useMangaSwitch } from "../../manga/ui/use-manga"
+import { AccentHint } from "../accent-hint"
 import HiddenButton from "./components/hidden-button"
-import { SettingsButton } from "./settings-popover"
+import { SettingsButton, SettingsPopover, showSettings } from "./settings-popover"
 import { ToolkitButton } from "./toolkit"
 import { useFloatingButtonTools } from "./use-floating-button-tools"
+import { useKeyboardUp } from "./use-keyboard-up"
 
 const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 const LONG_PRESS_DELAY_MS = 350
 const DRAG_START_DISTANCE_PX = 6
+/** A finger tapping moves more than a mouse clicking. */
+const FINGER_DRAG_START_DISTANCE_PX = 10
+/** How long the column pulled out by a tap stays, with nothing tapped in it. */
+const PULLED_OUT_MS = 4000
 const MIN_FLOATING_CONTAINER_TOP_PX = 30
 const FLOATING_CONTAINER_BOTTOM_CLEARANCE_PX = 200
 const PAGE_TRANSLATION_OFF_TOAST_ID = "page-translation-off"
@@ -155,6 +164,7 @@ export default function FloatingButton() {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mainButtonRef = useRef<HTMLDivElement | null>(null)
   const stackRef = useRef<HTMLDivElement | null>(null)
+  const translateButtonRef = useRef<HTMLButtonElement | null>(null)
   const pendingDragRef = useRef<PendingDragState | null>(null)
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
   const isFloatingButtonLocked = floatingButton.locked
@@ -168,6 +178,12 @@ export default function FloatingButton() {
   const hasMangaTab = useMangaSwitch("available") && !isDraggingButton
   /** Off, manga translation is an offer: the tab stays out for it, and opaque. */
   const isMangaOffered = hasMangaTab && !isMangaOn
+  const isPhone = isPhoneOrTabletBrowser()
+  const isKeyboardUp = useKeyboardUp(isPhone)
+  const isSelectionWindowOpen = usePagePanelOpen("selectionWindow")
+  /** On a phone, a window is as wide as the screen, and the keyboard brings a send button here. */
+  const makesWay = isPhone && (isKeyboardUp || isSelectionWindowOpen)
+  const isPanelOpen = isToolkitOpen || isSettingsOpen
 
   useEffect(() => {
     if (!isDraggingButton) return undefined
@@ -191,6 +207,31 @@ export default function FloatingButton() {
       }
     }
   }, [])
+
+  useEffect(
+    () => (isPanelOpen ? markPagePanelOpen("floatingButtonPanel") : undefined),
+    [isPanelOpen],
+  )
+
+  // Pulled out by a tap, as no pointer rests on it, the column goes back by itself or with a tap
+  // somewhere else.
+  useEffect(() => {
+    if (!isPhone || !isHitAreaExpanded) return undefined
+    const fold = () => setIsHitAreaExpanded(false)
+    let timer = window.setTimeout(fold, PULLED_OUT_MS)
+    const handlePointerDown = (event: PointerEvent) => {
+      window.clearTimeout(timer)
+      const isInColumn =
+        !!containerRef.current && event.composedPath().includes(containerRef.current)
+      if (isInColumn) timer = window.setTimeout(fold, PULLED_OUT_MS)
+      else fold()
+    }
+    window.addEventListener("pointerdown", handlePointerDown, { capture: true, passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener("pointerdown", handlePointerDown, { capture: true })
+    }
+  }, [isPhone, isHitAreaExpanded])
 
   // Going fullscreen removes the button from the DOM, so an in-flight drag can
   // never receive its pointerup: cancel it here, or the body keeps the grabbing
@@ -284,6 +325,20 @@ export default function FloatingButton() {
   }
 
   const tools = useFloatingButtonTools({ toggleSidePanel, togglePageTranslation })
+  const doesFrogTranslate = getFrogClickAction(config) === "translate"
+  /** At a step of the website's guide for the reader to try, until the page is translated. */
+  const isGuideHintShown =
+    isPhone &&
+    isGuideStepUrl(window.location.href) &&
+    !translationState.enabled &&
+    !isPanelOpen &&
+    !isDraggingButton &&
+    (doesFrogTranslate || tools.some((tool) => tool.id === "translate" && tool.pinned))
+
+  const isEdgeTabOut =
+    isFloatingButtonLocked || isFloatingButtonExpanded || isMangaOffered || isGuideHintShown
+  // A phone has no pointer to bring it out of its rest, and the page's text runs under it.
+  const isOpaque = isFloatingButtonExpanded || isPhone
 
   const handleFloatingButtonClick = () => {
     if (getFrogClickAction(config) === "panel") {
@@ -351,7 +406,9 @@ export default function FloatingButton() {
         e.clientX,
         e.clientY,
       )
-      if (pointerDistance > DRAG_START_DISTANCE_PX) {
+      const startDistance =
+        e.pointerType === "touch" ? FINGER_DRAG_START_DISTANCE_PX : DRAG_START_DISTANCE_PX
+      if (pointerDistance > startDistance) {
         startActiveDrag()
       }
     }
@@ -388,8 +445,10 @@ export default function FloatingButton() {
 
       lastDragPreviewRef.current = null
       setDragPreviewPosition(null)
-      void setFloatingButton({ position: nextPosition, side: nextSide })
       setIsDraggingButton(false)
+      // The system took the finger over, for its Back or Home gesture: it didn't let go here.
+      if (isPhone && e.type === "pointercancel") return
+      void setFloatingButton({ position: nextPosition, side: nextSide })
       return
     }
 
@@ -398,6 +457,10 @@ export default function FloatingButton() {
     setIsDraggingButton(false)
 
     if (shouldTriggerClick) {
+      if (isPhone && !isEdgeTabOut) {
+        setIsHitAreaExpanded(true)
+        return
+      }
       handleFloatingButtonClick()
     }
   }
@@ -411,7 +474,8 @@ export default function FloatingButton() {
   }
 
   const handleMouseEnter = () => {
-    if (!isDraggingButton) {
+    // Browsers send a tap's mouse events too, which would leave the column out for good.
+    if (!isDraggingButton && !isPhone) {
       setIsHitAreaExpanded(true)
     }
   }
@@ -423,6 +487,7 @@ export default function FloatingButton() {
   }
 
   if (
+    makesWay ||
     isFullscreen ||
     isHiddenUntilReload ||
     !isFeatureOn(config, "floatingButton") ||
@@ -432,6 +497,9 @@ export default function FloatingButton() {
     return null
   }
 
+  // On a phone 100vh is the height without the browser's bars, more than there is with them, and a
+  // drag measures against what there is: in vh the button would jump as it is let go.
+  const viewportUnit = isPhone ? "dvh" : "vh"
   const containerStyle: React.CSSProperties =
     isDraggingButton && dragPreviewPosition
       ? {
@@ -446,26 +514,25 @@ export default function FloatingButton() {
             floatingButtonSide === "right"
               ? `calc(var(--removed-body-scroll-bar-size, 0px) + var(${IN_PAGE_PANEL_WIDTH_VAR}, 0px))`
               : undefined,
-          top: `${floatingButton.position * 100}vh`,
+          top: `${floatingButton.position * 100}${viewportUnit}`,
           // Taller than the room below its top (a short window, or tools added
           // since it was put there), the column moves up until its bottom is on
           // screen. A percentage in translateY is of the column's own height.
-          transform: `translateY(min(0px, calc(${100 - floatingButton.position * 100}vh - 100%)))`,
+          transform: `translateY(min(0px, calc(${100 - floatingButton.position * 100}${viewportUnit} - 100%)))`,
         }
 
-  const isEdgeTabOut = isFloatingButtonLocked || isFloatingButtonExpanded || isMangaOffered
   const edgeTabClassName = getEdgeTabClassName({
     side: floatingButtonSide,
     out: isEdgeTabOut,
-    opaque: isFloatingButtonExpanded || isMangaOffered,
+    opaque: isOpaque || isMangaOffered,
   })
   // Where they come out, the manga button's hint has its arrow.
   const areControlsOut = isFloatingButtonExpanded && !isMangaHintShown
 
   // Locked, the tools stay out with the frog. The gear still waits for the
   // pointer to come over them: until it fades in, its place is the page's.
-  const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded
-  const restingClassName = isFloatingButtonExpanded ? undefined : "opacity-60"
+  const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded || isGuideHintShown
+  const restingClassName = isOpaque ? undefined : "opacity-60"
   const settingsClassName = isFloatingButtonLocked
     ? isFloatingButtonExpanded
       ? "opacity-100"
@@ -475,7 +542,8 @@ export default function FloatingButton() {
   // A menu or panel closed from inside itself, which is outside the column, or
   // gone with its button: no mouseleave will come to fold the column back.
   const foldUnlessHovered = () => {
-    if (!containerRef.current?.matches(":hover")) {
+    // A phone keeps `:hover` on what was last tapped.
+    if (isPhone || !containerRef.current?.matches(":hover")) {
       setIsHitAreaExpanded(false)
     }
   }
@@ -528,7 +596,9 @@ export default function FloatingButton() {
               ? "items-end"
               : "items-start",
           // The gaps between the buttons count as the column too.
-          isFloatingButtonLocked && !isDraggingButton && "pointer-events-auto",
+          (isFloatingButtonLocked || isGuideHintShown) &&
+            !isDraggingButton &&
+            "pointer-events-auto",
         )}
         onMouseEnter={handleMouseEnter}
       >
@@ -545,6 +615,7 @@ export default function FloatingButton() {
                 label={tool.label}
                 shortcutParts={tool.shortcutParts}
                 onClick={tool.run}
+                buttonRef={tool.id === "translate" ? translateButtonRef : undefined}
               >
                 {tool.on && (
                   <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
@@ -560,6 +631,7 @@ export default function FloatingButton() {
             onOpenChange={handleToolkitOpenChange}
             panelAnchor={stackRef}
             tools={tools}
+            onOpenSettings={() => showSettings(() => setIsSettingsOpen(true))}
           />
         )}
         <div className="relative">
@@ -584,25 +656,44 @@ export default function FloatingButton() {
                       "cursor-pointer",
                       floatingButtonSide === "right" ? "justify-start" : "justify-end",
                       hasMangaTab ? "h-[38px]" : [edgeTabClassName, "h-10"],
+                      // Before the press: a browser that has started to scroll keeps the finger.
+                      "touch-target touch:touch-none touch:select-none",
+                      // Tucked in, less than half of it is on the screen.
+                      isEdgeTabOut ? "touch:after:inset-x-0" : "touch:after:-inset-x-6",
                     ],
               )}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerCancel}
+              // A long press is for dragging it, not for the browser's menu for pictures.
+              onContextMenu={isPhone ? (event) => event.preventDefault() : undefined}
             >
               <img
                 src={readFrogLogoUrl}
                 alt={APP_NAME}
                 className={cn(
-                  "h-8 w-8 rounded-full",
+                  "h-8 w-8 rounded-full touch:pointer-events-none",
                   !isDraggingButton && (floatingButtonSide === "right" ? "ml-1" : "mr-1"),
                 )}
               />
+              {/* On a phone the frog is often the only button that translates. */}
+              {isPhone && doesFrogTranslate && translationState.enabled && !isDraggingButton && (
+                <IconCheck className="pointer-events-none absolute right-0.5 bottom-0.5 size-3 rounded-full bg-success text-white" />
+              )}
             </div>
           </div>
+          {isGuideHintShown && (
+            <AccentHint
+              side={floatingButtonSide}
+              anchor={doesFrogTranslate ? mainButtonRef : translateButtonRef}
+              title={i18n.t("side.guideHint.title")}
+              description={i18n.t("side.guideHint.description")}
+            />
+          )}
 
-          {!isDraggingButton && (
+          {/* A phone has these in the Toolkit. */}
+          {!isDraggingButton && !isPhone && (
             <>
               <FloatingButtonCloseMenu
                 expanded={areControlsOut}
@@ -619,7 +710,15 @@ export default function FloatingButton() {
           )}
         </div>
       </div>
-      {!isDraggingButton && (
+      {!isDraggingButton && isPhone && (
+        <SettingsPopover
+          side={floatingButtonSide}
+          open={isSettingsOpen}
+          onOpenChange={handleSettingsOpenChange}
+          phoneAnchor={stackRef}
+        />
+      )}
+      {!isDraggingButton && !isPhone && (
         <SettingsButton
           side={floatingButtonSide}
           expanded={areToolsOut}

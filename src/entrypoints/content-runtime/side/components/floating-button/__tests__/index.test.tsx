@@ -3,7 +3,7 @@ import type { Config } from "@/types/config/config"
 import type { FloatingButtonConfig } from "@/types/config/floating-button"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
-import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { sendMessage } from "@/utils/message"
@@ -291,43 +291,6 @@ describe("floatingButton controls", () => {
     expect(getMainButton()).toHaveClass("opacity-60")
   })
 
-  // A config brought over from another device can say "panel".
-  it("translates on a panel click on a phone, which has no side panel", async () => {
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
-    })
-    onTestFinished(() => {
-      vi.unstubAllGlobals()
-      vi.stubGlobal("ResizeObserver", ResizeObserverMock)
-    })
-    renderFloatingButton({ clickAction: "panel" })
-    // Not there until the phone has said what it hides (utils/control-visibility.ts).
-    await screen.findByTestId("floating-main-button")
-
-    const mainButton = getMainButton()
-
-    fireEvent.pointerDown(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-    fireEvent.pointerUp(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-
-    expect(sendMessage).toHaveBeenCalledWith(
-      "tryToSetEnablePageTranslationOnContentScript",
-      expect.objectContaining({ enabled: true }),
-    )
-    expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
-  })
-
   function clickFrog() {
     const mainButton = getMainButton()
     fireEvent.pointerDown(mainButton, {
@@ -546,6 +509,102 @@ describe("floatingButton controls", () => {
 
     expect(getFloatingButtonConfig(store).side).toBe("left")
     expect(getFloatingButtonConfig(store).position).toBeCloseTo(0.46)
+  })
+})
+
+describe("on a phone", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal("ResizeObserver", ResizeObserverMock)
+  })
+
+  async function renderOnPhone(overrides: Partial<FloatingButtonConfig> = {}) {
+    const rendered = renderFloatingButton(overrides)
+    // Not there until the phone has said what it hides (utils/control-visibility.ts).
+    await act(async () => {})
+    return { ...rendered, frog: getMainButton() }
+  }
+
+  function touch(
+    frog: HTMLElement,
+    type: "pointerDown" | "pointerMove" | "pointerUp" | "pointerCancel",
+    clientX = 990,
+    clientY = 500,
+  ) {
+    fireEvent[type](frog, { pointerId: 1, pointerType: "touch", button: 0, clientX, clientY })
+  }
+
+  function tap(frog: HTMLElement) {
+    touch(frog, "pointerDown")
+    touch(frog, "pointerUp")
+    // The mouse events a browser sends after a tap.
+    fireEvent.mouseEnter(screen.getByTestId("floating-button-stack"))
+  }
+
+  // A config brought over from another device can say "panel", which a phone has none of.
+  it("comes out at the first tap and translates at the second", async () => {
+    const { frog } = await renderOnPhone({ clickAction: "panel" })
+
+    tap(frog)
+    expect(actionMessages()).toEqual([])
+    tap(frog)
+
+    expect(actionMessages()).toEqual([
+      ["tryToSetEnablePageTranslationOnContentScript", expect.objectContaining({ enabled: true })],
+    ])
+  })
+
+  it("goes back in once it is left alone, or as something else is tapped", async () => {
+    vi.useFakeTimers()
+    const { frog } = await renderOnPhone()
+
+    tap(frog)
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+    tap(frog)
+    fireEvent.pointerDown(document.body)
+    tap(frog)
+
+    expect(actionMessages()).toEqual([])
+  })
+
+  it("stays where it was when the system takes the finger over in a drag", async () => {
+    const { frog, store } = await renderOnPhone({ position: 0.6, locked: true })
+
+    touch(frog, "pointerDown")
+    touch(frog, "pointerMove", 100, 300)
+    touch(frog, "pointerCancel", 100, 300)
+
+    expect(getFloatingButtonConfig(store)).toMatchObject({ position: 0.6, side: "right" })
+    expect(actionMessages()).toEqual([])
+  })
+
+  it("makes way for the keyboard, but not for a focused text box without one", async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 730, scale: 1 })
+    vi.stubGlobal("visualViewport", viewport)
+    vi.stubGlobal("screen", { height: 915 })
+    const textBox = document.createElement("textarea")
+    document.body.append(textBox)
+    onTestFinished(() => textBox.remove())
+    await renderOnPhone()
+
+    act(() => textBox.focus())
+    expect(screen.queryByTestId("floating-main-button")).not.toBeNull()
+
+    act(() => {
+      viewport.height = 430
+      viewport.dispatchEvent(new Event("resize"))
+    })
+    expect(screen.queryByTestId("floating-main-button")).toBeNull()
+
+    act(() => textBox.blur())
+    expect(screen.queryByTestId("floating-main-button")).not.toBeNull()
   })
 })
 
