@@ -176,6 +176,8 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "difficultWords.lookupActionId": ["default-dictionary"],
   "pdf.viewerButton": [true],
   "fileTranslation.enabled": [true],
+  "manga.enabled": [true],
+  "manga.autoTranslatePatterns": [[]],
   "siteIntros.enabled": [true],
   "sidePanel.enabled": [true],
   "sidePanel.followSelection": [false],

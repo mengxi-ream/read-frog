@@ -46,6 +46,7 @@ describe("feature tree", () => {
     expect(TOP_LEVEL_FEATURES).toEqual([
       "pageTranslation",
       "videoSubtitles",
+      "manga",
       "fileTranslation",
       "inputTranslation",
       "customActions",

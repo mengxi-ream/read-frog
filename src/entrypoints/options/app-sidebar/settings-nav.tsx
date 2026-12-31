@@ -57,6 +57,11 @@ export function SettingsNav() {
               />
             )}
             <NavSubLinkItem
+              to="/advanced/site-rules"
+              label={i18n.t(getPageTitleKey("/advanced/site-rules"))}
+              isActive={isAt(pathname, "/advanced/site-rules")}
+            />
+            <NavSubLinkItem
               to="/advanced/simple-mode"
               label={i18n.t(getPageTitleKey("/advanced/simple-mode"))}
               isActive={isAt(pathname, "/advanced/simple-mode")}

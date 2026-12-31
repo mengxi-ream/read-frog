@@ -7,6 +7,7 @@ import { useDrillInBack } from "../navigation/drill-in"
 import { ConfigSection } from "./config-section"
 
 export interface ConfigDetailSectionProps {
+  id?: string
   /** Where the back arrow returns to — the page holding the `ConfigNavItem` that opened this. */
   backTo: string
   title: ReactNode
@@ -22,6 +23,7 @@ export interface ConfigDetailSectionProps {
  * back arrow beside it, styled as any other `ConfigSection` heading.
  */
 export function ConfigDetailSection({
+  id,
   backTo,
   title,
   action,
@@ -33,6 +35,7 @@ export function ConfigDetailSection({
 
   return (
     <ConfigSection
+      id={id}
       className={className}
       contentClassName={contentClassName}
       title={

@@ -43,9 +43,10 @@ describe("the popup in a page", () => {
       },
       port: { postMessage: vi.fn<(message: unknown) => void>() } as unknown as MessagePort,
     })
-    vi.mocked(sendMessage).mockResolvedValue({ available: true, enabled: false })
+    const mangaTab = { available: true, enabled: false, startsByItself: false }
+    vi.mocked(sendMessage).mockResolvedValue(mangaTab)
 
-    await expect(host.getMangaTabState(7)).resolves.toEqual({ available: true, enabled: false })
+    await expect(host.getMangaTabState(7)).resolves.toEqual(mangaTab)
     expect(sendMessage).toHaveBeenLastCalledWith("getOwnTabMangaState")
     await host.setMangaEnabled(7, true)
     expect(sendMessage).toHaveBeenLastCalledWith("setOwnTabMangaEnabled", { enabled: true })

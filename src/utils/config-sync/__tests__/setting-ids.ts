@@ -311,6 +311,8 @@ export const SETTING_IDS: readonly string[] = [
   "difficultWords.lookupActionId",
   "pdf.viewerButton",
   "fileTranslation.enabled",
+  "manga.enabled",
+  "manga.autoTranslatePatterns",
   "siteIntros.enabled",
   "sidePanel.enabled",
   "sidePanel.followSelection",

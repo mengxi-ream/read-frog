@@ -99,11 +99,9 @@ describe("the popup in a page", () => {
       { enabled: false },
       { tabId: 7, frameId: 0 },
     )
-    vi.mocked(sendMessage).mockResolvedValue({ available: true, enabled: false })
-    await expect(ask("getOwnTabMangaState", { tab, frameId: 4 })).resolves.toEqual({
-      available: true,
-      enabled: false,
-    })
+    const mangaTab = { available: true, enabled: false, startsByItself: false }
+    vi.mocked(sendMessage).mockResolvedValue(mangaTab)
+    await expect(ask("getOwnTabMangaState", { tab, frameId: 4 })).resolves.toEqual(mangaTab)
     expect(sendMessage).toHaveBeenLastCalledWith("getMangaTabState", undefined, {
       tabId: 7,
       frameId: 0,

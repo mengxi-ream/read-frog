@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 import type { MangaBlock, MangaUsage } from "@read-frog/api-contract"
 import type { Config } from "@/types/config/config"
-import type { MangaPageResult, MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
+import type {
+  MangaPageResult,
+  MangaPortRequest,
+  MangaPortResponse,
+  MangaTabChange,
+  MangaTabMemory,
+} from "@/utils/manga/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
-import { MANGA_RAN_OUT } from "@/utils/manga/protocol"
+import { changeMangaTabMemory, EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
 import { setupUrlChangeListener } from "../../../host/listen"
 
 const {
@@ -49,8 +55,11 @@ let imageSelector = IMAGE_SELECTOR
 let rightToLeft: string | null = null
 /** The site's rule: what its reader hides the pages with that are beside those it shows. */
 let curtain: string | null = null
+/** What the reader's list of the sites translated as they open has for an address. */
+let listedAs: (url: string) => string[] = () => []
 
 vi.mock("@/utils/manga/site", () => ({
+  getAutoTranslatePatterns: (_config: unknown, url: string) => listedAs(url),
   getMangaSite: (_config: unknown, url: string) =>
     new URL(url).pathname === "/title"
       ? null
@@ -373,8 +382,19 @@ function jobOfKey(key: string) {
     .at(-1)!.id
 }
 
-/** The site the tab has manga translation on for, as the background keeps it. */
-let tabSite: string | null = null
+/** What the tab remembers, as the background keeps it. */
+let tabMemory: MangaTabMemory
+
+const HERE = window.location.hostname
+const ON_HERE: MangaTabMemory = { on: HERE, ranOut: false, off: [] }
+const RAN_OUT: MangaTabMemory = { on: null, ranOut: true, off: [] }
+const LISTED = [`*.${HERE}`]
+
+/** What came of it on another page in the tab: of this site, or of `host`, which is on the list. */
+function inTab(kind: MangaTabChange["kind"], host = HERE) {
+  const patterns = host === HERE ? listedAs(window.location.href) : [host]
+  tabMemory = changeMangaTabMemory(tabMemory, { kind, host, listedAs: patterns })
+}
 
 /** The background's answers, with `allowed` for whether the account may. */
 function answerAccess(allowed: () => boolean | Promise<boolean>) {
@@ -409,12 +429,13 @@ beforeEach(() => {
   imageSelector = IMAGE_SELECTOR
   rightToLeft = null
   curtain = null
+  listedAs = () => []
   posted = []
   toPage = null
   disconnectPort = null
   ports = []
   onPost = () => {}
-  tabSite = null
+  tabMemory = EMPTY_MANGA_TAB_MEMORY
   visibleCallback = null
   nearCallback = null
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
@@ -422,8 +443,10 @@ beforeEach(() => {
   sendMessageMock.mockReset()
   sendMessageMock.mockImplementation(async (type, data) => {
     if (type === "getMangaAccess") return true
-    if (type === "getMangaTabSite") return tabSite
-    if (type === "setMangaTabSite") tabSite = (data as { site: string | null }).site
+    if (type === "getMangaTabMemory") return tabMemory
+    if (type === "changeMangaTabMemory") {
+      tabMemory = changeMangaTabMemory(tabMemory, data as MangaTabChange)
+    }
     if (type === "fetchMangaUsage") return { kind: "ok", usage: USAGE }
     return undefined
   })
@@ -565,7 +588,7 @@ describe("following the reader", () => {
     seeOnly(null)
     scrollTop = 0
     pages()[9]!.dispatchEvent(new Event("load"))
-    controller.turnOff(true)
+    controller.turnOff()
     await controller.turnOn("button")
     await vi.advanceTimersByTimeAsync(4_900)
     expect(sentPages()).toHaveLength(8)
@@ -1162,20 +1185,13 @@ describe("telling a chapter from the rest of the site", () => {
     )
   }
 
-  function restoring() {
-    const other = sendMessageMock.getMockImplementation()!
-    sendMessageMock.mockImplementation(async (type, data) =>
-      type === "getMangaTabSite" ? window.location.hostname : await other(type, data),
-    )
-  }
-
   it.each([
     ["a list of series", [600, 400], ["/series/1", "/series/2", "/series/3", "/series/4"]],
     ["a series' own page", [300, 450], [null]],
   ] as const)(
     "shows no button on %s, and sends nothing there by itself",
     async (_, size, links) => {
-      restoring()
+      inTab("on")
       sitePage([...size], ...links)
       const controller = await load()
       seeOnly("all")
@@ -1190,7 +1206,7 @@ describe("telling a chapter from the rest of the site", () => {
     ["the covers under it", ["/series/1", "/series/2", "/series/3"]],
     ["the site's banner among them", ["/shop"]],
   ])("sends the pages of a chapter, not %s", async (_, links) => {
-    restoring()
+    inTab("on")
     sitePage([800, 1200], null, null, ...links)
     await load()
     seeOnly("all")
@@ -1314,12 +1330,12 @@ describe("telling a chapter from the rest of the site", () => {
   )
 })
 
-// The server decides who may use manga translation, and nothing else keeps it from anyone.
+// The server alone decides which accounts may use manga translation.
 describe("an account the server doesn't let in", () => {
   it("has its manga pages left alone", async () => {
     answerAccess(() => false)
     // On in this tab for the account that was logged in before.
-    tabSite = window.location.hostname
+    inTab("on")
     const query = vi.spyOn(document, "querySelectorAll")
     const controller = await load()
     addPage(11)
@@ -1372,7 +1388,7 @@ describe("an account the server doesn't let in", () => {
       await vi.advanceTimersByTimeAsync(0)
     }
     expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false, pages: [] })
-    expect(tabSite).toBeNull()
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
     posted = []
     addPage(12)
     scrollTo(4)
@@ -1585,7 +1601,10 @@ describe("coming back to a page with the browser's Back", () => {
     expect(jobOf(6)).toBeTruthy()
   })
 
-  it("is off and sends nothing once the reader turned it off on a later chapter", async () => {
+  it.each([
+    ["a later chapter", HERE],
+    ["another site", "a.example"],
+  ])("is off and sends nothing once the reader turned it off on %s", async (_, host) => {
     const controller = await load()
     scrollTo(1)
     await controller.turnOn("button")
@@ -1595,12 +1614,12 @@ describe("coming back to a page with the browser's Back", () => {
     scrollTo(6)
     await vi.advanceTimersByTimeAsync(300)
     leave()
-    tabSite = null
+    inTab("off", host)
     posted = []
     // A background that has to start first takes its time to say so.
     const other = sendMessageMock.getMockImplementation()!
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "getMangaTabSite") await new Promise((resolve) => setTimeout(resolve, 2000))
+      if (type === "getMangaTabMemory") await new Promise((resolve) => setTimeout(resolve, 2000))
       return await other(type, data)
     })
     comeBack()
@@ -1615,20 +1634,20 @@ describe("coming back to a page with the browser's Back", () => {
   })
 
   it.each([
-    ["the credit", MANGA_RAN_OUT, USAGE],
+    ["the credit", "ranOut", USAGE],
     // The tab keeps its site then, for a next chapter to ask again.
-    ["the allowance", "localhost", { ...USAGE, usedPages: 500, remainingPages: 0 }],
-  ])(
+    ["the allowance", "on", { ...USAGE, usedPages: 500, remainingPages: 0 }],
+  ] as const)(
     "keeps its translations, and sends nothing more, once %s ran out on one",
     async (...ranOut) => {
-      const [, site, usage] = ranOut
+      const [, change, usage] = ranOut
       const controller = await load()
       scrollTo(1)
       await controller.turnOn("button")
       await vi.advanceTimersByTimeAsync(0)
       answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
       leave()
-      tabSite = site
+      inTab(change)
       const other = sendMessageMock.getMockImplementation()!
       sendMessageMock.mockImplementation(async (type, data) =>
         type === "fetchMangaUsage" ? { kind: "ok", usage } : await other(type, data),
@@ -1651,7 +1670,7 @@ describe("coming back to a page with the browser's Back", () => {
     leave()
     const other = sendMessageMock.getMockImplementation()!
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "getMangaTabSite") throw new Error("The background didn't answer")
+      if (type === "getMangaTabMemory") throw new Error("The background didn't answer")
       return await other(type, data)
     })
     comeBack()
@@ -1664,10 +1683,10 @@ describe("coming back to a page with the browser's Back", () => {
     scrollTo(1)
     await controller.turnOn("button")
     leave()
-    let say: (site: null) => void = () => {}
+    let say: (memory: MangaTabMemory) => void = () => {}
     const other = sendMessageMock.getMockImplementation()!
     sendMessageMock.mockImplementation(async (type, data) =>
-      type === "getMangaTabSite"
+      type === "getMangaTabMemory"
         ? await new Promise((resolve) => (say = resolve))
         : await other(type, data),
     )
@@ -1677,7 +1696,7 @@ describe("coming back to a page with the browser's Back", () => {
     controller.onButtonClick()
     await vi.advanceTimersByTimeAsync(0)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
-    say(null)
+    say(EMPTY_MANGA_TAB_MEMORY)
     await vi.advanceTimersByTimeAsync(1000)
     expect(controller.getSnapshot().enabled).toBe(true)
   })
@@ -3120,10 +3139,10 @@ describe("a reader that shows one page at a time", () => {
     working(1, 2)
     window.dispatchEvent(new Event("pagehide"))
     posted = []
-    tabSite = null
+    inTab("off")
     const other = sendMessageMock.getMockImplementation()!
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "getMangaTabSite") await new Promise((resolve) => setTimeout(resolve, 3_000))
+      if (type === "getMangaTabMemory") await new Promise((resolve) => setTimeout(resolve, 3_000))
       return await other(type, data)
     })
     window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
@@ -3146,7 +3165,7 @@ describe("a reader that shows one page at a time", () => {
     )
     await open(1)
     expect(sentPages()).toEqual([1])
-    tabSite = window.location.hostname
+    inTab("on")
     window.dispatchEvent(new Event("pagehide"))
     window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
     await vi.advanceTimersByTimeAsync(1_000)
@@ -3187,6 +3206,39 @@ describe("a reader that shows one page at a time", () => {
 
     await controller.turnOn("button")
     expect(statuses(controller)).toEqual(["done"])
+  })
+
+  describe("on the reader's list of those translated as they open", () => {
+    async function comeBy() {
+      listedAs = () => LISTED
+      const controller = await load()
+      preload(1, 4)
+      scrollTo(1)
+      return controller
+    }
+
+    it("sends none ahead either in a tab that the reader only goes past", async () => {
+      const controller = await comeBy()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(controller.getSnapshot().enabled).toBe(true)
+      look("hidden")
+      preload(5, 5)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(sentPages()).toEqual([])
+      look("visible")
+      await vi.advanceTimersByTimeAsync(500)
+      expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it("counts as on in the tab once a page is translated, be it one ahead", async () => {
+      await comeBy()
+      await vi.advanceTimersByTimeAsync(500)
+      const withoutText = { ...PAGE_RESULT, patches: [], blocks: [] }
+      answer({ type: "result", id: jobOf(1), result: withoutText })
+      expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
+      finish(2)
+      expect(tabMemory).toEqual(ON_HERE)
+    })
   })
 
   it("begins anew in another language", async () => {
@@ -3301,7 +3353,7 @@ describe("turning off", () => {
       ],
     )
     expect(statuses(controller)).toEqual([])
-    expect(sendMessageMock).toHaveBeenCalledWith("setMangaTabSite", { site: null })
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
 
     const sent = translations().length
     await controller.turnOn("button")
@@ -3431,7 +3483,7 @@ describe("failures", () => {
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ id: "manga-unavailable" }))
     // The tab keeps its site: the next chapter starts with it on, when the server may be back.
-    expect(sendMessageMock).not.toHaveBeenCalledWith("setMangaTabSite", { site: null })
+    expect(tabMemory).toEqual(ON_HERE)
   })
 
   it("counts failures in a row only: a page that worked starts the count again", async () => {
@@ -3528,7 +3580,7 @@ describe("failures", () => {
 
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ id: "manga-blocked" }))
-    expect(sendMessageMock).toHaveBeenCalledWith("setMangaTabSite", { site: null })
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
     expect(sendMessageMock).toHaveBeenCalledWith("reportMangaBlocked", {
       ruleId: "manga-test",
       status: 403,
@@ -3623,7 +3675,7 @@ describe("failures", () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(reload).toHaveBeenCalledTimes(1)
       // As the page comes again, it turns on by itself.
-      expect(tabSite).toBe(window.location.hostname)
+      expect(tabMemory).toEqual(ON_HERE)
 
       await vi.advanceTimersByTimeAsync(3000)
       expect(reload).toHaveBeenCalledTimes(1)
@@ -3631,10 +3683,10 @@ describe("failures", () => {
     })
 
     it("never loads it again by itself, nor takes the site for one that keeps its pictures", async () => {
-      tabSite = window.location.hostname
+      inTab("on")
       const other = sendMessageMock.getMockImplementation()!
       sendMessageMock.mockImplementation(async (type, data) => {
-        if (type === "getMangaTabSite") await new Promise((resolve) => setTimeout(resolve, 50))
+        if (type === "getMangaTabMemory") await new Promise((resolve) => setTimeout(resolve, 50))
         return await other(type, data)
       })
       const controller = await load()
@@ -3777,7 +3829,7 @@ describe("the allowance running out", () => {
     answer({ type: "failure", id: jobOf(1), failure: { kind: "quota", data } })
     expect(controller.getSnapshot().dialog).toEqual({ ...DIALOG, short: { left: 3, needed: 4 } })
     // Or the next chapter would turn it on by itself, to be refused and open the dialog again.
-    expect(tabSite).toBe(MANGA_RAN_OUT)
+    expect(tabMemory).toEqual(RAN_OUT)
   })
 
   describe("with given pages too", () => {
@@ -3845,7 +3897,7 @@ describe("the allowance running out", () => {
   // It stays off there by itself, and starts translated again once there are pages.
   it("leaves it on for the tab's next chapters when none is left", async () => {
     await runOut()
-    expect(tabSite).toBe(window.location.hostname)
+    expect(tabMemory).toEqual(ON_HERE)
   })
 
   it("goes on with a click once the reader upgraded", async () => {
@@ -3903,7 +3955,7 @@ describe("the credit running out", () => {
   it("doesn't turn on by itself on the next chapter", async () => {
     planMock.mockResolvedValue({ plan: "free" })
     await runOut()
-    expect(tabSite).toBe(MANGA_RAN_OUT)
+    expect(tabMemory).toEqual(RAN_OUT)
   })
 
   it("says nothing to a reader who turned it on again before the plan was known", async () => {
@@ -3925,7 +3977,7 @@ describe("a page rendered before the reader goes to it", () => {
     visibility = "hidden"
     let answerUsage: (value: unknown) => void = () => {}
     sendMessageMock.mockImplementation(async (type: string) => {
-      if (type === "getMangaTabSite") return window.location.hostname
+      if (type === "getMangaTabMemory") return ON_HERE
       if (type === "getMangaAccess") return true
       return type === "fetchMangaUsage"
         ? await new Promise((resolve) => (answerUsage = resolve))
@@ -4019,7 +4071,7 @@ describe("turning on", () => {
       await vi.advanceTimersByTimeAsync(4_000)
       expect(controller.getSnapshot()).toMatchObject({ enabled: false, starting: false })
       expect(toastAddMock).not.toHaveBeenCalled()
-      expect(sendMessageMock).not.toHaveBeenCalledWith("setMangaTabSite", expect.anything())
+      expect(sendMessageMock).not.toHaveBeenCalledWith("changeMangaTabMemory", expect.anything())
     } finally {
       stopListening()
     }
@@ -4048,7 +4100,7 @@ describe("turning on", () => {
   ])(
     "tells a reader %s who clicks while the next chapter turns on by itself",
     async (_, prepared, dialog) => {
-      tabSite = window.location.hostname
+      inTab("on")
       let answerUsage: (value: unknown) => void = () => {}
       const other = sendMessageMock.getMockImplementation()!
       sendMessageMock.mockImplementation(async (type, data) =>
@@ -4071,7 +4123,7 @@ describe("turning on", () => {
   // On in a tab stays on for its next chapter, without a dialog if it can't.
   it("turns on by itself on the next chapter in the same tab, silently", async () => {
     sendMessageMock.mockImplementation(async (type: string) => {
-      if (type === "getMangaTabSite") return window.location.hostname
+      if (type === "getMangaTabMemory") return ON_HERE
       if (type === "getMangaAccess") return true
       if (type === "fetchMangaUsage") return { kind: "signedOut" }
       return null
@@ -4082,5 +4134,323 @@ describe("turning on", () => {
     expect(sendMessageMock).toHaveBeenCalledWith("fetchMangaUsage")
     expect(controller.getSnapshot().dialog).toBeNull()
     expect(controller.getSnapshot().enabled).toBe(false)
+  })
+})
+
+describe("a site on the reader's list of those translated as they open", () => {
+  const QUOTA = {
+    kind: "quota",
+    data: { plan: "pro", limitPages: 500, remainingPages: 0, pages: 1, resetAt: USAGE.resetAt },
+  } as const
+
+  function usageIs(prepared: unknown) {
+    const other = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) =>
+      type === "fetchMangaUsage" ? prepared : await other(type, data),
+    )
+  }
+
+  beforeEach(() => {
+    listedAs = () => LISTED
+  })
+
+  it("starts translated, the page on screen and the next four", async () => {
+    const controller = await load()
+    expect(controller.getSnapshot().enabled).toBe(true)
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  // They open chapters in tabs behind, and go past them with Ctrl+Tab: each would send five pages.
+  it.each([
+    ["at once", 0],
+    ["as they have gone on", 1_000],
+  ])(
+    "sends nothing in a tab the reader only goes past, with the allowance known %s",
+    async (_, ms) => {
+      const other = sendMessageMock.getMockImplementation()!
+      sendMessageMock.mockImplementation(async (type, data) => {
+        if (type === "fetchMangaUsage") await new Promise((resolve) => setTimeout(resolve, ms))
+        return await other(type, data)
+      })
+      visibility = "hidden"
+      const controller = await load()
+      for (const index of [11, 12, 13]) {
+        look("visible")
+        scrollTo(1)
+        await vi.advanceTimersByTimeAsync(400)
+        look("hidden")
+        // The chapter goes on loading.
+        addPage(index)
+        pages()[1]!.dispatchEvent(new Event("load"))
+        await vi.advanceTimersByTimeAsync(10_000)
+      }
+      expect(controller.getSnapshot().enabled).toBe(true)
+      expect(sentPages()).toEqual([])
+
+      look("visible")
+      await vi.advanceTimersByTimeAsync(600)
+      expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    },
+  )
+
+  it("stays off in a tab where the reader turned it off, and not in another tab", async () => {
+    const chapter1 = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    answer({ type: "working", id: jobOf(1) })
+    chapter1.onButtonClick()
+    expect(chapter1.getSnapshot().enabled).toBe(false)
+    // The server had it already.
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    chapter1.dispose()
+
+    const chapter2 = await load()
+    expect(chapter2.getSnapshot()).toMatchObject({ available: true, enabled: false })
+    chapter2.dispose()
+
+    // Back from another site of the list.
+    inTab("on", "a.example")
+    const chapter3 = await load()
+    expect(chapter3.getSnapshot()).toMatchObject({ available: true, enabled: false })
+    chapter3.dispose()
+
+    tabMemory = EMPTY_MANGA_TAB_MEMORY
+    expect((await load()).getSnapshot().enabled).toBe(true)
+  })
+
+  it.each([
+    ["starts though it was turned off on another site", "off", true],
+    ["starts coming from a site it was on for", "on", true],
+    ["stays off once the credit was spent in this tab", "ranOut", false],
+  ] as const)("%s", async (_, change, enabled) => {
+    inTab(change, "a.example")
+    expect((await load()).getSnapshot().enabled).toBe(enabled)
+  })
+
+  // As one that is loaded anew would be.
+  it.each<[string, string, boolean]>([
+    ["stays on as Back brings it, though it was turned off on another site", "a.example", true],
+    ["is off as Back brings it, once it was turned off on a later page", HERE, false],
+  ])("%s", async (_, host, enabled) => {
+    const controller = await load()
+    window.dispatchEvent(new Event("pagehide"))
+    inTab("off", host)
+    inTab("on", "b.example")
+    inTab("off", "b.example")
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().enabled).toBe(enabled)
+  })
+
+  it("stays off where the background can't say whether the reader turned it off", async () => {
+    const other = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type === "getMangaTabMemory") throw new Error("The background didn't answer")
+      return await other(type, data)
+    })
+    expect((await load()).getSnapshot().enabled).toBe(false)
+  })
+
+  it.each([
+    ["a reader who is logged out", { kind: "signedOut" }],
+    ["one with no page left", { kind: "ok", usage: { ...USAGE, remainingPages: 0 } }],
+  ])("stays off without a word for %s, until they click", async (_, prepared) => {
+    usageIs(prepared)
+    const controller = await load()
+    expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+    controller.onButtonClick()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().dialog).not.toBeNull()
+  })
+
+  it.each([
+    ["the credit is spent", { kind: "credit", resetAt: null }],
+    ["no page is left", QUOTA],
+    [
+      "fewer pages are left than a strip counts",
+      { ...QUOTA, data: { ...QUOTA.data, remainingPages: 2, pages: 4 } },
+    ],
+    ["the session ended", { kind: "signedOut" }],
+  ] as const)("goes off without a word where the first page finds that %s", async (_, failure) => {
+    // The reader may have loaded the page again, or gone on, before the server had answered.
+    for (const again of [false, true]) {
+      tabMemory = EMPTY_MANGA_TAB_MEMORY
+      const first = await load()
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(600)
+      if (again) first.dispose()
+      const controller = again ? await load() : first
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(600)
+      answer({ type: "failure", id: jobOf(1), failure })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+      expect(statuses(controller)).not.toContain("failed")
+      controller.dispose()
+    }
+  })
+
+  // They were reading along, and it stopped. A page without text shows nothing of it.
+  it.each([
+    ["tells the reader why it stops once a page is translated", PAGE_RESULT, "quota", ON_HERE],
+    [
+      "goes off without a word after a page that has no text",
+      { ...PAGE_RESULT, patches: [], blocks: [] },
+      undefined,
+      EMPTY_MANGA_TAB_MEMORY,
+    ],
+  ])("%s", async (_, result, dialog, memory) => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
+    answer({ type: "result", id: jobOf(1), result })
+    expect(tabMemory).toEqual(memory)
+    answer({ type: "failure", id: jobOf(2), failure: QUOTA })
+    expect(controller.getSnapshot().enabled).toBe(false)
+    expect(controller.getSnapshot().dialog?.kind).toBe(dialog)
+  })
+
+  /** The server refuses at once what there is no page left for, and takes its time for the others. */
+  async function runOutEarly(failure: typeof QUOTA | { kind: "credit"; resetAt: null }) {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    answer({ type: "working", id: jobOf(1) })
+    answer({ type: "failure", id: jobOf(3), failure })
+    await vi.advanceTimersByTimeAsync(0)
+    return controller
+  }
+
+  it.each([
+    ["pages", QUOTA],
+    ["credit", { kind: "credit", resetAt: null }],
+  ] as const)(
+    "tells the reader that the %s ran out once a page shows that was still to come",
+    async (_, failure) => {
+      planMock.mockResolvedValue({ plan: "ultra" })
+      const controller = await runOutEarly(failure)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+      answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(statuses(controller)).toEqual(["done"])
+      expect(controller.getSnapshot().dialog?.kind).toBe(failure.kind)
+      expect(tabMemory.on).toBeNull()
+    },
+  )
+
+  it("tells them no second time where they click before that page shows", async () => {
+    const controller = await runOutEarly(QUOTA)
+    usageIs({ kind: "ok", usage: { ...USAGE, remainingPages: 0 } })
+    controller.onButtonClick()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().dialog?.kind).toBe("quota")
+    controller.closeDialog()
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    expect(controller.getSnapshot().dialog).toBeNull()
+  })
+
+  it("is on for the tab once the reader has a page tried again", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    answer({ type: "failure", id: jobOf(1), failure: { kind: "rejected" } })
+    expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
+    controller.retry(controller.getSnapshot().pages[0]!.id)
+    expect(tabMemory).toEqual(ON_HERE)
+  })
+
+  // It may be open in many tabs, and each would send five pages.
+  it("starts nothing in a chapter that was open as its site came on the list", async () => {
+    listedAs = () => []
+    const controller = await load()
+    listedAs = () => LISTED
+    controller.setConfig({ ...CONFIG })
+    addPage(11)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
+  })
+
+  // Readers that turn their pages in place write each one in the address.
+  it("asks for the allowance once where it can't start, not again with each page", async () => {
+    const stopListening = setupUrlChangeListener()
+    try {
+      usageIs({ kind: "signedOut" })
+      await load()
+      for (const page of [2, 3]) {
+        window.history.pushState(null, "", `?page=${page}`)
+        await vi.advanceTimersByTimeAsync(300)
+        addPage(10 + page)
+        await vi.advanceTimersByTimeAsync(1_000)
+      }
+      const asked = sendMessageMock.mock.calls.filter(([type]) => type === "fetchMangaUsage")
+      expect(asked).toHaveLength(1)
+    } finally {
+      stopListening()
+    }
+  })
+
+  it.each([
+    ["as they came to it", true],
+    ["as they read it", false],
+  ])("stays off where failures stopped it, on a site listed %s", async (_, before) => {
+    const stopListening = setupUrlChangeListener()
+    try {
+      listedAs = () => (before ? LISTED : [])
+      const controller = await load()
+      if (!before) {
+        await controller.setEnabledFromPopup(true)
+        listedAs = () => LISTED
+        controller.setConfig({ ...CONFIG })
+      }
+      expect(controller.getSnapshot().enabled).toBe(true)
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(600)
+      for (const index of [1, 2, 3]) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          answer({ type: "failure", id: jobOf(index), failure: { kind: "failed" } })
+          await vi.advanceTimersByTimeAsync(0)
+        }
+      }
+      expect(controller.getSnapshot().enabled).toBe(false)
+
+      window.history.pushState(null, "", "?page=2")
+      await vi.advanceTimersByTimeAsync(300)
+      addPage(11)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
+    } finally {
+      stopListening()
+    }
+  })
+
+  it("starts in the next chapter of a single-page app, and leaves the one after a click alone", async () => {
+    const stopListening = setupUrlChangeListener()
+    const goTo = async (path: string) => {
+      window.history.pushState(null, "", path)
+      document.body.replaceChildren()
+      await vi.advanceTimersByTimeAsync(300)
+      for (let index = 1; index <= 3; index++) addPage(index)
+      await vi.advanceTimersByTimeAsync(300)
+    }
+    try {
+      // The reader's list has a part of the site only.
+      listedAs = (url) => (url.includes("/manga/") ? LISTED : [])
+      window.history.replaceState(null, "", "/novel/1")
+      const controller = await load()
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
+
+      await goTo("/manga/1")
+      expect(controller.getSnapshot().enabled).toBe(true)
+
+      controller.onButtonClick()
+      await goTo("/novel/2")
+      await goTo("/manga/2")
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
+    } finally {
+      stopListening()
+    }
   })
 })

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { Input } from "@/components/ui/base-ui/input"
 import { i18n } from "@/utils/i18n"
-import { ConfigItem } from "../../../../components/config-item"
+import { ConfigItem } from "../../../components/config-item"
 import { BuiltInRuleRow } from "./built-in-rule-row"
 import { useActiveBuiltInSiteRules } from "./use-active-built-in-rules"
 

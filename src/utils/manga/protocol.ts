@@ -35,11 +35,34 @@ export interface MangaReadRequest {
  */
 export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
-/**
- * What a tab remembers in place of its site (`getMangaTabSite`) once the credit is spent, or fewer
- * pages are left than a strip counts. No site is called so.
- */
-export const MANGA_RAN_OUT = "ran out"
+/** What a tab remembers of manga translation, for the next page in it. */
+export interface MangaTabMemory {
+  /**
+   * The host it is on for: its next page starts with it. It stays so when it only stopped for now,
+   * after failures or with no page of the allowance left.
+   */
+  on: string | null
+  /**
+   * The credit is spent, or fewer pages are left than a strip counts: on whatever site, the next
+   * page would turn it on, only to be refused.
+   */
+  ranOut: boolean
+  /**
+   * The patterns of the reader's list that had a page the reader turned it off on, or it can't work
+   * on. No page they have starts by itself: what is a site is for the list to say, as several may
+   * share a domain, and one may have many.
+   */
+  off: string[]
+}
+
+/** What came of manga translation on a page. */
+export interface MangaTabChange {
+  /** `ended`: the account can't use it any more. */
+  kind: "on" | "off" | "ranOut" | "ended"
+  host: string
+  /** The patterns of the reader's list that have the page. */
+  listedAs: string[]
+}
 
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000
@@ -156,9 +179,11 @@ export type MangaPrepareResult =
   /** The server couldn't tell: it is let try, and each page then says. */
   | { kind: "unknown" }
 
-/** A tab's manga translation, as the popup's tile shows it. */
+/** A tab's manga translation, as the popup shows it. */
 export interface MangaTabState {
   /** A reading page of a supported site, and an account the server lets use manga translation. */
   available: boolean
   enabled: boolean
+  /** The site is on the reader's list: its manga is translated as it opens. */
+  startsByItself: boolean
 }

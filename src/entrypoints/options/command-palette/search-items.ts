@@ -31,9 +31,10 @@ export interface SearchItem {
   feature?: FeatureTag
   /**
    * Found only where its section can show. sidePanel: in a browser with a side panel.
-   * pdfViewerButton: in browsers whose own PDF viewer can show the button.
+   * pdfViewerButton: in browsers whose own PDF viewer can show the button. manga: for an account
+   * the server lets use manga translation.
    */
-  gate?: "sidePanel" | "pdfViewerButton"
+  gate?: "sidePanel" | "pdfViewerButton" | "manga"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -51,6 +52,7 @@ type SearchItemDefinition = Omit<
 /** Pages the sidebar shows only where their gate is open. */
 const PAGE_GATES: Partial<Record<SidebarPagePath, SearchItem["gate"]>> = {
   "/chat": "sidePanel",
+  "/manga": "manga",
 }
 
 const SETTING_ITEMS = [
@@ -88,6 +90,20 @@ const SETTING_ITEMS = [
     pageKey: "options.advanced.glossary.title",
   },
   {
+    sectionId: "site-rules-user-rules",
+    route: "/advanced/site-rules",
+    titleKey: "options.siteRules.userRules.title",
+    descriptionKey: "options.siteRules.userRules.description",
+    pageKey: "options.siteRules.title",
+  },
+  {
+    sectionId: "site-rules-built-in",
+    route: "/advanced/site-rules",
+    titleKey: "options.siteRules.builtIn.title",
+    descriptionKey: "options.siteRules.builtIn.description",
+    pageKey: "options.siteRules.title",
+  },
+  {
     sectionId: "analytics",
     route: "/advanced/other-settings",
     titleKey: "options.advanced.otherSettings.userExperience.analytics.title",
@@ -108,6 +124,15 @@ const SETTING_ITEMS = [
     feature: "videoSubtitles",
     titleKey: "options.videoSubtitles.aiQuota.title",
     descriptionKey: "options.videoSubtitles.aiQuota.description",
+    pageKey: "options.usage.title",
+  },
+  {
+    sectionId: "manga-quota",
+    route: "/usage",
+    feature: "manga",
+    gate: "manga",
+    titleKey: "manga.usage.title",
+    descriptionKey: "manga.usage.description",
     pageKey: "options.usage.title",
   },
   // Preference page
@@ -539,22 +564,25 @@ const SETTING_ITEMS = [
     pageKey: "options.translation.title",
     sectionKey: "options.translation.cache.title",
   },
+
+  // Manga page
   {
-    // Its own page, drilled into from the Translation control section.
-    sectionId: "site-rules-user-rules",
-    route: "/page-translation/translation-control/site-rules",
-    titleKey: "options.siteRules.userRules.title",
-    descriptionKey: "options.siteRules.userRules.description",
-    pageKey: "options.translation.title",
-    sectionKey: "options.siteRules.title",
+    sectionId: "manga-auto-translate",
+    route: "/manga",
+    gate: "manga",
+    titleKey: "options.manga.autoTranslate.title",
+    descriptionKey: "options.manga.autoTranslate.description",
+    pageKey: "options.manga.title",
+    sectionKey: "options.manga.sectionTitle",
   },
   {
-    sectionId: "site-rules-built-in",
-    route: "/page-translation/translation-control/site-rules",
-    titleKey: "options.siteRules.builtIn.title",
-    descriptionKey: "options.siteRules.builtIn.description",
-    pageKey: "options.translation.title",
-    sectionKey: "options.siteRules.title",
+    // Its own page, drilled into from the manga page.
+    sectionId: "manga-sites",
+    route: "/manga/sites",
+    gate: "manga",
+    titleKey: "options.manga.sites.title",
+    pageKey: "options.manga.title",
+    sectionKey: "options.manga.sectionTitle",
   },
 
   // File Translation page
