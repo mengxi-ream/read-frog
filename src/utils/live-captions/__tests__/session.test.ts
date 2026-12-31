@@ -17,9 +17,6 @@ class FakeSocket extends EventTarget {
   bufferedAmount = 0
   sent: unknown[] = []
   closed = false
-  constructor(readonly language: string) {
-    super()
-  }
   send(data: unknown) {
     this.sent.push(data)
   }
@@ -58,9 +55,8 @@ function setup(startSource: (sink: AudioSourceSink) => Promise<void> = async () 
   }
   const session = createLiveCaptionsSession({
     source,
-    language: "en",
-    connect: (language) => {
-      const socket = new FakeSocket(language)
+    connect: () => {
+      const socket = new FakeSocket()
       sockets.push(socket)
       return socket as unknown as WebSocket
     },
@@ -95,7 +91,7 @@ describe("createLiveCaptionsSession", () => {
     sockets[0]!.ready()
     expect(sockets[0]!.sent[0]).toBe(chunks[0])
     expect(sockets[0]!.sent[1]).toBe(chunks[1])
-    expect(events).toEqual([{ kind: "listening", language: "en" }])
+    expect(events).toEqual([{ kind: "connecting" }, { kind: "listening", resumed: false }])
     expect(session.state()).toMatchObject({ phase: "listening", remainingSec: 600 })
   })
 
@@ -127,7 +123,7 @@ describe("createLiveCaptionsSession", () => {
 
     sockets[0]!.say({ type: "final", text: "Bye.", offsetMs: 0, durationMs: 100 })
     sockets[0]!.say({ type: "ended", reason: "stopped", remainingSec: 590 })
-    expect(events.slice(1)).toEqual([
+    expect(events.slice(2)).toEqual([
       { kind: "final", text: "Bye." },
       { kind: "ended", reason: "stopped" },
     ])
@@ -214,7 +210,7 @@ describe("createLiveCaptionsSession", () => {
     const { session, events, endAudio } = setup()
     await session.start()
     endAudio()
-    expect(events).toEqual([{ kind: "ended", reason: "audio_ended" }])
+    expect(events.at(-1)).toEqual({ kind: "ended", reason: "audio_ended" })
   })
 
   it.each(["a lost connection", "a server restart"])(
@@ -227,7 +223,10 @@ describe("createLiveCaptionsSession", () => {
       if (cause === "a server restart")
         sockets[0]!.say({ type: "ended", reason: "server_shutdown", remainingSec: 500 })
       else sockets[0]!.drop()
-      expect(events.at(-1)).toEqual({ kind: "final", text: "we are" })
+      expect(events.slice(-2)).toEqual([
+        { kind: "final", text: "we are" },
+        { kind: "reconnecting" },
+      ])
       expect(session.state().phase).toBe("reconnecting")
 
       const missed = sound()
@@ -236,7 +235,7 @@ describe("createLiveCaptionsSession", () => {
       sockets[1]!.ready()
       expect(sockets[1]!.sent[0]).toBe(missed)
       expect(session.state().phase).toBe("listening")
-      expect(events.filter(({ kind }) => kind === "listening")).toHaveLength(1)
+      expect(events.at(-1)).toEqual({ kind: "listening", resumed: true })
       expect(events.some(({ kind }) => kind === "ended")).toBe(false)
     },
   )
@@ -332,26 +331,26 @@ describe("createLiveCaptionsSession", () => {
     expect(sockets[1]!.sent).toHaveLength(MAX_HELD_CHUNKS + 1)
   })
 
-  it("changes the language on a new connection, without opening the audio again", async () => {
-    const { session, sockets, events, stopSource, hear } = setup()
+  it("says it reconnects once, then that the same run goes on, and passes on what language it hears", async () => {
+    const { session, sockets, events } = setup()
     await session.start()
+    expect(events).toEqual([{ kind: "connecting" }])
     sockets[0]!.ready()
-    session.setLanguage("en")
-    expect(sockets).toHaveLength(1)
+    const span = { offsetMs: 0, durationMs: 100 }
+    sockets[0]!.say({ type: "partial", text: "川", language: "ja", ...span })
+    sockets[0]!.drop()
+    vi.advanceTimersByTime(RECONNECT_DELAYS_MS[0])
+    sockets[1]!.drop()
+    vi.advanceTimersByTime(RECONNECT_DELAYS_MS[1])
+    sockets[2]!.ready()
 
-    session.setLanguage("ja")
-    expect(sockets[0]!.closed).toBe(true)
-    expect(sockets[1]!.language).toBe("ja")
-    const said = sound()
-    hear(said)
-    sockets[1]!.ready()
-    expect(sockets[1]!.sent[0]).toBe(said)
-    expect(events.at(-1)).toEqual({ kind: "listening", language: "ja" })
-    expect(stopSource).not.toHaveBeenCalled()
-
-    // The old connection has no more say.
-    sockets[0]!.say({ type: "ended", reason: "stopped", remainingSec: 1 })
-    expect(session.state()).toMatchObject({ phase: "listening", language: "ja" })
+    expect(events.slice(1)).toEqual([
+      { kind: "listening", resumed: false },
+      { kind: "partial", text: "川", language: "ja" },
+      { kind: "final", text: "川", language: "ja" },
+      { kind: "reconnecting" },
+      { kind: "listening", resumed: true },
+    ])
   })
 
   it("marks how long the latest start took, step by step", async () => {

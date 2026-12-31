@@ -14,10 +14,7 @@ export const PCM_WORKLET = {
   },
 } as const
 
-/**
- * Languages the popup offers, as plain codes: the server maps them to its recognizer's own, so
- * changing the recognizer needs no extension release. It detects nothing.
- */
+/** What the server tells apart by ear, as plain codes: nobody picks the language spoken. */
 export const LIVE_CAPTIONS_LANGUAGES = ["en", "ja", "zh"] as const
 export type LiveCaptionsLanguage = (typeof LIVE_CAPTIONS_LANGUAGES)[number]
 
@@ -29,6 +26,8 @@ export interface TranscriptMessage {
   /** Position in the audio sent on this connection, which leaves out what was silent. */
   offsetMs: number
   durationMs: number
+  /** What this is spoken in. Left out until the server is sure. */
+  language?: LiveCaptionsLanguage
 }
 
 /** Why the server ended a session. */
@@ -80,7 +79,6 @@ export type AudioSourceFailure =
   | "silent_source"
 
 export interface LiveCaptionsStart {
-  language: LiveCaptionsLanguage
   /** The values of the site's session cookies: a WebSocket from an extension carries no Lax cookie. */
   sessionTokens: string[]
 }
@@ -102,14 +100,16 @@ export type LiveCaptionsStartResponse = { ok: true } | { ok: false; error: LiveC
 
 /** What the capture tells the tab it listens to. */
 export type LiveCaptionsEvent =
-  /** Sent again when the language changes while captions run. */
-  | { kind: "listening"; language: LiveCaptionsLanguage }
-  | { kind: "partial" | "final"; text: string }
+  /** Not sent where the server is ready before the audio is. */
+  | { kind: "connecting" }
+  /** `resumed`: the same run of captions goes on after `reconnecting`. */
+  | { kind: "listening"; resumed: boolean }
+  | { kind: "reconnecting" }
+  | { kind: "partial" | "final"; text: string; language?: LiveCaptionsLanguage }
   | { kind: "ended"; reason: LiveCaptionsEndReason }
 
 export interface LiveCaptionsState {
   tabId: number
-  language: LiveCaptionsLanguage
   /** `stopping`: no audio is taken any more, and the last sentence is being finished. */
   phase: "connecting" | "listening" | "reconnecting" | "stopping"
   /** Nothing is sent because the tab is silent. */

@@ -11,8 +11,5 @@ export function setupLiveCaptionsCapture() {
     host.start(capture, createTabAudioSource(streamId)),
   )
   onLiveCaptionsMessage("liveCaptionsOffscreenStop", ({ data }) => host.stop(data.reason))
-  onLiveCaptionsMessage("liveCaptionsOffscreenLanguage", ({ data }) =>
-    host.setLanguage(data.language),
-  )
   onLiveCaptionsMessage("liveCaptionsOffscreenState", () => host.state())
 }

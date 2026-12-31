@@ -6,7 +6,6 @@ import type {
 } from "@/utils/live-captions/protocol"
 import { browser, storage } from "#imports"
 import { readApiSessionCookies } from "@/utils/auth/api-session"
-import { getLiveCaptionsLanguage, watchLiveCaptionsLanguage } from "@/utils/live-captions/language"
 import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { createLogger } from "@/utils/logging/logger"
@@ -36,6 +35,12 @@ const pendingNotice = storage.defineItem<{ tabId: number; notice: LiveCaptionsNo
   { fallback: null },
 )
 
+/** What the popup says of a tab whose captions stopped while it was closed. */
+const lastNotice = storage.defineItem<{ tabId: number; notice: LiveCaptionsNotice } | null>(
+  "session:liveCaptionsLastNotice",
+  { fallback: null },
+)
+
 const topFrame = (tabId: number) => ({ tabId, frameId: 0 })
 
 const backend =
@@ -51,6 +56,7 @@ function relay(tabId: number, event: LiveCaptionsEvent) {
     if (event.kind === "listening") void inTurn(() => stopUnseen(tabId))
   })
   if (event.kind !== "ended" || UNANNOUNCED_ENDS.includes(event.reason)) return
+  void lastNotice.setValue({ tabId, notice: event.reason })
   void notify(tabId, event.reason)
 }
 
@@ -83,14 +89,10 @@ async function startSession(
       await backend.stop("replaced")
       if (running.phase !== "stopping") void notify(running.tabId, "replaced")
     }
-    await pendingNotice.removeValue()
+    await Promise.all([pendingNotice.removeValue(), lastNotice.removeValue()])
     await capturedTab.setValue(tabId)
-    const [language, cookies] = await Promise.all([
-      getLiveCaptionsLanguage(),
-      readApiSessionCookies(),
-    ])
+    const cookies = await readApiSessionCookies()
     return await capture.start({
-      language,
       sessionTokens: (cookies ?? []).map((cookie) => cookie.value),
     })
   } catch (error) {
@@ -116,12 +118,18 @@ export function toggleLiveCaptions(tabId: number) {
       await backend.stop("stopped")
       return
     }
-    const result = await startSession(tabId, "not_granted")
-    if (!result.ok) await notify(tabId, result.error)
+    await restart(tabId)
   })
 }
 
+/** The page asks, which has no answer to wait for: a refusal is a notice, like any other end. */
+async function restart(tabId: number) {
+  const result = await startSession(tabId, "not_granted")
+  if (!result.ok) await notify(tabId, result.error)
+}
+
 async function stopOnNavigation(tabId: number) {
+  if ((await lastNotice.getValue())?.tabId === tabId) await lastNotice.removeValue()
   if ((await capturedTab.getValue()) !== tabId) return
   const running = await backend.state()
   if (running?.tabId !== tabId || running.phase === "stopping") return
@@ -154,6 +162,15 @@ export function setupLiveCaptions() {
   )
   onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => backend.stop("stopped")))
 
+  onLiveCaptionsMessage("liveCaptionsRestart", ({ sender }) => {
+    const tabId = sender.tab?.id
+    if (tabId !== undefined) void inTurn(() => restart(tabId))
+  })
+  onLiveCaptionsMessage("liveCaptionsLastNotice", async ({ data }) => {
+    const last = await lastNotice.getValue()
+    return last?.tabId === data.tabId ? last.notice : null
+  })
+
   onLiveCaptionsMessage("liveCaptionsRelay", ({ data }) => relay(data.tabId, data.event))
 
   // The capture outlives the page, but the captions in it do not: stop, and offer to start again.
@@ -164,10 +181,6 @@ export function setupLiveCaptions() {
   onLiveCaptionsMessage("liveCaptionsTakeNotice", ({ sender }) =>
     inTurn(() => takeNotice(sender.tab?.id)),
   )
-
-  watchLiveCaptionsLanguage((language) => {
-    void backend.setLanguage(language)
-  })
 
   browser.commands?.onCommand.addListener((command, tab) => {
     if (command === LIVE_CAPTIONS_COMMAND && tab?.id !== undefined) void toggleLiveCaptions(tab.id)

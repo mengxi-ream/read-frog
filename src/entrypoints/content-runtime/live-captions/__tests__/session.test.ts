@@ -13,7 +13,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { LIVE_CAPTION_LAYER_ID, READ_FROG_SUBTITLES_UI_HOST_ID } from "@/utils/constants/subtitles"
 import { liveCaptionAtom } from "../atoms"
-import { createLiveCaptionsSession } from "../session"
+import { createLiveCaptionsSession, NOTICE_HOLD_MS } from "../session"
 
 const translator = vi.hoisted(() => ({
   translate: vi.fn<(text: string, source: { language: string }) => Promise<string>>(),
@@ -83,7 +83,7 @@ describe("live captions session", () => {
   })
 
   it("shows one box over a page without a player layer, and takes the layer away at the end", () => {
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     expect(pageBoxes()).toHaveLength(1)
     expect(subtitlesStore.get(playerShowsLiveCaptionAtom)).toBe(false)
 
@@ -94,7 +94,7 @@ describe("live captions session", () => {
 
   it("leaves the page layer out where the player has a layer to show it in", () => {
     addPlayerLayer({ width: 800, height: 450 })
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
 
     expect(caption()?.layer).toBe("player")
     expect(pageBoxes()).toHaveLength(0)
@@ -103,7 +103,7 @@ describe("live captions session", () => {
   it("uses the page layer over a hidden player, and moves once the player shows", () => {
     const rect = { width: 0, height: 0 }
     addPlayerLayer(rect)
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     expect(caption()?.layer).toBe("page")
 
     Object.assign(rect, { width: 800, height: 450 })
@@ -116,7 +116,7 @@ describe("live captions session", () => {
     addPlayerLayer({ width: 800, height: 450 })
     const other = document.createElement("div")
     document.body.append(other)
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
 
     setFullscreen(other)
     expect(caption()?.layer).toBe("page")
@@ -131,7 +131,7 @@ describe("live captions session", () => {
       ...DEFAULT_CONFIG,
       liveCaptions: { ...DEFAULT_CONFIG.liveCaptions, displayMode: "translationOnly" },
     })
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
 
     expect(subtitlesStore.get(subtitlesShowContentAtom)).toBe(true)
     expect(subtitlesStore.get(subtitlesShowStateAtom)).toBeUndefined()
@@ -141,7 +141,7 @@ describe("live captions session", () => {
   })
 
   it("puts the page layer back when the page redraws itself without it", () => {
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     document.body.replaceChildren()
     send({ kind: "partial", text: "hello there" })
 
@@ -151,23 +151,21 @@ describe("live captions session", () => {
   it("drops a translation that comes back after its capture ended", async () => {
     let finish = (_translation: string) => {}
     translator.translate.mockReturnValue(new Promise((resolve) => (finish = resolve)))
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     send({ kind: "final", text: "The first capture says this." })
     await act(async () => {})
     expect(translator.translate).toHaveBeenCalled()
 
     send({ kind: "ended", reason: "stopped" })
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     await act(async () => finish("上一场"))
 
-    expect(caption()?.lines).toEqual([
-      { key: "listening", text: "subtitles.state.listening", translation: "" },
-    ])
+    expect(caption()).toMatchObject({ lines: [], status: "listening" })
   })
 
   it("says so while translations keep failing, until one works again", async () => {
     translator.translate.mockRejectedValue(new Error("down"))
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     send({ kind: "final", text: "The first sentence is over." })
     await act(async () => {})
     expect(caption()?.notice).toBeUndefined()
@@ -182,17 +180,20 @@ describe("live captions session", () => {
     expect(caption()?.lines.at(-1)?.translation).toBe("译文")
   })
 
-  it("translates from the language it was last told is spoken", async () => {
-    send({ kind: "listening", language: "en" })
-    send({ kind: "listening", language: "ja" })
-    send({ kind: "final", text: "今日は川に行きます。" })
+  it("translates from the language last heard, and from none before one is", async () => {
+    send({ kind: "listening", resumed: false })
+    send({ kind: "final", text: "The first sentence is over." })
+    await act(async () => {})
+    expect(translator.translate.mock.lastCall?.[1].language).toBeUndefined()
+
+    send({ kind: "final", text: "今日は川に行きます。", language: "ja" })
     await act(async () => {})
 
     expect(translator.translate.mock.lastCall?.[1].language).toBe("ja")
   })
 
   it("does not bring a sentence back after it has gone from the screen", async () => {
-    send({ kind: "listening", language: "en" })
+    send({ kind: "listening", resumed: false })
     send({ kind: "final", text: "The first sentence is over." })
     await act(async () => {})
     act(() => void vi.advanceTimersByTime(6_000))
@@ -203,9 +204,47 @@ describe("live captions session", () => {
 
   it("clears the caption once nothing has followed it for a while", () => {
     send({ kind: "partial", text: "hello there" })
-    expect(caption()).not.toBeNull()
+    expect(caption()?.lines).toHaveLength(1)
 
     act(() => void vi.advanceTimersByTime(6_000))
+    expect(caption()?.lines).toEqual([])
+  })
+
+  it("says it connects and listens until the first words, and keeps the caption over a reconnect", () => {
+    send({ kind: "connecting" })
+    expect(caption()?.status).toBe("connecting")
+    send({ kind: "listening", resumed: false })
+    expect(caption()?.status).toBe("listening")
+    send({ kind: "partial", text: "hello there" })
+    expect(caption()?.status).toBeUndefined()
+
+    send({ kind: "reconnecting" })
+    expect(caption()).toMatchObject({ status: "reconnecting", lines: [{ text: "hello there" }] })
+    send({ kind: "listening", resumed: true })
+    expect(caption()?.status).toBeUndefined()
+    expect(caption()?.lines).toHaveLength(1)
+  })
+
+  it("says why captions ended where they were, with what to do, until dismissed or a while later", async () => {
+    send({ kind: "listening", resumed: false })
+    send({ kind: "ended", reason: "connection_lost" })
+    await act(async () => session.showNotice("connection_lost"))
+    expect(caption()?.end).toMatchObject({
+      message: "liveCaptions.notice.connection_lost",
+      action: { kind: "restart" },
+    })
+    act(() => caption()?.end?.dismiss())
     expect(caption()).toBeNull()
+
+    await act(async () => session.showNotice("idle"))
+    act(() => void vi.advanceTimersByTime(NOTICE_HOLD_MS))
+    expect(caption()).toBeNull()
+    expect(document.getElementById(LIVE_CAPTION_LAYER_ID)).toBeNull()
+  })
+
+  it("keeps a refused start from covering captions that run", async () => {
+    send({ kind: "partial", text: "hello there" })
+    await act(async () => session.showNotice("failed"))
+    expect(caption()?.end).toBeUndefined()
   })
 })

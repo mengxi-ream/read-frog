@@ -17,10 +17,15 @@ dataTypes:
   number: Número
 liveCaptionsCommand: "Iniciar o detener los subtítulos en vivo"
 liveCaptions:
+  action:
+    restart: "Iniciar de nuevo"
+    moveHere: "Traer aquí"
+    reload: "Actualizar"
+    dismiss: "Cerrar"
   notice:
     stopped: "Los subtítulos en vivo se detuvieron"
     replaced: "Los subtítulos en vivo se detuvieron aquí porque se iniciaron en otra pestaña"
-    navigated: "La página cambió y los subtítulos en vivo se detuvieron. Haz clic en el icono de Read Frog para volver a iniciarlos"
+    navigated: "La página cambió y los subtítulos en vivo se detuvieron"
     audio_ended: "Los subtítulos en vivo se detuvieron porque terminó el sonido de la pestaña"
     connection_lost: "Los subtítulos en vivo se detuvieron: se perdió la conexión. Vuelve a iniciarlos"
     quota_exhausted: "Los subtítulos en vivo se detuvieron: se agotaron los minutos de subtítulos con IA de este mes"
@@ -300,15 +305,14 @@ popup:
         current: Modo solo traducción actual
         action: Haz clic para cambiar a bilingüe
   liveCaptions:
-    language: Idioma hablado
-    chinese: Chino
-    translateWhileSpeaking: Traducir antes de que termine la frase
-    start: "Subtítulos en vivo"
-    stop: "Detener los subtítulos en vivo"
+    title: "Subtítulos en vivo"
+    start: "Iniciar"
+    stop: "Detener"
+    cancel: "Cancelar"
     status:
       connecting: "Conectando…"
       listening: "Escuchando"
-      silent: "En pausa mientras no hay sonido"
+      silent: "Sin sonido, no gasta minutos"
       reconnecting: "Reconectando…"
       otherTab: "Activos en otra pestaña"
       remaining: "Quedan $1 min"
@@ -1980,6 +1984,15 @@ options:
   videoSubtitles:
     title: "Videos"
     pageDescription: Traduce los subtítulos mientras ves el video, con proveedor, estilo y ajustes propios.
+    liveCaptions:
+      title: "Subtítulos en vivo"
+      displayModeDescription: "Muestra el original con su traducción, o solo la traducción."
+      provider:
+        title: "Servicio de traducción"
+        description: "Es el mismo de los subtítulos de vídeo: un cambio aquí se aplica a ambos."
+      translateWhileSpeaking:
+        title: "Traducir antes de que termine la frase"
+        description: "La traducción aparece antes y se va corrigiendo a medida que avanza la frase. Si se desactiva, cada frase se traduce al terminar."
     preference:
       title: Aspectos básicos
       enable:
@@ -2514,7 +2527,7 @@ subtitles:
     downloadSource: Descargar subtítulos de origen
   state:
     loading: Read Frog está cargando subtítulos
-    listening: Read Frog está escuchando…
+    listening: "Escuchando. Los subtítulos aparecen cuando alguien habla"
     translationFailing: La traducción no funciona en este momento
     translating: Traduciendo…
     error: Se produjo un error

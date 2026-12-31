@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { PopupHost } from "../../host/types"
 import type { LiveCaptionsState } from "@/utils/live-captions/protocol"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -10,11 +11,16 @@ import { LiveCaptionsControl } from "../live-captions-control"
 
 const mocks = vi.hoisted(() => ({
   send: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
-  toast: vi.fn<(toast: { title: string }) => void>(),
+  audience: { current: undefined } as { current: string | null | undefined },
 }))
 
 vi.mock("@/utils/live-captions/messages", () => ({ sendLiveCaptionsMessage: mocks.send }))
-vi.mock("@/components/ui/base-ui/toast", () => ({ toastManager: { add: mocks.toast } }))
+vi.mock("@/components/user-account-menu/shared", () => ({
+  useAccountAudience: () => mocks.audience.current,
+}))
+vi.mock("@/utils/subtitles/ai/quota-action", () => ({
+  getAiSubtitlesQuotaAction: async () => ({ label: "more minutes", url: "https://example.com" }),
+}))
 vi.mock("@/utils/i18n", () => ({
   getUiLocale: () => "en",
   i18n: { t: (key: string, values?: unknown[]) => [key, ...(values ?? [])].join(" ") },
@@ -22,15 +28,19 @@ vi.mock("@/utils/i18n", () => ({
 
 let session: LiveCaptionsState | null
 let startAnswer: unknown
+let lastNotice: string | null
 const toolbar = popupHost()
 
 beforeEach(() => {
   vi.clearAllMocks()
   session = null
+  lastNotice = null
+  mocks.audience.current = "pro"
   startAnswer = { ok: true }
   setPopupHost({ kind: "toolbar", readTab: async () => ({ id: 1, url: "" }) } as PopupHost)
   mocks.send.mockImplementation(async (type) => {
     if (type === "liveCaptionsState") return session
+    if (type === "liveCaptionsLastNotice") return lastNotice
     if (type === "liveCaptionsStart") return startAnswer
     return undefined
   })
@@ -39,19 +49,31 @@ afterEach(() => setPopupHost(toolbar))
 
 const running = (over: Partial<LiveCaptionsState> = {}): LiveCaptionsState => ({
   tabId: 1,
-  language: "en",
   phase: "listening",
   silent: false,
   remainingSec: 725,
   ...over,
 })
 
+function renderControl(store = createStore()) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Provider store={store}>
+        <LiveCaptionsControl />
+      </Provider>
+    </QueryClientProvider>,
+  )
+}
+
 describe("LiveCaptionsControl", () => {
   it("shows that it is listening, the minutes left, and a stop button", async () => {
     session = running()
-    render(<LiveCaptionsControl />)
-    expect(await screen.findByText("popup.liveCaptions.status.listening")).toBeInTheDocument()
-    expect(screen.getByText("popup.liveCaptions.status.remaining 12")).toBeInTheDocument()
+    renderControl()
+    expect(
+      await screen.findByText(
+        "popup.liveCaptions.status.listening · popup.liveCaptions.status.remaining 12",
+      ),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "popup.liveCaptions.stop" }))
     await waitFor(() => expect(mocks.send).toHaveBeenCalledWith("liveCaptionsStop"))
   })
@@ -62,36 +84,50 @@ describe("LiveCaptionsControl", () => {
     [{ tabId: 2 }, "popup.liveCaptions.status.otherTab"],
   ] as const)("says what is going on for %o", async (over, text) => {
     session = running(over)
-    render(<LiveCaptionsControl />)
+    renderControl()
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
   it("can't be started where Read Frog is off for the site, but can be stopped", async () => {
     const store = createStore()
     store.set(isCurrentSiteInBlacklistAtom, true)
-    const ui = (
-      <Provider store={store}>
-        <LiveCaptionsControl />
-      </Provider>
-    )
-    const { unmount } = render(ui)
+    const { unmount } = renderControl(store)
     expect(await screen.findByRole("button", { name: "popup.liveCaptions.start" })).toBeDisabled()
     unmount()
 
     session = running()
-    render(ui)
+    renderControl(store)
     expect(await screen.findByRole("button", { name: "popup.liveCaptions.stop" })).toBeEnabled()
   })
 
   it("says why it did not start", async () => {
     startAnswer = { ok: false, error: "failed" }
-    render(<LiveCaptionsControl />)
+    renderControl()
     fireEvent.click(await screen.findByRole("button", { name: "popup.liveCaptions.start" }))
-    await waitFor(() =>
-      expect(mocks.toast).toHaveBeenCalledWith({
-        type: "error",
-        title: "liveCaptions.notice.failed",
-      }),
-    )
+    expect(await screen.findByText("liveCaptions.notice.failed")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "popup.liveCaptions.start" })).toBeEnabled()
+  })
+
+  it.each([
+    ["guest", "signed_out", "account.login"],
+    ["free", "membership_required", "action.upgrade"],
+  ])("tells a %s account what it needs before anything is started", async (who, notice, label) => {
+    mocks.audience.current = who
+    renderControl()
+    expect(await screen.findByText(`liveCaptions.notice.${notice}`)).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: label })).toBeInTheDocument()
+  })
+
+  it("offers to start while the account is not known", async () => {
+    mocks.audience.current = undefined
+    renderControl()
+    expect(await screen.findByRole("button", { name: "popup.liveCaptions.start" })).toBeEnabled()
+  })
+
+  it("says why captions stopped while the popup was closed, and what to do", async () => {
+    lastNotice = "quota_exhausted"
+    renderControl()
+    expect(await screen.findByText("liveCaptions.notice.quota_exhausted")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "more minutes" })).toBeInTheDocument()
   })
 })

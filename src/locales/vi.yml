@@ -17,10 +17,15 @@ dataTypes:
   number: Số
 liveCaptionsCommand: "Bật hoặc dừng phụ đề trực tiếp"
 liveCaptions:
+  action:
+    restart: "Bắt đầu lại"
+    moveHere: "Chuyển sang đây"
+    reload: "Làm mới"
+    dismiss: "Đóng"
   notice:
     stopped: "Phụ đề trực tiếp đã dừng"
     replaced: "Phụ đề trực tiếp ở đây đã dừng vì được bật ở một thẻ khác"
-    navigated: "Trang đã thay đổi nên phụ đề trực tiếp đã dừng. Nhấp vào biểu tượng Read Frog để bật lại"
+    navigated: "Trang đã thay đổi nên phụ đề trực tiếp đã dừng"
     audio_ended: "Phụ đề trực tiếp đã dừng vì âm thanh của thẻ đã kết thúc"
     connection_lost: "Phụ đề trực tiếp đã dừng do mất kết nối. Hãy thử bật lại"
     quota_exhausted: "Phụ đề trực tiếp đã dừng vì đã dùng hết số phút phụ đề AI của tháng này"
@@ -300,15 +305,14 @@ popup:
         current: Hiện tại chỉ bản dịch
         action: Nhấp để chuyển sang song ngữ
   liveCaptions:
-    language: Ngôn ngữ nói
-    chinese: Tiếng Trung
-    translateWhileSpeaking: Dịch ngay khi câu chưa nói hết
-    start: "Phụ đề trực tiếp"
-    stop: "Dừng phụ đề trực tiếp"
+    title: "Phụ đề trực tiếp"
+    start: "Bắt đầu"
+    stop: "Dừng"
+    cancel: "Hủy"
     status:
       connecting: "Đang kết nối…"
       listening: "Đang nghe"
-      silent: "Tạm dừng vì không có âm thanh"
+      silent: "Không có âm thanh, không tính phút"
       reconnecting: "Đang kết nối lại…"
       otherTab: "Đang bật ở thẻ khác"
       remaining: "Còn $1 phút"
@@ -1975,6 +1979,15 @@ options:
   videoSubtitles:
     title: "Video"
     pageDescription: Dịch phụ đề khi đang xem, với nhà cung cấp, kiểu hiển thị và thiết lập yêu cầu riêng.
+    liveCaptions:
+      title: "Phụ đề trực tiếp"
+      displayModeDescription: "Hiện bản gốc kèm bản dịch, hoặc chỉ hiện bản dịch."
+      provider:
+        title: "Dịch vụ dịch"
+        description: "Dùng chung với phụ đề video, nên thay đổi ở đây áp dụng cho cả hai."
+      translateWhileSpeaking:
+        title: "Dịch ngay khi câu chưa nói hết"
+        description: "Bản dịch hiện sớm hơn và được chỉnh dần khi câu tiếp tục. Khi tắt, mỗi câu được dịch sau khi nói xong."
     preference:
       title: Cơ bản
       enable:
@@ -2509,7 +2522,7 @@ subtitles:
     downloadSource: Tải phụ đề gốc
   state:
     loading: Read Frog đang tải phụ đề
-    listening: Read Frog đang lắng nghe…
+    listening: "Đang nghe. Phụ đề sẽ hiện khi có người nói"
     translationFailing: Hiện không dịch được
     translating: Đang dịch…
     error: Đã xảy ra lỗi

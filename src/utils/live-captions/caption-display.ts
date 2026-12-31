@@ -34,8 +34,7 @@ export interface LiveCaptionDisplay {
 // A caption line's key is `f<n>` while forming and `c<n>` once committed, with the
 // same number across the two, so the sentence's ordinal is that number and the row
 // identity is one `s<n>` for both phases — the box rewrites in place instead of
-// treating a commit as a new sentence. "listening" and other non-sentence keys have
-// no ordinal.
+// treating a commit as a new sentence.
 const SENTENCE_KEY_RE = /^[cfs](\d+)$/
 
 function sentenceOrdinal(key: string): number {
@@ -65,9 +64,6 @@ export function selectLiveCaptionDisplay(
 
   const original: CaptionRow = { key: sentenceKey(current.key), text: current.text }
 
-  // A listening/placeholder line is a fresh start: show it and reset the held translation.
-  if (sentenceOrdinal(current.key) < 0) return { original, translation: null }
-
   let candidate: CaptionDisplayLine | undefined
   for (let i = lines.length - 1; i >= 0; i--) {
     if (lines[i]!.translation) {
@@ -90,10 +86,7 @@ export function selectVisibleRows(
   displayMode: "bilingual" | "translationOnly",
 ): LiveCaptionDisplay {
   if (displayMode === "bilingual") return display
-  // A status such as "listening" is no original: with the original hidden it still shows.
-  const status =
-    display.original && sentenceOrdinal(display.original.key) < 0 ? display.original : null
-  return { original: null, translation: status ?? display.translation }
+  return { original: null, translation: display.translation }
 }
 
 /** Source text splits on whitespace into words; empty text is no units. */

@@ -4,6 +4,7 @@ import { SubtitlesFrame } from "@/entrypoints/subtitles.content/ui/subtitles-vie
 import { useSubtitlesCustomCSS } from "@/entrypoints/subtitles.content/ui/use-subtitles-custom-css"
 import { liveCaptionAtom } from "../atoms"
 import { LiveCaptionBox } from "../ui/live-caption-box"
+import { LiveCaptionControls } from "../ui/live-caption-controls"
 
 const VIDEO_ASPECT_RATIO = 16 / 9
 
@@ -26,7 +27,11 @@ export function PageLiveCaption() {
   if (caption?.layer !== "page") return null
 
   return (
-    <SubtitlesFrame showContent frame={PAGE_FRAME}>
+    <SubtitlesFrame
+      showContent
+      frame={PAGE_FRAME}
+      renderControls={(handle) => <LiveCaptionControls handle={handle} />}
+    >
       <div className="rf-live-caption-over-page pointer-events-none w-full">
         <LiveCaptionBox />
       </div>

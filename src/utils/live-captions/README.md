@@ -35,7 +35,7 @@ Connecting and opening the audio run at the same time.
 
 ## 1. Extension and server
 
-`wss://<API>/live-transcription?language=en|ja|zh`. The types are
+`wss://<API>/live-transcription`. The types are
 `ServerMessage` and `ServerEndReason` in `protocol.ts`; `parseServerMessage` checks what arrives and ignores
 what this version does not know.
 
@@ -44,17 +44,19 @@ what this version does not know.
 | binary frame      | 100 ms of 16 kHz mono PCM16, little-endian (`LIVE_AUDIO`), only after `ready` |
 | `{"type":"stop"}` | finish the last sentence, then end                                            |
 
-| Server sends                                      |                                                                |
-| ------------------------------------------------- | -------------------------------------------------------------- |
-| `ready {remainingSec}`                            | audio is taken from now on                                     |
-| `partial`, `final` `{text, offsetMs, durationMs}` | see 3                                                          |
-| `usage {audioMs, remainingSec}`                   | minutes as they are used                                       |
-| `ended {reason, remainingSec}`                    | the last message; `remainingSec` is null where it is not known |
+| Server sends                                                 |                                                                |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| `ready {remainingSec}`                                       | audio is taken from now on                                     |
+| `partial`, `final` `{text, offsetMs, durationMs, language?}` | see 3                                                          |
+| `usage {audioMs, remainingSec}`                              | minutes as they are used                                       |
+| `ended {reason, remainingSec}`                               | the last message; `remainingSec` is null where it is not known |
 
 - Every connection begins with `{"type":"auth","tokens":[…]}`, the values of the site's session cookies. An
   extension's WebSocket carries no `SameSite=Lax` cookie, which its `fetch` does. There can be several, as
   staging and production share a domain: the server takes the one it signed. They go in a frame and not in the
   URL, which servers log.
+- Nobody picks the language: the server tells English, Japanese and Chinese apart, also when it changes within a
+  connection, and names it in `language` (`en`, `ja` or `zh`) once it is sure.
 - Silence is not sent, so it uses no minutes. Offsets count the audio sent on this connection.
 - `ended` with `server_shutdown`, or a close with no `ended`, makes the extension connect again. Every other
   reason ends the session and is shown to the reader.
@@ -88,22 +90,24 @@ players are mixed, and a muted one is read when nothing is heard. Safari has nei
 
 `LiveCaptionsEvent`, sent to the top frame of the captioned tab only.
 
-| Event                  |                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listening {language}` | A new run of captions: forget the earlier ones. `language` is what is spoken, for machine translation. Sent again when the language changes |
-| `partial {text}`       | The current utterance from its start; the next event replaces it                                                                            |
-| `final {text}`         | The utterance as it stays. The next event begins another                                                                                    |
-| `ended {reason}`       | Once, last                                                                                                                                  |
+| Event                       |                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `connecting`                | A new run of captions: forget the earlier ones. Left out where the server is ready first |
+| `listening {resumed}`       | The server takes audio. A new run, unless `resumed` after `reconnecting`                 |
+| `reconnecting`              | The connection was lost and is tried again                                               |
+| `partial {text, language?}` | The current utterance from its start; the next event replaces it                         |
+| `final {text, language?}`   | The utterance as it stays. The next event begins another                                 |
+| `ended {reason}`            | Once, last                                                                               |
 
 A recognizer that tells settled words from unsettled ones can add that to `partial` as an optional field once the
 server sends it: older versions ignore fields they do not know.
 
-After a lost connection the last partial comes as a `final`, and there is no second `listening`.
+After a lost connection the last partial comes as a `final`.
 
 Before a start the page is asked with `liveCaptionsCanShow`. One that does not answer, as where the site is
 turned off, gets no captions and costs no minutes; the same goes for a `listening` that does not arrive.
 
-`LiveCaptionsState`, read with `liveCaptionsState`, is for controls: tab, language, phase, whether the tab is
+`LiveCaptionsState`, read with `liveCaptionsState`, is for controls: tab, phase, whether the tab is
 silent, and the seconds left.
 
 ## 4. Translation request
@@ -120,9 +124,9 @@ interface TranslationContext {
 ```
 
 - `options` also holds `onPartial` for streaming and an `AbortSignal`.
-- Machine translators ignore the context. The source language is the one in `listening`, not the setting:
-  after a change the setting is ahead of what is being recognized.
-- `previousSentences` starts empty at every `listening`.
+- Machine translators ignore the context. The source language is the one last heard, not the setting of page
+  translation; until one is heard, the translator finds it out.
+- `previousSentences` starts empty at every new run.
 - While a sentence is being said, a translation that only adds to the one shown is shown at once. One that
   rewords it waits until the shown wording has been there 2 s: machine translators reword nearly every
   longer text. The mark at the end of a translation is left out until the sentence ends.
@@ -134,15 +138,18 @@ interface TranslationContext {
 
 ## 5. Caption box
 
-`LiveCaption` in `content-runtime/live-captions/atoms.ts`: `{lines, layer, notice?}`, or null for nothing to
-show. A line is `{key, text, translation}`.
+`LiveCaption` in `content-runtime/live-captions/atoms.ts`: `{lines, layer, status?, notice?, end?, language?}`, or null
+while captions are off. A line is `{key, text, translation}`.
 
 - `key` is `f<n>` while sentence `n` is forming and `c<n>` once it is final, so the box keeps its place.
 - A `c` line's `text` never changes. `translation` is empty until there is one.
-- Before the first words, one line with the key `listening` says so.
+- `status` is `connecting`, then `listening` until the first words, and `reconnecting` over the caption that was there.
+- `end` says why captions stopped or did not start, with the one thing to do about it (`notice-action.ts`). The popup
+  says the same for its tab, and before a start what the account lacks.
+- Stopping is possible in the popup and over the captions, where the controls show as the pointer moves.
 - `layer` is `player` where the page has a video subtitles layer to see, otherwise `page`. The top frame alone
   shows captions, so a tab never has two boxes.
-- `notice` takes the translation's row while translations fail. Why captions ended is a toast (`notices.ts`),
-  and connection and minutes are in the popup: the box repeats none of it.
-- Font, colours and position are the video subtitles' settings. The spoken language, what is shown and
-  `translateWhileSpeaking` are `liveCaptions` in the config.
+- `notice` takes the translation's row while translations fail. Minutes are in the popup only.
+- Font, colours and position are the video subtitles' settings. While the original has the
+  default size and colour, it is shown smaller and dimmer than its translation. What is shown and
+  `translateWhileSpeaking` are `liveCaptions` in the config, set on the options page.

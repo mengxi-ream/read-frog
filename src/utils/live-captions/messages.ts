@@ -2,7 +2,6 @@ import type {
   LiveCaptionsCapture,
   LiveCaptionsEndReason,
   LiveCaptionsEvent,
-  LiveCaptionsLanguage,
   LiveCaptionsNotice,
   LiveCaptionsStartResponse,
   LiveCaptionsState,
@@ -13,6 +12,10 @@ interface LiveCaptionsProtocolMap {
   // live captions: the popup starts and stops a tab's capture
   liveCaptionsStart: (data: { tabId: number }) => LiveCaptionsStartResponse
   liveCaptionsStop: () => void
+  /** From the page, for its own tab, after captions stopped there. */
+  liveCaptionsRestart: () => void
+  /** Why captions last stopped on a tab, until they start again or its page changes. */
+  liveCaptionsLastNotice: (data: { tabId: number }) => LiveCaptionsNotice | null
   /** The one session there is, whichever tab it captions. */
   liveCaptionsState: () => LiveCaptionsState | null
   // the offscreen document reports through the background, which alone can reach a tab
@@ -29,7 +32,6 @@ interface LiveCaptionsProtocolMap {
     data: LiveCaptionsCapture & { streamId: string },
   ) => LiveCaptionsStartResponse
   liveCaptionsOffscreenStop: (data: { reason: LiveCaptionsEndReason }) => void
-  liveCaptionsOffscreenLanguage: (data: { language: LiveCaptionsLanguage }) => void
   liveCaptionsOffscreenState: () => LiveCaptionsState | null
 }
 

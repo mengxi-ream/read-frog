@@ -14,7 +14,6 @@ vi.mock("@/utils/atoms/storage-adapter", () => ({
 }))
 
 const SPOKEN: LiveCaption["lines"] = [{ key: "f0", text: "hello there", translation: "你好" }]
-const LISTENING: LiveCaption["lines"] = [{ key: "listening", text: "listening", translation: "" }]
 
 function renderBox(
   lines: LiveCaption["lines"],
@@ -24,11 +23,11 @@ function renderBox(
   const setDisplayMode = (mode: typeof displayMode) =>
     store.set(configAtom, {
       ...DEFAULT_CONFIG,
-      liveCaptions: { ...DEFAULT_CONFIG.liveCaptions, sourceLanguage: "ja", displayMode: mode },
+      liveCaptions: { ...DEFAULT_CONFIG.liveCaptions, displayMode: mode },
     })
   setDisplayMode(displayMode)
   const setLines = (next: LiveCaption["lines"]) =>
-    store.set(liveCaptionAtom, { lines: next, layer: "page" })
+    store.set(liveCaptionAtom, { lines: next, layer: "page", language: "ja" })
   setLines(lines)
 
   const { container } = render(
@@ -66,16 +65,22 @@ describe("LiveCaptionBox settings", () => {
     expect(original).toHaveTextContent("hello there")
   })
 
-  it("says it is listening with the original hidden, then waits unseen for a translation", () => {
-    const { box, translation, setLines } = renderBox(LISTENING, "translationOnly")
-    expect(translation).toHaveTextContent("listening")
-    expect(box.dataset.idle).toBe("false")
-
-    act(() => setLines([{ key: "f0", text: "hello", translation: "" }]))
+  it("waits unseen for a translation with the original hidden", () => {
+    const { box, translation, setLines } = renderBox(
+      [{ key: "f0", text: "hello", translation: "" }],
+      "translationOnly",
+    )
     expect(box.dataset.idle).toBe("true")
 
     act(() => setLines(SPOKEN))
     expect(box.dataset.idle).toBe("false")
     expect(translation).toHaveTextContent("你好")
+  })
+
+  it("forgets the last translation once nothing is said", () => {
+    const { translation, setLines } = renderBox(SPOKEN, "bilingual")
+    act(() => setLines([]))
+    act(() => setLines([{ key: "f1", text: "next", translation: "" }]))
+    expect(translation).toHaveTextContent("")
   })
 })

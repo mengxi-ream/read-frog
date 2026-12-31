@@ -1,12 +1,17 @@
-import type { LiveCaption } from "./atoms"
+import type { LiveCaption, LiveCaptionEnd, LiveCaptionStatus } from "./atoms"
 import type { CaptionLine, TranslateCaption } from "@/utils/live-captions/caption-pipeline"
-import type { LiveCaptionsEvent, LiveCaptionsLanguage } from "@/utils/live-captions/protocol"
+import type {
+  LiveCaptionsEvent,
+  LiveCaptionsLanguage,
+  LiveCaptionsNotice,
+} from "@/utils/live-captions/protocol"
 import { subtitlesPositionAtom, subtitlesStore } from "@/entrypoints/subtitles.content/atoms"
 import { configAtom } from "@/utils/atoms/config"
 import { getLocalConfig } from "@/utils/config/storage"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
 import { createCaptionPipeline } from "@/utils/live-captions/caption-pipeline"
+import { getNoticeAction } from "@/utils/live-captions/notice-action"
 import { translateCaption } from "@/utils/live-captions/translate-caption"
 import { createLogger } from "@/utils/logging/logger"
 import { liveCaptionAtom } from "./atoms"
@@ -19,6 +24,8 @@ const log = createLogger("content-runtime/live-captions")
 const MAX_VISIBLE_LINES = 2
 /** How long the last caption stays once nothing follows it. */
 const FINAL_HOLD_MS = 6_000
+/** Long enough to read why captions stopped and reach for the button. */
+export const NOTICE_HOLD_MS = 15_000
 
 /**
  * Whether the newest sentence that is done with has no translation, though the pipeline tried
@@ -30,6 +37,8 @@ function isTranslationFailing(lines: CaptionLine[]): boolean {
 
 export interface LiveCaptionsSession {
   handleEvent: (event: LiveCaptionsEvent) => void
+  /** Says why captions stopped or did not start, where they would be. */
+  showNotice: (notice: LiveCaptionsNotice) => void
   destroy: () => void
 }
 
@@ -54,18 +63,29 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
   let lines: LiveCaption["lines"] = []
   let failing = false
   let firstUnseen = 0
-  let language: LiveCaptionsLanguage = "en"
+  let language: LiveCaptionsLanguage | undefined
+  let running = false
+  let status: LiveCaptionStatus | undefined
+  let ended: LiveCaptionEnd | undefined
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
   // The layer is chosen again on every caption: a player can come, go or hide meanwhile.
   const render = () => {
-    if (lines.length === 0) {
+    if (!running && !ended) {
       subtitlesStore.set(liveCaptionAtom, null)
       return
     }
     const layer = isPlayerLayerVisible() ? "player" : "page"
     if (layer === "page") mountPageLayer()
     const notice = failing ? i18n.t("subtitles.state.translationFailing") : undefined
-    subtitlesStore.set(liveCaptionAtom, { lines, layer, notice })
+    subtitlesStore.set(liveCaptionAtom, {
+      lines,
+      layer,
+      status,
+      notice,
+      end: ended,
+      language,
+    })
   }
   const show = (next: LiveCaption["lines"], nextFailing = false) => {
     clearTimeout(holdTimer)
@@ -109,10 +129,44 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     pipeline.reset()
     firstUnseen = 0
   }
+  const begin = (next: LiveCaptionStatus) => {
+    reset()
+    language = undefined
+    clearTimeout(noticeTimer)
+    ended = undefined
+    running = true
+    status = next
+    show([])
+  }
   const end = () => {
     reset()
+    clearTimeout(noticeTimer)
+    ended = undefined
+    running = false
+    status = undefined
     show([])
     unmountPageLayer()
+  }
+
+  const showNotice = (notice: LiveCaptionsNotice) => {
+    // A start refused on the tab that is running leaves it running.
+    if (running) return
+    clearTimeout(noticeTimer)
+    const shown: LiveCaptionEnd = {
+      message: i18n.t(`liveCaptions.notice.${notice}`),
+      action: null,
+      dismiss: end,
+    }
+    ended = shown
+    render()
+    noticeTimer = setTimeout(end, NOTICE_HOLD_MS)
+    void getNoticeAction(notice)
+      .then((action) => {
+        if (ended !== shown || !action) return
+        ended = { ...shown, action }
+        render()
+      })
+      .catch((error: unknown) => log.warn("no action for a notice", { error }))
   }
 
   document.addEventListener("fullscreenchange", render)
@@ -120,18 +174,33 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
   return {
     handleEvent(event) {
       switch (event.kind) {
+        case "connecting":
+          begin("connecting")
+          return
         case "listening":
-          reset()
-          language = event.language
-          show([{ key: "listening", text: i18n.t("subtitles.state.listening"), translation: "" }])
+          if (!event.resumed) {
+            begin("listening")
+            return
+          }
+          status = undefined
+          render()
+          return
+        case "reconnecting":
+          status = "reconnecting"
+          render()
           return
         case "ended":
           end()
           return
         default:
+          // Words also mean a page that missed the start, as after the extension updates.
+          running = true
+          if (status === "connecting" || status === "listening") status = undefined
+          if (event.text && event.language) language = event.language
           pipeline.handleEvent(event)
       }
     },
+    showNotice,
     destroy() {
       document.removeEventListener("fullscreenchange", render)
       stopFollowingConfig()

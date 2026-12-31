@@ -32,8 +32,6 @@ export const RESUME_UNSENT_BYTES = BYTES_PER_SECOND
 export interface LiveCaptionsSession {
   /** Rejects when the audio can't be read, and then sends no `ended`. */
   start: () => Promise<void>
-  /** Moves to a new connection for this language, and keeps the audio. */
-  setLanguage: (language: LiveCaptionsLanguage) => void
   /** "stopped" lets the last sentence finish; any other reason ends at once. */
   stop: (reason: LiveCaptionsEndReason) => void
   state: () => Omit<LiveCaptionsState, "tabId">
@@ -43,14 +41,12 @@ export interface LiveCaptionsSession {
 /** Sends one source's audio to the server and reports what comes back, across lost connections. */
 export function createLiveCaptionsSession({
   source,
-  language,
   connect,
   onEvent,
 }: {
   source: AudioSource
-  language: LiveCaptionsLanguage
   /** Called again for each new connection. */
-  connect: (language: LiveCaptionsLanguage) => WebSocket
+  connect: () => WebSocket
   /** `ended` comes once, last. */
   onEvent: (event: LiveCaptionsEvent) => void
 }): LiveCaptionsSession {
@@ -68,7 +64,7 @@ export function createLiveCaptionsSession({
   /** When this connection became ready. */
   let readyAt: number | null = null
   let wasReady = false
-  let lastPartial = ""
+  let lastPartial: { text: string; language?: LiveCaptionsLanguage } | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let skipped = false
   let ended = false
@@ -87,8 +83,8 @@ export function createLiveCaptionsSession({
 
   /** The server's word on this sentence is lost with the connection: keep what it had. */
   const keepLastPartial = () => {
-    if (lastPartial) onEvent({ kind: "final", text: lastPartial })
-    lastPartial = ""
+    if (lastPartial) onEvent({ kind: "final", ...lastPartial })
+    lastPartial = null
   }
 
   const reconnect = () => {
@@ -108,7 +104,10 @@ export function createLiveCaptionsSession({
       return
     }
     failures++
-    if (wasReady) phase = "reconnecting"
+    if (wasReady && phase !== "reconnecting") {
+      phase = "reconnecting"
+      onEvent({ kind: "reconnecting" })
+    }
     timer = setTimeout(open, delay)
   }
 
@@ -130,7 +129,7 @@ export function createLiveCaptionsSession({
         readyAt = Date.now()
         mark("ready")
         phase = "listening"
-        if (!wasReady) onEvent({ kind: "listening", language })
+        onEvent({ kind: "listening", resumed: wasReady })
         wasReady = true
         sendHeld()
       })
@@ -147,18 +146,18 @@ export function createLiveCaptionsSession({
           finish(end.reason)
         }
       })
-      .with({ type: "partial" }, { type: "final" }, ({ type, text, ...span }) => {
+      .with({ type: "partial" }, { type: "final" }, ({ type, text, language, ...span }) => {
         failures = 0
         mark(`first-${type}`)
-        lastPartial = type === "partial" ? text : ""
+        lastPartial = type === "partial" ? { text, language } : null
         lags[type].push(clock.lagMs(span))
-        onEvent({ kind: type, text })
+        onEvent({ kind: type, text, language })
       })
       .exhaustive()
   }
 
   function open() {
-    const opened = connect(language)
+    const opened = connect()
     socket = opened
     skipped = false
     clock.reset()
@@ -197,6 +196,7 @@ export function createLiveCaptionsSession({
       try {
         await source.start({ onChunk, onEnded: finish })
         mark("audio-open")
+        if (!ended && phase === "connecting") onEvent({ kind: "connecting" })
       } catch (error) {
         // Stopped meanwhile, which is not the source failing.
         if (ended || phase === "stopping") return
@@ -208,22 +208,6 @@ export function createLiveCaptionsSession({
         opened?.close()
         throw error
       }
-    },
-    setLanguage(next) {
-      if (ended || phase === "stopping" || next === language) return
-      language = next
-      clearTimeout(timer)
-      keepLastPartial()
-      const last = socket
-      socket = null
-      if (sending) last?.send(STOP_FRAME)
-      sending = false
-      last?.close()
-      phase = "connecting"
-      wasReady = false
-      readyAt = null
-      failures = 0
-      open()
     },
     stop(reason) {
       if (ended) return
@@ -246,7 +230,7 @@ export function createLiveCaptionsSession({
       socket.send(STOP_FRAME)
       timer = setTimeout(() => finish("stopped"), STOP_TIMEOUT_MS)
     },
-    state: () => ({ language, phase, silent: gate.isSilent(), remainingSec }),
+    state: () => ({ phase, silent: gate.isSilent(), remainingSec }),
     stats: () => ({
       phase,
       sentMs: clock.sentMs(),

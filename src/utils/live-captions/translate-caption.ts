@@ -23,8 +23,8 @@ const SOURCE_LANGUAGE_TAGS = { en: "en", ja: "ja", zh: "zh-Hans" } as const
 
 export interface CaptionSource {
   pageTitle: string
-  /** What the viewer said is spoken, which need not be the source language in the settings. */
-  language: keyof typeof SOURCE_LANGUAGE_TAGS
+  /** What was heard, which need not be the source language in the settings. */
+  language?: keyof typeof SOURCE_LANGUAGE_TAGS
 }
 
 /**
@@ -47,7 +47,10 @@ export async function translateCaption(
 
   const config: Config = {
     ...storedConfig,
-    language: { ...storedConfig.language, sourceCode: SOURCE_LANGUAGE_TAGS[language] },
+    language: {
+      ...storedConfig.language,
+      sourceCode: language ? SOURCE_LANGUAGE_TAGS[language] : "auto",
+    },
   }
   const videoContext: SubtitlesVideoContext = { videoTitle: pageTitle, subtitlesTextContent: "" }
 

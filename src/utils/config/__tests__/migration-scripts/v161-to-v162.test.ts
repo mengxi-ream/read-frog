@@ -8,7 +8,6 @@ describe("v161-to-v162 migration", () => {
     expect(migrate(config)).toEqual({
       uiLanguage: "auto",
       liveCaptions: {
-        sourceLanguage: "en",
         displayMode: "bilingual",
         translateWhileSpeaking: true,
       },
@@ -18,7 +17,7 @@ describe("v161-to-v162 migration", () => {
   })
 
   it("returns a config that has them already, or is not a config, as it is", () => {
-    const saved = { liveCaptions: { sourceLanguage: "ja", displayMode: "translationOnly" } }
+    const saved = { liveCaptions: { displayMode: "translationOnly" } }
 
     expect(migrate(saved)).toBe(saved)
     expect(migrate(null)).toBeNull()

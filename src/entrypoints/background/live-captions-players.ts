@@ -19,7 +19,6 @@ export function createPlayersBackend(
       }
     },
     stop: async (reason) => host.stop(reason),
-    setLanguage: async (language) => host.setLanguage(language),
     state: async () => host.state(),
   }
 }

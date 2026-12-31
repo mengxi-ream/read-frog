@@ -1,10 +1,15 @@
+import type { SubtitleTextStyle } from "@/types/config/subtitles"
 import type { CaptionRow, LiveCaptionDisplay } from "@/utils/live-captions/caption-display"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { subtitlesHoveredAtom } from "@/entrypoints/subtitles.content/learning/atoms"
 import { getTextStyleVars } from "@/entrypoints/subtitles.content/ui/subtitle-lines"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { SUBTITLES_VIEW_CLASS } from "@/utils/constants/subtitles"
+import {
+  DEFAULT_FONT_SCALE,
+  DEFAULT_SUBTITLE_COLOR,
+  SUBTITLES_VIEW_CLASS,
+} from "@/utils/constants/subtitles"
 import { getLanguageDirectionAndLang } from "@/utils/content/language-direction"
 import {
   diffRow,
@@ -14,11 +19,25 @@ import {
   splitWords,
 } from "@/utils/live-captions/caption-display"
 import { liveCaptionAtom } from "../atoms"
+import { LiveCaptionEndCard } from "./live-caption-end-card"
+import { LiveCaptionStatusPill } from "./live-caption-status-pill"
 
 /** Fade the box out after this long with no new caption; the next line brings it back. */
 const RF_LIVE_CAPTION_SILENCE_MS = 5_000
 /** A long sentence takes a second line; past that its start scrolls away. */
 const MAX_ROW_LINES = 2
+
+/**
+ * The translation is what is read here, so the original steps back: smaller and dimmer, as long as
+ * its size and colour are the defaults. A style the reader chose is left as it is.
+ */
+const QUIET_ORIGINAL = { fontScale: 82, color: "rgba(255, 255, 255, 0.76)" }
+function getOriginalStyle(main: SubtitleTextStyle): SubtitleTextStyle {
+  const untouched =
+    main.fontScale === DEFAULT_FONT_SCALE &&
+    main.color.toUpperCase() === DEFAULT_SUBTITLE_COLOR.toUpperCase()
+  return untouched ? { ...main, ...QUIET_ORIGINAL } : main
+}
 
 /**
  * Drives one row's host node imperatively: appends newly spoken units, keeps a
@@ -129,7 +148,7 @@ export function LiveCaptionBox() {
   const notice = caption?.notice
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
-  const { displayMode, sourceLanguage } = useAtomValue(configFieldsAtomMap.liveCaptions)
+  const { displayMode } = useAtomValue(configFieldsAtomMap.liveCaptions)
   const setHovered = useSetAtom(subtitlesHoveredAtom)
   const { translationPosition, container } = style
 
@@ -175,9 +194,9 @@ export function LiveCaptionBox() {
     if (zhHostRef.current && zhRowRef.current)
       animators.current.zh ??= createRowAnimator(zhHostRef.current, zhRowRef.current, "", isReduced)
 
-    // Only ended/silence (lines === null) clears the rows; otherwise the selection
+    // Only silence, a new run or the end (no lines) clears the rows; otherwise the selection
     // carries the last frame forward so the translation row holds and never regresses.
-    const view = lines
+    const view = lines?.length
       ? selectLiveCaptionDisplay(lines, shownRef.current)
       : { original: null, translation: null }
     shownRef.current = view
@@ -194,8 +213,6 @@ export function LiveCaptionBox() {
       return
     }
     if (box) box.dataset.idle = "false"
-    // Until the first words come, this is all that says captions are on.
-    if (lines?.[0]?.key === "listening") return
     silenceTimer.current = setTimeout(() => {
       if (box) box.dataset.idle = "true"
     }, RF_LIVE_CAPTION_SILENCE_MS)
@@ -204,9 +221,17 @@ export function LiveCaptionBox() {
   const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
 
   return (
-    <div className={`${SUBTITLES_VIEW_CLASS} pointer-events-none w-full pb-3`}>
+    <div
+      className={`${SUBTITLES_VIEW_CLASS} pointer-events-none flex w-full flex-col items-center gap-1.5 pb-3`}
+    >
+      {caption?.status && <LiveCaptionStatusPill status={caption.status} />}
+      {caption?.end && <LiveCaptionEndCard end={caption.end} />}
       <div
         ref={boxRef}
+        // Before the first words, and after the last, it would leave a gap under what is said here.
+        hidden={
+          !!caption?.end || caption?.status === "connecting" || caption?.status === "listening"
+        }
         className="rf-live-caption-box pointer-events-auto"
         style={{ backgroundColor: `rgba(0, 0, 0, ${container.backgroundOpacity / 100})` }}
         onPointerEnter={() => setHovered(true)}
@@ -217,11 +242,11 @@ export function LiveCaptionBox() {
             ref={srcRowRef}
             className="subtitles-main rf-live-caption-row"
             style={{
-              ...getTextStyleVars(style.main),
+              ...getTextStyleVars(getOriginalStyle(style.main)),
               order: translationAbove ? 2 : 1,
               display: showMain ? undefined : "none",
             }}
-            lang={sourceLanguage}
+            lang={caption?.language}
           >
             <div ref={srcHostRef} className="rf-live-caption-host" />
           </div>

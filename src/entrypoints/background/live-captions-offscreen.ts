@@ -32,8 +32,6 @@ export function createOffscreenBackend(): LiveCaptionsBackend {
     // No offscreen document, no session.
     stop: (reason) =>
       sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { reason }).catch(() => {}),
-    setLanguage: (language) =>
-      sendLiveCaptionsMessage("liveCaptionsOffscreenLanguage", { language }).catch(() => {}),
     state: () => sendLiveCaptionsMessage("liveCaptionsOffscreenState").catch(() => null),
   }
 }

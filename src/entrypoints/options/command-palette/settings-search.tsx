@@ -14,6 +14,7 @@ import {
 import { configAtom } from "@/utils/atoms/config"
 import { getBetaFeatureById, isBetaFeatureAvailable } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
+import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
 import { hasSidePanel } from "@/utils/side-panel"
 import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
@@ -56,6 +57,7 @@ export function SettingsSearch() {
         const betaFeature = getBetaFeatureById(item.betaFeatureId)
         if (!betaFeature || !isBetaFeatureAvailable(betaFeature)) continue
       }
+      if (item.gate === "liveCaptions" && !HAS_LIVE_CAPTIONS) continue
       if (item.gate === "pdfViewerButton" && !hasPdfViewerButton()) continue
       const existing = groups.get(item.pageKey)
       if (existing) {

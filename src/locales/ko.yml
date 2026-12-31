@@ -17,10 +17,15 @@ dataTypes:
   number: 숫자
 liveCaptionsCommand: "실시간 자막 시작 또는 중지"
 liveCaptions:
+  action:
+    restart: "다시 시작"
+    moveHere: "이 탭으로 옮기기"
+    reload: "새로고침"
+    dismiss: "닫기"
   notice:
     stopped: "실시간 자막이 중지되었습니다"
     replaced: "다른 탭에서 실시간 자막을 시작하여 여기에서는 중지되었습니다"
-    navigated: "페이지가 바뀌어 실시간 자막이 중지되었습니다. Read Frog 아이콘을 클릭하면 다시 시작할 수 있습니다"
+    navigated: "페이지가 바뀌어 실시간 자막이 중지되었습니다"
     audio_ended: "탭의 소리가 끝나 실시간 자막이 중지되었습니다"
     connection_lost: "연결이 끊겨 실시간 자막이 중지되었습니다. 다시 시작해 주세요"
     quota_exhausted: "이번 달 AI 자막 시간을 모두 사용하여 실시간 자막이 중지되었습니다"
@@ -300,15 +305,14 @@ popup:
         current: 현재 번역만 모드
         action: 클릭하여 이중 언어로 전환
   liveCaptions:
-    language: 음성 언어
-    chinese: 중국어
-    translateWhileSpeaking: 문장이 끝나기 전에 번역
-    start: "실시간 자막"
-    stop: "실시간 자막 중지"
+    title: "실시간 자막"
+    start: "시작"
+    stop: "중지"
+    cancel: "취소"
     status:
       connecting: "연결 중…"
       listening: "듣는 중"
-      silent: "소리가 없어 일시 중지됨"
+      silent: "소리 없음, 시간 차감 안 됨"
       reconnecting: "다시 연결 중…"
       otherTab: "다른 탭에서 실행 중"
       remaining: "$1분 남음"
@@ -1975,6 +1979,15 @@ options:
   videoSubtitles:
     title: "비디오"
     pageDescription: 영상을 보면서 자막을 번역하고, 제공업체·스타일·요청 설정을 따로 지정하세요.
+    liveCaptions:
+      title: "실시간 자막"
+      displayModeDescription: "원문과 번역을 함께 표시하거나 번역만 표시합니다."
+      provider:
+        title: "번역 서비스"
+        description: "동영상 자막과 함께 사용하므로 여기서 바꾸면 둘 다 적용됩니다."
+      translateWhileSpeaking:
+        title: "문장이 끝나기 전에 번역"
+        description: "번역이 더 빨리 나타나고 말이 이어지면서 다듬어집니다. 끄면 문장이 끝난 뒤에 번역합니다."
     preference:
       title: 기본 설정
       enable:
@@ -2509,7 +2522,7 @@ subtitles:
     downloadSource: 원본 자막 다운로드
   state:
     loading: Read Frog 자막 로딩 중
-    listening: Read Frog가 듣는 중…
+    listening: "듣는 중입니다. 말소리가 들리면 자막이 나타납니다"
     translationFailing: 지금은 번역할 수 없습니다
     translating: 번역 중…
     error: 오류 발생

@@ -17,10 +17,15 @@ dataTypes:
   number: 数値
 liveCaptionsCommand: "ライブ字幕を開始または停止"
 liveCaptions:
+  action:
+    restart: "もう一度開始"
+    moveHere: "このタブに移す"
+    reload: "再読み込み"
+    dismiss: "閉じる"
   notice:
     stopped: "ライブ字幕を停止しました"
     replaced: "別のタブでライブ字幕を開始したため、ここでは停止しました"
-    navigated: "ページが変わったため、ライブ字幕を停止しました。Read Frog アイコンをクリックすると再開できます"
+    navigated: "ページが変わったため、ライブ字幕を停止しました"
     audio_ended: "タブの音声が終了したため、ライブ字幕を停止しました"
     connection_lost: "接続が切れたため、ライブ字幕を停止しました。もう一度開始してください"
     quota_exhausted: "今月の AI 字幕の利用時間を使い切ったため、ライブ字幕を停止しました"
@@ -300,15 +305,14 @@ popup:
         current: 現在は翻訳のみ
         action: クリックしてバイリンガルへ切り替え
   liveCaptions:
-    language: 話されている言語
-    chinese: 中国語
-    translateWhileSpeaking: 文の途中から翻訳する
-    start: "ライブ字幕"
-    stop: "ライブ字幕を停止"
+    title: "ライブ字幕"
+    start: "開始"
+    stop: "停止"
+    cancel: "キャンセル"
     status:
       connecting: "接続中…"
       listening: "聞き取り中"
-      silent: "音声がないため一時停止中"
+      silent: "音声なし（時間は消費されません）"
       reconnecting: "再接続中…"
       otherTab: "別のタブで実行中"
       remaining: "残り $1 分"
@@ -1975,6 +1979,15 @@ options:
   videoSubtitles:
     title: "動画"
     pageDescription: 視聴しながら字幕を翻訳します。プロバイダー・スタイル・リクエスト設定は個別に指定できます。
+    liveCaptions:
+      title: "ライブ字幕"
+      displayModeDescription: "原文と訳文を並べて表示するか、訳文だけを表示します。"
+      provider:
+        title: "翻訳サービス"
+        description: "動画字幕と共通です。ここで変更すると両方に反映されます。"
+      translateWhileSpeaking:
+        title: "文の途中から翻訳する"
+        description: "訳文が早く表示され、話が進むにつれて修正されます。オフにすると、文が終わってから翻訳します。"
     preference:
       title: 基本設定
       enable:
@@ -2509,7 +2522,7 @@ subtitles:
     downloadSource: 元字幕をダウンロード
   state:
     loading: Read Frog 字幕読み込み中
-    listening: Read Frog が聞き取り中…
+    listening: "聞き取り中です。話し声がすると字幕が出ます"
     translationFailing: 現在、翻訳できません
     translating: 翻訳中…
     error: エラーが発生しました

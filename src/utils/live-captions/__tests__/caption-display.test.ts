@@ -55,13 +55,6 @@ describe("selectLiveCaptionDisplay", () => {
     const next = selectLiveCaptionDisplay([line("c0", "a.", "")], first)
     expect(next.translation).toEqual({ key: "s0", text: "你好" })
   })
-
-  it("resets the held translation on the listening placeholder", () => {
-    const prev = selectLiveCaptionDisplay([line("f0", "a", "你好")])
-    const view = selectLiveCaptionDisplay([line("listening", "Listening…", "")], prev)
-    expect(view.original).toEqual({ key: "listening", text: "Listening…" })
-    expect(view.translation).toBeNull()
-  })
 })
 
 describe("splitWords / splitGraphemes", () => {

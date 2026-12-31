@@ -224,7 +224,6 @@ const SETTINGS: readonly Setting[] = [
   at("connectedApps.anki.url"),
   at("connectedApps.anki.secretKey", { absent: null }),
 
-  at("liveCaptions.sourceLanguage"),
   at("liveCaptions.displayMode"),
   at("liveCaptions.translateWhileSpeaking"),
 ]

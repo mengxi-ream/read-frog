@@ -564,7 +564,6 @@ export const testSeries: TestSeriesObject = {
         },
       },
       liveCaptions: {
-        sourceLanguage: "en",
         displayMode: "bilingual",
         translateWhileSpeaking: true,
       },
@@ -1068,7 +1067,6 @@ export const testSeries: TestSeriesObject = {
         },
       },
       liveCaptions: {
-        sourceLanguage: "en",
         displayMode: "bilingual",
         translateWhileSpeaking: true,
       },
@@ -1675,7 +1673,6 @@ export const testSeries: TestSeriesObject = {
         },
       },
       liveCaptions: {
-        sourceLanguage: "en",
         displayMode: "bilingual",
         translateWhileSpeaking: true,
       },
@@ -2178,7 +2175,6 @@ export const testSeries: TestSeriesObject = {
         },
       },
       liveCaptions: {
-        sourceLanguage: "en",
         displayMode: "bilingual",
         translateWhileSpeaking: true,
       },
@@ -2737,7 +2733,6 @@ export const testSeries: TestSeriesObject = {
         },
       },
       liveCaptions: {
-        sourceLanguage: "en",
         displayMode: "bilingual",
         translateWhileSpeaking: true,
       },

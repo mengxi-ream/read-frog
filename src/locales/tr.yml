@@ -17,10 +17,15 @@ dataTypes:
   number: Sayı
 liveCaptionsCommand: "Canlı altyazıları başlat veya durdur"
 liveCaptions:
+  action:
+    restart: "Yeniden başlat"
+    moveHere: "Buraya taşı"
+    reload: "Yenile"
+    dismiss: "Kapat"
   notice:
     stopped: "Canlı altyazılar durduruldu"
     replaced: "Canlı altyazılar başka bir sekmede başlatıldığı için burada durduruldu"
-    navigated: "Sayfa değiştiği için canlı altyazılar durduruldu. Yeniden başlatmak için Read Frog simgesine tıklayın"
+    navigated: "Sayfa değiştiği için canlı altyazılar durduruldu"
     audio_ended: "Sekmenin sesi bittiği için canlı altyazılar durduruldu"
     connection_lost: "Canlı altyazılar durduruldu: bağlantı koptu. Yeniden başlatmayı deneyin"
     quota_exhausted: "Canlı altyazılar durduruldu: bu ayki yapay zekâ altyazı dakikaları bitti"
@@ -300,15 +305,14 @@ popup:
         current: "Geçerli mod: Yalnızca çeviri"
         action: İki dilli moda geçmek için tıklayın
   liveCaptions:
-    language: Konuşma dili
-    chinese: Çince
-    translateWhileSpeaking: Cümle bitmeden çevir
-    start: "Canlı altyazılar"
-    stop: "Canlı altyazıları durdur"
+    title: "Canlı altyazılar"
+    start: "Başlat"
+    stop: "Durdur"
+    cancel: "İptal"
     status:
       connecting: "Bağlanıyor…"
       listening: "Dinleniyor"
-      silent: "Ses olmadığı için duraklatıldı"
+      silent: "Ses yok, dakika harcanmıyor"
       reconnecting: "Yeniden bağlanıyor…"
       otherTab: "Başka bir sekmede açık"
       remaining: "$1 dk kaldı"
@@ -1975,6 +1979,15 @@ options:
   videoSubtitles:
     title: "Videolar"
     pageDescription: İzlerken altyazıları çevirin; sağlayıcı, stil ve istek ayarları ayrı tutulur.
+    liveCaptions:
+      title: "Canlı altyazılar"
+      displayModeDescription: "Orijinali çevirisiyle birlikte ya da yalnızca çeviriyi gösterir."
+      provider:
+        title: "Çeviri hizmeti"
+        description: "Video altyazılarıyla ortaktır; buradaki değişiklik ikisine de uygulanır."
+      translateWhileSpeaking:
+        title: "Cümle bitmeden çevir"
+        description: "Çeviri daha erken görünür ve cümle ilerledikçe düzeltilir. Kapalıyken her cümle bittiğinde çevrilir."
     preference:
       title: Temel ayarlar
       enable:
@@ -2509,7 +2522,7 @@ subtitles:
     downloadSource: Kaynak altyazıları indir
   state:
     loading: Read Frog altyazılar yükleniyor
-    listening: Read Frog dinliyor…
+    listening: "Dinleniyor. Biri konuşunca altyazılar görünür"
     translationFailing: Çeviri şu anda çalışmıyor
     translating: Çevriliyor…
     error: Bir hata oluştu

@@ -406,7 +406,6 @@ export const DEFAULT_CONFIG: Config = {
     anki: { connected: false, url: DEFAULT_ANKI_CONNECT_URL },
   },
   liveCaptions: {
-    sourceLanguage: "en",
     displayMode: "bilingual",
     translateWhileSpeaking: true,
   },

@@ -3,7 +3,6 @@ import type {
   LiveCaptionsCapture,
   LiveCaptionsEndReason,
   LiveCaptionsEvent,
-  LiveCaptionsLanguage,
   LiveCaptionsStartResponse,
   LiveCaptionsState,
 } from "./protocol"
@@ -19,12 +18,11 @@ const log = createLogger("live-captions/session-host")
 const LIVE_TRANSCRIPTION_PATH = "/live-transcription"
 const STATS_LOG_INTERVAL_MS = 10_000
 
-function liveTranscriptionUrl(language: LiveCaptionsLanguage): URL {
+function liveTranscriptionUrl(): URL {
   const url = new URL(
     env.WXT_LIVE_TRANSCRIPTION_URL ?? `${env.WXT_API_URL}${LIVE_TRANSCRIPTION_PATH}`,
   )
   url.protocol = url.protocol.replace("http", "ws")
-  url.search = new URLSearchParams({ language }).toString()
   return url
 }
 
@@ -32,7 +30,6 @@ export interface LiveCaptionsHost {
   /** Ends the running session, if any, once there is a new one for a stop to reach. */
   start: (capture: LiveCaptionsCapture, source: AudioSource) => Promise<LiveCaptionsStartResponse>
   stop: (reason: LiveCaptionsEndReason) => void
-  setLanguage: (language: LiveCaptionsLanguage) => void
   state: () => LiveCaptionsState | null
 }
 
@@ -42,10 +39,7 @@ export function createLiveCaptionsHost(
 ): LiveCaptionsHost {
   let running: { tabId: number; session: LiveCaptionsSession } | null = null
 
-  async function startSession(
-    { tabId, language, sessionTokens }: LiveCaptionsCapture,
-    source: AudioSource,
-  ) {
+  async function startSession({ tabId, sessionTokens }: LiveCaptionsCapture, source: AudioSource) {
     // Debug level: it stays in this page's console and wakes no service worker.
     const statsLog = setInterval(() => log.debug("stats", session.stats()), STATS_LOG_INTERVAL_MS)
     const release = () => {
@@ -54,9 +48,8 @@ export function createLiveCaptionsHost(
     }
     const session: LiveCaptionsSession = createLiveCaptionsSession({
       source,
-      language,
-      connect: (spoken) => {
-        const socket = new WebSocket(liveTranscriptionUrl(spoken))
+      connect: () => {
+        const socket = new WebSocket(liveTranscriptionUrl())
         socket.addEventListener("open", () => socket.send(authFrame(sessionTokens)))
         return socket
       },
@@ -90,7 +83,6 @@ export function createLiveCaptionsHost(
       }
     },
     stop: (reason) => running?.session.stop(reason),
-    setLanguage: (language) => running?.session.setLanguage(language),
     state: () => (running ? { tabId: running.tabId, ...running.session.state() } : null),
   }
 }

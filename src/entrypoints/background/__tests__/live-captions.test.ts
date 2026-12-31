@@ -5,8 +5,7 @@ import type {
 } from "@/utils/live-captions/protocol"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
-import { browser, storage } from "#imports"
-import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { browser } from "#imports"
 
 type Handler = (message: { data?: unknown; sender: { tab?: { id: number } } }) => unknown
 
@@ -59,8 +58,8 @@ beforeEach(async () => {
     if (type === "liveCaptionsOffscreenState") return session
     if (type === "liveCaptionsOffscreenStop") session = null
     if (type === "liveCaptionsOffscreenStart") {
-      const { tabId, language } = data as LiveCaptionsState
-      session = { tabId, language, phase: "listening", silent: false, remainingSec: 600 }
+      const { tabId } = data as LiveCaptionsState
+      session = { tabId, phase: "listening", silent: false, remainingSec: 600 }
       return { ok: true }
     }
     return undefined
@@ -84,33 +83,14 @@ beforeEach(async () => {
 })
 
 describe("live captions in the background", () => {
-  it("starts on a tab in the chosen language and says it is running", async () => {
+  it("starts on a tab and says it is running", async () => {
     expect(await start(1)).toEqual({ ok: true })
     expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenStart", {
       tabId: 1,
-      language: "en",
       sessionTokens: ["signed.value"],
       streamId: "stream",
     })
     expect(await ask("liveCaptionsState")).toMatchObject({ tabId: 1, phase: "listening" })
-  })
-
-  it("passes on a language chosen while captions run, and no other change", async () => {
-    const save = (liveCaptions: Partial<typeof DEFAULT_CONFIG.liveCaptions>) =>
-      storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
-        ...DEFAULT_CONFIG,
-        liveCaptions: { ...DEFAULT_CONFIG.liveCaptions, ...liveCaptions },
-      })
-    await save({})
-    await start(1)
-    mocks.send.mockClear()
-
-    await save({ displayMode: "translationOnly" })
-    expect(mocks.send).not.toHaveBeenCalled()
-    await save({ displayMode: "translationOnly", sourceLanguage: "ja" })
-    expect(mocks.send).toHaveBeenCalledExactlyOnceWith("liveCaptionsOffscreenLanguage", {
-      language: "ja",
-    })
   })
 
   it("stops", async () => {
@@ -159,7 +139,7 @@ describe("live captions in the background", () => {
   it("stops when the page no longer takes captions", async () => {
     await start(1)
     canShow = false
-    ask("liveCaptionsRelay", { tabId: 1, event: { kind: "listening", language: "en" } })
+    ask("liveCaptionsRelay", { tabId: 1, event: { kind: "listening", resumed: false } })
     await vi.waitFor(() => expect(session).toBeNull())
     expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenStop", {
       reason: "page_unreachable",
@@ -197,5 +177,34 @@ describe("live captions in the background", () => {
       { tabId: 1, frameId: 0 },
     )
     expect(notices()).toEqual([{ notice: "quota_exhausted", tabId: 1, frameId: 0 }])
+  })
+
+  it("remembers why captions stopped on a tab until they start again or its page changes", async () => {
+    const last = (tabId: number) => ask("liveCaptionsLastNotice", { tabId })
+    const lose = () =>
+      ask("liveCaptionsRelay", { tabId: 1, event: { kind: "ended", reason: "connection_lost" } })
+
+    lose()
+    await vi.waitFor(async () => expect(await last(1)).toBe("connection_lost"))
+    expect(await last(2)).toBeNull()
+    await start(1)
+    expect(await last(1)).toBeNull()
+
+    lose()
+    await vi.waitFor(async () => expect(await last(1)).toBe("connection_lost"))
+    committed({ tabId: 1, frameId: 0 })
+    await vi.waitFor(async () => expect(await last(1)).toBeNull())
+  })
+
+  it("starts again on the tab whose page asks, and says there why it could not", async () => {
+    ask("liveCaptionsRestart", undefined, 3)
+    await vi.waitFor(() => expect(session).toMatchObject({ tabId: 3 }))
+
+    await ask("liveCaptionsStop")
+    getMediaStreamId.mockRejectedValueOnce(new Error("not invoked"))
+    ask("liveCaptionsRestart", undefined, 3)
+    await vi.waitFor(() =>
+      expect(notices()).toEqual([{ notice: "not_granted", tabId: 3, frameId: 0 }]),
+    )
   })
 })

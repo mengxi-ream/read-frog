@@ -28,7 +28,7 @@ describe("createLiveCaptionsHost", () => {
   it("signs in with the first frame of every connection, and not in its address", async () => {
     const host = createLiveCaptionsHost(() => {})
     const source = { start: async () => {}, stop: () => {} }
-    await host.start({ tabId: 1, language: "ja", sessionTokens: ["a.b", "c.d"] }, source)
+    await host.start({ tabId: 1, sessionTokens: ["a.b", "c.d"] }, source)
 
     FakeSocket.opened[0]!.dispatchEvent(new Event("open"))
     FakeSocket.opened[0]!.dispatchEvent(new Event("close"))
@@ -37,7 +37,7 @@ describe("createLiveCaptionsHost", () => {
 
     for (const { sent, url } of FakeSocket.opened) {
       expect(sent).toEqual(['{"type":"auth","tokens":["a.b","c.d"]}'])
-      expect(url.search).toBe("?language=ja")
+      expect(url.search).toBe("")
     }
     host.stop("replaced")
   })

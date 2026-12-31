@@ -17,10 +17,15 @@ dataTypes:
   number: Ədəd
 liveCaptionsCommand: "Canlı subtitrləri başlat və ya dayandır"
 liveCaptions:
+  action:
+    restart: "Yenidən başlat"
+    moveHere: "Bura keçir"
+    reload: "Yenilə"
+    dismiss: "Bağla"
   notice:
     stopped: "Canlı subtitrlər dayandırıldı"
     replaced: "Canlı subtitrlər başqa tabda başladıldığı üçün burada dayandırıldı"
-    navigated: "Səhifə dəyişdiyi üçün canlı subtitrlər dayandırıldı. Yenidən başlatmaq üçün Read Frog ikonasına klikləyin"
+    navigated: "Səhifə dəyişdiyi üçün canlı subtitrlər dayandırıldı"
     audio_ended: "Tabın səsi bitdiyi üçün canlı subtitrlər dayandırıldı"
     connection_lost: "Canlı subtitrlər dayandırıldı: bağlantı kəsildi. Yenidən başlatmağa cəhd edin"
     quota_exhausted: "Canlı subtitrlər dayandırıldı: bu ayın süni intellekt subtitri dəqiqələri bitib"
@@ -300,15 +305,14 @@ popup:
         current: Hazırda yalnız tərcümə göstərilir
         action: İkidilli rejimə keçmək üçün klikləyin
   liveCaptions:
-    language: Danışıq dili
-    chinese: Çincə
-    translateWhileSpeaking: Cümlə bitmədən tərcümə et
-    start: "Canlı subtitrlər"
-    stop: "Canlı subtitrləri dayandır"
+    title: "Canlı subtitrlər"
+    start: "Başlat"
+    stop: "Dayandır"
+    cancel: "Ləğv et"
     status:
       connecting: "Qoşulur…"
       listening: "Dinləyir"
-      silent: "Səs olmadığı üçün fasilədədir"
+      silent: "Səs yoxdur, dəqiqə sərf olunmur"
       reconnecting: "Yenidən qoşulur…"
       otherTab: "Başqa tabda aktivdir"
       remaining: "$1 dəq qalıb"
@@ -1980,6 +1984,15 @@ options:
   videoSubtitles:
     title: "Videolar"
     pageDescription: İzləyərkən subtitrləri ayrıca provayder, üslub və sorğu parametrləri ilə tərcümə edin.
+    liveCaptions:
+      title: "Canlı subtitrlər"
+      displayModeDescription: "Orijinalı tərcüməsi ilə birlikdə və ya yalnız tərcüməni göstərir."
+      provider:
+        title: "Tərcümə xidməti"
+        description: "Video subtitrləri ilə ortaqdır, buradakı dəyişiklik hər ikisinə tətbiq olunur."
+      translateWhileSpeaking:
+        title: "Cümlə bitmədən tərcümə et"
+        description: "Tərcümə daha tez görünür və cümlə davam etdikcə dəqiqləşir. Söndürüldükdə hər cümlə bitəndən sonra tərcümə olunur."
     preference:
       title: Əsas parametrlər
       enable:
@@ -2507,7 +2520,7 @@ subtitles:
     downloadSource: Orijinal subtitrləri endir
   state:
     loading: Read Frog subtitrləri yükləyir
-    listening: Read Frog dinləyir…
+    listening: "Dinləyir. Kimsə danışanda subtitrlər görünəcək"
     translationFailing: Tərcümə alınmır
     translating: Tərcümə edilir…
     error: Xəta baş verdi

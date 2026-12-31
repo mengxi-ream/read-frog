@@ -33,7 +33,7 @@ export interface SearchItem {
    * Found only where its section can show. sidePanel: in a browser with a side panel.
    * pdfViewerButton: in browsers whose own PDF viewer can show the button.
    */
-  gate?: "sidePanel" | "pdfViewerButton"
+  gate?: "sidePanel" | "pdfViewerButton" | "liveCaptions"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -802,6 +802,33 @@ const SETTING_ITEMS = [
     descriptionKey: "options.videoSubtitles.preference.pauseOnHover.description",
     pageKey: "options.videoSubtitles.title",
     sectionKey: "options.videoSubtitles.preference.title",
+  },
+  {
+    sectionId: "live-captions-display-mode",
+    route: "/video-subtitles",
+    titleKey: "options.videoSubtitles.style.displayMode.title",
+    descriptionKey: "options.videoSubtitles.liveCaptions.displayModeDescription",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.liveCaptions.title",
+    gate: "liveCaptions",
+  },
+  {
+    sectionId: "live-captions-provider",
+    route: "/video-subtitles",
+    titleKey: "options.videoSubtitles.liveCaptions.provider.title",
+    descriptionKey: "options.videoSubtitles.liveCaptions.provider.description",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.liveCaptions.title",
+    gate: "liveCaptions",
+  },
+  {
+    sectionId: "live-captions-translate-while-speaking",
+    route: "/video-subtitles",
+    titleKey: "options.videoSubtitles.liveCaptions.translateWhileSpeaking.title",
+    descriptionKey: "options.videoSubtitles.liveCaptions.translateWhileSpeaking.description",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.liveCaptions.title",
+    gate: "liveCaptions",
   },
   {
     // Its own page, drilled into from the Video Subtitles page's Subtitle style section.

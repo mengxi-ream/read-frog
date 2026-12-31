@@ -17,10 +17,15 @@ dataTypes:
   number: 数字
 liveCaptionsCommand: "开启或停止实时字幕"
 liveCaptions:
+  action:
+    restart: "重新开始"
+    moveHere: "换到这页"
+    reload: "刷新页面"
+    dismiss: "关闭"
   notice:
     stopped: "实时字幕已停止"
     replaced: "实时字幕已在另一个标签页开启，这里已停止"
-    navigated: "页面已刷新或跳转，实时字幕已停止。点陪读蛙图标可重新开启"
+    navigated: "页面已刷新或跳转，实时字幕已停止"
     audio_ended: "标签页的声音已结束，实时字幕已停止"
     connection_lost: "连接断开，实时字幕已停止，请重新开启"
     quota_exhausted: "本月 AI 字幕分钟数已用完，实时字幕已停止"
@@ -300,15 +305,14 @@ popup:
         current: 当前为仅译文
         action: 点击切换为双语对照
   liveCaptions:
-    language: 语音语言
-    chinese: 中文
-    translateWhileSpeaking: 话没说完就先翻译
-    start: 实时字幕
-    stop: 停止实时字幕
+    title: "实时字幕"
+    start: "开始"
+    stop: "停止"
+    cancel: "取消"
     status:
       connecting: "正在连接…"
       listening: "正在听"
-      silent: "没有声音，已暂停"
+      silent: "没有声音，不计时"
       reconnecting: "正在重连…"
       otherTab: "正在另一个标签页运行"
       remaining: "剩余 $1 分钟"
@@ -1985,6 +1989,15 @@ options:
   videoSubtitles:
     title: "视频"
     pageDescription: 边看边译视频字幕，并单独设置提供商、样式和请求参数。
+    liveCaptions:
+      title: "实时字幕"
+      displayModeDescription: "同时显示原文和译文，或者只显示译文。"
+      provider:
+        title: "翻译服务"
+        description: "和视频字幕共用，在这里修改，两边都会生效。"
+      translateWhileSpeaking:
+        title: "没说完就先翻译"
+        description: "译文出现得更早，会随着说话逐步修正。关闭后，等一句话说完再翻译。"
     preference:
       title: 基础设置
       enable:
@@ -2519,7 +2532,7 @@ subtitles:
     downloadSource: 下载原字幕
   state:
     loading: Read Frog 字幕加载中
-    listening: Read Frog 正在聆听…
+    listening: "正在听，有人说话就会出字幕"
     translationFailing: 暂时无法翻译
     translating: 翻译中…
     error: 发生错误

@@ -17,10 +17,15 @@ dataTypes:
   number: 數字
 liveCaptionsCommand: "開啟或停止即時字幕"
 liveCaptions:
+  action:
+    restart: "重新開始"
+    moveHere: "換到這頁"
+    reload: "重新整理"
+    dismiss: "關閉"
   notice:
     stopped: "即時字幕已停止"
     replaced: "即時字幕已在另一個分頁開啟，這裡已停止"
-    navigated: "頁面已重新整理或跳轉，即時字幕已停止。點陪讀蛙圖示可重新開啟"
+    navigated: "頁面已重新整理或跳轉，即時字幕已停止"
     audio_ended: "分頁的聲音已結束，即時字幕已停止"
     connection_lost: "連線中斷，即時字幕已停止，請重新開啟"
     quota_exhausted: "本月 AI 字幕分鐘數已用完，即時字幕已停止"
@@ -300,15 +305,14 @@ popup:
         current: 目前為僅譯文
         action: 點選切換為雙語對照
   liveCaptions:
-    language: 語音語言
-    chinese: 中文
-    translateWhileSpeaking: 話沒說完就先翻譯
-    start: "即時字幕"
-    stop: "停止即時字幕"
+    title: "即時字幕"
+    start: "開始"
+    stop: "停止"
+    cancel: "取消"
     status:
       connecting: "正在連線…"
       listening: "正在聽"
-      silent: "沒有聲音，已暫停"
+      silent: "沒有聲音，不計時"
       reconnecting: "正在重新連線…"
       otherTab: "正在另一個分頁執行"
       remaining: "剩餘 $1 分鐘"
@@ -1985,6 +1989,15 @@ options:
   videoSubtitles:
     title: "影片"
     pageDescription: 邊看邊譯影片字幕，並單獨設定提供者、樣式和請求參數。
+    liveCaptions:
+      title: "即時字幕"
+      displayModeDescription: "同時顯示原文和譯文，或只顯示譯文。"
+      provider:
+        title: "翻譯服務"
+        description: "與影片字幕共用，在這裡修改，兩邊都會生效。"
+      translateWhileSpeaking:
+        title: "沒說完就先翻譯"
+        description: "譯文更早出現，並隨著說話逐步修正。關閉後，等一句話說完再翻譯。"
     preference:
       title: 基礎設定
       enable:
@@ -2519,7 +2532,7 @@ subtitles:
     downloadSource: 下載原始字幕
   state:
     loading: 陪讀蛙字幕載入中
-    listening: 陪讀蛙正在聆聽…
+    listening: "正在聽，有人說話就會出現字幕"
     translationFailing: 暫時無法翻譯
     translating: 翻譯中…
     error: 發生錯誤

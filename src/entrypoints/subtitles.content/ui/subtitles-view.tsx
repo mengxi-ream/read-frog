@@ -4,6 +4,7 @@ import { IconGripHorizontal } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { Activity, useEffect } from "react"
 import { LiveCaptionBox } from "@/entrypoints/content-runtime/live-captions/ui/live-caption-box"
+import { LiveCaptionControls } from "@/entrypoints/content-runtime/live-captions/ui/live-caption-controls"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_BOX_CLASS, SUBTITLES_VIEW_CLASS } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
@@ -60,12 +61,32 @@ function SubtitlesContent() {
 
 interface SubtitlesFrameProps extends SubtitlesViewProps {
   frame?: SubtitlesFrameOptions
+  /** Puts the handle among other controls, which then decide when it shows. */
+  renderControls?: (handle: ReactNode) => ReactNode
   children: ReactNode
 }
 
 /** Places its children at the saved subtitle position, with the handle that drags them. */
-export function SubtitlesFrame({ showContent, frame, children }: SubtitlesFrameProps) {
+export function SubtitlesFrame({
+  showContent,
+  frame,
+  renderControls,
+  children,
+}: SubtitlesFrameProps) {
   const { refs, windowStyle, positionStyle, isDragging } = useVerticalDrag(frame)
+  const handle = (
+    <div
+      // oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here
+      ref={refs.handle}
+      className={cn(
+        "cursor-grab touch-none px-2 py-1 active:cursor-grabbing",
+        !renderControls &&
+          "mb-0.5 rounded bg-black/75 opacity-0 transition-opacity duration-200 group-hover:opacity-100 active:opacity-100",
+      )}
+    >
+      <IconGripHorizontal className="size-4 text-white" />
+    </div>
+  )
 
   return (
     <div
@@ -92,15 +113,11 @@ export function SubtitlesFrame({ showContent, frame, children }: SubtitlesFrameP
         )}
         style={positionStyle}
       >
-        <div className="pointer-events-auto">
-          <div
-            // oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here
-            ref={refs.handle}
-            className="mb-0.5 cursor-grab touch-none rounded bg-black/75 px-2 py-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 active:cursor-grabbing active:opacity-100"
-          >
-            <IconGripHorizontal className="size-4 text-white" />
-          </div>
-        </div>
+        {renderControls ? (
+          renderControls(handle)
+        ) : (
+          <div className="pointer-events-auto">{handle}</div>
+        )}
 
         {children}
       </div>
@@ -112,7 +129,12 @@ export function SubtitlesView({ showContent }: SubtitlesViewProps) {
   const isLiveCaption = useAtomValue(playerShowsLiveCaptionAtom)
 
   return (
-    <SubtitlesFrame showContent={showContent}>
+    <SubtitlesFrame
+      showContent={showContent}
+      renderControls={
+        isLiveCaption ? (handle) => <LiveCaptionControls handle={handle} /> : undefined
+      }
+    >
       {isLiveCaption ? <LiveCaptionBox /> : <SubtitlesContent />}
     </SubtitlesFrame>
   )

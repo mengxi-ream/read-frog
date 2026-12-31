@@ -1,8 +1,15 @@
 import type { ServerMessage } from "./protocol"
 import { z } from "zod"
+import { LIVE_CAPTIONS_LANGUAGES } from "./protocol"
 
 const remainingSec = z.number()
-const transcript = { text: z.string(), offsetMs: z.number(), durationMs: z.number() }
+const transcript = {
+  text: z.string(),
+  offsetMs: z.number(),
+  durationMs: z.number(),
+  // Words in a language this version does not name are still shown.
+  language: z.enum(LIVE_CAPTIONS_LANGUAGES).optional().catch(undefined),
+}
 
 const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), remainingSec }),

@@ -17,10 +17,15 @@ dataTypes:
   number: Number
 liveCaptionsCommand: "Start or stop live captions"
 liveCaptions:
+  action:
+    restart: "Start again"
+    moveHere: "Move here"
+    reload: "Refresh"
+    dismiss: "Dismiss"
   notice:
     stopped: "Live captions stopped"
     replaced: "Live captions stopped here because they started in another tab"
-    navigated: "The page changed, so live captions stopped. Click the Read Frog icon to start them again"
+    navigated: "The page changed, so live captions stopped"
     audio_ended: "Live captions stopped because the tab's sound ended"
     connection_lost: "Live captions stopped: the connection was lost. Try starting them again"
     quota_exhausted: "Live captions stopped: this month's AI subtitle minutes are used up"
@@ -300,15 +305,14 @@ popup:
         current: Currently translation only
         action: Click to switch to bilingual
   liveCaptions:
-    language: Spoken language
-    chinese: Chinese
-    translateWhileSpeaking: Translate before a sentence ends
-    start: Live captions
-    stop: Stop live captions
+    title: "Live captions"
+    start: "Start"
+    stop: "Stop"
+    cancel: "Cancel"
     status:
       connecting: "Connecting…"
       listening: "Listening"
-      silent: "Paused while the tab is silent"
+      silent: "No sound, not using minutes"
       reconnecting: "Reconnecting…"
       otherTab: "On in another tab"
       remaining: "$1 min left"
@@ -2122,6 +2126,15 @@ options:
   videoSubtitles:
     title: "Videos"
     pageDescription: Translate subtitles as you watch, with their own provider, style, and request settings.
+    liveCaptions:
+      title: "Live captions"
+      displayModeDescription: "Show the original with its translation, or the translation alone."
+      provider:
+        title: "Translation service"
+        description: "Shared with video subtitles, so a change here applies to both."
+      translateWhileSpeaking:
+        title: "Translate before a sentence ends"
+        description: "The translation appears sooner and is refined as the sentence goes on. When off, each sentence is translated once it ends."
     preference:
       title: Basics
       enable:
@@ -2656,7 +2669,7 @@ subtitles:
     downloadSource: Download source subtitles
   state:
     loading: Read Frog loading captions
-    listening: Read Frog listening…
+    listening: "Listening. Captions appear when someone speaks"
     translationFailing: Translation isn’t working right now
     translating: Translating…
     error: Error occurred

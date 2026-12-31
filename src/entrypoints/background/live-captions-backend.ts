@@ -1,6 +1,5 @@
 import type {
   LiveCaptionsEndReason,
-  LiveCaptionsLanguage,
   LiveCaptionsStart,
   LiveCaptionsStartError,
   LiveCaptionsStartResponse,
@@ -12,7 +11,6 @@ export interface LiveCaptionsBackend {
   /** Finds the tab's audio without touching a session that runs elsewhere. */
   prepare: (tabId: number) => Promise<PreparedCapture>
   stop: (reason: LiveCaptionsEndReason) => Promise<void>
-  setLanguage: (language: LiveCaptionsLanguage) => Promise<void>
   state: () => Promise<LiveCaptionsState | null>
 }
 
