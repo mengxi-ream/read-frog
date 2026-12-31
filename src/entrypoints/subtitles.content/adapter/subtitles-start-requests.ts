@@ -71,15 +71,26 @@ export class SubtitlesStartRequests {
       if (video.paused) {
         this.cancelFirstPlayStart()
         this.firstPlayStartAbortController = new AbortController()
-        video.addEventListener("playing", () => this.toggleSubtitlesWithSource(true, "auto"), {
-          once: true,
-          signal: this.firstPlayStartAbortController.signal,
-        })
+        video.addEventListener(
+          "playing",
+          () => {
+            this.firstPlayStartAbortController = null
+            this.toggleSubtitlesWithSource(true, "auto")
+          },
+          { once: true, signal: this.firstPlayStartAbortController.signal },
+        )
         return
       }
     }
 
     this.toggleSubtitlesWithSource(true, "auto")
+  }
+
+  /** The first play it waits for comes from the element that took the video's place. */
+  followVideo() {
+    if (!this.firstPlayStartAbortController) return
+    this.cancelFirstPlayStart()
+    void this.tryAutoStartSubtitles()
   }
 
   // A choice the reader makes before the first play outranks the automatic start.

@@ -121,7 +121,7 @@ export class TranslationCoordinator {
   private lastEmittedMessage: string | undefined
   private lastEmittedRequestId: string | undefined
   private videoContext: SubtitlesVideoContext = { videoTitle: "", subtitlesTextContent: "" }
-  private listenersAttached = false
+  private listenedVideo: HTMLVideoElement | null = null
   /** Pending while a seek settles: see `handleSeeking`. */
   private seekSettleTimer: ReturnType<typeof setTimeout> | undefined
   /** Pending after a play, until the video has played on: see `handlePlay`. */
@@ -182,6 +182,18 @@ export class TranslationCoordinator {
     this.segmentationPipeline?.stop()
   }
 
+  /**
+   * The player put another element in the video's place, whose clock is the one to translate
+   * ahead of. Not a stop and a start, which would drop what is on its way and pay for it again.
+   */
+  followVideo() {
+    if (!this.active) return
+    this.detachVideoListeners()
+    const video = this.getVideoElement()
+    if (video) this.attachVideoListeners(video)
+    this.handleTranslationTick()
+  }
+
   /** Kick a nearby pass without waiting for the next timeupdate (e.g. after an ad). */
   requestTick() {
     if (!this.active) return
@@ -238,7 +250,7 @@ export class TranslationCoordinator {
   }
 
   private attachVideoListeners(video: HTMLVideoElement) {
-    if (this.listenersAttached) return
+    if (this.listenedVideo) return
     video.addEventListener("timeupdate", this.handleTranslationTick)
     // From a seek starting, not from it ending: the new place is asked for while the player
     // may still buffer it, instead of after.
@@ -249,24 +261,22 @@ export class TranslationCoordinator {
     }
     video.addEventListener("play", this.handlePlay)
     globalThis.document?.addEventListener("visibilitychange", this.handleVisibilityChange)
-    this.listenersAttached = true
+    this.listenedVideo = video
   }
 
   private detachVideoListeners() {
     clearTimeout(this.seekSettleTimer)
     this.seekSettleTimer = undefined
     this.cancelPlayRetry()
-    if (!this.listenersAttached) return
-    const video = this.getVideoElement()
-    if (video) {
-      video.removeEventListener("timeupdate", this.handleTranslationTick)
-      video.removeEventListener("seeking", this.handleSeeking)
-      video.removeEventListener("seeked", this.handleTranslationTick)
-      video.removeEventListener("seeked", this.handleSeek)
-      video.removeEventListener("play", this.handlePlay)
-    }
+    const video = this.listenedVideo
+    if (!video) return
+    video.removeEventListener("timeupdate", this.handleTranslationTick)
+    video.removeEventListener("seeking", this.handleSeeking)
+    video.removeEventListener("seeked", this.handleTranslationTick)
+    video.removeEventListener("seeked", this.handleSeek)
+    video.removeEventListener("play", this.handlePlay)
     globalThis.document?.removeEventListener("visibilitychange", this.handleVisibilityChange)
-    this.listenersAttached = false
+    this.listenedVideo = null
   }
 
   /**

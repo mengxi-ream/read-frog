@@ -82,6 +82,10 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
         this.adWatch.setupAdObserver()
         await this.startRequests.tryAutoStartSubtitles()
       },
+      onVideoReplaced: () => {
+        this.session.translationCoordinator?.followVideo()
+        this.startRequests.followVideo()
+      },
     })
     this.nativeCaptions = new NativeCaptions(context)
     this.sourceCache = new SourceSubtitlesCache(context)

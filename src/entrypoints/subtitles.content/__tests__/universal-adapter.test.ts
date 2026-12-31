@@ -158,6 +158,7 @@ describe("universalVideoAdapter", () => {
       title: "Test video",
       querySelector: vi.fn<(...args: any[]) => any>(() => null),
       getElementById: vi.fn<(...args: any[]) => any>(() => null),
+      addEventListener: vi.fn<(...args: any[]) => any>(),
     })
     mocks.getLocalConfig.mockResolvedValue({
       language: {},
