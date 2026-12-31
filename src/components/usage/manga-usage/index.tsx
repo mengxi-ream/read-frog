@@ -1,4 +1,4 @@
-import type { MangaUsage, MangaUsagePool } from "@/utils/manga/usage-schema"
+import type { MangaUsage, MangaUsagePool } from "@read-frog/api-contract"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { useMangaAccess, useMangaUsage } from "@/hooks/use-manga-access"
 import { authClient } from "@/utils/auth/auth-client"

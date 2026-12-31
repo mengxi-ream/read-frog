@@ -1079,7 +1079,8 @@ export function createBackgroundAnalytics(
 
   /**
    * The difficult-words level picker's events, each at most once a day for a language: a picker
-   * left up comes up again on every page the tab loads. Off with the rest of analytics.
+   * left up comes up again on every page the tab loads. "Not learning" ends the asking, and may
+   * come after closing it the same day, so it is counted apart. Off with the rest of analytics.
    */
   async function captureDifficultWordsLevelEventInBackground(
     input: DifficultWordsLevelEvent,
@@ -1094,9 +1095,11 @@ export function createBackgroundAnalytics(
       return
     }
 
+    const { event, properties } = normalized
+    const isNotLearning = "method" in properties && properties.method === "not_learning"
     await captureOnceADay(
       ANALYTICS_FEATURE.DIFFICULT_WORDS,
-      `${ANALYTICS_FEATURE.DIFFICULT_WORDS}:${normalized.event}:${normalized.properties.lang}`,
+      `${ANALYTICS_FEATURE.DIFFICULT_WORDS}:${event}:${properties.lang}${isNotLearning ? ":not_learning" : ""}`,
       () => captureEvent(normalized),
     )
   }

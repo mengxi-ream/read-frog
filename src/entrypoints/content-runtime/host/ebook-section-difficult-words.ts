@@ -206,6 +206,9 @@ export async function markEbookSection(): Promise<() => void> {
       case "noteLevel":
         current.noteLevel(command.lang, command.v)
         break
+      case "noteNotLearning":
+        current.noteNotLearning(command.lang)
+        break
       case "resetAccount":
         current.resetAccount()
         break

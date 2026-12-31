@@ -18,6 +18,7 @@ vi.mock("../scanner", () => ({
     start = vi.fn<() => void>()
     dispose = vi.fn<() => void>()
     setHover = vi.fn<(mark: unknown) => void>()
+    noteNotLearning = vi.fn<(lang: string) => void>()
     markAt = vi.fn<() => unknown>(() => mocks.markAt)
     currentMark = vi.fn<(current: unknown) => unknown>((current) => current)
     paragraphOf = vi.fn<() => string>(() => "The ubiquitous cat.")
@@ -187,6 +188,18 @@ describe("DocumentLayer", () => {
     await hover(null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(created.host.onCheck).toHaveBeenCalledTimes(1)
+  })
+
+  it("takes the ✓ away from a word in a language the reader says they are not learning", async () => {
+    const created = createLayer()
+    layer = created.layer
+    await hover(mark())
+    await vi.advanceTimersByTimeAsync(300)
+
+    layer.noteNotLearning("es")
+    expect(created.host.onCheck).not.toHaveBeenLastCalledWith(null)
+    layer.noteNotLearning("en")
+    expect(created.host.onCheck).toHaveBeenLastCalledWith(null)
   })
 
   it("opens a word's card on a click, unless the page takes the clicks there itself", async () => {

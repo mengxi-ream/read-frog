@@ -1687,6 +1687,7 @@ options:
       description: Cada idioma tiene el suyo. Se te pregunta la primera vez que buscas en una página en ese idioma y se ajusta a medida que marcas las palabras que conoces.
       empty: Ninguno todavía. La primera vez que busques en una página en un idioma, se te preguntará tu nivel en él.
       known: Probablemente conoces las $1 palabras más comunes
+      notLearning: No se resaltan sus palabras ni se te vuelve a preguntar
       loginRequired: Inicia sesión para ver y cambiar tu nivel en cada idioma
       loadError: No se pudieron cargar tus niveles de lectura. Inténtalo más tarde.
   contextMenu:
@@ -2694,7 +2695,11 @@ difficultWords:
     footer: Se ajusta a medida que marcas las palabras que conoces.
     later: Ahora no
     unsure: No lo sé
+    notLearning: No lo estudio
+    notLearningDescription: No se resaltarán palabras en $1 ni se te volverá a preguntar
+    notLearningSaved: Ya no se buscarán palabras en $1
     saveFailed: No se pudo guardar tu nivel. Inténtalo más tarde.
+    notSaved: No se pudo guardar. Inténtalo más tarde.
     descriptions:
       A1: Nombres, palabras y frases muy sencillas y conocidas, como las de anuncios, carteles y catálogos
       A2: Textos muy breves y sencillos; encontrar lo que buscas en anuncios, menús y horarios; cartas personales breves

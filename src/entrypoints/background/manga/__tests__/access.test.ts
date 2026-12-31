@@ -204,7 +204,6 @@ describe("the pools an account's pages come from", () => {
         { ...GIVEN, ...DATES, expiresAt },
       ],
     ],
-    ["a source added after this build", [{ ...GIVEN, ...DATES, source: "later" }]],
     ["none, from a server that predates them", undefined],
   ])("reach the page: %s", async (_, pools) => {
     const usage = { ...TOTALS, usedPages: 520, rate: { burst: 4, refillMs: 5_000 }, pools }

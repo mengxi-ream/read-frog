@@ -35,12 +35,14 @@ export interface DifficultWordLemmaChange {
   known: boolean
 }
 
-/** What makes the marks in every tab out of date, for each to judge again. */
+/** What makes marks in the open tabs out of date; each kind says what becomes of them. */
 export type DifficultWordsThresholdChange =
   /** Newer thresholds, as an answer gave them: the stale paragraphs off screen are judged again. */
   | { kind: "versions"; versions: VocabLangVersion[] }
   /** The reader picked a level: the language's paragraphs on screen are judged again too. */
   | { kind: "level"; lang: VocabLang; v: number }
+  /** The reader is not learning a language (`skipped`), or takes that back: its marks go, or it is judged again. */
+  | { kind: "notLearning"; lang: VocabLang; skipped: boolean }
   /** The account changed: every mark and version goes, and all is judged afresh. */
   | { kind: "account" }
 

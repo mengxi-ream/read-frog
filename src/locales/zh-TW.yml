@@ -1692,6 +1692,7 @@ options:
       description: 每種語言分開計算。第一次掃描某種語言的頁面時會問你，之後根據你標「認識」的詞自動調整。
       empty: 還沒有。第一次掃描某種語言的頁面時，會先問你在這種語言裡的程度。
       known: 大約認識最常用的 $1 個詞
+      notLearning: 不標它的詞，也不再問
       loginRequired: 登入後可以查看和修改各語言的程度
       loadError: 沒能讀取你的閱讀程度，請稍後再試
   contextMenu:
@@ -2699,7 +2700,11 @@ difficultWords:
     footer: 之後會根據你的點選自動調整
     later: 以後再說
     unsure: 不確定
+    notLearning: 沒在學
+    notLearningDescription: 不標$1的詞，以後也不問
+    notLearningSaved: 不再掃描$1
     saveFailed: 沒能儲存程度，請稍後再試
+    notSaved: 沒能儲存，請稍後再試
     descriptions:
       A1: 熟悉的名字、單字和很簡單的句子，例如告示、海報、目錄上的
       A2: 很短、很簡單的文字；能在廣告、菜單、時刻表裡找到需要的資訊；簡短的私人信件

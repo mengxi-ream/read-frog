@@ -327,6 +327,7 @@ function DifficultWordsRuntime() {
           key={view.levelLang}
           lang={view.levelLang}
           onPick={session.pickLevel}
+          onPickNotLearning={session.pickNotLearning}
           onDismiss={session.dismissLevel}
         />
       )}

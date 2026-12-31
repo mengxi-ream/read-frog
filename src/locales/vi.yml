@@ -1687,6 +1687,7 @@ options:
       description: Mỗi ngôn ngữ có trình độ riêng. Bạn sẽ được hỏi khi quét một trang bằng ngôn ngữ đó lần đầu, và trình độ tự điều chỉnh khi bạn đánh dấu những từ đã biết.
       empty: Chưa có. Lần đầu bạn quét một trang bằng một ngôn ngữ, bạn sẽ được hỏi trình độ của mình ở ngôn ngữ đó.
       known: Có lẽ bạn biết $1 từ thông dụng nhất
+      notLearning: Không tô sáng từ của ngôn ngữ này và không hỏi lại nữa
       loginRequired: Đăng nhập để xem và đổi trình độ của bạn ở từng ngôn ngữ
       loadError: Không tải được trình độ đọc của bạn. Hãy thử lại sau.
   contextMenu:
@@ -2694,7 +2695,11 @@ difficultWords:
     footer: Mức sẽ tự điều chỉnh khi bạn đánh dấu những từ đã biết.
     later: Để sau
     unsure: Không chắc
+    notLearning: Tôi không học
+    notLearningDescription: Sẽ không tô sáng từ $1 và không hỏi lại nữa
+    notLearningSaved: Sẽ không quét $1 nữa
     saveFailed: Không lưu được trình độ. Hãy thử lại sau.
+    notSaved: Không lưu được. Hãy thử lại sau.
     descriptions:
       A1: Tên, từ quen thuộc và những câu rất đơn giản, như trên thông báo, áp phích và danh mục
       A2: Văn bản rất ngắn, đơn giản; tìm thông tin cần thiết trong quảng cáo, thực đơn, lịch trình; thư cá nhân ngắn
