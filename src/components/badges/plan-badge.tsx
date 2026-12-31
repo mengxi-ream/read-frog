@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/base-ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { pricingUrl } from "@/utils/error-action"
 import { sendMessage } from "@/utils/message"
+import { closePopupIfHere } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 
 /** The billing plans, cheapest first. Mirrors the server's `billing.status.plan`. */
@@ -122,10 +123,11 @@ export function PlanBadge({
               // itself — which this handler would never see.
               event.preventDefault()
               event.stopPropagation()
+              // Not `openInNewTab`: the badge is in content scripts too, which have no `tabs`.
               void sendMessage("openPage", {
                 url: pricingUrl("extension_plan_badge"),
                 active: true,
-              })
+              }).then(closePopupIfHere)
             }}
             {...props}
           >

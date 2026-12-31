@@ -8,6 +8,19 @@
 @source not "../../**/*.test.*";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones and tablets, marked by `applyTheme`. Not `pointer: coarse`: Firefox in an Android
+   emulator doesn't match it. */
+@custom-variant touch (&:is(.touch *));
+/* `touch` where there is room for bigger controls: the popup as wide as a phone's screen, not the
+   320px one the floating button's gear opens in a page. Edge's is 16px narrower than the screen:
+   344px on a 360px phone. */
+@custom-variant touch-wide {
+  &:is(.touch *) {
+    @media (width >= 340px) {
+      @slot;
+    }
+  }
+}
 /* Base UI uses data-orientation="horizontal|vertical", map to short variants for Tailwind */
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);

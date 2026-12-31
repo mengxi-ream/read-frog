@@ -69,7 +69,7 @@ export default function TranslationModeSelector() {
             size="icon"
             aria-label={actionLabel}
             aria-disabled={nextModeBlocked || undefined}
-            className={cn(nextModeBlocked && "cursor-not-allowed opacity-50")}
+            className={cn("touch-wide:w-12", nextModeBlocked && "cursor-not-allowed opacity-50")}
             onClick={handleModeToggle}
           />
         }
