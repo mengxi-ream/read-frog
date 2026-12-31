@@ -4,6 +4,7 @@ import type { SelectionToolbarCustomAction } from "@/types/config/selection-tool
 import type { BuiltInActionId } from "@/utils/constants/custom-action"
 import { dequal } from "dequal"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
+import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import { isSameLook } from "./action-look"
 
 /**
@@ -36,8 +37,9 @@ export interface ChatActionVersion {
   /** The action it is a version of, as the settings had it. None for a new action. */
   from?: SelectionToolbarCustomAction
   /**
-   * Read Frog's own action that this is the user's copy of. Its first version
-   * is `from` that one, and takes its place when it is saved.
+   * Read Frog's own action that this is the user's copy of. The versions made
+   * before one is saved are `from` that one, and the first to be saved takes
+   * its place.
    */
   replaces?: BuiltInActionId
   /** The AI it ran on, which a new action is saved with. */
@@ -67,13 +69,16 @@ export function toActionDefinition(action: SelectionToolbarCustomAction): Action
  * The definition as JSON has it, by the action. In Firefox a version reaches the
  * panel in a page as objects of another window than the settings', and `dequal`
  * finds objects of two windows different. Kept, as every word a chat streams
- * compares each of its versions with the others.
+ * compares each of its versions with the others. An action with no layout is
+ * the same as one with the list it is shown as.
  */
 const plainDefinitions = new WeakMap<ActionDefinition, unknown>()
 
 function plainDefinition(action: ActionDefinition): unknown {
   if (!plainDefinitions.has(action)) {
-    const values = DEFINITION_KEYS.map((key) => action[key])
+    const values = DEFINITION_KEYS.map((key) =>
+      key === "layout" ? resolveActionLayout(action) : action[key],
+    )
     plainDefinitions.set(action, JSON.parse(JSON.stringify(values)))
   }
   return plainDefinitions.get(action)
@@ -139,7 +144,8 @@ export function actionVersionState(
     return replaces || isNew ? "open" : "outdated"
   }
   if (isSameDefinition(current, action)) {
-    return isSameDefinition(from, action) ? "unchanged" : "saved"
+    // A copy that is as Read Frog's own action all the same took its place when it was saved.
+    return from?.id === action.id && isSameDefinition(from, action) ? "unchanged" : "saved"
   }
   return definitionsKnownTo(version, versionsInChat).some((known) =>
     isSameDefinition(current, known),
@@ -176,16 +182,51 @@ export interface ActionVersionChange {
   after?: string
 }
 
-/** The lines only one of the two texts has. */
+/**
+ * The lines a change takes out of each of its texts, and those it puts in. One
+ * that only moved is in both: where a rule stands can change what it means.
+ */
 function changedLines(
-  before: string,
-  after: string,
+  ...texts: [before: string, after: string][]
 ): Pick<ActionVersionChange, "before" | "after"> {
-  const [old, now] = [before.split("\n"), after.split("\n")]
-  return {
-    before: old.filter((line) => !now.includes(line)).join("\n"),
-    after: now.filter((line) => !old.includes(line)).join("\n"),
+  const out: string[] = []
+  const put: string[] = []
+  for (const [before, after] of texts) {
+    const [old, now] = [before.split("\n"), after.split("\n")]
+    // Most of a long text: the same lines at its ends are left out of the table below.
+    while (old.length > 0 && old.at(-1) === now.at(-1)) {
+      old.pop()
+      now.pop()
+    }
+    while (old.length > 0 && old[0] === now[0]) {
+      old.shift()
+      now.shift()
+    }
+    // How many lines `old` from `i` on and `now` from `j` on have in common, in the same order.
+    const shared = Array.from({ length: old.length + 1 }, () =>
+      new Array<number>(now.length + 1).fill(0),
+    )
+    for (let i = old.length - 1; i >= 0; i--) {
+      for (let j = now.length - 1; j >= 0; j--) {
+        shared[i]![j] =
+          old[i] === now[j]
+            ? shared[i + 1]![j + 1]! + 1
+            : Math.max(shared[i + 1]![j]!, shared[i]![j + 1]!)
+      }
+    }
+    let [i, j] = [0, 0]
+    while (i < old.length || j < now.length) {
+      if (old[i] === now[j]) {
+        i++
+        j++
+      } else if (j === now.length || (i < old.length && shared[i + 1]![j]! >= shared[i]![j + 1]!)) {
+        out.push(old[i++]!)
+      } else {
+        put.push(now[j++]!)
+      }
+    }
   }
+  return { before: out.join("\n").trim(), after: put.join("\n").trim() }
 }
 
 /** The ids of the parts of `action` that `other` has too, a line each, in the order `action` has them. */
@@ -206,11 +247,10 @@ export function actionVersionChanges(
   action: ActionDefinition,
   base: ActionDefinition | undefined,
 ): ActionVersionChange[] {
-  const instructionsOf = ({ systemPrompt, prompt }: ActionDefinition) =>
-    [systemPrompt, prompt].filter((text) => text.trim()).join("\n\n")
   if (!base) {
+    const instructions = [action.systemPrompt, action.prompt].filter((text) => text.trim())
     return [
-      { kind: "added", what: "instructions", after: instructionsOf(action) },
+      { kind: "added", what: "instructions", after: instructions.join("\n\n") },
       ...action.outputSchema.map((field) => ({
         kind: "added" as const,
         what: "part" as const,
@@ -220,12 +260,17 @@ export function actionVersionChanges(
     ]
   }
   const changes: ActionVersionChange[] = []
-  const compare = (what: "name" | "instructions", before: string, after: string) => {
-    if (before !== after) changes.push({ kind: "changed", what, ...changedLines(before, after) })
+  if (base.name !== action.name) {
+    changes.push({ kind: "changed", what: "name", before: base.name, after: action.name })
   }
-  compare("name", base.name, action.name)
   if (base.icon !== action.icon) changes.push({ kind: "changed", what: "icon" })
-  compare("instructions", instructionsOf(base), instructionsOf(action))
+  if (base.systemPrompt !== action.systemPrompt || base.prompt !== action.prompt) {
+    changes.push({
+      kind: "changed",
+      what: "instructions",
+      ...changedLines([base.systemPrompt, action.systemPrompt], [base.prompt, action.prompt]),
+    })
+  }
   for (const field of action.outputSchema) {
     const old = base.outputSchema.find((candidate) => candidate.id === field.id)
     if (!old) {
@@ -235,7 +280,7 @@ export function actionVersionChanges(
         kind: "changed",
         what: "part",
         part: field.name,
-        ...changedLines(`${old.name}\n${old.description}`, `${field.name}\n${field.description}`),
+        ...changedLines([old.name, field.name], [old.description, field.description]),
       })
     }
   }

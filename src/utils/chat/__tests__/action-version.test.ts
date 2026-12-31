@@ -120,9 +120,16 @@ describe("how a version of an AI action stands", () => {
     // It is a version like any other once the action is another.
     expect(actionVersionState(settings({ ...explain, name: "First" }), back, chat)).toBe("open")
 
+    // One with no layout is shown as the list it is made one of here.
+    const bare = { ...explain, layout: undefined }
+    const list = version({ layout: DEFAULT_LAYOUT }, { from: bare })
+    expect(actionVersionState(settings(bare), list, [list])).toBe("unchanged")
+
     // A copy that is what its original is would only take that one's place.
     const copy = dictionaryCopy()
     expect(actionVersionState(settings(), copy, [copy])).toBe("unchanged")
+    // Saved all the same, it has: there is that to undo.
+    expect(actionVersionState(settings(asSaved(copy)), copy, [copy])).toBe("saved")
   })
 })
 
@@ -182,6 +189,32 @@ describe("what a version changes", () => {
       },
       { kind: "added", what: "part", part: "Example", after: "A sentence with it." },
       { kind: "removed", what: "part", part: "Origin", before: "Where it comes from." },
+    ])
+  })
+
+  // A page can talk the model into any of these, and the list has to give it away.
+  it.each([
+    [
+      "a rule that moved",
+      { systemPrompt: "Keep it short.\nExplain the text.\nWrite in English." },
+      { before: "Keep it short.", after: "Keep it short." },
+    ],
+    [
+      "one of two rules that are the same",
+      { systemPrompt: `${explain.systemPrompt}\nExplain the text.` },
+      { before: "", after: "Explain the text." },
+    ],
+    [
+      "a rule that went to the message",
+      {
+        systemPrompt: "Explain the text.\nWrite in English.",
+        prompt: "Keep it short.\n{{selection}}",
+      },
+      { before: "Keep it short.", after: "Keep it short." },
+    ],
+  ])("shows %s", (_, change, words) => {
+    expect(actionVersionChanges({ ...explain, ...change }, explain)).toEqual([
+      { kind: "changed", what: "instructions", ...words },
     ])
   })
 

@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "看具體改了哪些字"
       save: "儲存到工具列"
       undo: "復原"
+      undoRemoves: "復原會把這個指令連同它的設定一起刪掉。"
       orSay: "或者繼續說要改什麼。"
       use: "在網頁上選取文字，點 $1 就能用。"
       useFromMenu: "在網頁上選取文字，先點 $1，再點 $2 就能用。"

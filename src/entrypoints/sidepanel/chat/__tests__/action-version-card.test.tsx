@@ -14,6 +14,8 @@ import { configAtom } from "@/utils/atoms/config"
 import { toActionDefinition } from "@/utils/chat/action-version"
 import { CONFIG_SYNC_LOCKED_ITEM } from "@/utils/config-sync/locked"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
+import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { ChatMessages } from "../chat-messages"
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<() => Promise<void>>(async () => {}) }))
@@ -220,6 +222,22 @@ describe("the card of a version of an AI action", () => {
     await renderChat([question("u1"), answer("a1", versionOf("v1", "Explain briefly."))])
     expect(await screen.findByText("configSync.lockedDescription")).toBeInTheDocument()
     expect(button(SAVE)).toBeNull()
+  })
+
+  it("can save a further change of a copy whose original needs a newer version, but not undo the copy", async () => {
+    await storage.setItem(CONFIG_SYNC_LOCKED_ITEM, [`ai_action/${BUILT_IN_DICTIONARY_ACTION_ID}`])
+    const copy = { replaces: BUILT_IN_DICTIONARY_ACTION_ID } as const
+    const original = getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar)
+    await renderChat([
+      question("u1"),
+      answer("a1", { ...versionOf("v1", explain.systemPrompt), ...copy, from: original }),
+      question("u2"),
+      answer("a2", { ...versionOf("v2", "Explain briefly."), ...copy }),
+    ])
+    fireEvent.click(button("Explain sidePanel.chat.actionVersion.label.saved")!)
+    expect(await screen.findByText("configSync.lockedDescription")).toBeInTheDocument()
+    expect(button(UNDO)).toBeNull()
+    expect(button(SAVE)).toBeInTheDocument()
   })
 
   it("says so when the settings could not be written, and can be pressed again", async () => {

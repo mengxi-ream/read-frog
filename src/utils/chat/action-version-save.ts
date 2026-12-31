@@ -25,8 +25,9 @@ const hasPart = ({ outputSchema }: Pick<ActionDefinition, "outputSchema">, partI
 /**
  * What the user has set for the action's parts, its Notebase links and its
  * sample, with what the parts that come back in `outputSchema` had. That is
- * from the newest of `earlier`, the action as the settings had it, with the
- * part. A part the action still has keeps what the user has set for it since.
+ * from the newest with the part of `earlier`, the action as the settings had it
+ * each time a version of it was made: what the user changed for the part after
+ * that is not known. One the action still has keeps what they have set since.
  */
 function withPartsBack(
   action: SelectionToolbarCustomAction,
@@ -68,7 +69,7 @@ function withPartsBack(
 
 /**
  * The action with another definition. A part that is gone takes its Notebase
- * link and its sample along, and has them again when it comes back
+ * link and its sample along; one that comes back has them as they are known
  * (`withPartsBack`).
  */
 function withDefinition(
@@ -237,9 +238,10 @@ export function withVersionSaved(
 
 /**
  * The settings with the version taken back, for the card's Undo: the action is
- * what it was a version of, with the links a removed part had to its Notebase.
- * A new action is gone, and a copy gives Read Frog's own its place back. None
- * of the settings change when the action is no longer this version.
+ * what it was a version of, and a part it had removed has the link to the
+ * Notebase it had then. A new action is gone, and a copy gives Read Frog's own
+ * its place back. None of the settings change when the action is no longer this
+ * version.
  */
 export function withVersionUndone(config: Config, version: ChatActionVersion): Partial<Config> {
   const { selectionToolbar, language } = config

@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "Ver el texto exacto"
       save: "Guardar en la barra"
       undo: "Deshacer"
+      undoRemoves: "Deshacer elimina esta acción y su configuración."
       orSay: "O di qué cambiar."
       use: "Selecciona texto en una página y pulsa $1 para usarla."
       useFromMenu: "Selecciona texto en una página, pulsa $1 y luego $2 para usarla."

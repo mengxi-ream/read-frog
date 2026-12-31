@@ -33,6 +33,7 @@ import { createConversationRecord } from "@/utils/chat/store"
 import { chatSystemPrompt } from "@/utils/chat/system-prompt"
 import { estimateTokens } from "@/utils/chat/tokens"
 import { BackgroundStreamError } from "../../background-stream"
+import { createActionTools } from "../action-tools"
 import { createPageTools } from "../page-tools"
 import { toToolSet } from "../tools"
 import { readSettledConversation, startChatTurn } from "../turn"
@@ -2043,6 +2044,21 @@ describe("startChatTurn", () => {
       expect(state.readPage).not.toHaveBeenCalled()
       expect(lastAnswer().metadata?.turn).toEqual({ status: "waiting" })
     })
+
+    it.each([
+      ["allow", true],
+      ["ask", false],
+      ["off", false],
+    ] as const)(
+      "lets an AI action it tries have the page's text as it may read it itself: %s",
+      async (choice, mayReadPage) => {
+        state.choices = { read_page: choice }
+        useModel([says("Hello.")])
+        await run(submit("Hi"))
+
+        expect(createActionTools).toHaveBeenLastCalledWith(expect.objectContaining({ mayReadPage }))
+      },
+    )
 
     it("does not give the model a tool the user keeps from it", async () => {
       state.choices = { delete_notes: "off" }

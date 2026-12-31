@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "Tam metni gör"
       save: "Araç çubuğuna kaydet"
       undo: "Geri al"
+      undoRemoves: "Geri almak bu eylemi ve ayarlarını siler."
       orSay: "Ya da neyin değişeceğini söyle."
       use: "Kullanmak için bir sayfada metin seç ve $1 simgesine bas."
       useFromMenu: "Kullanmak için bir sayfada metin seç, $1 simgesine, sonra $2 simgesine bas."

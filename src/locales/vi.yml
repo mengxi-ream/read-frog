@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "Xem chính xác nội dung thay đổi"
       save: "Lưu vào thanh công cụ"
       undo: "Hoàn tác"
+      undoRemoves: "Hoàn tác sẽ xóa hành động này và các cài đặt của nó."
       orSay: "Hoặc nói điều cần thay đổi."
       use: "Chọn văn bản trên trang rồi nhấn $1 để dùng."
       useFromMenu: "Chọn văn bản trên trang, nhấn $1 rồi nhấn $2 để dùng."

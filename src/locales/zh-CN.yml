@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "看具体改了哪些字"
       save: "保存到工具栏"
       undo: "撤销"
+      undoRemoves: "撤销会把这个指令连同它的设置一起删掉。"
       orSay: "或者继续说要改什么。"
       use: "在网页上选中文字，点 $1 就能用。"
       useFromMenu: "在网页上选中文字，先点 $1，再点 $2 就能用。"

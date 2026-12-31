@@ -92,7 +92,10 @@ function VersionChanges({
           </TraceCollapsibleTrigger>
           <TraceCollapsibleContent className="mt-1.5 mb-0.5 flex max-h-60 flex-col gap-2 overflow-y-auto leading-normal">
             {worded.map((change) => (
-              <div key={`${change.what}-${change.part}`} className="flex flex-col gap-0.5">
+              <div
+                key={`${change.kind}-${change.what}-${change.part}`}
+                className="flex flex-col gap-0.5"
+              >
                 <span className="font-medium text-foreground">{changeName(change)}</span>
                 {change.before && (
                   <span className="break-words whitespace-pre-wrap line-through decoration-muted-foreground/60">
@@ -240,7 +243,8 @@ export function ActionVersionCard({
   const hidden = useMemo(() => partsNotShown(action), [action])
   const unlinked = unlinkedParts(base, action)
   const toolbarItem = getSelectionToolbarItems(config).find((item) => item.id === action.id)
-  const locked = [action.id, replaces].some((id) => id && isLockedAction(lockedRecords, id))
+  // A copy that is saved changes without its original, but gives it its place back when undone.
+  const locked = [action.id, base?.id].some((id) => id && isLockedAction(lockedRecords, id))
 
   const write = (update: Parameters<typeof writeConfig>[0]) => (event: React.MouseEvent) => {
     // The second click of a double click: Undo is where Save was a moment ago.
@@ -341,6 +345,9 @@ export function ActionVersionCard({
           )}
           {replaces && base?.id === replaces && (
             <Note>{i18n.t("sidePanel.chat.actionVersion.copyNote", [base.name])}</Note>
+          )}
+          {state === "saved" && !version.from && (
+            <Note>{i18n.t("sidePanel.chat.actionVersion.undoRemoves")}</Note>
           )}
           {state === "outdated" && (
             <Note warning>

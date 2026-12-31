@@ -677,7 +677,11 @@ export async function startChatTurn(
     const entries = [
       ...createPageTools(pageContext, pageReader),
       ...createWebTools({ conversation }),
-      ...createActionTools({ conversation, readPageText: pageReader.readText }),
+      ...createActionTools({
+        conversation,
+        readPageText: pageReader.readText,
+        mayReadPage: toolPermission("read_page", "read", choices) === "allow",
+      }),
       ...notebookEntries,
     ].filter(given)
     const asked = new Set(

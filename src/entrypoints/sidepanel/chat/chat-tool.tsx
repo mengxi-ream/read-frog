@@ -280,7 +280,8 @@ function ChatSession({
         .then(async () => await sendMessage("chatLoad", { chatId }))
         .then(
           (kept) => {
-            if (kept && asked.current === turn) setMessages(kept.messages)
+            // One without a message was never saved: what failed is still on screen, to try again.
+            if (kept?.messages.length && asked.current === turn) setMessages(kept.messages)
           },
           (loadError: unknown) => {
             log.warn("Could not read the conversation back", { error: loadError })
@@ -290,9 +291,13 @@ function ChatSession({
   })
 
   const busy = status === "submitted" || status === "streaming"
+  const isEmpty = messages.length === 0 && !busy
   const turn = lastTurnOf(messages)
-  /** The AI action the conversation was opened for, until the first message takes it along. */
-  const subject = messages.length === 0 ? snapshot?.action : undefined
+  /**
+   * The AI action the conversation was opened for. A message takes it along
+   * until there is an answer: the one before may not have been saved.
+   */
+  const subject = messages.some(({ role }) => role === "assistant") ? undefined : snapshot?.action
   // The chat's own error is of the request made last: a turn that could not
   // be reached at all, the background having gone away. Otherwise the answer
   // says how its turn failed.
@@ -451,9 +456,9 @@ function ChatSession({
         attachImages(imageFilesOf(event.dataTransfer.files))
       }}
     >
-      {subject && !busy ? (
+      {isEmpty && subject ? (
         <ActionStart action={subject} onPick={(text) => void send(text)} />
-      ) : messages.length === 0 && !busy ? (
+      ) : isEmpty ? (
         <ChatSuggestions
           title={i18n.t("sidePanel.chat.empty.title")}
           description={i18n.t("sidePanel.chatDescription")}

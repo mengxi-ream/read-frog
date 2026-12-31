@@ -32,9 +32,11 @@ export async function listChatTools(): Promise<ChatToolCatalog> {
         effect,
         source: "web" as const,
       })),
-      ...createActionTools({ conversation: () => [], readPageText: async () => "" }).map(
-        ({ name, effect }) => ({ name, effect, source: "action" as const }),
-      ),
+      ...createActionTools({
+        conversation: () => [],
+        readPageText: async () => "",
+        mayReadPage: false,
+      }).map(({ name, effect }) => ({ name, effect, source: "action" as const })),
       ...(notebookTools ?? []).map((tool) => ({
         name: tool.name,
         title: tool.annotations?.title ?? tool.title,

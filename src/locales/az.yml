@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "Dəqiq mətnə bax"
       save: "Alətlər panelinə saxla"
       undo: "Geri al"
+      undoRemoves: "Geri almaq bu əməliyyatı və onun parametrlərini silir."
       orSay: "Və ya nəyin dəyişəcəyini deyin."
       use: "İstifadə etmək üçün səhifədə mətn seçin və $1 işarəsinə basın."
       useFromMenu: "İstifadə etmək üçün səhifədə mətn seçin, $1, sonra $2 işarəsinə basın."

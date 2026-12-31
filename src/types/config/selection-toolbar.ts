@@ -141,7 +141,8 @@ export const selectionToolbarCustomActionSchema = z.object({
   notebaseConnection: selectionToolbarCustomActionNotebaseConnectionSchema.optional(),
   ...actionSaveDestinationShape,
   // Runs the action on the selection. Missing or empty: no key. A custom
-  // action starts with none; a built-in one reads its key from its state.
+  // action starts with none, but for a copy Chat made of a built-in one, which
+  // takes over its key; a built-in one reads its key from its state.
   shortcut: shortcutSchema.optional(),
   // HTML + Liquid template for the result. Optional, not defaulted, and never
   // syntax-checked here: a missing or blank layout renders the default field

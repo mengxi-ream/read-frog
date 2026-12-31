@@ -281,6 +281,7 @@ sidePanel:
       exactWords: "See the exact words"
       save: "Save to toolbar"
       undo: "Undo"
+      undoRemoves: "Undo removes this action and its settings."
       orSay: "Or say what to change."
       use: "Select text on a page and press $1 to use it."
       useFromMenu: "Select text on a page, press $1, then $2 to use it."

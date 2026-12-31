@@ -10,8 +10,8 @@ export function sidePanelChatKey(windowId: number) {
 
 /**
  * The AI action a new conversation was opened for from the options page
- * (`ChatActionSubject`): kept here until the user's first message, which takes
- * it along, as a conversation is saved with its first message.
+ * (`ChatActionSubject`), kept for the browser session: a conversation is saved
+ * only with its first message, which takes the action along.
  */
 export function chatActionKey(chatId: string) {
   return `session:chatAction:${chatId}` as const

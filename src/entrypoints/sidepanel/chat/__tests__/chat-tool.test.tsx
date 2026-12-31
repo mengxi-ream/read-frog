@@ -389,6 +389,30 @@ describe("a conversation opened for an AI action", () => {
       [{ type: "text", text: "Question 1" }],
     ])
   })
+
+  it("keeps a first message that failed before it was saved, and sends the action with the next", async () => {
+    mocks.snapshot = { ...conversation(), action }
+    keeps({ ...conversation(), action })
+    mocks.sendTurn.mockRejectedValueOnce(new ChatTurnError({ message: "The disk is full." }))
+    mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "Done."))
+    render(<ChatTool target={target} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    expect(await screen.findByText("The disk is full.")).toBeInTheDocument()
+    await waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith("chatLoad", { chatId: "chat-1" }),
+    )
+    await act(async () => {})
+    expect(screen.getByText("Question 1")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: RETRY })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledTimes(2))
+    expect(mocks.sendTurn.mock.calls[1]![0].messages.at(-1)!.parts).toEqual([
+      { type: "data-action", data: action },
+      { type: "text", text: "Question 2" },
+    ])
+  })
 })
 
 describe("the words annotated on the page", () => {

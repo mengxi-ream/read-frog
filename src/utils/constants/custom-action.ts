@@ -65,7 +65,8 @@ export function isBuiltInActionId(id: string): id is BuiltInActionId {
   return Object.hasOwn(BUILT_IN_ACTION_KEYS, id)
 }
 
-// The keys the built-in actions start with; a custom action starts with none.
+// The keys the built-in actions start with; a custom action starts with none,
+// but for a copy Chat made of a built-in one, which takes over its key.
 // Alt+Shift because a bare Alt+<letter> is what the reading shortcuts use, and
 // these letters because Chrome, Edge and ChromeOS keep Alt+Shift+A, B, I, L,
 // M, N, S and T for themselves, and the translation mode and the Translation

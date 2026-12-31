@@ -187,6 +187,51 @@ describe("the parts of an action's answer, as Chat's model changes them", () => 
     ).toMatch(/at least one part/)
   })
 
+  it("knows a part by the name it had, when the same call gives that name to another", () => {
+    const originIsExplanation = { name: "Explanation", new_name: "Origin" }
+    const [explanation, origin] = explain.outputSchema
+    expect(
+      draft(explain, { parts: [originIsExplanation, { name: "Origin", remove: true }] })
+        .outputSchema,
+    ).toEqual([{ ...explanation, name: "Origin" }])
+    expect(
+      draft(explain, { parts: [originIsExplanation, { name: "Origin", new_name: "Explanation" }] })
+        .outputSchema,
+    ).toEqual([
+      { ...explanation, name: "Origin" },
+      { ...origin, name: "Explanation" },
+    ])
+    const note = { name: "Note", description: "A note.", after: "Origin" }
+    const swap = [originIsExplanation, note, { name: "Origin", new_name: "Explanation" }]
+    expect(names(draft(explain, { parts: swap }))).toEqual(["Origin", "Explanation", "Note"])
+  })
+
+  it("never have one name, also when each has had it before", () => {
+    const rename = (name: string, new_name: string) => ({ parts: [{ name, new_name }] })
+    const renamed = [rename("Explanation", "Meaning"), rename("Origin", "Explanation")]
+    expect(() => drafts(explain, ...renamed, rename("Meaning", "Explanation"))).toThrow(
+      /two parts are named "Explanation"/,
+    )
+  })
+
+  it("stay numbers and the selected text, which the model is told", () => {
+    const level = { ...explain.outputSchema[1]!, name: "Level", type: "number" as const }
+    const own = { ...explain, outputSchema: [explain.outputSchema[0]!, level] }
+    expect(describeAction(own)).toMatch(/"Level" \(always a number: for words, .* another name\)/)
+
+    const example = { parts: [{ name: "Sentence", description: "An example with the word." }] }
+    expect(problems(sentenceAnalysis, example)).toMatch(/is the selected text itself/)
+    // Nor is a part that was taken out another one when it comes back.
+    expect(() => drafts(sentenceAnalysis, remove("Sentence"), example)).toThrow(
+      /is the selected text itself/,
+    )
+    expect(() =>
+      drafts(sentenceAnalysis, remove("Annotations"), {
+        parts: [{ name: "Annotations", description: "In words." }],
+      }),
+    ).toThrow(/has to stay that/)
+  })
+
   // Only Built-in AI has limits on them, and the options page sets none.
   it("may be longer and more than a new one can, when the user's action has such parts", () => {
     const long = { ...explain.outputSchema[0]!, name: "x".repeat(89) }
@@ -287,6 +332,11 @@ describe("an action's card after a change of its parts", () => {
 })
 
 describe("the marks on a card, which are JSON", () => {
+  it("can't be put in a place for text", () => {
+    const card = { heading: "Improved", main: "Annotations" }
+    expect(problems(improveWriting, { card })).toMatch(/"Annotations" is the JSON .*`main`/)
+  })
+
   it.each([
     ["the sentence they are in", dictionary, remove("Sentence")],
     ["the card's main text, which leaves a list", dictionary, remove("Definition")],
@@ -335,6 +385,55 @@ describe("an action after the user takes a change back in the chat", () => {
     expect(drafts(action, change, back)).toEqual(action)
   })
 
+  it.each([
+    ["tips", "MemoryTips"],
+    ["example", "Sentence"],
+    ["main", "Definition"],
+    ["heading", "Term"],
+  ])("is what it was, when what stood in the part's place is taken out: %s", (place, part) => {
+    const instead = {
+      parts: [
+        { name: part, remove: true },
+        { name: "Origin", description: "Where it comes from." },
+      ],
+      card: { [place]: "Origin" },
+    }
+    const back = { parts: [{ name: "Origin", remove: true }, { name: part }] }
+    expect(drafts(dictionary, instead, back)).toEqual(dictionary)
+    expect(drafts(dictionary, instead, remove("Origin"), bringBack(part))).toEqual(dictionary)
+    // The part was only put elsewhere.
+    const moved = { parts: instead.parts.slice(1), card: instead.card }
+    expect(drafts(dictionary, moved, remove("Origin"))).toEqual(dictionary)
+  })
+
+  it.each([
+    [["Term", "MemoryTips"]],
+    [["MemoryTips", "Term"]],
+    [["Definition", "Term"]],
+    [["Term", "Definition"]],
+  ])("is what it was, when parts went one by one and come back in any order: %s", (parts) => {
+    const gone = parts.map((name) => remove(name))
+    const back = parts.map((name) => bringBack(name))
+    expect(drafts(dictionary, ...gone, ...back)).toEqual(dictionary)
+    expect(drafts(dictionary, ...gone, ...back.toReversed())).toEqual(dictionary)
+    expect(drafts(dictionary, ...gone, bringBack(...parts))).toEqual(dictionary)
+  })
+
+  it("is the list the user had when it starts over from there, whatever cards it was since", () => {
+    const card = draft(explain, { card: { heading: "Origin", main: "Explanation" } })
+    const swapped = draft(card, {
+      parts: [
+        { name: "Explanation", remove: true },
+        { name: "In short", description: "In a word." },
+      ],
+      card: { main: "In short" },
+    })
+    for (const last of [draft(card, remove("Explanation")), swapped]) {
+      const again = applyActionDraft(explain, {}, [last, card, explain])
+      expect(again).toMatchObject({ ok: true, action: explain })
+    }
+  })
+
   it("has the part as it last was, or as the model writes it now", () => {
     const shorter = { parts: [{ name: "Origin", description: "In a word." }] }
     const [explanation, origin] = explain.outputSchema
@@ -360,5 +459,13 @@ describe("an action after the user takes a change back in the chat", () => {
     // The list was asked for, before its main text was taken out.
     const list = [{ list: true }, remove("Definition"), bringBack("Definition")]
     expect(drafts(dictionary, ...list).layout).toBe(DEFAULT_LAYOUT)
+    // The marks have no name to come back under.
+    const renamed = { parts: [{ name: "SentenceTranslation", new_name: "SentenceTerm" }] }
+    const card = { card: { heading: "Term", main: "Definition", example: "Sentence" } }
+    expect(names(drafts(dictionary, { list: true }, renamed, card)).toSorted()).toEqual(
+      names(dictionary)
+        .filter((name) => name !== "SentenceTranslation")
+        .toSorted(),
+    )
   })
 })

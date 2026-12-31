@@ -12,9 +12,10 @@ import { actionSubjectText } from "@/utils/chat/card"
 import { CONFIG_SYNC_LOCKED_ITEM } from "@/utils/config-sync/locked"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
-import { findSelectionToolbarAction } from "@/utils/custom-actions"
+import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import { createLayoutSampleData } from "@/utils/layout-host/sample"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/providers/provider-registry"
+import { reorderSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import { BackgroundStreamError } from "../../background-stream"
 import {
   createActionTools,
@@ -62,19 +63,25 @@ const ran = (actionId: string, name: string): ChatUIMessage => ({
   ],
 })
 
+/** The answer of an action's AI. */
+const answers = (Explanation: string): Awaited<ReturnType<RunAction>> => ({
+  output: { Explanation },
+  thinking: { status: "complete", text: "" },
+})
+
 /** A conversation, and the tools of its turn. A result is in it once the test puts it there. */
 function setup(messages: ChatUIMessage[] = [ran("explain", "Explain")]) {
   const conversation = [...messages]
-  const runAction = vi.fn<RunAction>(async () => ({
-    output: { Explanation: "An animal." },
-    thinking: { status: "complete", text: "" },
-  }))
+  const runAction = vi.fn<RunAction>(async () => answers("An animal."))
   const readPageText = vi.fn<() => Promise<string>>(async () => "All about frogs.")
-  const newTurn = () => {
+  const newTurn = ({ mayReadPage = true } = {}) => {
     const tools = new Map(
-      createActionTools({ conversation: () => conversation, readPageText, runAction }).map(
-        (tool) => [tool.name, tool],
-      ),
+      createActionTools({
+        conversation: () => conversation,
+        readPageText,
+        mayReadPage,
+        runAction,
+      }).map((tool) => [tool.name, tool]),
     )
     return {
       read: async (action?: string) =>
@@ -216,10 +223,83 @@ describe("a version of an AI action", () => {
     expect(runAction).not.toHaveBeenCalled()
 
     await draft(shorter)
+    // What they turned down is not made anew.
+    expect((await draft({ ...startOver, ...shorter })).text).toMatch(/they turned down again/)
+    expect(runAction).toHaveBeenCalledOnce()
     const instead = await draft({ ...startOver, name: "Explain it" })
     expect(instead.version!.action).toEqual({ ...toActionDefinition(explain), name: "Explain it" })
     const back = await draft(startOver)
     expect(back.version!.action).toEqual(toActionDefinition(explain))
+  })
+
+  it("is the user's to undo once they saved it, and what they want instead starts from before it", async () => {
+    const { draft, newTurn, keep, runAction } = setup()
+    const first = await draft(shorter)
+    keep(first)
+    await save(first.version!)
+
+    const undoNote = /“sidePanel\.chat\.actionVersion\.undo” on its card puts back what they had/
+    const startOver = { action: "Explain", start_over: true }
+    expect((await newTurn().draft(startOver)).text).toMatch(undoNote)
+    expect(runAction).toHaveBeenCalledOnce()
+    expect(await newTurn().read("Explain")).toMatch(undoNote)
+
+    const { version } = await newTurn().draft({ ...startOver, name: "Explain it" })
+    expect(version!.action).toEqual({ ...toActionDefinition(explain), name: "Explain it" })
+    expect(version!.from).toMatchObject(first.version!.action)
+  })
+
+  it("is not taken back when the user has changed it themselves since", async () => {
+    const { draft, newTurn, keep, runAction } = setup()
+    const first = await draft(shorter)
+    keep(first)
+    await save(first.version!)
+    await changeSettings(({ selectionToolbar }) => {
+      selectionToolbar.customActions[0]!.systemPrompt += " Kindly."
+    })
+    const { text } = await newTurn().draft({ action: "Explain", start_over: true })
+    expect(text).toMatch(/the user has changed the action since your last version/)
+    expect(runAction).toHaveBeenCalledOnce()
+  })
+
+  // They have not seen it yet, so what they press on another card is no verdict on it.
+  it("is made of what the user saved, or took back, while it was tried", async () => {
+    const { draft, newTurn, keep, runAction } = setup()
+    const first = await draft(shorter)
+    keep(first)
+    runAction.mockImplementationOnce(async () => {
+      await save(first.version!)
+      return answers("An animal.")
+    })
+    const second = await newTurn().draft({ action: "Explain", name: "Explain it" })
+    keep(second)
+    expect(second.version!.from).toMatchObject(first.version!.action)
+
+    runAction.mockImplementationOnce(async () => {
+      await undo(first.version!)
+      return answers("An animal.")
+    })
+    const third = await newTurn().draft({ action: "Explain", icon: "tabler:sparkles" })
+    keep(third)
+    expect(third.version!.from).toMatchObject(toActionDefinition(explain))
+    const fourth = await newTurn().draft({ action: "Explain", name: "Explain this" })
+    expect(fourth.version!.action).toEqual({ ...third.version!.action, name: "Explain this" })
+  })
+
+  it("is made again when the user changed the action in the settings while it was tried", async () => {
+    const { draft, runAction } = setup()
+    runAction.mockImplementationOnce(async () => {
+      await changeSettings(({ selectionToolbar }) => {
+        selectionToolbar.customActions[0]!.systemPrompt = "Explain it in English, kindly."
+      })
+      return answers("An animal.")
+    })
+    const { version, text } = await draft(shorter)
+    expect(version).toBeUndefined()
+    expect(text).toMatch(/Call draft_action again/)
+    expect((await draft(shorter)).version!.action.systemPrompt).toBe(
+      "Explain it in one line of English, kindly.",
+    )
   })
 
   it("brings back a part it took out as the part it was, also once that was saved", async () => {
@@ -241,14 +321,18 @@ describe("a version of an AI action", () => {
   })
 
   it("is told to write no Markdown, but not for that of the text itself", async () => {
-    const { draft, runAction } = setup()
-    runAction.mockResolvedValue({
-      output: { Explanation: "An **animal**." },
-      thinking: { status: "complete", text: "" },
-    })
+    const { draft, newTurn, conversation, runAction } = setup()
+    runAction.mockResolvedValue(answers("An **animal**."))
     expect((await draft(shorter)).text).toMatch(/Markdown marks/)
-    const rename = { action: "Explain", name: "Explain it", text: "a **frog**" }
-    expect((await draft(rename)).text).not.toMatch(/Markdown marks/)
+    const rename = { action: "Explain", name: "Explain it" }
+    expect((await draft({ ...rename, text: "a **frog**" })).text).not.toMatch(/Markdown marks/)
+
+    conversation.push({
+      id: "u1",
+      role: "user",
+      parts: [{ type: "data-selection", data: { text: "newt", paragraph: "A **newt** hid." } }],
+    })
+    expect((await newTurn().draft(rename)).text).not.toMatch(/Markdown marks/)
   })
 
   it("is not made when its AI fails, and the user can fix what the failure asks for", async () => {
@@ -348,6 +432,20 @@ describe("a version of an AI action", () => {
     await draft({ action: "Explain", edits: [{ find: "", replace: "Page: {{webContent}}" }] })
     expect(runAction.mock.calls[1]![0].instructions).toContain("Page: All about frogs.")
   })
+
+  it("is given no page Chat may not read, but by an action that reads it at every press", async () => {
+    const { newTurn, readPageText, runAction } = setup()
+    const { draft } = newTurn({ mayReadPage: false })
+    const withPage = { action: "Explain", edits: [{ find: "", replace: "Page: {{webContent}}" }] }
+    expect((await draft(withPage)).text).toMatch(/it was tried with no page/)
+    expect(readPageText).not.toHaveBeenCalled()
+
+    await changeSettings(({ selectionToolbar }) => {
+      selectionToolbar.customActions[0]!.systemPrompt += "\nPage: {{webContent}}"
+    })
+    expect((await draft(shorter)).text).not.toMatch(/with no page/)
+    expect(runAction.mock.lastCall![0].instructions).toContain("Page: All about frogs.")
+  })
 })
 
 describe("a new AI action", () => {
@@ -376,6 +474,43 @@ describe("a new AI action", () => {
       providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
     })
     expect(version!.from).toBeUndefined()
+  })
+
+  it("has nothing before it to start over from, which the model is told before it is run", async () => {
+    const { draft, newTurn, keep, runAction } = setup()
+    const first = await draft({ ...args, name: "Formal" })
+    keep(first)
+    const instead = {
+      action: "Formal",
+      start_over: true,
+      edits: [{ find: "", replace: "Be brief." }],
+    }
+    const { text } = await newTurn().draft(instead)
+    expect(text).toMatch(/again without it, and take out what the user turned down with `edits`/)
+    expect(text).toMatch(/it is not saved/)
+
+    await save(first.version!)
+    expect((await newTurn().draft(instead)).text).toMatch(/on its card takes the action away again/)
+    expect(runAction).toHaveBeenCalledOnce()
+  })
+
+  it("is not taken away by undoing a later version, when the first was saved meanwhile", async () => {
+    const { draft, newTurn, keep, runAction } = setup()
+    const first = await draft({ ...args, name: "Formal" })
+    keep(first)
+    runAction.mockImplementationOnce(async () => {
+      await save(first.version!)
+      return answers("A frog.")
+    })
+    const friendlier = { action: "Formal", edits: [{ find: "", replace: "Be friendly." }] }
+    const second = await newTurn().draft(friendlier)
+    await changeSettings((config) =>
+      withVersionSaved(config, second.version!, [first.version!, second.version!]),
+    )
+    await undo(second.version!)
+    expect((await readSettings()).selectionToolbar.customActions.at(-1)).toMatchObject(
+      first.version!.action,
+    )
   })
 
   it("can still be changed once the user took it off the toolbar again", async () => {
@@ -434,6 +569,56 @@ describe("a change of one of Read Frog's own actions", () => {
     const third = await newTurn().draft({ action: DICTIONARY, name: "Words" })
     expect(third.version).toMatchObject({ action: { id }, from: { id }, replaces: DICTIONARY })
     expect(runAction.mock.calls.at(-1)![0].builtInAiReasoningUse).toBe(id)
+  })
+
+  it("starts over from the original once the copy is saved, and stays that copy", async () => {
+    const { draft, newTurn, keep } = setup([ran(DICTIONARY, name)])
+    const first = await draft({ action: name, ...dictionaryChange })
+    keep(first)
+    await save(first.version!)
+
+    const { id } = first.version!.action
+    const { version } = await newTurn().draft({ action: name, start_over: true, name: "Words" })
+    expect(version).toMatchObject({ from: { id }, replaces: DICTIONARY })
+    expect(version!.action).toEqual({ ...toActionDefinition(dictionary), id, name: "Words" })
+  })
+
+  it("is what its name means once it is saved, also after an older action of that name", async () => {
+    await changeSettings(({ selectionToolbar }) => ({
+      selectionToolbar: reorderSelectionToolbarItems(
+        { ...selectionToolbar, customActions: [{ ...explain, id: "older", name }] },
+        ["older", DICTIONARY],
+      ),
+    }))
+    const { draft, newTurn, keep } = setup([ran(DICTIONARY, name)])
+    const first = await draft({ action: name, ...dictionaryChange })
+    keep(first)
+    await save(first.version!)
+    const second = await newTurn().draft({ action: name, icon: "tabler:sparkles" })
+    expect(second.version!.action).toEqual({ ...first.version!.action, icon: "tabler:sparkles" })
+  })
+
+  it("is what the original's name means too, until the user turns that one on again", async () => {
+    const { draft, newTurn, keep } = setup([ran(DICTIONARY, name)])
+    const change = { action: name, icon: "tabler:sparkles" }
+    const first = await draft({ action: name, name: "Words" })
+    keep(first)
+    await save(first.version!)
+    const { id } = first.version!.action
+    expect((await newTurn().draft(change)).version).toMatchObject({ action: { id }, from: { id } })
+
+    await changeSettings(({ selectionToolbar }) => ({
+      selectionToolbar: patchSelectionToolbarAction(selectionToolbar, DICTIONARY, {
+        enabled: true,
+      }),
+    }))
+    const second = await newTurn().draft(change)
+    keep(second)
+    expect(second.version!.from!.id).toBe(DICTIONARY)
+    // With neither copy in the settings, the original stands at the one made last.
+    await undo(first.version!)
+    const third = await newTurn().draft({ action: name, name: "Phrases" })
+    expect(third.version!.action).toEqual({ ...second.version!.action, name: "Phrases" })
   })
 
   it("can take back the original's name, and stays the one copy of this chat", async () => {

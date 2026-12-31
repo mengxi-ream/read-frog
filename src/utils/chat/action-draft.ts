@@ -33,10 +33,12 @@ export function describeAction(action: ActionDefinition): string {
     const what = isSelectionOutputField(field)
       ? "(the selected text itself, which the action's AI does not write)"
       : field.description.trim() || "(no description)"
-    // In another format, the card would have nothing it can draw.
     const format = isAnnotationField(field)
-      ? " (JSON the card draws marks with labels of its own from: leave its format as it is, and put what it has no room for in a new part)"
-      : ""
+      ? // In another format, the card would have nothing it can draw.
+        " (JSON the card draws marks with labels of its own from: leave its format as it is, and put what it has no room for in a new part)"
+      : field.type === "number"
+        ? " (always a number: for words, remove it and add a part with another name)"
+        : ""
     return `${index + 1}. ${JSON.stringify(field.name)}${format}: ${what}`
   })
   return [
@@ -151,59 +153,95 @@ function editTexts(
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
+/**
+ * What the model is told of a part whose text is not its to describe; none for
+ * any other part.
+ */
+function fixedText(field: Field): string | undefined {
+  if (isSelectionOutputField(field)) {
+    return `parts: ${quote(field.name)} is the selected text itself, which no AI writes. Leave out its \`description\`, or put other text in a new part with another name.`
+  }
+  if (isAnnotationField(field)) {
+    return `parts: ${quote(field.name)} is JSON the card draws its marks from, and has to stay that. Leave out its \`description\`, and put other text in a new part with another name; or remove it, if the user no longer wants the marks.`
+  }
+  return undefined
+}
+
+/**
+ * The part of this name. Two have it while a call that gives one the name of
+ * another has yet to remove or rename that one: the model then means the one
+ * that had it in `before`, the parts as they were given to it.
+ */
+function findPart(
+  name: string,
+  fields: readonly Field[],
+  before: readonly Field[],
+): Field | undefined {
+  const named = fields.filter((field) => sameName(field.name, name))
+  const had = before.find((field) => sameName(field.name, name))
+  return named.find(({ id }) => id === had?.id) ?? named[0]
+}
+
 /** The parts with `field` right after the one named, or first for an empty name. */
-function moveAfter(fields: Field[], field: Field, name: string, problems: string[]): Field[] {
+function moveAfter(
+  fields: Field[],
+  field: Field,
+  name: string,
+  before: readonly Field[],
+  problems: string[],
+): Field[] {
   const others = fields.filter((candidate) => candidate !== field)
   if (name === "") return [field, ...others]
-  const index = others.findIndex((candidate) => sameName(candidate.name, name))
-  if (index === -1) {
+  const target = findPart(name, others, before)
+  if (!target) {
     problems.push(
       `parts: there is no part named ${quote(name)} for ${quote(field.name)} to go after.`,
     )
     return fields
   }
-  return others.toSpliced(index + 1, 0, field)
-}
-
-/** A part that comes back into the answer, and the action that had it last. */
-interface PartBack {
-  field: Field
-  of: ActionDefinition
+  return others.toSpliced(others.indexOf(target) + 1, 0, field)
 }
 
 /**
- * The part of this name the action had before, from the newest of `history`
- * that has one: taken out and asked for again, it is the same part, with its
- * id, which its links and its place on the card go by. None when it is still
- * there under another name.
+ * The part of this name the action had before, as the newest of `history` with
+ * one has it: taken out and asked for again, it is the same part, with its id,
+ * which its links and its place on the card go by. None when it is still there
+ * under another name.
  */
 function findPartBack(
   name: string,
   fields: readonly Field[],
   history: readonly ActionDefinition[],
-): PartBack | undefined {
-  for (const of of history) {
-    const field = of.outputSchema.find((candidate) => sameName(candidate.name, name))
-    if (field) return fields.some(({ id }) => id === field.id) ? undefined : { field, of }
-  }
-  return undefined
+): Field | undefined {
+  const had = history
+    .flatMap((action) => action.outputSchema)
+    .find((field) => sameName(field.name, name))
+  return fields.some(({ id }) => id === had?.id) ? undefined : had
 }
 
-/** The parts with one that comes back in its old place: after the last of those it stood behind. */
-function putBack(fields: readonly Field[], field: Field, { outputSchema }: ActionDefinition) {
-  const before = outputSchema.slice(
-    0,
-    outputSchema.findIndex(({ id }) => id === field.id),
-  )
-  const index = fields.findLastIndex(({ id }) => before.some((other) => other.id === id))
-  return fields.toSpliced(index + 1, 0, field)
+/**
+ * The parts with one that comes back in its old place: after the last of those
+ * it stood behind when both were last there.
+ */
+function putBack(
+  fields: readonly Field[],
+  back: Field,
+  history: readonly ActionDefinition[],
+): Field[] {
+  const orders = history.map((action) => action.outputSchema.map(({ id }) => id))
+  const index = fields.findLastIndex(({ id }) => {
+    const order = orders.find((ids) => ids.includes(id) && ids.includes(back.id)) ?? []
+    return order.indexOf(id) < order.indexOf(back.id)
+  })
+  return fields.toSpliced(index + 1, 0, back)
 }
 
 interface ChangedParts {
   fields: Field[]
   /** The old names of those the model renamed. */
   renamed: string[]
-  back: PartBack[]
+  /** Those the action had before and has again. */
+  back: Field[]
 }
 
 /** The parts after the model's changes. `history` is how the action was, newest first. */
@@ -215,14 +253,14 @@ function changeParts(
 ): ChangedParts {
   let fields = [...outputSchema]
   const renamed: string[] = []
-  const back: PartBack[] = []
+  const back: Field[] = []
   for (const change of changes) {
     const name = text(change.name)?.trim()
     if (!name) {
       problems.push("parts: each needs the `name` of a part.")
       continue
     }
-    const field = fields.find((candidate) => sameName(candidate.name, name))
+    const field = findPart(name, fields, outputSchema)
     const description = text(change.description)?.trim()
     const newName = text(change.new_name)?.trim()
     if (change.remove === true) {
@@ -233,51 +271,44 @@ function changeParts(
         )
       continue
     }
-    let next: Field
     const partBack = field ? undefined : findPartBack(name, fields, history)
+    const old = field ?? partBack
+    const fixed =
+      old && description && description !== old.description.trim() ? fixedText(old) : undefined
+    if (fixed) {
+      problems.push(fixed)
+      continue
+    }
+    if (!old && !description) {
+      problems.push(
+        `parts: ${quote(name)} is new, so it needs a \`description\` of what the action's AI writes in it.`,
+      )
+      continue
+    }
+    const next: Field = old
+      ? { ...old, ...(newName && { name: newName }), ...(description && { description }) }
+      : createOutputSchemaField(newName || name, "string", description)
     if (field) {
-      if (description && isAnnotationField(field)) {
-        problems.push(
-          `parts: ${quote(field.name)} is JSON the card draws its marks from, and has to stay that. Leave it out of \`parts\`, and put other text in a new part; or remove it, if the user no longer wants the marks.`,
-        )
-        continue
-      }
-      next = {
-        ...field,
-        ...(newName && { name: newName }),
-        ...(description && !isSelectionOutputField(field) && { description }),
-      }
       if (next.name !== field.name) renamed.push(field.name)
       fields = fields.map((candidate) => (candidate === field ? next : candidate))
     } else if (partBack) {
-      const { field: old, of } = partBack
-      const isFixed = isAnnotationField(old) || isSelectionOutputField(old)
-      next = {
-        ...old,
-        ...(newName && { name: newName }),
-        ...(description && !isFixed && { description }),
-      }
-      fields = putBack(fields, next, of)
-      back.push({ field: next, of })
+      fields = putBack(fields, next, history)
+      back.push(next)
     } else {
-      if (!description) {
-        problems.push(
-          `parts: ${quote(name)} is new, so it needs a \`description\` of what the action's AI writes in it.`,
-        )
-        continue
-      }
-      next = createOutputSchemaField(newName || name, "string", description)
       fields = [...fields, next]
     }
     const after = text(change.after)?.trim()
-    if (after !== undefined) fields = moveAfter(fields, next, after, problems)
+    if (after !== undefined) fields = moveAfter(fields, next, after, outputSchema, problems)
   }
 
   if (fields.length > MAX_PARTS && fields.length > outputSchema.length) {
     problems.push(`parts: an answer has at most ${MAX_PARTS} parts.`)
   }
   const had = history.flatMap((action) => action.outputSchema)
-  for (const field of fields) {
+  for (const [index, field] of fields.entries()) {
+    if (fields.slice(0, index).some((other) => other.name === field.name)) {
+      problems.push(`parts: two parts are named ${quote(field.name)}. Give each its own name.`)
+    }
     // An action on the user's own AI may have names that Built-in AI does not take.
     if (had.some(({ id, name }) => id === field.id && name === field.name)) continue
     if (
@@ -286,9 +317,6 @@ function changeParts(
     ) {
       problems.push(`parts: ${quote(field.name)} is not a name a part can have. Use a short name.`)
     }
-    if (fields.some((other) => other !== field && other.name === field.name)) {
-      problems.push(`parts: two parts are named ${quote(field.name)}. Give each its own name.`)
-    }
   }
   return { fields, renamed, back }
 }
@@ -296,24 +324,25 @@ function changeParts(
 /**
  * The marks that went with this sentence when it left the dictionary card, for
  * when it is back. None while the card has it: its marks are there, or the user
- * took them out.
+ * took them out. None either when another of the parts has their name by now.
  */
 function marksOn(
   sentenceId: string,
+  fields: readonly Field[],
   [base, ...earlier]: readonly ActionDefinition[],
-): PartBack | undefined {
+): Field | undefined {
   const sentenceOf = (action: ActionDefinition | undefined) =>
     readCardSlots(action?.layout)?.context
   if (sentenceOf(base) === sentenceId) return undefined
-  const of = earlier.find((action) => sentenceOf(action) === sentenceId)
-  const field = of?.outputSchema.find(({ id }) => id === readCardSlots(of.layout)?.contextTerm)
-  return of && field && { field, of }
+  const had = earlier.find((action) => sentenceOf(action) === sentenceId)
+  const marks = had?.outputSchema.find(({ id }) => id === readCardSlots(had.layout)?.contextTerm)
+  return fields.some(({ name }) => name === marks?.name) ? undefined : marks
 }
 
 /**
- * The dictionary card for the parts there are now, and those parts: each stays
- * where it was, but for those the model puts somewhere (`card`, a part's name
- * by place). Null when nothing is left for its heading or its main text.
+ * The dictionary card for the parts there are now, and those parts: each in its
+ * place (`current`), but for those the model puts somewhere (`card`, a part's
+ * name by place). Null when there is none for its heading or its main text.
  */
 function buildCard(
   fields: Field[],
@@ -322,10 +351,7 @@ function buildCard(
   history: readonly ActionDefinition[],
   problems: string[],
 ): { layout: string; fields: Field[] } | null {
-  const slots = new Map<DictionarySlot, string>()
-  for (const [slot, id] of Object.entries(current) as [DictionarySlot, string][]) {
-    if (fields.some((field) => field.id === id)) slots.set(slot, id)
-  }
+  const slots = new Map(Object.entries(current) as [DictionarySlot, string][])
   for (const [place, value] of Object.entries(card)) {
     const name = text(value)?.trim()
     if (!name || !Object.hasOwn(CARD_PLACES, place)) continue
@@ -334,16 +360,71 @@ function buildCard(
       problems.push(`card: there is no part named ${quote(name)} for \`${place}\`.`)
       continue
     }
+    if (isAnnotationField(field)) {
+      problems.push(
+        `card: ${quote(field.name)} is the JSON of a card's marks, which \`${place}\` can't show. Name another part.`,
+      )
+      continue
+    }
     for (const [slot, id] of slots) if (id === field.id) slots.delete(slot)
     slots.set(CARD_PLACES[place as CardPlace], field.id)
   }
-  const marks = slots.has("contextTerm") ? undefined : marksOn(slots.get("context") ?? "", history)
+  const marks = slots.has("contextTerm")
+    ? undefined
+    : marksOn(slots.get("context") ?? "", fields, history)
   if (marks) {
-    slots.set("contextTerm", marks.field.id)
-    fields = putBack(fields, marks.field, marks.of)
+    slots.set("contextTerm", marks.id)
+    fields = putBack(fields, marks, history)
   }
   const layout = buildDictionaryLayout({ slots: Object.fromEntries(slots) })
   return layout === null ? null : { layout, fields }
+}
+
+/**
+ * Whether a list is the dictionary card again that it was before: a part comes
+ * back that was a card's heading or its main text, and one of the two has been
+ * missing since the last card. A list that has had both since is one that the
+ * user asked for.
+ */
+function isCardAgain(back: readonly Field[], history: readonly ActionDefinition[]): boolean {
+  const cards = history.map(({ layout }) => {
+    const slots = readCardSlots(layout)
+    return slots && [slots.term, slots.definition]
+  })
+  const last = cards.findIndex((needed) => needed !== null)
+  return (
+    back.some(({ id }) => cards.some((needed) => needed?.includes(id))) &&
+    history
+      .slice(0, last)
+      .every(({ outputSchema }) =>
+        cards[last]!.some((id) => !outputSchema.some((field) => field.id === id)),
+      )
+  )
+}
+
+/**
+ * The part in each place of the dictionary card, of those there are now. One
+ * goes back to the place it last had on a card when it comes back itself, when
+ * the part that took the place is gone, or when the card comes back (`isAgain`).
+ */
+function placesOnCard(
+  fields: readonly Field[],
+  back: readonly Field[],
+  isAgain: boolean,
+  history: readonly ActionDefinition[],
+): CardSlots {
+  const isIn = (parts: readonly Field[], id: string) => parts.some((part) => part.id === id)
+  const now = readCardSlots(history[0]?.layout) ?? {}
+  const slots: CardSlots = {}
+  const cards = history.flatMap((action) => Object.entries(readCardSlots(action.layout) ?? {}))
+  for (const [slot, id] of cards as [DictionarySlot, string][]) {
+    if (slots[slot] || Object.values(slots).includes(id) || !isIn(fields, id)) continue
+    const holder = now[slot]
+    if (holder === id || isAgain || isIn(back, id) || (holder && !isIn(fields, holder))) {
+      slots[slot] = id
+    }
+  }
+  return slots
 }
 
 /** The action's look for the parts there are now, and those parts, with the marks the look draws. */
@@ -356,22 +437,8 @@ function changeLook(
 ): { layout: string | undefined; fields: Field[] } {
   const { layout } = base
   const isList = resolveActionLayout(base) === DEFAULT_LAYOUT
-  const cardsBack = back.map(({ field, of }) => ({
-    id: field.id,
-    slots: readCardSlots(of.layout) ?? {},
-  }))
-  const cardSlots =
-    readCardSlots(layout) ??
-    // Without its heading or its main text the card became a list, and is a card again with it.
-    (isList &&
-      cardsBack.find(({ id, slots }) => id === slots.term || id === slots.definition)?.slots)
-  // A part that comes back takes its place on the card again, unless another has it now.
-  const slots: CardSlots = {
-    ...Object.fromEntries(
-      cardsBack.flatMap((card) => Object.entries(card.slots).filter(([, id]) => id === card.id)),
-    ),
-    ...cardSlots,
-  }
+  const isAgain = isList && isCardAgain(back, history)
+  const slots = placesOnCard(fields, back, isAgain, history)
 
   // Models pass an empty one with `list`, too.
   const placed = isRecord(args.card) && Object.values(args.card).some(text) ? args.card : null
@@ -385,11 +452,11 @@ function changeLook(
     return { layout, fields }
   }
   if (args.list === true) return { layout: DEFAULT_LAYOUT, fields }
-  if (cardSlots) {
+  if (isAgain || readCardSlots(layout)) {
     return buildCard(fields, slots, {}, history, problems) ?? { layout: DEFAULT_LAYOUT, fields }
   }
   // The marks of a text are drawn by a card made for them, which comes back with them.
-  const marksAreBack = isList && back.some(({ field }) => isAnnotationField(field))
+  const marksAreBack = isList && back.some(isAnnotationField)
   if (marksAreBack || MARKED_CARDS.some((build) => build(base.outputSchema) === layout)) {
     const marked = MARKED_CARDS.flatMap((build) => build(fields) ?? [])[0]
     return { layout: marked ?? DEFAULT_LAYOUT, fields }
@@ -425,8 +492,8 @@ const readsText = (texts: readonly string[]) =>
 /**
  * The action with the model's changes (`draft_action`'s arguments) made in it,
  * or what is wrong with them. Whatever the arguments leave out stays as it was.
- * `earlier` is how the action was before `base` in the chat, newest first: a
- * part that was taken out since comes back from there.
+ * `earlier` is how else the action has been in the chat, newest first: a part
+ * that is not in `base` and is asked for again comes back from there.
  */
 export function applyActionDraft(
   base: ActionDefinition,

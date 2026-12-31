@@ -89,8 +89,8 @@ export interface ChatCard extends ChatCardRun {
 
 /**
  * On a user's message: the AI action they opened Chat to change, or that they
- * opened it for a new one, from the options page. Until they send a message,
- * it is kept beside the empty conversation (`chatActionKey`).
+ * opened it for a new one, from the options page. Before that message, it is
+ * read from beside the empty conversation (`chatActionKey`).
  */
 export type ChatActionSubject =
   | { kind: "change"; actionId: string; name: string; icon: string }
