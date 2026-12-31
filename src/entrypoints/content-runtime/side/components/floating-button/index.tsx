@@ -679,7 +679,13 @@ export default function FloatingButton() {
               />
               {/* On a phone the frog is often the only button that translates. */}
               {isPhone && doesFrogTranslate && translationState.enabled && !isDraggingButton && (
-                <IconCheck className="pointer-events-none absolute right-0.5 bottom-0.5 size-3 rounded-full bg-success text-white" />
+                <IconCheck
+                  className={cn(
+                    "pointer-events-none absolute bottom-0.5 size-3 rounded-full bg-success text-white",
+                    // On the half that is on the screen.
+                    isEdgeTabOut || floatingButtonSide === "left" ? "right-0.5" : "left-1",
+                  )}
+                />
               )}
             </div>
           </div>

@@ -4,10 +4,10 @@ import type {
 } from "@read-frog/definitions"
 import type { BlockSpan } from "../annotation/word-at-point"
 import type { SelectionSnapshot } from "../utils"
-import type { SettledSelection } from "./finger-selection"
 import type { ModalDialogHostController } from "./modal-dialog-host"
 import type { SelectionVerticalBounds, ViewportRect } from "./positioning"
 import type { DeferredSelectionOpenDetail } from "@/utils/constants/selection"
+import type { SettledSelection } from "@/utils/finger-selection"
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { readPinnedWindowTop } from "@/components/ui/selection-popover"
@@ -28,6 +28,7 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
+import { watchFingerSelection } from "@/utils/finger-selection"
 import { getEbookNoteOrigin } from "@/utils/note-origin"
 import { usePagePanelOpen } from "@/utils/page-panels"
 import {
@@ -56,7 +57,6 @@ import {
   setSelectionStateAtom,
 } from "./atoms"
 import { CloseButton, DropEvent } from "./close-button"
-import { watchFingerSelection } from "./finger-selection"
 import { createModalDialogHostController } from "./modal-dialog-host"
 import { SelectionToolbarMoreMenu } from "./more-menu"
 import { SelectionToolbarPinnedItems } from "./pinned-items"
@@ -727,6 +727,10 @@ export function SelectionToolbar() {
       )
         return
       if (window.getSelection()?.toString() !== detail.text) return
+      if (isPhone) {
+        openForFinger({ isInTextBox: false, x: detail.x, y: detail.y })
+        return
+      }
       handleMouseUp(new MouseEvent("mouseup", { clientX: detail.x, clientY: detail.y }))
     }
 

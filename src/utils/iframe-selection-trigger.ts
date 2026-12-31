@@ -1,5 +1,7 @@
 import type { DeferredSelectionOpenDetail } from "./constants/selection"
 import { DEFERRED_SELECTION_OPEN_EVENT, SELECTION_TOOLBAR_READY_EVENT } from "./constants/selection"
+import { watchFingerSelection } from "./finger-selection"
+import { isPhoneOrTabletBrowser } from "./side-panel"
 
 interface PendingSelection extends DeferredSelectionOpenDetail {
   anchorNode: Node | null
@@ -37,6 +39,8 @@ export function registerIframeSelectionTrigger({
     document.removeEventListener("mouseup", handleGesture)
     document.removeEventListener("keyup", handleGesture)
     window.removeEventListener(SELECTION_TOOLBAR_READY_EVENT, replaySelection)
+    stopWatchingFinger?.()
+    document.removeEventListener("pointerdown", noteTouch, { capture: true })
   }
 
   const replaySelection = () => {
@@ -64,7 +68,17 @@ export function registerIframeSelectionTrigger({
 
   const handleGesture = (event: MouseEvent | KeyboardEvent) => {
     // Only a real user gesture should activate heavy runtime, not page-script events.
-    if (!event.isTrusted || disposed || (isRuntimeInjected() && !pending)) return
+    if (!event.isTrusted) return
+    const point =
+      event instanceof MouseEvent || event.type === "mouseup"
+        ? { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY }
+        : undefined
+    takeSelection(point)
+  }
+
+  /** `at` is where the gesture ended, or undefined for the end of the selected text. */
+  const takeSelection = (at: { x: number; y: number } | undefined) => {
+    if (disposed || (isRuntimeInjected() && !pending)) return
     if (
       document.activeElement instanceof HTMLInputElement ||
       document.activeElement instanceof HTMLTextAreaElement
@@ -76,20 +90,14 @@ export function registerIframeSelectionTrigger({
       pending = null
       return
     }
-    let x: number
-    let y: number
-    if (event instanceof MouseEvent || event.type === "mouseup") {
-      x = (event as MouseEvent).clientX
-      y = (event as MouseEvent).clientY
-    } else {
+    let point = at
+    if (!point) {
       const rect = selection.getRangeAt(0).getBoundingClientRect()
-      x = rect.right
-      y = rect.bottom
+      point = { x: rect.right, y: rect.bottom }
     }
     pending = {
       text,
-      x,
-      y,
+      ...point,
       anchorNode: selection.anchorNode,
       anchorOffset: selection.anchorOffset,
       focusNode: selection.focusNode,
@@ -113,6 +121,21 @@ export function registerIframeSelectionTrigger({
       .finally(() => {
         requesting = false
       })
+  }
+
+  // A finger's selection ends with no event of its own. One made before the frame was touched is
+  // the page's.
+  let isTouched = false
+  const noteTouch = () => {
+    isTouched = true
+  }
+  const stopWatchingFinger = isPhoneOrTabletBrowser()
+    ? watchFingerSelection(({ x, y }) => {
+        if (isTouched) takeSelection({ x, y })
+      })
+    : undefined
+  if (stopWatchingFinger) {
+    document.addEventListener("pointerdown", noteTouch, { capture: true, once: true })
   }
 
   document.addEventListener("mouseup", handleGesture)

@@ -112,6 +112,52 @@ describe("iframe selection trigger", () => {
   })
 })
 
+describe("iframe selection trigger on a phone", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    window.getSelection()!.removeAllRanges()
+  })
+
+  it("waits for a finger's selection to settle, and not for a mouseup that never comes", () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    })
+    // jsdom has no boxes for text.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+    document.body.innerHTML = "<p>Night trains are back</p>"
+    const text = document.querySelector("p")!.firstChild!
+    const select = (end: number) => {
+      window.getSelection()!.setBaseAndExtent(text, 0, text, end)
+      document.dispatchEvent(new Event("selectionchange"))
+    }
+    const requestRuntime = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+    const cleanup = registerIframeSelectionTrigger({
+      requestRuntime,
+      isRuntimeInjected: () => false,
+    })
+
+    // The page selects its own text, with no finger on it.
+    select(5)
+    vi.advanceTimersByTime(1000)
+    expect(requestRuntime).not.toHaveBeenCalled()
+
+    document.dispatchEvent(new MouseEvent("pointerdown", { clientX: 40, clientY: 60 }))
+    select(5)
+    vi.advanceTimersByTime(100)
+    select(12)
+    expect(requestRuntime).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    expect(requestRuntime).toHaveBeenCalledOnce()
+
+    cleanup()
+    select(5)
+    vi.advanceTimersByTime(1000)
+    expect(requestRuntime).toHaveBeenCalledOnce()
+  })
+})
+
 describe("isReadFrogEbookSection", () => {
   afterEach(() => {
     document.documentElement.removeAttribute(EBOOK_SECTION_DOCUMENT_ATTRIBUTE)
