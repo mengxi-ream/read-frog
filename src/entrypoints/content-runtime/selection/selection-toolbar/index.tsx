@@ -2,6 +2,7 @@ import type {
   EbookBridgeSelectionDirection,
   EbookBridgeSelectionPayload,
 } from "@read-frog/definitions"
+import type { BlockSpan } from "../annotation/word-at-point"
 import type { SelectionSnapshot } from "../utils"
 import type { SettledSelection } from "./finger-selection"
 import type { ModalDialogHostController } from "./modal-dialog-host"
@@ -11,6 +12,8 @@ import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { readPinnedWindowTop } from "@/components/ui/selection-popover"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
+import { peekAnnotationController } from "@/utils/annotate"
+import { getBlockText, offsetsToRange } from "@/utils/annotate/text-offsets"
 import { configAtom } from "@/utils/atoms/config"
 import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
@@ -34,6 +37,7 @@ import {
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
+import { startFingerPen } from "../annotation/finger-pen"
 import { useAnnotation } from "../annotation/provider"
 import {
   ANNOTATE_REVEAL_WIDTH_PX,
@@ -232,8 +236,8 @@ function isSelectionInsideSelectionOverlay(
   )
 }
 
-function isMouseEventInsideSelectionOverlay(
-  event: MouseEvent,
+function isEventInsideSelectionOverlay(
+  event: Event,
   overlayContainer: HTMLElement | null,
   overlayShadowRoot: ShadowRoot | null,
 ) {
@@ -315,6 +319,43 @@ export function SelectionToolbar() {
       return true
     },
   )
+  const isInOverlay = useEffectEvent((event: Event) =>
+    isEventInsideSelectionOverlay(
+      event,
+      tooltipContainerRef.current,
+      getSelectionOverlayShadowRoot(tooltipContainerRef.current),
+    ),
+  )
+  const annotateSpan = useEffectEvent(({ block, start, end }: BlockSpan) => {
+    const range = offsetsToRange(block, start, end)
+    if (!range) return
+    const snapshot = {
+      text: normalizeSelectedText(getBlockText(block).slice(start, end)),
+      ranges: [
+        {
+          startContainer: range.startContainer,
+          startOffset: range.startOffset,
+          endContainer: range.endContainer,
+          endOffset: range.endOffset,
+        },
+      ],
+    }
+    annotation.annotate(
+      createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
+      ANALYTICS_SURFACE.ANNOTATION_MODE,
+    )
+  })
+  useEffect(() => {
+    if (!isPhone || !annotation.mode) return undefined
+    // The word the toolbar was opened for, which the pen has nothing to do with.
+    clearPageSelection()
+    return startFingerPen({
+      isInOverlay: (event) => isInOverlay(event),
+      isAnnotated: ({ block, start, end }) =>
+        (peekAnnotationController()?.registry.overlapping(block, start, end).length ?? 0) > 0,
+      onMark: (span) => annotateSpan(span),
+    })
+  }, [annotation.mode, isPhone])
   const dropdownOpenRef = useRef(false)
   // Bumped per external (ebook bridge) selection and per finger's selection, so the
   // position is re-applied even when the toolbar is already visible (visibility
@@ -600,7 +641,7 @@ export function SelectionToolbar() {
       }
 
       const overlayShadowRoot = getSelectionOverlayShadowRoot(tooltipContainerRef.current)
-      isPointerDownInsideOverlayRef.current = isMouseEventInsideSelectionOverlay(
+      isPointerDownInsideOverlayRef.current = isEventInsideSelectionOverlay(
         e,
         tooltipContainerRef.current,
         overlayShadowRoot,
@@ -633,7 +674,7 @@ export function SelectionToolbar() {
       }
 
       const overlayShadowRoot = getSelectionOverlayShadowRoot(tooltipContainerRef.current)
-      if (isMouseEventInsideSelectionOverlay(e, tooltipContainerRef.current, overlayShadowRoot)) {
+      if (isEventInsideSelectionOverlay(e, tooltipContainerRef.current, overlayShadowRoot)) {
         isPointerDownInsideOverlayRef.current = true
         preserveSelectionStateRef.current = true
       }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import {
   ANNOTATION_LAYER_Z_INDEX,
@@ -191,7 +191,7 @@ describe("AnnotationLayer", () => {
   })
 
   /** Annotates "hello" in a new paragraph and returns the layer's host. */
-  function mountLayer() {
+  function mountLayer(onRemove = (_id: string) => {}) {
     const block = document.createElement("p")
     block.textContent = "hello world"
     document.body.append(block)
@@ -201,7 +201,7 @@ describe("AnnotationLayer", () => {
     layer = new AnnotationLayer({
       underlineInLayer: false,
       removeLabel: "Remove",
-      onRemove: () => {},
+      onRemove,
     })
     layer.set(
       {
@@ -249,13 +249,17 @@ describe("AnnotationLayer", () => {
      * 100px a side, measures `100 * scale`. "hello" is 60 wide, its line
      * ends at 80; its meaning is 30 wide. What is at a point is `atPoint`.
      */
-    function layOut(scale: number, atPoint: (block: Element, host: Element) => Element[]) {
+    function layOut(
+      scale: number,
+      atPoint: (block: Element, host: Element) => Element[],
+      onRemove?: (id: string) => void,
+    ) {
       const word = rect(40, 50, 60, 30)
       Object.defineProperty(Range.prototype, "getClientRects", {
         configurable: true,
         value: () => [word],
       })
-      const host = mountLayer()!
+      const host = mountLayer(onRemove)!
       const block = document.querySelector("p")!
       Object.defineProperty(document, "elementsFromPoint", {
         configurable: true,
@@ -273,6 +277,40 @@ describe("AnnotationLayer", () => {
       layer!.relayout()
       return root
     }
+
+    it("keeps the button a finger brought out until a tap elsewhere, and removes only under it", () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const onRemove = vi.fn<(id: string) => void>()
+      const root = layOut(1, (block) => [block], onRemove)
+      const remove = root.querySelector<HTMLElement>(".x")!
+      vi.spyOn(remove, "getBoundingClientRect").mockReturnValue(rect(90, 80, 30, 30))
+      const isOut = () => root.querySelector(".a")!.classList.contains("hover")
+      const lift = (x: number, y: number) => {
+        document.dispatchEvent(
+          Object.assign(new MouseEvent("pointerup", { clientX: x, clientY: y }), {
+            pointerType: "touch",
+          }),
+        )
+        vi.advanceTimersByTime(1000)
+      }
+
+      lift(60, 60)
+      // Firefox gives this very tap's click to the button that just came out.
+      remove.click()
+      expect(isOut()).toBe(true)
+      expect(onRemove).not.toHaveBeenCalled()
+
+      lift(400, 400)
+      expect(isOut()).toBe(false)
+
+      lift(60, 60)
+      lift(100, 90)
+      remove.click()
+      expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
+    })
 
     // A `zoom: 1.5` or `transform: scale(1.5)` on <html> magnifies the layer
     // too: offsets measured on screen and written as they are would land

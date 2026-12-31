@@ -1,5 +1,4 @@
 import type { StreamPortResponse } from "@/types/background-stream"
-import type { SystemProviderRef } from "@/utils/providers/provider-ref"
 import { describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import { createPortStreamPromise } from "@/utils/content-script/port-streaming"
@@ -74,7 +73,7 @@ describe("createSelectionToolbarRuntimeError", () => {
 
     const refusedBefore = (reason: "authentication_required" | "quota_exhausted") =>
       new HostedAiProviderUnavailableError(
-        {} as SystemProviderRef,
+        {} as never,
         "Built-in AI is unavailable",
         undefined,
         reason,

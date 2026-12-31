@@ -1,0 +1,164 @@
+import type { BlockSpan } from "./word-at-point"
+import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
+import { offsetsToRange } from "@/utils/annotate/text-offsets"
+import { PageHighlight } from "@/utils/page-highlight"
+import { wordAtPoint, wordOfLinkNear } from "./word-at-point"
+
+const CONTROLS =
+  'button, [role="button"], input, textarea, select, summary, label, video, audio, [contenteditable]:not([contenteditable="false"])'
+/** What the layer of annotations has a finger for: the button that removes one, and a meaning. */
+const LAYER_PARTS = ".x, .g"
+
+export interface FingerPenOptions {
+  /** Whether an event is on our own UI over the page. */
+  isInOverlay: (event: Event) => boolean
+  isAnnotated: (span: BlockSpan) => boolean
+  onMark: (span: BlockSpan) => void
+}
+
+function isPointIn(element: Element, x: number, y: number): boolean {
+  const box = element.getBoundingClientRect()
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+}
+
+function join(a: BlockSpan, b: BlockSpan): BlockSpan {
+  return { block: a.block, start: Math.min(a.start, b.start), end: Math.max(a.end, b.end) }
+}
+
+/**
+ * Annotation mode on a phone. A tap marks a word; a word held marks from there to where the finger
+ * slides, as it lifts.
+ *
+ * The hold is the phone's own long press, heard as `contextmenu`, at whatever delay the phone has
+ * for it. The selection, handles and menu it would bring are kept away: a page can't tell when a
+ * reader lets go of a handle, so with them the mark would come too early, or need one more button.
+ */
+export function startFingerPen({ isInOverlay, isAnnotated, onMark }: FingerPenOptions): () => void {
+  const paint = new PageHighlight("read-frog-pen", "oklch(0.693 0.17 162.48 / 0.28)")
+  /** The word under the finger as it came down. */
+  let first: BlockSpan | null = null
+  /** From the hold on: what the finger has slid over. */
+  let drawn: BlockSpan | null = null
+  let finger: { x: number; y: number } | null = null
+
+  const draw = (span: BlockSpan) => {
+    drawn = span
+    const range = offsetsToRange(span.block, span.start, span.end)
+    if (range) paint.paint(range)
+  }
+  const drop = () => {
+    first = null
+    if (drawn) paint.clear()
+    drawn = null
+  }
+
+  const isOnControl = (event: Event) => {
+    const [target] = event.composedPath()
+    return target instanceof Element && target.closest(CONTROLS) !== null
+  }
+
+  const controller = new AbortController()
+  const { signal } = controller
+  const active = { capture: true, passive: false, signal }
+
+  document.addEventListener(
+    "touchstart",
+    (event) => {
+      drop()
+      const touch = event.touches[0]
+      if (event.touches.length !== 1 || !touch || isInOverlay(event) || isOnControl(event)) return
+      first = wordAtPoint(touch.clientX, touch.clientY)
+    },
+    { capture: true, passive: true, signal },
+  )
+  document.addEventListener(
+    "contextmenu",
+    (event) => {
+      if (!first) return
+      event.preventDefault()
+      event.stopPropagation()
+      draw(first)
+    },
+    active,
+  )
+  document.addEventListener(
+    "selectstart",
+    (event) => {
+      if (!isInOverlay(event) && !isOnControl(event)) event.preventDefault()
+    },
+    active,
+  )
+  document.addEventListener(
+    "touchmove",
+    (event) => {
+      const touch = event.touches[0]
+      if (!drawn || !first || !touch) return
+      event.preventDefault()
+      const word = wordAtPoint(touch.clientX, touch.clientY, { nearest: true })
+      // A mark is in one block.
+      if (word && word.block === first.block) draw(join(first, word))
+    },
+    active,
+  )
+  document.addEventListener(
+    "touchend",
+    (event) => {
+      const span = drawn
+      drop()
+      if (!span) return
+      // No click comes after it, which would mark the last word again or open its link.
+      event.preventDefault()
+      onMark(span)
+    },
+    active,
+  )
+  document.addEventListener("touchcancel", drop, { capture: true, passive: true, signal })
+  document.addEventListener(
+    "pointerup",
+    (event) => {
+      finger = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : null
+    },
+    { capture: true, passive: true, signal },
+  )
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (isInOverlay(event)) return
+      // Firefox gives a tap to the nearest thing it takes for a button, coordinates and all: a
+      // link beside the word, or the × of an annotation that this very tap brought out.
+      const { x, y } = finger ?? { x: event.clientX, y: event.clientY }
+      const [target] = event.composedPath()
+      if (!(target instanceof Element)) return
+
+      const isInLayer = event
+        .composedPath()
+        .some((node) => node instanceof Element && node.hasAttribute(ANNOTATION_HOST_ATTRIBUTE))
+      if (isInLayer) {
+        const part = target.closest(LAYER_PARTS)
+        if (part && isPointIn(part, x, y)) return
+      }
+
+      const control = target.closest(CONTROLS)
+      if (control && !isInLayer && isPointIn(control, x, y)) return
+
+      // The mode is for marking: a tap on a link stays on the page.
+      const link = target.closest("a[href]")
+      if (link || control) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      const word = wordAtPoint(x, y) ?? (link && wordOfLinkNear(link, x, y))
+      if (!word || isAnnotated(word)) return
+      event.preventDefault()
+      event.stopPropagation()
+      onMark(word)
+    },
+    active,
+  )
+
+  return () => {
+    controller.abort()
+    drop()
+  }
+}

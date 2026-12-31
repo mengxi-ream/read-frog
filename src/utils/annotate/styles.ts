@@ -232,6 +232,17 @@ export const LAYER_CSS = `
   opacity: 1;
   pointer-events: auto;
 }
+/* For a finger, bigger than the lines leave room for: it is out for one annotation at a time. */
+.touch .x {
+  width: 30px;
+  height: 30px;
+  margin: -8px 0 0 -4px;
+  border-radius: 15px;
+}
+.touch .x svg {
+  width: 12px;
+  height: 12px;
+}
 @media (prefers-reduced-motion: reduce) {
   .sk { animation: none; }
   .g.swap, .t { transition: none; }
