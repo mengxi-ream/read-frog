@@ -146,18 +146,47 @@ const isAbout = (a: number, b: number, part: number) => Math.abs(a / b - 1) <= p
 const areaOf = (pictures: readonly Picture[]) =>
   pictures.reduce((sum, { rect }) => sum + rect.width * rect.height, 0)
 
-/** Whether two pictures can be pages of one reader: as wide, or a page beside a double one. */
-function isShownAlike(a: DOMRect, b: DOMRect): boolean {
-  if (isAbout(a.width, b.width, 0.1)) return true
+/**
+ * Whether a picture can be a double page in a reader that shows a single one as large as `page`:
+ * as high, or lower where the reader's column isn't twice as wide.
+ */
+function isDouble(shown: Size, page: Size): boolean {
+  const shape = shown.width / shown.height
+  const pageShape = page.width / page.height
   return (
-    isAbout(a.height, b.height, 0.05) &&
-    (isAbout(a.width, b.width * 2, 0.1) || isAbout(a.width, b.width / 2, 0.1))
+    // An advert of three to two comes close to two pages of most scans.
+    isAbout(shape, pageShape * 2, 0.05) &&
+    shown.width > page.width &&
+    shown.height < page.height * 1.05
   )
+}
+
+/** Whether two pictures can be pages of one reader: as wide, or a page and a double one. */
+function isShownAlike(a: Size, b: Size): boolean {
+  return isAbout(a.width, b.width, 0.1) || isDouble(a, b) || isDouble(b, a)
 }
 
 /** Whether a picture can be another page of a reader that shows one as large as `page`. */
 function isLikePage(shown: Size, page: Size): boolean {
-  return isAbout(shown.width, page.width, 0.1) || isAbout(shown.height, page.height, 0.05)
+  return isShownAlike(shown, page) || isAbout(shown.height, page.height, 0.05)
+}
+
+/** Splits the pictures by what may be one reader's: each is shown like another of its group. */
+function alikeGroups(pictures: readonly Picture[]): Picture[][] {
+  const left = new Set(pictures)
+  return pictures.flatMap((first) => {
+    if (!left.delete(first)) return []
+    const group = new Set([first])
+    // One that is added to the group is gone through too.
+    for (const { rect } of group) {
+      for (const other of left) {
+        if (!isShownAlike(other.rect, rect)) continue
+        left.delete(other)
+        group.add(other)
+      }
+    }
+    return [pictures.filter((picture) => group.has(picture))]
+  })
 }
 
 /**
@@ -165,17 +194,12 @@ function isLikePage(shown: Size, page: Size): boolean {
  * that is a link to the next one, an advert may be none, and the covers of other works lead away.
  */
 function withoutLinks(pictures: readonly Picture[]): Picture[] {
-  const left = new Set(pictures)
-  const pages = new Set<Picture>()
-  for (const first of pictures) {
-    if (!left.has(first)) continue
-    const alike = pictures.filter((other) => isShownAlike(other.rect, first.rect))
-    const kept = withoutCovers(new Set(alike.map(({ element }) => element)), isReadingSize)
-    for (const picture of alike) {
-      if (left.delete(picture) && kept.has(picture.element)) pages.add(picture)
-    }
-  }
-  return pictures.filter((picture) => pages.has(picture))
+  const pages = new Set(
+    alikeGroups(pictures).flatMap((group) => [
+      ...withoutCovers(new Set(group.map(({ element }) => element)), isReadingSize),
+    ]),
+  )
+  return pictures.filter(({ element }) => pages.has(element))
 }
 
 function isBanner({ rect }: Picture): boolean {
@@ -184,12 +208,9 @@ function isBanner({ rect }: Picture): boolean {
 
 /** Of `pictures`, those shown alike that take the most room. */
 function largestGroup(pictures: readonly Picture[]): Picture[] {
-  let largest: Picture[] = []
-  for (const { rect } of pictures) {
-    const group = pictures.filter((other) => isShownAlike(other.rect, rect))
-    if (areaOf(group) > areaOf(largest)) largest = group
-  }
-  return largest
+  return alikeGroups(pictures).reduce((largest, group) =>
+    areaOf(group) > areaOf(largest) ? group : largest,
+  )
 }
 
 /** The text that shows between a group's first picture and its last, or beside a single one. */

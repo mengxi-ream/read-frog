@@ -102,11 +102,33 @@ describe("pickMangaPages", () => {
     expect(pickMangaPages().pages).toEqual([])
   })
 
-  it("takes a page beside a double one, and leaves a picture of another size", () => {
-    show(
-      `<div>${page("1.jpg", "600x900")}${page("2-3.jpg", "1200x900")}${page("map.jpg", "350x200")}</div>`,
-    )
+  // mayochuu.xyz: a double page is as wide as the column, and lower than the single ones.
+  it.each([
+    ["as high as the others", "1200x900"],
+    ["lower, in a column without room for it", "800x600"],
+  ])("takes a double page %s, and leaves a picture of another size", (_, double) => {
+    const [single, map] = [page("1.jpg", "600x900"), page("map.jpg", "350x200")]
+    show(`<div>${single}${page("2-3.jpg", double)}${map}</div>`)
     expect(names(pickMangaPages().pages)).toEqual(["1.jpg", "2-3.jpg"])
+    const known = [{ width: 600, height: 900 }]
+    expect(names(pickMangaPages(known).pages)).toEqual(["1.jpg", "2-3.jpg"])
+  })
+
+  // mangasushi.org: one page is higher than the others, and not half as wide as a double one is.
+  it("takes the pages of a chapter whose scans differ in size", () => {
+    const sizes = ["950x1350", "1080x767", "950x1430", "1080x1511"]
+    show(`<div>${sizes.map((size, index) => page(`${index}.jpg`, size)).join("")}</div>`)
+    expect(names(pickMangaPages().pages)).toEqual(["0.jpg", "1.jpg", "2.jpg", "3.jpg"])
+  })
+
+  // mangahere.cc has such an advert; a blog, its double pages large and the others as thumbnails.
+  it.each([
+    ["an advert of three to two", "600x900", "900x600", "1.jpg"],
+    ["a small picture of that shape", "600x900", "320x240", "1.jpg"],
+    ["a large one beside thumbnails", "212x318", "1600x1200", "2-3.jpg"],
+  ])("takes %s for no double page", (_, single, other, taken) => {
+    show(`<div>${page("1.jpg", single)}${page("2-3.jpg", other)}</div>`)
+    expect(names(pickMangaPages().pages)).toEqual([taken])
   })
 
   // baramangaonline.com: the reader's canvas comes after its banner.

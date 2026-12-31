@@ -84,8 +84,9 @@ const NOT_FOUND_AFTER_MS = 3000
 /** The button stays this long without a page: a reader may be between two. */
 const LEFT_AFTER_MS = 5000
 /**
- * As a chapter of a site opens that the reader had adapted, what is picked for its pages has to
- * stay the same this long, with the page loaded: an advert may be there before them.
+ * As a chapter of a site opens that the reader had adapted, the first picture picked for its pages
+ * has to stay the first this long, and the page has to have loaded: an advert may be there before
+ * them.
  */
 const PICK_SETTLES_MS = 1000
 /** A finished page's bar shows this long, then waits for the pointer. */

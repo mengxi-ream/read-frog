@@ -961,6 +961,8 @@ describe("on a site of the reader's list, whose manga starts by itself", () => {
     expect(controller.getSnapshot().available).toBe(false)
     expect(question()).toBeUndefined()
 
+    const listed = { available: true, enabled: false, startsByItself: true }
+    await expect(controller.tabState()).resolves.toMatchObject(listed)
     await controller.setEnabledFromPopup(true)
     await readOn()
     expect(question()!.title).toBe("manga.adapt.question")
