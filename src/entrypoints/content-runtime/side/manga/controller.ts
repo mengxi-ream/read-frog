@@ -2035,7 +2035,8 @@ export class MangaController {
 
   /**
    * The picture couldn't be had by its address, ahead of the reader. That says nothing of the site,
-   * and isn't tried again: the page that shows it will, and has more ways.
+   * and isn't tried again: the page that shows it will, and has more ways. One of those lets the
+   * site's scripts read the picture too (./read-leave.ts), so none is for a picture not shown yet.
    */
   private leaveForReader(picture: Picture) {
     this.cancelJob(picture, true)

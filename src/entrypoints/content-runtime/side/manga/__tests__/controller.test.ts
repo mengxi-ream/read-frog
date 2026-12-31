@@ -2518,6 +2518,8 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages()).toEqual([1, 2, 3, 4])
     expect(controller.getSnapshot().enabled).toBe(true)
     expect(toastAddMock).not.toHaveBeenCalled()
+    // What the page is let read, the site's scripts can read too: nothing that doesn't show yet.
+    expect(captureMock.mock.calls.every(([, after]) => after === null)).toBe(true)
 
     show(2)
     await vi.advanceTimersByTimeAsync(500)
@@ -2529,6 +2531,7 @@ describe("a reader that shows one page at a time", () => {
     })
     answer({ type: "failure", id: jobOf(2), failure: REFUSED })
     await vi.advanceTimersByTimeAsync(0)
+    expect(captureMock).toHaveBeenLastCalledWith(pages()[0], "address", true)
     expect(translations().at(-1)!.source).toEqual({ kind: "bytes", base64: "AAAA" })
   })
 
