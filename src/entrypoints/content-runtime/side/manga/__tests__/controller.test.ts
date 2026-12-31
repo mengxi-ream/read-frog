@@ -2626,7 +2626,7 @@ describe("failures", () => {
 
     answer({ type: "failure", id: jobOf(1), failure: REFUSED })
     await vi.advanceTimersByTimeAsync(0)
-    expect(captureMock).toHaveBeenLastCalledWith(pages()[0], "address")
+    expect(captureMock).toHaveBeenLastCalledWith(pages()[0], "address", true)
     // Under the same id, or it would have lost its place in the line.
     expect(translations().at(-1)).toMatchObject({
       id: jobOf(1),

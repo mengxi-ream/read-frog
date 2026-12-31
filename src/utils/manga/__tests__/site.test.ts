@@ -269,6 +269,27 @@ describe("readers that were built anew", () => {
     expect(pages).toEqual([...document.querySelectorAll("[data-page]")])
     expect(pagesAt(elsewhere.url, elsewhere.html)).toEqual([])
   })
+
+  // Its works and its lists have the same kind of address.
+  it("myreadingmanga.info: finds a work's pages, not those of the posts in a list", () => {
+    const post = `<div class="entry-content"><a href="/advert"><img src="/advert.jpg"></a>
+      <img class="img-myreadingmanga" src="https://i6.myreadingmanga.info/1.jpg"></div>
+      <a class="yarpp-thumbnail" href="/other/"><img class="wp-post-image" src="/cover.jpg"></a>`
+    const { imageSelector } = resolveMangaSite(
+      "https://myreadingmanga.info/some-work/",
+      BUILT_IN_SITE_RULES,
+      [],
+      [],
+    )!
+    const pagesIn = (bodyClass: string) => {
+      document.body.className = bodyClass
+      document.body.innerHTML = post
+      return [...document.querySelectorAll<HTMLImageElement>(imageSelector)].map(({ src }) => src)
+    }
+    expect(pagesIn("single single-post")).toEqual(["https://i6.myreadingmanga.info/1.jpg"])
+    expect(pagesIn("archive category")).toEqual([])
+    document.body.className = ""
+  })
 })
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
