@@ -33,6 +33,8 @@ import { toToolModelOutput } from "./tool-output"
  *   `DECLINED_CALL_NOTE`, and nothing of the user's decisions is sent besides;
  * - a selection toolbar card a question goes on from is its answer as text
  *   (`cardAnswerText`), and its run what the user asked of it (`cardRunText`);
+ * - the AI action the user opened Chat for is what they want done with it, in
+ *   words before their own (`actionSubjectText`);
  * - a tool call is sent under a name, and with an input, every provider takes.
  */
 

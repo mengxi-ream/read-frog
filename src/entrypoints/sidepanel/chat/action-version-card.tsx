@@ -150,7 +150,7 @@ function Note({ warning = false, children }: { warning?: boolean; children: Reac
   )
 }
 
-// Stand in for the icons in the localized text, which draws them.
+// Stand in the localized text for the icons drawn in their place.
 const MENU_MARK = "\uE000"
 const ACTION_MARK = "\uE001"
 
@@ -220,7 +220,7 @@ export function ActionVersionCard({
   version: ChatActionVersion
   /** Every version the conversation has, in order. */
   versionsInChat: readonly ChatActionVersion[]
-  /** Asks the last question again. Missing on an answer that is not the last. */
+  /** Asks the last question again: the answer's `onRegenerate`, and missing with it. */
   onTryAgain?: () => void
 }) {
   // A version never changes, but is another object once the conversation is read

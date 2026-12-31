@@ -94,9 +94,10 @@ const SUGGESTION_ICONS: Record<ChatSuggestionId, ReactNode> = {
 
 /**
  * A new conversation: what is due first, under the header; then, just above
- * the composer where the eye already is, what Chat is and what to ask first,
- * sent as written (in the language the panel is in). The suggestions are rows,
- * their icons on the text's edge; a long one wraps, none is cut.
+ * the composer where the eye already is, what Chat is, or what it asks of the
+ * AI action it was opened for, and what to say first, sent as written (in the
+ * language the panel is in). The suggestions are rows, their icons on the
+ * text's edge; a long one wraps, none is cut.
  */
 function ChatSuggestions({
   title,

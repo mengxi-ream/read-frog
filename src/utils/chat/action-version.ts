@@ -38,8 +38,8 @@ export interface ChatActionVersion {
   from?: SelectionToolbarCustomAction
   /**
    * What this version, or one it was made on, was started over from, where that
-   * is not `from`: the user had saved the version they turned down. Starting
-   * over from this one goes back to the same.
+   * is neither `from` nor this version itself: the user had saved the version
+   * they turned down. Starting over from this one goes back to the same.
    */
   startedFrom?: ActionDefinition
   /**

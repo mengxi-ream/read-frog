@@ -117,7 +117,7 @@ function AssistantMessage({
   versionsInChat: readonly ChatActionVersion[]
   /** The ids of those the settings have now. */
   savedVersions: ReadonlySet<string>
-  /** Set on the last answer, once it is over. */
+  /** Set on the last answer, once it is over, unless it failed or has a version that is saved. */
   onRegenerate?: () => void
   /** Set on the last answer while its calls wait for the user and nothing runs. */
   onAnswer?: (calls: ToolCallPart[], answer: ApprovalAnswer) => void

@@ -47,8 +47,8 @@ export function useStoredConversation(store: ConversationStore | null): CurrentC
     }
   }, [store, keep, show])
 
-  // The background points the panel at a conversation too: the one a
-  // question asked under a selection toolbar card starts.
+  // The background points the panel at a conversation too: one it opens Chat
+  // with, such as for a question asked under a selection toolbar card.
   useEffect(() => {
     if (store === null) return undefined
     return store.watch((next) => {

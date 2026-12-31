@@ -291,9 +291,9 @@ const TOOL_REQUEST_TTL_MS = 10_000
 /**
  * The tool the browser's own panel was asked to show: by a shortcut, by a question asked under a
  * selection toolbar card or by a page of readfrog.app, which Chat answers, by annotation mode's Ask
- * Chat, or by the options page, to change an AI action in Chat. The panel takes it when it loads,
- * or at once when it is already open and told so; only the panel of the window the request came
- * from. The panel in a page is handed it instead (`InPagePanels.show`).
+ * Chat, or by the options page, to change or make an AI action in Chat. The panel takes it when it
+ * loads, or at once when it is already open and told so; only the panel of the window the request
+ * came from. The panel in a page is handed it instead (`InPagePanels.show`).
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null
@@ -480,8 +480,8 @@ export function createChatHighlightsHandler({
 }
 
 /**
- * Opens Chat for an AI action, from the options page. The panel asks what to
- * change, and the user's first message takes the action along (`chatActionKey`).
+ * Opens Chat for an AI action, from the options page. The panel asks what the
+ * action should do, and the user's first message takes it along (`chatActionKey`).
  */
 export function createChatActionHandler(routing: PanelRouting) {
   return async (message: {

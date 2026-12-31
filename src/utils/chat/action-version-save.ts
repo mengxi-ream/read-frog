@@ -246,9 +246,9 @@ export function withVersionSaved(
 /**
  * The settings with the version taken back, for the card's Undo: the action is
  * what it was a version of, and a part it had removed has the link to the
- * Notebase it had then. A new action is gone, and a copy gives Read Frog's own
- * its place back. None of the settings change when the action is no longer this
- * version.
+ * Notebase it had then. An action that came with the version is gone again: a
+ * new one, or a copy, which gives Read Frog's own its place back. None of the
+ * settings change when the action is no longer this version.
  */
 export function withVersionUndone(config: Config, version: ChatActionVersion): Partial<Config> {
   const { selectionToolbar, language } = config

@@ -10,9 +10,9 @@ import type {
 import type { ErrorAction } from "@/utils/error-action"
 import { getToolName, isToolUIPart } from "ai"
 
-// How an answer is laid out: its text, and between two stretches of it the
-// steps the model took (thinking, tool calls), drawn as one group. Nothing
-// here changes what is kept or what the model reads.
+// How an answer is laid out: its text, its cards, and the steps the model took
+// (thinking, tool calls), one group as long as nothing else is drawn between
+// them. Nothing here changes what is kept or what the model reads.
 
 type Part = ChatUIMessage["parts"][number]
 
@@ -42,7 +42,7 @@ export type StepRow =
 export type ToolStepRow = Extract<StepRow, { kind: "tool" }>
 
 export type AnswerSegment =
-  /** Steps between two stretches of text. `live`: the one the answer is working on. */
+  /** Steps with nothing else drawn between them. `live`: those the answer is working on. */
   | { kind: "steps"; key: string; rows: StepRow[]; live: boolean }
   | { kind: "text"; key: string; part: TextUIPart }
   /** The calls of a step that wait for the user, answered on one card. */

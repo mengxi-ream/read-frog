@@ -50,7 +50,7 @@ export function CustomActionConfigForm() {
 
 // A built-in action is read-only but for its provider and where it saves: its
 // Notebase connection, its Anki and Maimemo settings and which of them is the
-// default. "Customize" makes an editable copy.
+// default. "Customize" makes an editable copy, and Chat one that takes its place.
 function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
   return (
     <BuiltInActionEditor.Provider action={action}>

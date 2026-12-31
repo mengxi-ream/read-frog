@@ -112,8 +112,8 @@ function actionsInChat(
   const stateOf = (version: ChatActionVersion) =>
     actionVersionState(selectionToolbar, version, versions)
   // An action stands at its last version, one the user took back again included, while the
-  // settings are as that one was made from. Once they have saved another version or edited the
-  // action, it stands at that.
+  // settings are as that one was made from, or have none of it: a new action, not saved yet or
+  // gone again. Once they have saved another version or edited the action, it stands at that.
   const standsAt = (last: ChatActionVersion): Pick<ActionInChat, "version" | "leftAside"> => {
     const state = stateOf(last)
     if (state === "saved" || state === "unchanged") return {}
@@ -181,10 +181,11 @@ function subjectActionIds(messages: readonly ChatUIMessage[]) {
 
 /**
  * The action the model names, by its id or its name. Two may share a name: the
- * user's own that they opened this chat for is meant, on or off; else one that
- * is on, and of those the one this chat has changed, or else the one the user
- * ran in it. Read Frog's own that is off, as a copy this chat made took its
- * place, is that copy, which may have another name.
+ * user's own that they opened this chat for is meant, on or off. Else those
+ * that are on go before those that are off, and of them the one this chat has
+ * changed, then one it was opened for or the user ran in it. Read Frog's own
+ * that is off, as a copy this chat made took its place, is that copy, which may
+ * have another name.
  */
 function findAction(
   actions: readonly ActionInChat[],
@@ -705,8 +706,9 @@ export function createActionTools({
       )
     }
     const from = actionVersionBase(selectionToolbar, made, "open")
-    // One they saved and then turned down is still in the settings. It stays out of the versions
-    // after this one too, unless they pressed a card meanwhile.
+    // One they saved and then turned down is still in the settings. `startedFrom` keeps it out of
+    // the versions after this one too, unless they pressed a card meanwhile, or this version is
+    // itself what was started over from.
     const without = startsOver ? start : current?.version?.startedFrom
     const startedFrom =
       without &&
