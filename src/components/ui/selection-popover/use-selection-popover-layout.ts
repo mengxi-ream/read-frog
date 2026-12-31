@@ -61,6 +61,8 @@ interface UseSelectionPopoverLayoutResult {
   coveredBottom: number
   /** The window's place now, or null while it is not on screen. */
   readPlace: () => SelectionPopoverPlace | null
+  /** Whether it stays at the bottom of the screen as it grows: not once it is dragged away. */
+  holdsBottomEdge: () => boolean
 }
 
 const DEFAULT_WIDTH = 500
@@ -106,7 +108,7 @@ function clamp(value: number, min: number, max: number) {
  * pixels. The viewport, on-screen rects and anchors are in screen pixels, so
  * they are divided by it as they are read.
  */
-function getPageScale() {
+export function getPageScale() {
   const zoom = document.body?.currentCSSZoom
   return typeof zoom === "number" && zoom > 0 ? zoom : 1
 }
@@ -120,13 +122,23 @@ export function opensFromBottom() {
 }
 
 /**
- * How much of the page's bottom the keyboard is over. `innerHeight` leaves that out in Edge, whose
- * keyboard only shrinks the visual viewport. Zoomed in, that one is small for another reason.
+ * What a phone's keyboard leaves of the window. `innerHeight` stays the same in Edge, whose keyboard
+ * only shrinks the visual viewport. Null zoomed in, where that one is small for another reason.
  */
-function getCoveredBottom() {
+function getViewportOverKeyboard() {
   const viewport = window.visualViewport
-  if (!opensFromBottom() || !viewport || Math.abs(viewport.scale - 1) > 0.01) return 0
-  return Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
+  return opensFromBottom() && viewport && Math.abs(viewport.scale - 1) < 0.01 ? viewport : null
+}
+
+export function isKeyboardOverPage() {
+  const viewport = getViewportOverKeyboard()
+  return viewport !== null && viewport.height < window.innerHeight - 1
+}
+
+/** How much of the page's bottom the keyboard is over. */
+function getCoveredBottom() {
+  const viewport = getViewportOverKeyboard()
+  return viewport ? Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height) : 0
 }
 
 /** Up to the side panel in the page while it is open, which would cover the rest. */
@@ -385,6 +397,11 @@ export function useSelectionPopoverLayout({
       },
     }
   }, [])
+
+  const holdsBottomEdge = useCallback(
+    () => !isDraggingRef.current && preferredLayoutRef.current.vertical?.mode === "bottom",
+    [],
+  )
 
   const clampCurrentPositionToViewport = useCallback(() => {
     const popoverRect = getPopoverRect(rndRef)
@@ -720,10 +737,13 @@ export function useSelectionPopoverLayout({
     window.addEventListener("resize", handleWindowResize)
     if (opensFromBottom()) {
       window.visualViewport?.addEventListener("resize", handleWindowResize)
+      // Firefox moves down what is on the screen as its keyboard comes up, to show the field.
+      window.visualViewport?.addEventListener("scroll", handleWindowResize)
     }
     return () => {
       window.removeEventListener("resize", handleWindowResize)
       window.visualViewport?.removeEventListener("resize", handleWindowResize)
+      window.visualViewport?.removeEventListener("scroll", handleWindowResize)
     }
   }, [isVisible, scheduleViewportLayout])
 
@@ -770,5 +790,6 @@ export function useSelectionPopoverLayout({
     handlePointerDown,
     coveredBottom,
     readPlace,
+    holdsBottomEdge,
   }
 }

@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { keepAboveWindow } from "../keep-above-window"
+
+const keyboard = vi.hoisted(() => ({ isUp: false }))
+vi.mock("../use-selection-popover-layout", () => ({ isKeyboardOverPage: () => keyboard.isUp }))
+
+const SCREEN_HEIGHT = 780
+const TEXT_BOTTOM = 700
+
+/** An element as laid out: `zoom` is what CSS `zoom` makes of its own pixels on the screen. */
+function box(height: number, zoom = 1): HTMLElement {
+  const element = document.createElement("div")
+  Object.defineProperties(element, {
+    offsetHeight: { value: height },
+    currentCSSZoom: { value: zoom },
+  })
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 412, height * zoom)
+  return element
+}
+
+describe("keepAboveWindow", () => {
+  let onResize: () => void
+  let stop: () => void
+  let page: { scrollBy: ReturnType<typeof vi.fn> }
+
+  beforeEach(() => {
+    keyboard.isUp = false
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+      queueMicrotask(run)
+      return 1
+    })
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          onResize = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.stubGlobal("visualViewport", new EventTarget())
+    page = { scrollBy: vi.fn<(options: ScrollToOptions) => void>() }
+    Object.defineProperty(document, "scrollingElement", {
+      configurable: true,
+      value: { ...page, scrollHeight: 5000, clientHeight: SCREEN_HEIGHT, scrollTop: 0 },
+    })
+  })
+
+  afterEach(() => {
+    stop()
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(document, "scrollingElement")
+    document.body.replaceChildren()
+  })
+
+  function open({
+    zoom = 1,
+    holdsBottomEdge = () => true,
+    into = document.body,
+  }: { zoom?: number; holdsBottomEdge?: () => boolean; into?: HTMLElement } = {}) {
+    const shell = box(400, zoom)
+    Object.defineProperty(shell, "offsetParent", { value: box(SCREEN_HEIGHT) })
+    const text = into.appendChild(document.createTextNode("winter"))
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    range.getClientRects = () =>
+      [new DOMRect(20, TEXT_BOTTOM - 20, 60, 20)] as unknown as DOMRectList
+    stop = keepAboveWindow(shell, () => range, holdsBottomEdge)
+  }
+
+  async function grow() {
+    onResize()
+    await Promise.resolve()
+  }
+
+  it.each([
+    [1, 336],
+    [1.25, 436],
+    [0.6, 176],
+  ])(
+    "brings the text over a window the page's zoom of %s draws larger or smaller",
+    async (zoom, by) => {
+      open({ zoom })
+      await grow()
+      expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
+    },
+  )
+
+  it("scrolls a zoomed part of the page by that part's own pixels", async () => {
+    const scroller = document.body.appendChild(box(300, 1.25))
+    scroller.style.overflowY = "auto"
+    Object.defineProperties(scroller, {
+      scrollHeight: { value: 2000 },
+      clientHeight: { value: 300 },
+    })
+    const scrollBy = vi.fn<(options?: ScrollToOptions | number) => void>()
+    scroller.scrollBy = scrollBy
+    open({ into: scroller })
+    await grow()
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+      top: 336 / 1.25,
+      behavior: "smooth",
+    })
+    expect(page.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it("leaves the page alone once the window is dragged off the bottom", async () => {
+    let isAtBottom = true
+    open({ holdsBottomEdge: () => isAtBottom })
+    isAtBottom = false
+    await grow()
+    expect(page.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it("waits for the keyboard to go", async () => {
+    open()
+    keyboard.isUp = true
+    await grow()
+    expect(page.scrollBy).not.toHaveBeenCalled()
+
+    keyboard.isUp = false
+    window.visualViewport!.dispatchEvent(new Event("resize"))
+    await Promise.resolve()
+    expect(page.scrollBy).toHaveBeenCalledOnce()
+  })
+})

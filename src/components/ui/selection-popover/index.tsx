@@ -18,6 +18,7 @@ import { cn } from "@/utils/styles/utils"
 import { keepAboveWindow } from "./keep-above-window"
 import { usePreventScrollThrough } from "./use-prevent-scroll-through"
 import {
+  getPageScale,
   opensFromBottom,
   SELECTION_POPOVER_DRAG_HANDLE_CLASS,
   SELECTION_POPOVER_NO_DRAG_SELECTOR,
@@ -97,7 +98,8 @@ function publishPinnedPlace(place: PinnedPlace) {
 
 /** Where the pinned window starts on the screen, or null with none pinned. */
 export function readPinnedWindowTop(): number | null {
-  return readPinnedPlace()?.place.rect.y ?? null
+  const place = readPinnedPlace()?.place
+  return place ? place.rect.y * getPageScale() : null
 }
 
 function readPinnedPlace() {
@@ -495,7 +497,10 @@ type SelectionPopoverShellProps = Omit<
   React.ComponentProps<"div">,
   "onDrag" | "onDragStart" | "ref"
 > &
-  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace" | "coveredBottom"> & {
+  Omit<
+    ReturnType<typeof useSelectionPopoverLayout>,
+    "readPlace" | "coveredBottom" | "holdsBottomEdge"
+  > & {
     ref?: React.Ref<HTMLDivElement>
   }
 
@@ -645,6 +650,7 @@ function SelectionPopoverContent({
     handlePointerDown,
     coveredBottom,
     readPlace,
+    holdsBottomEdge,
   } = useSelectionPopoverLayout({
     anchor,
     isVisible: open,
@@ -682,8 +688,8 @@ function SelectionPopoverContent({
   React.useEffect(() => {
     const shell = bodyElement?.closest<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
     if (!shell || !readRange || !opensFromBottom()) return undefined
-    return keepAboveWindow(shell, readRange)
-  }, [bodyElement, readRange])
+    return keepAboveWindow(shell, readRange, holdsBottomEdge)
+  }, [bodyElement, holdsBottomEdge, readRange])
 
   const contentContextValue = React.useMemo(
     () => ({
