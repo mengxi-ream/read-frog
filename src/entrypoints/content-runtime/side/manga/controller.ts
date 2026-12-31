@@ -859,7 +859,9 @@ export class MangaController {
   /** The pages the site's rules find now, with new ones added and gone ones removed. */
   private scan() {
     const site = this.site
-    if (!site || this.disposed) return
+    // A page is given to the observers as it is added, and only then: added without them, it would
+    // never count as on screen.
+    if (!site || !this.listening) return
     if (this.pages.size > 0) this.hadPagesAt = Date.now()
     let found = this.findPages(site)
     // A rule may go by a picture's neighbours (`:only-child`), and its translation is one.

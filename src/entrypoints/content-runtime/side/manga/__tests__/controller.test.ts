@@ -169,14 +169,26 @@ const STRIP_HEIGHT = 12_000
 let visibleCallback: IntersectionObserverCallback | null = null
 let nearCallback: IntersectionObserverCallback | null = null
 
+/** Tells only of what it was given to watch, as the browser does. */
 class FakeIntersectionObserver {
+  private readonly targets = new Set<Element>()
   constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-    if (options?.threshold) visibleCallback = callback
-    else nearCallback = callback
+    const tell: IntersectionObserverCallback = (entries, observer) => {
+      const watched = entries.filter(({ target }) => this.targets.has(target))
+      if (watched.length > 0) callback(watched, observer)
+    }
+    if (options?.threshold) visibleCallback = tell
+    else nearCallback = tell
   }
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe(target: Element) {
+    this.targets.add(target)
+  }
+  unobserve(target: Element) {
+    this.targets.delete(target)
+  }
+  disconnect() {
+    this.targets.clear()
+  }
 }
 
 class FakeResizeObserver {
@@ -363,6 +375,14 @@ function jobOfKey(key: string) {
 
 /** The site the tab has manga translation on for, as the background keeps it. */
 let tabSite: string | null = null
+
+/** The background's answers, with `allowed` for whether the account may. */
+function answerAccess(allowed: () => boolean | Promise<boolean>) {
+  const other = sendMessageMock.getMockImplementation()!
+  sendMessageMock.mockImplementation(async (type, data) =>
+    type === "getMangaAccess" ? await allowed() : await other(type, data),
+  )
+}
 
 const controllers: { dispose: () => void }[] = []
 
@@ -1296,14 +1316,6 @@ describe("telling a chapter from the rest of the site", () => {
 
 // The server decides who may use manga translation, and nothing else keeps it from anyone.
 describe("an account the server doesn't let in", () => {
-  /** The background's answers, with `allowed` for whether the account may. */
-  function answerAccess(allowed: () => boolean | Promise<boolean>) {
-    const other = sendMessageMock.getMockImplementation()!
-    sendMessageMock.mockImplementation(async (type, data) =>
-      type === "getMangaAccess" ? await allowed() : await other(type, data),
-    )
-  }
-
   it("has its manga pages left alone", async () => {
     answerAccess(() => false)
     // On in this tab for the account that was logged in before.
@@ -2565,6 +2577,38 @@ describe("a reader that shows one page at a time", () => {
     }
     expect(controller.getSnapshot().enabled).toBe(false)
     expect(sentPages()).toEqual([1, 2, 3, 4])
+  })
+
+  it.each([
+    ["as the reader came back", false],
+    ["as a page was sent", true],
+  ])("goes on once an account that was refused %s is let in again", async (_, wasSent) => {
+    let allowed = true
+    answerAccess(() => allowed)
+    const comeBack = async () => {
+      look("hidden")
+      look("visible")
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    const controller = await open()
+    finish(1)
+    allowed = false
+    if (wasSent) answer({ type: "failure", id: jobOf(2), failure: { kind: "restricted" } })
+    else await comeBack()
+    expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false })
+
+    // Nothing watches the pages now, and the site goes on loading pictures.
+    show(2)
+    preload(5, 5)
+    await vi.advanceTimersByTimeAsync(1_000)
+    allowed = true
+    await comeBack()
+    expect(controller.getSnapshot().available).toBe(true)
+    posted = []
+    seeOnly(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([2, 3, 4, 5])
   })
 
   it("has them sent again when the background is gone, and keeps it awake for them alone", async () => {
