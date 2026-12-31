@@ -33,6 +33,7 @@ import {
   selectionAtom,
   selectionSessionAtom,
 } from "../atoms"
+import { useLookedUpText } from "../use-looked-up-text"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
 import { SelectionCustomActionContext } from "./context"
@@ -69,6 +70,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
   const sessionKeyRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
+  const { takeSelection, readRange } = useLookedUpText(customActionRequest !== null)
 
   // Anchor application is owned by SelectionPopover.Root (via requestOpen) so
   // a pinned popover reused in place never moves.
@@ -110,9 +112,16 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
           : null,
       )
       setIsSelectionToolbarOpen(false)
+      takeSelection(session?.selectionSnapshot.ranges ?? [])
       pendingOpenRequestRef.current = null
     },
-    [selectionSession, selectionSurface, setCustomActionRequest, setIsSelectionToolbarOpen],
+    [
+      selectionSession,
+      selectionSurface,
+      setCustomActionRequest,
+      setIsSelectionToolbarOpen,
+      takeSelection,
+    ],
   )
 
   const handleOpenChange = useCallback(
@@ -278,6 +287,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
         <SelectionPopover.Content
           key={customActionRequest?.sessionKey ?? 0}
           container={shadowWrapper ?? document.body}
+          readRange={readRange}
         >
           <CustomActionPanel.Root>
             <CustomActionPanel.Header />

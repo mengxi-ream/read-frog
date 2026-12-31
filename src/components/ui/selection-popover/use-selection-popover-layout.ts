@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { flushSync } from "react-dom"
 import { match } from "ts-pattern"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 interface Position {
   x: number
@@ -56,6 +57,8 @@ interface UseSelectionPopoverLayoutResult {
   handleResizeStop: (element: HTMLElement, position: Position) => void
   handleWheel: (event: React.WheelEvent<HTMLElement>) => void
   handlePointerDown: (event: React.PointerEvent<HTMLElement>) => void
+  /** Of a window at the bottom of a phone's screen: how much of the page is under the keyboard. */
+  coveredBottom: number
   /** The window's place now, or null while it is not on screen. */
   readPlace: () => SelectionPopoverPlace | null
 }
@@ -108,13 +111,31 @@ function getPageScale() {
   return typeof zoom === "number" && zoom > 0 ? zoom : 1
 }
 
+/**
+ * On a phone a window comes up from the bottom of the screen, as wide as it is, whatever its
+ * anchor. Not in a frame, whose bottom can be far off the screen.
+ */
+export function opensFromBottom() {
+  return isPhoneOrTabletBrowser() && window.top === window
+}
+
+/**
+ * How much of the page's bottom the keyboard is over. `innerHeight` leaves that out in Edge, whose
+ * keyboard only shrinks the visual viewport. Zoomed in, that one is small for another reason.
+ */
+function getCoveredBottom() {
+  const viewport = window.visualViewport
+  if (!opensFromBottom() || !viewport || Math.abs(viewport.scale - 1) > 0.01) return 0
+  return Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
+}
+
 /** Up to the side panel in the page while it is open, which would cover the rest. */
 function getViewportWidth() {
   return (readInPagePanelLeft() ?? window.innerWidth) / getPageScale()
 }
 
 function getViewportHeight() {
-  return window.innerHeight / getPageScale()
+  return (window.innerHeight - getCoveredBottom()) / getPageScale()
 }
 
 function getViewportMaxWidth() {
@@ -144,6 +165,7 @@ function getInitialPosition(anchor: Position | null) {
   const maxY = Math.max(0, getViewportHeight())
   const scale = getPageScale()
 
+  if (opensFromBottom()) return { x: maxX / 2, y: maxY }
   return {
     x: clamp((anchor?.x ?? 0) / scale, 0, maxX),
     y: clamp((anchor?.y ?? 0) / scale, 0, maxY),
@@ -274,6 +296,7 @@ export function useSelectionPopoverLayout({
   /** The page's zoom when the popover last rendered, which is what Rnd has. */
   const renderedScaleRef = useRef(scale)
   const [, renderAgain] = useReducer((count: number) => count + 1, 0)
+  const [coveredBottom, setCoveredBottom] = useState(getCoveredBottom)
 
   const cancelScheduledViewportLayout = useCallback(() => {
     if (resizeFrameRef.current === null) {
@@ -471,6 +494,7 @@ export function useSelectionPopoverLayout({
 
     resizeFrameRef.current = requestAnimationFrame(() => {
       resizeFrameRef.current = null
+      setCoveredBottom(getCoveredBottom())
 
       if (isDraggingRef.current) {
         clampCurrentPositionToViewport()
@@ -664,7 +688,9 @@ export function useSelectionPopoverLayout({
     if (startPlace) {
       return
     }
-    if (anchor?.above) {
+    if (opensFromBottom()) {
+      preferredLayoutRef.current.vertical = { mode: "bottom", offset: 0 }
+    } else if (anchor?.above) {
       preferredLayoutRef.current.vertical = {
         mode: "bottom",
         offset: Math.max(getViewportHeight() - anchor.y / getPageScale(), 0),
@@ -692,8 +718,12 @@ export function useSelectionPopoverLayout({
     }
 
     window.addEventListener("resize", handleWindowResize)
+    if (opensFromBottom()) {
+      window.visualViewport?.addEventListener("resize", handleWindowResize)
+    }
     return () => {
       window.removeEventListener("resize", handleWindowResize)
+      window.visualViewport?.removeEventListener("resize", handleWindowResize)
     }
   }, [isVisible, scheduleViewportLayout])
 
@@ -738,6 +768,7 @@ export function useSelectionPopoverLayout({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
+    coveredBottom,
     readPlace,
   }
 }

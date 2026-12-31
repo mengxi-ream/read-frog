@@ -13,9 +13,12 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
+import { markPagePanelOpen } from "@/utils/page-panels"
 import { cn } from "@/utils/styles/utils"
+import { keepAboveWindow } from "./keep-above-window"
 import { usePreventScrollThrough } from "./use-prevent-scroll-through"
 import {
+  opensFromBottom,
   SELECTION_POPOVER_DRAG_HANDLE_CLASS,
   SELECTION_POPOVER_NO_DRAG_SELECTOR,
   SELECTION_POPOVER_RESIZE_HANDLE_STYLES,
@@ -90,6 +93,11 @@ function publishPinnedPlace(place: PinnedPlace) {
       pinnedPlace = null
     }
   }
+}
+
+/** Where the pinned window starts on the screen, or null with none pinned. */
+export function readPinnedWindowTop(): number | null {
+  return readPinnedPlace()?.place.rect.y ?? null
 }
 
 function readPinnedPlace() {
@@ -342,6 +350,11 @@ function SelectionPopoverRoot({
   }, [instanceId, open, setOpen])
 
   React.useEffect(() => {
+    if (!open) return undefined
+    return markPagePanelOpen("selectionWindow")
+  }, [open])
+
+  React.useEffect(() => {
     if (!open || !pinned) {
       return undefined
     }
@@ -482,7 +495,7 @@ type SelectionPopoverShellProps = Omit<
   React.ComponentProps<"div">,
   "onDrag" | "onDragStart" | "ref"
 > &
-  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace"> & {
+  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace" | "coveredBottom"> & {
     ref?: React.Ref<HTMLDivElement>
   }
 
@@ -546,7 +559,8 @@ function SelectionPopoverShell({
       // text then wiped that new selection. The drag handle is `select-none`, so
       // a drag starts no selection to clear.
       enableUserSelectHack={false}
-      enableResizing={SELECTION_POPOVER_RESIZE_HANDLES}
+      // A phone's window is as wide as the screen, and the handles would lie over its buttons.
+      enableResizing={opensFromBottom() ? false : SELECTION_POPOVER_RESIZE_HANDLES}
       resizeHandleStyles={SELECTION_POPOVER_RESIZE_HANDLE_STYLES}
       resizeHandleWrapperClass={SELECTION_POPOVER_RESIZE_HANDLES_CLASS}
       onMouseDown={
@@ -568,7 +582,8 @@ function SelectionPopoverShell({
         ...style,
         opacity: "var(--rf-selection-opacity, 1)",
         maxWidth: "100%",
-        maxHeight: "100%",
+        // On a phone the text it is about stays in sight above it, where there is height for both.
+        maxHeight: opensFromBottom() ? "max(65%, min(100%, 20rem))" : "100%",
       }}
       onDragStart={() => {
         handleDragStart()
@@ -595,11 +610,14 @@ function SelectionPopoverContent({
   children,
   container,
   finalFocus,
+  readRange,
   render,
   ...props
 }: useRender.ComponentProps<"div"> &
   React.ComponentProps<"div"> & {
     container?: SelectionPopoverPortalContainer
+    /** The page's text it is about, to keep in sight on a phone, where it comes up from below. */
+    readRange?: () => Range | null
     finalFocus?: DialogPrimitive.Popup.Props["finalFocus"]
   }) {
   const { instanceId, open, setOpen, setPinned, anchor, triggerElement, placeReaderRef } =
@@ -624,6 +642,7 @@ function SelectionPopoverContent({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
+    coveredBottom,
     readPlace,
   } = useSelectionPopoverLayout({
     anchor,
@@ -658,6 +677,12 @@ function SelectionPopoverContent({
     isEnabled: open,
     element: bodyElement,
   })
+
+  React.useEffect(() => {
+    const shell = bodyElement?.closest<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
+    if (!shell || !readRange || !opensFromBottom()) return undefined
+    return keepAboveWindow(shell, readRange)
+  }, [bodyElement, readRange])
 
   const contentContextValue = React.useMemo(
     () => ({
@@ -704,6 +729,7 @@ function SelectionPopoverContent({
           SELECTION_CONTENT_OVERLAY_LAYERS.popover,
         )}
         finalFocus={resolvedFinalFocus}
+        style={coveredBottom > 0 ? { bottom: coveredBottom } : undefined}
       >
         <SelectionPopoverShell
           rndRef={rndRef}
@@ -740,7 +766,7 @@ function SelectionPopoverHeader({
     props: mergeProps<"div">(
       {
         className: cn(
-          `${SELECTION_POPOVER_DRAG_HANDLE_CLASS} group relative flex items-center justify-between gap-3 px-4 py-2 select-none hover:cursor-grab active:cursor-grabbing`,
+          `${SELECTION_POPOVER_DRAG_HANDLE_CLASS} group relative flex items-center justify-between gap-3 px-4 py-2 select-none hover:cursor-grab active:cursor-grabbing touch:touch-none`,
           className,
         ),
         children: (
@@ -748,7 +774,7 @@ function SelectionPopoverHeader({
             <div
               className={cn(
                 "absolute top-0 left-1/2 -translate-x-1/2 p-1 transition-all duration-200",
-                isDragging ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                isDragging ? "opacity-100" : "opacity-0 group-hover:opacity-100 touch:opacity-100",
               )}
             >
               <IconGripHorizontal className="size-4" />

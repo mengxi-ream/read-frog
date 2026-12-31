@@ -54,6 +54,8 @@ import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
+import { createLogger } from "@/utils/logging/logger"
+import { sendMessage } from "@/utils/message"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
@@ -69,11 +71,14 @@ import {
   selectionSessionAtom,
   selectionToolbarTranslateRequestAtom,
 } from "../atoms"
+import { useLookedUpText } from "../use-looked-up-text"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
 import { checkSelectionTranslateProvider, translateSelection } from "./dispatch"
 import { TargetLanguageSelector } from "./target-language-selector"
 import { TranslationContent } from "./translation-content"
+
+const log = createLogger("selection-toolbar/translate")
 
 interface SelectionTranslatePendingOpenRequest {
   anchor?: { x: number; y: number }
@@ -168,6 +173,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const runIdRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
+  const { takeSelection, readRange } = useLookedUpText(isOpen)
   const selectionText = sourceText ?? activeSession?.selectionSnapshot.text ?? null
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
   // A fixed text keeps the passage only while the passage still holds it.
@@ -292,8 +298,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     notifySelectionLookup(session)
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)
+    takeSelection(session?.selectionSnapshot.ranges ?? [])
     pendingOpenRequestRef.current = null
-  }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen])
+  }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen, takeSelection])
 
   const handleProviderChange = useCallback(
     (providerId: string) => {
@@ -301,6 +308,16 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     },
     [setConfig],
   )
+
+  // The change of provider runs the translation again.
+  const handleUseMachineTranslation = useCallback(async () => {
+    try {
+      handleProviderChange(await sendMessage("getFreeTranslateProviderId"))
+    } catch (switchError) {
+      log.error("Failed to switch to machine translation", { error: switchError })
+      toastManager.add({ type: "error", title: i18n.t("hostedAi.builtInAiPrompt.switchFailed") })
+    }
+  }, [handleProviderChange])
 
   const nextSourceText = sourceEdit.next
   const handleRegenerate = useCallback(() => {
@@ -653,6 +670,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           key={popoverSessionKey}
           container={shadowWrapper ?? document.body}
           finalFocus={false}
+          readRange={readRange}
         >
           <SelectionPopover.Header className="border-b">
             <SelectionToolbarTitleContent
@@ -690,7 +708,11 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                   className="mx-4 mb-4"
                 />
               )}
-            <SelectionToolbarErrorAlert error={error} className="-mt-3" />
+            <SelectionToolbarErrorAlert
+              error={error}
+              className="-mt-3"
+              onUseMachineTranslation={() => void handleUseMachineTranslation()}
+            />
           </SelectionPopover.Body>
           <ReviewDueTab source="extension_selection_translation" />
           <SelectionToolbarFooterContent

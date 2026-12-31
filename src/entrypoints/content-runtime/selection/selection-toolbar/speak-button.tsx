@@ -222,7 +222,7 @@ function ReadAloudLanguageButton() {
           render={
             <button
               type="button"
-              className="flex h-7 w-3 cursor-pointer items-center justify-center text-muted-foreground/70 hover:bg-foreground/4 hover:text-muted-foreground data-popup-open:bg-foreground/4 data-popup-open:text-muted-foreground"
+              className="flex h-7 w-3 cursor-pointer items-center justify-center text-muted-foreground/70 hover:bg-foreground/4 hover:text-muted-foreground data-popup-open:bg-foreground/4 data-popup-open:text-muted-foreground touch:w-6"
             />
           }
         >

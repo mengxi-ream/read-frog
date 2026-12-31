@@ -584,6 +584,24 @@ describe("text control selections", () => {
     })
   })
 
+  it("reads text selected in a text box that comes with no range, as on a phone's Firefox", () => {
+    document.body.innerHTML = `<textarea id="field">I have take this train</textarea>`
+    const textarea = document.querySelector("textarea")!
+    textarea.focus()
+    textarea.setSelectionRange(7, 11)
+    const selection = {
+      rangeCount: 0,
+      toString: () => "take",
+    } as unknown as Selection
+
+    const snapshot = readSelectionSnapshot(selection)
+
+    expect(snapshot).toMatchObject({ text: "take", ranges: [] })
+    expect(buildContextSnapshot(snapshot)?.text).toBe("I have take this train")
+    textarea.blur()
+    expect(readSelectionSnapshot(selection)).toBeNull()
+  })
+
   it("keeps only the blank-line separated textarea paragraphs that overlap the selection", () => {
     document.body.innerHTML = `<div><textarea id="field"></textarea></div>`
 

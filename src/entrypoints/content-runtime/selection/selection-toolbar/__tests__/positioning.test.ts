@@ -6,6 +6,7 @@ import {
   collectSelectionScrollTargets,
   collectSelectionShadowRoots,
   createSelectionAnchorTracker,
+  getPhoneToolbarPosition,
   getSelectionDirection,
   getToolbarViewportPosition,
   getViewportRect,
@@ -240,6 +241,41 @@ describe("selection toolbar positioning", () => {
           { top: -200, bottom: -100 },
         ),
       ).toEqual({ x: 200, y: 25 })
+    })
+  })
+
+  describe("on a phone", () => {
+    const toolbar = { width: 330, height: 40 }
+    const screen = { top: 0, right: 412, bottom: 730, left: 0, width: 412, height: 730 }
+
+    it("stands at the bottom, in the middle, wherever the selection above it is", () => {
+      const docked = { x: 41, y: 674 }
+      expect(getPhoneToolbarPosition(toolbar, screen, 8, null)).toEqual(docked)
+      expect(getPhoneToolbarPosition(toolbar, screen, 8, { top: 300, bottom: 320 })).toEqual(docked)
+    })
+
+    it("stands above the keyboard, of which only the visual viewport tells", () => {
+      const aboveKeyboard = { ...screen, top: 40, bottom: 470, height: 430 }
+      expect(getPhoneToolbarPosition(toolbar, aboveKeyboard, 8, { top: 100, bottom: 120 }).y).toBe(
+        414,
+      )
+    })
+
+    it("goes above the system's menu of a selection it would lie on", () => {
+      expect(getPhoneToolbarPosition(toolbar, screen, 8, { top: 650, bottom: 670 }).y).toBe(538)
+    })
+
+    it("stays at the bottom for a selection with no room above it", () => {
+      expect(getPhoneToolbarPosition(toolbar, screen, 8, { top: 20, bottom: 720 }).y).toBe(674)
+      expect(getPhoneToolbarPosition(toolbar, screen, 8, { top: -900, bottom: 1400 }).y).toBe(674)
+    })
+
+    it("follows the selection in a frame, whose bottom may be off the screen", () => {
+      const tallFrame = { ...screen, bottom: 5000, height: 5000 }
+      expect(
+        getPhoneToolbarPosition(toolbar, tallFrame, 8, { top: 300, bottom: 320 }, { beside: true })
+          .y,
+      ).toBe(352)
     })
   })
 

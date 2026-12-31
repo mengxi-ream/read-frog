@@ -81,7 +81,7 @@ export function useAnnotateReveal(toolbarRef: RefObject<HTMLElement | null>, vis
 }
 
 /** The pen: annotates the selection and closes the toolbar. */
-export function AnnotateButton({ onPointerEnter }: { onPointerEnter: () => void }) {
+export function AnnotateButton({ onPointerEnter }: { onPointerEnter?: () => void }) {
   const { annotate } = useAnnotation()
   const { annotation } = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const session = useAtomValue(selectionSessionAtom)

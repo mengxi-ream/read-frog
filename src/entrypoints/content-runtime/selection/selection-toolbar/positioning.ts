@@ -68,6 +68,11 @@ const CURSOR_CLEARANCE = 20
 // The gap between a pinned toolbar and the selection's top or bottom edge:
 // what the cursor clearance leaves below a line released at its middle.
 const SELECTION_CLEARANCE = 8
+/** What hangs under a finger's selection: its two handles. */
+const HANDLES_PX = 32
+/** What the system puts above one: its menu, with the gap to the text. */
+const SYSTEM_MENU_PX = 64
+const DOCK_CLEARANCE = 16
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
@@ -243,6 +248,39 @@ export function getToolbarViewportPosition(
     x: clamp(left, minLeft, maxLeft),
     y: clamp(top, minTop, maxTop),
   }
+}
+
+/**
+ * Where the toolbar's top left corner goes on a phone: the same place every time, in the middle of
+ * the bottom edge, which moves up with the keyboard. A selection down there would be under it; the
+ * toolbar then goes above the system's menu for that selection, where there is room.
+ *
+ * In a frame (`beside`) it follows the selection, under its handles: the frame's bottom can be far
+ * off the screen, and a frame isn't told what the screen shows of it.
+ */
+export function getPhoneToolbarPosition(
+  toolbarSize: { width: number; height: number },
+  viewport: ViewportRect,
+  margin: number,
+  selectionBounds: SelectionVerticalBounds | null,
+  { beside = false }: { beside?: boolean } = {},
+) {
+  const minTop = viewport.top + margin
+  const docked = Math.max(minTop, viewport.bottom - toolbarSize.height - DOCK_CLEARANCE)
+  const x = Math.max(
+    viewport.left + margin,
+    viewport.left + (viewport.width - toolbarSize.width) / 2,
+  )
+  if (!selectionBounds) return { x, y: docked }
+
+  const above = selectionBounds.top - SYSTEM_MENU_PX - toolbarSize.height - margin
+  const under = selectionBounds.bottom + HANDLES_PX
+  if (beside) {
+    if (under <= docked) return { x, y: Math.max(minTop, under) }
+    return { x, y: above >= minTop ? Math.min(above, docked) : docked }
+  }
+  const wouldCover = under > docked && selectionBounds.top < viewport.bottom
+  return { x, y: wouldCover && above >= minTop ? above : docked }
 }
 
 export function viewportPointToHostPoint(point: ViewportPoint, host: ViewportHost) {
