@@ -3,6 +3,7 @@ import { z } from "zod"
 import { storage } from "#imports"
 import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { createLogger } from "@/utils/logging/logger"
+import { MANGA_ACCESS_KEY } from "@/utils/manga/last-access"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { classifyMangaError } from "./translate"
 
@@ -12,8 +13,6 @@ const log = createLogger("background/manga/access")
 const ALLOWED_TTL_MS = 60 * 60_000
 /** A refusal, for less: someone let in since would find no button, whatever they reload. */
 const REFUSED_TTL_MS = 5 * 60_000
-/** Kept over a restart and an update: the canvas recorder is to be there before any page asks. */
-const ACCESS_KEY = "local:mangaAccess" as const
 /**
  * How long the API may take over a question about the account. The button, and a click on it, wait
  * for the answer: one that never comes counts as an API that can't be reached.
@@ -35,12 +34,12 @@ function parseAccess(stored: unknown): Access | null {
 }
 
 async function lastAccess(): Promise<Access | null> {
-  return parseAccess(await storage.getItem(ACCESS_KEY))
+  return parseAccess(await storage.getItem(MANGA_ACCESS_KEY))
 }
 
 export async function keepMangaAccess(allowed: boolean, session: string | null) {
   const access: Access = { allowed, session, askedAt: Date.now() }
-  await storage.setItem(ACCESS_KEY, access).catch(() => {})
+  await storage.setItem(MANGA_ACCESS_KEY, access).catch(() => {})
 }
 
 /** The server turned the account away as it asked for something else: that is its answer now. */
@@ -82,6 +81,6 @@ export async function getMangaAccess(fresh = false): Promise<boolean> {
 /** Calls back with the server's last answer now, and with each one after it. */
 export function watchMangaAccess(listener: (allowed: boolean) => void) {
   const tell = (stored: unknown) => listener(parseAccess(stored)?.allowed ?? false)
-  void storage.getItem(ACCESS_KEY).then(tell)
-  storage.watch(ACCESS_KEY, tell)
+  void storage.getItem(MANGA_ACCESS_KEY).then(tell)
+  storage.watch(MANGA_ACCESS_KEY, tell)
 }

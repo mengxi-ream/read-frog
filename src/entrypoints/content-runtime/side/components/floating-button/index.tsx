@@ -159,6 +159,7 @@ export default function FloatingButton() {
     isHitAreaExpanded || isDropdownOpen || isToolkitOpen || isSettingsOpen
   const isMangaOn = useMangaSwitch("enabled")
   const isMangaHintShown = useMangaSwitch("hint")
+  const isMangaAsking = useMangaSwitch("asking")
   /** On a manga page the frog shares its tab with the manga button. Dragged, it is by itself. */
   const hasMangaTab = useMangaSwitch("available") && !isDraggingButton
   /** Off, manga translation is an offer: the tab stays out for it, and opaque. */
@@ -496,7 +497,10 @@ export default function FloatingButton() {
       ref={containerRef}
       data-testid="floating-button-container"
       className={cn(
-        "fixed z-2147483647 flex flex-col gap-2 print:hidden",
+        "fixed flex flex-col gap-2 print:hidden",
+        // Under the question in the corner, which stays till it is answered: at one height, the
+        // one that loaded last would lie on top.
+        isMangaAsking ? "z-2147483646" : "z-2147483647",
         isFloatingButtonExpanded ? "pointer-events-auto" : "pointer-events-none",
         isDraggingButton
           ? "items-center"

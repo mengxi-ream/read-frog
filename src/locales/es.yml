@@ -2883,6 +2883,19 @@ manga:
       description: "Páginas restantes: $1. Esta imagen larga cuenta como $2."
     credit:
       description: "Traducir manga también gasta parte de ella. Podrás seguir cuando se restablezca."
+  adapt:
+    question: "¿Son estas las páginas del manga?"
+    cost: "Las páginas se traducen a medida que lees. Cada una con texto cuenta como al menos 1 página."
+    costAndKeep: "Las páginas se traducen a medida que lees. Cada una con texto cuenta como al menos 1 página. Cuando se traduzca una, se recordará este sitio."
+    start: "Empezar a traducir"
+    "no": "No"
+    notFound: "Espera a que aparezcan las imágenes, o pasa de página, y vuelve a intentarlo."
+    unreadable:
+      title: "El manga de este sitio todavía no se puede traducir"
+      canvas: "El sitio no permite que las extensiones lean sus páginas de manga."
+      strips: "El sitio corta cada página en muchas tiras, y la extensión todavía no puede unirlas."
+      feedback: "Cuéntanos sobre este sitio"
+    undo: "Dejar de reconocer este sitio"
   toast:
     notFound:
       title: "Todavía no hay páginas de manga en esta página"

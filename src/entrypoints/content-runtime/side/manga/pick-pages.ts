@@ -1,0 +1,279 @@
+import type { MangaPageElement, Size } from "./page-geometry"
+import type { MangaSite } from "@/utils/manga/site"
+import { isFrontPage } from "@/utils/manga/site"
+import { imageAddress, isLoaded } from "./capture"
+import { isShown, ownSize } from "./page-geometry"
+import { isReadingSize, linkedPage, withoutCovers } from "./reading-page"
+
+// Picks a chapter's pages from the page alone, for a site none of our rules works on: what it
+// takes for them is only translated once the reader has seen it framed and said yes, or on
+// another chapter of a site where they did (controller.ts).
+
+/** What the controller goes by where no rule names the site: every page of it is picked. */
+export const UNRULED_SITE: MangaSite = {
+  ruleIds: [],
+  imageSelector: ":not(*)",
+  canvas: false,
+  strips: false,
+  rightToLeft: null,
+  holder: null,
+  curtain: null,
+  ignoreSources: [],
+}
+
+/** A site's own surroundings, where no page is. */
+const NOT_CONTENT =
+  "header,nav,footer,aside,[role=navigation],[role=banner],[role=contentinfo],[role=complementary]"
+/** Smaller than this on screen, a picture is none of a chapter's pages. */
+const MIN_DISPLAY_PX = 150
+/** How far up from a picture its reader's box is looked for. */
+const MAX_LEVELS = 9
+/** An address shown this often is a placeholder: a reader shows it till each page comes. */
+const PLACEHOLDER_TIMES = 3
+/** As many text nodes are read between two pictures at most, on a page of nothing but text. */
+const MAX_TEXT_NODES = 4000
+/** With more text to a picture than this, in characters, it is an article. */
+const MOST_TEXT_PER_PAGE = 250
+
+const CHAPTER =
+  /\b(?:chapter|chap|chapitre|episode|capitulo|capítulo|capitolo|kapitel|bolum|bölüm|chuong|chương|ch|ep)[\s._/-]*\d|(?:глава|الفصل)[\s._/-]*\d|第\s*[\d一二三四五六七八九十百]+\s*[话話章回巻卷]|\d+\s*[화권회]|[?&](?:chapter|episode|ep)_?(?:id|no)?=/i
+const READER =
+  /\/(?:read|reader|viewer?|chapters?|episodes?|g|gallery|ler|leer|lector|lire|baca|view)(?:[/_.-]|\d|$)/i
+const MANGA =
+  /manga|manhwa|manhua|webtoon|webcomic|comics?\b|doujin|hentai|toon|komik|漫画|漫畫|マンガ|まんが|コミック|웹툰|만화|同人/i
+
+const PRODUCT =
+  '[itemtype$="/Product"],meta[property="product:price:amount"],meta[property="og:type"][content^="product"]'
+const PRODUCT_OR_ARTICLE_DATA =
+  /"@type"\s*:\s*\[?\s*"(?:Product|ProductGroup|Recipe|NewsArticle|Hotel|Offer)"/
+
+export interface PickedPages {
+  /** In the document's order. */
+  pages: MangaPageElement[]
+  /** The innermost element that holds them all. */
+  holder: Element | null
+  /** The reader cuts each page into strips and lays them over its box: none of them is a page. */
+  strips: boolean
+  /** The text among the pages, in characters to a page. */
+  text: number
+}
+
+const NOTHING: PickedPages = { pages: [], holder: null, strips: false, text: 0 }
+
+interface Picture {
+  element: MangaPageElement
+  rect: DOMRect
+}
+
+/** An animated picture's file: an advert, among pages. */
+function isGif(element: MangaPageElement): boolean {
+  return element instanceof HTMLImageElement && /\.gif(?:$|[?#])/i.test(imageAddress(element) ?? "")
+}
+
+function isPlaceholderAddress(address: string): boolean {
+  return /^data:image\/(?:svg|gif)|\.svg(?:$|[?#])/i.test(address)
+}
+
+/**
+ * Whether another picture in its box shows the same page in the same place: some sites lay a canvas
+ * over each picture, or the picture itself once more. Taken for two pages, it would be translated,
+ * and counted, twice.
+ */
+function isSecondOfPage(element: MangaPageElement): boolean {
+  const place = element.getBoundingClientRect()
+  return [...(element.parentElement?.children ?? [])].some((other) => {
+    if (!(other instanceof HTMLImageElement) || other === element || !isShown(other)) return false
+    if (element instanceof HTMLImageElement) {
+      const isLater = other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
+      if (!isLater || imageAddress(other) !== imageAddress(element)) return false
+    }
+    const { left, top, width, height } = other.getBoundingClientRect()
+    return [left - place.left, top - place.top, width - place.width, height - place.height].every(
+      (off) => Math.abs(off) <= 2,
+    )
+  })
+}
+
+/** The pictures large enough to be pages, once they are there. */
+function largePictures(): MangaPageElement[] {
+  const found: MangaPageElement[] = []
+  const times = new Map<string, number>()
+  for (const element of document.querySelectorAll<MangaPageElement>("img,canvas")) {
+    const shown = element.getBoundingClientRect()
+    if (shown.width < MIN_DISPLAY_PX || shown.height < MIN_DISPLAY_PX) continue
+    const { width, height } = ownSize(element)
+    if (width < 200 || height < 100 || !isLoaded(element) || element.closest(NOT_CONTENT)) continue
+    if (isSecondOfPage(element)) continue
+    if (element instanceof HTMLImageElement) {
+      const address = imageAddress(element)
+      if (!address || isPlaceholderAddress(address)) continue
+      times.set(address, (times.get(address) ?? 0) + 1)
+    }
+    found.push(element)
+  }
+  return found.filter((element) => {
+    const address = element instanceof HTMLImageElement ? imageAddress(element) : null
+    return address === null || times.get(address)! < PLACEHOLDER_TIMES
+  })
+}
+
+/** Wider than this to its height, one or two pictures are banners; more may be a page in strips. */
+const BANNER_SHAPE = 2
+
+const isAbout = (a: number, b: number, part: number) => Math.abs(a / b - 1) <= part
+const areaOf = (pictures: readonly Picture[]) =>
+  pictures.reduce((sum, { rect }) => sum + rect.width * rect.height, 0)
+
+/** Whether two pictures can be pages of one reader: as wide, or a page beside a double one. */
+function isShownAlike(a: DOMRect, b: DOMRect): boolean {
+  if (isAbout(a.width, b.width, 0.1)) return true
+  return (
+    isAbout(a.height, b.height, 0.05) &&
+    (isAbout(a.width, b.width * 2, 0.1) || isAbout(a.width, b.width / 2, 0.1))
+  )
+}
+
+/** Whether a picture can be another page of a reader that shows one as large as `page`. */
+function isLikePage(shown: Size, page: Size): boolean {
+  return isAbout(shown.width, page.width, 0.1) || isAbout(shown.height, page.height, 0.05)
+}
+
+/** Of `pictures`, those shown alike that take the most room. */
+function largestGroup(pictures: readonly Picture[]): Picture[] {
+  let largest: Picture[] = []
+  for (const { rect } of pictures) {
+    const group = pictures.filter((other) => isShownAlike(other.rect, rect))
+    if (areaOf(group) > areaOf(largest)) largest = group
+  }
+  return largest
+}
+
+/** The text that shows between a group's first picture and its last, or beside a single one. */
+function textAmong(holder: Element, group: readonly Picture[]): number {
+  const [first, last] = [group[0]!.element, group.at(-1)!.element]
+  const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT)
+  let length = 0
+  for (let read = 0; read < MAX_TEXT_NODES; read++) {
+    const node = walker.nextNode() as Text | null
+    if (!node) break
+    const text = node.data.trim()
+    const parent = node.parentElement
+    if (text.length < 2 || !parent || parent.matches("script,style,noscript,template,option")) {
+      continue
+    }
+    if (first !== last) {
+      if (!(first.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
+      if (last.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) break
+    }
+    if (isShown(parent)) length += text.length
+  }
+  return length
+}
+
+/** Each group of pictures shown alike in one box, with the innermost box that holds it. */
+function groupsByHolder(pictures: readonly Picture[]): { holder: Element; group: Picture[] }[] {
+  const held = new Map<Element, Picture[]>()
+  for (const picture of pictures) {
+    let holder = picture.element.parentElement
+    for (let level = 0; holder && level < MAX_LEVELS; level++) {
+      const inIt = held.get(holder)
+      if (inIt) inIt.push(picture)
+      else held.set(holder, [picture])
+      if (holder === document.body) break
+      holder = holder.parentElement
+    }
+  }
+  const seen = new Set<string>()
+  const groups: { holder: Element; group: Picture[] }[] = []
+  // From each picture its boxes came from the inside out: the first with a group is the innermost.
+  for (const [holder, inIt] of held) {
+    const group = largestGroup(inIt)
+    const key = group.map((picture) => pictures.indexOf(picture)).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const isReadable = group.some(({ element }) => isReadingSize(element))
+    const areBanners =
+      group.length < 3 && group.every(({ rect }) => rect.width >= rect.height * BANNER_SHAPE)
+    if (isReadable && !areBanners) groups.push({ holder, group })
+  }
+  return groups
+}
+
+/** Whether these are the strips of cut pages: lying across, each laid over a box. */
+function areStrips(pages: readonly MangaPageElement[]): boolean {
+  const strips = pages.filter((element) => {
+    const { width, height } = ownSize(element)
+    return width / height > 1.4 && getComputedStyle(element).position === "absolute"
+  })
+  return strips.length >= 3 && strips.length >= pages.length * 0.6
+}
+
+/**
+ * The pictures that are most likely the chapter's pages: a large group, with little text in it. Of
+ * those like the pages in `known` only, if there are any: the reader has seen what is taken.
+ */
+export function pickMangaPages(known: readonly Size[] = []): PickedPages {
+  const large = new Set(largePictures())
+  const pictures = [...withoutCovers(large, isReadingSize)]
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => known.length === 0 || known.some((page) => isLikePage(rect, page)))
+  let best: { score: number; picked: PickedPages } | null = null
+  for (const { holder, group } of groupsByHolder(pictures)) {
+    const text = textAmong(holder, group) / group.length
+    // One long strip counts for no more than a few pages.
+    const area = group.reduce(
+      (sum, { rect }) => sum + rect.width * Math.min(rect.height, rect.width * 6),
+      0,
+    )
+    const score = area / (1 + text / 60)
+    if (best && score <= best.score) continue
+    const elements = group.map(({ element }) => element)
+    const still = elements.filter((element) => !isGif(element))
+    const pages = still.length > 0 ? still : elements
+    best = { score, picked: { pages, holder, strips: false, text } }
+  }
+  if (!best) return NOTHING
+  return { ...best.picked, strips: areStrips(best.picked.pages) }
+}
+
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+/** Whether the page's address or title says that it is a chapter, or anything of manga. */
+function namesManga(): boolean {
+  const { host, pathname, search, hash } = window.location
+  const address = decoded(pathname + search + hash)
+  const headings = [...document.querySelectorAll("h1,h2")].slice(0, 3)
+  const title = [document.title, ...headings.map((heading) => heading.textContent)].join(" ")
+  return (
+    CHAPTER.test(address) ||
+    CHAPTER.test(title) ||
+    READER.test(pathname) ||
+    MANGA.test(`${host}${address}${title}`)
+  )
+}
+
+function isProductOrArticle(): boolean {
+  if (document.querySelector(PRODUCT)) return true
+  const data = document.querySelectorAll('script[type="application/ld+json"]')
+  return [...data].some((script) => PRODUCT_OR_ARTICLE_DATA.test(script.textContent ?? ""))
+}
+
+/** The pages of what may be a chapter: enough to ask the reader whether it is. */
+export function pickChapter(): PickedPages | null {
+  // Most pages are done with here, before any picture is looked at.
+  if (isFrontPage(window.location.href) || !namesManga() || isProductOrArticle()) return null
+  const picked = pickMangaPages()
+  return picked.pages.length > 0 && picked.text <= MOST_TEXT_PER_PAGE ? picked : null
+}
+
+/** The pictures around the pages picked that may be more of them once they are loaded. */
+export function pointedAtIn({ holder }: PickedPages): MangaPageElement[] {
+  const pictures = [...(holder?.querySelectorAll<MangaPageElement>("img,canvas") ?? [])]
+  return pictures.filter((picture) => !linkedPage(picture) && !picture.closest(NOT_CONTENT))
+}

@@ -137,7 +137,7 @@ describe("popup tiles", () => {
   describe("on a manga page", () => {
     function renderOnMangaPage() {
       const store = createStore()
-      store.set(mangaTabAtom, { available: true, enabled: false })
+      store.set(mangaTabAtom, { available: true, enabled: false, adapted: false })
       renderTiles(store)
     }
 
@@ -166,10 +166,10 @@ describe("popup tiles", () => {
     setPopupHost({ ...toolbarPopupHost, kind: "page", close })
     onTestFinished(() => setPopupHost(toolbarPopupHost))
     mocks.sendMessage.mockImplementation(async (type: string) =>
-      type === "setMangaEnabled" ? { available: true, enabled: true } : undefined,
+      type === "setMangaEnabled" ? { available: true, enabled: true, adapted: false } : undefined,
     )
     const store = createStore()
-    store.set(mangaTabAtom, { available: true, enabled: false })
+    store.set(mangaTabAtom, { available: true, enabled: false, adapted: false })
     renderTiles(store)
 
     fireEvent.click(await screen.findByRole("button", { name: MANGA }), click)

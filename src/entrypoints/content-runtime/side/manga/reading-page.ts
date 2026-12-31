@@ -9,7 +9,7 @@ const MOST_LINKS_OF_PAGES = 2
 const PICTURE_FILE = /\.(?:avif|gif|jpe?g|png|webp)$/i
 
 /** The page a picture leads to, if it is a link: not for one to its own file, or to this page. */
-function linkedPage(picture: MangaPageElement): string | null {
+export function linkedPage(picture: MangaPageElement): string | null {
   const link = picture.closest<HTMLAnchorElement>("a[href]")
   if (!link || !/^https?:$/.test(link.protocol) || PICTURE_FILE.test(link.pathname)) return null
   const [address] = link.href.split("#")

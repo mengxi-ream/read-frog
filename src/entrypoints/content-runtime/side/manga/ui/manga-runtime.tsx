@@ -8,7 +8,7 @@ import { MangaPageBars } from "./page-bars"
 
 /**
  * Manga translation in the side UI: hands the config to the controller, answers the popup's
- * tile, and draws the page bars and dialogs. The button lives in the floating button's column
+ * tile and menu, and draws the page bars and dialogs. The button lives in the floating button's column
  * (./manga-button.tsx); the corner toasts render in the selection UI, as the side UI's others do.
  */
 export function MangaRuntime() {
@@ -24,9 +24,13 @@ export function MangaRuntime() {
     const removeEnableListener = onMessage("setMangaEnabled", ({ data }) =>
       controller.setEnabledFromPopup(data.enabled),
     )
+    const removeUndoListener = onMessage("undoMangaAdaptation", () =>
+      controller.undoAdaptationFromPopup(),
+    )
     return () => {
       removeStateListener()
       removeEnableListener()
+      removeUndoListener()
     }
   }, [controller])
 

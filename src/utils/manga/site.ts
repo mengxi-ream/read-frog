@@ -30,7 +30,7 @@ export interface MangaSite {
 }
 
 /** A site's front page, where its rules find nothing but covers and banners. */
-function isFrontPage(url: string): boolean {
+export function isFrontPage(url: string): boolean {
   const { pathname, search, hash } = new URL(url)
   return pathname === "/" && !search && !hash
 }

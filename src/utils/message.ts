@@ -71,6 +71,7 @@ import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type {
+  MangaAdaptation,
   MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
@@ -193,6 +194,7 @@ interface ProtocolMap {
   setOwnTabDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
   getOwnTabMangaState: () => MangaTabState
   setOwnTabMangaEnabled: (data: { enabled: boolean }) => MangaTabState
+  undoOwnTabMangaAdaptation: () => void
   toggleOwnTabPageTranslationDiagnostics: () => void
   // config
   getInitialConfig: () => Config | null
@@ -224,13 +226,18 @@ interface ProtocolMap {
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
+  /** Keeps the shape of a chapter's address (utils/manga/adapted-sites.ts), or forgets it. */
+  keepAdaptedMangaSite: (data: { shape: string; adapted: boolean }) => void
+  /** `ruleId`: the built-in rule for the site, which found no page there. */
+  reportMangaAdaptation: (data: { result: MangaAdaptation; ruleId: string | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void
   /** A canvas page's source file the page may not fetch, as base64. */
   fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
-  // to a tab's top frame, for the popup's tile
+  // to a tab's top frame, for the popup's tile and its More menu
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState
+  undoMangaAdaptation: () => void
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left

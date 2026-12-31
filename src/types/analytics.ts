@@ -3,6 +3,7 @@ import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@read-frog/providers"
 import type { SaveDestination } from "@/types/config/connected-apps"
 import type { TranslationMode } from "@/types/config/translate"
+import type { MangaAdaptation } from "@/utils/manga/protocol"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
 export const ANALYTICS_FEATURE = {
@@ -309,15 +310,17 @@ export type SiteIntroEvent =
     }
 
 /**
- * Manga translation's events, built in the background, which adds the sender tab's
- * `site_domain`. `manga_image_blocked`: a supported site kept the extension from reading its
- * pages, so its rule needs fixing. `status` is the HTTP status the picture answered, or null
- * when there was none to read.
+ * Manga translation's events, built in the background. `manga_image_blocked`: a supported site
+ * kept the extension from reading its pages, so its rule needs fixing. `status` is the HTTP status
+ * the picture answered, or null when there was none to read. The background adds the sender tab's
+ * `site_domain` to that one only: the other two may come from a site no rule names, and which of
+ * those someone reads is theirs to know. `manga_rule_found_nothing`: pages were translated on a
+ * supported site where its rule found none, so it needs fixing too.
  */
-export type MangaAnalyticsEvent = {
-  event: "manga_image_blocked"
-  properties: { rule_id: string; status: number | null }
-}
+export type MangaAnalyticsEvent =
+  | { event: "manga_image_blocked"; properties: { rule_id: string; status: number | null } }
+  | { event: "manga_adaptation"; properties: { result: MangaAdaptation } }
+  | { event: "manga_rule_found_nothing"; properties: { rule_id: string } }
 
 /**
  * An experiment's two arms: `control` keeps things as they were, `test` is the change. The

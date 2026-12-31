@@ -50,7 +50,8 @@ let rightToLeft: string | null = null
 /** The site's rule: what its reader hides the pages with that are beside those it shows. */
 let curtain: string | null = null
 
-vi.mock("@/utils/manga/site", () => ({
+vi.mock("@/utils/manga/site", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/manga/site")>()),
   getMangaSite: (_config: unknown, url: string) =>
     new URL(url).pathname === "/title"
       ? null
@@ -90,6 +91,7 @@ vi.mock("../overlay", () => ({
     }
     setBar() {}
     setCovered() {}
+    setFramed() {}
     setNear(near: boolean) {
       setNearMock(this.element, near)
     }
