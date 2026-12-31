@@ -478,6 +478,20 @@ describe("an action after the user takes a change back in the chat", () => {
     expect(drafts(dictionary, ...gone, bringBack(...parts))).toEqual(dictionary)
   })
 
+  it("has a part in its place also among those it was never there with", () => {
+    const tip = { name: "Tip", description: "A tip." }
+    const swapped = draft(explain, { parts: [{ name: "Origin", remove: true }, tip] })
+    const longer = draft(swapped, { parts: [{ name: "Level", description: "How hard it is." }] })
+    const again = applyActionDraft(explain, bringBack("Level", "Tip"), [longer, swapped, explain])
+    expect(again.ok && names(again.action)).toEqual(["Explanation", "Origin", "Tip", "Level"])
+  })
+
+  it("has a part where the user last had it, not where it was at first", () => {
+    const first = { parts: [{ name: "Origin", after: "" }] }
+    const back = drafts(explain, first, remove("Origin"), bringBack("Origin"))
+    expect(names(back)).toEqual(["Origin", "Explanation"])
+  })
+
   it("is the list the user had when it starts over from there, whatever cards it was since", () => {
     const card = draft(explain, { card: { heading: "Origin", main: "Explanation" } })
     const swapped = draft(card, {

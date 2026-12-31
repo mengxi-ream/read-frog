@@ -246,20 +246,29 @@ function findPartBack(
 }
 
 /**
- * The parts with one that comes back in its old place: after the last of those
- * it stood behind when both were last there.
+ * The ids of all the parts the action has had, in one order: that of the newest
+ * of `history`, where each part it lacks is right behind the one it was behind
+ * before. So two that were never there together have an order too.
  */
+function orderOfAll(history: readonly ActionDefinition[]): string[] {
+  return history.reduceRight<string[]>((before, { outputSchema }) => {
+    const order = outputSchema.map(({ id }) => id)
+    for (const [index, id] of before.entries()) {
+      if (!order.includes(id)) order.splice(order.indexOf(before[index - 1]!) + 1, 0, id)
+    }
+    return order
+  }, [])
+}
+
+/** The parts with one that comes back in its old place. */
 function putBack(
   fields: readonly Field[],
   back: Field,
   history: readonly ActionDefinition[],
 ): Field[] {
-  const orders = history.map((action) => action.outputSchema.map(({ id }) => id))
-  const index = fields.findLastIndex(({ id }) => {
-    const order = orders.find((ids) => ids.includes(id) && ids.includes(back.id)) ?? []
-    return order.indexOf(id) < order.indexOf(back.id)
-  })
-  return fields.toSpliced(index + 1, 0, back)
+  const order = orderOfAll(history)
+  const wasBefore = new Set(order.slice(0, order.indexOf(back.id)))
+  return fields.toSpliced(fields.findLastIndex(({ id }) => wasBefore.has(id)) + 1, 0, back)
 }
 
 interface ChangedParts {
