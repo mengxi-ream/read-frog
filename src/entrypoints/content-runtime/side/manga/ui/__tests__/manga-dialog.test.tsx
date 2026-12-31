@@ -5,17 +5,22 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { MangaDialog } from "../manga-dialog"
 
 const { sendMessageMock, state } = vi.hoisted(() => {
-  const snapshot: { dialog: unknown } = { dialog: null }
+  const snapshot: { dialog: unknown; locale: string } = { dialog: null, locale: "en" }
   return { sendMessageMock: vi.fn<(type: string, data?: unknown) => void>(), state: snapshot }
 })
 
 vi.mock("@/utils/message", () => ({ sendMessage: sendMessageMock }))
+vi.mock("@/utils/i18n", () => ({
+  i18n: { t: (key: string, values: string[] = []) => [key, ...values].join("|") },
+  getUiLocale: () => state.locale,
+}))
 vi.mock("../../../main", () => ({ shadowWrapper: null }))
 vi.mock("../../controller", () => ({ getMangaController: () => ({ closeDialog: () => {} }) }))
 vi.mock("../use-manga", () => ({ useMangaSnapshot: () => state }))
 
 afterEach(() => {
   sendMessageMock.mockReset()
+  state.locale = "en"
 })
 
 describe("the key that turns the page, pressed as a dialog opens by itself", () => {
@@ -34,5 +39,34 @@ describe("the key that turns the page, pressed as a dialog opens by itself", () 
     const focused = document.activeElement
     if (focused instanceof HTMLButtonElement) fireEvent.click(focused)
     expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("what a reader out of pages is told", () => {
+  // Noon, or the day would be another one in most time zones.
+  const resetAt = "2027-01-01T12:00:00.000Z"
+  const quota = (plan: "free" | "pro", limitPages: number, at: string | null = resetAt) =>
+    ({ kind: "quota", plan, limitPages, resetAt: at, short: null }) satisfies MangaDialogState
+
+  it.each([
+    [resetAt, "manga.usage.resetsOn|January 1"],
+    [null, undefined],
+  ])("says when Free's pages come back, if the server does: %s", async (at, line) => {
+    state.dialog = quota("free", 20, at)
+    render(<MangaDialog />)
+    await screen.findByRole("dialog")
+    expect(screen.queryByText(/resetsOn/)?.textContent).toBe(line)
+  })
+
+  it.each([
+    ["en", quota("free", 20), "manga.dialog.free.benefit1|1,200|20"],
+    ["en", quota("pro", 1200), "manga.dialog.pro.description|1,200|January 1|3,500"],
+    // "1,200" is 1.2 in Azerbaijani, and what Chrome writes for it.
+    ["az", quota("pro", 1200), "manga.dialog.pro.description|1 200|01.01.27|3 500"],
+  ] as const)("says in %s how many pages the plans have", async (locale, dialog, text) => {
+    state.locale = locale
+    state.dialog = dialog
+    render(<MangaDialog />)
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 })

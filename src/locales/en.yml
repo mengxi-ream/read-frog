@@ -3012,16 +3012,16 @@ manga:
       title: "Log in to translate manga"
       description: "Logging in gives you free manga translation pages."
     free:
-      title: "Your free manga translation pages are used up"
+      title: "This month's free manga translation pages are used up"
       description: "Upgrade to Pro and the manga keeps translating right away."
-      benefit1: "500 manga pages a month, $1 in total on Free"
+      benefit1: "$1 manga pages a month, $2 on Free"
       benefit2: "About 3,000 web pages and about 200 hours of video subtitles a month"
       benefit3: "Unlimited notes and flashcard reviews"
       note: "Each page also uses a little of Built-in AI's weekly quota. Pages not yet translated stay as they are."
     paid:
       title: "This month's manga translation pages are used up"
     pro:
-      description: "Pro has $1 pages a month, back on $2. Ultra has 1,400 a month: upgrade and the manga keeps translating right away."
+      description: "Pro has $1 pages a month, back on $2. Ultra has $3 a month: upgrade and the manga keeps translating right away."
     ultra:
       description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
       ok: "Got it"

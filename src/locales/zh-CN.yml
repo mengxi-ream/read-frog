@@ -2875,16 +2875,16 @@ manga:
       title: "登录后翻译漫画"
       description: "登录后有免费的漫画翻译额度。"
     free:
-      title: "免费的漫画翻译页数用完了"
+      title: "本月的免费漫画翻译页数用完了"
       description: "升级 Pro，漫画马上接着翻。"
-      benefit1: "每月 500 页漫画翻译，免费版一共 $1 页"
+      benefit1: "每月 $1 页漫画翻译，免费版每月 $2 页"
       benefit2: "每月约 3,000 个网页、约 200 小时视频字幕"
       benefit3: "笔记不限量，闪卡复习不限次"
       note: "每翻一页也会用掉一点内置 AI 的每周额度。还没翻的页保持原图。"
     paid:
       title: "本月的漫画翻译页数用完了"
     pro:
-      description: "Pro 每月 $1 页，$2恢复。Ultra 每月 1,400 页，升级后马上接着翻。"
+      description: "Pro 每月 $1 页，$2恢复。Ultra 每月 $3 页，升级后马上接着翻。"
     ultra:
       description: "Ultra 每月 $1 页，$2恢复。还没翻的页保持原图。"
       ok: "知道了"

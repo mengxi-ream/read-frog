@@ -2870,16 +2870,16 @@ manga:
       title: "Inicia sesión para traducir manga"
       description: "Con una cuenta tienes páginas gratis de traducción de manga."
     free:
-      title: "Se acabaron tus páginas gratis de traducción de manga"
+      title: "Se acabaron las páginas gratis de traducción de manga de este mes"
       description: "Pásate a Pro y el manga seguirá traduciéndose al instante."
-      benefit1: "500 páginas de manga al mes, $1 en total en el plan gratuito"
+      benefit1: "$1 páginas de manga al mes, $2 en el plan gratuito"
       benefit2: "Unas 3000 páginas web y unas 200 horas de subtítulos de video al mes"
       benefit3: "Notas y repasos de flashcards ilimitados"
       note: "Cada página también gasta un poco de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
     paid:
       title: "Se acabaron las páginas de traducción de manga de este mes"
     pro:
-      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene 1400 al mes: pásate y el manga seguirá traduciéndose al instante."
+      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene $3 al mes: pásate y el manga seguirá traduciéndose al instante."
     ultra:
       description: "Ultra tiene $1 páginas al mes, que vuelven el $2. Las páginas aún sin traducir se quedan como están."
       ok: "Entendido"
