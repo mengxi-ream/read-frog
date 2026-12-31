@@ -10,13 +10,17 @@ import type {
   MangaReadFailure,
   MangaSourceRequest,
 } from "@/utils/manga/protocol"
-import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, mangaPageCount } from "@read-frog/api-contract"
+import {
+  MANGA_RATE_BURST,
+  MANGA_RATE_REFILL_MS,
+  MangaUsageSchema,
+  mangaPageCount,
+} from "@read-frog/api-contract"
 import { z } from "zod"
 import { browser, storage } from "#imports"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
-import { mangaUsageSchema } from "@/utils/manga/usage-schema"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
@@ -322,7 +326,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
 async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
     const signal = AbortSignal.timeout(ACCOUNT_TIMEOUT_MS)
-    const usage = mangaUsageSchema.parse(await backgroundOrpcClient.manga.usage({}, { signal }))
+    const usage = MangaUsageSchema.parse(await backgroundOrpcClient.manga.usage({}, { signal }))
     rememberUsage(usage)
     return { kind: "ok", usage }
   } catch (error) {

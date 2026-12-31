@@ -427,6 +427,8 @@ interface ProtocolMap {
   broadcastDifficultWordLemma: (data: DifficultWordLemmaChange) => void
   // The reader picked a level, in a page or the settings: every tab judges the language again.
   broadcastDifficultWordsLevel: (data: { lang: VocabLang; v: number }) => void
+  // The reader is not learning a language (`skipped`), or takes that back: the other tabs follow.
+  broadcastDifficultWordsNotLearning: (data: { lang: VocabLang; skipped: boolean }) => void
   // to a tab's top frame
   difficultWordLemmaChanged: (data: DifficultWordLemmaChange) => void
   difficultWordsThresholdChanged: (data: DifficultWordsThresholdChange) => void

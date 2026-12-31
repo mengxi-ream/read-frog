@@ -7,6 +7,7 @@ import { LevelPicker } from "../level-picker"
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("@/utils/difficult-words/levels", () => ({
+  NOT_LEARNING: "not-learning",
   getVocabLanguageName: () => "German",
   getLevelLabel: (level: string) => level,
   getLevelDescription: (level: string) => `${level} description`,
@@ -24,7 +25,14 @@ describe("LevelPicker", () => {
   it("takes no press in its first moments, the second of a double-click on the card that was in its place", async () => {
     const onPick = vi.fn<(level: VocabLevel) => Promise<void>>(() => Promise.resolve())
     const onDismiss = vi.fn<() => void>()
-    render(<LevelPicker lang="de" onPick={onPick} onDismiss={onDismiss} />)
+    render(
+      <LevelPicker
+        lang="de"
+        onPick={onPick}
+        onPickNotLearning={() => Promise.resolve()}
+        onDismiss={onDismiss}
+      />,
+    )
     const a1 = screen.getByRole("button", { name: /^A1/ })
     const later = screen.getByRole("button", { name: "difficultWords.level.later" })
 
@@ -38,6 +46,38 @@ describe("LevelPicker", () => {
     await act(() => vi.advanceTimersByTimeAsync(100))
     fireEvent.click(later)
     expect(onDismiss).toHaveBeenCalledTimes(1)
+    fireEvent.click(a1)
+    expect(onPick).toHaveBeenCalledWith("A1")
+  })
+
+  it("saves that the reader is not learning the language once, and takes another choice after a failure", async () => {
+    let fail = () => {}
+    const onPick = vi.fn<(level: VocabLevel) => Promise<void>>(() => Promise.resolve())
+    const onPickNotLearning = vi.fn<() => Promise<void>>(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = () => reject(new Error("offline"))
+        }),
+    )
+    render(
+      <LevelPicker
+        lang="de"
+        onPick={onPick}
+        onPickNotLearning={onPickNotLearning}
+        onDismiss={vi.fn<() => void>()}
+      />,
+    )
+    await act(() => vi.advanceTimersByTimeAsync(CORNER_SWAP_MS))
+    const notLearning = screen.getByRole("button", { name: /^difficultWords\.level\.notLearning/ })
+    const a1 = screen.getByRole("button", { name: /^A1/ })
+
+    fireEvent.click(notLearning)
+    fireEvent.click(notLearning)
+    fireEvent.click(a1)
+    expect(onPickNotLearning).toHaveBeenCalledTimes(1)
+    expect(onPick).not.toHaveBeenCalled()
+
+    await act(async () => fail())
     fireEvent.click(a1)
     expect(onPick).toHaveBeenCalledWith("A1")
   })

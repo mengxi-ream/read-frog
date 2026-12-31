@@ -864,6 +864,25 @@ describe("difficult words handlers", () => {
     }
   })
 
+  it("tells the other open pages of a language not being learned, and not the one it was said in", async () => {
+    vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 1 }, { id: 2 }] as any)
+
+    const change = { lang: "es", skipped: true }
+    await ask("broadcastDifficultWordsNotLearning", change, { tab: { id: 1 } })
+    expect(sendMessageMock.mock.calls).toEqual([
+      [
+        "difficultWordsThresholdChanged",
+        { kind: "notLearning", ...change },
+        { tabId: 2, frameId: 0 },
+      ],
+    ])
+
+    // From the settings, whose tab is no page with marks.
+    sendMessageMock.mockClear()
+    await ask("broadcastDifficultWordsNotLearning", change, { tab: { id: 3 } })
+    expect(sendMessageMock).toHaveBeenCalledTimes(2)
+  })
+
   it("tells the other open pages about a word the reader knows, local files included", async () => {
     const query = vi
       .spyOn(browser.tabs, "query")

@@ -18,6 +18,9 @@ export function getVocabLanguageName(lang: VocabLang) {
   }
 }
 
+/** The choice next to the levels for a language the reader is not learning: no level, and saved apart from them. */
+export const NOT_LEARNING = "not-learning" as const
+
 /** A reading level's name: the CEFR's own, or "Not sure". */
 export function getLevelLabel(level: VocabLevel) {
   return level === "unsure" ? i18n.t("difficultWords.level.unsure") : level
