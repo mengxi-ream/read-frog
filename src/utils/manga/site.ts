@@ -100,7 +100,7 @@ export function getMangaSite(config: Config, url: string): MangaSite | null {
   )
 }
 
-/** The patterns of the reader's list that have `url`: where there is one, its manga is translated as it opens. */
+/** The patterns of the reader's list that have `url`: with one, its manga is translated by itself. */
 export function getAutoTranslatePatterns(config: Config, url: string): string[] {
   return config.manga.autoTranslatePatterns.filter((pattern) => urlMatchesPattern(url, pattern))
 }
