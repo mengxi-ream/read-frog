@@ -169,6 +169,7 @@ it.each([
     "https://www.postype.com/en/@some-channel",
   ],
   ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
+  ["https://ac.qq.com/ComicView/index/id/1/cid/1", "https://ac.qq.com/Comic/comicInfo/id/1"],
   [
     "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
     "https://bs.web-viewer.honto.jp/some-book/",
