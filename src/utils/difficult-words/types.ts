@@ -35,7 +35,7 @@ export interface DifficultWordLemmaChange {
   known: boolean
 }
 
-/** What makes the marks in every tab out of date, for each to judge again. */
+/** What makes marks in the open tabs out of date; each kind says what becomes of them. */
 export type DifficultWordsThresholdChange =
   /** Newer thresholds, as an answer gave them: the stale paragraphs off screen are judged again. */
   | { kind: "versions"; versions: VocabLangVersion[] }

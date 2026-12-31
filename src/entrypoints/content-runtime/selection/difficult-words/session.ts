@@ -638,7 +638,10 @@ export class DifficultWordsSession {
     }
   }
 
-  /** The reader's threshold changed, as a request, a level or the account did. */
+  /**
+   * What the marks go by changed: a threshold, a level, whether the reader is
+   * learning a language, or the account.
+   */
   applyThresholdChange(change: DifficultWordsThresholdChange) {
     if (change.kind === "versions") {
       for (const layer of this.layers()) layer.noteVersions(change.versions)
