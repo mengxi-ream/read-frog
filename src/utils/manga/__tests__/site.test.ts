@@ -185,7 +185,7 @@ it.each([
 })
 
 // Readers as these sites build them, and what lies around the pages. `data-page` marks the pages.
-describe("readers that were built anew", () => {
+describe("the pages in a reader", () => {
   const LAZY_SVG = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3C/svg%3E"
   it.each([
     {
@@ -256,6 +256,31 @@ describe("readers that were built anew", () => {
         html: `<a href="/chapter/1-2.html"><img src="/cover.jpg"></a>`,
       },
     },
+    {
+      site: "ac.qq.com",
+      chapter: "https://ac.qq.com/ComicView/index/id/1/cid/1",
+      reader: `<ul id="comicContain">
+        <li class="main_ad_top"><a href="/advert"><img id="adTop" src="/advert.png"></a></li>
+        <li><div class="comic-text"></div><img class="loaded" data-page src="/1.jpg/0"></li>
+        <li><div class="comic-text"></div><img src="//gtimgcdn.ac.qq.com/media/images/pixel.gif"></li></ul>`,
+      elsewhere: {
+        url: "https://ac.qq.com/Comic/comicInfo/id/1",
+        html: `<div class="works-cover"><a href="/ComicView/index/id/1/cid/1"><img src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "ac.qq.com, with two pages side by side",
+      chapter: "https://ac.qq.com/ComicView/index/id/1/cid/1",
+      reader: `<ul id="comicContainCross"><li class="active">
+        <div class="half"><div class="pic-with-roast left-img"><img data-page src="/1.jpg/0">
+        <div class="own-roast"><img src="/portrait.jpg"></div></div></div>
+        <div class="half"><div class="pic-with-roast right-img"><img data-page src="/2.jpg/0"></div></div></li>
+        <li><div class="all"><div class="pic-with-roast all-img"><img data-page src="/3.jpg/0"></div></div></li></ul>`,
+      elsewhere: {
+        url: "https://ac.qq.com/Comic/all",
+        html: `<a href="/Comic/comicInfo/id/1"><img src="/cover.jpg"></a>`,
+      },
+    },
   ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
     const pagesAt = (url: string, html: string) => {
       const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
@@ -291,6 +316,22 @@ describe("readers that were built anew", () => {
     expect(pagesIn("archive category")).toEqual([])
     document.body.className = ""
   })
+})
+
+// With two pages side by side, the site has a Japanese work's last pages first in the document.
+it.each([
+  ["view cross-page is-japan", true],
+  ["view cross-page", false],
+])("reads a work on ac.qq.com from right to left if it is Japanese: %s", (bodyClass, expected) => {
+  const { rightToLeft } = resolveMangaSite(
+    "https://ac.qq.com/ComicView/index/id/1/cid/1",
+    BUILT_IN_SITE_RULES,
+    [],
+    [],
+  )!
+  document.body.className = bodyClass
+  expect(document.querySelector(rightToLeft!) !== null).toBe(expected)
+  document.body.className = ""
 })
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.

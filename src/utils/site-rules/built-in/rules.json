@@ -5063,7 +5063,6 @@
       "manga18.club",
       "manhuapica.com",
       "m.ac.qq.com",
-      "ac.qq.com/ComicView/*",
       "rawdevart.art",
       "manga-shinchan.com",
       "cn.twbzmg.com",
@@ -6351,5 +6350,15 @@
       "images": ["body.single-post .entry-content img.img-myreadingmanga"]
     },
     "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-ac-qq",
+    "matches": "ac.qq.com/ComicView/*",
+    "manga": {
+      "images": ["#comicContain > li > img", "#comicContainCross .pic-with-roast > img"],
+      "ignoreSources": ["pixel.gif"],
+      "rightToLeft": ".is-japan"
+    },
+    "minExtensionVersion": "1.71.3"
   }
 ]
