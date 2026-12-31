@@ -4,7 +4,8 @@
  *
  *   pnpm build && CHROME_PATH=<Chrome for Testing or Chromium> node scripts/measure-touch-targets.mjs
  *
- * Branded Chrome loads no extension from the command line. Fails when a control is too small.
+ * Branded Chrome loads no extension from the command line. Fails when a control is too small, or
+ * when a finger on what it shows presses the one beside it.
  */
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -82,7 +83,10 @@ function connect(url) {
   })
 }
 
-/** Runs in the page. Walks out from each control's middle to where a finger stops hitting it. */
+/**
+ * Runs in the page. Walks out from each control's middle to where a finger stops hitting it, and
+ * looks for another control lying over what it shows.
+ */
 function measureControls(place) {
   const isMoving = document.getAnimations().some(({ playState, effect }) => {
     return playState === "running" && effect.getComputedTiming().iterations !== Infinity
@@ -116,6 +120,8 @@ function measureControls(place) {
   const firstPlaces = (globalThis.firstPlaces ??= new Map())
   const controls =
     'button, [role="switch"], [role="menuitem"], [role="menuitemcheckbox"], [role="combobox"], [data-testid="floating-main-button"]'
+  const nameOf = (control) =>
+    (control.ariaLabel || control.dataset.testid || control.textContent).trim()
   return roots.flatMap((root) =>
     [...root.querySelectorAll(controls)].flatMap((control) => {
       const box = control.getBoundingClientRect()
@@ -131,14 +137,25 @@ function measureControls(place) {
         while (steps < 80 && isHit(x + dx * (steps + 1), y + dy * (steps + 1))) steps++
         return steps
       }
+      const covers = (atX, atY) => {
+        const other = hitAt(atX, atY)?.closest(controls)
+        return other && other !== control && !other.contains(control) && !control.contains(other)
+          ? nameOf(other)
+          : undefined
+      }
+      const edges = [0.05, 0.95].flatMap((part) => [
+        covers(box.x + box.width * part, y),
+        covers(x, box.y + box.height * part),
+      ])
       if (!firstPlaces.has(control)) firstPlaces.set(control, place)
       return {
         isNew: firstPlaces.get(control) === place,
-        name: (control.ariaLabel || control.dataset.testid || control.textContent).trim(),
+        name: nameOf(control),
         x,
         y,
         looks: [Math.round(box.width), Math.round(box.height)],
         takes: [reach(-1, 0) + reach(1, 0) + 1, reach(0, -1) + reach(0, 1) + 1],
+        coveredBy: edges.find((name) => name !== undefined),
       }
     }),
   )
@@ -156,6 +173,7 @@ async function until(what, find, tries = 75) {
 
 const measureCall = (place) => `(${measureControls.toString()})(${JSON.stringify(place)})`
 let tooSmall = 0
+let covered = 0
 try {
   const debuggerUrl = await new Promise((resolve, reject) => {
     chrome.on("exit", () => reject(new Error("Chrome did not start")))
@@ -248,11 +266,16 @@ try {
       return isStill && now.some(({ name }) => name.startsWith(sign)) && now
     })
     console.log(`\n${place}`)
-    for (const { name, looks, takes } of rows.filter(({ isNew }) => isNew)) {
+    for (const { name, looks, takes, coveredBy } of rows.filter(({ isNew }) => isNew)) {
       const isSmall = takes[0] < MIN_WIDTH || takes[1] < MIN_HEIGHT
+      const isCovered = coveredBy !== undefined
       if (isSmall) tooSmall++
+      if (isCovered) covered++
       const sizes = `looks ${looks.join("×")}, takes ${takes.join("×")}`
-      console.log(`${isSmall ? "✗" : " "} ${name.slice(0, 28).padEnd(28)} ${sizes}`)
+      const cover = isCovered ? `, "${coveredBy.slice(0, 28)}" lies over its edge` : ""
+      console.log(
+        `${isSmall || isCovered ? "✗" : " "} ${name.slice(0, 28).padEnd(28)} ${sizes}${cover}`,
+      )
     }
     if (screenshots) {
       const { data } = await page("Page.captureScreenshot")
@@ -296,5 +319,9 @@ try {
   rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
 }
 
-console.log(tooSmall ? `\n${tooSmall} too small for a finger` : "\nAll large enough for a finger")
-process.exitCode = tooSmall ? 1 : 0
+console.log(
+  tooSmall || covered
+    ? `\n${tooSmall} too small for a finger, ${covered} under another's edge`
+    : "\nAll large enough for a finger",
+)
+process.exitCode = tooSmall || covered ? 1 : 0
