@@ -83,7 +83,7 @@ function connect(url) {
 }
 
 /** Runs in the page. Walks out from each control's middle to where a finger stops hitting it. */
-function measureControls() {
+function measureControls(place) {
   const isMoving = document.getAnimations().some(({ playState, effect }) => {
     return playState === "running" && effect.getComputedTiming().iterations !== Infinity
   })
@@ -112,6 +112,8 @@ function measureControls() {
     }
     return hit
   }
+  // A menu lies over some of what was measured before it opened.
+  const firstPlaces = (globalThis.firstPlaces ??= new Map())
   const controls =
     'button, [role="switch"], [role="menuitem"], [role="menuitemcheckbox"], [role="combobox"], [data-testid="floating-main-button"]'
   return roots.flatMap((root) =>
@@ -129,7 +131,9 @@ function measureControls() {
         while (steps < 80 && isHit(x + dx * (steps + 1), y + dy * (steps + 1))) steps++
         return steps
       }
+      if (!firstPlaces.has(control)) firstPlaces.set(control, place)
       return {
+        isNew: firstPlaces.get(control) === place,
         name: (control.ariaLabel || control.dataset.testid || control.textContent).trim(),
         x,
         y,
@@ -150,7 +154,7 @@ async function until(what, find, tries = 75) {
   throw new Error(`Waited too long for ${what}`)
 }
 
-const measureCall = `(${measureControls.toString()})()`
+const measureCall = (place) => `(${measureControls.toString()})(${JSON.stringify(place)})`
 let tooSmall = 0
 try {
   const debuggerUrl = await new Promise((resolve, reject) => {
@@ -234,13 +238,17 @@ try {
    */
   const measure = async (place, sign, open) => {
     let tries = 0
+    let last = ""
     const rows = await until(`"${sign}" in the ${place}`, async () => {
       if (open && tries++ % 25 === 0) await open()
-      const now = await evaluate(measureCall)
-      return now.some(({ name }) => name.startsWith(sign)) && now
+      const now = await evaluate(measureCall(place))
+      // An opening panel still grows for a moment before it has an animation to show for it.
+      const isStill = JSON.stringify(now) === last
+      last = JSON.stringify(now)
+      return isStill && now.some(({ name }) => name.startsWith(sign)) && now
     })
     console.log(`\n${place}`)
-    for (const { name, looks, takes } of rows) {
+    for (const { name, looks, takes } of rows.filter(({ isNew }) => isNew)) {
       const isSmall = takes[0] < MIN_WIDTH || takes[1] < MIN_HEIGHT
       if (isSmall) tooSmall++
       const sizes = `looks ${looks.join("×")}, takes ${takes.join("×")}`
@@ -256,7 +264,7 @@ try {
     until(`"${sign}" to go`, async () => {
       await press({ x: 60, y: 400 })
       await wait(500)
-      const now = await evaluate(measureCall)
+      const now = await evaluate(measureCall("on the way out"))
       return now.length > 0 && !now.some(({ name }) => name.startsWith(sign))
     })
 
