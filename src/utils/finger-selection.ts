@@ -4,6 +4,10 @@ import { getDeepActiveElement } from "@/utils/dom/active-element"
 export const SELECTION_SETTLE_MS = 250
 /** A page that selects text itself, as its "Copy" button may, does so right as it is tapped. */
 const PAGE_SELECTS_WITHIN_MS = 300
+/** A double tap selects after the finger has left, and Edge takes a held finger away as it does. */
+const LIFTED_WITHIN_MS = 300
+/** A browser gives a finger beside the text the nearest word. */
+const FINGER_REACH_PX = 24
 
 const PRESSED_CONTROLS = 'button, [role="button"], a[href], select, summary, video'
 
@@ -14,16 +18,88 @@ export interface SettledSelection {
   y: number
 }
 
-function isTextBox(element: Element | null): element is HTMLInputElement | HTMLTextAreaElement {
+type TextBox = HTMLInputElement | HTMLTextAreaElement
+
+type Selected = { textBox: TextBox; start: number; end: number } | { textBox: null; range: Range }
+
+interface Finger {
+  x: number
+  y: number
+  /** Null while it is on the screen. */
+  liftedAt: number | null
+}
+
+function isTextBox(element: Element | null): element is TextBox {
   return element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
 }
 
-function readSettledSelection(finger: { x: number; y: number } | null): SettledSelection | null {
+function readSelected(): Selected | null {
   const focused = getDeepActiveElement(document)
   if (isTextBox(focused)) {
     const { selectionStart, selectionEnd } = focused
-    if (selectionStart === null || selectionStart === selectionEnd) return null
-    const box = focused.getBoundingClientRect()
+    if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) {
+      return null
+    }
+    return { textBox: focused, start: selectionStart, end: selectionEnd }
+  }
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0) return null
+  return { textBox: null, range: selection.getRangeAt(0).cloneRange() }
+}
+
+function isFingerOn(finger: Finger | null, selected: Selected): boolean {
+  if (!finger) return false
+  if (finger.liftedAt !== null && performance.now() - finger.liftedAt > LIFTED_WITHIN_MS) {
+    return false
+  }
+  const { x, y } = finger
+  const isNear = (rect: DOMRect, reach: number) =>
+    x > rect.left - reach &&
+    x < rect.right + reach &&
+    y > rect.top - reach &&
+    y < rect.bottom + reach
+  if (selected.textBox) return isNear(selected.textBox.getBoundingClientRect(), 0)
+  const rects = [...selected.range.getClientRects()]
+  // Across shadow roots a selection can have no boxes here, and still text.
+  return rects.length === 0 || rects.some((rect) => isNear(rect, FINGER_REACH_PX))
+}
+
+/**
+ * Whether a selection was made out of another: a page hears nothing of a finger on a handle or on
+ * the system's "Select all" but the selection. A handle leaves the other end where it was.
+ */
+function continues(next: Selected, previous: Selected | null): boolean {
+  if (!previous) return false
+  if (next.textBox || previous.textBox) {
+    if (!next.textBox || next.textBox !== previous.textBox) return false
+    const ends = [previous.start, previous.end]
+    return (
+      ends.includes(next.start) ||
+      ends.includes(next.end) ||
+      (next.start < previous.start && next.end > previous.end)
+    )
+  }
+  // Out of a caret, only a script makes one with no finger on it.
+  if (previous.range.collapsed && !next.range.collapsed) return false
+  if (next.range.startContainer.getRootNode() !== previous.range.startContainer.getRootNode()) {
+    return false
+  }
+  const compare = (how: number) => next.range.compareBoundaryPoints(how, previous.range)
+  const start = compare(Range.START_TO_START)
+  const end = compare(Range.END_TO_END)
+  return (
+    start === 0 ||
+    end === 0 ||
+    // One handle was dragged past the other.
+    compare(Range.START_TO_END) === 0 ||
+    compare(Range.END_TO_START) === 0 ||
+    (start < 0 && end > 0)
+  )
+}
+
+function getPlace(selected: Selected, finger: Finger | null): SettledSelection {
+  if (selected.textBox) {
+    const box = selected.textBox.getBoundingClientRect()
     const isFingerIn = finger !== null && finger.y > box.top && finger.y < box.bottom
     return {
       isInTextBox: true,
@@ -31,11 +107,7 @@ function readSettledSelection(finger: { x: number; y: number } | null): SettledS
       y: isFingerIn ? finger.y : box.top + box.height / 2,
     }
   }
-
-  const selection = window.getSelection()
-  if (!selection || selection.rangeCount === 0) return null
-  const last = [...selection.getRangeAt(0).getClientRects()].findLast((rect) => rect.width > 0)
-  // Across shadow roots a selection can have no boxes here, and still text.
+  const last = [...selected.range.getClientRects()].findLast((rect) => rect.width > 0)
   return {
     isInTextBox: false,
     x: last ? last.left + last.width / 2 : (finger?.x ?? window.innerWidth / 2),
@@ -45,11 +117,14 @@ function readSettledSelection(finger: { x: number; y: number } | null): SettledS
 
 /**
  * Calls `onSettled` once a finger's selection has stopped changing: after the long press that made
- * it, and again after a handle was dragged.
+ * it, and again after a handle was dragged. Not for what the page selects itself, as a dialog does
+ * with the link it offers to copy.
  */
 export function watchFingerSelection(onSettled: (selection: SettledSelection) => void): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
-  let finger: { x: number; y: number } | null = null
+  let finger: Finger | null = null
+  /** The last selection, where it was the reader's. */
+  let readers: Selected | null = null
   let lastPressOnControl = Number.NEGATIVE_INFINITY
 
   const controller = new AbortController()
@@ -60,10 +135,16 @@ export function watchFingerSelection(onSettled: (selection: SettledSelection) =>
     "selectionchange",
     () => {
       clearTimeout(timer)
-      if (performance.now() - lastPressOnControl < PAGE_SELECTS_WITHIN_MS) return
+      const selected = readSelected()
+      const isReaders =
+        selected !== null &&
+        performance.now() - lastPressOnControl >= PAGE_SELECTS_WITHIN_MS &&
+        (continues(selected, readers) || isFingerOn(finger, selected))
+      readers = isReaders ? selected : null
+      if (!isReaders) return
       timer = setTimeout(() => {
-        const selection = readSettledSelection(finger)
-        if (selection) onSettled(selection)
+        const settled = readSelected()
+        if (settled) onSettled(getPlace(settled, finger))
       }, SELECTION_SETTLE_MS)
     },
     { signal },
@@ -71,10 +152,19 @@ export function watchFingerSelection(onSettled: (selection: SettledSelection) =>
   document.addEventListener(
     "pointerdown",
     (event) => {
-      finger = { x: event.clientX, y: event.clientY }
+      finger = { x: event.clientX, y: event.clientY, liftedAt: null }
     },
     capture,
   )
+  for (const type of ["pointerup", "pointercancel"] as const) {
+    document.addEventListener(
+      type,
+      () => {
+        if (finger) finger.liftedAt = performance.now()
+      },
+      capture,
+    )
+  }
   // A long press, which selects, ends with no click.
   document.addEventListener(
     "click",

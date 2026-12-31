@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SELECTION_SETTLE_MS, watchFingerSelection } from "../finger-selection"
 
-const RECT = { left: 100, top: 200, width: 60, height: 20 } as DOMRect
+const RECT = { left: 100, right: 160, top: 200, bottom: 220, width: 60, height: 20 } as DOMRect
+const ON_TEXT = { clientX: 120, clientY: 210 }
 
 let stop: () => void
 const onSettled = vi.fn<Parameters<typeof watchFingerSelection>[0]>()
@@ -34,9 +35,18 @@ function select(start: number, end: number) {
   document.dispatchEvent(new Event("selectionchange"))
 }
 
+const point = (type: string, at: { clientX: number; clientY: number }) =>
+  document.dispatchEvent(new MouseEvent(type, at))
+
+function longPress(start: number, end: number) {
+  point("pointerdown", ON_TEXT)
+  select(start, end)
+  point("pointerup", ON_TEXT)
+}
+
 describe("watchFingerSelection", () => {
   it("settles once for a selection still being changed, and again after a handle is dragged", () => {
-    select(28, 38)
+    longPress(28, 38)
     vi.advanceTimersByTime(SELECTION_SETTLE_MS - 50)
     select(20, 38)
     vi.advanceTimersByTime(SELECTION_SETTLE_MS - 50)
@@ -56,18 +66,37 @@ describe("watchFingerSelection", () => {
     vi.advanceTimersByTime(1000)
     expect(onSettled).not.toHaveBeenCalled()
 
-    select(3, 7)
+    longPress(3, 7)
     vi.advanceTimersByTime(SELECTION_SETTLE_MS)
     expect(onSettled).toHaveBeenCalledOnce()
+  })
+
+  it("leaves out what a page selects with no finger on it", () => {
+    select(0, 10)
+    vi.advanceTimersByTime(1000)
+
+    // A "Share" button whose dialog comes up later with its link selected.
+    point("pointerdown", ON_TEXT)
+    point("pointerup", ON_TEXT)
+    vi.advanceTimersByTime(600)
+    select(3, 7)
+    vi.advanceTimersByTime(1000)
+
+    // A tap beside a field that the page then selects.
+    point("pointerdown", { clientX: 120, clientY: 600 })
+    point("pointerup", { clientX: 120, clientY: 600 })
+    select(12, 18)
+    vi.advanceTimersByTime(1000)
+    expect(onSettled).not.toHaveBeenCalled()
   })
 
   it("places a selection in a text box, which has no boxes of its own, by the finger", () => {
     const reply = textBox()
     reply.getBoundingClientRect = () =>
-      ({ left: 20, top: 400, bottom: 520, width: 300, height: 120 }) as DOMRect
+      ({ left: 20, right: 320, top: 400, bottom: 520, width: 300, height: 120 }) as DOMRect
     reply.focus()
     reply.setSelectionRange(7, 11)
-    document.dispatchEvent(new MouseEvent("pointerdown", { clientX: 90, clientY: 430 }))
+    point("pointerdown", { clientX: 90, clientY: 430 })
     document.dispatchEvent(new Event("selectionchange"))
     vi.advanceTimersByTime(SELECTION_SETTLE_MS)
 

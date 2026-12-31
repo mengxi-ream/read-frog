@@ -40,7 +40,6 @@ export function registerIframeSelectionTrigger({
     document.removeEventListener("keyup", handleGesture)
     window.removeEventListener(SELECTION_TOOLBAR_READY_EVENT, replaySelection)
     stopWatchingFinger?.()
-    document.removeEventListener("pointerdown", noteTouch, { capture: true })
   }
 
   const replaySelection = () => {
@@ -76,7 +75,7 @@ export function registerIframeSelectionTrigger({
     takeSelection(point)
   }
 
-  /** `at` is where the gesture ended, or undefined for the end of the selected text. */
+  /** `at` is where to open from: undefined takes the end of the selected text. */
   const takeSelection = (at: { x: number; y: number } | undefined) => {
     if (disposed || (isRuntimeInjected() && !pending)) return
     if (
@@ -123,20 +122,10 @@ export function registerIframeSelectionTrigger({
       })
   }
 
-  // A finger's selection ends with no event of its own. One made before the frame was touched is
-  // the page's.
-  let isTouched = false
-  const noteTouch = () => {
-    isTouched = true
-  }
+  // A finger's selection ends with no event of its own.
   const stopWatchingFinger = isPhoneOrTabletBrowser()
-    ? watchFingerSelection(({ x, y }) => {
-        if (isTouched) takeSelection({ x, y })
-      })
+    ? watchFingerSelection(({ x, y }) => takeSelection({ x, y }))
     : undefined
-  if (stopWatchingFinger) {
-    document.addEventListener("pointerdown", noteTouch, { capture: true, once: true })
-  }
 
   document.addEventListener("mouseup", handleGesture)
   document.addEventListener("keyup", handleGesture)
