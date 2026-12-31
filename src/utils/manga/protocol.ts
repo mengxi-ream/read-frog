@@ -36,20 +36,26 @@ export interface MangaReadRequest {
 export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
 /** What a tab remembers of manga translation, for the next page in it. */
-export type MangaTabMemory =
+export interface MangaTabMemory {
   /**
-   * On, for the site: its next page starts with it. It stays so when it only stopped for now,
+   * The host it is on for: its next page starts with it. It stays so when it only stopped for now,
    * after failures or with no page of the allowance left.
-   *
-   * Off, for the site: the reader turned it off there, or it can't work there. The next page
-   * doesn't start by itself, whether the site is on the reader's list or not.
    */
-  | { state: "on" | "off"; site: string }
+  on: string | null
   /**
    * The credit is spent, or fewer pages are left than a strip counts: on whatever site, the next
    * page would turn it on, only to be refused.
    */
-  | { state: "ranOut" }
+  ranOut: boolean
+  /**
+   * The sites (`siteOf`) the reader turned it off on, or it can't work on. Their next page doesn't
+   * start by itself, whether the site is on the reader's list or not.
+   */
+  off: string[]
+}
+
+/** What came of manga translation on a page. `ended`: the account can't use it any more. */
+export type MangaTabChange = "on" | "off" | "ranOut" | "ended"
 
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000

@@ -11,7 +11,7 @@ import type {
   MangaPortResponse,
   MangaPrepareResult,
   MangaReadFailure,
-  MangaTabMemory,
+  MangaTabChange,
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
@@ -25,6 +25,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { getMangaSite, isAutoTranslatedMangaUrl } from "@/utils/manga/site"
+import { isOffInMangaTab } from "@/utils/manga/tab-memory"
 import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
 import {
@@ -173,11 +174,6 @@ function isByItself(trigger: TurnOnTrigger): boolean {
   return trigger === "restore" || trigger === "auto"
 }
 
-/** What the tab is to remember of the site of this page. */
-function tabMemory(state: "on" | "off"): MangaTabMemory {
-  return { state, site: window.location.hostname }
-}
-
 function isTyping() {
   const active = document.activeElement
   return (
@@ -292,7 +288,10 @@ export class MangaController {
   private restoreChecked = false
   /** The page's address is on the reader's list (`isAutoTranslatedMangaUrl`). */
   private startsByItself = false
-  /** `checkRestore` looked with it there: from then on this page stays as the reader has it. */
+  /**
+   * `checkRestore` looked with it there, or manga translation was on: from then on this page stays
+   * as the reader has it.
+   */
   private listChecked = false
   /**
    * It came on as the site is on the reader's list, and nothing is translated yet: they have seen
@@ -999,31 +998,30 @@ export class MangaController {
 
   private setAllowed(allowed: boolean) {
     if (this.disposed) return
-    if (!allowed) this.turnOff(null)
+    if (!allowed) this.turnOff("ended")
     this.allowed = allowed
     this.resolveSite()
     this.emit()
   }
 
-  private rememberForTab(memory: MangaTabMemory | null) {
-    void sendMessage("setMangaTabMemory", { memory }).catch(() => {})
+  private rememberForTab(change: MangaTabChange) {
+    const host = window.location.hostname
+    void sendMessage("changeMangaTabMemory", { host, change }).catch(() => {})
   }
 
   /**
    * A chapter starts translated where manga translation is on in the tab for its site, and on the
-   * sites of the reader's list, but for one they turned it off on in this tab.
+   * sites of the reader's list, but for those they turned it off on in this tab.
    */
   private async checkRestore() {
     if (this.restoreChecked || this.enabled) return
     this.restoreChecked = true
     this.listChecked ||= this.startsByItself
-    const memory = await sendMessage("getMangaTabMemory").catch(() => undefined)
-    if (memory === undefined || memory?.state === "ranOut" || this.enabled) return
-    if (memory?.site === window.location.hostname) {
-      if (memory.state === "on") await this.turnOn("restore")
-    } else if (this.startsByItself) {
-      await this.turnOn("auto")
-    }
+    const memory = await sendMessage("getMangaTabMemory").catch(() => null)
+    if (!memory || memory.ranOut || this.enabled) return
+    const host = window.location.hostname
+    if (memory.on === host) await this.turnOn("restore")
+    else if (this.startsByItself && !isOffInMangaTab(memory, host)) await this.turnOn("auto")
   }
 
   /** The browser brought the page back on, as it was: it may have gone off since, on a later one. */
@@ -1031,16 +1029,20 @@ export class MangaController {
     if (!this.enabled) return
     const { asks } = this
     this.checking = asks
-    const memory = await sendMessage("getMangaTabMemory").catch(() => undefined)
-    let ranOut = memory?.state === "ranOut"
-    if (memory?.state === "on") {
+    const memory = await sendMessage("getMangaTabMemory").catch(() => null)
+    const wentOff =
+      memory !== null &&
+      (isOffInMangaTab(memory, window.location.hostname) ||
+        !(memory.on || memory.ranOut || this.startsByItself))
+    let ranOut = memory?.ranOut ?? false
+    if (memory && !wentOff && !ranOut) {
       // It stays on in the tab with no page of the allowance left (`onFailure`).
       const prepared = await sendMessage("fetchMangaUsage").catch(() => null)
       ranOut = prepared?.kind === "ok" && prepared.usage.remainingPages <= 0
     }
     if (asks !== this.asks) return
     this.checking = null
-    if (memory === null || memory?.state === "off") {
+    if (wentOff) {
       this.turnOff()
     } else if (ranOut) {
       this.runOut()
@@ -1059,7 +1061,7 @@ export class MangaController {
       void sendMessage("markSiteIntroOpened", { introId: "manga" }).catch(() => {})
     }
     if (this.enabled) {
-      this.turnOff(tabMemory("off"))
+      this.turnOff("off")
       return
     }
     void this.turnOn("button")
@@ -1105,6 +1107,8 @@ export class MangaController {
         break
     }
     this.enabled = true
+    this.restoreChecked = true
+    this.listChecked = true
     this.unnoticed = this.trigger === "auto"
     // Turned on from the popup: the hint would still say to click the button, which turns it off.
     this.hideHint(null)
@@ -1116,7 +1120,7 @@ export class MangaController {
       // Sent before it went off, and still under way.
       if (page.job) page.status = "working"
     }
-    this.rememberForTab(tabMemory("on"))
+    this.rememberForTab("on")
     this.applyCachedResults()
     this.emit()
     if (!isByItself(this.trigger)) this.armNotFound()
@@ -1126,13 +1130,13 @@ export class MangaController {
 
   /**
    * Back to the site's own pages: what wasn't sent won't be; results are kept for later. The tab
-   * remembers `memory`, or without one what it did.
+   * remembers `change`, or without one what it did.
    */
-  turnOff(memory?: MangaTabMemory | null) {
+  turnOff(change?: "off" | "ended") {
     if (!this.showing) return
     this.goOff()
     this.showing = false
-    if (memory !== undefined) this.rememberForTab(memory)
+    if (change) this.rememberForTab(change)
     for (const page of this.pages.values()) {
       this.cancelJob(page, false)
       page.generation++
@@ -1184,7 +1188,7 @@ export class MangaController {
   private blocked(status: number | null) {
     if (!this.enabled) return
     const ruleId = this.site?.ruleIds[0]
-    this.turnOff(tabMemory("off"))
+    this.turnOff("off")
     toastManager.add({
       id: MANGA_TOAST_IDS.blocked,
       type: "error",
@@ -1767,7 +1771,7 @@ export class MangaController {
     }
     switch (failure.kind) {
       case "signedOut":
-        this.turnOff(null)
+        this.turnOff("ended")
         if (!this.unnoticed) this.openDialog({ kind: "login" })
         return
       case "restricted":
@@ -1777,7 +1781,7 @@ export class MangaController {
         const { remainingPages: left, pages: needed } = failure.data
         this.runOut()
         // With pages left, the next chapter would turn it on, to be refused again.
-        if (left > 0) this.rememberForTab({ state: "ranOut" })
+        if (left > 0) this.rememberForTab("ranOut")
         if (this.unnoticed) this.emit()
         else this.openQuotaDialog(failure.data, left > 0 ? { left, needed } : null)
         return
@@ -1785,7 +1789,7 @@ export class MangaController {
       case "credit":
         this.runOut()
         // The allowance doesn't tell of it: the next chapter would do the same.
-        this.rememberForTab({ state: "ranOut" })
+        this.rememberForTab("ranOut")
         if (this.unnoticed) this.emit()
         else void this.openCreditDialog(failure.resetAt)
         return
@@ -1906,7 +1910,7 @@ export class MangaController {
 
   async setEnabledFromPopup(enabled: boolean): Promise<MangaTabState> {
     if (enabled) await this.turnOn("popup")
-    else this.turnOff(tabMemory("off"))
+    else this.turnOff("off")
     return this.tabState()
   }
 

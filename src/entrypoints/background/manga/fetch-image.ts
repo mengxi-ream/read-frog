@@ -4,6 +4,7 @@ import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { readPictureFile } from "@/utils/manga/read-picture-file"
+import { siteOf } from "@/utils/manga/site-of"
 import { addSessionRule, canSetRules } from "./session-rules"
 
 const log = createLogger("background/manga/fetch-image")
@@ -66,19 +67,6 @@ async function withReferer<T>(url: string, referrer: string, run: () => Promise<
   } finally {
     await takeBack()
   }
-}
-
-/**
- * The site a host belongs to, by its name: "manga.example" for "img.manga.example". A name of
- * up to three letters before a country's two is taken for a part of the ending, as in "co.jp":
- * where it isn't, two hosts of one site count as two sites, and cookies stay home. No other
- * ending that sites share is known, such as "github.io": those sites count as one.
- */
-function siteOf(host: string): string {
-  const labels = host.split(".")
-  if (/^[\d.]+$|:/.test(host) || labels.length < 3) return host
-  const [second, top] = labels.slice(-2) as [string, string]
-  return labels.slice(top.length === 2 && second.length <= 3 ? -3 : -2).join(".")
 }
 
 /** This computer, or the network it is on, as far as the host's name tells. */

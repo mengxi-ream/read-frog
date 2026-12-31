@@ -22,6 +22,7 @@ import { browser, storage } from "#imports"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
+import { changeMangaTabMemory, EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
@@ -344,10 +345,7 @@ async function fetchMangaUsage(): Promise<MangaPrepareResult> {
 
 const tabMemoriesSchema: z.ZodType<Record<string, MangaTabMemory>> = z.record(
   z.string(),
-  z.discriminatedUnion("state", [
-    z.object({ state: z.enum(["on", "off"]), site: z.string() }),
-    z.object({ state: z.literal("ranOut") }),
-  ]),
+  z.object({ on: z.string().nullable(), ranOut: z.boolean(), off: z.array(z.string()) }),
 )
 
 async function readTabMemories(): Promise<Record<string, MangaTabMemory>> {
@@ -373,16 +371,14 @@ export function setupMangaHandlers(): void {
   onMessage("getMangaAccess", ({ data }) => getMangaAccess(data?.fresh ?? false))
   onMessage("fetchMangaUsage", () => fetchMangaUsage())
   onMessage("getMangaTabMemory", async ({ sender }) => {
-    const tabId = sender.tab?.id
-    if (tabId === undefined) return null
-    return (await readTabMemories())[String(tabId)] ?? null
+    return (await readTabMemories())[String(sender.tab?.id)] ?? EMPTY_MANGA_TAB_MEMORY
   })
-  onMessage("setMangaTabMemory", async ({ data, sender }) => {
+  onMessage("changeMangaTabMemory", async ({ data, sender }) => {
     const tabId = sender.tab?.id
     if (tabId === undefined) return
     await changeTabMemories((memories) => {
-      if (data.memory === null) delete memories[String(tabId)]
-      else memories[String(tabId)] = data.memory
+      const memory = memories[String(tabId)] ?? EMPTY_MANGA_TAB_MEMORY
+      memories[String(tabId)] = changeMangaTabMemory(memory, data.host, data.change)
     })
   })
   onMessage("fetchMangaImageBytes", async ({ data, sender }) => {

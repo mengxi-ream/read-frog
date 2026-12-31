@@ -74,6 +74,7 @@ import type {
   MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
+  MangaTabChange,
   MangaTabMemory,
   MangaTabState,
 } from "@/utils/manga/protocol"
@@ -215,9 +216,9 @@ interface ProtocolMap {
   getMangaAccess: (data?: { fresh?: boolean }) => boolean
   /** The allowance, asked of the server. */
   fetchMangaUsage: () => MangaPrepareResult
-  /** What the sender's tab remembers for its next page; null where that is nothing. */
-  getMangaTabMemory: () => MangaTabMemory | null
-  setMangaTabMemory: (data: { memory: MangaTabMemory | null }) => void
+  /** What the sender's tab remembers for its next page. */
+  getMangaTabMemory: () => MangaTabMemory
+  changeMangaTabMemory: (data: { host: string; change: MangaTabChange }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void
