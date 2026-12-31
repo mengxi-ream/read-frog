@@ -19,19 +19,27 @@ function shapeOfPath(path: string): string {
   return parts.map((part) => (ROUTE_WORD.test(part) ? part.toLowerCase() : "*")).join("/")
 }
 
+const nameOf = (parameter: string) => parameter.split("=")[0]!
+
+/** What an address says of its chapter besides its path. */
+function chapterPartsOf({ search, hash }: URL) {
+  // Not by its `searchParams`: Firefox doesn't let a content script go through them.
+  const parameters = search.slice(1).split("&").filter(Boolean)
+  return {
+    parameters: parameters.filter((parameter) => !PASSING_PARAMETER.test(nameOf(parameter))).sort(),
+    // Some readers are single-page apps that route by the hash.
+    route: /^#!?\//.test(hash) ? hash.replace(/^#!?/, "") : "",
+  }
+}
+
 // The forms of an address, the same for a site's other chapters and seldom for its other pages:
 // that of https://site.example/read/some-title/12?id=3 is "site.example/read/*/*?id". The first is
 // its own; where it may be a later page of a chapter, the second is that chapter's.
 export function addressShapes(url: string): string[] {
-  const { host, pathname, search, hash } = new URL(url)
-  // Not by its `searchParams`: Firefox doesn't let a content script go through them.
-  const parameters = search.slice(1).split("&").filter(Boolean)
-  const names = [...new Set(parameters.map((parameter) => parameter.split("=")[0]!))]
-    .filter((name) => !PASSING_PARAMETER.test(name))
-    .sort()
-    .join("&")
-  // Some readers are single-page apps that route by the hash.
-  const route = /^#!?\//.test(hash) ? hash.replace(/^#!?/, "") : ""
+  const address = new URL(url)
+  const { host, pathname } = address
+  const { parameters, route } = chapterPartsOf(address)
+  const names = [...new Set(parameters.map(nameOf))].sort().join("&")
   const shapeOf = (path: string, routed: string) =>
     `${host}/${shapeOfPath(path)}${names && `?${names}`}${routed && `#${shapeOfPath(routed)}`}`
   const own = shapeOf(pathname, route)
@@ -54,6 +62,17 @@ export function shapesToKeep(url: string): string[] {
   const [own, chapter] = addressShapes(url)
   const isLaterPage = PAGE_OF_CHAPTER.test(pathname) || PAGE_OF_CHAPTER.test(hash)
   return chapter && isLaterPage && TITLE_AND_CHAPTER.test(chapter) ? [own!, chapter] : [own!]
+}
+
+/** A chapter's own address, the same at each of its pages, as far as `shapesToKeep` knows a later one. */
+export function chapterAddress(url: string): string {
+  const address = new URL(url)
+  const { parameters, route } = chapterPartsOf(address)
+  const isLaterPage = shapesToKeep(url).length > 1
+  const withoutPage = (path: string) =>
+    (isLaterPage ? path.replace(PAGE_PART, "") : path).replace(/\/$/, "")
+  const path = withoutPage(address.pathname)
+  return `${address.host}${path}?${parameters.join("&")}#${withoutPage(route)}`
 }
 
 /** Whether two shapes are of one site. */

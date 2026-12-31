@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { addressShapes, shapesToKeep } from "../adapted-sites"
+import { addressShapes, chapterAddress, shapesToKeep } from "../adapted-sites"
 
 const shapes = (address: string) => addressShapes(`https://site.example${address}`)
 const shape = (address: string) => shapes(address)[0]!
@@ -69,5 +69,30 @@ describe("addressShapes", () => {
       vi.spyOn(parameters, method as "keys").mockReturnValue({} as never)
     }
     expect(shape("/viewer?page=1&id=12&id=13")).toBe("site.example/viewer?id")
+  })
+})
+
+describe("chapterAddress", () => {
+  const chapter = (address: string) => chapterAddress(`https://site.example${address}`)
+
+  it.each([
+    ["/read/one/12", "/read/one/12/2"],
+    ["/read/one/12", "/read/one/12/"],
+    ["/read/one/12", "/read/one/12#3"],
+    ["/read/one/12", "/read/one/12?page=3&utm_source=feed"],
+    ["/manga/one/chapter-1/", "/manga/one/chapter-1/p/2/"],
+    ["/viewer?id=12&volume=1", "/viewer?p=7&volume=1&id=12"],
+    ["/#/read/one/12", "/#/read/one/12/2"],
+  ])("is the same at %s and at its page %s", (one, other) => {
+    expect(chapter(one)).toBe(chapter(other))
+  })
+
+  it.each([
+    ["/read/one/12", "/read/one/13"],
+    ["/comic/5/12", "/comic/5/13"],
+    ["/viewer?id=12", "/viewer?id=13"],
+    ["/#/read/one/12", "/#/read/one/13"],
+  ])("differs for %s and the next chapter %s", (one, other) => {
+    expect(chapter(one)).not.toBe(chapter(other))
   })
 })
