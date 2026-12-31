@@ -318,20 +318,34 @@ describe("the pages in a reader", () => {
   })
 })
 
-// With two pages side by side, the site has a Japanese work's last pages first in the document.
+// With two pages side by side, the site has a Japanese work's last pages first in the document. Its
+// list of pages tells, by the spreads it leads to. The class `is-japan` doesn't: the site sets it
+// where a work has no comments.
 it.each([
-  ["view cross-page is-japan", true],
-  ["view cross-page", false],
-])("reads a work on ac.qq.com from right to left if it is Japanese: %s", (bodyClass, expected) => {
+  { work: "from right to left", bodyClass: "view cross-page", spreads: [2, 1, 0], expected: true },
+  {
+    work: "from left to right, without comments",
+    bodyClass: "view cross-page is-japan",
+    spreads: [0, 1, 2],
+    expected: false,
+  },
+  { work: "on one spread", bodyClass: "view cross-page", spreads: [0], expected: false },
+])("ac.qq.com: knows how a work is read, $work", ({ bodyClass, spreads, expected }) => {
   const { rightToLeft } = resolveMangaSite(
     "https://ac.qq.com/ComicView/index/id/1/cid/1",
     BUILT_IN_SITE_RULES,
     [],
     [],
   )!
+  const entries = spreads.map(
+    (spread, index) =>
+      `<li><a href="javascript:void(0)" onclick=goPage(${spread});return false;>${index + 1}</a></li>`,
+  )
   document.body.className = bodyClass
+  document.body.innerHTML = `<ul id="toolPageList">${entries.join("")}</ul>`
   expect(document.querySelector(rightToLeft!) !== null).toBe(expected)
   document.body.className = ""
+  document.body.replaceChildren()
 })
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.

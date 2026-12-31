@@ -6357,7 +6357,7 @@
     "manga": {
       "images": ["#comicContain > li > img", "#comicContainCross .pic-with-roast > img"],
       "ignoreSources": ["pixel.gif"],
-      "rightToLeft": ".is-japan"
+      "rightToLeft": "#toolPageList > li + li:last-child > [onclick^='goPage(0)']"
     },
     "minExtensionVersion": "1.71.3"
   }
