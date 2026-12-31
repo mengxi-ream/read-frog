@@ -5631,9 +5631,13 @@
   },
   {
     "id": "manga-comick",
-    "matches": ["comick.io", "comick.art"],
+    "matches": ["comick.io", "comick.art", "comickz.co.uk"],
     "manga": {
-      "images": [".reader-container div[id*=\"page\"] img", ".overflow-auto.select-none > img"]
+      "images": [
+        ".reader-container div[id*=\"page\"] img",
+        ".overflow-auto.select-none > img",
+        ".images-reader-container :not([class*='invisible']) > .overflow-auto > .relative > img"
+      ]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6369,6 +6373,40 @@
       "images": ["#comicContain > li > img", "#comicContainCross .pic-with-roast > img"],
       "ignoreSources": ["pixel.gif"],
       "rightToLeft": "#toolPageList > li + li:last-child > [onclick^='goPage(0)']"
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-manhuaren",
+    "matches": ["www.manhuaren.com", "manhuaren.com"],
+    "manga": {
+      "images": ["#cp_img img"],
+      "ignoreSources": ["page_default_img.png"]
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-manhuagui",
+    "matches": ["www.manhuagui.com", "tw.manhuagui.com", "m.manhuagui.com"],
+    "manga": {
+      "images": ["img[data-tag='mangaFile']", "#manga > img"]
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-zaimanhua",
+    "matches": ["manhua.zaimanhua.com/view/*", "www.zaimanhua.com/view/*", "zaimanhua.com/view/*"],
+    "manga": {
+      "images": [".scrollbar-demo-item img"]
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-copymanga",
+    "matches": ["www.2026copy.com/comic/*/chapter/*", "2026copy.com/comic/*/chapter/*"],
+    "manga": {
+      "images": [".comicContent-list > li > img"],
+      "ignoreSources": ["/websitefree/jpg/loading.jpg"]
     },
     "minExtensionVersion": "1.71.3"
   }

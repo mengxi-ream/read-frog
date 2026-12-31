@@ -171,6 +171,22 @@ it.each([
   ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
   ["https://ac.qq.com/ComicView/index/id/1/cid/1", "https://ac.qq.com/Comic/comicInfo/id/1"],
   [
+    "https://manhua.zaimanhua.com/view/some-work/1/2",
+    "https://manhua.zaimanhua.com/details/some-work",
+  ],
+  ["https://www.zaimanhua.com/view/some-work/1/2", "https://www.zaimanhua.com/info/some-work.html"],
+  [
+    "https://www.2026copy.com/comic/some-work/chapter/some-chapter",
+    "https://www.2026copy.com/comic/some-work",
+  ],
+  // These answer without the `www.` too, and don't send the reader on.
+  ["https://zaimanhua.com/view/some-work/1/2", "https://zaimanhua.com/info/some-work.html"],
+  [
+    "https://2026copy.com/comic/some-work/chapter/some-chapter",
+    "https://2026copy.com/comic/some-work",
+  ],
+  ["https://manhuaren.com/m1/", "https://manhuaren.com/"],
+  [
     "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
     "https://bs.web-viewer.honto.jp/some-book/",
   ],
@@ -305,6 +321,108 @@ describe("the pages in a reader", () => {
         html: `<div id="i3"><img id="img" src="${sign}"></div>`,
       },
     })),
+    {
+      site: "comickz.co.uk",
+      chapter: "https://comickz.co.uk/comic/some-work/abc-chapter-1-en",
+      reader: `<div class="overflow-auto select-none"><img class="chapter" data-page src="/1.webp"></div>
+        <div class="overflow-auto select-none"><img class="chapter" data-page src="/2.webp"></div>
+        <a href="/advert"><img src="/images/ads/advert.png"></a>`,
+      elsewhere: {
+        url: "https://comickz.co.uk/comic/some-work",
+        html: `<a href="/comic/some-work/cover"><img class="select-none" src="/cover.webp"></a>`,
+      },
+    },
+    {
+      site: "comickz.co.uk, with one page at a time",
+      chapter: "https://comickz.co.uk/comic/some-work/abc-chapter-1-en",
+      reader: `<div class="images-reader-container"><div class="min-h-screen" id="scrollTo">
+        <div class="!invisible absolute top-0 h-0"><div class="overflow-auto select-none">
+        <div class="m-auto flex justify-center relative"><img class="object-fill" src="/1.webp"></div></div></div>
+        <div class=""><div class="overflow-auto select-none">
+        <div class="m-auto flex justify-center relative"><img class="object-fill" data-page src="/2.webp"></div></div></div>
+        </div></div>`,
+      elsewhere: {
+        url: "https://comickz.co.uk/home",
+        html: `<div class="overflow-auto"><div class="relative"><img src="/cover.webp"></div></div>`,
+      },
+    },
+    {
+      site: "www.manhuaren.com",
+      chapter: "https://www.manhuaren.com/m1/",
+      reader: `<div class="view-main-1 readForm" id="cp_img"><img class="lazy" data-page src="/1_2437.jpg"></div>
+        <div class="guide"><img src="/images/mobile/guide-2.png"></div>
+        <div id="tc-cover-wrap"><div class="cover-img-con"><img class="mask-img" src="/dm5_win_1.jpg"></div></div>`,
+      elsewhere: {
+        url: "https://www.manhuaren.com/manhua-some-work/",
+        html: `<div class="detail-main"><img class="detail-main-cover" src="/cover.jpg"></div>`,
+      },
+    },
+    {
+      site: "www.manhuaren.com, between two pages",
+      chapter: "https://www.manhuaren.com/m1/",
+      reader: `<div class="readForm" id="cp_img"><img src="/images/m/mshowmanga/page_default_img.png">
+        <img class="lazy" data-page src="/2_8841.jpg"></div>`,
+      elsewhere: {
+        url: "https://www.manhuaren.com/m1-end/",
+        html: `<div class="view-end"><img src="/cover.jpg"></div>`,
+      },
+    },
+    {
+      site: "www.manhuagui.com",
+      chapter: "https://www.manhuagui.com/comic/1/2.html",
+      reader: `<div class="gg_N"><img src="/advert.jpg"></div>
+        <table><tbody><tr><td id="tbBox"><div id="mangaBox">
+        <img id="mangaFile" class="mangaFile" data-tag="mangaFile" data-page src="/0001.jpg.webp"></div>
+        <div id="imgLoading"><img src="/images/loading.gif"></div></td></tr></tbody></table>`,
+      elsewhere: {
+        url: "https://www.manhuagui.com/comic/1/",
+        html: `<p class="hcover"><img src="/cover.jpg"></p>`,
+      },
+    },
+    {
+      site: "www.manhuagui.com, a page under the other",
+      chapter: "https://www.manhuagui.com/comic/1/2.html",
+      reader: `<table><tbody><tr><td id="tbBox"><div id="mangaMoreBox">
+        <img data-tag="mangaFile" data-page src="/0001.jpg.webp"><p class="img_info">(1/17)</p>
+        <img data-tag="mangaFile" data-page src="/0002.jpg.webp"><p class="img_info">(2/17)</p></div>
+        <div class="loading-box" id="loading"><img src="/images/sloading.gif"></div></td></tr></tbody></table>`,
+      elsewhere: {
+        url: "https://www.manhuagui.com/list/japan/",
+        html: `<a class="bcover" href="/comic/1/"><img src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "m.manhuagui.com",
+      chapter: "https://m.manhuagui.com/comic/1/2.html",
+      reader: `<div class="manga-box" id="manga"><div class="manga-loading" id="loading"></div>
+        <img data-page src="/0001.jpg.webp"></div><div class="sitemaji_banner"><img src="/advert.jpg"></div>`,
+      elsewhere: {
+        url: "https://m.manhuagui.com/comic/1/",
+        html: `<div class="cont-list"><div class="thumb"><img src="/cover.jpg"></div></div>`,
+      },
+    },
+    {
+      site: "manhua.zaimanhua.com",
+      chapter: "https://manhua.zaimanhua.com/view/some-work/1/2",
+      reader: `<div class="user_bar"><img src="/avatar.png"></div>
+        <div class="comic_wraCon autoHeight"><div class="scrollbar-demo-item"><img data-page src="/01.jpg"></div></div>
+        <div class="hotrmbox"><a href="/details/3"><img src="/cover.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://manhua.zaimanhua.com/details/1",
+        html: `<div class="anim_intro_ptext"><a href="/view/some-work/1/2"><img src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "www.2026copy.com",
+      chapter: "https://www.2026copy.com/comic/some-work/chapter/some-chapter",
+      reader: `<ul class="comicContent-list comic-size-1"><li><img class="lazyloaded" data-page src="/1.jpg.c1500x.jpg"></li>
+        <li><img class="lazyload" src="https://s3.example/static/websitefree/jpg/loading.jpg"></li></ul>
+        <div class="comicContainerAds"><a href="/advert"><img src="/advert.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://www.2026copy.com/comic/some-work",
+        html: `<div class="comicParticulars-left-img"><img class="lazyloaded" src="/cover.jpg"></div>`,
+      },
+    },
   ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
     const pagesAt = (url: string, html: string) => {
       const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
