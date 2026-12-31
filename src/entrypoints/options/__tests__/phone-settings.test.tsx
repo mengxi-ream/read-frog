@@ -67,6 +67,7 @@ beforeEach(() => {
     },
   )
   Element.prototype.scrollIntoView = () => {}
+  Element.prototype.scrollTo = () => {}
 })
 
 afterEach(() => {
