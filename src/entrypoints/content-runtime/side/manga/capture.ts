@@ -19,6 +19,7 @@ import {
 import { fetchPageImage } from "@/utils/manga/fetch-page-image"
 import { sendMessage } from "@/utils/message"
 import { layoutOffset } from "./page-geometry"
+import { whileLetRead } from "./read-leave"
 import { refererFor } from "./referrer"
 
 /** The size of a canvas's small copy, in pixels. */
@@ -86,9 +87,10 @@ function blobToBase64(blob: Blob): Promise<string> {
   })
 }
 
-async function readFile(url: string): Promise<string | null> {
+async function readFile(url: string, mayBeLet: boolean): Promise<string | null> {
   try {
-    return await blobToBase64(await fetchPageImage(url))
+    const file = await fetchPageImage(url, fetch, mayBeLet ? whileLetRead : undefined)
+    return await blobToBase64(file)
   } catch {
     return null
   }
@@ -305,7 +307,8 @@ async function readDrawing(
 /**
  * The ways a page's picture gets to the background, each tried after the one before: an `<img>`
  * by its address, which the background fetches (the site's bytes as served, with no CORS in the
- * way), or by its file, read by the page (a `blob:` picture, or one only the page may fetch); a
+ * way), or by its file, read by the page (a `blob:` picture, or one only the page may fetch, for
+ * which the browser may have to be told to let it: see ./read-leave.ts); a
  * canvas by its reader's files and draws, or before those by its pixels where the draws don't
  * tell all; and last either by the pixels it shows, which make other bytes than the site's, and
  * maybe others in another browser: its readers may not share its place in the cache. A page in
@@ -319,10 +322,14 @@ export type MangaCaptureResult =
   /** A canvas drawn before the recorder came: it can be sent once its reader draws it again. */
   | { kind: "missed" }
 
-/** The page's picture, the first way that works of those after `after`. */
+/**
+ * The page's picture, the first way that works of those after `after`. `refused`: its server
+ * wouldn't give it to the background.
+ */
 export async function captureMangaPage(
   element: MangaPageElement,
   after: MangaCaptureMethod | null = null,
+  refused = false,
 ): Promise<MangaCaptureResult> {
   let failure = UNUSABLE
   let missed = false
@@ -333,7 +340,10 @@ export async function captureMangaPage(
       const source = { kind: "url", ...pictureAddress(address, element), shown } as const
       return { kind: "source", method: "address", source }
     }
-    const file = address && (after === null || after === "address") && (await readFile(address))
+    // The site's scripts can then read it too: nothing but a picture the page shows by now.
+    const mayBeLet = refused && isLoaded(element)
+    const mayRead = after === null || after === "address"
+    const file = address && mayRead && (await readFile(address, mayBeLet))
     if (file) {
       return { kind: "source", method: "file", source: { kind: "bytes", base64: file, shown } }
     }

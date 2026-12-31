@@ -4,13 +4,9 @@ import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { readPictureFile } from "@/utils/manga/read-picture-file"
+import { addSessionRule, canSetRules } from "./session-rules"
 
 const log = createLogger("background/manga/fetch-image")
-
-/** Session rules of ours are numbered from here, out of the way of any other rule. */
-const REFERER_RULE_ID_BASE = 7_340_000
-const REFERER_RULE_ID_SPAN = 1000
-let nextRefererRuleId = 0
 
 export class MangaImageFetchError extends Error {
   constructor(readonly status: number | null) {
@@ -31,10 +27,7 @@ export class MangaImageFetchError extends Error {
 
 function canSetReferer(): boolean {
   // Safari applies no header rule to an extension's own requests (WebKit bug 253696).
-  return (
-    import.meta.env.BROWSER !== "safari" &&
-    typeof browser.declarativeNetRequest?.updateSessionRules === "function"
-  )
+  return import.meta.env.BROWSER !== "safari" && canSetRules()
 }
 
 /**
@@ -47,29 +40,22 @@ function canSetReferer(): boolean {
  * failing that, says the site keeps its pictures from extensions.
  */
 async function withReferer<T>(url: string, referrer: string, run: () => Promise<T>): Promise<T> {
-  const id = REFERER_RULE_ID_BASE + (nextRefererRuleId++ % REFERER_RULE_ID_SPAN)
+  let takeBack: () => Promise<void>
   try {
-    await browser.declarativeNetRequest.updateSessionRules({
-      removeRuleIds: [id],
-      addRules: [
-        {
-          id,
-          priority: 1,
-          action: {
-            type: "modifyHeaders",
-            requestHeaders: [{ header: "referer", operation: "set", value: referrer }],
-          },
-          condition: {
-            // `|` anchors both ends: this URL only. It is ASCII once parsed.
-            urlFilter: `|${new URL(url).href}|`,
-            requestMethods: ["get"],
-            resourceTypes: ["xmlhttprequest"],
-            tabIds: [-1],
-            // The extension's own origin: its id in Chrome, its per-install uuid in Firefox.
-            initiatorDomains: [new URL(browser.runtime.getURL("/")).host],
-          },
-        },
-      ],
+    takeBack = await addSessionRule({
+      action: {
+        type: "modifyHeaders",
+        requestHeaders: [{ header: "referer", operation: "set", value: referrer }],
+      },
+      condition: {
+        // `|` anchors both ends: this URL only. It is ASCII once parsed.
+        urlFilter: `|${new URL(url).href}|`,
+        requestMethods: ["get"],
+        resourceTypes: ["xmlhttprequest"],
+        tabIds: [-1],
+        // The extension's own origin: its id in Chrome, its per-install uuid in Firefox.
+        initiatorDomains: [new URL(browser.runtime.getURL("/")).host],
+      },
     })
   } catch (error) {
     log.warn("Could not set the Referer for a picture", { error })
@@ -78,7 +64,7 @@ async function withReferer<T>(url: string, referrer: string, run: () => Promise<
   try {
     return await run()
   } finally {
-    await browser.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id] }).catch(() => {})
+    await takeBack()
   }
 }
 
@@ -115,7 +101,7 @@ function isPrivateHost(host: string): boolean {
  * name for an address in the network, which no name shows, and a redirect into it, whose answer
  * is then dropped.
  */
-function credentialsFor(url: string, page: string): RequestCredentials | null {
+export function credentialsFor(url: string, page: string): RequestCredentials | null {
   const picture = new URL(url)
   const { hostname } = new URL(page)
   if (!/^https?:$/.test(picture.protocol)) return null
