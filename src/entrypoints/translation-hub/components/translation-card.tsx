@@ -30,6 +30,7 @@ import { createFeatureUsageContext, trackFeatureAttempt } from "@/utils/analytic
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
+import { getLanguageDirectionAndLang } from "@/utils/content/language-direction"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import {
   creditPackAction,
@@ -253,6 +254,8 @@ export function TranslationCard({
   if (!provider) return null
 
   const hasContent = mutation.isError || (mutation.data !== undefined && mutation.data !== "")
+  const resultLanguage = mutation.variables?.targetLanguage
+  const resultDirection = resultLanguage ? getLanguageDirectionAndLang(resultLanguage) : undefined
   const errorAction = mutation.isError ? getTranslationHubErrorAction(mutation.error) : undefined
   const errorRequestId = mutation.isError ? getBuiltInAiRequestId(mutation.error) : undefined
   const speechAction = isFetching
@@ -364,6 +367,8 @@ export function TranslationCard({
             <>
               <p
                 key={mutation.data}
+                dir={resultDirection?.dir}
+                lang={resultDirection?.lang}
                 className={cn(
                   "animate-in text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap duration-300 fade-in",
                   mutation.variables?.targetLanguage === "ko" && "break-keep",

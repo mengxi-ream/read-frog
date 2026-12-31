@@ -7,6 +7,7 @@ import { Thinking } from "@/components/thinking"
 import { CopyButton } from "@/components/ui/selection-popover/copy-button"
 import { EditableSelectionSource } from "@/components/ui/selection-popover/source-text-edit"
 import { SpeakButton } from "@/components/ui/selection-popover/speak-button"
+import { getLanguageDirectionAndLang } from "@/utils/content/language-direction"
 import { cn } from "@/utils/styles/utils"
 
 interface TranslationContentProps {
@@ -27,12 +28,15 @@ export function TranslationContent({
 }: TranslationContentProps) {
   const showLoadingIndicator = isTranslating && !thinking && !translatedText
   const showStreamingIndicator = isTranslating && !thinking && translatedText
+  const { dir, lang } = getLanguageDirectionAndLang(targetLanguage)
   return (
     <div className="p-4">
       <EditableSelectionSource edit={sourceEdit} separatorClassName="mb-3" />
       <div className="space-y-2">
         {thinking && <Thinking status={thinking.status} content={thinking.text} />}
         <p
+          dir={dir}
+          lang={lang}
           className={cn(
             "text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap",
             targetLanguage === "ko" && "break-keep",

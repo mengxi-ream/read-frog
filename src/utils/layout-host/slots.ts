@@ -38,6 +38,15 @@ const DICTIONARY_SLOT_BY_ID_SUFFIX: Record<string, DictionarySlot> = {
   "memory-tips": "memoryTips",
 }
 
+export function keepDictionaryHeaderLeftToRight(source: string): string {
+  const styles = ".rf-d-head,.rf-d-sub{direction:ltr;text-align:left}"
+  const styleEnd = source.lastIndexOf("</style>")
+
+  return styleEnd < 0
+    ? `${source}<style>${styles}</style>`
+    : `${source.slice(0, styleEnd)}${styles}${source.slice(styleEnd)}`
+}
+
 // `sentence-analysis-*` (the Sentence Analysis preset) and
 // `default-sentence-analysis-*` (the built-in, and copies of it), anchored at
 // the end like the dictionary's.

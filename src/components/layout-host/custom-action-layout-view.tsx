@@ -11,8 +11,10 @@ import {
   ReadAloudSourceContext,
   useReadAloudSelection,
 } from "@/components/read-aloud-language/use-read-aloud-selection"
+import { getLanguageDirectionAndLang } from "@/utils/content/language-direction"
 import { buildCustomActionLayoutScope, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
 import { loadLayoutMath } from "@/utils/layout-host/math"
+import { isDictionaryShaped, keepDictionaryHeaderLeftToRight } from "@/utils/layout-host/slots"
 import { createLogger } from "@/utils/logging/logger"
 import { CardSpeakLanguageMenu } from "./card-speak-language-menu"
 import { FallbackFieldList } from "./fallback-field-list"
@@ -98,6 +100,11 @@ export function CustomActionLayoutView({
     selection: readAloudSelection,
     targetCode,
   })
+  const { dir, lang } = getLanguageDirectionAndLang(targetCode)
+  const layoutSource =
+    dir === "rtl" && isDictionaryShaped(outputSchema)
+      ? keepDictionaryHeaderLeftToRight(source)
+      : source
 
   // The layout reports whenever anything about the render changes; callers
   // only hear about changes to what they are shown. LayoutView always calls
@@ -118,20 +125,22 @@ export function CustomActionLayoutView({
       targetCode={targetCode}
       read={read}
     >
-      <LayoutView
-        host={CUSTOM_ACTION_LAYOUT_HOST}
-        theme={theme}
-        source={source}
-        scope={scope}
-        status={status}
-        fallbackSources={FALLBACK_SOURCES}
-        speak={speak}
-        math={loadLayoutMath}
-        onReport={handleReport}
-        onWarn={logLayoutWarning}
-        className={className}
-        fallback={<FallbackFieldList outputSchema={outputSchema} value={value} status={status} />}
-      />
+      <div dir={dir} lang={lang}>
+        <LayoutView
+          host={CUSTOM_ACTION_LAYOUT_HOST}
+          theme={theme}
+          source={layoutSource}
+          scope={scope}
+          status={status}
+          fallbackSources={FALLBACK_SOURCES}
+          speak={speak}
+          math={loadLayoutMath}
+          onReport={handleReport}
+          onWarn={logLayoutWarning}
+          className={className}
+          fallback={<FallbackFieldList outputSchema={outputSchema} value={value} status={status} />}
+        />
+      </div>
     </CardSpeakLanguageMenu>
   )
 }

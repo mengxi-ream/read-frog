@@ -137,7 +137,26 @@ describe("TranslationCard speech", () => {
     expect(ttsPlayMock).toHaveBeenCalledWith("Translated text", ttsConfig, {
       language: { language: "pt-PT", source: "context" },
     })
+    expect(screen.getByText("Translated text")).toHaveAttribute("dir", "ltr")
+    expect(screen.getByText("Translated text")).toHaveAttribute("lang", "pt-PT")
   })
+
+  it.each(["fa", "ar", "ur", "he"] as const)(
+    "renders a %s translation right to left",
+    (targetLanguage) => {
+      useMutationMock.current.variables = { targetLanguage }
+      render(
+        <TranslationCard
+          providerId="provider-1"
+          isExpanded
+          onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+        />,
+      )
+
+      expect(screen.getByText("Translated text")).toHaveAttribute("dir", "rtl")
+      expect(screen.getByText("Translated text")).toHaveAttribute("lang", targetLanguage)
+    },
+  )
 
   it("stops speech while audio is loading or playing", () => {
     ttsState.isFetching = true
