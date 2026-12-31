@@ -86,8 +86,9 @@ const selectionToolbarSchema = z
     enabled: z.boolean(),
     // Whether the toolbar opens on a selection, which its × menu and its options
     // page switch. Hidden, everything else stays: the keys, the context menu and
-    // the popovers they open. `.default()` lets a config stored before v135 parse
-    // in UI contexts that load ahead of the background migration.
+    // the popovers they open. On a phone, only what the phone's own answer starts
+    // from (utils/control-visibility.ts). `.default()` lets a config stored before
+    // v135 parse in UI contexts that load ahead of the background migration.
     visible: z.boolean().default(true),
     disabledSelectionToolbarPatterns: z.array(z.string()),
     opacity: z.number().min(MIN_SELECTION_OVERLAY_OPACITY).max(MAX_SELECTION_OVERLAY_OPACITY),

@@ -66,9 +66,10 @@ type SelectionSpeech = ReturnType<typeof useSelectionSpeech>
 // The toolbar's "more" menu: every shown item, pinned or not, in the
 // toolbar's order. A row runs its item; its pin puts the item's button on the
 // toolbar or takes it off; its grip drags it to a new place in the order.
-// Below the list, while custom actions are on, a last row opens the options
-// page's "add action" dialog. The toolbar leaves the menu out when it would
-// have no rows (see hasSelectionToolbarMoreMenu).
+// Below the list, while custom actions are on, a row opens the options page's
+// "add action" dialog, and a phone has what a computer keeps around the bar.
+// The toolbar leaves the menu out when it would have no rows (see
+// hasSelectionToolbarMoreMenu).
 export function SelectionToolbarMoreMenu() {
   const shadowWrapper = use(ShadowWrapperContext)
   const config = useAtomValue(configAtom)

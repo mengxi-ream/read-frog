@@ -18,7 +18,8 @@ export const floatingButtonSchema = z.object({
   // Simple mode's switch: off, the feature is as if it were not installed.
   enabled: z.boolean(),
   // Whether the button shows on web pages, which its × menu and its options page
-  // switch. Hidden, the feature stays on. `.default()` lets a config stored
+  // switch. Hidden, the feature stays on. On a phone, only what the phone's own
+  // answer starts from (utils/control-visibility.ts). `.default()` lets a config stored
   // before v135 parse in UI contexts that load ahead of the background migration.
   visible: z.boolean().default(true),
   position: z.number().min(0).max(1),

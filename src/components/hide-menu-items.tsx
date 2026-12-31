@@ -24,8 +24,8 @@ interface HideChoicesProps {
   /** Names what gets hidden, so the choices below only have to name a scope. */
   title: string
   /**
-   * The control's options page, e.g. "Options → Floating Button", where its switch and its
-   * list of sites undo every choice here.
+   * Where its switch and its list of sites undo every choice here: the control's options page,
+   * e.g. "Options → Floating Button", or on a phone `getThisPhoneLocation()`.
    */
   settingsLocation: string
   /** Left out where there is no page to reload, as in the side panel. */
