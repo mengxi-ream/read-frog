@@ -3365,6 +3365,24 @@ describe("a site on the reader's list of those translated as they open", () => {
   })
 
   // Readers that turn their pages in place write each one in the address.
+  it("asks for the allowance once where it can't start, not again with each page", async () => {
+    const stopListening = setupUrlChangeListener()
+    try {
+      usageIs({ kind: "signedOut" })
+      await load()
+      for (const page of [2, 3]) {
+        window.history.pushState(null, "", `?page=${page}`)
+        await vi.advanceTimersByTimeAsync(300)
+        addPage(10 + page)
+        await vi.advanceTimersByTimeAsync(1_000)
+      }
+      const asked = sendMessageMock.mock.calls.filter(([type]) => type === "fetchMangaUsage")
+      expect(asked).toHaveLength(1)
+    } finally {
+      stopListening()
+    }
+  })
+
   it.each([
     ["as they came to it", true],
     ["as they read it", false],
