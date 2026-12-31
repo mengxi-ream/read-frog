@@ -32,9 +32,9 @@ export interface SearchItem {
   /**
    * Found only where its section can show. sidePanel: in a browser with a side panel.
    * pdfViewerButton: in browsers whose own PDF viewer can show the button. manga: for an account
-   * the server lets use manga translation.
+   * the server lets use manga translation. phone and computer: on that kind of device.
    */
-  gate?: "sidePanel" | "pdfViewerButton" | "manga"
+  gate?: "sidePanel" | "pdfViewerButton" | "manga" | "phone" | "computer"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -136,6 +136,14 @@ const SETTING_ITEMS = [
     pageKey: "options.usage.title",
   },
   // Preference page
+  {
+    sectionId: "this-phone",
+    route: "/preference",
+    gate: "phone",
+    titleKey: "options.preference.thisPhone.title",
+    descriptionKey: "options.preference.thisPhone.description",
+    pageKey: "options.preference.title",
+  },
   {
     // Titled with the section, so "appearance" still finds a row that reads "Theme".
     sectionId: "theme",
@@ -451,9 +459,18 @@ const SETTING_ITEMS = [
     sectionKey: "options.translation.preference.title",
   },
   {
+    sectionId: "translation-gestures",
+    route: "/page-translation",
+    gate: "phone",
+    titleKey: "options.translation.gestures.title",
+    descriptionKey: "options.translation.gestures.paragraph.description",
+    pageKey: "options.translation.title",
+  },
+  {
     // Titled with the section, so the row that reads "Enable" is still findable on its own.
     sectionId: "hover-translation",
     route: "/page-translation",
+    gate: "computer",
     titleKey: "options.translation.hoverTranslation.title",
     descriptionKey: "options.translation.hoverTranslation.enable.description",
     pageKey: "options.translation.title",
@@ -743,6 +760,7 @@ const SETTING_ITEMS = [
   {
     sectionId: "selection-toolbar-placement",
     route: "/selection-toolbar",
+    gate: "computer",
     titleKey: "options.selectionToolbar.display.placement.title",
     descriptionKey: "options.selectionToolbar.display.placement.description",
     pageKey: "options.selectionToolbar.title",

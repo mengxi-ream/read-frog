@@ -29,6 +29,11 @@ vi.mock("#imports", () => ({
   i18n: {
     t: (key: string) => key,
   },
+  storage: {
+    getItem: async () => null,
+    setItem: async () => {},
+    watch: () => () => {},
+  },
 }))
 
 vi.mock("@/utils/atoms/config", async () => {
@@ -287,7 +292,7 @@ describe("floatingButton controls", () => {
   })
 
   // A config brought over from another device can say "panel".
-  it("translates on a panel click on a phone, which has no side panel", () => {
+  it("translates on a panel click on a phone, which has no side panel", async () => {
     vi.stubGlobal("navigator", {
       userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
     })
@@ -295,8 +300,9 @@ describe("floatingButton controls", () => {
       vi.unstubAllGlobals()
       vi.stubGlobal("ResizeObserver", ResizeObserverMock)
     })
-    vi.useFakeTimers()
     renderFloatingButton({ clickAction: "panel" })
+    // Not there until the phone has said what it hides (utils/control-visibility.ts).
+    await screen.findByTestId("floating-main-button")
 
     const mainButton = getMainButton()
 
@@ -307,7 +313,6 @@ describe("floatingButton controls", () => {
       clientX: 900,
       clientY: 500,
     })
-    vi.advanceTimersByTime(349)
     fireEvent.pointerUp(mainButton, {
       pointerId: 1,
       pointerType: "mouse",

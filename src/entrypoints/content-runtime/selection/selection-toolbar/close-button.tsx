@@ -7,7 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
@@ -17,7 +17,7 @@ import { hideSelectionToolbarUntilReloadAtom } from "./atoms"
 export const DropEvent = "rf-dropdown-change"
 
 export function CloseButton() {
-  const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
+  const [{ hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.selectionToolbar)
   const hideUntilReload = useSetAtom(hideSelectionToolbarUntilReloadAtom)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const shadowWrapper = use(ShadowWrapperContext)
@@ -63,18 +63,12 @@ export function CloseButton() {
           onHideOnSite={
             onPage
               ? (hostname) => {
-                  void setSelectionToolbar({
-                    ...selectionToolbar,
-                    disabledSelectionToolbarPatterns: addSitePattern(
-                      selectionToolbar.disabledSelectionToolbarPatterns ?? [],
-                      hostname,
-                    ),
-                  })
+                  void setVisibility({ hiddenSites: addSitePattern(hiddenSites, hostname) })
                 }
               : undefined
           }
           onHideOnAllSites={() => {
-            void setSelectionToolbar({ ...selectionToolbar, visible: false })
+            void setVisibility({ visible: false })
           }}
           onItemMouseDown={handleMouseDown}
         />

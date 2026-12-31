@@ -9,6 +9,7 @@ import {
   CONTENT_RUNTIME_PARTS_WINDOW_KEY,
   STARTED_FOR_SELECTION_WINDOW_KEY,
 } from "@/utils/content-runtime/parts"
+import { readControlVisibility } from "@/utils/control-visibility"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { getPageTranslationEnabled } from "@/utils/page-translation-state"
@@ -342,13 +343,9 @@ export function setupIframeInjection() {
       if (!frame || (documentId && frame.documentId && frame.documentId !== documentId))
         return false
       if (!isSiteEnabled(tab.url, config) || !isSiteEnabled(frameUrl, config)) return false
-      if (
-        !config.selectionToolbar.enabled ||
-        config.selectionToolbar.disabledSelectionToolbarPatterns.some((pattern) =>
-          urlMatchesPattern(frameUrl, pattern),
-        )
-      )
-        return false
+      if (!config.selectionToolbar.enabled) return false
+      const { hiddenSites } = await readControlVisibility("selectionToolbar", config)
+      if (hiddenSites.some((pattern) => urlMatchesPattern(frameUrl, pattern))) return false
       // Hidden from a toolbar's × until the page reloads: like a site opt-out,
       // the frame gets no toolbar runtime.
       if (await isSelectionToolbarHiddenInTab(tabId)) return false

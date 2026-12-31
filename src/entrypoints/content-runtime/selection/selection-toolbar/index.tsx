@@ -9,6 +9,7 @@ import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
 import {
   DEFERRED_SELECTION_OPEN_EVENT,
@@ -263,13 +264,11 @@ export function SelectionToolbar() {
   // Hidden from its × menu or its options page: the toolbar stops opening, and
   // its keys and the context menu still work. Simple mode's switch is what turns
   // all of them off. The side panel is no site: only hiding it on all sites does.
+  const { visible, hiddenSites } = useAtomValue(controlVisibilityAtoms.selectionToolbar)
   const isHidden =
-    !selectionToolbar.visible ||
+    !visible ||
     isHiddenUntilReload ||
-    (onPage &&
-      selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
-        urlMatchesPattern(window.location.href, pattern),
-      ))
+    (onPage && hiddenSites.some((pattern) => urlMatchesPattern(window.location.href, pattern)))
   const annotation = useAnnotation()
   // With nothing pinned the toolbar still shows its "more" menu; with nothing
   // shown — and the annotation slot off — there is nothing to show.

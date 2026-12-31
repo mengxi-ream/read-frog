@@ -16,7 +16,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { getBetaFeatureById, isBetaFeatureAvailable } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
 import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
-import { hasSidePanel } from "@/utils/side-panel"
+import { hasSidePanel, isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
 import { commandPaletteOpenAtom } from "./atoms"
 import { SEARCH_ITEMS } from "./search-items"
@@ -60,6 +60,8 @@ export function SettingsSearch() {
       }
       if (item.gate === "pdfViewerButton" && !hasPdfViewerButton()) continue
       if (item.gate === "manga" && !mangaAllowed) continue
+      if (item.gate === "phone" && !isPhoneOrTabletBrowser()) continue
+      if (item.gate === "computer" && isPhoneOrTabletBrowser()) continue
       const existing = groups.get(item.pageKey)
       if (existing) {
         existing.push(item)

@@ -15,6 +15,7 @@ import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
@@ -141,6 +142,7 @@ function getNormalizedFloatingContainerTop(mainButtonTop: number, mainOffsetY: n
 export default function FloatingButton() {
   const config = useAtomValue(configAtom)
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
+  const { visible, hiddenSites } = useAtomValue(controlVisibilityAtoms.floatingButton)
   const translationState = useAtomValue(enablePageTranslationAtom)
   const [isDraggingButton, setIsDraggingButton] = useAtom(isDraggingButtonAtom)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
@@ -424,10 +426,8 @@ export default function FloatingButton() {
     isFullscreen ||
     isHiddenUntilReload ||
     !isFeatureOn(config, "floatingButton") ||
-    !floatingButton.visible ||
-    floatingButton.disabledFloatingButtonPatterns.some((pattern) =>
-      urlMatchesPattern(window.location.href, pattern),
-    )
+    !visible ||
+    hiddenSites.some((pattern) => urlMatchesPattern(window.location.href, pattern))
   ) {
     return null
   }
@@ -646,7 +646,7 @@ function FloatingButtonCloseMenu({
   side,
   onDropdownOpenChange,
 }: FloatingButtonCloseMenuProps) {
-  const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
+  const [{ hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.floatingButton)
   const setHiddenUntilReload = useSetAtom(isFloatingButtonHiddenUntilReloadAtom)
   const [open, setOpen] = useState(false)
   const controlOffsetClassName =
@@ -662,17 +662,11 @@ function FloatingButtonCloseMenu({
   useEffect(() => () => closeWithButton(), [])
 
   const handleHideOnSite = (hostname: string) => {
-    void setFloatingButton({
-      ...floatingButton,
-      disabledFloatingButtonPatterns: addSitePattern(
-        floatingButton.disabledFloatingButtonPatterns ?? [],
-        hostname,
-      ),
-    })
+    void setVisibility({ hiddenSites: addSitePattern(hiddenSites, hostname) })
   }
 
   const handleHideOnAllSites = () => {
-    void setFloatingButton({ ...floatingButton, visible: false })
+    void setVisibility({ visible: false })
   }
 
   return (
