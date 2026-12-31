@@ -41,6 +41,7 @@ describe("keepAboveWindow", () => {
       },
     )
     vi.stubGlobal("visualViewport", new EventTarget())
+    vi.stubGlobal("innerHeight", SCREEN_HEIGHT)
     page = { scrollBy: vi.fn<(options: ScrollToOptions) => void>() }
     Object.defineProperty(document, "scrollingElement", {
       configurable: true,
@@ -61,7 +62,6 @@ describe("keepAboveWindow", () => {
     into = document.body,
   }: { zoom?: number; holdsBottomEdge?: () => boolean; into?: HTMLElement } = {}) {
     const shell = box(400, zoom)
-    Object.defineProperty(shell, "offsetParent", { value: box(SCREEN_HEIGHT) })
     const text = into.appendChild(document.createTextNode("winter"))
     const range = document.createRange()
     range.selectNodeContents(text)

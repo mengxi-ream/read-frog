@@ -45,11 +45,10 @@ export function keepAboveWindow(
     const rects = range ? [...range.getClientRects()].filter((rect) => rect.height > 0) : []
     const first = rects[0]
     const last = rects.at(-1)
-    const layer = shell.offsetParent
-    if (!range || !first || !last || !layer) return
+    if (!range || !first || !last) return
 
-    // Where the window ends up: it is still on its way there as it grows.
-    const windowTop = layer.getBoundingClientRect().bottom - shell.getBoundingClientRect().height
+    // Where the window ends up: it is still on its way there as it grows, or as the keyboard goes.
+    const windowTop = window.innerHeight - shell.getBoundingClientRect().height
     let missing = Math.min(
       last.bottom + TEXT_CLEARANCE_PX - windowTop,
       first.top - TOP_CLEARANCE_PX,

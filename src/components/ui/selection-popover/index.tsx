@@ -736,7 +736,7 @@ function SelectionPopoverContent({
           SELECTION_CONTENT_OVERLAY_LAYERS.popover,
         )}
         finalFocus={resolvedFinalFocus}
-        style={coveredBottom > 0 ? { bottom: coveredBottom } : undefined}
+        style={coveredBottom > 0 ? { bottom: coveredBottom / scale } : undefined}
       >
         <SelectionPopoverShell
           rndRef={rndRef}
