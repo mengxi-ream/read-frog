@@ -9,7 +9,7 @@ import { sendMessage } from "@/utils/message"
 import background from "../index"
 import { setupUninstallSurvey } from "../uninstall-survey"
 
-// These need what a test doesn't have: IndexedDB, the toolbar and the uninstall survey's URL.
+// These need what a test doesn't have: IndexedDB, the toolbar and runtime.setUninstallURL.
 vi.mock("../db-cleanup")
 vi.mock("../mock-data")
 vi.mock("../new-user-guide")

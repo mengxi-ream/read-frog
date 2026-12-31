@@ -1,6 +1,8 @@
 import { browser } from "#imports"
+import { env } from "@/env"
+import { resolveBlogLocale } from "@/utils/blog"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
-import { i18n } from "@/utils/i18n"
+import { getUiLocale } from "@/utils/i18n"
 
 const EDGE_VERSION_RE = /Edg(?:e|A|iOS)?\/([\d.]+)/i
 const EDGE_LEGACY_VERSION_RE = /Edge\/([\d.]+)/i
@@ -51,11 +53,15 @@ function getUILang(): string {
   return uiLang || globalThis.navigator?.language || "unknown"
 }
 
+/**
+ * The website decides which survey this address leads to, so changing the
+ * questions needs no release. It also knows who is signed in from its own
+ * cookies: nothing about the account goes in the link.
+ */
 export async function setupUninstallSurvey() {
-  const surveyUrl = i18n.t("uninstallSurveyUrl")
   const browserType = import.meta.env.BROWSER
 
-  const url = new URL(surveyUrl)
+  const url = new URL(`/${resolveBlogLocale(getUiLocale())}/uninstall`, env.WXT_WEBSITE_URL)
   url.searchParams.set("rf_version", EXTENSION_VERSION)
   url.searchParams.set("browser_type", browserType)
   url.searchParams.set("browser_version", getBrowserVersion(browserType))
