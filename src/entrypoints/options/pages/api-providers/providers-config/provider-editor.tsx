@@ -453,8 +453,9 @@ function AssignmentRow({
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      {/* The name wraps before the control goes under it. 120px is the switch and the longest word
-          of a feature's name, in any interface language. */}
+      {/* The name wraps, down to 120px with its switch, before the control goes under it. Much more
+          would put the menus under their names in English on a 360px phone. A few long words still
+          break, such as «предложения» in Russian. */}
       <div className="min-w-30 flex-1">{label}</div>
       {renderTrailing(nameId)}
     </div>
