@@ -262,6 +262,7 @@ export const MANGA_SITES: Record<MangaSiteGroupId, readonly SiteEntry[]> = {
     ["Manhwa18", "manhwa18.net", "manhwa18.com"],
     ["ManhwaRead", "manhwaread.com"],
     ["momon:GA", "momon-ga.com"],
+    ["MyReadingManga", "myreadingmanga.info"],
     ["nhentai", "nhentai.net", "nhentai.com", "nhentai.to", "nhentai.xxx"],
     ["NHentai Yaoi", "nhentaiyaoi.net"],
     ["NovelCrow", "novelcrow.com"],

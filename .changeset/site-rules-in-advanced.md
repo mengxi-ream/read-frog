@@ -2,4 +2,4 @@
 "@read-frog/extension": patch
 ---
 
-feat(options): move Site rules from Web page to Advanced
+feat(options): move Site rules from Web Pages to Advanced
