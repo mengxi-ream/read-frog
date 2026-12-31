@@ -5,13 +5,14 @@ import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type { ActivePage } from "@/utils/chat/page-state"
 import type {
+  ChatActionSubject,
   ChatFollowUpRequest,
   ChatFollowUpResult,
   ChatHighlightsOpenResult,
 } from "@/utils/chat/types"
 import type { onMessage, SidePanelToggleResult } from "@/utils/message"
 import { storage } from "#imports"
-import { sidePanelChatKey } from "@/utils/chat/current-conversation"
+import { chatActionKey, sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
 
@@ -289,10 +290,10 @@ const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
  * The tool the browser's own panel was asked to show: by a shortcut, by a question asked under a
- * selection toolbar card or by a page of readfrog.app, which Chat answers, or by annotation mode's
- * Ask Chat. The panel takes it when it loads, or at once when it is already open and told so; only
- * the panel of the window the request came from. The panel in a page is handed it instead
- * (`InPagePanels.show`).
+ * selection toolbar card or by a page of readfrog.app, which Chat answers, by annotation mode's Ask
+ * Chat, or by the options page, to change or make an AI action in Chat. The panel takes it when it
+ * loads, or at once when it is already open and told so; only the panel of the window the request
+ * came from. The panel in a page is handed it instead (`InPagePanels.show`).
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null
@@ -432,10 +433,33 @@ export function createChatFollowUpHandler({
   }
 }
 
+/** Opens Chat in the side panel for the sender's tab, on a new conversation, which sends nothing. */
+async function openNewChat(
+  routing: PanelRouting,
+  sender: { tab?: SenderTab } | undefined,
+  via: SidePanelToolRequest["via"],
+  newChat: () => Promise<string>,
+): Promise<ChatHighlightsOpenResult> {
+  const tab = sender?.tab
+  if (typeof tab?.id !== "number") {
+    log.warn("There is no tab to open Chat in", { via })
+    return { ok: false }
+  }
+  try {
+    const request: SidePanelToolRequest = { tool: "chat", via }
+    return {
+      ok: true,
+      shown: await showToolForTab(routing, { ...tab, id: tab.id }, request, newChat),
+    }
+  } catch (error) {
+    log.error("Could not open Chat on a new conversation", { via, error })
+    return { ok: false }
+  }
+}
+
 /**
- * Opens Chat for a page's highlights, from annotation mode's pill: in a new
- * conversation, which sends nothing. The panel reads the highlights itself and offers
- * them with the next message.
+ * Opens Chat for a page's highlights, from annotation mode's pill. The panel
+ * reads the highlights itself and offers them with the next message.
  */
 export function createChatHighlightsHandler({
   newChatId = getRandomUUID,
@@ -446,28 +470,29 @@ export function createChatHighlightsHandler({
   onOpened?: (count: number, shown: boolean) => void
 }) {
   return async (message: ChatHighlightsMessage): Promise<ChatHighlightsOpenResult> => {
-    const tab = message.sender?.tab
-    if (typeof tab?.id !== "number") {
-      log.warn("Ask Chat came with no tab to open Chat in")
-      return { ok: false }
+    const result = await openNewChat(routing, message.sender, "annotation", async () => newChatId())
+    if (result.ok) {
+      const count = message.data?.count
+      onOpened(typeof count === "number" && count >= 0 ? Math.floor(count) : 0, result.shown)
     }
-
-    let shown: boolean
-    try {
-      shown = await showToolForTab(
-        routing,
-        { ...tab, id: tab.id },
-        { tool: "chat", via: "annotation" },
-        async () => newChatId(),
-      )
-    } catch (error) {
-      log.error("Could not start a conversation for the page's highlights", { error })
-      return { ok: false }
-    }
-    const count = message.data?.count
-    onOpened(typeof count === "number" && count >= 0 ? Math.floor(count) : 0, shown)
-    return { ok: true, shown }
+    return result
   }
+}
+
+/**
+ * Opens Chat for an AI action, from the options page. The panel asks what the
+ * action should do, and the user's first message takes it along (`chatActionKey`).
+ */
+export function createChatActionHandler(routing: PanelRouting) {
+  return async (message: {
+    data: { subject: ChatActionSubject }
+    sender?: { tab?: SenderTab }
+  }): Promise<ChatHighlightsOpenResult> =>
+    await openNewChat(routing, message.sender, "action_settings", async () => {
+      const chatId = getRandomUUID()
+      await storage.setItem(chatActionKey(chatId), message.data.subject)
+      return chatId
+    })
 }
 
 interface SidePanelFollowUpMessage {
@@ -619,4 +644,5 @@ export function setupSidePanelMessageHandler({
     "openChatWithHighlights",
     createChatHighlightsHandler({ ...routing, onOpened: onHighlightsChatOpened }),
   )
+  registerMessageHandler("openChatForAction", createChatActionHandler(routing))
 }

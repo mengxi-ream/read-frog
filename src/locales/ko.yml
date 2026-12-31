@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "동영상 자막을 읽는 중"
       searchedTranscript: "자막에서 “$1” 검색함"
       searchingTranscript: "자막에서 “$1” 검색 중"
+      readingActions: "AI 액션 읽는 중"
+      readActions: "AI 액션 읽음"
+      readingAction: "“$1” 읽는 중"
+      readAction: "“$1” 읽음"
+      tryingVersion: "“$1” 시험 중"
+      triedVersion: "“$1” 시험함"
+      tryingNewVersion: "새 버전 시험 중"
+      triedNewVersion: "새 버전 시험함"
       page:
         readPage: "페이지 읽기"
         readTranscript: "동영상 자막 읽기"
       web:
         readUrl: "주소로 웹 페이지 읽기"
         webSearch: "웹 검색"
+      action:
+        readActions: "AI 액션 읽기"
+        draftAction: "AI 액션의 새 버전을 만들어 시험하기"
       notebook:
         listNotebases: "Notebase 목록 보기"
         getNotebaseSchema: "Notebase 필드 확인"
@@ -234,6 +245,51 @@ sidePanel:
       alwaysAllowed: "이제 묻지 않고 실행: $1"
       changeSetting: "변경"
       waiting: "확인 필요"
+    actionStart:
+      changeTitle: "“$1”을(를) 어떻게 바꿀까요?"
+      newTitle: "새 액션이 선택한 텍스트로 무엇을 하면 될까요?"
+      description: "편한 말로 적어 주세요. 시험해 볼 문장을 붙여 넣어도 됩니다."
+      copyNote: "채팅은 복사본을 바꿉니다. 원래 액션은 그대로 남습니다."
+      newAction: "새 AI 액션"
+      suggestions:
+        shorter: "답변을 더 짧게 해 줘"
+        simpler: "더 쉬운 단어를 써 줘"
+        example: "예문을 추가해 줘"
+        formal: "격식 있는 표현과 속어를 구분해 줘"
+        grammar: "문법을 설명해 줘"
+        natural: "자연스럽게 고쳐 써 줘"
+    actionVersion:
+      label:
+        new: "새 버전"
+        newAction: "새 액션"
+        copy: "내 복사본"
+        earlier: "이전 버전"
+        saved: "저장됨"
+        unchanged: "변경 없음"
+        outdated: "오래된 버전"
+      triedOn: "“$1”(으)로 시험함"
+      kind:
+        added: "추가"
+        changed: "변경"
+        removed: "삭제"
+      what:
+        name: "이름"
+        icon: "아이콘"
+        instructions: "답변 방식"
+        look: "모양"
+        order: "항목 순서"
+      exactWords: "바뀐 내용 자세히 보기"
+      save: "툴바에 저장"
+      undo: "실행 취소"
+      undoRemoves: "실행 취소를 누르면 이 액션과 설정이 삭제됩니다."
+      orSay: "또는 바꿀 점을 말해 주세요."
+      use: "페이지에서 텍스트를 선택하고 $1 아이콘을 누르면 쓸 수 있습니다."
+      useFromMenu: "페이지에서 텍스트를 선택하고 $1 아이콘을 누른 다음 $2 아이콘을 누르면 쓸 수 있습니다."
+      copyNote: "Read Frog의 “$1”을(를) 대신합니다. 원래 액션은 꺼진 상태로 설정에 남습니다. 앞으로의 Read Frog 업데이트는 내 복사본에 적용되지 않습니다."
+      outdatedNote: "이 버전을 만든 뒤에 “$1”이(가) 다른 곳에서 변경되거나 삭제되었습니다. 이 버전을 저장하면 그 변경이 취소됩니다."
+      notShown: "“$1”은(는) 표시되지 않습니다. 이 액션의 카드는 자체 디자인을 쓰기 때문입니다. 보려면 채팅에 기본 모양으로 바꿔 달라고 하세요."
+      unlinked: "앞으로 저장하는 노트에는 “$1”이(가) 들어가지 않습니다."
+      failed: "변경 사항을 저장하지 못했습니다. 다시 시도하세요."
     compaction:
       running: "컨텍스트 압축 중"
       done: "컨텍스트 압축됨"
@@ -1174,6 +1230,12 @@ options:
           description: "아래 프롬프트를 복사해 평소 쓰는 AI 어시스턴트(ChatGPT, Claude, DeepSeek, Kimi 등)에 붙여 넣으세요. 먼저 원하는 것을 물어본 다음, 각 항목에 무엇을 입력할지 알려 줍니다. 프롬프트에는 이 작업의 현재 설정이 포함되지만 API 키는 포함되지 않습니다."
           copy: "프롬프트 복사"
           copyFailed: "프롬프트를 복사하지 못했습니다. 다시 시도하세요."
+        chat:
+          change: "채팅에서 이 액션 바꾸기"
+          describe: "채팅에서 설명하기"
+          describeDescription: "원하는 것을 편한 말로 적으세요."
+          copyPrompt: "다른 AI용 프롬프트 복사"
+          unavailable: "이 페이지 옆에는 채팅을 열 수 없습니다."
         icon: 아이콘
         iconField:
           chooseAriaLabel: 아이콘 선택
@@ -2438,6 +2500,7 @@ action:
   addCustomAction: 커스텀 AI 액션 추가
   askFollowUp: 추가 질문
   followUpPlaceholder: 추가 질문 입력
+  followUpActionPlaceholder: "질문하거나 바꿀 점을 입력하세요"
   followUpSend: 채팅에서 질문
   followUpBack: 뒤로
   followUpWaiting: 채팅으로 보냈습니다. Read Frog 사이드 패널을 열면 답변을 볼 수 있습니다.

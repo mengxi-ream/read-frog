@@ -1,6 +1,8 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { UIMessage, UIMessageChunk } from "ai"
 import type { AnalyticsFailureReason } from "@/types/analytics"
+import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import type { ChatActionVersion } from "@/utils/chat/action-version"
 import type { ToolEffect } from "@/utils/chat/permissions"
 import type { ErrorAction } from "@/utils/error-action"
 
@@ -13,6 +15,11 @@ export interface ChatPageContext {
 /** The text selected on that page when the message was sent. */
 export interface ChatSelectionContext {
   text: string
+  /**
+   * The paragraph it is in, where the card it was taken from had it: what an
+   * AI action is tried with. The model is not given it.
+   */
+  paragraph?: string
 }
 
 /**
@@ -71,9 +78,23 @@ export interface ChatCard extends ChatCardRun {
   selection: string
   /** The translation, or the action's fields by name. */
   answer: string | Record<string, unknown>
+  /**
+   * The action's parts and look, to draw the answer with: the action itself
+   * can change since, in this very conversation.
+   */
+  design?: Pick<SelectionToolbarCustomAction, "outputSchema" | "layout">
   /** The display name of the model or service that wrote the answer. */
   provider: string
 }
+
+/**
+ * On a user's message: the AI action they opened Chat to change, or that they
+ * opened it for a new one, from the options page. Before that message, it is
+ * read from beside the empty conversation (`chatActionKey`).
+ */
+export type ChatActionSubject =
+  | { kind: "change"; actionId: string; name: string; icon: string }
+  | { kind: "new" }
 
 /**
  * A question asked under a selection toolbar card, for Chat to answer in a new
@@ -84,7 +105,11 @@ export interface ChatCard extends ChatCardRun {
  */
 export interface ChatFollowUpRequest {
   question: string
-  card?: Omit<ChatCard, "answer"> & { answer: ChatCard["answer"] | null }
+  card?: Omit<ChatCard, "answer"> & {
+    answer: ChatCard["answer"] | null
+    /** The paragraph the selection is in. */
+    paragraph?: string
+  }
 }
 
 /**
@@ -95,9 +120,10 @@ export interface ChatFollowUpRequest {
 export type ChatFollowUpResult = { ok: true; shown: boolean } | { ok: false }
 
 /**
- * Whether Chat was opened for the page's highlights, from annotation mode's
- * pill, and whether the side panel shows it now. Not shown, it waits as the
- * conversation the panel opens on next, as a follow-up does.
+ * Whether Chat was opened, for the page's highlights from annotation mode's
+ * pill or for an AI action from the options page, and whether the side panel
+ * shows it now. Not shown, it waits as the conversation the panel opens on
+ * next, as a follow-up does.
  */
 export type ChatHighlightsOpenResult = ChatFollowUpResult
 
@@ -152,6 +178,7 @@ export type ChatDataParts = {
   compaction: ChatCompactionData
   cardRun: ChatCardRun
   card: ChatCard
+  action: ChatActionSubject
 }
 
 /** A failed turn, as it is kept with its answer and shown under it. */
@@ -240,10 +267,10 @@ export interface ChatToolSummary {
   title?: string
   effect: ToolEffect
   /**
-   * The page's own tool, one that reaches the web, or one of the notebook
-   * tools the server offers.
+   * The page's own tool, one that reaches the web, one for the user's AI
+   * actions, or one of the notebook tools the server offers.
    */
-  source: "page" | "web" | "notebook"
+  source: "page" | "web" | "action" | "notebook"
 }
 
 export interface ChatToolCatalog {
@@ -288,6 +315,8 @@ export interface ChatToolOutput {
    * says.
    */
   outcome?: "empty"
+  /** The version of an AI action a call made, which the user can save from its card. */
+  version?: ChatActionVersion
 }
 
 export const CHAT_PORT_NAME = "chat"
@@ -337,6 +366,8 @@ export type ChatPortResponse =
 export interface ChatConversationSnapshot {
   id: string
   messages: ChatUIMessage[]
+  /** With no message yet: the AI action the user opened it for. */
+  action?: ChatActionSubject
 }
 
 export interface ChatConversationSummary {

@@ -204,6 +204,22 @@ export function patchSelectionToolbarAction(
   return replaceSelectionToolbarAction(selectionToolbar, { ...action, ...patch })
 }
 
+/** Without the action. A save suggestion that was set to it goes back to the built-in Dictionary. */
+export function removeCustomAction(
+  selectionToolbar: SelectionToolbarConfig,
+  actionId: string,
+): SelectionToolbarConfig {
+  const { noteSuggestion } = selectionToolbar
+  return {
+    ...selectionToolbar,
+    customActions: selectionToolbar.customActions.filter((action) => action.id !== actionId),
+    noteSuggestion:
+      noteSuggestion.actionId === actionId
+        ? { ...noteSuggestion, actionId: BUILT_IN_DICTIONARY_ACTION_ID }
+        : noteSuggestion,
+  }
+}
+
 // A copy starts without a key: one key runs one action.
 export function duplicateSelectionToolbarAction(
   action: SelectionToolbarCustomAction,

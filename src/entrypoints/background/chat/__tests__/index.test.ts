@@ -1,4 +1,8 @@
+import type { ChatActionSubject } from "@/utils/chat/types"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { chatActionKey } from "@/utils/chat/current-conversation"
 import { setupChatMessageHandlers } from "../index"
 
 type Handler = (message: { data: { chatId: string } }) => Promise<unknown>
@@ -69,6 +73,25 @@ describe("chatLoad", () => {
     })
     expect(mocks.readConversation).toHaveBeenCalledWith("chat-1")
     expect(mocks.readSettledConversation).not.toHaveBeenCalled()
+  })
+
+  it("gives a conversation opened for an AI action that action, until it has a message", async () => {
+    fakeBrowser.reset()
+    const action: ChatActionSubject = {
+      kind: "change",
+      actionId: "explain",
+      name: "Explain",
+      icon: "tabler:star",
+    }
+    await storage.setItem(chatActionKey("chat-1"), action)
+    setupChatMessageHandlers(async () => {})
+    const load = async () => await handlerOf("chatLoad")({ data: { chatId: "chat-1" } })
+
+    mocks.readSettledConversation.mockResolvedValue(undefined)
+    await expect(load()).resolves.toEqual({ id: "chat-1", messages: [], action })
+
+    mocks.readSettledConversation.mockResolvedValue(RECORD)
+    await expect(load()).resolves.toEqual({ id: "chat-1", messages: [] })
   })
 
   it("answers with nothing for a conversation that is not kept", async () => {

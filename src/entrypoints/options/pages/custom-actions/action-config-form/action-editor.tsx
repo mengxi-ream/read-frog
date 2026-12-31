@@ -1,5 +1,6 @@
 import type { AutosaveController } from "@/components/form/autosave-controller"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import { IconMessageCircle } from "@tabler/icons-react"
 import { useAtom, useSetAtom, useStore } from "jotai"
 import { createContext, use, useEffect, useState } from "react"
 import {
@@ -25,15 +26,22 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { patchActionConfigAtom } from "@/utils/atoms/entity-config"
 import {
-  BUILT_IN_DICTIONARY_ACTION_ID,
   getSelectionToolbarCustomActionTokenCellText,
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
-import { duplicateSelectionToolbarAction, getSelectionToolbarActions } from "@/utils/custom-actions"
+import {
+  duplicateSelectionToolbarAction,
+  getSelectionToolbarActions,
+  removeCustomAction,
+} from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { syncLayoutSampleData } from "@/utils/layout-host/sample"
 import { customActionEditorTabAtom, selectedCustomActionIdAtom } from "../atoms"
-import { AiConfigHelperButton as AiConfigHelperPopover } from "./ai-config-helper-button"
+import { useChatForAction } from "../use-chat-for-action"
+import {
+  AiConfigHelperButton as AiConfigHelperPopover,
+  CopyPromptButton as CopyAiConfigPromptButton,
+} from "./ai-config-helper-button"
 import { formOpts, useAppForm } from "./form"
 import { IconField as IconFormField } from "./icon-field"
 import { LayoutField as EditableLayoutFormField, ReadOnlyLayoutField } from "./layout-field"
@@ -203,20 +211,11 @@ function CustomProvider({
       return
     }
 
-    const updatedActions = selectionToolbar.customActions.filter((item) => item.id !== action.id)
-    const nextSelectedAction = updatedActions[currentIndex] ?? updatedActions[currentIndex - 1]
+    const updated = removeCustomAction(selectionToolbar, action.id)
+    const nextSelectedAction =
+      updated.customActions[currentIndex] ?? updated.customActions[currentIndex - 1]
 
-    await setSelectionToolbar({
-      ...selectionToolbar,
-      customActions: updatedActions,
-      noteSuggestion:
-        selectionToolbar.noteSuggestion.actionId === action.id
-          ? {
-              ...selectionToolbar.noteSuggestion,
-              actionId: BUILT_IN_DICTIONARY_ACTION_ID,
-            }
-          : selectionToolbar.noteSuggestion,
-    })
+    await setSelectionToolbar(updated)
     await setSelectedActionId(nextSelectedAction?.id)
   }
 
@@ -330,17 +329,14 @@ function DuplicateButton() {
 
 function CustomizeButton() {
   const { duplicate } = useActionEditor().actions
+  // The accent goes to what most people want: Chat, where it opens.
+  const variant = useChatForAction() ? "outline" : "outline-accent"
 
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            type="button"
-            variant="outline-accent"
-            size="xs"
-            onClick={() => void duplicate()}
-          />
+          <Button type="button" variant={variant} size="xs" onClick={() => void duplicate()} />
         }
       >
         {i18n.t("options.selectionToolbar.customActions.form.customize")}
@@ -352,9 +348,41 @@ function CustomizeButton() {
   )
 }
 
-function AiConfigHelperButton() {
+/** Opens Chat to change this action, one of Read Frog's own too; nothing where Chat can't open. */
+function ChatButton() {
+  const { action, form } = useActionEditor().state
+  const openChat = useChatForAction()
+  if (!openChat) return null
+  return (
+    <Button
+      type="button"
+      variant="accent"
+      size="xs"
+      onClick={() => {
+        const { name, icon } = form.state.values
+        void openChat({ kind: "change", actionId: action.id, name, icon })
+      }}
+    >
+      <IconMessageCircle />
+      {i18n.t("options.selectionToolbar.customActions.form.chat.change")}
+    </Button>
+  )
+}
+
+/** Help from an AI with the settings: Chat makes the change itself, another AI says what to enter. */
+function AiHelpButton() {
   const { form } = useActionEditor().state
-  return <AiConfigHelperPopover getAction={() => form.state.values} />
+  return useChatForAction() ? (
+    <ChatButton />
+  ) : (
+    <AiConfigHelperPopover getAction={() => form.state.values} />
+  )
+}
+
+/** Another AI's help where Chat takes its place at the top; nothing where it is there already. */
+function CopyPromptButton() {
+  const { form } = useActionEditor().state
+  return useChatForAction() && <CopyAiConfigPromptButton getAction={() => form.state.values} />
 }
 
 function DeleteButton() {
@@ -405,7 +433,9 @@ export const ActionEditor = {
   },
   NotebaseConnectionField,
   CustomizeButton,
-  AiConfigHelperButton,
+  ChatButton,
+  AiHelpButton,
+  CopyPromptButton,
   DuplicateButton,
   DeleteButton,
 }

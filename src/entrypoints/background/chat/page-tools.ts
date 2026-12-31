@@ -166,32 +166,14 @@ interface PageToolsContext {
   expected: ChatPageContext | null
 }
 
-/**
- * Chat's own tools, which run in the browser.
- *
- * Every tool is on every page, the transcript's too, where the page has no
- * video: what the page is decides only what a tool returns. A tool list that
- * changed with the page would send a provider's cached prompt back to its
- * start, as tools come before everything else in it, and would change the
- * conversation's fingerprint, which makes the next turn drop what the provider
- * attached to the answers before it.
- *
- * Made anew for every turn, and a turn reads the page, and its video, once:
- * the model's next part or search is of the same text, so the parts keep their
- * numbers. The next turn reads them again, since a page can change without its
- * address.
- */
-export function createPageTools({ tabId, expected }: PageToolsContext): ChatToolEntry[] {
+/** Reads the page of the turn's message, once: for Chat's page tools, and for the actions it tries. */
+export function createPageReader({ tabId, expected }: PageToolsContext) {
   /**
    * The page as it was read, with the address the tab had then. The page's own
    * `url` cannot tell whether the tab has moved on: it is `location.href`, and
    * Chrome keeps a link's `#:~:text=` in the tab's address only.
    */
   let read: { page: ExtractedPage; tabUrl: string | undefined } | undefined
-  /** The video as it was read, likewise; one that failed to load is not kept, so a call can try again. */
-  // Kept from the moment it starts: a step's tool calls run at once, and two readers in one
-  // player would each change its captions and put them back under the other.
-  let videoRead: { reading: Promise<VideoRead>; tabUrl: string | undefined } | undefined
 
   /** The tab, while it still shows the page the question was asked about. */
   const openTab = async (id: number) => {
@@ -214,6 +196,46 @@ export function createPageTools({ tabId, expected }: PageToolsContext): ChatTool
     read = { page, tabUrl: tab.url }
     return page
   }
+
+  return {
+    openTab,
+    extractPage,
+    /** The page's text; "" where there is none to read. */
+    readText: async (): Promise<string> => {
+      if (tabId === null) return ""
+      try {
+        return (await extractPage(tabId)).markdown
+      } catch (error) {
+        log.warn("Could not read the page for an action", { error })
+        return ""
+      }
+    },
+  }
+}
+
+/**
+ * Chat's own tools, which run in the browser.
+ *
+ * Every tool is on every page, the transcript's too, where the page has no
+ * video: what the page is decides only what a tool returns. A tool list that
+ * changed with the page would send a provider's cached prompt back to its
+ * start, as tools come before everything else in it, and would change the
+ * conversation's fingerprint, which makes the next turn drop what the provider
+ * attached to the answers before it.
+ *
+ * Made anew for every turn, and a turn reads the page, and its video, once:
+ * the model's next part or search is of the same text, so the parts keep their
+ * numbers. The next turn reads them again, since a page can change without its
+ * address.
+ */
+export function createPageTools(
+  { tabId, expected }: PageToolsContext,
+  { openTab, extractPage } = createPageReader({ tabId, expected }),
+): ChatToolEntry[] {
+  /** The video as it was read, with the tab's address; one that failed to load is not kept, so a call can try again. */
+  // Kept from the moment it starts: a step's tool calls run at once, and two readers in one
+  // player would each change its captions and put them back under the other.
+  let videoRead: { reading: Promise<VideoRead>; tabUrl: string | undefined } | undefined
 
   /**
    * The frames of the tab that may play a video: those on a site the subtitles

@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "Đang đọc bản ghi lời của video"
       searchedTranscript: "Đã tìm “$1” trong bản ghi lời"
       searchingTranscript: "Đang tìm “$1” trong bản ghi lời"
+      readingActions: "Đang đọc các hành động AI của bạn"
+      readActions: "Đã đọc các hành động AI của bạn"
+      readingAction: "Đang đọc “$1”"
+      readAction: "Đã đọc “$1”"
+      tryingVersion: "Đang thử “$1”"
+      triedVersion: "Đã thử “$1”"
+      tryingNewVersion: "Đang thử phiên bản mới"
+      triedNewVersion: "Đã thử phiên bản mới"
       page:
         readPage: "Đọc trang"
         readTranscript: "Đọc bản ghi lời của video"
       web:
         readUrl: "Đọc trang web theo địa chỉ"
         webSearch: "Tìm trên web"
+      action:
+        readActions: "Đọc các hành động AI của bạn"
+        draftAction: "Tạo một phiên bản của hành động AI và chạy thử"
       notebook:
         listNotebases: "Xem danh sách Notebase"
         getNotebaseSchema: "Xem các trường của Notebase"
@@ -234,6 +245,51 @@ sidePanel:
       alwaysAllowed: "Từ giờ sẽ chạy mà không hỏi: $1"
       changeSetting: "Thay đổi"
       waiting: "Chờ bạn xác nhận"
+    actionStart:
+      changeTitle: "“$1” nên làm khác đi thế nào?"
+      newTitle: "Hành động mới nên làm gì với văn bản bạn chọn?"
+      description: "Hãy nói theo cách của bạn. Bạn có thể dán một câu để thử."
+      copyNote: "Trò chuyện sửa một bản sao. Bản gốc vẫn còn."
+      newAction: "Hành động AI mới"
+      suggestions:
+        shorter: "Trả lời ngắn hơn"
+        simpler: "Dùng từ đơn giản hơn"
+        example: "Thêm một câu ví dụ"
+        formal: "Cho tôi biết từ nào trang trọng, từ nào là tiếng lóng"
+        grammar: "Giải thích ngữ pháp"
+        natural: "Viết lại cho tự nhiên"
+    actionVersion:
+      label:
+        new: "Phiên bản mới"
+        newAction: "Hành động mới"
+        copy: "Bản sao của bạn"
+        earlier: "Phiên bản trước"
+        saved: "Đã lưu"
+        unchanged: "Không thay đổi"
+        outdated: "Đã cũ"
+      triedOn: "Đã thử với “$1”"
+      kind:
+        added: "Thêm"
+        changed: "Sửa"
+        removed: "Xóa"
+      what:
+        name: "Tên"
+        icon: "Biểu tượng"
+        instructions: "Cách trả lời"
+        look: "Giao diện"
+        order: "Thứ tự các phần"
+      exactWords: "Xem chính xác nội dung thay đổi"
+      save: "Lưu vào thanh công cụ"
+      undo: "Hoàn tác"
+      undoRemoves: "Hoàn tác sẽ xóa hành động này và các cài đặt của nó."
+      orSay: "Hoặc nói điều cần thay đổi."
+      use: "Chọn văn bản trên trang rồi nhấn $1 để dùng."
+      useFromMenu: "Chọn văn bản trên trang, nhấn $1 rồi nhấn $2 để dùng."
+      copyNote: "Bản này thay thế “$1” của Read Frog. Bản gốc vẫn còn trong cài đặt nhưng đã tắt. Các bản cập nhật của Read Frog sẽ không áp dụng cho bản sao của bạn."
+      outdatedNote: "“$1” đã bị sửa hoặc xóa ở nơi khác sau khi phiên bản này được tạo. Lưu phiên bản này sẽ hủy thay đổi đó."
+      notShown: "“$1” sẽ không hiển thị vì thẻ của hành động này có thiết kế riêng. Để xem, hãy yêu cầu Trò chuyện dùng giao diện chuẩn."
+      unlinked: "Các ghi chú bạn lưu từ giờ sẽ không có “$1”."
+      failed: "Không lưu được thay đổi. Hãy thử lại."
     compaction:
       running: "Đang nén ngữ cảnh"
       done: "Đã nén ngữ cảnh"
@@ -1174,6 +1230,12 @@ options:
           description: "Sao chép prompt bên dưới và dán vào trợ lý AI bạn hay dùng (ChatGPT, Claude, DeepSeek, Kimi…). Nó sẽ hỏi bạn muốn gì trước, rồi hướng dẫn bạn điền từng mục. Prompt có kèm cấu hình hiện tại của tác vụ này, nhưng không có khóa API."
           copy: "Sao chép prompt"
           copyFailed: "Không sao chép được prompt. Hãy thử lại."
+        chat:
+          change: "Sửa hành động này trong Trò chuyện"
+          describe: "Mô tả trong Trò chuyện"
+          describeDescription: "Nói điều bạn muốn theo cách của bạn."
+          copyPrompt: "Sao chép prompt cho AI khác"
+          unavailable: "Không mở được Trò chuyện bên cạnh trang này."
         icon: Biểu tượng
         iconField:
           chooseAriaLabel: Chọn biểu tượng
@@ -2438,6 +2500,7 @@ action:
   addCustomAction: Thêm hành động AI tùy chỉnh
   askFollowUp: Hỏi thêm
   followUpPlaceholder: Đặt câu hỏi tiếp theo
+  followUpActionPlaceholder: "Hỏi, hoặc nói điều cần thay đổi"
   followUpSend: Hỏi trong Trò chuyện
   followUpBack: Quay lại
   followUpWaiting: Đã gửi đến Trò chuyện. Mở bảng điều khiển bên của Read Frog để xem câu trả lời.

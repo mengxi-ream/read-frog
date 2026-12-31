@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "正在读视频字幕"
       searchedTranscript: "在视频字幕里搜索了“$1”"
       searchingTranscript: "正在视频字幕里搜索“$1”"
+      readingActions: "正在读你的 AI 指令"
+      readActions: "读了你的 AI 指令"
+      readingAction: "正在读“$1”"
+      readAction: "读了“$1”"
+      tryingVersion: "正在试“$1”"
+      triedVersion: "试了“$1”"
+      tryingNewVersion: "正在试新版本"
+      triedNewVersion: "试了新版本"
       page:
         readPage: "读网页"
         readTranscript: "读视频字幕"
       web:
         readUrl: "按网址读网页"
         webSearch: "上网搜索"
+      action:
+        readActions: "读你的 AI 指令"
+        draftAction: "做一个新版本的 AI 指令并试一次"
       notebook:
         listNotebases: "列出笔记库"
         getNotebaseSchema: "查看笔记库字段"
@@ -234,6 +245,51 @@ sidePanel:
       alwaysAllowed: "以后直接执行：$1"
       changeSetting: "更改"
       waiting: "等你确认"
+    actionStart:
+      changeTitle: "你想让“$1”怎么改？"
+      newTitle: "新指令要对你选中的文字做什么？"
+      description: "用自己的话说就行，也可以贴一句话进来试。"
+      copyNote: "对话改的是副本，原来的会保留。"
+      newAction: "新的 AI 指令"
+      suggestions:
+        shorter: "回答短一点"
+        simpler: "用更简单的词"
+        example: "加一个例句"
+        formal: "告诉我哪些是正式说法，哪些是俚语"
+        grammar: "讲解语法"
+        natural: "改写得更自然"
+    actionVersion:
+      label:
+        new: "新版本"
+        newAction: "新指令"
+        copy: "你自己的副本"
+        earlier: "之前的版本"
+        saved: "已保存"
+        unchanged: "没有改动"
+        outdated: "已过期"
+      triedOn: "用“$1”试过"
+      kind:
+        added: "新增"
+        changed: "修改"
+        removed: "删除"
+      what:
+        name: "名称"
+        icon: "图标"
+        instructions: "怎么回答"
+        look: "卡片外观"
+        order: "各部分的顺序"
+      exactWords: "看具体改了哪些字"
+      save: "保存到工具栏"
+      undo: "撤销"
+      undoRemoves: "撤销会把这个指令连同它的设置一起删掉。"
+      orSay: "或者继续说要改什么。"
+      use: "在网页上选中文字，点 $1 就能用。"
+      useFromMenu: "在网页上选中文字，先点 $1，再点 $2 就能用。"
+      copyNote: "它会代替陪读蛙自带的“$1”。原来的还在设置里，只是关掉了。以后陪读蛙更新自带的，你的副本不会跟着更新。"
+      outdatedNote: "这个版本做好以后，“$1”又在别处被改过或删掉了。保存这个版本会盖掉那次改动。"
+      notShown: "“$1”不会显示出来：这个指令的卡片用的是自己的设计。想看到它，可以让对话换成标准样式。"
+      unlinked: "以后保存的笔记里不会再有“$1”。"
+      failed: "没能保存这次改动，请重试。"
     compaction:
       running: "正在压缩上下文"
       done: "上下文已压缩"
@@ -1179,6 +1235,12 @@ options:
           description: "复制下面的提示词，发给你常用的 AI 助手（ChatGPT、Claude、DeepSeek、Kimi 等）。它会先问你想做什么，再告诉你每一项怎么填。提示词里带有这个动作当前的配置，但不含 API Key。"
           copy: "复制提示词"
           copyFailed: "复制失败，请重试"
+        chat:
+          change: "在对话里改这个指令"
+          describe: "在对话里说你想要什么"
+          describeDescription: "用自己的话描述就行。"
+          copyPrompt: "复制提示词给其他 AI"
+          unavailable: "这个页面旁边打不开对话。"
         icon: 图标
         iconField:
           chooseAriaLabel: 选择图标
@@ -2443,6 +2505,7 @@ action:
   addCustomAction: 添加自定义 AI 指令
   askFollowUp: 追问
   followUpPlaceholder: 继续追问
+  followUpActionPlaceholder: "追问，或者说说要改什么"
   followUpSend: 在对话中提问
   followUpBack: 返回
   followUpWaiting: 已发送到对话。打开陪读蛙侧边栏即可查看回答。

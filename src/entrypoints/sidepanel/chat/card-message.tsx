@@ -44,22 +44,23 @@ export function CardRunBubble({ run }: { run: ChatCardRun }) {
 }
 
 /**
- * An action's answer in the action's layout, as the card drew it. The
- * action's layout is read from the settings as they are now: an action that
- * is gone, or an answer of another shape, shows as its fields' text.
+ * An action's answer in the action's layout, as the card drew it (`design`).
+ * A conversation from before cards kept theirs has it from the settings as
+ * they are now: an action that is gone, or an answer of another shape, shows
+ * as its fields' text.
  */
 function ActionAnswer({ card, actionId }: { card: ChatCard; actionId: string }) {
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const theme = use(ThemeContext)?.theme ?? "light"
-  const action = useMemo(
-    () => findSelectionToolbarAction(selectionToolbar, actionId),
-    [selectionToolbar, actionId],
+  const design = useMemo(
+    () => card.design ?? findSelectionToolbarAction(selectionToolbar, actionId),
+    [card.design, selectionToolbar, actionId],
   )
-  if (!action || typeof card.answer === "string") return <AnswerText text={cardAnswerText(card)} />
+  if (!design || typeof card.answer === "string") return <AnswerText text={cardAnswerText(card)} />
   return (
     <CustomActionLayoutView
-      source={resolveActionLayout(action)}
-      outputSchema={action.outputSchema}
+      source={resolveActionLayout(design)}
+      outputSchema={design.outputSchema}
       value={card.answer}
       selection={card.selection}
       targetCode={card.targetCode}

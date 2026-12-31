@@ -2,6 +2,7 @@ import type { StepRow } from "../answer-steps"
 import type { ChatCompactionData, ChatUIMessage } from "@/utils/chat/types"
 import { describe, expect, it } from "vitest"
 import {
+  actionVersionsOf,
   answerSegments,
   rowsIn,
   sourcesOf,
@@ -119,6 +120,40 @@ describe("answerSegments", () => {
     expect(shape(message)).toEqual([
       { steps: ["1×done", "1×done", "2×done", "1×done"], live: false },
     ])
+  })
+
+  it("shows the last version an answer made of each AI action, and leaves those before it to the steps", () => {
+    const made = (toolCallId: string, actionId: string) =>
+      done(
+        toolCallId,
+        "draft_action",
+        {},
+        {
+          text: "A version was made.",
+          version: { id: `${toolCallId}-version`, action: { id: actionId } },
+        },
+      )
+    const message = answerOf(
+      made("c1", "explain"),
+      made("c2", "dictionary"),
+      made("c3", "explain"),
+      text("Both are shorter now."),
+    )
+    expect(shape(message)).toEqual([
+      { steps: ["1×done", "1×done"], live: false },
+      "version",
+      { steps: ["1×done"], live: false },
+      "version",
+      "text",
+    ])
+    const shown = (saved?: ReadonlySet<string>) =>
+      answerSegments(message, false, saved).flatMap((segment) =>
+        segment.kind === "version" ? segment.version.id : [],
+      )
+    expect(shown()).toEqual(["c2-version", "c3-version"])
+    // Saved while the answer went on: its Undo is nowhere else.
+    expect(shown(new Set(["c1-version"]))).toEqual(["c1-version", "c2-version", "c3-version"])
+    expect(actionVersionsOf(message)).toHaveLength(3)
   })
 
   it("puts the calls of a step that wait for the user on one card", () => {

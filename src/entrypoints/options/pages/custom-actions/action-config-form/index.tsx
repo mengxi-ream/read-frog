@@ -50,7 +50,7 @@ export function CustomActionConfigForm() {
 
 // A built-in action is read-only but for its provider and where it saves: its
 // Notebase connection, its Anki and Maimemo settings and which of them is the
-// default. "Customize" makes an editable copy.
+// default. "Customize" makes an editable copy, and Chat one that takes its place.
 function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
   return (
     <BuiltInActionEditor.Provider action={action}>
@@ -60,7 +60,10 @@ function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
             config={
               <EntityEditor.Body>
                 <ActionEditor.NameField readOnly>
-                  <ActionEditor.CustomizeButton />
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <ActionEditor.CustomizeButton />
+                    <ActionEditor.ChatButton />
+                  </div>
                 </ActionEditor.NameField>
                 <ActionEditor.IconField readOnly />
                 <ActionEditor.ProviderField />
@@ -87,7 +90,7 @@ function EditableActionEditor({ action }: { action: SelectionToolbarCustomAction
             config={
               <EntityEditor.Body>
                 <ActionEditor.NameField>
-                  <ActionEditor.AiConfigHelperButton />
+                  <ActionEditor.AiHelpButton />
                 </ActionEditor.NameField>
                 <ActionEditor.IconField />
                 <ActionEditor.ProviderField />
@@ -100,7 +103,10 @@ function EditableActionEditor({ action }: { action: SelectionToolbarCustomAction
             save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
           <EntityEditor.Footer>
-            <ActionEditor.DuplicateButton />
+            <div className="flex flex-wrap gap-2">
+              <ActionEditor.DuplicateButton />
+              <ActionEditor.CopyPromptButton />
+            </div>
             <ActionEditor.DeleteButton />
           </EntityEditor.Footer>
         </EntityEditor.Root>

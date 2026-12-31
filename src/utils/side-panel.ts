@@ -1,4 +1,5 @@
 import type { Config } from "@/types/config/config"
+import { browser } from "#imports"
 
 interface NavigatorUaData {
   mobile?: boolean
@@ -33,4 +34,13 @@ export function hasSidePanel(): boolean {
 /** Whether the side panel is switched on: it can show here, and simple mode's switch for it is on. */
 export function isSidePanelEnabled(config: Pick<Config, "sidePanel">): boolean {
   return hasSidePanel() && config.sidePanel.enabled
+}
+
+/**
+ * Whether the browser has a side panel of its own (Chrome's and Edge's from 116), which also shows
+ * beside the extension's pages. The one in a page, for the other browsers, shows only in a web page.
+ */
+export function hasBrowserSidePanel(): boolean {
+  const { sidePanel } = browser as { sidePanel?: { open?: unknown } }
+  return typeof sidePanel?.open === "function"
 }

@@ -1,0 +1,152 @@
+import type { DictionarySlot } from "@read-frog/layout-engine/presets"
+import type { ActionDefinition } from "./action-version"
+import { formatFieldRef } from "@read-frog/layout-engine/contract"
+import {
+  buildDictionaryLayout,
+  DEFAULT_LAYOUT,
+  DICTIONARY_SLOTS,
+} from "@read-frog/layout-engine/presets"
+import { resolveActionLayout } from "@/utils/layout-host/resolve"
+import {
+  buildImproveWritingActionLayout,
+  buildSentenceAnalysisActionLayout,
+} from "@/utils/layout-host/slots"
+
+// What the card of an AI action looks like, read back from its layout: Read
+// Frog's own cards are known by their text, and by the parts they are built for.
+
+type Look = Pick<ActionDefinition, "layout" | "outputSchema">
+
+/** The places of the dictionary card, by the names the model puts a part in them with. */
+export const CARD_PLACES = {
+  heading: "term",
+  pronunciation: "phonetic",
+  word_class: "partOfSpeech",
+  level: "difficulty",
+  main: "definition",
+  example: "context",
+  example_translation: "contextTranslation",
+  tips: "memoryTips",
+} as const satisfies Record<string, DictionarySlot>
+export type CardPlace = keyof typeof CARD_PLACES
+
+export type CardSlots = Partial<Record<DictionarySlot, string>>
+
+const SLOT_ASSIGNMENT = /\bwhen "([^"]+)" -%\}\{%- assign (\w+) =/g
+
+/** The variable the dictionary card reads each slot into, as this version of it is written. */
+function slotVariables(): Map<string, DictionarySlot> {
+  const layout =
+    buildDictionaryLayout({
+      slots: Object.fromEntries(DICTIONARY_SLOTS.map((slot) => [slot, `slot:${slot}`])),
+    }) ?? ""
+  return new Map(
+    [...layout.matchAll(SLOT_ASSIGNMENT)].map(([, id, variable]) => [
+      variable!,
+      id!.slice("slot:".length) as DictionarySlot,
+    ]),
+  )
+}
+
+/**
+ * The part in each slot of the dictionary card, by its id; null for any other
+ * layout, one the user changed by hand included. A card is Read Frog's own
+ * only when building it from what it was read as gives the same text again.
+ */
+export function readCardSlots(layout: string | undefined): CardSlots | null {
+  if (!layout) return null
+  const variables = slotVariables()
+  const slots: CardSlots = {}
+  for (const [, id, variable] of layout.matchAll(SLOT_ASSIGNMENT)) {
+    const slot = variables.get(variable!)
+    if (slot) slots[slot] = id!
+  }
+  return buildDictionaryLayout({ slots }) === layout ? slots : null
+}
+
+/**
+ * Whether the code of a layout names the part, as a word of its own or in
+ * quotes. The engine's own analysis (`analyzeLayout`) is exact, but would bring
+ * its parser into the background script.
+ */
+export function isNamedIn(layout: string, name: string): boolean {
+  const code = Array.from(layout.matchAll(/\{[{%]-?(.*?)-?[%}]\}/gs), ([, inside]) => inside).join(
+    "\n",
+  )
+  // With its dot, so that a key of something else, as in `f.name`, is not the part "name".
+  const words: readonly string[] = code.match(/\.?[\w?\u0080-\uFFFF-]+/g) ?? []
+  return (
+    words.includes(name) ||
+    [formatFieldRef(name), `"${name}"`, `'${name}'`].some((quoted) => code.includes(quoted))
+  )
+}
+
+/**
+ * The names of the parts the action's card has no place for. A layout that goes
+ * through all the fields shows any part, a new one included; one the user wrote
+ * may name its parts one by one.
+ */
+export function partsNotShown({ layout, outputSchema }: Look): string[] {
+  const source = resolveActionLayout({ layout })
+  if (/\bctx\s*(?:\.\s*fields\b|\[\s*["']fields["'])/.test(source)) return []
+  return outputSchema.map((field) => field.name).filter((name) => !isNamedIn(source, name))
+}
+
+/** How the card shows an answer: its look, and its parts where the look puts them. */
+export function describeCard({ layout, outputSchema }: Look): string {
+  const names = outputSchema.map((field) => JSON.stringify(field.name)).join(", ")
+  const source = resolveActionLayout({ layout })
+  if (source === DEFAULT_LAYOUT) {
+    return `list: ${names}, one under the other in this order, each under its name in small letters`
+  }
+  const slots = readCardSlots(source)
+  if (!slots) return `a design of its own, made for this action. Its parts are ${names}`
+  const places = Object.entries(CARD_PLACES).flatMap(([place, slot]) => {
+    const field = outputSchema.find((candidate) => candidate.id === slots[slot])
+    return field ? [`${JSON.stringify(field.name)} in ${place}`] : []
+  })
+  const placed = new Set(Object.values(slots))
+  const rest = outputSchema.filter((field) => !placed.has(field.id))
+  return `card: ${places.join(", ")}${
+    rest.length > 0
+      ? `; then ${rest.map((field) => JSON.stringify(field.name)).join(", ")}, each under its name`
+      : ""
+  }`
+}
+
+/** The cards of Sentence Analysis and Improve Writing, which mark up the text. */
+export const MARKED_CARDS = [buildSentenceAnalysisActionLayout, buildImproveWritingActionLayout]
+
+/**
+ * Whether a card draws the marks an annotation field holds (`isAnnotationField`),
+ * where another would show the user their JSON. One the user wrote may.
+ */
+export function drawsMarks(layout: string | undefined, fieldId: string): boolean {
+  const source = resolveActionLayout({ layout })
+  if (source === DEFAULT_LAYOUT) return false
+  const slots = readCardSlots(source)
+  return slots === null || slots.contextTerm === fieldId
+}
+
+/**
+ * Whether two versions of an action look alike, but for the parts only one of
+ * them has: a card built anew for its parts has another layout and is the
+ * same card.
+ */
+export function isSameLook(a: Look, b: Look): boolean {
+  const inBoth = (id: string) =>
+    [a, b].every(({ outputSchema }) => outputSchema.some((field) => field.id === id))
+  const lookOf = ({ layout, outputSchema }: Look): string => {
+    const source = resolveActionLayout({ layout })
+    const slots = readCardSlots(source)
+    if (slots) {
+      return DICTIONARY_SLOTS.map((slot) => {
+        const id = slots[slot]
+        return id !== undefined && inBoth(id) ? id : ""
+      }).join("|")
+    }
+    const marked = MARKED_CARDS.findIndex((build) => build(outputSchema) === source)
+    return marked === -1 ? source : `marked-${marked}`
+  }
+  return lookOf(a) === lookOf(b)
+}

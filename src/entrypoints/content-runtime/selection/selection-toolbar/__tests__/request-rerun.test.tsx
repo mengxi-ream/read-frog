@@ -6,6 +6,7 @@ import type {
   BackgroundTextStreamSnapshot,
 } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
+import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import { GOOGLE_TRANSLATE_PROVIDER_ID, isLLMProviderConfig } from "@read-frog/providers"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
@@ -776,7 +777,7 @@ describe("selection toolbar requests", () => {
       ])
     })
 
-    it("hands over an action's answer, with the action's name and icon", async () => {
+    it("hands over an action's answer, with what Chat draws it with and tries the action on", async () => {
       streamBackgroundStructuredObjectMock.mockResolvedValue(
         createStructuredObjectSnapshot({ summary: "A short summary" }),
       )
@@ -810,7 +811,9 @@ describe("selection toolbar requests", () => {
           ...(action.icon && { icon: action.icon }),
           targetCode: config.language.targetCode,
           selection: "Selected text",
+          paragraph: "Selected text inside a paragraph.",
           answer: { summary: "A short summary" },
+          design: { outputSchema: action.outputSchema, layout: action.layout },
           provider: expect.stringMatching(/.+/),
         },
       ])
@@ -2780,6 +2783,54 @@ describe("selection toolbar requests", () => {
 
       expect(streamBackgroundStructuredObjectMock).toHaveBeenCalledTimes(1)
       expect(screen.getByText('{"summary":"done"}')).toBeInTheDocument()
+    } finally {
+      await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
+    }
+  })
+
+  // As Chat's Undo deletes the user's copy of one of Read Frog's own actions, and its Save to
+  // toolbar turns the original off.
+  it.each([
+    ["deleted", () => []],
+    ["turned off", (action: SelectionToolbarCustomAction) => [{ ...action, enabled: false }]],
+  ])("keeps the answer on an open card whose action is %s", async (_name, after) => {
+    streamBackgroundStructuredObjectMock.mockResolvedValue(
+      createStructuredObjectSnapshot({ summary: "done" }),
+    )
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "Selected text inside a paragraph."
+    document.body.appendChild(paragraph)
+
+    const action = {
+      ...structuredClone(DEFAULT_DICTIONARY_ACTION),
+      id: "my-copy",
+      name: "My copy",
+      enabled: true,
+    }
+    const config = cloneConfig(DEFAULT_CONFIG)
+    config.selectionToolbar.customActions = [action]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+
+    try {
+      const store = createStore()
+      store.set(configAtom, cloneConfig(config))
+      setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+      renderWithProviders(<SelectionToolbarPinnedItems />, store)
+      fireEvent.click(await screen.findByRole("button", { name: action.name }))
+      expect(await screen.findByText('{"summary":"done"}')).toBeInTheDocument()
+
+      const updatedConfig = cloneConfig(config)
+      updatedConfig.selectionToolbar.customActions = after(action)
+      await act(async () => {
+        await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: updatedConfig })
+      })
+      await waitFor(() =>
+        expect(store.get(configAtom).selectionToolbar.customActions).toEqual(after(action)),
+      )
+
+      expect(screen.getByText('{"summary":"done"}')).toBeInTheDocument()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      expect(streamBackgroundStructuredObjectMock).toHaveBeenCalledTimes(1)
     } finally {
       await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
     }

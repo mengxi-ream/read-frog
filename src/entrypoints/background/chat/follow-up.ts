@@ -2,6 +2,7 @@ import type { ChatFollowUpRequest, ChatPageContext, ChatUIMessage } from "@/util
 import { clipSelection } from "@/utils/chat/page-context"
 import { createConversationRecord, writeConversation } from "@/utils/chat/store"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
+import { truncateContextTextForCustomAction } from "@/utils/custom-action-prompt"
 import { startChatRunInBackground } from "./runs"
 
 /** The tab a follow-up was asked from, as its message's sender says. */
@@ -21,6 +22,19 @@ function pageOf(tab: ChatFollowUpTab | undefined): (ChatPageContext & { tabId: n
   return { tabId: tab.id, title: tab.title ?? "", url: tab.url }
 }
 
+function selectionPart({
+  selection,
+  paragraph,
+}: NonNullable<ChatFollowUpRequest["card"]>): ChatUIMessage["parts"][number] {
+  return {
+    type: "data-selection",
+    data: {
+      text: clipSelection(selection),
+      ...(paragraph && { paragraph: truncateContextTextForCustomAction(paragraph) }),
+    },
+  }
+}
+
 /**
  * The conversation's first messages, before the question: the user's run of
  * the card on their selection, then the card's answer as the first answer.
@@ -32,7 +46,7 @@ export function followUpOpening(
   tabId: number | null,
 ): ChatUIMessage[] {
   if (!card || card.answer === null) return []
-  const { source, name, icon, targetCode, provider, answer } = card
+  const { source, name, icon, targetCode, provider, answer, design } = card
   const selection = clipSelection(card.selection)
   return [
     {
@@ -40,7 +54,7 @@ export function followUpOpening(
       role: "user",
       metadata: { tabId },
       parts: [
-        { type: "data-selection", data: { text: selection } },
+        selectionPart(card),
         { type: "data-cardRun", data: { source, name, ...(icon && { icon }), targetCode } },
       ],
     },
@@ -51,7 +65,16 @@ export function followUpOpening(
       parts: [
         {
           type: "data-card",
-          data: { source, name, ...(icon && { icon }), targetCode, selection, answer, provider },
+          data: {
+            source,
+            name,
+            ...(icon && { icon }),
+            targetCode,
+            selection,
+            answer,
+            ...(design && { design }),
+            provider,
+          },
         },
       ],
     },
@@ -66,7 +89,7 @@ function followUpQuestion(
   const parts: ChatUIMessage["parts"] = [{ type: "text", text: request.question.trim() }]
   if (page) parts.push({ type: "data-page", data: { title: page.title, url: page.url } })
   if (request.card?.answer === null && request.card.selection.trim()) {
-    parts.push({ type: "data-selection", data: { text: clipSelection(request.card.selection) } })
+    parts.push(selectionPart(request.card))
   }
   return { id: getRandomUUID(), role: "user", parts }
 }

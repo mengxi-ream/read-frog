@@ -20,7 +20,7 @@ interface SelectionToolbarLists {
 //
 // The config schema applies it on every parse, so every reader gets both
 // lists in step and every write stores them that way: code that adds or
-// deletes an action never touches either list.
+// deletes an action touches them only to give it a place of its own.
 export function normalizeSelectionToolbarLists<T extends SelectionToolbarLists>(
   selectionToolbar: T,
 ): T & { order: string[]; unpinned: string[] } {

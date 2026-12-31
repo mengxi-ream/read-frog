@@ -1,4 +1,7 @@
 import type { Browser } from "#imports"
+import type { ChatActionSubject } from "@/utils/chat/types"
+import { storage } from "#imports"
+import { chatActionKey } from "@/utils/chat/current-conversation"
 import { deleteConversation, listConversations, readConversation } from "@/utils/chat/store"
 import { CHAT_PORT_NAME } from "@/utils/chat/types"
 import { onMessage } from "@/utils/message"
@@ -22,7 +25,9 @@ export function setupChatMessageHandlers(backgroundReady: () => Promise<unknown>
     const record = isChatRunning(data.chatId)
       ? await readConversation(data.chatId)
       : await readSettledConversation(data.chatId)
-    return record ? { id: record.id, messages: record.messages } : null
+    if (record) return { id: record.id, messages: record.messages }
+    const action = await storage.getItem<ChatActionSubject>(chatActionKey(data.chatId))
+    return action ? { id: data.chatId, messages: [], action } : null
   })
 
   onMessage("chatList", async () => await listConversations())

@@ -23,6 +23,8 @@ import { AutoFitTextarea, focusAtEnd, textEditKeyHandlers } from "./text-edit"
 
 /** What a selection card gives its footer so that a question about it can go to Chat. */
 export interface SelectionFollowUp {
+  /** What the question box says while it is empty, where a card has more to ask for than most. */
+  placeholder?: string
   /** The card as it is when the question is sent. */
   getCard: () => ChatFollowUpRequest["card"]
   /** The card is still being answered: a question waits until it is. */
@@ -125,6 +127,7 @@ export function SelectionFollowUpFooter({
   }, [stage])
 
   const canSend = !sending && !followUp.pending && question.trim() !== ""
+  const placeholder = followUp.placeholder ?? i18n.t("action.followUpPlaceholder")
 
   const back = () => setStage("back")
 
@@ -171,8 +174,8 @@ export function SelectionFollowUpFooter({
           ref={textareaRef}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder={i18n.t("action.followUpPlaceholder")}
-          aria-label={i18n.t("action.followUpPlaceholder")}
+          placeholder={placeholder}
+          aria-label={placeholder}
           // As tall as the buttons beside it on one line, so the footer keeps
           // its height until the question takes a second line.
           className="max-h-28 min-h-7 min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 py-1 shadow-none focus-visible:ring-0 dark:bg-transparent"

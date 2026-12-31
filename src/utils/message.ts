@@ -38,6 +38,7 @@ import type {
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
 import type { ActivePage, PageState } from "@/utils/chat/page-state"
 import type {
+  ChatActionSubject,
   ChatConversationSnapshot,
   ChatConversationSummary,
   ChatFollowUpRequest,
@@ -108,10 +109,7 @@ interface ProtocolMap {
   toggleSidePanel: (data?: { tab: { id: number; windowId?: number } }) => SidePanelToggleResult
   /** The page's Translate shortcut: shows Translate in the side panel for the sender's tab. */
   openSidePanelTool: (data: { tool: SidePanelToolId }) => boolean
-  /**
-   * The tool this window's panel was asked to show, by a shortcut, a follow-up, annotation mode's
-   * Ask Chat or a page's question, if it still waits; it is then gone.
-   */
+  /** The tool this window's panel was asked to show, if it still waits; it is then gone. */
   takeSidePanelTool: (data: { windowId: number }) => SidePanelToolRequest | null
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
   sidePanelToolRequested: () => void
@@ -147,6 +145,11 @@ interface ProtocolMap {
    * panel for the sender's tab, and sends nothing. `count` is how many annotations are drawn on it.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
+  /**
+   * From the options page: Chat opens in the side panel beside it, in a new conversation, and asks
+   * what the AI action should do. It sends nothing.
+   */
+  openChatForAction: (data: { subject: ChatActionSubject }) => ChatHighlightsOpenResult
   /**
    * To a tab's top frame, from the side panel's Chat: what is highlighted on its page, by the
    * reader's annotations and by a readfrog.app page's own pens, drawn or not.

@@ -33,6 +33,7 @@ import { createConversationRecord } from "@/utils/chat/store"
 import { chatSystemPrompt } from "@/utils/chat/system-prompt"
 import { estimateTokens } from "@/utils/chat/tokens"
 import { BackgroundStreamError } from "../../background-stream"
+import { createActionTools } from "../action-tools"
 import { createPageTools } from "../page-tools"
 import { toToolSet } from "../tools"
 import { readSettledConversation, startChatTurn } from "../turn"
@@ -111,6 +112,11 @@ vi.mock("../web-tools", () => ({
   createWebTools: vi.fn<() => ChatToolEntry[]>(() => state.webTools),
 }))
 
+// None, so that a step's size is the page tool's.
+vi.mock("../action-tools", () => ({
+  createActionTools: vi.fn<() => ChatToolEntry[]>(() => []),
+}))
+
 vi.mock("../notebook-tools", () => ({
   listNotebookTools: vi.fn<(signal: AbortSignal) => Promise<unknown[] | null>>(async (signal) =>
     state.listTools ? await state.listTools(signal) : [],
@@ -133,6 +139,7 @@ vi.mock("../call-preview", () => ({
 const READ_PAGE_SCHEMA = { type: "object", properties: {}, additionalProperties: true } as const
 
 vi.mock("../page-tools", () => ({
+  createPageReader: vi.fn<() => unknown>(() => ({})),
   createPageTools: vi.fn<() => ChatToolEntry[]>(() => [
     {
       name: "read_page",
@@ -542,6 +549,43 @@ describe("startChatTurn", () => {
               "</highlights>",
             ].join("\n"),
           },
+        ],
+      })
+    })
+
+    it("keeps the AI action a message is about and the paragraph of its selection, and tells the model the action", async () => {
+      const scripted = useModel([says("Here is a shorter one.")])
+      const { record } = await run({
+        type: "send",
+        chatId: "chat-1",
+        tabId: null,
+        trigger: "submit-message",
+        message: {
+          id: "u1",
+          role: "user",
+          parts: [
+            {
+              type: "data-action",
+              data: { kind: "change", actionId: "explain", name: "Explain", icon: "tabler:star" },
+            },
+            { type: "text", text: "Make it shorter" },
+            { type: "data-selection", data: { text: "frog", paragraph: "A frog sat on a log." } },
+          ],
+        },
+      })
+
+      expect(record.messages[0]!.parts).toEqual([
+        {
+          type: "data-action",
+          data: { kind: "change", actionId: "explain", name: "Explain", icon: "tabler:star" },
+        },
+        { type: "text", text: "Make it shorter" },
+        { type: "data-selection", data: { text: "frog", paragraph: "A frog sat on a log." } },
+      ])
+      expect(scripted.prompts[0]!.at(-1)).toMatchObject({
+        content: [
+          { type: "text", text: 'I want my "Explain" action changed:\nMake it shorter' },
+          { type: "text", text: expect.not.stringContaining("sat on a log") },
         ],
       })
     })
@@ -1133,10 +1177,10 @@ describe("startChatTurn", () => {
       expect(record.messages.map((message) => message.role)).toEqual(["user", "assistant"])
       expect(prompts[0]!.map((message) => message.role)).toEqual(["system", "user"])
       // The panel may be beside another tab by now: the page has to be the question's still.
-      expect(createPageTools).toHaveBeenCalledWith({
-        tabId: 7,
-        expected: { title: "Frogs", url: "https://example.com/frogs" },
-      })
+      expect(createPageTools).toHaveBeenCalledWith(
+        { tabId: 7, expected: { title: "Frogs", url: "https://example.com/frogs" } },
+        expect.anything(),
+      )
     })
 
     it("has nothing to answer in a conversation with no question", async () => {
@@ -2000,6 +2044,21 @@ describe("startChatTurn", () => {
       expect(state.readPage).not.toHaveBeenCalled()
       expect(lastAnswer().metadata?.turn).toEqual({ status: "waiting" })
     })
+
+    it.each([
+      ["allow", true],
+      ["ask", false],
+      ["off", false],
+    ] as const)(
+      "lets an AI action it tries have the page's text as it may read it itself: %s",
+      async (choice, mayReadPage) => {
+        state.choices = { read_page: choice }
+        useModel([says("Hello.")])
+        await run(submit("Hi"))
+
+        expect(createActionTools).toHaveBeenLastCalledWith(expect.objectContaining({ mayReadPage }))
+      },
+    )
 
     it("does not give the model a tool the user keeps from it", async () => {
       state.choices = { delete_notes: "off" }

@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "Videonun mətni oxunur"
       searchedTranscript: "Mətndə “$1” axtarıldı"
       searchingTranscript: "Mətndə “$1” axtarılır"
+      readingActions: "Süni intellekt əməliyyatlarınız oxunur"
+      readActions: "Süni intellekt əməliyyatlarınız oxundu"
+      readingAction: "“$1” oxunur"
+      readAction: "“$1” oxundu"
+      tryingVersion: "“$1” sınanır"
+      triedVersion: "“$1” sınandı"
+      tryingNewVersion: "Yeni versiya sınanır"
+      triedNewVersion: "Yeni versiya sınandı"
       page:
         readPage: "Səhifənin oxunması"
         readTranscript: "Videonun mətninin oxunması"
       web:
         readUrl: "Veb səhifənin ünvanla oxunması"
         webSearch: "Vebdə axtarış"
+      action:
+        readActions: "Süni intellekt əməliyyatlarının oxunması"
+        draftAction: "Süni intellekt əməliyyatının yeni versiyasının yaradılıb sınanması"
       notebook:
         listNotebases: "Notebase siyahısı"
         getNotebaseSchema: "Notebase sahələri"
@@ -234,6 +245,51 @@ sidePanel:
       alwaysAllowed: "Bundan sonra soruşmadan işləyəcək: $1"
       changeSetting: "Dəyiş"
       waiting: "Təsdiq gözləyir"
+    actionStart:
+      changeTitle: "“$1” nəyi fərqli etsin?"
+      newTitle: "Yeni əməliyyat seçdiyiniz mətnlə nə etsin?"
+      description: "Öz sözlərinizlə deyin. Sınamaq üçün bir cümlə yapışdıra bilərsiniz."
+      copyNote: "Söhbət surəti dəyişir. Orijinal qalır."
+      newAction: "Yeni süni intellekt əməliyyatı"
+      suggestions:
+        shorter: "Cavabları qısalt"
+        simpler: "Daha sadə sözlər işlət"
+        example: "Nümunə cümlə əlavə et"
+        formal: "Nəyin rəsmi, nəyin jarqon olduğunu de"
+        grammar: "Qrammatikanı izah et"
+        natural: "Təbii səslənsin deyə yenidən yaz"
+    actionVersion:
+      label:
+        new: "Yeni versiya"
+        newAction: "Yeni əməliyyat"
+        copy: "Sizin surətiniz"
+        earlier: "Əvvəlki versiya"
+        saved: "Yadda saxlanıldı"
+        unchanged: "Dəyişməyib"
+        outdated: "Köhnəlib"
+      triedOn: "“$1” ilə sınandı"
+      kind:
+        added: "Əlavə edildi"
+        changed: "Dəyişdirildi"
+        removed: "Silindi"
+      what:
+        name: "Ad"
+        icon: "İşarə"
+        instructions: "Necə cavab verir"
+        look: "Görünüş"
+        order: "Hissələrin sırası"
+      exactWords: "Dəqiq mətnə bax"
+      save: "Alətlər panelinə saxla"
+      undo: "Geri al"
+      undoRemoves: "Geri almaq bu əməliyyatı və onun parametrlərini silir."
+      orSay: "Və ya nəyin dəyişəcəyini deyin."
+      use: "İstifadə etmək üçün səhifədə mətn seçin və $1 işarəsinə basın."
+      useFromMenu: "İstifadə etmək üçün səhifədə mətn seçin, $1, sonra $2 işarəsinə basın."
+      copyNote: "Read Frog-un “$1” əməliyyatının yerini tutur. Orijinal parametrlərdə söndürülmüş halda qalır. Read Frog yenilikləri surətinizə çatmayacaq."
+      outdatedNote: "Bu versiya hazırlandıqdan sonra “$1” başqa yerdə dəyişdirilib və ya silinib. Bu versiyanı saxlamaq həmin dəyişikliyi ləğv edəcək."
+      notShown: "“$1” görünməyəcək: bu əməliyyatın kartının öz dizaynı var. Görmək üçün söhbətdən standart görünüş istəyin."
+      unlinked: "Bundan sonra saxladığınız qeydlərdə “$1” olmayacaq."
+      failed: "Dəyişikliyi yadda saxlamaq alınmadı. Yenidən cəhd edin."
     compaction:
       running: "Kontekst sıxılır"
       done: "Kontekst sıxıldı"
@@ -1174,6 +1230,12 @@ options:
           description: "Aşağıdakı təlimatı kopyalayıb istifadə etdiyiniz süni intellekt köməkçisinə (ChatGPT, Claude, DeepSeek, Kimi…) yapışdırın. Əvvəlcə nə istədiyinizi soruşacaq, sonra hər ayara nə yazmalı olduğunuzu deyəcək. Təlimatda bu əməliyyatın cari ayarları var, API açarları isə yoxdur."
           copy: "Təlimatı kopyala"
           copyFailed: "Təlimatı kopyalamaq mümkün olmadı. Yenidən cəhd edin."
+        chat:
+          change: "Bu əməliyyatı söhbətdə dəyiş"
+          describe: "Söhbətdə təsvir et"
+          describeDescription: "Nə istədiyinizi öz sözlərinizlə deyin."
+          copyPrompt: "Başqa süni intellekt üçün təlimatı kopyala"
+          unavailable: "Bu səhifənin yanında söhbəti açmaq mümkün deyil."
         icon: İşarə
         iconField:
           chooseAriaLabel: İşarə seç
@@ -2438,6 +2500,7 @@ action:
   addCustomAction: Fərdi süni intellekt əməliyyatı əlavə et
   askFollowUp: Əlavə sual ver
   followUpPlaceholder: Əlavə sual yazın
+  followUpActionPlaceholder: "Soruşun və ya nəyin dəyişəcəyini deyin"
   followUpSend: Söhbətdə soruş
   followUpBack: Geri
   followUpWaiting: Söhbətə göndərildi. Cavabı görmək üçün Read Frog yan panelini açın.
