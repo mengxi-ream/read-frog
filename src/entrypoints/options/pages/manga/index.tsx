@@ -80,7 +80,10 @@ function AutoTranslateItem() {
     >
       <PatternsTable
         patterns={autoTranslatePatterns}
-        onAddPattern={(typed) => addPattern(typedSitePattern(typed))}
+        onAddPattern={(typed) => {
+          const pattern = typedSitePattern(typed)
+          return pattern === null ? "notAddress" : addPattern(pattern)
+        }}
         onRemovePattern={removePattern}
         placeholderText={i18n.t("options.manga.autoTranslate.placeholder")}
         tableHeaderText={i18n.t("options.manga.autoTranslate.address")}

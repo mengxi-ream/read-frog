@@ -745,6 +745,7 @@ options:
     duplicate: Mẫu này đã có trong danh sách
     gluedWildcard: Dấu "*" phải thay cho trọn một phần của địa chỉ, ví dụ *.example.com hoặc example.*
     unsupported: Read Frog không khớp được địa chỉ này. Cổng và các giao thức ngoài http, https đều không được hỗ trợ.
+    notAddress: Đây không phải là địa chỉ trang web. Hãy nhập địa chỉ dạng example.com
   preference:
     title: Tùy chọn
     pageDescription: Đặt giao diện của Read Frog, nơi tiện ích hoạt động và cách cấu hình được đồng bộ, sao lưu.

@@ -1,8 +1,17 @@
 import { useCallback } from "react"
 import { getUserSitePatternError } from "@/utils/url-pattern"
 
-/** Why an add did or didn't land, so the caller can tell the user what happened. */
-export type AddPatternResult = "added" | "empty" | "duplicate" | "gluedWildcard" | "unsupported"
+/**
+ * Why an add did or didn't land, so the caller can tell the user what happened. `notAddress` is of
+ * the list of manga sites alone, which asks for one (`typedSitePattern`).
+ */
+export type AddPatternResult =
+  | "added"
+  | "empty"
+  | "duplicate"
+  | "gluedWildcard"
+  | "unsupported"
+  | "notAddress"
 
 /**
  * Add and remove helpers for the options pages' URL-pattern lists. Each list lives in a
@@ -13,8 +22,8 @@ export type AddPatternResult = "added" | "empty" | "duplicate" | "gluedWildcard"
  * A typed pattern is stored EXACTLY as typed. `example.com` is valid match-pattern syntax
  * meaning that exact host, and quietly widening it to `*.example.com` would be answering a
  * question the user did not ask — the row would then not say what they wrote. `sitePatternForHost`
- * does expand it in two other cases: the popup's per-site toggles, where the extension picks the
- * pattern itself, and the list of manga sites, which asks for an address (`typedSitePattern`).
+ * does expand it where the extension picks the pattern itself, such as the popup's per-site
+ * toggles, and in the list of manga sites, which asks for an address (`typedSitePattern`).
  */
 export function usePatternList(
   patterns: string[],
