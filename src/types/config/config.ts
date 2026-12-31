@@ -163,7 +163,7 @@ const mangaSchema = z
   .object({
     // Simple mode's switch: off, no manga button shows on any site.
     enabled: z.boolean(),
-    // The sites whose manga is translated as it opens, without a click on the button.
+    // The sites whose manga is to be translated as it opens, without a click on the button.
     autoTranslatePatterns: z.array(z.string()),
   })
   .default({ enabled: true, autoTranslatePatterns: [] })

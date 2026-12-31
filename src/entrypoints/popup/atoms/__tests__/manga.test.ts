@@ -9,7 +9,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { setPopupHost } from "../../host"
 import { toolbarPopupHost } from "../../host/toolbar"
-import { mangaTabAtom, setMangaStartsByItselfAtom } from "../manga"
+import { mangaTabAtom, NO_MANGA_TAB, setMangaStartsByItselfAtom } from "../manga"
 
 const setMangaEnabled = vi.fn<PopupHost["setMangaEnabled"]>()
 const close = vi.fn<PopupHost["close"]>()
@@ -28,7 +28,7 @@ async function openPopup(url: string, tab: Partial<MangaTabState> = {}, patterns
   })
   const store = createStore()
   store.set(configAtom, config)
-  store.set(mangaTabAtom, { available: true, enabled: false, startsByItself: false, ...tab })
+  store.set(mangaTabAtom, { ...NO_MANGA_TAB, available: true, ...tab })
   return {
     flip: (checked: boolean) => store.set(setMangaStartsByItselfAtom, checked),
     tab: () => store.get(mangaTabAtom),
@@ -42,6 +42,7 @@ beforeEach(() => {
     available: true,
     enabled: true,
     startsByItself: true,
+    adapted: false,
   }))
 })
 
@@ -63,7 +64,7 @@ describe("always translate manga here", () => {
 
   // The page says what is missing, a login or pages, where the popup would be over it.
   it("closes when the page can't be translated", async () => {
-    setMangaEnabled.mockResolvedValue({ available: true, enabled: false, startsByItself: true })
+    setMangaEnabled.mockResolvedValue({ ...NO_MANGA_TAB, available: true, startsByItself: true })
     const popup = await openPopup("https://shonenjumpplus.com/episode/1")
     await popup.flip(true)
 

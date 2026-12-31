@@ -99,7 +99,7 @@ describe("the popup in a page", () => {
       { enabled: false },
       { tabId: 7, frameId: 0 },
     )
-    const mangaTab = { available: true, enabled: false, startsByItself: false }
+    const mangaTab = { available: true, enabled: false, startsByItself: false, adapted: false }
     vi.mocked(sendMessage).mockResolvedValue(mangaTab)
     await expect(ask("getOwnTabMangaState", { tab, frameId: 4 })).resolves.toEqual(mangaTab)
     expect(sendMessage).toHaveBeenLastCalledWith("getMangaTabState", undefined, {
@@ -112,6 +112,11 @@ describe("the popup in a page", () => {
       { enabled: true },
       { tabId: 7, frameId: 0 },
     )
+    await ask("undoOwnTabMangaAdaptation", { tab, frameId: 4 })
+    expect(sendMessage).toHaveBeenLastCalledWith("undoMangaAdaptation", undefined, {
+      tabId: 7,
+      frameId: 0,
+    })
     await ask("toggleOwnTabPageTranslationDiagnostics", { tab, frameId: 4 })
     expect(sendMessage).toHaveBeenLastCalledWith("togglePageTranslationDiagnostics", undefined, {
       tabId: 7,

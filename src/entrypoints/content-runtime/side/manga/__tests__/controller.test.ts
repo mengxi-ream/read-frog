@@ -58,7 +58,8 @@ let curtain: string | null = null
 /** What the reader's list of the sites translated as they open has for an address. */
 let listedAs: (url: string) => string[] = () => []
 
-vi.mock("@/utils/manga/site", () => ({
+vi.mock("@/utils/manga/site", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/manga/site")>()),
   getAutoTranslatePatterns: (_config: unknown, url: string) => listedAs(url),
   getMangaSite: (_config: unknown, url: string) =>
     new URL(url).pathname === "/title"
@@ -99,6 +100,7 @@ vi.mock("../overlay", () => ({
     }
     setBar() {}
     setCovered() {}
+    setFramed() {}
     setNear(near: boolean) {
       setNearMock(this.element, near)
     }

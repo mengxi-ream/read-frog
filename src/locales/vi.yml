@@ -2985,6 +2985,19 @@ manga:
       description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
     credit:
       description: "Dịch manga cũng dùng hạn mức này. Bạn có thể dịch tiếp khi hạn mức được đặt lại."
+  adapt:
+    question: "Các ảnh được đóng khung có phải là trang truyện không?"
+    cost: "Bạn đọc đến đâu, dịch đến đó. Mỗi ảnh có chữ tính ít nhất là 1 trang."
+    costAndKeep: "Bạn đọc đến đâu, dịch đến đó. Mỗi ảnh có chữ tính ít nhất là 1 trang. Khi dịch được, trang web này sẽ được ghi nhớ."
+    start: "Bắt đầu dịch"
+    "no": "Không phải"
+    notFound: "Hãy đợi ảnh hiện ra hoặc lật trang rồi thử lại."
+    unreadable:
+      title: "Chưa dịch được truyện trên trang web này"
+      canvas: "Trang web không cho tiện ích đọc ảnh truyện."
+      strips: "Trang web cắt mỗi trang thành nhiều dải, tiện ích chưa ghép lại được."
+      feedback: "Báo cho chúng tôi về trang web này"
+    undo: "Không tự nhận diện trang web này nữa"
   toast:
     notFound:
       title: "Chưa tìm thấy trang manga nào trên trang này"

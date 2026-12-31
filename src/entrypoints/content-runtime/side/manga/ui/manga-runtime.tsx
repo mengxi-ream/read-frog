@@ -24,9 +24,13 @@ export function MangaRuntime() {
     const removeEnableListener = onMessage("setMangaEnabled", ({ data }) =>
       controller.setEnabledFromPopup(data.enabled),
     )
+    const removeUndoListener = onMessage("undoMangaAdaptation", () =>
+      controller.undoAdaptationFromPopup(),
+    )
     return () => {
       removeStateListener()
       removeEnableListener()
+      removeUndoListener()
     }
   }, [controller])
 

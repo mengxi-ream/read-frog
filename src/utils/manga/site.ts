@@ -32,7 +32,7 @@ export interface MangaSite {
 }
 
 /** A site's front page, where its rules find nothing but covers and banners. */
-function isFrontPage(url: string): boolean {
+export function isFrontPage(url: string): boolean {
   const { pathname, search, hash } = new URL(url)
   return pathname === "/" && !search && !hash
 }
@@ -100,7 +100,7 @@ export function getMangaSite(config: Config, url: string): MangaSite | null {
   )
 }
 
-/** The patterns of the reader's list that have `url`: with one, its manga is translated by itself. */
+/** The patterns of the reader's list that have `url`; none where it isn't on the list. */
 export function getAutoTranslatePatterns(config: Config, url: string): string[] {
   return config.manga.autoTranslatePatterns.filter((pattern) => urlMatchesPattern(url, pattern))
 }

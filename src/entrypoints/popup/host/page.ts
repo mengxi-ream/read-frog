@@ -27,6 +27,7 @@ export function createPagePopupHost({
     togglePageTranslationDiagnostics: () => sendMessage("toggleOwnTabPageTranslationDiagnostics"),
     getMangaTabState: () => sendMessage("getOwnTabMangaState"),
     setMangaEnabled: (_tabId, enabled) => sendMessage("setOwnTabMangaEnabled", { enabled }),
+    undoMangaAdaptation: () => sendMessage("undoOwnTabMangaAdaptation"),
     // The gear that opened it runs in the page.
     canScriptTab: async () => true,
     close: (options) => post({ type: "close", ...options }),

@@ -2978,6 +2978,19 @@ manga:
       description: "Qalan səhifə: $1. Bu uzun şəkil $2 səhifə sayılır."
     credit:
       description: "Manqa tərcüməsi də bu kvotadan istifadə edir. Kvota yenilənəndə davam edə bilərsiniz."
+  adapt:
+    question: "Çərçivəyə alınan şəkillər manqa səhifələridir?"
+    cost: "Siz oxuduqca səhifələr tərcümə olunur. Mətni olan hər şəkil ən azı 1 səhifə sayılır."
+    costAndKeep: "Siz oxuduqca səhifələr tərcümə olunur. Mətni olan hər şəkil ən azı 1 səhifə sayılır. Bir səhifə tərcümə olunandan sonra bu sayt yadda saxlanılır."
+    start: "Tərcüməyə başla"
+    "no": "Xeyr"
+    notFound: "Şəkillərin görünməsini gözləyin və ya səhifəni çevirin, sonra yenidən cəhd edin."
+    unreadable:
+      title: "Bu saytdakı manqanı hələ tərcümə etmək olmur"
+      canvas: "Sayt genişləndirmələrə manqa səhifələrini oxumağa icazə vermir."
+      strips: "Sayt hər səhifəni çoxlu zolağa bölür, genişləndirmə isə onları hələ birləşdirə bilmir."
+      feedback: "Bu sayt haqqında bizə bildirin"
+    undo: "Bu saytı daha tanıma"
   toast:
     notFound:
       title: "Bu səhifədə hələ manqa səhifəsi tapılmadı"

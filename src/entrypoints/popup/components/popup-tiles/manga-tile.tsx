@@ -7,7 +7,10 @@ import { mangaTabAtom } from "../../atoms/manga"
 import { popupHost } from "../../host"
 import { TileButton, TileTooltipContent } from "./tile"
 
-/** Manga translation on a manga site's reading page, on or off, as the page's own manga button. */
+/**
+ * Manga translation on a manga site's reading page, on or off, as the page's own manga button; and
+ * on one that only looks like it, where the page asks first.
+ */
 export function MangaTile() {
   const [state, setState] = useAtom(mangaTabAtom)
   const toggle = useMutation({
@@ -18,9 +21,9 @@ export function MangaTile() {
     },
     onSuccess: (next, { byKeyboard }) => {
       setState(next)
-      // What happens next is on the page: the translation, or a dialog to log in. After a click
-      // the page has the keyboard too, as after one on its own manga button: with the focus on
-      // the gear, Space would open the popup again instead of reading on.
+      // What happens next is on the page: the translation, the question, or a dialog to log in.
+      // After a click the page has the keyboard too, as after one on its own manga button: with
+      // the focus on the gear, Space would open the popup again instead of reading on.
       popupHost().close({ returnFocus: byKeyboard })
     },
     meta: { suppressToast: true },

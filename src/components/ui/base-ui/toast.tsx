@@ -27,6 +27,8 @@ type ToastData = {
   tooltipStyle?: boolean
   /** More buttons after `actionProps`'s; with them, all sit under the description. */
   secondaryActions?: ReadonlyArray<{ children: ReactNode; onClick: () => void }>
+  /** Puts `actionProps`'s button there without others too: a long one beside the text squeezes it. */
+  actionBelow?: boolean
 }
 
 export type ToastPosition =
@@ -101,8 +103,8 @@ function FullToastContent({
   toast: Toast.Root.ToastObject
   stacked?: boolean
 }): ReactElement {
-  const secondaryActions = (toast.data as ToastData | undefined)?.secondaryActions ?? []
-  const hasSecondary = secondaryActions.length > 0
+  const { secondaryActions = [], actionBelow = false } = (toast.data ?? {}) as ToastData
+  const areBelow = actionBelow || secondaryActions.length > 0
   return (
     <Toast.Content
       data-slot="toast-content"
@@ -122,7 +124,7 @@ function FullToastContent({
           data-slot="toast-description"
           className="text-sm [overflow-wrap:anywhere] text-muted-foreground"
         />
-        {hasSecondary && toast.actionProps ? (
+        {areBelow && toast.actionProps ? (
           <div className="mt-2 flex flex-wrap gap-2">
             <Toast.Action data-slot="toast-action" render={ACTION_RENDER}>
               {toast.actionProps.children}
@@ -143,7 +145,7 @@ function FullToastContent({
           </div>
         ) : null}
       </div>
-      {toast.actionProps && !hasSecondary ? (
+      {toast.actionProps && !areBelow ? (
         <Toast.Action data-slot="toast-action" render={ACTION_RENDER} className="-mt-1 shrink-0">
           {toast.actionProps.children}
         </Toast.Action>

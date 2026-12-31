@@ -3127,6 +3127,19 @@ manga:
       description: "Pages left: $1. This long page counts as $2."
     credit:
       description: "Translating manga uses some of it too. It can go on once the quota resets."
+  adapt:
+    question: "Are the framed pictures the manga pages?"
+    cost: "Pages are translated as you read. Each one with text counts as at least 1 page."
+    costAndKeep: "Pages are translated as you read. Each one with text counts as at least 1 page. This site is remembered once a page is translated."
+    start: "Start translating"
+    "no": "No"
+    notFound: "Wait for the pictures to show up, or turn the page, then try again."
+    unreadable:
+      title: "The manga on this site can't be translated yet"
+      canvas: "The site doesn't let extensions read its manga pages."
+      strips: "The site cuts each page into many strips, which the extension can't put together yet."
+      feedback: "Tell us about this site"
+    undo: "Stop recognizing this site"
   toast:
     notFound:
       title: "No manga pages found on this page yet"

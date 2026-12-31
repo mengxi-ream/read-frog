@@ -181,9 +181,25 @@ export type MangaPrepareResult =
 
 /** A tab's manga translation, as the popup shows it. */
 export interface MangaTabState {
-  /** A reading page of a supported site, and an account the server lets use manga translation. */
+  /**
+   * A reading page of a supported site, or one that looks like a chapter, and an account the
+   * server lets use manga translation.
+   */
   available: boolean
   enabled: boolean
-  /** The site is on the reader's list: its manga is translated as it opens. */
+  /**
+   * The site is on the reader's list: its manga is translated as it opens, but where none of our
+   * rules works, only once the reader had the site adapted.
+   */
   startsByItself: boolean
+  /** The reader had this site adapted: it can be undone from the popup. */
+  adapted: boolean
 }
+
+/**
+ * What came of adapting to a site none of our rules works on. `started`: the reader said the
+ * framed pictures are the pages; `declined`: they said no, or closed the question; `translated`:
+ * its first page was; `blocked`: the site keeps its pictures from us; `unreadable`: it draws or
+ * cuts its pages in a way that can't be read, which the reader was told.
+ */
+export type MangaAdaptation = "started" | "declined" | "translated" | "blocked" | "unreadable"

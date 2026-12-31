@@ -4,6 +4,7 @@ import {
   IconHelpCircle,
   IconMail,
   IconMessageCircle,
+  IconPhotoOff,
   IconRss,
   IconStar,
   IconStethoscope,
@@ -28,7 +29,9 @@ import { resolveUiLocale } from "@/utils/i18n/locale-map"
 import { openInNewTab } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { getReviewUrl } from "@/utils/utils"
+import { mangaTabAtom } from "../atoms/manga"
 import { diagnoseCurrentPage } from "../diagnose-page"
+import { popupHost } from "../host"
 import { useLatestBlogPost } from "./use-latest-blog-post"
 
 const DISCORD_INVITE_URL = "https://discord.gg/ej45e3PezJ"
@@ -37,6 +40,14 @@ const WECHAT_QR_URL = `${GITHUB_REPO_URL}/blob/main/assets/wechat-account.jpg`
 
 function openExternal(url: string) {
   void openInNewTab(url)
+}
+
+async function undoMangaAdaptation() {
+  const host = popupHost()
+  const tab = await host.readTab()
+  if (tab) await host.undoMangaAdaptation(tab.id)
+  // The page shows what came of it: its manga button is gone.
+  host.close()
 }
 
 /** Marks a blog post the user has not opened yet, on the menu's trigger and on its item. */
@@ -54,6 +65,7 @@ export function MoreMenu() {
   const locale = resolveUiLocale(uiLanguage)
   const latestBlogPost = useLatestBlogPost()
   const reviewUrl = getReviewUrl("popup")
+  const isAdaptedMangaSite = useAtomValue(mangaTabAtom).adapted
 
   return (
     <DropdownMenu>
@@ -75,6 +87,15 @@ export function MoreMenu() {
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-fit">
+        {isAdaptedMangaSite && (
+          <>
+            <DropdownMenuItem onClick={() => void undoMangaAdaptation()} className="cursor-pointer">
+              <IconPhotoOff className="size-4" />
+              {i18n.t("manga.adapt.undo")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuGroup>
           <DropdownMenuLabel>{i18n.t("popup.more.help")}</DropdownMenuLabel>
 

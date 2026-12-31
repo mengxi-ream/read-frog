@@ -33,6 +33,7 @@ beforeEach(async () => {
     available: false,
     enabled: false,
     startsByItself: false,
+    adapted: false,
   })
   await storage.setItem("local:config", storedConfig())
   await storage.setMeta("local:config", { schemaVersion: CONFIG_SCHEMA_VERSION })
@@ -113,8 +114,8 @@ describe("readPopupStartupState", () => {
 })
 
 describe("whether the popup is on a manga page", () => {
-  const MANGA = { available: true, enabled: false, startsByItself: true }
-  const NO_MANGA = { available: false, enabled: false, startsByItself: false }
+  const MANGA = { available: true, enabled: false, startsByItself: true, adapted: false }
+  const NO_MANGA = { available: false, enabled: false, startsByItself: false, adapted: false }
 
   beforeEach(() => {
     vi.useFakeTimers()

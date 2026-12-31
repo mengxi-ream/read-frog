@@ -2990,6 +2990,19 @@ manga:
       description: "還剩 $1 頁，這張長圖算 $2 頁。"
     credit:
       description: "翻譯漫畫也會用到這份額度，重設後可以接著翻。"
+  adapt:
+    question: "框出來的是漫畫頁嗎？"
+    cost: "讀到哪翻到哪，有字的每張至少算 1 頁。"
+    costAndKeep: "讀到哪翻到哪，有字的每張至少算 1 頁。翻好後會記住這個網站。"
+    start: "開始翻譯"
+    "no": "不是"
+    notFound: "等圖片出來，或者翻一頁，再點一次。"
+    unreadable:
+      title: "這個網站的漫畫暫時翻不了"
+      canvas: "它不讓擴充功能讀取漫畫圖片。"
+      strips: "它把每一頁切成了很多條，擴充功能還拼不起來。"
+      feedback: "回報這個網站"
+    undo: "不再自動識別這個網站"
   toast:
     notFound:
       title: "這一頁還沒找到漫畫圖片"

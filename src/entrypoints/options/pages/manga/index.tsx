@@ -64,7 +64,7 @@ function PagesLeft() {
   )
 }
 
-/** The sites whose manga is translated as it opens; the popup has a switch for the one it is on. */
+/** The sites to translate as they open; the popup has a switch for the one it is on. */
 function AutoTranslateItem() {
   const [{ autoTranslatePatterns }, setManga] = useAtom(configFieldsAtomMap.manga)
   const { addPattern, removePattern } = usePatternList(autoTranslatePatterns, (patterns) => {

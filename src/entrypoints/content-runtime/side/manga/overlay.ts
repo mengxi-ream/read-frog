@@ -83,6 +83,14 @@ const HOST_CSS = `
 .rf-frame.rf-drawing {
   overflow: hidden;
 }
+.rf-frame[data-framed]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--rf-accent);
+  outline: 2px solid white;
+  outline-offset: -6px;
+}
 .rf-bands,
 .rf-bands > canvas {
   position: absolute;
@@ -268,6 +276,7 @@ export class MangaPageOverlay {
   private near = true
   private covered = false
   private peeking = false
+  private framed = false
   private visible = false
   private barState: "none" | "waiting" | "out" = "none"
   /**
@@ -339,11 +348,20 @@ export class MangaPageOverlay {
     const had = this.barState !== "none"
     this.barState = state
     if (state === "none") {
-      this.bar.host.remove()
+      if (!this.framed) this.bar.host.remove()
       return
     }
     if (!had) this.place(true)
     this.placeBar()
+  }
+
+  /** Whether the page has a frame around it, as the reader is asked if it is one. */
+  setFramed(framed: boolean) {
+    if (framed === this.framed) return
+    this.framed = framed
+    this.bar.frame.toggleAttribute("data-framed", framed)
+    if (framed) this.place(true)
+    else if (this.barState === "none") this.bar.host.remove()
   }
 
   setPeeking(peeking: boolean) {
@@ -453,6 +471,7 @@ export class MangaPageOverlay {
     const container = outerContainer(element)
     const moved = [this.joinDrawing(container), this.joinBar(container)].includes(true)
     if (full || moved || !this.surroundings) this.surroundings = this.lookAround(container)
+    if (this.framed) bar.setZIndex(this.surroundings.zIndex)
 
     const { rect, toLayer: toDrawing } = drawing.measure(element)
     const style = getComputedStyle(element)
@@ -500,7 +519,8 @@ export class MangaPageOverlay {
   }
 
   private joinBar(container: Element): boolean {
-    if (this.barState === "none" || this.bar.host.parentNode === container) return false
+    const isEmpty = this.barState === "none" && !this.framed
+    if (isEmpty || this.bar.host.parentNode === container) return false
     container.append(this.bar.host)
     return true
   }

@@ -2985,6 +2985,19 @@ manga:
       description: "Kalan sayfa: $1. Bu uzun görsel $2 sayfa sayılır."
     credit:
       description: "Manga çevirisi de bu kotadan kullanır. Kota sıfırlanınca devam edebilirsiniz."
+  adapt:
+    question: "Çerçevelenen resimler manga sayfaları mı?"
+    cost: "Sayfalar siz okudukça çevrilir. Metin içeren her resim en az 1 sayfa sayılır."
+    costAndKeep: "Sayfalar siz okudukça çevrilir. Metin içeren her resim en az 1 sayfa sayılır. Bir sayfa çevrilince bu site hatırlanır."
+    start: "Çevirmeye başla"
+    "no": "Hayır"
+    notFound: "Resimlerin görünmesini bekleyin ya da sayfayı çevirin, sonra yeniden deneyin."
+    unreadable:
+      title: "Bu sitedeki manga henüz çevrilemiyor"
+      canvas: "Site, uzantıların manga sayfalarını okumasına izin vermiyor."
+      strips: "Site her sayfayı birçok şeride bölüyor; uzantı bunları henüz birleştiremiyor."
+      feedback: "Bu siteyi bize bildirin"
+    undo: "Bu siteyi artık tanıma"
   toast:
     notFound:
       title: "Bu sayfada henüz manga sayfası bulunamadı"

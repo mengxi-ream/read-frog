@@ -2990,6 +2990,19 @@ manga:
       description: "还剩 $1 页，这张长图算 $2 页。"
     credit:
       description: "翻译漫画也会用到这份额度，重置后可以接着翻。"
+  adapt:
+    question: "框出来的是漫画页吗？"
+    cost: "读到哪翻到哪，有字的每张至少算 1 页。"
+    costAndKeep: "读到哪翻到哪，有字的每张至少算 1 页。翻成后会记住这个网站。"
+    start: "开始翻译"
+    "no": "不是"
+    notFound: "等图片出来，或者翻一页，再点一次。"
+    unreadable:
+      title: "这个网站的漫画暂时翻不了"
+      canvas: "它不让扩展读取漫画图片。"
+      strips: "它把每一页切成了很多条，扩展还拼不起来。"
+      feedback: "反馈这个网站"
+    undo: "不再自动识别这个网站"
   toast:
     notFound:
       title: "这一页还没找到漫画图片"

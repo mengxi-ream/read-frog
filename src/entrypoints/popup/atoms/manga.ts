@@ -9,6 +9,7 @@ export const NO_MANGA_TAB: MangaTabState = {
   available: false,
   enabled: false,
   startsByItself: false,
+  adapted: false,
 }
 
 /** Hydrated before the first render, so the tile it decides never changes under the pointer. */
@@ -20,9 +21,9 @@ export const isMangaPageAtom = atom(
 )
 
 /**
- * Puts this site on the list of those whose manga is translated as it opens, or takes it off.
- * Once on the list, the page the popup is over is translated too: a site that comes on the list
- * starts nothing in the pages open by then.
+ * Puts this site on the reader's list (`startsByItself`), or takes it off. Once on the list, manga
+ * translation is turned on in the page the popup is over too, as by the tile: a site that comes on
+ * the list starts nothing in the pages open by then.
  */
 export const setMangaStartsByItselfAtom = atom(null, async (get, set, checked: boolean) => {
   const host = popupHost()
@@ -38,6 +39,7 @@ export const setMangaStartsByItselfAtom = atom(null, async (get, set, checked: b
   if (!checked || get(mangaTabAtom).enabled) return
   const { enabled } = await host.setMangaEnabled(tab.id, true)
   set(mangaTabAtom, (state) => ({ ...state, enabled }))
-  // The page says what is missing: a login, or pages. The popup would be over it.
+  // The page says what is missing, a login or pages, or asks which pictures are the pages. The
+  // popup would be over it.
   if (!enabled) host.close({ returnFocus: false })
 })

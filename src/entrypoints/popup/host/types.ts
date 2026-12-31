@@ -37,6 +37,7 @@ export interface PopupHost {
   togglePageTranslationDiagnostics: (tabId: number) => Promise<void>
   getMangaTabState: (tabId: number) => Promise<MangaTabState>
   setMangaEnabled: (tabId: number, enabled: boolean) => Promise<MangaTabState>
+  undoMangaAdaptation: (tabId: number) => Promise<void>
   /** Whether the extension can run scripts in the tab's page, as it could after a refresh. */
   canScriptTab: (tabId: number) => Promise<boolean>
   /**

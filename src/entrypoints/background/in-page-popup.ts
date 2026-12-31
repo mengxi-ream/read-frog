@@ -103,6 +103,9 @@ export function setupInPagePopupMessageHandler({
   registerMessageHandler("setOwnTabMangaEnabled", ({ sender, data }) =>
     sendMessage("setMangaEnabled", data, { tabId: senderTabId(sender), ...TOP_FRAME }),
   )
+  registerMessageHandler("undoOwnTabMangaAdaptation", ({ sender }) =>
+    sendMessage("undoMangaAdaptation", undefined, { tabId: senderTabId(sender), ...TOP_FRAME }),
+  )
   registerMessageHandler("toggleOwnTabPageTranslationDiagnostics", ({ sender }) =>
     sendMessage("togglePageTranslationDiagnostics", undefined, {
       tabId: senderTabId(sender),

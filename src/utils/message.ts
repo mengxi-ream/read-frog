@@ -72,6 +72,7 @@ import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type {
+  MangaAdaptation,
   MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
@@ -198,6 +199,7 @@ interface ProtocolMap {
   setOwnTabDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
   getOwnTabMangaState: () => MangaTabState
   setOwnTabMangaEnabled: (data: { enabled: boolean }) => MangaTabState
+  undoOwnTabMangaAdaptation: () => void
   toggleOwnTabPageTranslationDiagnostics: () => void
   // config
   getInitialConfig: () => Config | null
@@ -223,6 +225,12 @@ interface ProtocolMap {
   getMangaTabMemory: () => MangaTabMemory
   changeMangaTabMemory: (data: MangaTabChange) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
+  /** Keeps the shapes of a chapter's address (utils/manga/adapted-sites.ts). */
+  keepAdaptedMangaSite: (data: { shapes: string[] }) => void
+  /** Forgets all shapes of the site that one is of. */
+  forgetAdaptedMangaSite: (data: { shape: string }) => void
+  /** `ruleId`: the built-in rule for the site, which found no page there. */
+  reportMangaAdaptation: (data: { result: MangaAdaptation; ruleId: string | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void
   /** A canvas page's source file the page may not fetch, as base64. */
@@ -230,6 +238,7 @@ interface ProtocolMap {
   // to a tab's top frame, for the popup
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState
+  undoMangaAdaptation: () => void
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left
