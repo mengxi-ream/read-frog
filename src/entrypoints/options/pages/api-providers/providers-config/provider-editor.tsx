@@ -442,7 +442,7 @@ function AssignmentRow({
   const label = (
     <label className="flex w-fit items-center gap-2">
       <Switch checked={checked} disabled={checked || disabled} onCheckedChange={onCheckedChange} />
-      <span id={nameId} className="text-sm">
+      <span id={nameId} className="text-sm wrap-anywhere">
         {children}
       </span>
       {upgradeTo && <UpgradePlanBadge plan={upgradeTo} />}
@@ -453,7 +453,9 @@ function AssignmentRow({
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      {label}
+      {/* The name wraps before the control goes under it. 120px is the switch and the longest word
+          of a feature's name, in any interface language. */}
+      <div className="min-w-30 flex-1">{label}</div>
       {renderTrailing(nameId)}
     </div>
   )

@@ -30,9 +30,9 @@ export function TranslateControls() {
   }, [hasArm, shownArm])
 
   return (
-    // The buttons the popup is for: 48 high on a phone, whichever arm shows. The test arm's one
-    // button also holds the mode's name, so its text is smaller: bigger cuts "Show Original" in
-    // Russian.
+    // The buttons the popup is for: 48 high in a phone's toolbar popup, in both arms. The test
+    // arm's one button also holds the mode's name, so its text is smaller: bigger cuts "Show
+    // Original" in Russian.
     <div
       className={cn(
         "touch-wide:[&_button]:h-12",
