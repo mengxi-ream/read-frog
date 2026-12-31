@@ -45,15 +45,17 @@ export function BuiltInRuleRow({ rule }: { rule: SiteRule }) {
   }
 
   return (
-    <Collapsible className="group/site-rule">
+    <Collapsible className="group/site-rule @container">
       <div className="flex items-center gap-2 px-3 py-2">
         <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
           <IconChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-open/site-rule:rotate-90" />
-          <code className="shrink-0 text-xs">{rule.id}</code>
+          <code className="truncate text-xs @lg:shrink-0">{rule.id}</code>
           {rule.description && (
-            <span className="truncate text-xs text-muted-foreground">{rule.description}</span>
+            <span className="hidden truncate text-xs text-muted-foreground @lg:block">
+              {rule.description}
+            </span>
           )}
-          <span className="ml-auto flex shrink-0 items-center gap-1">
+          <span className="ml-auto hidden shrink-0 items-center gap-1 @lg:flex">
             {matches.slice(0, VISIBLE_MATCH_BADGES).map((pattern) => (
               <Badge key={pattern} variant="secondary">
                 <span className="max-w-40 truncate">{pattern}</span>
