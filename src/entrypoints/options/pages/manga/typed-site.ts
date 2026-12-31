@@ -1,10 +1,10 @@
 import { sitePatternForHost } from "@/utils/url-pattern"
 
 /**
- * The pattern for a site typed or pasted into the manga list: like the popup's switch, everything
- * on it. The other lists of websites keep what was typed, a pattern; this one asks for an address,
- * and browsers leave out of the one they show the `www.` that most manga sites have. Null for what
- * is no address, such as a site's name: its row would match no page, and nothing would say so.
+ * The pattern for a site typed or pasted into the manga list: its host and everything under it.
+ * The other lists of websites keep what was typed, a pattern; this one asks for an address. A
+ * `www.` comes off, or the site's other hosts, such as its `m.` one, would be left out. Null for
+ * what is no address, such as a site's name: its row would match no page, and nothing would say so.
  */
 export function typedSitePattern(typed: string): string | null {
   const text = typed.trim()

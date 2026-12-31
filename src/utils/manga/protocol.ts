@@ -179,7 +179,7 @@ export type MangaPrepareResult =
   /** The server couldn't tell: it is let try, and each page then says. */
   | { kind: "unknown" }
 
-/** A tab's manga translation, as the popup's tile shows it. */
+/** A tab's manga translation, as the popup shows it. */
 export interface MangaTabState {
   /** A reading page of a supported site, and an account the server lets use manga translation. */
   available: boolean

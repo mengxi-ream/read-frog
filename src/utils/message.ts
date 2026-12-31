@@ -224,7 +224,7 @@ interface ProtocolMap {
   recordMangaCanvases: () => void
   /** A canvas page's source file the page may not fetch, as base64. */
   fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
-  // to a tab's top frame, for the popup's tile
+  // to a tab's top frame, for the popup
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState
   // glossary — the terms live in IndexedDB, which a content script cannot open,

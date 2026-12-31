@@ -34,9 +34,9 @@ function GroupTitle({ children }: { children: string }) {
 
 /**
  * The switches that used to sit under the translate button, in a drawer like simple mode's:
- * this site's (Read Frog off here, always translate it, or its manga) and page translation's hover
+ * this site's (Read Frog off here, always translate it) and page translation's hover
  * translation. Always there, as turning Read Frog off on a site has to be found whatever
- * simple mode turned off.
+ * simple mode turned off. On a manga page there is one more switch, for the site's manga.
  */
 export function TranslationSettingsTile() {
   const pageTranslationOn = useFeatureOn("pageTranslation")
