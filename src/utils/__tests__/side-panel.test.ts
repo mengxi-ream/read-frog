@@ -18,13 +18,14 @@ const SAFARI_IPHONE =
 function browserAt(
   build: "chrome" | "edge" | "firefox" | "safari",
   userAgent: string,
-  extra: { userAgentData?: object; maxTouchPoints?: number } = {},
+  extra: { userAgentData?: object; maxTouchPoints?: number; platform?: string } = {},
 ) {
   vi.stubEnv("BROWSER", build)
   vi.stubGlobal("navigator", {
     userAgent,
     userAgentData: extra.userAgentData,
     maxTouchPoints: extra.maxTouchPoints ?? 0,
+    platform: extra.platform ?? "",
   })
 }
 
@@ -53,6 +54,24 @@ describe("hasSidePanel", () => {
     expect(hasSidePanel()).toBe(false)
     browserAt("firefox", FIREFOX_ANDROID)
     expect(hasSidePanel()).toBe(false)
+  })
+
+  it("is false on Android in a tab that asks for the desktop site, as Linux does", () => {
+    const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)"
+    const edge = `${LINUX} Chrome/159.0.0.0 Safari/537.36 EdgA/159.0.0.0`
+    const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"
+    const userAgentData = { mobile: false, platform: "Linux" }
+    const phone = { maxTouchPoints: 5, platform: "Linux armv81" }
+
+    browserAt("edge", edge, { ...phone, userAgentData })
+    expect(hasSidePanel()).toBe(false)
+    browserAt("firefox", firefox, phone)
+    expect(hasSidePanel()).toBe(false)
+
+    for (const platform of ["Linux x86_64", "Linux aarch64"]) {
+      browserAt("firefox", firefox, { maxTouchPoints: 10, platform })
+      expect(hasSidePanel(), `a laptop with a touch screen, ${platform}`).toBe(true)
+    }
   })
 
   it("is false on an iPhone, and on an iPad, which says it is a Mac", () => {
