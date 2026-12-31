@@ -31,6 +31,7 @@ import {
   ADAPTED_SITES_KEY,
   addressShapes,
   areOfOneSite,
+  chapterAddress,
   readAdaptedSites,
   shapesToKeep,
 } from "@/utils/manga/adapted-sites"
@@ -406,6 +407,13 @@ export class MangaController {
   private stopHearingKept: (() => void) | undefined
   /** The shapes of `url`. */
   private shapes: readonly string[] = []
+  /** The chapter of `url` (`chapterAddress`). */
+  private chapter = ""
+  /**
+   * The chapters where the reader said no in this tab. A yes in another tab adds their shape to
+   * `adapted`, and must start nothing here: they have answered for these.
+   */
+  private readonly declined = new Set<string>()
   /** The shape of the address the reader is being asked about. */
   private asking: string | null = null
   /** Those the reader said yes to, of an address none of whose pages is translated yet. */
@@ -579,6 +587,7 @@ export class MangaController {
     }
     this.url = href
     this.shapes = addressShapes(href)
+    this.chapter = chapterAddress(href)
     // What was said of the last address isn't true of this one. A question is about all addresses of
     // its shape: a chapter's next page, and other chapters too.
     if (this.asking === null) {
@@ -1048,7 +1057,7 @@ export class MangaController {
     const pointedAt = this.ruledPictures(site).filter((element) => this.isCandidate(element, site))
     const ruled = withoutCovers(new Set(pointedAt), (picture) => this.isPageSize(picture))
     // The pages that a rule says are drawn or cut aren't pictures to pick, there yet or not.
-    const mayPick = !site.canvas && !site.strips && this.mayBePicked()
+    const mayPick = !site.canvas && !site.strips && this.mayBePicked() && !this.isDeclined()
     if (!mayPick || [...ruled].some((picture) => this.isPageSize(picture))) {
       this.forgetPick()
       return ruled
@@ -1056,15 +1065,31 @@ export class MangaController {
     return this.pickPages(site)
   }
 
-  /** Whether the address is one whose pages are picked where the site's rules find none. */
+  /**
+   * Whether the address is one whose pages are picked where the site's rules find none, but for
+   * those the reader said no to (`isDeclined`).
+   */
   private mayBePicked(): boolean {
     if (!this.config || !isFeatureOn(this.config, "manga")) return false
-    return this.isAdapted() || this.asking !== null
+    return this.hasAdaptedShape() || this.asking !== null
+  }
+
+  /**
+   * The reader said no to what would be picked here. On a site that is kept the page is watched all
+   * the same: only the tick notices a single-page app that goes on to another chapter by nothing but
+   * the parameters of its address (host/listen.ts).
+   */
+  private isDeclined(): boolean {
+    return this.asking === null && this.declined.has(this.chapter)
+  }
+
+  private hasAdaptedShape(): boolean {
+    return this.shapes.some((shape) => this.adapted.has(shape))
   }
 
   /** The reader said of this address, or of one like it, that what was picked are its pages. */
   private isAdapted(): boolean {
-    return this.shapes.some((shape) => this.adapted.has(shape))
+    return this.hasAdaptedShape() && !this.declined.has(this.chapter)
   }
 
   private forgetPick() {
@@ -1250,6 +1275,8 @@ export class MangaController {
    */
   private async checkRestore() {
     if (this.restoreChecked || this.enabled) return
+    // The reader is only asked yet whether these are pages: turned on now, it would stay on after a no.
+    if (this.asking !== null) return
     this.restoreChecked = true
     this.listChecked ||= this.listedAs.length > 0
     const memory = await sendMessage("getMangaTabMemory").catch(() => null)
@@ -2470,6 +2497,7 @@ export class MangaController {
 
   private adapt(shape: string) {
     if (this.asking !== shape) return
+    this.declined.clear()
     this.unproven = shapesToKeep(this.url)
     for (const other of this.unproven) this.adapted.add(other)
     this.isSettled = true
@@ -2489,6 +2517,8 @@ export class MangaController {
   private decline(shape: string) {
     if (this.asking !== shape) return
     this.reportAdaptation("declined")
+    // Not by `url`: a move within a single-page app may not have been noticed yet.
+    this.declined.add(chapterAddress(window.location.href))
     this.stopAsking()
     this.leavePicked()
   }
