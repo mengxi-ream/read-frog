@@ -19,7 +19,6 @@ import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
-import { isGuideStepUrl } from "@/utils/guide/guide-url"
 import { i18n } from "@/utils/i18n"
 import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
@@ -41,6 +40,7 @@ import HiddenButton from "./components/hidden-button"
 import { SettingsButton, SettingsPopover, showSettings } from "./settings-popover"
 import { ToolkitButton } from "./toolkit"
 import { useFloatingButtonTools } from "./use-floating-button-tools"
+import { useGuidePassage } from "./use-guide-passage"
 import { useKeyboardUp } from "./use-keyboard-up"
 
 const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
@@ -184,6 +184,7 @@ export default function FloatingButton() {
   /** On a phone, a window is as wide as the screen, and the keyboard brings a send button here. */
   const makesWay = isPhone && (isKeyboardUp || isSelectionWindowOpen)
   const isPanelOpen = isToolkitOpen || isSettingsOpen
+  const isAtGuidePassage = useGuidePassage(isPhone)
 
   useEffect(() => {
     if (!isDraggingButton) return undefined
@@ -326,10 +327,9 @@ export default function FloatingButton() {
 
   const tools = useFloatingButtonTools({ toggleSidePanel, togglePageTranslation })
   const doesFrogTranslate = getFrogClickAction(config) === "translate"
-  /** At a step of the website's guide for the reader to try, until the page is translated. */
+  /** At the text the website's guide gives the reader to try on, until it is translated. */
   const isGuideHintShown =
-    isPhone &&
-    isGuideStepUrl(window.location.href) &&
+    isAtGuidePassage &&
     !translationState.enabled &&
     !isPanelOpen &&
     !isDraggingButton &&
