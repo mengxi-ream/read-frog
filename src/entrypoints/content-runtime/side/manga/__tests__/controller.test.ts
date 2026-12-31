@@ -3338,6 +3338,30 @@ describe("a site on the reader's list of those translated as they open", () => {
     expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
   })
 
+  // Readers that turn their pages in place write each one in the address.
+  it("stays off where failures stopped it, as the address goes on to the next page", async () => {
+    const stopListening = setupUrlChangeListener()
+    try {
+      const controller = await load()
+      scrollTo(1)
+      await vi.advanceTimersByTimeAsync(600)
+      for (const index of [1, 2, 3]) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          answer({ type: "failure", id: jobOf(index), failure: { kind: "failed" } })
+          await vi.advanceTimersByTimeAsync(0)
+        }
+      }
+      expect(controller.getSnapshot().enabled).toBe(false)
+
+      window.history.pushState(null, "", "?page=2")
+      addPage(11)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
+    } finally {
+      stopListening()
+    }
+  })
+
   it("starts in the next chapter of a single-page app, and leaves the one after a click alone", async () => {
     const stopListening = setupUrlChangeListener()
     const goTo = async (path: string) => {
