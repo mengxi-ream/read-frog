@@ -1577,7 +1577,7 @@ export class MangaController {
     const generation = page.generation
     let capture: MangaCaptureResult
     try {
-      capture = await captureMangaPage(page.element, after)
+      capture = await captureMangaPage(page.element, after, failure?.reason === "refused")
     } catch (error) {
       log.warn("Could not read a manga page", { error })
       capture = { kind: "unreadable", reason: "unusable", status: null }
