@@ -3164,6 +3164,39 @@ describe("a reader that shows one page at a time", () => {
     expect(statuses(controller)).toEqual(["done"])
   })
 
+  describe("on the reader's list of those translated as they open", () => {
+    async function comeBy() {
+      listedAs = () => LISTED
+      const controller = await load()
+      preload(1, 4)
+      scrollTo(1)
+      return controller
+    }
+
+    it("sends none ahead either in a tab that the reader only goes past", async () => {
+      const controller = await comeBy()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(controller.getSnapshot().enabled).toBe(true)
+      look("hidden")
+      preload(5, 5)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(sentPages()).toEqual([])
+      look("visible")
+      await vi.advanceTimersByTimeAsync(500)
+      expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it("counts as on in the tab once a page is translated, be it one ahead", async () => {
+      await comeBy()
+      await vi.advanceTimersByTimeAsync(500)
+      const withoutText = { ...PAGE_RESULT, patches: [], blocks: [] }
+      answer({ type: "result", id: jobOf(1), result: withoutText })
+      expect(tabMemory).toEqual(EMPTY_MANGA_TAB_MEMORY)
+      finish(2)
+      expect(tabMemory).toEqual(ON_HERE)
+    })
+  })
+
   it("begins anew in another language", async () => {
     const controller = await open()
     working(1, 2)
