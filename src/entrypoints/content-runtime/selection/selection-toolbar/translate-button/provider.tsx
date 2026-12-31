@@ -173,7 +173,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const runIdRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
-  const { takeSelection, readRange } = useLookedUpText(isOpen)
+  const { takeSelection, readRange } = useLookedUpText("translation", isOpen)
   const selectionText = sourceText ?? activeSession?.selectionSnapshot.text ?? null
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
   // A fixed text keeps the passage only while the passage still holds it.

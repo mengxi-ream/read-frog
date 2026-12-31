@@ -1,7 +1,9 @@
+import { RootStyles } from "@/utils/dom/root-styles"
+
 // The styles a page gets for annotations: a ::highlight() rule for the marks
 // and a ladder of line-heights the glosses can ask for. Both go in the host
 // document (and the shadow root of an annotated block that sits in one)
-// through adoptedStyleSheets, as the translation preset styles do,
+// as a style sheet of ours, as the translation preset styles do,
 // never as inline styles: page translation's mutation observer watches
 // `style` on host blocks, and a data attribute is not a record it sees.
 
@@ -45,25 +47,18 @@ export function buildAnnotationDocumentCss(): string {
   return rules.join("\n")
 }
 
-let documentSheet: CSSStyleSheet | null = null
+const documentStyles = new RootStyles(buildAnnotationDocumentCss)
 
 /**
  * Into the document, or into the shadow root an annotated block sits in: the
  * document's styles stop at a shadow root, marks and line-heights alike.
  */
 export function ensureAnnotationDocumentStyles(root: Document | ShadowRoot = document): void {
-  if (!documentSheet) {
-    documentSheet = new CSSStyleSheet()
-    documentSheet.replaceSync(buildAnnotationDocumentCss())
-  }
-  if (!root.adoptedStyleSheets.includes(documentSheet)) {
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, documentSheet]
-  }
+  documentStyles.addTo(root)
 }
 
 export function removeAnnotationDocumentStyles(root: Document | ShadowRoot = document): void {
-  if (!documentSheet) return
-  root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => sheet !== documentSheet)
+  documentStyles.removeFrom(root)
 }
 
 /**

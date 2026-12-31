@@ -1,9 +1,10 @@
 import type { MarkTone } from "./highlights"
 import hostThemeCss from "@/assets/styles/host-theme.css?raw"
+import { RootStyles } from "@/utils/dom/root-styles"
 import { highlightName } from "./highlights"
 
 // The page-side styles: the colours of the marks and the pointer over a
-// marked word. Adopted into the document, as utils/annotate/styles.ts does,
+// marked word. A style sheet in the document, as utils/annotate/styles.ts has,
 // never written as inline styles. The colours are the host theme's
 // (assets/styles/host-theme.css), carried in this sheet because the theme's
 // own sheet only reaches a page that is being translated.
@@ -43,21 +44,12 @@ export function buildDifficultWordsDocumentCss(): string {
   return rules.join("\n")
 }
 
-let documentSheet: CSSStyleSheet | null = null
+const documentStyles = new RootStyles(buildDifficultWordsDocumentCss)
 
 export function ensureDifficultWordsDocumentStyles(): void {
-  if (!documentSheet) {
-    documentSheet = new CSSStyleSheet()
-    documentSheet.replaceSync(buildDifficultWordsDocumentCss())
-  }
-  if (!document.adoptedStyleSheets.includes(documentSheet)) {
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, documentSheet]
-  }
+  documentStyles.addTo(document)
 }
 
 export function removeDifficultWordsDocumentStyles(): void {
-  if (!documentSheet) return
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-    (sheet) => sheet !== documentSheet,
-  )
+  documentStyles.removeFrom(document)
 }
