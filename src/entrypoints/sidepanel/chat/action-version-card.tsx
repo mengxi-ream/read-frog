@@ -169,7 +169,7 @@ function UseHint({ action, pinned }: { action: ActionDefinition; pinned: boolean
               key={piece}
               role="img"
               aria-label={i18n.t("action.moreActions")}
-              className={iconClassName}
+              className={`${iconClassName} -mx-1`}
             />
           )
         }
