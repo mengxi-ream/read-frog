@@ -3076,6 +3076,54 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages()).toEqual([20, 21, 22])
   })
 
+  // Each one that came had another loaded again, without an end, and the tab froze.
+  it.each([25, 300])(
+    "tries few of %i small files that have the next page's number",
+    async (count) => {
+      const inPart = (part: number) => (index: number) =>
+        `https://manga.example/c1/${part}-${index}.jpg`
+      const there = new WeakSet<HTMLImageElement>()
+      let made = 0
+      vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+        this: HTMLImageElement,
+        address,
+      ) {
+        this.setAttribute("src", address)
+        // Far more than it may be, or the test would have no end either.
+        if (++made > 1_000) return
+        setTimeout(() => {
+          there.add(this)
+          this.dispatchEvent(new Event("load"))
+        })
+      })
+      vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function (
+        this: HTMLImageElement,
+      ) {
+        return this.isConnected || there.has(this)
+      })
+      vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockImplementation(function (
+        this: HTMLImageElement,
+      ) {
+        return this.src.includes("/2-") ? 100 : 800
+      })
+      const controller = await load()
+      show(7, inPart(1))
+      preload(0, count - 1, inPart(2))
+      scrollTo(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(made).toBe(24)
+      expect(sentPages()).toHaveLength(1)
+      preload(8, 8, inPart(1))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(made).toBe(25)
+      expect(translations().map(({ source }) => source)).toMatchObject([
+        { url: inPart(1)(7) },
+        { url: inPart(1)(8) },
+      ])
+    },
+  )
+
   it("sends none ahead before the page on screen is on its way", async () => {
     let read: (() => void) | undefined
     const capture = captureMock.getMockImplementation()!

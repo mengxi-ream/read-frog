@@ -104,7 +104,7 @@ describe("the pictures a site has loaded", () => {
     loaded.watch()
     const beside = document.createElement("img")
     const next = (pages: number) =>
-      loaded.after(at("a.example/3.jpg"), pages, beside, (image) => image.naturalWidth >= 500)
+      loaded.after(at("a.example/3.jpg"), pages, beside, (_, { width }) => width >= 500)
         ?.currentSrc ?? null
     return { loaded, onCome, next }
   }
@@ -155,5 +155,239 @@ describe("the pictures a site has loaded", () => {
     load("a.example/4.jpg")
     loaded.stop()
     expect(next(1)).toBeNull()
+  })
+})
+
+// A pass over the pictures asks for a file, and once that is there the next pass begins.
+describe("looking for the next pages among many files", () => {
+  /** Far more than any search may load. One without an end stops here, and the test with it. */
+  const ENDLESS = 2_000
+  const SMALL = 100
+  const PAGE = 800
+  const MISSING = 0
+
+  let made: string[]
+  let coming: (() => void)[]
+
+  /**
+   * `widthOf` a file, by its name. The browser has a `cached` one as soon as it is asked for.
+   */
+  function setUp({
+    widthOf,
+    fits = (width) => width >= PAGE,
+    cached = false,
+  }: {
+    widthOf: (name: string) => number
+    fits?: (width: number) => boolean
+    cached?: boolean
+  }) {
+    made = []
+    coming = []
+    let hear: (list: { getEntries: () => unknown[] }) => void = () => {}
+    vi.stubGlobal(
+      "PerformanceObserver",
+      class {
+        constructor(callback: typeof hear) {
+          hear = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const nameIn = (address: string) => address.slice("https://a.example/".length)
+    vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+      this: HTMLImageElement,
+      address,
+    ) {
+      const name = nameIn(address)
+      made.push(name)
+      let complete = cached
+      const size = { get: () => (complete ? widthOf(name) : 0) }
+      Object.defineProperties(this, {
+        complete: { get: () => complete },
+        currentSrc: { value: address },
+        naturalWidth: size,
+        naturalHeight: size,
+      })
+      if (made.length >= ENDLESS) return
+      coming.push(() => {
+        complete = true
+        this.dispatchEvent(new Event(widthOf(name) === MISSING ? "error" : "load"))
+      })
+    })
+    const beside = document.createElement("img")
+    let shown = "1-7.png"
+    let found: (string | null)[] = []
+    const pass = vi.fn<() => void>(() => {
+      found = [1, 2, 3, 4].map((pages) => {
+        const image = loaded.after(at(`a.example/${shown}`), pages, beside, (_, { width }) =>
+          fits(width),
+        )
+        return image && nameIn(image.currentSrc)
+      })
+    })
+    const loaded = new LoadedPictures(pass)
+    loaded.watch()
+    /** Everything that was asked for comes, and what is asked for then. */
+    const settle = () => {
+      while (coming.length > 0) coming.shift()!()
+      return found
+    }
+    return {
+      loaded,
+      pass,
+      hearOf: (names: string[]) =>
+        hear({
+          getEntries: () =>
+            names.map((name) => ({ name: `https://a.example/${name}`, initiatorType: "img" })),
+        }),
+      settle,
+      /** The reader turns to another page. */
+      turnTo: (name: string) => {
+        shown = name
+        pass()
+        return settle()
+      },
+    }
+  }
+
+  const files = (chapter: number, count: number) =>
+    Array.from({ length: count }, (_, index) => `${chapter}-${index}.png`)
+  const timesMade = () => Math.max(...made.map((name) => made.filter((one) => one === name).length))
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const reasons = {
+    "are too small": { widthOf: () => SMALL },
+    "never came": { widthOf: () => MISSING, fits: () => true },
+    "are on the page already": { widthOf: () => PAGE, fits: () => false },
+    "are too small, and at hand": { widthOf: () => SMALL, cached: true },
+  }
+
+  describe.each(Object.entries(reasons))("that %s", (_, site) => {
+    it.each([
+      [24, 24],
+      [25, 24],
+      [400, 24],
+    ])("loads of %i for one page no more than %i, once each", (count, most) => {
+      const { hearOf, settle } = setUp(site)
+      hearOf(files(2, count))
+      expect(settle()).toEqual([null, null, null, null])
+      expect(made).toHaveLength(most)
+      expect(timesMade()).toBe(1)
+    })
+
+    it("loads none again for all four pages, however the reader turns", () => {
+      const { hearOf, settle, turnTo } = setUp(site)
+      hearOf([2, 3, 4, 5].flatMap((chapter) => files(chapter, 100)))
+      settle()
+      expect(made).toHaveLength(4 * 24)
+      for (const page of ["1-8.png", "1-7.png", "1-9.png", "1-7.png"]) turnTo(page)
+      expect(made).toHaveLength(4 * 24)
+      expect(timesMade()).toBe(1)
+    })
+  })
+
+  it("finds the next pages among them, and keeps them at hand", () => {
+    const pages = ["1-8.png", "1-9.png", "1-10.png", "1-11.png"]
+    const { hearOf, settle, turnTo } = setUp({
+      widthOf: (name) => (name.startsWith("1-") ? PAGE : SMALL),
+    })
+    // They are the first the site loaded.
+    hearOf([...pages, ...[2, 3, 4, 5].flatMap((chapter) => files(chapter, 100))])
+    expect(settle()).toEqual(pages)
+    expect(made.toSorted()).toEqual(pages.toSorted())
+    expect(turnTo("1-8.png")).toEqual([...pages.slice(1), null])
+    expect(turnTo("1-7.png")).toEqual(pages)
+    expect(timesMade()).toBe(1)
+  })
+
+  it("takes the chapter's own page for the next one, and of its files the one loaded last", () => {
+    const { hearOf, settle } = setUp({ widthOf: () => PAGE })
+    hearOf(["1-8.png?a", "1-8.png?b", "2-7.png", "2-1.png"])
+    expect(settle()[0]).toBe("1-8.png?b")
+  })
+
+  it("doesn't let go of a page for files that are none", () => {
+    const { hearOf, settle } = setUp({
+      widthOf: (name) => (name === "1-8.png" ? PAGE : SMALL),
+      cached: true,
+    })
+    hearOf([...[3, 4, 5].flatMap((chapter) => files(chapter, 100)), "1-8.png"])
+    expect(settle()).toEqual(["1-8.png", null, null, null])
+    expect(made.filter((name) => name === "1-8.png")).toHaveLength(1)
+  })
+
+  it("holds no more than the last pages of a long chapter", () => {
+    const pages = files(1, 60)
+    const { hearOf, turnTo } = setUp({ widthOf: () => PAGE })
+    hearOf(pages)
+    for (const page of pages) turnTo(page)
+    expect(timesMade()).toBe(1)
+    // Those that were let go of are loaded again, once.
+    const before = made.length
+    expect(turnTo("1-0.png")).toEqual(pages.slice(1, 5))
+    expect(made.slice(before).toSorted()).toEqual(pages.slice(1, 5).toSorted())
+    turnTo("1-0.png")
+    expect(made).toHaveLength(before + 4)
+  })
+
+  it("holds those in use, however long ago they were loaded", () => {
+    const pages = files(1, 60)
+    const { hearOf, turnTo } = setUp({ widthOf: (name) => (name.endsWith("?s") ? SMALL : PAGE) })
+    turnTo("1-0.png")
+    hearOf(pages)
+    for (const page of pages.slice(0, 24)) turnTo(page)
+    // Of the 24 it holds, the first four.
+    expect(turnTo("1-3.png")).toEqual(pages.slice(4, 8))
+    const before = made.length
+    hearOf(["1-7.png?s"])
+    expect(turnTo("1-3.png")).toEqual(pages.slice(4, 8))
+    expect(made.slice(before)).toEqual(["1-7.png?s"])
+  })
+
+  it("gives up on a page that is let go of and can't be loaded again", () => {
+    const pages = files(1, 60)
+    let isGone = false
+    const { hearOf, turnTo } = setUp({ widthOf: () => (isGone ? MISSING : PAGE) })
+    hearOf(pages)
+    for (const page of pages) turnTo(page)
+    isGone = true
+    expect(turnTo("1-0.png")).toEqual([null, null, null, null])
+    const before = made.length
+    turnTo("1-0.png")
+    expect(made).toHaveLength(before)
+  })
+
+  it("tries a page again that never came, once the reader is back on the site", () => {
+    let isGone = true
+    const { loaded, hearOf, settle } = setUp({ widthOf: () => (isGone ? MISSING : PAGE) })
+    hearOf(["1-8.png"])
+    expect(settle()).toEqual([null, null, null, null])
+    isGone = false
+    loaded.stop()
+    loaded.watch()
+    hearOf(["1-8.png"])
+    expect(settle()).toEqual(["1-8.png", null, null, null])
+  })
+
+  it("is over as the reader leaves the site, whatever is still to come", () => {
+    const { loaded, hearOf, settle, pass } = setUp({ widthOf: () => SMALL })
+    hearOf([2, 3, 4, 5].flatMap((chapter) => files(chapter, 100)))
+    expect(coming).toHaveLength(4)
+    pass.mockClear()
+    loaded.stop()
+    // Also when they come to another chapter right away.
+    loaded.watch()
+    settle()
+    expect(pass).not.toHaveBeenCalled()
+    expect(made).toHaveLength(4)
+
+    hearOf(files(2, 100))
+    settle()
+    expect(made).toHaveLength(4 + 24)
   })
 })

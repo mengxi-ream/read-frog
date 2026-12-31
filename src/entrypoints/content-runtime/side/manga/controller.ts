@@ -1665,9 +1665,8 @@ export class MangaController {
 
     const inPlace = [...[...this.pages.values()].map((page) => page.key), ...displayed.map(pageKey)]
     const seen = new Set(inPlace.map((other) => other && pictureId(other)))
-    const isNew = (image: HTMLImageElement) => {
-      const [address, name] = [imageAddress(image), pageKey(image)]
-      if (!address || !name || !isLoaded(image) || seen.has(pictureId(name))) return false
+    const isNew = (address: string | null, name: string | null) => {
+      if (!address || !name || seen.has(pictureId(name))) return false
       return !site.ignoreSources.some((source) => address.includes(source))
     }
     const steps = new Map(
@@ -1677,11 +1676,17 @@ export class MangaController {
     )
     const hidden = [...steps.keys()]
     const isPageSize = (image: MangaPageElement) => isPageFile(ownSize(image), ownSize(shown))
-    const isPageAfter = (image: HTMLImageElement) => isNew(image) && isPageSize(image)
+    const isPageAfter = (image: HTMLImageElement) =>
+      isLoaded(image) && isNew(imageAddress(image), pageKey(image)) && isPageSize(image)
     const numbered = Array.from({ length: PAGES_AHEAD }, (_, index) => index + 1).flatMap(
       (count) =>
         hidden.find((image) => steps.get(image) === count && isPageAfter(image)) ??
-        this.loaded.after(key, count, shown, isPageAfter) ??
+        this.loaded.after(
+          key,
+          count,
+          shown,
+          (address, size) => isNew(address, `img:${address}`) && isPageFile(size, ownSize(shown)),
+        ) ??
         [],
     )
     // One that is no step away is a copy of the page on screen, and tells nothing of the others.
