@@ -167,7 +167,7 @@ export function MaimemoNotepadPicker({
             )}
           </ComboboxValue>
         </ComboboxTrigger>
-        <ComboboxContent className="max-h-80 !min-w-[max(var(--anchor-width),16rem)]">
+        <ComboboxContent className="max-h-80 !min-w-[calc(max(var(--anchor-width),16rem)/var(--touch-scale,1))]">
           <ComboboxInput showTrigger={false} placeholder={t("maimemo.notepadPlaceholder")} />
           <ComboboxList>
             {(item: NotepadItem) =>
