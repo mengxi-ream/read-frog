@@ -2527,7 +2527,7 @@ subtitles:
     downloadSource: Descargar subtítulos de origen
   state:
     loading: Read Frog está cargando subtítulos
-    listening: "Escuchando. Los subtítulos aparecen cuando alguien habla"
+    listening: "Escuchando. Los subtítulos aparecen unos segundos después de que alguien hable"
     translationFailing: La traducción no funciona en este momento
     translating: Traduciendo…
     error: Se produjo un error

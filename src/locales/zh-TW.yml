@@ -2532,7 +2532,7 @@ subtitles:
     downloadSource: 下載原始字幕
   state:
     loading: 陪讀蛙字幕載入中
-    listening: "正在聽，有人說話就會出現字幕"
+    listening: "正在聽，說話後幾秒會出現字幕"
     translationFailing: 暫時無法翻譯
     translating: 翻譯中…
     error: 發生錯誤

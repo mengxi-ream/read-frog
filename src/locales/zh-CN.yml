@@ -2532,7 +2532,7 @@ subtitles:
     downloadSource: 下载原字幕
   state:
     loading: Read Frog 字幕加载中
-    listening: "正在听，有人说话就会出字幕"
+    listening: "正在听，说话后几秒会出字幕"
     translationFailing: 暂时无法翻译
     translating: 翻译中…
     error: 发生错误

@@ -2669,7 +2669,7 @@ subtitles:
     downloadSource: Download source subtitles
   state:
     loading: Read Frog loading captions
-    listening: "Listening. Captions appear when someone speaks"
+    listening: "Listening. Captions appear a few seconds after someone speaks"
     translationFailing: Translation isn’t working right now
     translating: Translating…
     error: Error occurred

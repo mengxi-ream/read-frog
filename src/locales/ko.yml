@@ -2522,7 +2522,7 @@ subtitles:
     downloadSource: 원본 자막 다운로드
   state:
     loading: Read Frog 자막 로딩 중
-    listening: "듣는 중입니다. 말소리가 들리면 자막이 나타납니다"
+    listening: "듣는 중입니다. 말소리가 나고 몇 초 뒤에 자막이 나타납니다"
     translationFailing: 지금은 번역할 수 없습니다
     translating: 번역 중…
     error: 오류 발생

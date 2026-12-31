@@ -2522,7 +2522,7 @@ subtitles:
     downloadSource: 元字幕をダウンロード
   state:
     loading: Read Frog 字幕読み込み中
-    listening: "聞き取り中です。話し声がすると字幕が出ます"
+    listening: "聞き取り中です。話し始めて数秒後に字幕が出ます"
     translationFailing: 現在、翻訳できません
     translating: 翻訳中…
     error: エラーが発生しました

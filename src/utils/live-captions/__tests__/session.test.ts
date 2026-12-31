@@ -5,6 +5,7 @@ import { AudioSourceError } from "../audio-source"
 import { LIVE_AUDIO, STOP_FRAME } from "../protocol"
 import {
   createLiveCaptionsSession,
+  FIRST_SOUND_WAIT_MS,
   MAX_HELD_CHUNKS,
   MAX_UNSENT_BYTES,
   RECONNECT_DELAYS_MS,
@@ -109,6 +110,17 @@ describe("createLiveCaptionsSession", () => {
     hear(sound())
     expect(sockets[0]!.sent).toHaveLength(sent + 1)
     expect(session.state().silent).toBe(false)
+  })
+
+  it("does not call a tab silent before its first sound had time to arrive", async () => {
+    const { session, sockets, hear } = setup()
+    await session.start()
+    sockets[0]!.ready()
+    hear(silence())
+    vi.advanceTimersByTime(FIRST_SOUND_WAIT_MS - 1)
+    expect(session.state().silent).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(session.state().silent).toBe(true)
   })
 
   it("lets the last sentence finish on a stop", async () => {

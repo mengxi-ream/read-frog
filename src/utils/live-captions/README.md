@@ -108,7 +108,7 @@ Before a start the page is asked with `liveCaptionsCanShow`. One that does not a
 turned off, gets no captions and costs no minutes; the same goes for a `listening` that does not arrive.
 
 `LiveCaptionsState`, read with `liveCaptionsState`, is for controls: tab, phase, whether the tab is
-silent, and the seconds left.
+silent, and the seconds left. A run that has heard nothing yet is not called silent for its first 5 s.
 
 ## 4. Translation request
 

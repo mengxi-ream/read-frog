@@ -18,6 +18,11 @@ export const STOP_TIMEOUT_MS = 3_000
 export const RECONNECT_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000] as const
 /** A connection open this long worked, even if nothing was said: the tries start over. */
 export const STABLE_CONNECTION_MS = 30_000
+/**
+ * How long after the start nothing heard yet does not count as a silent tab: the first sound of a
+ * tab that plays takes a moment to get here.
+ */
+export const FIRST_SOUND_WAIT_MS = 5_000
 /** Audio held while no connection is open, 4 s; the oldest goes first. */
 export const MAX_HELD_CHUNKS = 4_000 / LIVE_AUDIO.chunkMs
 const BYTES_PER_SECOND = LIVE_AUDIO.sampleRate * LIVE_AUDIO.bytesPerSample
@@ -64,6 +69,7 @@ export function createLiveCaptionsSession({
   /** When this connection became ready. */
   let readyAt: number | null = null
   let wasReady = false
+  let hasHeard = false
   let lastPartial: { text: string; language?: LiveCaptionsLanguage } | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let skipped = false
@@ -176,6 +182,7 @@ export function createLiveCaptionsSession({
     const afterGap = gate.isSilent() || skipped
     const chunks = gate.push(chunk)
     if (chunks.length === 0) return
+    hasHeard = true
     mark("first-sound")
     if (!socket || !sending) {
       held = [...held, ...chunks].slice(-MAX_HELD_CHUNKS)
@@ -187,6 +194,10 @@ export function createLiveCaptionsSession({
     clock.track(chunks.length, afterGap || clock.sentMs() === 0)
     for (const sent of chunks) socket.send(sent)
   }
+
+  const isSilent = () =>
+    gate.isSilent() &&
+    (hasHeard || (readyAt !== null && Date.now() - readyAt >= FIRST_SOUND_WAIT_MS))
 
   return {
     async start() {
@@ -230,7 +241,7 @@ export function createLiveCaptionsSession({
       socket.send(STOP_FRAME)
       timer = setTimeout(() => finish("stopped"), STOP_TIMEOUT_MS)
     },
-    state: () => ({ phase, silent: gate.isSilent(), remainingSec }),
+    state: () => ({ phase, silent: isSilent(), remainingSec }),
     stats: () => ({
       phase,
       sentMs: clock.sentMs(),

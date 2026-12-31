@@ -2522,7 +2522,7 @@ subtitles:
     downloadSource: Kaynak altyazıları indir
   state:
     loading: Read Frog altyazılar yükleniyor
-    listening: "Dinleniyor. Biri konuşunca altyazılar görünür"
+    listening: "Dinleniyor. Altyazılar konuşma başladıktan birkaç saniye sonra görünür"
     translationFailing: Çeviri şu anda çalışmıyor
     translating: Çevriliyor…
     error: Bir hata oluştu

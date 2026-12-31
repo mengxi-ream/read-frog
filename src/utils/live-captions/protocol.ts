@@ -112,7 +112,7 @@ export interface LiveCaptionsState {
   tabId: number
   /** `stopping`: no audio is taken any more, and the last sentence is being finished. */
   phase: "connecting" | "listening" | "reconnecting" | "stopping"
-  /** Nothing is sent because the tab is silent. */
+  /** Nothing is sent because the tab is silent. Not said until a new run had time to hear it. */
   silent: boolean
   /** Null until the server has said. */
   remainingSec: number | null
