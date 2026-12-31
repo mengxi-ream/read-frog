@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
+import type { MangaUsage, MangaUsagePool } from "@read-frog/api-contract"
 import type { MangaPrepareResult } from "@/utils/manga/protocol"
-import type { MangaUsage, MangaUsagePool } from "@/utils/manga/usage-schema"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -132,7 +132,7 @@ describe("manga usage", () => {
     expect(screen.getByText(/^manga\.usage\.resetsOn:/)).toBeInTheDocument()
   })
 
-  it("shows each pool with its own counts and date, one of an unknown source as given", async () => {
+  it("shows each pool with its own counts and date", async () => {
     const pool = { limitPages: 500, resetAt: null, expiresAt: null }
     const expiresAt = "2027-01-30T00:00:00.000Z"
     state.accounts.ada!.pools = [
@@ -145,7 +145,7 @@ describe("manga usage", () => {
         resetAt: "2027-01-01T00:00:00.000Z",
       },
       { ...pool, id: "b", source: "grant", usedPages: 9, remainingPages: 491, expiresAt },
-      { ...pool, id: "c", source: "later", usedPages: 0, remainingPages: 500, expiresAt },
+      { ...pool, id: "c", source: "grant", usedPages: 0, remainingPages: 500, expiresAt },
     ]
     state.userId = "ada"
     renderUsage()

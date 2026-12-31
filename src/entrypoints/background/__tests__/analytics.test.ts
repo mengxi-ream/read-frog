@@ -1181,6 +1181,10 @@ describe("background analytics", () => {
           event: "difficult_words_level_dismissed",
           properties: { lang: "fr", method: "scan_off" },
         },
+        {
+          event: "difficult_words_level_dismissed",
+          properties: { lang: "es", method: "not_learning" },
+        },
       ]) {
         await captureDifficultWordsLevelEventInBackground({
           ...event,
@@ -1193,6 +1197,7 @@ describe("background analytics", () => {
         ["difficult_words_level_picked", { lang: "zh-Hans" }],
         ["difficult_words_level_dismissed", { lang: "ja", method: "close" }],
         ["difficult_words_level_dismissed", { lang: "fr", method: "scan_off" }],
+        ["difficult_words_level_dismissed", { lang: "es", method: "not_learning" }],
       ])
     })
 
@@ -1258,6 +1263,26 @@ describe("background analytics", () => {
       expect(sent()).toEqual([
         ["difficult_words_level_shown", "en"],
         ["feature_used", undefined],
+      ])
+    })
+
+    it("counts not learning a language apart from closing its picker the same day", async () => {
+      mockEnabledAnalyticsStorage()
+      const { cache } = createMemoryFeatureUsageCache()
+      const { captureDifficultWordsLevelEventInBackground } = createAnalytics({
+        featureUsageCache: cache,
+      })
+
+      for (const method of ["close", "scan_off", "not_learning", "not_learning"] as const) {
+        await captureDifficultWordsLevelEventInBackground({
+          event: "difficult_words_level_dismissed",
+          properties: { lang: "es", method },
+        })
+      }
+
+      expect(posthogCaptureMock.mock.calls).toEqual([
+        ["difficult_words_level_dismissed", { lang: "es", method: "close" }],
+        ["difficult_words_level_dismissed", { lang: "es", method: "not_learning" }],
       ])
     })
 

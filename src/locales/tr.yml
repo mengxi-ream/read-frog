@@ -1745,6 +1745,7 @@ options:
       description: Her dilin kendi seviyesi vardır. O dilde bir sayfayı ilk kez taradığınızda sorulur ve bildiğiniz kelimeleri işaretledikçe ayarlanır.
       empty: Henüz yok. Bir dilde bir sayfayı ilk kez taradığınızda o dildeki seviyeniz sorulur.
       known: Muhtemelen en yaygın $1 kelimeyi biliyorsunuz
+      notLearning: Bu dildeki kelimeler vurgulanmaz ve bir daha sorulmaz
       loginRequired: Her dildeki seviyenizi görmek ve değiştirmek için giriş yapın
       loadError: Okuma seviyeleriniz yüklenemedi. Daha sonra tekrar deneyin.
   contextMenu:
@@ -2721,7 +2722,11 @@ difficultWords:
     footer: Bildiğiniz kelimeleri işaretledikçe kendiliğinden ayarlanır.
     later: Şimdi değil
     unsure: Emin değilim
+    notLearning: Öğrenmiyorum
+    notLearningDescription: $1 kelimeler vurgulanmaz ve bir daha sorulmaz
+    notLearningSaved: $1 artık taranmayacak
     saveFailed: Seviyeniz kaydedilemedi. Daha sonra tekrar deneyin.
+    notSaved: Kaydedilemedi. Daha sonra tekrar deneyin.
     descriptions:
       A1: Duyurular, afişler ve kataloglardaki gibi tanıdık adlar, kelimeler ve çok basit cümleler
       A2: Çok kısa, basit metinler; ilan, menü ve tarifelerde aradığını bulmak; kısa kişisel mektuplar

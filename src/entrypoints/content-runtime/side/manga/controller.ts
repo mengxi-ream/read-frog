@@ -1,3 +1,4 @@
+import type { MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./page-geometry"
@@ -13,7 +14,6 @@ import type {
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
-import type { MangaUsage } from "@/utils/manga/usage-schema"
 import { MANGA_RATE_BURST, mangaPageCount } from "@read-frog/api-contract"
 import { browser } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"

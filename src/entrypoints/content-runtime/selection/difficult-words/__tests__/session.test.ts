@@ -15,11 +15,13 @@ import type {
   DifficultWordsScannerOptions,
 } from "@/utils/difficult-words/scanner"
 import type { DifficultWordAsk, DifficultWordSeen } from "@/utils/difficult-words/types"
+import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
 import { DifficultWordsSession } from "../session"
 
 interface Toast {
+  title?: string
   actionProps?: { onClick: () => void }
 }
 
@@ -31,6 +33,7 @@ interface FakeScanner {
   retryLevel: Mock<(lang: string) => void>
   noteVersions: Mock<(versions: Array<{ lang: string; v: number }>) => void>
   noteLevel: Mock<(lang: string, v: number) => void>
+  noteNotLearning: Mock<(lang: string) => void>
   resetAccount: Mock<() => void>
   noteSeen: Mock<(mark: DifficultWordMark) => void>
   markForSelection: Mock<(range: Range, word: string) => DifficultWordMark | null>
@@ -47,6 +50,9 @@ const mocks = vi.hoisted(() => ({
     thresholdRank: 5000,
     v: 7,
   })),
+  setSkipped: vi.fn<(input: { lang: string; skipped: boolean }) => Promise<unknown>>(async () => ({
+    skipped: [],
+  })),
   toastAdd: vi.fn<(toast: Toast) => string>(() => "toast"),
   host: null as DifficultWordsScannerHost | null,
   scanner: null as FakeScanner | null,
@@ -59,11 +65,16 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
-vi.mock("@/utils/orpc/client", () => ({ orpcClient: { vocab: { setLevel: mocks.setLevel } } }))
+vi.mock("@/utils/orpc/client", () => ({
+  orpcClient: { vocab: { setLevel: mocks.setLevel, setSkipped: mocks.setSkipped } },
+}))
 vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: { add: mocks.toastAdd, close: vi.fn<(id: string) => void>() },
 }))
-vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
+vi.mock("@/utils/i18n", () => ({
+  i18n: { t: (key: string) => key },
+  getUiLocale: () => "en",
+}))
 vi.mock("@/utils/error-action", () => ({ logInUrl: () => "https://example.com/log-in" }))
 vi.mock("@/components/ui/selection-popover/inline-error", () => ({
   createSelectionToolbarPrecheckError: () => ({ description: "unavailable" }),
@@ -91,6 +102,7 @@ vi.mock("@/utils/difficult-words/scanner", () => ({
     retryLevel = vi.fn<(lang: string) => void>()
     noteVersions = vi.fn<(versions: Array<{ lang: string; v: number }>) => void>()
     noteLevel = vi.fn<(lang: string, v: number) => void>()
+    noteNotLearning = vi.fn<(lang: string) => void>()
     resetAccount = vi.fn<() => void>()
     markAt = vi.fn<() => unknown>(() => mocks.markAt)
     currentMark = vi.fn<(mark: DifficultWordMark) => DifficultWordMark | null>((mark) => mark)
@@ -420,6 +432,179 @@ describe("DifficultWordsSession", () => {
     expect(mocks.setLevel).not.toHaveBeenCalled()
   })
 
+  describe("a language the reader is not learning", () => {
+    /** What a press on the notice's Undo started has settled. */
+    const settle = () => vi.advanceTimersByTimeAsync(0)
+    const notices = () => mocks.toastAdd.mock.calls.map(([toast]) => toast.title)
+    const SAVED = "difficultWords.level.notLearningSaved"
+
+    it("is saved, told to the other tabs, and left for the next language to ask about", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es", "de"], performance.now())
+      const sentBefore = performance.now()
+      await vi.advanceTimersByTimeAsync(10)
+
+      await session.pickNotLearning()
+      expect(mocks.setSkipped.mock.calls).toEqual([[{ lang: "es", skipped: true }]])
+      expect(mocks.sendMessage).toHaveBeenCalledWith("broadcastDifficultWordsNotLearning", {
+        lang: "es",
+        skipped: true,
+      })
+      expect(mocks.scanner!.noteNotLearning).toHaveBeenCalledWith("es")
+      expect(session.getView().levelLang).toBe("de")
+      expect(notices()).toEqual([SAVED])
+
+      // A request out while it was saved asks nothing.
+      mocks.host!.onNeedsLevel(["es"], sentBefore)
+      session.dismissLevel()
+      expect(session.getView().levelLang).toBeNull()
+
+      // One sent since found it learned again, on another device.
+      await vi.advanceTimersByTimeAsync(10)
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      expect(session.getView().levelLang).toBe("es")
+    })
+
+    it.each([
+      ["offline", new Error("offline"), "difficultWords.level.notSaved"],
+      ["on a server without it", new ORPCError("NOT_FOUND"), "difficultWords.level.notSaved"],
+      ["signed out", new ORPCError("UNAUTHORIZED"), "difficultWords.signInRequired"],
+    ])("is still asked about when it can't be saved: %s", async (_, error, notice) => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      mocks.setSkipped.mockRejectedValueOnce(error)
+
+      await expect(session.pickNotLearning()).rejects.toBe(error)
+      expect(session.getView().levelLang).toBe("es")
+      expect(notices()).toEqual([notice])
+      expect(mocks.scanner!.noteNotLearning).not.toHaveBeenCalled()
+      expect(mocks.sendMessage).not.toHaveBeenCalledWith(
+        "broadcastDifficultWordsNotLearning",
+        expect.anything(),
+      )
+    })
+
+    it("can be taken back only once it is saved, and is then asked about first again", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es", "de"], performance.now())
+      let saved = () => {}
+      mocks.setSkipped.mockReturnValueOnce(
+        new Promise((resolve) => {
+          saved = () => resolve({ skipped: ["es"] })
+        }),
+      )
+      const saving = session.pickNotLearning()
+      await settle()
+      expect(notices()).toEqual([])
+      saved()
+      await saving
+      expect(session.getView().levelLang).toBe("de")
+
+      undoLast()
+      undoLast()
+      await settle()
+      expect(mocks.setSkipped.mock.calls.slice(1)).toEqual([[{ lang: "es", skipped: false }]])
+      expect(mocks.sendMessage).toHaveBeenCalledWith("broadcastDifficultWordsNotLearning", {
+        lang: "es",
+        skipped: false,
+      })
+      expect(mocks.scanner!.retryLevel).toHaveBeenCalledWith("es")
+      expect(session.getView().levelLang).toBe("es")
+      session.dismissLevel()
+      expect(session.getView().levelLang).toBe("de")
+    })
+
+    it("stays so, with Undo offered again, when taking it back can't be saved", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      await session.pickNotLearning()
+
+      mocks.setSkipped.mockRejectedValueOnce(new Error("offline"))
+      undoLast()
+      await settle()
+      expect(notices()).toEqual([SAVED, "difficultWords.level.notSaved", SAVED])
+      expect(session.getView().levelLang).toBeNull()
+      expect(mocks.scanner!.retryLevel).not.toHaveBeenCalled()
+
+      undoLast()
+      await settle()
+      expect(session.getView().levelLang).toBe("es")
+    })
+
+    it("asks nothing on Undo when a level was given in the settings meanwhile", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      await session.pickNotLearning()
+      session.applyThresholdChange({ kind: "level", lang: "es", v: 3 })
+
+      undoLast()
+      await settle()
+      expect(session.getView().levelLang).toBeNull()
+    })
+
+    it("is taken back for the session marking the page now, when marking was off and on since", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      await session.pickNotLearning()
+      session.dispose()
+      session = createSession()
+
+      undoLast()
+      await settle()
+      expect(mocks.scanner!.retryLevel).toHaveBeenCalledWith("es")
+      expect(session.getView().levelLang).toBeNull()
+    })
+
+    it("ends the question of the session marking the page now, when marking was off and on during the save", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      let saved = () => {}
+      mocks.setSkipped.mockReturnValueOnce(
+        new Promise((resolve) => {
+          saved = () => resolve({ skipped: ["es"] })
+        }),
+      )
+      const saving = session.pickNotLearning()
+      session.dispose()
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      expect(session.getView().levelLang).toBe("es")
+
+      saved()
+      await saving
+      expect(session.getView().levelLang).toBeNull()
+      expect(mocks.scanner!.noteNotLearning).toHaveBeenCalledWith("es")
+    })
+
+    it("follows what is said in another tab or the settings", () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es", "de"], performance.now())
+
+      session.applyThresholdChange({ kind: "notLearning", lang: "es", skipped: true })
+      expect(mocks.scanner!.noteNotLearning).toHaveBeenCalledWith("es")
+      expect(session.getView().levelLang).toBe("de")
+      expect(mocks.toastAdd).not.toHaveBeenCalled()
+
+      // The server says then whether it needs a level.
+      session.applyThresholdChange({ kind: "notLearning", lang: "es", skipped: false })
+      expect(mocks.scanner!.retryLevel).toHaveBeenCalledWith("es")
+      expect(session.getView().levelLang).toBe("de")
+    })
+
+    it("has no word asked about any more", () => {
+      session = createSession()
+      mocks.asks = [askOf("lucid"), { ...askOf("sobremesa"), lang: "es" }]
+      mocks.host!.onAsks()
+      session.startSpotCheck()
+      expect(session.getView().spotCheck?.word.word).toBe("lucid")
+
+      session.applyThresholdChange({ kind: "notLearning", lang: "en", skipped: true })
+      expect(session.getView().spotCheck?.word.word).toBe("sobremesa")
+      session.applyThresholdChange({ kind: "notLearning", lang: "es", skipped: true })
+      expect(session.getView().spotCheck).toBeNull()
+    })
+  })
+
   describe("the level picker's usage events", () => {
     const shown = (lang: VocabLang) => ({
       event: "difficult_words_level_shown",
@@ -460,6 +645,20 @@ describe("DifficultWordsSession", () => {
 
       await session.pickLevel("B1")
       expect(levelEvents()).toEqual([shown("fr"), picked("fr")])
+    })
+
+    it("tells a language the reader is not learning once that is saved, and shown again on Undo", async () => {
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+
+      mocks.setSkipped.mockRejectedValueOnce(new Error("offline"))
+      await expect(session.pickNotLearning()).rejects.toThrow("offline")
+      expect(levelEvents()).toEqual([shown("es")])
+
+      await session.pickNotLearning()
+      undoLast()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(levelEvents()).toEqual([shown("es"), dismissed("es", "not_learning"), shown("es")])
     })
 
     it("tells a level saved after marking stopped", async () => {
@@ -1411,6 +1610,7 @@ describe("the book sections of the ebook reader, frames marking their own words"
 
     session.applyThresholdChange({ kind: "versions", versions: [{ lang: "en", v: 3 }] })
     session.applyThresholdChange({ kind: "level", lang: "en", v: 4 })
+    session.applyThresholdChange({ kind: "notLearning", lang: "es", skipped: true })
     session.applyLemmaChange({ lang: "en", lemma: "lucid", known: false })
     session.applyThresholdChange({ kind: "account" })
     session.dispose()
@@ -1420,6 +1620,7 @@ describe("the book sections of the ebook reader, frames marking their own words"
       { kind: "noteVersions", versions: [{ lang: "en", v: 3 }] },
       { kind: "retryLevel", lang: "en" },
       { kind: "noteLevel", lang: "en", v: 4 },
+      { kind: "noteNotLearning", lang: "es" },
       { kind: "showLemma", lang: "en", lemma: "lucid" },
       { kind: "resetAccount" },
       { kind: "stop" },

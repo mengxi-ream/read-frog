@@ -190,7 +190,8 @@ export async function trackSidePanelEvent(event: SidePanelAnalyticsEvent): Promi
 
 /**
  * A difficult-words level picker event, sent to the background, which owns the capture and
- * drops a repeat of the same event for the same language on the same day.
+ * drops a repeat of the same event for the same language on the same day, counting a
+ * `not_learning` dismissal apart from the others.
  */
 export async function trackDifficultWordsLevelEvent(
   event: DifficultWordsLevelEvent,

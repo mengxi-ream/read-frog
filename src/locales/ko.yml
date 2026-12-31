@@ -1745,6 +1745,7 @@ options:
       description: 언어마다 따로 있습니다. 그 언어의 페이지를 처음 스캔할 때 묻고, 아는 단어를 표시할수록 조정됩니다.
       empty: 아직 없습니다. 어떤 언어의 페이지를 처음 스캔하면 그 언어의 수준을 묻습니다.
       known: 가장 흔한 단어 $1개는 아마 알고 있습니다
+      notLearning: 이 언어의 단어를 강조 표시하지 않고 다시 묻지도 않습니다
       loginRequired: 로그인하면 언어별 수준을 확인하고 바꿀 수 있습니다
       loadError: 읽기 수준을 불러오지 못했습니다. 잠시 후 다시 시도하세요.
   contextMenu:
@@ -2721,7 +2722,11 @@ difficultWords:
     footer: 아는 단어를 표시할수록 자동으로 조정됩니다.
     later: 나중에
     unsure: 잘 모르겠어요
+    notLearning: 배우지 않아요
+    notLearningDescription: $1 단어를 강조 표시하지 않고 다시 묻지도 않습니다
+    notLearningSaved: 이제 $1 단어는 스캔하지 않습니다
     saveFailed: 수준을 저장하지 못했습니다. 잠시 후 다시 시도하세요.
+    notSaved: 저장하지 못했습니다. 잠시 후 다시 시도하세요.
     descriptions:
       A1: 안내문, 포스터, 카탈로그 등에 나오는 익숙한 이름, 단어, 아주 간단한 문장
       A2: 아주 짧고 간단한 글. 광고, 메뉴, 시간표에서 필요한 정보 찾기. 짧은 개인 편지

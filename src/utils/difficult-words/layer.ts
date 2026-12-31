@@ -121,6 +121,8 @@ export interface DifficultWordsLayer {
   retryLevel: (lang: VocabLang) => void
   noteVersions: (versions: VocabLangVersion[]) => void
   noteLevel: (lang: VocabLang, v: number) => void
+  /** The reader is not learning `lang`: nothing in it is marked until `retryLevel`. */
+  noteNotLearning: (lang: VocabLang) => void
   resetAccount: () => void
   resume: () => void
   /** The reader opened the word or said they know it: seen. */
@@ -233,6 +235,12 @@ export class DocumentLayer implements DifficultWordsLayer {
 
   noteLevel(lang: VocabLang, v: number) {
     this.scanner.noteLevel(lang, v)
+  }
+
+  noteNotLearning(lang: VocabLang) {
+    this.scanner.noteNotLearning(lang)
+    // A ✓ over a word no longer marked: the pointer may rest there for long.
+    if (this.checked?.lang === lang) this.setChecked(null)
   }
 
   resetAccount() {
