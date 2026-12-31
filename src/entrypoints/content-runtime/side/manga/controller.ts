@@ -410,8 +410,9 @@ export class MangaController {
   /** The chapter of `url` (`chapterAddress`). */
   private chapter = ""
   /**
-   * The chapters where the reader said no in this tab. A yes in another tab adds their shape to
-   * `adapted`, and must start nothing here: they have answered for these.
+   * The chapters where the reader said no since the document was loaded. A yes in another tab adds
+   * their shape to `adapted`, and must start nothing here: they have answered for these. A yes to a
+   * question asked here forgets them all (`adapt`).
    */
   private readonly declined = new Set<string>()
   /** The shape of the address the reader is being asked about. */
@@ -1066,8 +1067,8 @@ export class MangaController {
   }
 
   /**
-   * Whether the address is one whose pages are picked where the site's rules find none, but for
-   * those the reader said no to (`isDeclined`).
+   * Whether the address is one whose pages are picked where the site's rules find none. It is true
+   * as well where the reader said no on a site that is kept: what picks has to ask `isDeclined` too.
    */
   private mayBePicked(): boolean {
     if (!this.config || !isFeatureOn(this.config, "manga")) return false
@@ -1083,11 +1084,12 @@ export class MangaController {
     return this.asking === null && this.declined.has(this.chapter)
   }
 
+  /** The reader said of this address, or of one like it, that what was picked are its pages. */
   private hasAdaptedShape(): boolean {
     return this.shapes.some((shape) => this.adapted.has(shape))
   }
 
-  /** The reader said of this address, or of one like it, that what was picked are its pages. */
+  /** `hasAdaptedShape`, and the reader didn't say no to this very chapter. */
   private isAdapted(): boolean {
     return this.hasAdaptedShape() && !this.declined.has(this.chapter)
   }
