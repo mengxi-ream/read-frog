@@ -6384,7 +6384,7 @@
   },
   {
     "id": "manga-zaimanhua",
-    "matches": ["manhua.zaimanhua.com/view/*", "www.zaimanhua.com/view/*"],
+    "matches": ["manhua.zaimanhua.com/view/*", "www.zaimanhua.com/view/*", "zaimanhua.com/view/*"],
     "manga": {
       "images": [".scrollbar-demo-item img"]
     },

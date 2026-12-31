@@ -179,7 +179,8 @@ it.each([
     "https://www.2026copy.com/comic/some-work/chapter/some-chapter",
     "https://www.2026copy.com/comic/some-work",
   ],
-  // These two answer without the `www.` too, and don't send the reader on.
+  // These answer without the `www.` too, and don't send the reader on.
+  ["https://zaimanhua.com/view/some-work/1/2", "https://zaimanhua.com/info/some-work.html"],
   [
     "https://2026copy.com/comic/some-work/chapter/some-chapter",
     "https://2026copy.com/comic/some-work",
