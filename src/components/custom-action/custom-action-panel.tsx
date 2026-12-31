@@ -31,6 +31,7 @@ import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { buildCustomActionExecutionPlan } from "@/utils/custom-action-execution"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
+import { i18n } from "@/utils/i18n"
 import {
   applyNoteEdits,
   getEditableNoteFields,
@@ -102,10 +103,21 @@ function useCustomActionPanelState(
   const actionId = request?.actionId ?? null
   const cleanSelection = request?.cleanSelection ?? ""
 
-  const action = useMemo(() => {
+  const actionInUse = useMemo(() => {
     const found = actionId && findSelectionToolbarAction(selectionToolbarConfig, actionId)
     return found && found.enabled !== false ? found : null
   }, [actionId, selectionToolbarConfig])
+  // The action as this card had it last, for when it is turned off or gone while the card is open:
+  // Chat's Save to toolbar turns off one of Read Frog's own, and its Undo deletes the user's copy.
+  // The answer on the card stays then, where an error would take its place.
+  const sessionKey = request?.sessionKey
+  const [kept, setKept] = useState({ action: actionInUse, sessionKey })
+  if (actionInUse && (kept.action !== actionInUse || kept.sessionKey !== sessionKey)) {
+    setKept({ action: actionInUse, sessionKey })
+  }
+  const action =
+    actionInUse ??
+    (kept.sessionKey === sessionKey && kept.action?.id === actionId ? kept.action : null)
   const { models: builtInAiModels } = useBuiltInAiModels()
   const provider = useMemo(
     () =>
@@ -451,14 +463,20 @@ function Footer({
           ? {
               pending: isRunning,
               sessionKey: `${request.sessionKey}:${request.selectionText}`,
+              // Chat can change the action itself.
+              placeholder: i18n.t("action.followUpActionPlaceholder"),
               getCard: () => ({
                 source: { kind: "action", actionId: request.actionId },
                 name: action?.name ?? "",
                 ...(action?.icon && { icon: action.icon }),
                 targetCode,
                 selection: request.cleanSelection,
+                paragraph: request.contextText,
                 // As the card shows it: with the reader's edits.
                 answer: !error && noteEditor.note ? noteEditor.note : null,
+                ...(action && {
+                  design: { outputSchema: action.outputSchema, layout: action.layout },
+                }),
                 provider: providers.find((provider) => provider.id === providerId)?.name ?? "",
               }),
             }

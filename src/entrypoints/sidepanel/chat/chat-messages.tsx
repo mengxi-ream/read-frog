@@ -3,8 +3,10 @@ import type { ReactNode } from "react"
 import type { AnswerSegment } from "./answer-steps"
 import type { ToolCallPart } from "./call-title"
 import type { ApprovalAnswer } from "./tool-approval"
+import type { ChatActionVersion } from "@/utils/chat/action-version"
 import type { ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import { IconAlertCircle, IconArrowDown, IconRefresh } from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
 import { Fragment } from "react"
 import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { Alert, AlertDescription } from "@/components/ui/base-ui/alert"
@@ -19,12 +21,15 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/base-ui/message-scroller"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { actionVersionState } from "@/utils/chat/action-version"
 import { cardAnswerText } from "@/utils/chat/card"
 import { getMessageText } from "@/utils/chat/page-context"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { PANEL_TEXT_ATTRIBUTE } from "../selection/panel-text"
-import { answerSegments, stoppedByUser } from "./answer-steps"
+import { ActionVersionCard } from "./action-version-card"
+import { actionVersionsOf, answerSegments, stoppedByUser } from "./answer-steps"
 import { CardAnswer, CardRunBubble } from "./card-message"
 import { MessageImages } from "./chat-images"
 import { ChatMarkdown } from "./chat-markdown"
@@ -78,6 +83,7 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
     <Message align="end" {...{ [PANEL_TEXT_ATTRIBUTE]: panelText(message) }}>
       <MessageContent className="gap-1.5">
         <MessageContext
+          action={find("data-action")?.data}
           page={find("data-page")?.data}
           highlights={find("data-highlights")?.data}
           selection={find("data-selection")?.data}
@@ -99,19 +105,25 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
 function AssistantMessage({
   message,
   live,
+  versionsInChat,
+  savedVersions,
   onRegenerate,
   onAnswer,
 }: {
   message: ChatUIMessage
   /** Whether this answer is the one being written. */
   live: boolean
-  /** Set on the last answer, once it is over. */
+  /** The versions of AI actions the whole conversation has, in order. */
+  versionsInChat: readonly ChatActionVersion[]
+  /** The ids of those the settings have now. */
+  savedVersions: ReadonlySet<string>
+  /** Set on the last answer, once it is over, unless it failed or has a version that is saved. */
   onRegenerate?: () => void
   /** Set on the last answer while its calls wait for the user and nothing runs. */
   onAnswer?: (calls: ToolCallPart[], answer: ApprovalAnswer) => void
 }) {
   const text = getMessageText(message)
-  const segments = answerSegments(message, live)
+  const segments = answerSegments(message, live, savedVersions)
   const waiting = segments.some((segment) => segment.kind === "approval")
 
   const view = (segment: AnswerSegment): ReactNode => {
@@ -134,6 +146,14 @@ function AssistantMessage({
         )
       case "card":
         return <CardAnswer card={segment.part.data} />
+      case "version":
+        return (
+          <ActionVersionCard
+            version={segment.version}
+            versionsInChat={versionsInChat}
+            onTryAgain={onRegenerate}
+          />
+        )
       case "compaction":
         return <CompactionMarker data={segment.part.data} />
       default:
@@ -282,6 +302,20 @@ export function ChatMessages({
   const last = messages.at(-1)
   // Between the user's message and the answer's first word.
   const waiting = busy && !hasVisibleParts(last)
+  const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
+  const versionsInChat = messages.flatMap(actionVersionsOf)
+  // By action: of two versions that are the same, the last is the one that is saved.
+  const savedByAction = new Map(
+    versionsInChat
+      .filter(
+        (version) => actionVersionState(selectionToolbar, version, versionsInChat) === "saved",
+      )
+      .map((version) => [version.action.id, version.id]),
+  )
+  const savedVersions = new Set(savedByAction.values())
+  // Written again, the answer would be gone, and with it what its Undo puts back.
+  const lastIsSaved =
+    last !== undefined && actionVersionsOf(last).some(({ id }) => savedVersions.has(id))
 
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
@@ -305,7 +339,11 @@ export function ChatMessages({
                     <AssistantMessage
                       message={message}
                       live={live}
-                      onRegenerate={isLast && !busy && !failure ? onRegenerate : undefined}
+                      versionsInChat={versionsInChat}
+                      savedVersions={savedVersions}
+                      onRegenerate={
+                        isLast && !busy && !failure && !lastIsSaved ? onRegenerate : undefined
+                      }
                       onAnswer={isLast && !busy ? onAnswer : undefined}
                     />
                   )}

@@ -101,6 +101,22 @@ describe("a question asked under a selection card", () => {
     })
   })
 
+  it("keeps the paragraph an action is tried in, and the look the card had", async () => {
+    const design = {
+      outputSchema: [{ id: "t", name: "Term", type: "string" as const, description: "" }],
+      layout: "<b>{{ value.Term }}</b>",
+    }
+    const withDesign = { ...card, paragraph: "It consolidates memory.", design }
+    await startChatFollowUp({ question: "Shorter, please.", card: withDesign }, tab)
+
+    const [asked, answered] = mocks.writeConversation.mock.calls[0]![0].messages
+    expect(asked!.parts[0]).toEqual({
+      type: "data-selection",
+      data: { text: "consolidates", paragraph: "It consolidates memory." },
+    })
+    expect(answered!.parts[0]).toMatchObject({ type: "data-card", data: { design } })
+  })
+
   it("starts a new conversation every time", async () => {
     const first = await startChatFollowUp({ question: "Why?", card }, tab)
     const second = await startChatFollowUp({ question: "Why?", card }, tab)

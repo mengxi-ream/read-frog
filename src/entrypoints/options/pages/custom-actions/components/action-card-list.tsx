@@ -34,6 +34,7 @@ import { setSelectionToolbarCustomActions } from "@/utils/selection-toolbar-item
 import { EntityListItem } from "../../../components/entity-list-item"
 import { EntityListRail } from "../../../components/entity-list-rail"
 import { customActionEditorTabAtom, selectedCustomActionIdAtom } from "../atoms"
+import { useChatForAction } from "../use-chat-for-action"
 import { AddActionDialog } from "./add-action-dialog"
 import { RecentChangeBadge } from "./recent-change-badge"
 
@@ -53,6 +54,7 @@ export function CustomActionCardList() {
   )
   const customActions = selectionToolbarConfig.customActions
   const builtInActions = getBuiltInActions(selectionToolbarConfig)
+  const openChat = useChatForAction()
 
   const { models: builtInAiModels } = useBuiltInAiModels()
   const customActionProviders = useMemo(
@@ -116,7 +118,18 @@ export function CustomActionCardList() {
             </Button>
           }
         />
-        <AddActionDialog onSelect={handleTemplateSelect} />
+        <AddActionDialog
+          onSelect={handleTemplateSelect}
+          onDescribe={
+            openChat
+              ? () => {
+                  void openChat({ kind: "new" }).then((opened) => {
+                    if (opened) setDialogOpen(false)
+                  })
+                }
+              : undefined
+          }
+        />
       </Dialog>
 
       {customActionProviders.length === 0 && (

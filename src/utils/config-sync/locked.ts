@@ -10,6 +10,8 @@ import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "./constants"
 // - the lists that pick an action's provider (the options page's and the
 //   popup's) or its shortcut, and a provider's assignments, leave them out;
 // - a provider's delete leaves their provider as it is;
+// - Chat makes no version of an action of them (`action-tools.ts`), and the card
+//   of one neither saves it nor takes it back (`action-version-card.tsx`);
 // - the action panel (`custom-action-panel.tsx`) neither runs an action of
 //   them nor offers to change its provider, and the save suggestion
 //   (`use-note-suggestion.ts`) does not run one: neither saves a Notebase

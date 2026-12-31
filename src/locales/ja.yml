@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "動画の文字起こしを読んでいます"
       searchedTranscript: "文字起こし内で「$1」を検索しました"
       searchingTranscript: "文字起こし内で「$1」を検索しています"
+      readingActions: "AI アクションを読んでいます"
+      readActions: "AI アクションを読みました"
+      readingAction: "「$1」を読んでいます"
+      readAction: "「$1」を読みました"
+      tryingVersion: "「$1」を試しています"
+      triedVersion: "「$1」を試しました"
+      tryingNewVersion: "新しいバージョンを試しています"
+      triedNewVersion: "新しいバージョンを試しました"
       page:
         readPage: "ページを読む"
         readTranscript: "動画の文字起こしを読む"
       web:
         readUrl: "アドレスでウェブページを読む"
         webSearch: "ウェブを検索"
+      action:
+        readActions: "AI アクションを読む"
+        draftAction: "AI アクションの新しいバージョンを作って試す"
       notebook:
         listNotebases: "Notebase の一覧を確認"
         getNotebaseSchema: "Notebase のフィールドを確認"
@@ -234,6 +245,51 @@ sidePanel:
       alwaysAllowed: "今後は確認せずに実行：$1"
       changeSetting: "変更"
       waiting: "確認待ち"
+    actionStart:
+      changeTitle: "「$1」をどう変えますか？"
+      newTitle: "新しいアクションは、選択したテキストで何をしますか？"
+      description: "自分の言葉で伝えてください。試したい文を貼り付けることもできます。"
+      copyNote: "チャットが変更するのはコピーです。元のアクションは残ります。"
+      newAction: "新しい AI アクション"
+      suggestions:
+        shorter: "回答を短くして"
+        simpler: "もっと簡単な言葉を使って"
+        example: "例文を追加して"
+        formal: "どれがフォーマルでどれがスラングか教えて"
+        grammar: "文法を説明して"
+        natural: "自然な表現に書き直して"
+    actionVersion:
+      label:
+        new: "新しいバージョン"
+        newAction: "新しいアクション"
+        copy: "あなた用のコピー"
+        earlier: "以前のバージョン"
+        saved: "保存済み"
+        unchanged: "変更なし"
+        outdated: "古いバージョン"
+      triedOn: "「$1」で試しました"
+      kind:
+        added: "追加"
+        changed: "変更"
+        removed: "削除"
+      what:
+        name: "名前"
+        icon: "アイコン"
+        instructions: "答え方"
+        look: "見た目"
+        order: "項目の順番"
+      exactWords: "変更内容を詳しく見る"
+      save: "ツールバーに保存"
+      undo: "元に戻す"
+      undoRemoves: "元に戻すと、このアクションとその設定が削除されます。"
+      orSay: "または、変えたい点を伝えてください。"
+      use: "ページでテキストを選択し、$1 を押すと使えます。"
+      useFromMenu: "ページでテキストを選択し、$1 を押してから $2 を押すと使えます。"
+      copyNote: "Read Frog の「$1」の代わりになります。元のアクションはオフの状態で設定に残ります。今後の Read Frog の更新は、このコピーには反映されません。"
+      outdatedNote: "このバージョンを作った後に、「$1」が別の場所で変更または削除されました。このバージョンを保存すると、その変更が取り消されます。"
+      notShown: "「$1」は表示されません。このアクションのカードは独自のデザインです。表示するには、標準の見た目にするようチャットに頼んでください。"
+      unlinked: "今後保存するノートには「$1」が入りません。"
+      failed: "変更を保存できませんでした。もう一度お試しください。"
     compaction:
       running: "コンテキストを圧縮しています"
       done: "コンテキストを圧縮しました"
@@ -1174,6 +1230,12 @@ options:
           description: "下のプロンプトをコピーして、普段使っている AI アシスタント（ChatGPT、Claude、DeepSeek、Kimi など）に貼り付けてください。まずやりたいことを質問し、その後で各項目に何を入力すればよいかを教えてくれます。プロンプトにはこのアクションの現在の設定が含まれますが、API キーは含まれません。"
           copy: "プロンプトをコピー"
           copyFailed: "プロンプトをコピーできませんでした。もう一度お試しください。"
+        chat:
+          change: "このアクションをチャットで変更"
+          describe: "チャットで説明する"
+          describeDescription: "やりたいことを自分の言葉で伝えてください。"
+          copyPrompt: "ほかの AI 用にプロンプトをコピー"
+          unavailable: "このページの横ではチャットを開けません。"
         icon: アイコン
         iconField:
           chooseAriaLabel: アイコンを選択
@@ -2438,6 +2500,7 @@ action:
   addCustomAction: カスタム AI アクションを追加
   askFollowUp: 追加で質問
   followUpPlaceholder: 追加の質問を入力
+  followUpActionPlaceholder: "質問、または変えたい点を入力"
   followUpSend: チャットで質問
   followUpBack: 戻る
   followUpWaiting: チャットに送信しました。Read Frog のサイドパネルを開くと回答を確認できます。

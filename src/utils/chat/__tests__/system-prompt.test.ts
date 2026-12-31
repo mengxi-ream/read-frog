@@ -73,6 +73,20 @@ describe("chatSystemPrompt", () => {
     })
   })
 
+  it("has the model change an AI action where it has both tools for it, and say why it can't where it has not", () => {
+    const changes = chatSystemPrompt(["read_page", "read_actions", "draft_action"])
+    expect(changes).toContain("make a version with draft_action")
+    expect(changes).not.toContain("You cannot change one")
+    for (const [on, off] of [
+      ["read_actions", "draft_action"],
+      ["draft_action", "read_actions"],
+    ]) {
+      const without = chatSystemPrompt(["read_page", on!])
+      expect(without).not.toContain("make a version with draft_action")
+      expect(without).toContain(`that needs ${off}, and the user turned it off`)
+    }
+  })
+
   describe("for a model that is sent images", () => {
     const READS_IMAGES = chatSystemPrompt(["read_page"], { readsImages: true })
 

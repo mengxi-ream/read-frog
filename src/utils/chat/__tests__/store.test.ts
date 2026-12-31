@@ -17,9 +17,7 @@ vi.mock("@/utils/db/dexie/db", () => ({
       }),
       orderBy: () => ({
         reverse: () => ({
-          limit: () => ({
-            toArray: async () => [...rows.values()].sort((a, b) => b.updatedAt - a.updatedAt),
-          }),
+          toArray: async () => [...rows.values()].sort((a, b) => b.updatedAt - a.updatedAt),
         }),
       }),
     },

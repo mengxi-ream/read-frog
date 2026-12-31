@@ -29,12 +29,13 @@ import { CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS } from "@/utils/layout-host/host"
 import { langCodeOfLocale } from "@/utils/layout-host/labels"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 
-// The prompt behind "Configure with AI": the user pastes it into any chat
-// assistant, which then asks what they want and hands back settings to copy
-// into the editor. It carries everything the assistant cannot see: how an
-// action runs, every setting and its rules, the layout language, and the
-// action being edited. English on purpose, like the built-in prompts: the
-// assistant talks to the user in their UI language.
+// The prompt behind "Configure with AI", or "Copy prompt for another AI" where
+// Chat opens: the user pastes it into any chat assistant, which then asks what
+// they want and hands back settings to copy into the editor. It carries
+// everything the assistant cannot see: how an action runs, every setting and
+// its rules, the layout language, and the action being edited. English on
+// purpose, like the built-in prompts: the assistant talks to the user in their
+// UI language.
 //
 // Holds no secrets: the provider and the Notebase account stay out.
 

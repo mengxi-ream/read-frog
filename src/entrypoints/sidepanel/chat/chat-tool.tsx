@@ -4,8 +4,9 @@ import type { ToolCallPart } from "./call-title"
 import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
-import type { ChatSuggestion, ChatSuggestionId } from "@/utils/chat/suggestions"
+import type { ChatSuggestionId } from "@/utils/chat/suggestions"
 import type {
+  ChatActionSubject,
   ChatConversationSnapshot,
   ChatErrorPayload,
   ChatHighlight,
@@ -34,6 +35,7 @@ import { clipHighlights } from "@/utils/chat/page-context"
 import { chatPageKind, pickChatSuggestions } from "@/utils/chat/suggestions"
 import { chatToolTitle } from "@/utils/chat/tool-titles"
 import { lastTurnOf } from "@/utils/chat/types"
+import { isBuiltInActionId } from "@/utils/constants/custom-action"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -92,16 +94,21 @@ const SUGGESTION_ICONS: Record<ChatSuggestionId, ReactNode> = {
 
 /**
  * A new conversation: what is due first, under the header; then, just above
- * the composer where the eye already is, what Chat is and what to ask first,
- * sent as written (in the language the panel is in). The suggestions are rows,
- * their icons on the text's edge; a long one wraps, none is cut.
+ * the composer where the eye already is, what Chat is, or what it asks of the
+ * AI action it was opened for, and what to say first, sent as written (in the
+ * language the panel is in). The suggestions are rows, their icons on the
+ * text's edge; a long one wraps, none is cut.
  */
 function ChatSuggestions({
+  title,
+  description,
   suggestions,
   onPick,
   summary,
 }: {
-  suggestions: ChatSuggestion[]
+  title: string
+  description: ReactNode
+  suggestions: { id: string; icon: ReactNode; text: string }[]
   onPick: (text: string) => void
   /** Chat's review summary, above the rest. */
   summary?: ReactNode
@@ -112,11 +119,9 @@ function ChatSuggestions({
         {summary}
         <div className="mt-auto flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <h2 className="text-lg leading-snug font-semibold">
-              {i18n.t("sidePanel.chat.empty.title")}
-            </h2>
+            <h2 className="text-lg leading-snug font-semibold">{title}</h2>
             <p className="text-sm leading-normal text-pretty text-muted-foreground">
-              {i18n.t("sidePanel.chatDescription")}
+              {description}
             </p>
           </div>
           {/* Rows 8px out, so their icons start on the text's edge. */}
@@ -128,7 +133,7 @@ function ChatSuggestions({
                   className="h-auto min-h-9 w-full items-start justify-start gap-2 px-[7px] py-[7px] text-left text-base leading-normal font-normal whitespace-normal [&_svg]:mt-[3px] [&_svg]:text-muted-foreground"
                   onClick={() => onPick(suggestion.text)}
                 >
-                  {SUGGESTION_ICONS[suggestion.id]}
+                  {suggestion.icon}
                   <span className="min-w-0">{suggestion.text}</span>
                 </Button>
               </li>
@@ -137,6 +142,46 @@ function ChatSuggestions({
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * A conversation opened from the options page for an AI action: Read Frog asks
+ * what the action should do, with nothing sent and nothing spent yet.
+ */
+function ActionStart({
+  action,
+  onPick,
+}: {
+  action: ChatActionSubject
+  onPick: (text: string) => void
+}) {
+  const isNew = action.kind === "new"
+  return (
+    <ChatSuggestions
+      title={
+        isNew
+          ? i18n.t("sidePanel.chat.actionStart.newTitle")
+          : i18n.t("sidePanel.chat.actionStart.changeTitle", [action.name])
+      }
+      description={
+        <>
+          {i18n.t("sidePanel.chat.actionStart.description")}
+          {!isNew && isBuiltInActionId(action.actionId) && (
+            <span className="block">{i18n.t("sidePanel.chat.actionStart.copyNote")}</span>
+          )}
+        </>
+      }
+      suggestions={(isNew
+        ? (["formal", "grammar", "natural"] as const)
+        : (["shorter", "simpler", "example"] as const)
+      ).map((id) => ({
+        id,
+        icon: <IconWand />,
+        text: i18n.t(`sidePanel.chat.actionStart.suggestions.${id}`),
+      }))}
+      onPick={onPick}
+    />
   )
 }
 
@@ -236,7 +281,8 @@ function ChatSession({
         .then(async () => await sendMessage("chatLoad", { chatId }))
         .then(
           (kept) => {
-            if (kept && asked.current === turn) setMessages(kept.messages)
+            // One without a message was never saved: what failed is still on screen, to try again.
+            if (kept?.messages.length && asked.current === turn) setMessages(kept.messages)
           },
           (loadError: unknown) => {
             log.warn("Could not read the conversation back", { error: loadError })
@@ -246,7 +292,13 @@ function ChatSession({
   })
 
   const busy = status === "submitted" || status === "streaming"
+  const isEmpty = messages.length === 0 && !busy
   const turn = lastTurnOf(messages)
+  /**
+   * The AI action the conversation was opened for. A message takes it along
+   * until there is an answer: the one before may not have been saved.
+   */
+  const subject = messages.some(({ role }) => role === "assistant") ? undefined : snapshot?.action
   // The chat's own error is of the request made last: a turn that could not
   // be reached at all, the background having gone away. Otherwise the answer
   // says how its turn failed.
@@ -267,6 +319,7 @@ function ChatSession({
         bytes: image.data.length,
       },
     }))
+    if (subject) parts.push({ type: "data-action", data: subject })
     if (text) parts.push({ type: "text", text })
     if (attachedPage) {
       parts.push({
@@ -404,15 +457,19 @@ function ChatSession({
         attachImages(imageFilesOf(event.dataTransfer.files))
       }}
     >
-      {messages.length === 0 && !busy ? (
+      {isEmpty && subject ? (
+        <ActionStart action={subject} onPick={(text) => void send(text)} />
+      ) : isEmpty ? (
         <ChatSuggestions
+          title={i18n.t("sidePanel.chat.empty.title")}
+          description={i18n.t("sidePanel.chatDescription")}
           suggestions={pickChatSuggestions({
             // A page the browser keeps Chat out of has nothing to ask about.
             page: attachedPage && readable ? chatPageKind(attachedPage.url) : null,
             selection,
             highlightedWords: highlights.filter(({ sentence }) => sentence !== "").length,
             signedIn: Boolean(session?.user),
-          })}
+          }).map(({ id, text }) => ({ id, icon: SUGGESTION_ICONS[id], text }))}
           onPick={(text) => void send(text)}
           summary={<ChatReviewSummary shown={shown} />}
         />

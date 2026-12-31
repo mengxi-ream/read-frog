@@ -114,9 +114,8 @@ function windowConversationStore(target: PanelTarget): ConversationStore {
 }
 
 /**
- * The tool a keyboard shortcut, a follow-up, annotation mode's Ask Chat or a page's question
- * asked for (background/side-panel.ts): taken as the panel loads after the request opened it, and
- * when the background says one was asked for while the panel is open.
+ * The tool the panel was asked to show (background/side-panel.ts): taken as the panel loads after
+ * the request opened it, and when the background says one was asked for while the panel is open.
  */
 function watchWindowRequestedTools(
   target: PanelTarget,

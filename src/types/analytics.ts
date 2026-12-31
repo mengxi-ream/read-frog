@@ -360,8 +360,9 @@ export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
 /**
  * How a tool came up: its rail button, a keyboard shortcut that asked for it,
  * a question asked under a selection toolbar card, which Chat answers,
- * annotation mode's Ask Chat, which opens Chat for the page's highlights, or a
- * question a page of readfrog.app sent to Chat.
+ * annotation mode's Ask Chat, which opens Chat for the page's highlights, a
+ * question a page of readfrog.app sent to Chat, or the options page, where Chat
+ * is opened to change an AI action or make one.
  */
 export const SIDE_PANEL_TOOL_OPEN_VIA = [
   "rail",
@@ -369,6 +370,7 @@ export const SIDE_PANEL_TOOL_OPEN_VIA = [
   "follow_up",
   "annotation",
   "website",
+  "action_settings",
 ] as const
 
 export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]

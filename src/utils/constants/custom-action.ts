@@ -7,6 +7,41 @@ import { getUniqueName } from "@/utils/name"
 
 export const ICON_PATTERN = /^[^:\s]+:[^:\s]+$/
 export const DEFAULT_ACTION_NAME = "Custom AI Action"
+
+// The icons the picker shows. Any Tabler icon name works; these are the ones
+// offered, and the ones Chat may give an action.
+export const CURATED_ICON_OPTIONS = [
+  "tabler:book-2",
+  "tabler:bookmark",
+  "tabler:pencil",
+  "tabler:sparkles",
+  "tabler:language-hiragana",
+  "tabler:search",
+  "tabler:settings",
+  "tabler:bulb",
+  "tabler:brain",
+  "tabler:star",
+  "tabler:heart",
+  "tabler:message-circle",
+  "tabler:notes",
+  "tabler:file-text",
+  "tabler:flag",
+  "tabler:clock",
+  "tabler:calendar",
+  "tabler:bolt",
+  "tabler:compass",
+  "tabler:palette",
+  "tabler:feather",
+  "tabler:device-laptop",
+  "tabler:school",
+  "tabler:microscope",
+  "tabler:atom-2",
+  "tabler:target-arrow",
+  "tabler:world",
+  "tabler:link",
+  "tabler:tags",
+  "tabler:wand",
+] as const
 export const BUILT_IN_DICTIONARY_ACTION_ID = "default-dictionary"
 export const BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID = "default-sentence-analysis"
 export const BUILT_IN_IMPROVE_WRITING_ACTION_ID = "default-improve-writing"
@@ -30,7 +65,8 @@ export function isBuiltInActionId(id: string): id is BuiltInActionId {
   return Object.hasOwn(BUILT_IN_ACTION_KEYS, id)
 }
 
-// The keys the built-in actions start with; a custom action starts with none.
+// The keys the built-in actions start with; a custom action starts with none,
+// but for a copy Chat made of a built-in one, which takes over its key.
 // Alt+Shift because a bare Alt+<letter> is what the reading shortcuts use, and
 // these letters because Chrome, Edge and ChromeOS keep Alt+Shift+A, B, I, L,
 // M, N, S and T for themselves, and the translation mode and the Translation

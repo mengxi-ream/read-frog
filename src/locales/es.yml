@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "Leyendo la transcripción del vídeo"
       searchedTranscript: "Buscó «$1» en la transcripción"
       searchingTranscript: "Buscando «$1» en la transcripción"
+      readingActions: "Leyendo tus acciones AI"
+      readActions: "Leyó tus acciones AI"
+      readingAction: "Leyendo «$1»"
+      readAction: "Leyó «$1»"
+      tryingVersion: "Probando «$1»"
+      triedVersion: "Probó «$1»"
+      tryingNewVersion: "Probando una versión nueva"
+      triedNewVersion: "Probó una versión nueva"
       page:
         readPage: "Leer la página"
         readTranscript: "Leer la transcripción del vídeo"
       web:
         readUrl: "Leer una página web por su dirección"
         webSearch: "Buscar en la web"
+      action:
+        readActions: "Leer tus acciones AI"
+        draftAction: "Crear una versión de una acción AI y probarla"
       notebook:
         listNotebases: "Ver las Notebases"
         getNotebaseSchema: "Ver los campos de la Notebase"
@@ -234,6 +245,51 @@ sidePanel:
       alwaysAllowed: "A partir de ahora se ejecuta sin preguntar: $1"
       changeSetting: "Cambiar"
       waiting: "Te espera"
+    actionStart:
+      changeTitle: "¿Qué debería hacer «$1» de otra forma?"
+      newTitle: "¿Qué debería hacer la acción nueva con el texto que seleccionas?"
+      description: "Dilo con tus palabras. Puedes pegar una frase para probarla."
+      copyNote: "El chat cambia una copia. La original se queda."
+      newAction: "Acción AI nueva"
+      suggestions:
+        shorter: "Haz las respuestas más cortas"
+        simpler: "Usa palabras más sencillas"
+        example: "Añade una frase de ejemplo"
+        formal: "Dime qué es formal y qué es argot"
+        grammar: "Explica la gramática"
+        natural: "Reescríbelo para que suene natural"
+    actionVersion:
+      label:
+        new: "Versión nueva"
+        newAction: "Acción nueva"
+        copy: "Tu copia"
+        earlier: "Versión anterior"
+        saved: "Guardada"
+        unchanged: "Sin cambios"
+        outdated: "Desactualizada"
+      triedOn: "Probada con «$1»"
+      kind:
+        added: "Añadido"
+        changed: "Cambiado"
+        removed: "Eliminado"
+      what:
+        name: "Nombre"
+        icon: "Icono"
+        instructions: "Cómo responde"
+        look: "Aspecto"
+        order: "Orden de las partes"
+      exactWords: "Ver el texto exacto"
+      save: "Guardar en la barra"
+      undo: "Deshacer"
+      undoRemoves: "Deshacer elimina esta acción y su configuración."
+      orSay: "O di qué cambiar."
+      use: "Selecciona texto en una página y pulsa $1 para usarla."
+      useFromMenu: "Selecciona texto en una página, pulsa $1 y luego $2 para usarla."
+      copyNote: "Ocupa el lugar de «$1» de Read Frog, que sigue en la configuración, desactivada. Las actualizaciones de Read Frog no llegarán a tu copia."
+      outdatedNote: "«$1» se cambió o se eliminó en otro sitio después de crear esta versión. Si guardas esta versión, desharás ese cambio."
+      notShown: "«$1» no se verá: la tarjeta de esta acción tiene un diseño propio. Para verlo, pide en el chat el aspecto estándar."
+      unlinked: "Las notas que guardes a partir de ahora no tendrán «$1»."
+      failed: "No se pudo guardar el cambio. Inténtalo de nuevo."
     compaction:
       running: "Compactando el contexto"
       done: "Contexto compactado"
@@ -1174,6 +1230,12 @@ options:
           description: "Copia el prompt de abajo y pégalo en tu asistente de IA (ChatGPT, Claude, DeepSeek, Kimi…). Primero te preguntará qué quieres y luego te dirá qué poner en cada ajuste. El prompt incluye la configuración actual de esta acción, pero no las claves de API."
           copy: "Copiar prompt"
           copyFailed: "No se pudo copiar el prompt. Inténtalo de nuevo."
+        chat:
+          change: "Cambiar esta acción en el chat"
+          describe: "Descríbela en el chat"
+          describeDescription: "Di lo que quieres con tus palabras."
+          copyPrompt: "Copiar el prompt para otra IA"
+          unavailable: "El chat no se puede abrir junto a esta página."
         icon: Icono
         iconField:
           chooseAriaLabel: Elegir icono
@@ -2438,6 +2500,7 @@ action:
   addCustomAction: Añadir acción AI personalizada
   askFollowUp: Preguntar más
   followUpPlaceholder: Haz una pregunta de seguimiento
+  followUpActionPlaceholder: "Pregunta o di qué cambiar"
   followUpSend: Preguntar en el chat
   followUpBack: Atrás
   followUpWaiting: Enviado al chat. Para ver la respuesta, abre el panel lateral de Read Frog.

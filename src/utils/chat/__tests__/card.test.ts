@@ -28,8 +28,10 @@ describe("cardRunText", () => {
     )
   })
 
-  it("names the action that was run", () => {
-    expect(cardRunText(dictionary)).toBe('Run the "Dictionary" action on the selected text.')
+  it("names the action that was run, and says whose answer follows", () => {
+    expect(cardRunText(dictionary)).toBe(
+      'Run my "Dictionary" action on the selected text. The answer that follows is from the action\'s own AI: when I want it to be different, I want the action changed.',
+    )
   })
 })
 

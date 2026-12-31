@@ -49,7 +49,7 @@ export interface PanelHost {
   watchActivePage: (target: PanelTarget, onChange: (page: ActivePage | null) => void) => () => void
   readPageState: (tabId: number) => Promise<PageState>
   conversationStore: (target: PanelTarget) => ConversationStore
-  /** Each tool a shortcut, a follow-up, Ask Chat or a page's question asks the panel for. */
+  /** Each tool the panel is asked to show. */
   watchRequestedTools: (
     target: PanelTarget,
     show: (request: SidePanelToolRequest) => void,

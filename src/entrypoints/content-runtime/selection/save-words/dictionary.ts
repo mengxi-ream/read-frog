@@ -12,9 +12,9 @@ import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_SYNC_LOCKED_ITEM, isLockedAction } from "@/utils/config-sync/locked"
 import {
   buildCustomActionExecutionPlan,
-  buildCustomActionExecutionRequest,
   runCustomActionExecution,
 } from "@/utils/custom-action-execution"
+import { buildCustomActionExecutionRequest } from "@/utils/custom-action-request"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { getErrorActionToastProps } from "@/utils/error-action-toast"
 import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"

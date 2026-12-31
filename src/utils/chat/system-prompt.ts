@@ -120,6 +120,36 @@ function webSection(toolNames: readonly string[]): string {
   return `## The web\n${lines.map((line) => `- ${line}`).join("\n")}\n\n`
 }
 
+/** Chat's tools for the user's AI actions: every turn has them, but for one the user turned off. */
+const ACTION_TOOLS = ["read_actions", "draft_action"]
+
+/**
+ * How the model changes an AI action, or, where the user turned off a tool that
+ * takes, that it cannot.
+ *
+ * It is told to make a version when it is not clear whether the user wants the
+ * action changed: a version changes nothing until the user saves it, and seeing
+ * it is quicker for them than answering a question about it.
+ */
+function actionsSection(toolNames: readonly string[]): string {
+  const what =
+    "An AI action is a button on Read Frog's selection toolbar, such as Dictionary: it runs its own instructions on the text the user selects. When a conversation starts with an action the user ran, the answer that follows was written by that action's AI, not by you."
+  const turnedOff = ACTION_TOOLS.filter((name) => !toolNames.includes(name))
+  const them = turnedOff.length === 1 ? "it" : "them"
+  const lines =
+    turnedOff.length > 0
+      ? [
+          `${what} You cannot change one or make a new one: that needs ${listed(turnedOff)}, and the user turned ${them} off ${TOOL_SETTINGS}. When the user asks for it, say so in one sentence, and that they can turn ${them} back on there.`,
+        ]
+      : [
+          what,
+          "After an action's answer, words such as “too long”, “in French”, “easier words”, “leave out the example” or “add the past tense” are about the action, even when they do not name it: the user wants it to answer that way from now on. So is a wish for a new action. Read the action with read_actions, and make a version with draft_action, which tries it on their text and shows them the result to save. Do not answer in the way they ask for yourself: the next time they press the button, they would get the old answer again.",
+          "A question about the text, or about what an answer says, such as “is it rude?” or “what else does it mean?”, is not about the action: answer it, and make no version. When it is not clear which of the two the user means, make the version: it changes nothing until they save it.",
+          `Which AI runs an action, its shortcut, where it saves, its place on the toolbar, turning it off and deleting it are the user's to set in Read Frog's options, on the ${JSON.stringify(i18n.t("options.selectionToolbar.customActions.title"))} page: you cannot do it for them.`,
+        ]
+  return `## The user's AI actions\n${lines.map((line) => `- ${line}`).join("\n")}\n\n`
+}
+
 /**
  * Nothing about the user, the date or the page belongs here. A provider's
  * prompt cache serves the prompt, with the tools, only while it does not
@@ -131,9 +161,10 @@ function webSection(toolNames: readonly string[]): string {
  * (and then the interface language), and why it has no notebook tools, should
  * it have none. Where the user turned off some notebook tools and not all,
  * it is told which, and whether it can still save. The web section follows
- * which of the tools that reach the web the turn has. A model that is sent the
- * user's images (`readsImages`) is told it sees them. Nothing else changes the
- * text.
+ * which of the tools that reach the web the turn has, and the section on AI
+ * actions whether it has the tools for them (and then the interface language,
+ * for the name of their settings page). A model that is sent the user's images
+ * (`readsImages`) is told it sees them. Nothing else changes the text.
  */
 export function chatSystemPrompt(
   toolNames: readonly string[],
@@ -191,7 +222,7 @@ export function chatSystemPrompt(
 ${web}## The user's notebooks
 ${notebooks.map((line) => `- ${line}`).join("\n")}
 
-## How to answer
+${actionsSection(toolNames)}## How to answer
 - Answer in the language the user writes in, unless they ask for another.
 - The panel is narrow. Give the answer first, then what supports it, in short paragraphs or a short list. Use bold for the key term. Avoid wide tables and long code blocks.
 - For a word or a phrase, give what it means here first. Add pronunciation, part of speech or an example only where it helps.
