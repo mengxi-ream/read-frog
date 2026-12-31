@@ -732,7 +732,16 @@ describe("on a manga page", () => {
     fireEvent.click(screen.getByRole("button", { name: "options.floatingButton.toolkit.title" }))
     fireEvent.click(screen.getByText(`${TOOLS}.translate`))
     expect(actionMessages()).toEqual([
-      ["tryToSetEnablePageTranslationOnContentScript", { enabled: true }],
+      [
+        "tryToSetEnablePageTranslationOnContentScript",
+        {
+          enabled: true,
+          analyticsContext: expect.objectContaining({
+            feature: "page_translation",
+            surface: "floating_button",
+          }),
+        },
+      ],
     ])
   })
 

@@ -47,6 +47,7 @@ describe("background analytics", () => {
   function createAnalytics(overrides?: {
     apiHost?: string
     apiKey?: string
+    browserBrand?: string
     defaultAnalyticsEnabled?: boolean
     distinctIdOverride?: string
     featureUsageCache?: FeatureUsageCache
@@ -59,6 +60,7 @@ describe("background analytics", () => {
     return createBackgroundAnalytics({
       apiHost,
       apiKey,
+      browserBrand: overrides?.browserBrand,
       createDistinctId: () => "generated-install-id",
       defaultAnalyticsEnabled: overrides?.defaultAnalyticsEnabled ?? true,
       distinctIdOverride: overrides?.distinctIdOverride,
@@ -157,6 +159,26 @@ describe("background analytics", () => {
       ...PAGE_EVENT_FIELDS,
     })
     expect(storageSetItemMock).not.toHaveBeenCalled()
+  })
+
+  it("sends the name the browser gives itself with every event, where there is one", async () => {
+    mockEnabledAnalyticsStorage()
+
+    const { captureFeatureUsedEventInBackground } = createAnalytics({
+      browserBrand: "Microsoft Edge",
+    })
+    await captureFeatureUsedEventInBackground({
+      feature: "page_translation",
+      surface: "floating_button",
+      outcome: "success",
+      latency_ms: 1_500,
+      ...PAGE_EVENT_FIELDS,
+    })
+
+    expect(posthogRegisterMock).toHaveBeenCalledWith({
+      extension_version: "1.0.0",
+      browser_brand: "Microsoft Edge",
+    })
   })
 
   it("records which Built-in AI model ran a feature, through the PostHog property filter", async () => {

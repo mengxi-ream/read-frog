@@ -263,8 +263,6 @@ export default function FloatingButton() {
     )
   }
 
-  const tools = useFloatingButtonTools({ toggleSidePanel })
-
   const togglePageTranslation = () => {
     if (!isFeatureOn(config, "pageTranslation")) {
       showPageTranslationOffToast()
@@ -282,6 +280,8 @@ export default function FloatingButton() {
         : undefined,
     })
   }
+
+  const tools = useFloatingButtonTools({ toggleSidePanel, togglePageTranslation })
 
   const handleFloatingButtonClick = () => {
     if (getFrogClickAction(config) === "panel") {
