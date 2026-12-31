@@ -12,7 +12,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { getFeatureTitle } from "@/utils/feature-text"
 import { i18n } from "@/utils/i18n"
-import { mangaTabAtom } from "../../atoms/manga"
+import { isMangaPageAtom } from "../../atoms/manga"
 import { holdPopupMinHeight, releasePopupMinHeight } from "../../popup-height"
 import { AlwaysTranslate } from "../always-translate"
 import { AlwaysTranslateManga } from "../always-translate-manga"
@@ -40,7 +40,7 @@ function GroupTitle({ children }: { children: string }) {
  */
 export function TranslationSettingsTile() {
   const pageTranslationOn = useFeatureOn("pageTranslation")
-  const { available: isMangaPage } = useAtomValue(mangaTabAtom)
+  const isMangaPage = useAtomValue(isMangaPageAtom)
   const title = i18n.t("popup.translationSettings.title")
 
   return (

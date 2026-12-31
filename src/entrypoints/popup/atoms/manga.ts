@@ -1,6 +1,7 @@
 import type { MangaTabState } from "@/utils/manga/protocol"
 import { atom } from "jotai"
 import { writeConfigAtom } from "@/utils/atoms/config"
+import { featureOnAtom } from "@/utils/atoms/features"
 import { sitePatternForHost, urlMatchesPattern } from "@/utils/url-pattern"
 import { popupHost } from "../host"
 
@@ -12,6 +13,11 @@ export const NO_MANGA_TAB: MangaTabState = {
 
 /** Hydrated before the first render, so the tile it decides never changes under the pointer. */
 export const mangaTabAtom = atom<MangaTabState>(NO_MANGA_TAB)
+
+/** The tab as the popup opened, but for simple mode's switch, which is in the popup itself. */
+export const isMangaPageAtom = atom(
+  (get) => get(mangaTabAtom).available && get(featureOnAtom("manga")),
+)
 
 /**
  * Puts this site on the list of those whose manga is translated as it opens, or takes it off.
