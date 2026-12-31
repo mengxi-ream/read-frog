@@ -28,6 +28,9 @@ export interface PreparedMangaPage {
   pages: number
 }
 
+/** A page that goes as one file. */
+export type PreparedImage = PreparedMangaPage & { page: { kind: "image" } }
+
 /** `isLayer`: see the `skipped` failure of utils/manga/protocol.ts. */
 export class MangaSkippedPageError extends Error {
   constructor(
@@ -98,7 +101,7 @@ async function decode(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
 }
 
 /** What a request for the picture in `bytes` carries. */
-async function asImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
+async function asImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedImage> {
   const { width, height } = readInfo(bytes)
   return {
     fingerprint: await sha256Hex(bytes),
@@ -158,15 +161,18 @@ function isAnother({ type, width, height }: MangaImageInfo, shown: MangaPictureS
 
 async function prepareImage(
   bytes: Uint8Array<ArrayBuffer>,
-  shown?: MangaPictureSize,
-): Promise<PreparedMangaPage> {
+  shown: MangaPictureSize | undefined,
+  mayBeNoPage: boolean,
+): Promise<PreparedImage> {
   // What a lazy reader shows until the page's own picture comes.
   if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder", true)
   const info = readInfo(bytes)
   if (shown && isAnother(info, shown)) throw new MangaImageFetchError(200)
   if (info.animated) throw new MangaSkippedPageError("animated", false)
-  checkSize(info)
-  if (await isInvisible(bytes, info)) throw new MangaSkippedPageError("invisible", true)
+  if (mayBeNoPage) {
+    checkSize(info)
+    if (await isInvisible(bytes, info)) throw new MangaSkippedPageError("invisible", true)
+  }
   if (bytes.length <= MANGA_MAX_IMAGE_BYTES && isWithinLimits(info)) return await asImage(bytes)
   const bitmap = await decode(bytes)
   try {
@@ -238,17 +244,32 @@ async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPa
   }
 }
 
+/** The file of a picture in `tab`. */
+async function readFile(
+  source: Exclude<MangaSourceRequest, MangaCanvasSource>,
+  signal: AbortSignal,
+  tab?: Browser.tabs.Tab,
+): Promise<Uint8Array<ArrayBuffer>> {
+  return source.kind === "url"
+    ? await fetchMangaImage(source, tab, signal)
+    : base64ToBytes(source.base64)
+}
+
 /** Gets the picture of a page in `tab` and works out what a request for it carries. */
 export async function prepareMangaPage(
   source: MangaSourceRequest,
   signal: AbortSignal,
   tab?: Browser.tabs.Tab,
 ): Promise<PreparedMangaPage> {
-  if (source.kind === "url") {
-    return await prepareImage(await fetchMangaImage(source, tab, signal), source.shown)
-  }
-  if (source.kind === "bytes") {
-    return await prepareImage(base64ToBytes(source.base64), source.shown)
-  }
-  return await prepareCanvas(source)
+  if (source.kind === "canvas") return await prepareCanvas(source)
+  return await prepareImage(await readFile(source, signal, tab), source.shown, true)
+}
+
+/** The same for a picture the reader pointed at, which may be of any size. */
+export async function preparePicture(
+  source: Exclude<MangaSourceRequest, MangaCanvasSource>,
+  signal: AbortSignal,
+  tab?: Browser.tabs.Tab,
+): Promise<PreparedImage> {
+  return await prepareImage(await readFile(source, signal, tab), source.shown, false)
 }

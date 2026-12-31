@@ -1,0 +1,375 @@
+// @vitest-environment jsdom
+import type { PictureGate } from "../gate"
+import type { PictureAnswer } from "../run"
+import type { Point } from "@/types/dom"
+import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { PictureController } from "../controller"
+
+const LAYOUT = vi.hoisted(() => ({
+  angle: 0,
+  bounds: { left: -40, right: 40, top: -10, bottom: 10 },
+}))
+
+const { translateMock, trackMock, toastMock, planMock, placeMock, clickOnMock } = vi.hoisted(
+  () => ({
+    translateMock:
+      vi.fn<
+        (
+          image: HTMLImageElement,
+          kind: string,
+          language: string,
+          signal: AbortSignal,
+        ) => Promise<PictureAnswer>
+      >(),
+    trackMock: vi.fn<(event: Record<string, unknown>) => Promise<void>>(),
+    toastMock: vi.fn<(toast: { id?: string }) => void>(),
+    planMock: vi.fn<(fresh: boolean) => Promise<{ plan: string | null; askedAt: number } | null>>(),
+    /** Where a point of the window is in a picture. */
+    placeMock: vi.fn<(point: Point) => Point | null>(),
+    clickOnMock: vi.fn<() => boolean>(),
+  }),
+)
+
+vi.mock("../run", () => ({ translateImage: translateMock }))
+vi.mock("@/utils/analytics", () => ({ trackFeatureUsed: trackMock }))
+vi.mock("@/components/ui/base-ui/toast", () => ({ toastManager: { add: toastMock } }))
+vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: async () => true }))
+vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
+  getBuiltInAiUpgradePlan: async () => ({ plan: "pro" }),
+}))
+vi.mock("../find-picture", () => ({ isClickOn: clickOnMock, pictureAt: () => null }))
+// jsdom has no layout and no canvas: what is over the picture is taken at its word.
+vi.mock("../overlay", () => ({
+  ImageOverlay: class {
+    barSlot = document.createElement("div")
+    passageMark = document.createElement("div")
+    setResult = () => {}
+    align = () => {}
+    setBar = () => {}
+    setPeeking = () => {}
+    markPassage = () => {}
+    destroy = () => {}
+    toPicture = placeMock
+    holds = () => true
+  },
+}))
+vi.mock("../render", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../render")>()),
+  preparePicture: async (result: { type: string; texts?: { id: number }[] }) =>
+    result.type === "redrawn"
+      ? { kind: "advanced", bitmap: { close: () => {} } }
+      : {
+          kind: "standard",
+          scale: 1,
+          texts: result.texts,
+          patches: [],
+          layouts: new Map(result.texts!.map(({ id }) => [id, LAYOUT])),
+        },
+}))
+
+const TEXT = {
+  id: 0,
+  cx: 100,
+  cy: 100,
+  width: 80,
+  height: 20,
+  angle: 0,
+  source: "Hi",
+  text: "你好",
+}
+const STANDARD = { type: "translated", width: 400, height: 300, texts: [TEXT], patches: [] }
+const REDRAWN = { type: "redrawn", width: 400, height: 300 }
+/** Only what the controller reads of a result. */
+const answered = (result: object) => ({ result }) as PictureAnswer
+
+/** A translation on its way, for the test to end. */
+function underWay() {
+  const { promise, resolve } = Promise.withResolvers<PictureAnswer>()
+  translateMock.mockReturnValueOnce(promise)
+  return {
+    answer: (result: object) => resolve(answered(result)),
+    fail: (failure: ImageTranslationFailure) => resolve({ failure }),
+  }
+}
+
+let controller: PictureController
+
+function newController(): PictureController {
+  const made = new PictureController({ askPlan: planMock } as unknown as PictureGate)
+  made.gateChanged(DEFAULT_CONFIG, true)
+  return made
+}
+
+function addPicture(src = "https://site.example/a.png", size = [800, 600]): HTMLImageElement {
+  const image = document.createElement("img")
+  image.src = src
+  Object.defineProperties(image, {
+    naturalWidth: { value: size[0] },
+    naturalHeight: { value: size[1] },
+    complete: { value: true },
+  })
+  document.body.append(image)
+  return image
+}
+
+const bar = () => controller.getSnapshot().pictures[0]?.bar ?? null
+const settle = () => vi.waitFor(() => expect(bar()?.type).not.toBe("working"))
+const started = (times = 1) => vi.waitFor(() => expect(translateMock).toHaveBeenCalledTimes(times))
+/** Everything promised by now, and what that promises. */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+beforeEach(() => {
+  document.body.replaceChildren()
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal("ResizeObserver", IntersectionObserver)
+  translateMock.mockReset()
+  trackMock.mockReset().mockResolvedValue()
+  toastMock.mockReset()
+  clickOnMock.mockReset().mockReturnValue(true)
+  placeMock.mockReset().mockImplementation((point) => point)
+  planMock.mockReset().mockImplementation(async () => ({ plan: "ultra", askedAt: Date.now() }))
+  controller = newController()
+})
+
+afterEach(() => {
+  controller.gateChanged(null, false)
+  vi.unstubAllGlobals()
+})
+
+describe("a translation on its way", () => {
+  it("means nothing any more once it is cancelled", async () => {
+    const run = underWay()
+    controller.start(addPicture(), "standard", "context_menu")
+    await started()
+    const signal = translateMock.mock.calls[0]![3]
+    controller.cancel(controller.getSnapshot().pictures[0]!.id)
+    expect(signal.aborted).toBe(true)
+
+    run.answer(STANDARD)
+    await flush()
+    expect(bar()?.type).not.toBe("done")
+    expect(trackMock).not.toHaveBeenCalled()
+  })
+
+  it("gives way to the other kind, whichever of them answers last", async () => {
+    const [first, second] = [underWay(), underWay()]
+    const image = addPicture()
+    controller.start(image, "standard", "context_menu")
+    await started()
+    controller.start(image, "advanced", "context_menu")
+    await started(2)
+    expect(translateMock.mock.calls[0]![3].aborted).toBe(true)
+
+    second.answer(REDRAWN)
+    await settle()
+    first.answer(STANDARD)
+    await flush()
+    expect(bar()).toEqual({ type: "done", kind: "advanced" })
+  })
+
+  it("isn't laid over another picture the element shows by then", async () => {
+    const run = underWay()
+    const image = addPicture()
+    controller.start(image, "standard", "context_menu")
+    await started()
+    image.src = "https://site.example/b.png"
+    await vi.waitFor(() => expect(controller.getSnapshot().pictures).toEqual([]))
+    run.answer(STANDARD)
+    await flush()
+    expect(controller.getSnapshot().pictures).toEqual([])
+  })
+
+  it("leaves the translation there is until the other kind is in, or fails", async () => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    const image = addPicture()
+    controller.start(image, "standard", "context_menu")
+    await settle()
+    const run = underWay()
+    controller.start(image, "advanced", "context_menu")
+    await started(2)
+    run.fail({ kind: "refused" })
+    await vi.waitFor(() => expect(bar()?.type).toBe("note"))
+    controller.restore(controller.getSnapshot().pictures[0]!.id)
+    expect(bar()).toEqual({ type: "done", kind: "standard" })
+  })
+})
+
+describe("a kind the reader has seen", () => {
+  it("comes back without being asked for again", async () => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    translateMock.mockResolvedValueOnce(answered(REDRAWN))
+    const image = addPicture()
+    for (const kind of ["standard", "advanced", "standard", "advanced"] as const) {
+      controller.start(image, kind, "context_menu")
+      await vi.waitFor(() => expect(bar()).toEqual({ type: "done", kind }))
+    }
+    expect(translateMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("what comes of a failure", () => {
+  const note = (name: string, action: string | null = null) => ({
+    type: "note",
+    note: name,
+    action,
+  })
+
+  it.each([
+    [{ kind: "unsupported" }, note("unsupported"), "unsupported"],
+    [{ kind: "refused" }, note("refused"), "refused"],
+    [{ kind: "unreadable", reason: "refused", status: 403 }, note("unreadable"), "unreadable"],
+    [{ kind: "busy" }, note("failed", "retry"), "rate_limited"],
+    [{ kind: "timeout" }, note("failed", "retry"), "timeout"],
+    [{ kind: "failed" }, note("failed", "retry"), "provider_error"],
+  ] as const)("$0.kind", async (failure, expected, reason) => {
+    translateMock.mockResolvedValueOnce({ failure })
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    expect(bar()).toEqual(expected)
+    expect(trackMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        outcome: "failure",
+        failure_reason: reason,
+        surface: "context_menu",
+        translation_kind: "standard",
+      }),
+    )
+  })
+
+  it("opens a dialog for what the plan lacks, and for pages and credit that ran out", async () => {
+    const quota = {
+      plan: "pro",
+      limitPages: 1200,
+      remainingPages: 0,
+      pages: 1,
+      resetAt: null,
+    } as const
+    for (const [failure, dialog] of [
+      [{ kind: "signedOut" }, { kind: "upgrade", translation: "standard", plan: null }],
+      [
+        { kind: "plan", requiredPlan: "pro" },
+        { kind: "upgrade", translation: "standard", plan: "free" },
+      ],
+      [
+        { kind: "quota", data: quota },
+        { kind: "quota", plan: "pro", short: null },
+      ],
+      [
+        { kind: "credit", resetAt: null },
+        { kind: "credit", plan: "pro", creditPack: true },
+      ],
+    ] as const) {
+      controller = newController()
+      translateMock.mockResolvedValueOnce({ failure })
+      controller.start(addPicture(), "standard", "context_menu")
+      await vi.waitFor(() => expect(controller.getSnapshot().dialog).toMatchObject(dialog))
+      controller.gateChanged(null, false)
+    }
+  })
+
+  it("takes everything off the page once the account is out of the beta", async () => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    translateMock.mockResolvedValueOnce({ failure: { kind: "restricted" } })
+    controller.start(addPicture("https://site.example/b.png"), "standard", "context_menu")
+    await vi.waitFor(() => expect(controller.getSnapshot().pictures).toEqual([]))
+  })
+})
+
+describe("what is known before anything is sent", () => {
+  it("asks nothing of the API for a kind the plan lacks", async () => {
+    for (const [plan, kind] of [
+      [null, "standard"],
+      ["free", "standard"],
+      ["pro", "advanced"],
+    ] as const) {
+      planMock.mockImplementation(async () => ({ plan, askedAt: Date.now() }))
+      controller = newController()
+      controller.start(addPicture(), kind, "picture_buttons")
+      await vi.waitFor(() =>
+        expect(controller.getSnapshot().dialog).toEqual({
+          kind: "upgrade",
+          translation: kind,
+          plan,
+        }),
+      )
+    }
+    expect(translateMock).not.toHaveBeenCalled()
+  })
+
+  it("asks again for a plan that wasn't enough a while ago", async () => {
+    planMock.mockResolvedValueOnce({ plan: "free", askedAt: Date.now() - 120_000 })
+    planMock.mockResolvedValueOnce({ plan: "pro", askedAt: Date.now() })
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "picture_buttons")
+    await vi.waitFor(() => expect(bar()?.type).toBe("done"))
+    expect(planMock.mock.calls).toEqual([[false], [true]])
+  })
+
+  it("offers the standard kind for a picture too long to draw again", async () => {
+    controller.start(addPicture(undefined, [300, 901]), "advanced", "picture_buttons")
+    await settle()
+    expect(bar()).toEqual({ type: "note", note: "tooLong", action: "standard" })
+    expect(translateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("a click on a translated picture", () => {
+  const siteClick = vi.fn<() => void>()
+
+  function click(x: number, y: number, init: MouseEventInit = {}): MouseEvent {
+    const event = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      detail: 1,
+      ...init,
+    })
+    document.querySelector("img")!.dispatchEvent(event)
+    return event
+  }
+
+  beforeEach(async () => {
+    siteClick.mockReset()
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    const image = addPicture()
+    image.addEventListener("click", siteClick)
+    controller.start(image, "standard", "context_menu")
+    await settle()
+  })
+
+  it("is ours on a passage, whose original shows until it is clicked again", () => {
+    expect(click(100, 100).defaultPrevented).toBe(true)
+    expect(siteClick).not.toHaveBeenCalled()
+    expect(controller.getSnapshot().card?.picked).toMatchObject({ source: "Hi" })
+    click(100, 100)
+    expect(controller.getSnapshot().card).toBeNull()
+  })
+
+  it.each([
+    ["beside every passage", 300, 200, {}],
+    ["with a key held", 100, 100, { metaKey: true }],
+    ["made by a key or a script", 100, 100, { detail: 0 }],
+  ])("stays the site's %s", (_name, x, y, init) => {
+    expect(click(x, y, init).defaultPrevented).toBe(false)
+    expect(siteClick).toHaveBeenCalledOnce()
+    expect(controller.getSnapshot().card).toBeNull()
+  })
+
+  it("stays the site's on something it has over the picture", () => {
+    clickOnMock.mockReturnValue(false)
+    expect(click(100, 100).defaultPrevented).toBe(false)
+    expect(siteClick).toHaveBeenCalledOnce()
+  })
+})

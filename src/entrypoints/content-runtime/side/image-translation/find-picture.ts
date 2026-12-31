@@ -1,0 +1,118 @@
+import type { Point } from "@/types/dom"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { pageKey } from "../manga/capture"
+import { isShown } from "../manga/page-geometry"
+
+export interface MinSize {
+  width: number
+  height: number
+}
+
+/** The buttons come out by themselves only over a picture this large: smaller ones are in the way. */
+export const BUTTONS_MIN_SIZE: MinSize = { width: 240, height: 160 }
+/** The reader points at a picture: anything that may hold words, a banner too, but no icon. */
+export const POINTED_MIN_SIZE: MinSize = { width: 80, height: 32 }
+
+/** What shows something else than the pictures under it. */
+const OPAQUE_TAGS = new Set(["VIDEO", "CANVAS", "IFRAME", "EMBED", "OBJECT"])
+const OPAQUE_ALPHA = 0.8
+/** An element this much of a picture's size lies over all of it. */
+const COVERS_MOST = 0.6
+
+/** Whether an `<img>` has a picture to translate, at least `min` on screen. An SVG isn't one. */
+export function isTranslatable(image: HTMLImageElement, min: MinSize): boolean {
+  if (pageKey(image) === null) return false
+  const { width, height } = image.getBoundingClientRect()
+  return width >= min.width && height >= min.height && isShown(image)
+}
+
+function isOver({ x, y }: Point, element: Element): boolean {
+  const { left, top, right, bottom } = element.getBoundingClientRect()
+  return x >= left && x < right && y >= top && y < bottom
+}
+
+/** Everything at a point from the top down, in open shadow trees too. */
+function hitsAt(root: DocumentOrShadowRoot & Node, { x, y }: Point): Element[] {
+  return root
+    .elementsFromPoint(x, y)
+    .filter((hit) => hit.getRootNode() === root)
+    .flatMap((hit) => (hit.shadowRoot ? [...hitsAt(hit.shadowRoot, { x, y }), hit] : [hit]))
+}
+
+/** Whether nothing under an element shows through it. */
+function isOpaque(element: Element): boolean {
+  if (OPAQUE_TAGS.has(element.tagName)) return true
+  const { backgroundColor, backgroundImage, opacity } = getComputedStyle(element)
+  if (Number(opacity || 1) < OPAQUE_ALPHA) return false
+  if (backgroundImage.includes("url(")) return true
+  if (!backgroundColor || backgroundColor === "transparent") return false
+  const alpha = backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)
+  return Number(alpha?.[1] ?? alpha?.[2] ?? 1) >= OPAQUE_ALPHA
+}
+
+/** Pictures that let the pointer through aren't among the hits: they are looked for in those. */
+function pictureLettingThrough(holder: Element, point: Point): HTMLImageElement | null {
+  const images = holder.querySelectorAll<HTMLImageElement>(
+    ":scope > img, :scope > picture > img, :scope > * > img",
+  )
+  for (const image of images) {
+    if (getComputedStyle(image).pointerEvents === "none" && isOver(point, image)) return image
+  }
+  return null
+}
+
+/**
+ * The picture that shows at a point, and what the site has over it there: many sites lay a
+ * see-through element over their pictures.
+ */
+function findAt(point: Point, min: MinSize) {
+  const over: Element[] = []
+  for (const hit of hitsAt(document, point)) {
+    if (hit.hasAttribute(OVERLAY_HOST_ATTRIBUTE)) return null
+    if (hit === document.body || hit === document.documentElement) return null
+    const image = hit instanceof HTMLImageElement ? hit : pictureLettingThrough(hit, point)
+    // A see-through picture may lie over another one too.
+    if (image && isTranslatable(image, min) && !isSpacer(image)) return { image, over }
+    if (!image && isOpaque(hit)) return null
+    over.push(hit)
+  }
+  return null
+}
+
+function isSpacer({ naturalWidth, naturalHeight }: HTMLImageElement): boolean {
+  return naturalWidth > 0 && naturalWidth <= 2 && naturalHeight <= 2
+}
+
+export function pictureAt(point: Point, min: MinSize): HTMLImageElement | null {
+  return findAt(point, min)?.image ?? null
+}
+
+/**
+ * Whether a click at a point is on the picture itself: not on something the site has on it, such
+ * as a button, which keeps its clicks. What lies over all of the picture is only a layer.
+ */
+export function isClickOn(image: HTMLImageElement, point: Point): boolean {
+  const found = findAt(point, { width: 1, height: 1 })
+  if (found?.image !== image) return false
+  const picture = image.getBoundingClientRect()
+  return found.over.every((element) => {
+    if (element.contains(image)) return true
+    const { width, height } = element.getBoundingClientRect()
+    return width * height >= picture.width * picture.height * COVERS_MOST
+  })
+}
+
+/** Every picture on the page that can be translated, in open shadow trees too. */
+export function translatablePictures(): HTMLImageElement[] {
+  const pictures: HTMLImageElement[] = []
+  const collect = (root: Document | ShadowRoot) => {
+    for (const element of root.querySelectorAll("*")) {
+      if (element.shadowRoot) collect(element.shadowRoot)
+      if (element instanceof HTMLImageElement && isTranslatable(element, POINTED_MIN_SIZE)) {
+        pictures.push(element)
+      }
+    }
+  }
+  collect(document)
+  return pictures
+}

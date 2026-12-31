@@ -3,6 +3,7 @@ import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@read-frog/providers"
 import type { SaveDestination } from "@/types/config/connected-apps"
 import type { TranslationMode } from "@/types/config/translate"
+import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import type { MangaAdaptation } from "@/utils/manga/protocol"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
@@ -24,6 +25,8 @@ export const ANALYTICS_FEATURE = {
    * day's first success and its first failure of each kind are recorded.
    */
   CHAT: "chat",
+  /** Text in a web page's pictures. Each try that ends sends one event, and never the site. */
+  IMAGE_TRANSLATION: "image_translation",
 } as const
 
 export type AnalyticsFeature = (typeof ANALYTICS_FEATURE)[keyof typeof ANALYTICS_FEATURE]
@@ -50,6 +53,8 @@ export const ANALYTICS_SURFACE = {
   ANNOTATION_MODE: "annotation_mode",
   /** A click on a word marked as difficult. */
   DIFFICULT_WORDS: "difficult_words",
+  /** The buttons on a picture. */
+  PICTURE_BUTTONS: "picture_buttons",
   /** A page of readfrog.app, with a button or marks of its own (utils/page-tools.ts). */
   WEBSITE: "website",
 } as const
@@ -83,6 +88,11 @@ export const ANALYTICS_FAILURE_REASONS = [
   "video_not_found",
   "timeout",
   "track_load_failed",
+  // Picture translation: a picture of a kind that isn't translated, the models refusing it, and
+  // a site that keeps it from the extension.
+  "unsupported",
+  "refused",
+  "unreadable",
   // The user closed the save dialog without saving or logging in.
   "dismissed",
   "unknown",
@@ -149,6 +159,7 @@ export interface SurfaceByFeature {
   word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode" | "website"
   difficult_words: "popup" | "floating_button" | "shortcut" | "website"
   chat: "side_panel"
+  image_translation: "picture_buttons" | "context_menu" | "floating_button" | "popup" | "shortcut"
 }
 
 export type FeatureUsageContext<F extends AnalyticsFeature = AnalyticsFeature> = {
@@ -207,6 +218,7 @@ export interface ObservedByFeature {
    * or cut-off step is not counted, nor the call that writes a summary.
    */
   chat: { step_count: number; tool_call_count: number }
+  image_translation: { translation_kind: ImageTranslationKind; target_language: LanguageTag }
 }
 
 export interface FeatureUsedEventBase extends FeatureProviderAnalytics {

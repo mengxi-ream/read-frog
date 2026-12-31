@@ -1,5 +1,8 @@
 import type { MangaTabChange, MangaTabMemory } from "./protocol"
 
+/** What each tab remembers of manga translation: on stays on for the next chapter, in that tab. */
+export const TAB_MEMORIES_KEY = "session:mangaTabMemories" as const
+
 export const EMPTY_MANGA_TAB_MEMORY: MangaTabMemory = { on: null, ranOut: false, off: [] }
 
 /** What a tab remembers once `change` has come of manga translation on one of its pages. */

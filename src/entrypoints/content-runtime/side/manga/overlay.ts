@@ -1,5 +1,5 @@
 import type { LayerCheck } from "./bar-place"
-import type { Box, MangaPageElement } from "./page-geometry"
+import type { Box, MangaPageElement, Size } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { MANGA_PAGE_UI_CSS } from "@/utils/content-ui-css"
@@ -95,6 +95,9 @@ const HOST_CSS = `
 .rf-bands > canvas {
   position: absolute;
 }
+.rf-bands {
+  isolation: isolate;
+}
 .rf-bands > canvas {
   left: 0;
   width: 100%;
@@ -112,6 +115,17 @@ const HOST_CSS = `
 }
 .rf-bar-slot[data-followed] {
   position: absolute;
+}
+/* Lower than its bar, a picture has that over its lower edge. */
+.rf-frame[data-low] {
+  overflow: visible;
+}
+.rf-passage {
+  position: absolute;
+  z-index: 1;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--rf-accent) 10%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--rf-accent) 60%, transparent);
 }
 @media print {
   :host {
@@ -218,7 +232,7 @@ class Layer {
   }
 }
 
-function setBox({ style }: HTMLElement, { left, top, width, height }: Box) {
+export function setBox({ style }: HTMLElement, { left, top, width, height }: Box) {
   style.left = `${left}px`
   style.top = `${top}px`
   style.width = `${width}px`
@@ -238,6 +252,19 @@ function besidePanel(box: Box | null): Box | null {
   return box && panel !== null ? sharedBox([box, { ...box, width: panel - box.left }]) : box
 }
 
+/**
+ * Draws the part of a picture's translation from `top` to `top + height` (in its own pixels) onto
+ * a canvas `scaleX` × `scaleY` device pixels to one of those.
+ */
+type DrawBand<Prepared> = (
+  context: CanvasRenderingContext2D,
+  prepared: Prepared,
+  scaleX: number,
+  scaleY: number,
+  top: number,
+  height: number,
+) => void
+
 /** What doesn't change as the page scrolls. */
 interface Surroundings {
   container: Element
@@ -250,7 +277,7 @@ interface Surroundings {
 }
 
 /**
- * What manga translation lays over one page: its lettering, and its bar.
+ * What is laid over one picture, a manga page or any other: its translation, and its bar.
  *
  * The lettering goes beside the picture, at the end of what holds it. There it moves, fades and
  * is clipped with the page, and lies under the site's menus as the page does, without our doing;
@@ -261,18 +288,18 @@ interface Surroundings {
  * The bar always goes to the end of <body>: it has to be above the layers a reader lays over its
  * pages to catch clicks, and clear of its menus (./bar-place.ts).
  */
-export class MangaPageOverlay {
+export class PictureOverlay<Prepared extends Size> {
   /** Takes the page's bar (ui/page-bars.tsx). */
   readonly barSlot = document.createElement("div")
-  private readonly drawing = new Layer(DRAWING_TAG)
-  private readonly bar = new Layer(BAR_TAG)
-  private readonly bands = document.createElement("div")
-  private prepared: PreparedMangaPage | null = null
+  protected readonly drawing = new Layer(DRAWING_TAG)
+  protected readonly bar = new Layer(BAR_TAG)
+  protected readonly bands = document.createElement("div")
+  private prepared: Prepared | null = null
   private canvases: HTMLCanvasElement[] = []
   /** The device pixels the drawing was made for; null while nothing is drawn. */
   private drawnSize: { width: number; height: number } | null = null
   /** The page's size in the window. */
-  private pageSize = { width: 0, height: 0 }
+  protected pageSize = { width: 0, height: 0 }
   private near = true
   private covered = false
   private peeking = false
@@ -283,16 +310,17 @@ export class MangaPageOverlay {
    * Whether the drawing goes beside the picture, or in what `holder` finds; once false, it goes to
    * the end of <body> for good.
    */
-  private beside = true
+  protected beside = true
   /** Where the picture was when the overlay was put over it: see `whereabouts`. */
   private placedFor = ""
-  private surroundings: Surroundings | null = null
+  protected surroundings: Surroundings | null = null
 
   constructor(
     readonly element: MangaPageElement,
     private readonly isLayer: LayerCheck,
     /** The site rule's `holder`. */
-    private readonly holder: string | null = null,
+    private readonly holder: string | null,
+    private readonly drawBand: DrawBand<Prepared>,
   ) {
     this.bands.className = "rf-bands"
     this.drawing.frame.classList.add("rf-drawing")
@@ -312,7 +340,7 @@ export class MangaPageOverlay {
   }
 
   /** The translation to draw: `align` then draws it. */
-  setResult(prepared: PreparedMangaPage | null) {
+  setResult(prepared: Prepared | null) {
     this.prepared = prepared
     this.drawnSize = null
     if (!prepared) this.removeDrawing()
@@ -424,7 +452,7 @@ export class MangaPageOverlay {
   }
 
   /** Puts the bar where it can be seen and clicked, by what the site has over the page now. */
-  private placeBar() {
+  protected placeBar() {
     const seen = this.barState === "none" ? null : this.screenRect
     if (!seen || !this.surroundings) return
     const { fixed, panes, zIndex, container } = this.surroundings
@@ -458,7 +486,7 @@ export class MangaPageOverlay {
     ].join(" ")
   }
 
-  private place(full = false) {
+  protected place(full = false) {
     const { element, drawing, bar } = this
     const { width, height } = element.getBoundingClientRect()
     this.visible = width >= 2 && height >= 2 && !this.covered && isShown(element)
@@ -509,7 +537,8 @@ export class MangaPageOverlay {
     const parent = this.beside && holder ? holder : container
     if (host.parentNode === parent) return false
     const before = layoutPlace(this.element)
-    parent.append(host)
+    // Where the bar is in there too, as in <body>, it stays above the drawing.
+    parent.insertBefore(host, this.bar.host.parentNode === parent ? this.bar.host : null)
     if (parent === container) return true
     if (layoutPlace(this.element) !== before || !this.drawing.isUpright) {
       this.beside = false
@@ -568,7 +597,7 @@ export class MangaPageOverlay {
     this.drawing.host.remove()
   }
 
-  private paint() {
+  protected paint() {
     const prepared = this.prepared
     if (!prepared || !this.near) return
     const target = this.deviceSize()
@@ -590,7 +619,7 @@ export class MangaPageOverlay {
       canvas.style.height = `${(bandHeight / target.height) * 100}%`
       const context = canvas.getContext("2d")
       if (!context) return
-      drawMangaPageBand(context, prepared, scaleX, scaleY, bandTop / scaleY, bandHeight / scaleY)
+      this.drawBand(context, prepared, scaleX, scaleY, bandTop / scaleY, bandHeight / scaleY)
     })
     this.drawnSize = target
   }
@@ -598,5 +627,11 @@ export class MangaPageOverlay {
   destroy() {
     this.removeDrawing()
     this.bar.host.remove()
+  }
+}
+
+export class MangaPageOverlay extends PictureOverlay<PreparedMangaPage> {
+  constructor(element: MangaPageElement, isLayer: LayerCheck, holder: string | null = null) {
+    super(element, isLayer, holder, drawMangaPageBand)
   }
 }

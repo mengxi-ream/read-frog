@@ -4,13 +4,15 @@ import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { configAtom } from "@/utils/atoms/config"
+import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
-import { isSidePanelEnabled } from "@/utils/side-panel"
-import { isMangaPageAtom } from "../../atoms/manga"
+import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
+import { isMangaPageAtom, mangaTabAtom } from "../../atoms/manga"
 import { popupHost } from "../../host"
 import { DifficultWordsTile, useDifficultWordsScan } from "./difficult-words-tile"
 import { FileTranslationTile } from "./file-translation-tile"
 import { MangaTile } from "./manga-tile"
+import { PictureTile } from "./picture-tile"
 import { SidePanelTile } from "./side-panel-tile"
 import { TranslationSettingsTile } from "./translation-settings-tile"
 
@@ -31,15 +33,18 @@ function usePopupWindow(): PopupWindow | null {
 
 /**
  * One row of tiles under the translate button, as many columns as tiles: difficult words, or
- * manga translation in its place on a page that looks like a chapter, File Translation, the side
- * panel and the translation settings. Simple mode takes each away with its feature; the settings
- * stay.
+ * manga translation in its place on a page that looks like a chapter, picture translation on a
+ * phone, File Translation, the side panel and the translation settings. Simple mode takes each
+ * away with its feature; the settings stay.
  */
 export function PopupTiles() {
   const config = useAtomValue(configAtom)
   const isMangaPage = useAtomValue(isMangaPageAtom)
   const difficultWordsOn = useFeatureOn("difficultWords") && !isMangaPage
   const fileTranslationOn = useFeatureOn("fileTranslation")
+  const pictureFeatureOn = useFeatureOn("imageTranslation")
+  const mangaAllowed = useAtomValue(lastMangaAccessAtom)
+  const { enabled: isMangaTranslated } = useAtomValue(mangaTabAtom)
   const { data: signedIn } = useDifficultWordsSignedIn(difficultWordsOn)
   const scan = useDifficultWordsScan(difficultWordsOn)
   const popupWindow = usePopupWindow()
@@ -53,6 +58,9 @@ export function PopupTiles() {
       id: "difficultWords",
       node: <DifficultWordsTile signedIn={signedIn} scan={scan} />,
     })
+  }
+  if (isPhoneOrTabletBrowser() && mangaAllowed && pictureFeatureOn && !isMangaTranslated) {
+    tiles.push({ id: "picture", node: <PictureTile /> })
   }
   if (fileTranslationOn) {
     tiles.push({ id: "fileTranslation", node: <FileTranslationTile /> })

@@ -30,14 +30,15 @@ export async function keepMangaRefusal() {
  * Whether the server lets the account use manga translation: only then does anything of it show.
  * Where there is no asking, the reader being signed out or the API out of reach, the last answer
  * in this browser stands. So a reader whose session ended keeps the button, which asks them to log
- * in, and one the server never let in sees nothing.
+ * in, and one the server never let in sees nothing. `anyPage`: asked on whatever page is
+ * translated, not only on manga sites, a refusal holds as long as a yes.
  */
-export async function getMangaAccess(fresh = false): Promise<boolean> {
+export async function getMangaAccess(fresh = false, anyPage = false): Promise<boolean> {
   const last = await readMangaAccess()
   if (!(await mayBeSignedIn())) return last?.allowed ?? false
   const session = await readApiSession()
   if (last && !fresh && last.session === session) {
-    const ttl = last.allowed ? ALLOWED_TTL_MS : REFUSED_TTL_MS
+    const ttl = last.allowed || anyPage ? ALLOWED_TTL_MS : REFUSED_TTL_MS
     if (Date.now() - last.askedAt < ttl) return last.allowed
   }
   try {

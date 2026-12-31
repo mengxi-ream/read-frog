@@ -1,0 +1,218 @@
+import type { PassageBox, PreparedPicture } from "./render"
+import type { Point } from "@/types/dom"
+import { PictureOverlay, setBox } from "../manga/overlay"
+import { drawnRect } from "../manga/page-geometry"
+import { drawPictureBand, fitPicture } from "./render"
+
+/** A picture lower than this has no room for its bar. */
+const LOW_PX = 48
+const EDGE_PX = 4
+
+const NO_TRANSFORM = "none"
+
+function isTurned({ transform, rotate }: CSSStyleDeclaration): boolean {
+  if (rotate && rotate !== NO_TRANSFORM && !/^0(?:deg)?$/.test(rotate)) return true
+  if (!transform || transform === NO_TRANSFORM) return false
+  const { a, b, c, d } = new DOMMatrixReadOnly(transform)
+  return Math.abs(b) > 1e-3 || Math.abs(c) > 1e-3 || a < 0 || d < 0
+}
+
+/** A corner's radii, `size` being the box a percentage is of. */
+function radii(value: string, size: { width: number; height: number }): [number, number] {
+  const [x = "0", y = x] = value.split(" ")
+  const px = (part: string, of: number) =>
+    part.endsWith("%") ? (Number.parseFloat(part) / 100) * of : Number.parseFloat(part) || 0
+  return [px(x, size.width), px(y, size.height)]
+}
+
+const CORNERS = [
+  ["borderTopLeftRadius", "left", "top"],
+  ["borderTopRightRadius", "right", "top"],
+  ["borderBottomRightRadius", "right", "bottom"],
+  ["borderBottomLeftRadius", "left", "bottom"],
+] as const
+
+const inset = (style: CSSStyleDeclaration, side: "left" | "top" | "right" | "bottom") =>
+  (Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0) +
+  (Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || 0)
+
+/** What lies over a picture that isn't a manga page: also one that is turned, or has round corners. */
+export class ImageOverlay extends PictureOverlay<PreparedPicture> {
+  /** The frame around the passage the reader picked. */
+  readonly passageMark = document.createElement("div")
+  private readonly corners = [
+    [0, 0],
+    [100, 0],
+    [0, 100],
+  ].map(([left, top]) => {
+    const corner = document.createElement("i")
+    corner.style.cssText = `position:absolute;left:${left}%;top:${top}%`
+    return corner
+  })
+  private current: PreparedPicture | null = null
+  private passage: PassageBox | null = null
+  private isInTurned = false
+
+  constructor(
+    readonly image: HTMLImageElement,
+    /** Its passages were set anew, for the size the picture is shown at now. */
+    private readonly onFit: () => void,
+  ) {
+    super(image, () => false, null, drawPictureBand)
+    this.passageMark.className = "rf-passage"
+    this.bands.append(...this.corners)
+  }
+
+  override setResult(prepared: PreparedPicture | null) {
+    this.current = prepared
+    super.setResult(prepared)
+  }
+
+  /** A point of the window in the picture's own pixels; null while no translation is over it. */
+  toPicture({ x, y }: Point): Point | null {
+    if (!this.current || !this.passageLayer.isConnected) return null
+    const [origin, right, bottom] = this.corners.map((corner) => corner.getBoundingClientRect())
+    const across = { x: right!.left - origin!.left, y: right!.top - origin!.top }
+    const down = { x: bottom!.left - origin!.left, y: bottom!.top - origin!.top }
+    const size = across.x * down.y - across.y * down.x
+    if (!size) return null
+    const from = { x: x - origin!.left, y: y - origin!.top }
+    return {
+      x: ((from.x * down.y - from.y * down.x) / size) * this.current.width,
+      y: ((across.x * from.y - across.y * from.x) / size) * this.current.height,
+    }
+  }
+
+  private get passageLayer() {
+    return this.drawing.host
+  }
+
+  markPassage(passage: PassageBox | null) {
+    this.passage = passage
+    this.placeMark()
+  }
+
+  private placeMark() {
+    const { passage, current, passageMark } = this
+    if (!passage || !current) {
+      passageMark.remove()
+      return
+    }
+    const { style } = passageMark
+    const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
+    style.left = percent(passage.cx + passage.left, current.width)
+    style.top = percent(passage.cy + passage.top, current.height)
+    style.width = percent(passage.right - passage.left, current.width)
+    style.height = percent(passage.bottom - passage.top, current.height)
+    const originX = percent(-passage.left, passage.right - passage.left)
+    const originY = percent(-passage.top, passage.bottom - passage.top)
+    style.transformOrigin = `${originX} ${originY}`
+    style.transform = passage.angle ? `rotate(${passage.angle}deg)` : ""
+    if (!passageMark.isConnected) this.bands.append(passageMark)
+  }
+
+  protected override paint() {
+    if (this.current) {
+      fitPicture(this.current, this.pageSize.width / this.current.width)
+      this.onFit()
+    }
+    super.paint()
+  }
+
+  protected override place(full = false) {
+    super.place(full)
+    this.bar.frame.toggleAttribute("data-low", this.bar.frame.offsetHeight < LOW_PX)
+    if (!this.surroundings || !this.drawing.host.isConnected) return
+    if (full) this.isInTurned = this.findTurned()
+    const style = getComputedStyle(this.image)
+    this.drawing.frame.style.filter = style.filter.includes("drop-shadow") ? "" : style.filter
+    if (this.beside && (this.isInTurned || isTurned(style))) this.placeTurned(style)
+    else {
+      this.drawing.frame.style.transform = ""
+      this.roundCorners(style)
+    }
+  }
+
+  private findTurned(): boolean {
+    const { container } = this.surroundings!
+    let node = this.image.parentElement
+    for (; node && node !== container; node = node.parentElement) {
+      if (isTurned(getComputedStyle(node))) return true
+    }
+    return false
+  }
+
+  /**
+   * Beside the picture, what turns both turns the drawing too: it goes where layout has the
+   * picture, and is turned as that is by itself.
+   */
+  private placeTurned(style: CSSStyleDeclaration) {
+    const { image, drawing, bands } = this
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = image
+    const own = { left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight }
+    const { drawn, content } = drawnRect(image, own, style)
+    const frame = /cover|none/.test(style.objectFit) ? content : drawn
+    drawing.frame.style.display = ""
+    setBox(drawing.frame, frame)
+    setBox(bands, { ...drawn, left: drawn.left - frame.left, top: drawn.top - frame.top })
+    const [x = 0, y = 0] = style.transformOrigin.split(" ").map(Number.parseFloat)
+    const { translate, rotate, scale, transform } = style
+    Object.assign(drawing.frame.style, { translate, rotate, scale, transform })
+    drawing.frame.style.transformOrigin = `${x + own.left - frame.left}px ${y + own.top - frame.top}px`
+    drawing.frame.style.borderRadius = style.borderRadius
+    this.pageSize = { width: drawn.width, height: drawn.height }
+  }
+
+  /**
+   * Cuts the drawing's corners as round as the site has them: the picture's own, or those of a box
+   * that cuts it off there.
+   */
+  private roundCorners(style: CSSStyleDeclaration) {
+    const { image, drawing } = this
+    const frame = drawing.frame.getBoundingClientRect()
+    const boxes = [
+      { element: image as HTMLElement, style },
+      ...this.surroundings!.drawingPanes.map((element) => ({
+        element: element as HTMLElement,
+        style: getComputedStyle(element),
+      })),
+    ]
+    const scale = frame.width / drawing.frame.offsetWidth || 1
+    const round: [number, number][] = CORNERS.map(() => [0, 0])
+    for (const { element, style: own } of boxes) {
+      const rect = element.getBoundingClientRect()
+      const size = { width: element.offsetWidth, height: element.offsetHeight }
+      for (const [index, [property, side, end]] of CORNERS.entries()) {
+        const [x, y] = radii(own[property] || "0", size)
+        const [insetX, insetY] = [inset(own, side), inset(own, end)]
+        const isThere =
+          Math.abs(Math.abs(rect[side] - frame[side]) - insetX * scale) < 1.5 &&
+          Math.abs(Math.abs(rect[end] - frame[end]) - insetY * scale) < 1.5
+        if (!isThere) continue
+        round[index] = [
+          Math.max(round[index]![0], x - insetX),
+          Math.max(round[index]![1], y - insetY),
+        ]
+      }
+    }
+    const px = (axis: 0 | 1) => round.map((corner) => `${corner[axis]}px`).join(" ")
+    drawing.frame.style.borderRadius = `${px(0)} / ${px(1)}`
+  }
+
+  protected override placeBar() {
+    super.placeBar()
+    // Wider than the picture, it would leave the window on the left.
+    const bar = this.barSlot.firstElementChild
+    this.barSlot.style.translate = ""
+    const left = bar?.getBoundingClientRect().left ?? EDGE_PX
+    if (left < EDGE_PX) this.barSlot.style.translate = `${EDGE_PX - left}px 0`
+  }
+
+  /** Whether a point of the window is on the picture, or on its bar. */
+  holds({ x, y }: Point): boolean {
+    const boxes = [this.screenRect, this.barSlot.firstElementChild?.getBoundingClientRect()]
+    return boxes.some(
+      (box) => box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+    )
+  }
+}

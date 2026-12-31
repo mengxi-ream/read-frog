@@ -266,9 +266,25 @@ export function clippingAncestors(element: Element, container: Element): Element
   return panes
 }
 
+/** A pane without its borders and scrollbars, which what is in it never covers. */
+function insideBorders(pane: Element): Box {
+  const { left, top, width, height } = pane.getBoundingClientRect()
+  if (!(pane instanceof HTMLElement) || !pane.clientWidth || !pane.clientHeight) {
+    return { left, top, width, height }
+  }
+  const scaleX = width / pane.offsetWidth
+  const scaleY = height / pane.offsetHeight
+  return {
+    left: left + pane.clientLeft * scaleX,
+    top: top + pane.clientTop * scaleY,
+    width: pane.clientWidth * scaleX,
+    height: pane.clientHeight * scaleY,
+  }
+}
+
 /** What `pane` clips `box` to: nothing is cut along an axis whose `overflow` is `visible`. */
 export function paneBox(pane: Element, box: Box): Box {
-  const rect = pane.getBoundingClientRect()
+  const rect = insideBorders(pane)
   const { overflowX, overflowY } = getComputedStyle(pane)
   const { left, width } = overflowX === "visible" ? box : rect
   const { top, height } = overflowY === "visible" ? box : rect

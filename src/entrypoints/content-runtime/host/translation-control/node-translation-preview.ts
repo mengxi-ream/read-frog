@@ -97,7 +97,9 @@ export interface NodeTranslationPreview {
  * lives in a closed shadow root under `<html>`: the page's styles cannot reach it, and page
  * translation's observer never sees it move.
  */
-export function createNodeTranslationPreview(): NodeTranslationPreview {
+export function createNodeTranslationPreview(
+  findTarget: (point: Point, config: Config) => Element | null = findNearestAncestorBlockNodeAt,
+): NodeTranslationPreview {
   let host: HTMLElement | null = null
   let outline: HTMLElement | null = null
 
@@ -187,7 +189,7 @@ export function createNodeTranslationPreview(): NodeTranslationPreview {
     frameId = null
     if (!target) return
 
-    const found = findNearestAncestorBlockNodeAt(target.point, target.config)
+    const found = findTarget(target.point, target.config)
     const block = found && isWaitingToGrow(found) ? framedBlock : found
     const rect = block?.getBoundingClientRect()
     if (!block || !rect || (rect.width === 0 && rect.height === 0)) {

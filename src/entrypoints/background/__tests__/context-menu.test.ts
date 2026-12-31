@@ -1,6 +1,7 @@
 import type { Config } from "@/types/config/config"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser, storage } from "#imports"
+import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
   MENU_ID_SELECTION_READ_ALOUD,
@@ -238,8 +239,8 @@ describe("background context menu", () => {
 
   it("waits until the background is ready before rebuilding the menu on a config change", async () => {
     let configWatcher: ((config: Config) => Promise<void>) | undefined
-    storage.watch = vi.fn<(...args: any[]) => any>((_key, callback) => {
-      configWatcher = callback
+    storage.watch = vi.fn<(...args: any[]) => any>((key, callback) => {
+      if (key === `local:${CONFIG_STORAGE_KEY}`) configWatcher = callback
     })
     const { promise: ready, resolve: markReady } = Promise.withResolvers<void>()
     registerContextMenuListeners(() => ready, inPagePanels)

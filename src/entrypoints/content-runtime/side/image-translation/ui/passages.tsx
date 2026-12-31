@@ -1,0 +1,178 @@
+import type { RefObject } from "react"
+import type { PictureController, PicturePassages } from "../controller"
+import type { ImageText } from "@/utils/image-translation/contract"
+import { useEffect, useRef, useState } from "react"
+import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
+import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
+import { shadowWrapper } from "../../main"
+
+/** What is shown, or was last: it is still drawn while it fades out. */
+function useLast<T>(value: T | null): T | null {
+  const [last, setLast] = useState(value)
+  if (value !== null && value !== last) setLast(value)
+  return value ?? last
+}
+
+/** Beside the passage the reader clicked: its original, and what it was translated to. */
+export function PassageCard({
+  card,
+  onClose,
+}: {
+  card: PicturePassages | null
+  onClose: () => void
+}) {
+  const shown = useLast(card)
+  const text = shown?.picked
+  return (
+    <Popover
+      open={card !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <PopoverContent
+        anchor={shown?.mark}
+        container={shadowWrapper ?? document.body}
+        positionerClassName="z-2147483647"
+        align="start"
+        sideOffset={8}
+        className="notranslate w-max max-w-72 gap-0.5 px-3 py-2 wrap-anywhere"
+        initialFocus={false}
+      >
+        <span dir="auto" className="text-[13px] leading-5">
+          {text?.source}
+        </span>
+        <span dir="auto" className="text-[13px] leading-5 text-muted-foreground">
+          {text?.text}
+        </span>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Every passage of a picture, on a computer. */
+export function PassageList({
+  list,
+  anchor,
+  onClose,
+}: {
+  list: PicturePassages | null
+  anchor: RefObject<HTMLElement | null>
+  onClose: () => void
+}) {
+  const shown = useLast(list)
+  return (
+    <Popover
+      open={list !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <PopoverContent
+        anchor={anchor}
+        container={shadowWrapper ?? document.body}
+        positionerClassName="z-2147483647"
+        align="start"
+        sideOffset={6}
+        className="notranslate max-h-90 w-64 gap-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere"
+        initialFocus={false}
+      >
+        {shown?.texts.map((text) => (
+          <div key={text.id} className="flex flex-col gap-0.5 rounded-md px-2 py-1.5">
+            <span dir="auto" className="text-[13px] leading-5">
+              {text.text}
+            </span>
+            <span dir="auto" className="text-xs leading-4 text-muted-foreground">
+              {text.source}
+            </span>
+          </div>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** How far up a finger may slip on the handle and still close the sheet. */
+const SLIP_PX = 12
+
+/**
+ * Every passage of a picture, along the bottom of a phone. The picture above stays in use: a tap
+ * on a passage there brings its row here, and a tap on a row frames its passage there.
+ */
+export function PassageSheet({
+  controller,
+  list,
+}: {
+  controller: PictureController
+  list: PicturePassages
+}) {
+  const rows = useRef<HTMLDivElement>(null)
+  const pressedAt = useRef(0)
+  const picked = list.picked?.id
+  useEffect(() => {
+    rows.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" })
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the picked row is a re-run trigger, not a value the effect reads
+  }, [picked])
+  return (
+    <div className="notranslate pointer-events-auto fixed inset-x-0 bottom-0 z-2147483647 flex max-h-[45vh] flex-col rounded-t-xl border-t bg-popover pb-4 text-popover-foreground shadow-[0_-8px_24px_rgb(0_0_0/12%)]">
+      <button
+        type="button"
+        aria-label={i18n.t("imageTranslation.closeList")}
+        className="flex h-9 w-full shrink-0 touch-none items-center justify-center outline-none"
+        onPointerDown={(event) => {
+          pressedAt.current = event.clientY
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerUp={(event) => {
+          if (event.clientY > pressedAt.current - SLIP_PX) controller.closeList()
+        }}
+        onClick={controller.closeList}
+      >
+        <span aria-hidden className="block h-1.5 w-25 rounded-full bg-muted" />
+      </button>
+      <div
+        ref={rows}
+        className="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2 wrap-anywhere"
+      >
+        {list.texts.map((text) => (
+          <PassageRow
+            key={text.id}
+            text={text}
+            isPicked={text.id === picked}
+            onPick={() => controller.pickRow(text)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function PassageRow({
+  text,
+  isPicked,
+  onPick,
+}: {
+  text: ImageText
+  isPicked: boolean
+  onPick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={isPicked}
+      className={cn(
+        "flex shrink-0 flex-col gap-0.5 rounded-md px-3 py-2 text-start outline-none focus-visible:bg-muted",
+        isPicked && "bg-muted",
+      )}
+      onClick={onPick}
+    >
+      <span dir="auto" className="text-[15px] leading-6">
+        {text.text}
+      </span>
+      <span dir="auto" className="text-[13px] leading-5 text-muted-foreground">
+        {text.source}
+      </span>
+    </button>
+  )
+}

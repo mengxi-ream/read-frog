@@ -46,6 +46,7 @@ export const FEATURES = {
   "pageTranslation.hover": switchAt("pageTranslation", "node", "enabled"),
   videoSubtitles: switchAt("videoSubtitles", "enabled"),
   manga: switchAt("manga", "enabled"),
+  imageTranslation: switchAt("imageTranslation", "enabled"),
   fileTranslation: switchAt("fileTranslation", "enabled"),
   inputTranslation: switchAt("inputTranslation", "enabled"),
   customActions: switchAt("customActions", "enabled"),
@@ -92,12 +93,14 @@ export function hasFeatureSwitch(id: FeatureId): boolean {
   return id !== "sidePanel" || hasSidePanel()
 }
 
-/**
- * The top-level features simple mode lists. Manga translation is there only for an account the
- * server lets use it: nobody else sees anything of it.
- */
+/** In manga's beta: only an account the server lets in sees anything of them. */
+const MANGA_BETA_FEATURES: readonly FeatureId[] = ["manga", "imageTranslation"]
+
+/** The top-level features simple mode lists. */
 export function listedFeatures(mangaAllowed: boolean): FeatureId[] {
-  return TOP_LEVEL_FEATURES.filter((id) => hasFeatureSwitch(id) && (id !== "manga" || mangaAllowed))
+  return TOP_LEVEL_FEATURES.filter(
+    (id) => hasFeatureSwitch(id) && (mangaAllowed || !MANGA_BETA_FEATURES.includes(id)),
+  )
 }
 
 /**
