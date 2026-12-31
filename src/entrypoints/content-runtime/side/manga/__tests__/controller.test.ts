@@ -3354,6 +3354,7 @@ describe("a site on the reader's list of those translated as they open", () => {
       expect(controller.getSnapshot().enabled).toBe(false)
 
       window.history.pushState(null, "", "?page=2")
+      await vi.advanceTimersByTimeAsync(300)
       addPage(11)
       await vi.advanceTimersByTimeAsync(5_000)
       expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: false })
