@@ -2870,16 +2870,16 @@ manga:
       title: "Manga çevirmek için giriş yapın"
       description: "Giriş yaptığınızda ücretsiz manga çeviri sayfalarınız olur."
     free:
-      title: "Ücretsiz manga çeviri sayfalarınız bitti"
+      title: "Bu ayın ücretsiz manga çeviri sayfaları bitti"
       description: "Pro'ya geçin, manga hemen çevrilmeye devam etsin."
-      benefit1: "Ayda 500 manga sayfası, ücretsiz planda toplam $1"
+      benefit1: "Ayda $1 manga sayfası, ücretsiz planda $2"
       benefit2: "Ayda yaklaşık 3.000 web sayfası ve yaklaşık 200 saat video altyazısı"
       benefit3: "Sınırsız not ve kart tekrarı"
       note: "Her sayfa, yerleşik AI'ın haftalık kotasından da biraz kullanır. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
     paid:
       title: "Bu ayın manga çeviri sayfaları bitti"
     pro:
-      description: "Pro'da ayda $1 sayfa var, $2 tarihinde yenilenir. Ultra'da ayda 1.400: geçin, manga hemen çevrilmeye devam etsin."
+      description: "Pro'da ayda $1 sayfa var, $2 tarihinde yenilenir. Ultra'da ayda $3: geçin, manga hemen çevrilmeye devam etsin."
     ultra:
       description: "Ultra'da ayda $1 sayfa var, $2 tarihinde yenilenir. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
       ok: "Anladım"

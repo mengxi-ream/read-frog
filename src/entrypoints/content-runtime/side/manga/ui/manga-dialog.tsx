@@ -22,6 +22,12 @@ import { useMangaSnapshot } from "./use-manga"
 
 const FREE_BENEFITS = ["benefit1", "benefit2", "benefit3"] as const
 
+/**
+ * The pages a month of the plans offered: the server sends the reader's own plan's only. The API
+ * contract's `MANGA_PAGE_LIMIT_BY_PLAN` can take over from 0.62.0; before, it has older numbers.
+ */
+const OFFERED_PAGES = { pro: 1200, ultra: 3500 } as const
+
 /** "January 1", in the interface's language: the day the allowance comes back. */
 function formatResetDate(resetAt: string | null): string {
   if (!resetAt) return ""
@@ -36,7 +42,10 @@ function formatResetDate(resetAt: string | null): string {
 }
 
 function formatPages(pages: number): string {
-  return new Intl.NumberFormat(getUiLocale()).format(pages)
+  const locale = getUiLocale()
+  // Chrome has no Azerbaijani number format and would write "1,200", which reads as 1.2 there.
+  // Russian's is "1 200", as the Azerbaijani text writes its numbers.
+  return new Intl.NumberFormat(locale === "az" ? "ru" : locale).format(pages)
 }
 
 /**
@@ -54,7 +63,10 @@ function QuotaHeader({
 }) {
   return (
     <DialogHeader>
-      <DialogTitle>{short ? i18n.t("manga.dialog.short.title") : title}</DialogTitle>
+      {/* Long enough in some languages to wrap, and to run into the close button. */}
+      <DialogTitle className="pr-4 leading-snug">
+        {short ? i18n.t("manga.dialog.short.title") : title}
+      </DialogTitle>
       <DialogDescription>
         {short && (
           <span className="block">
@@ -154,9 +166,8 @@ function CreditDialog({ state }: { state: CreditDialogState }) {
 /**
  * The dialogs manga translation opens: log in, the allowance spent, and the Built-in AI credit
  * spent, which a page takes some of too. Laid out as video subtitles' upgrade prompt: Free is
- * offered Pro, Pro Ultra, and Ultra told when its pages come back. The page counts of the
- * reader's own plan come from the server; the plan offered is described in the copy, as the
- * prompts of the other features describe theirs.
+ * offered Pro, Pro Ultra, and each plan told when its pages come back. The page counts of the
+ * reader's own plan come from the server, those of the plan offered from `OFFERED_PAGES`.
  */
 export function MangaDialog() {
   const { dialog } = useMangaSnapshot()
@@ -164,6 +175,7 @@ export function MangaDialog() {
   const [last, setLast] = useState<MangaDialogState | null>(dialog)
   if (dialog !== null && dialog !== last) setLast(dialog)
   const shown = dialog ?? last
+  const resetsOn = shown?.kind === "quota" ? formatResetDate(shown.resetAt) : ""
   const controller = getMangaController()
   const popupRef = useRef<HTMLDivElement>(null)
 
@@ -207,6 +219,11 @@ export function MangaDialog() {
               title={i18n.t("manga.dialog.free.title")}
               description={i18n.t("manga.dialog.free.description")}
             />
+            {resetsOn && (
+              <p className="-mt-1 text-xs text-muted-foreground">
+                {i18n.t("manga.usage.resetsOn", [resetsOn])}
+              </p>
+            )}
             <ul className="flex flex-col gap-2">
               {FREE_BENEFITS.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-2 text-sm text-foreground">
@@ -216,7 +233,10 @@ export function MangaDialog() {
                   />
                   <span>
                     {benefit === "benefit1"
-                      ? i18n.t("manga.dialog.free.benefit1", [formatPages(shown.limitPages)])
+                      ? i18n.t("manga.dialog.free.benefit1", [
+                          formatPages(OFFERED_PAGES.pro),
+                          formatPages(shown.limitPages),
+                        ])
                       : i18n.t(`manga.dialog.free.${benefit}`)}
                   </span>
                 </li>
@@ -244,7 +264,8 @@ export function MangaDialog() {
               title={i18n.t("manga.dialog.paid.title")}
               description={i18n.t("manga.dialog.pro.description", [
                 formatPages(shown.limitPages),
-                formatResetDate(shown.resetAt),
+                resetsOn,
+                formatPages(OFFERED_PAGES.ultra),
               ])}
             />
             <DialogFooter className="flex-col sm:flex-col sm:justify-start">
@@ -266,7 +287,7 @@ export function MangaDialog() {
               title={i18n.t("manga.dialog.paid.title")}
               description={i18n.t("manga.dialog.ultra.description", [
                 formatPages(shown.limitPages),
-                formatResetDate(shown.resetAt),
+                resetsOn,
               ])}
             />
             <DialogFooter>
