@@ -196,8 +196,8 @@ importers:
   .:
     dependencies:
       '@ai-sdk/react':
-        specifier: ^4.0.216
-        version: 4.0.216(react@19.3.1)(zod@4.6.7)
+        specifier: ^4.0.217
+        version: 4.0.217(react@19.3.1)(zod@4.6.7)
       '@babel/runtime':
         specifier: ^8.1.8
         version: 8.1.8
@@ -266,7 +266,7 @@ importers:
         version: 0.13.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       '@read-frog/providers':
         specifier: 0.8.3
-        version: 0.8.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.20(zod@4.6.7))(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)
+        version: 0.8.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.21(zod@4.6.7))(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.4)(react@19.3.1)
@@ -307,8 +307,8 @@ importers:
         specifier: ^0.2.9
         version: 0.2.9(wxt@0.21.5(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))(web-ext@10.10.0(jiti@2.7.0)(supports-color@7.2.0)))
       ai:
-        specifier: ^7.1.20
-        version: 7.1.20(zod@4.6.7)
+        specifier: ^7.1.21
+        version: 7.1.21(zod@4.6.7)
       better-auth:
         specifier: ^1.7.32
         version: 1.7.32(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vitest@5.1.2)
@@ -604,8 +604,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/gateway@4.0.180':
-    resolution: {integrity: sha512-JPgnzUlyiu9Olu2Fie4eHbJ+8V2azMpWZ++jA5HQzRelQVno3qBfkymlj59DkpF20ObgX3uZ/bW5l7cNOTAsCg==}
+  '@ai-sdk/gateway@4.0.181':
+    resolution: {integrity: sha512-Tvpu09WFED/3klMW+eyeqZDZ1o34lMb+JOsL+amNBq/i4b0niSRCmjcC96+Uo6l6zdiYuM1z4chznbR2yujYRQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -684,8 +684,8 @@ packages:
     resolution: {integrity: sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg==}
     engines: {node: '>=22'}
 
-  '@ai-sdk/react@4.0.216':
-    resolution: {integrity: sha512-cQmRSFj0qxIBXdH+DZaI73leBjcFVbeP/lvJAMnLcGTswqmalLqQpHgaCX3N50fq0wclcKd6m8IhPp2ro5ODzQ==}
+  '@ai-sdk/react@4.0.217':
+    resolution: {integrity: sha512-dq4UwOP2O5Bo8DXtA4W5omexfhAj6Ly8sXSGk8Mpd394ezkTacARNVmIdIYOQn5Dm0lAgPxjiN8JiyybmOd39w==}
     engines: {node: '>=22'}
     peerDependencies:
       react: ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
@@ -3054,8 +3054,8 @@ packages:
     peerDependencies:
       ai: ^7.0.137
 
-  ai@7.1.20:
-    resolution: {integrity: sha512-G9WB3ySgM3Bz+0YsHcupuokODZAZucSgMZFXwa7GV8MjxD0njAM6lTabQ7n1K8YMpzTmvNUJtJ1Jgw0T6yIZsg==}
+  ai@7.1.21:
+    resolution: {integrity: sha512-g/Z7/Xsgf0fLOj0j13mjf2v2mzl43EqrOfzWyOlkFhtFTm05N6O/21vsxcZOzpoAJ5XRJwLL5He1xsOO5G4QfQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -6578,7 +6578,7 @@ snapshots:
       '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/gateway@4.0.180(zod@4.6.7)':
+  '@ai-sdk/gateway@4.0.181(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.43
       '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
@@ -6660,12 +6660,12 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/react@4.0.216(react@19.3.1)(zod@4.6.7)':
+  '@ai-sdk/react@4.0.217(react@19.3.1)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/mcp': 2.0.122(zod@4.6.7)
       '@ai-sdk/provider': 4.0.43
       '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
-      ai: 7.1.20(zod@4.6.7)
+      ai: 7.1.21(zod@4.6.7)
       react: 19.3.1
       swr: 2.5.1(react@19.3.1)
       throttleit: 2.1.0
@@ -8133,7 +8133,7 @@ snapshots:
       react: 19.3.1
       temml: 0.14.1
 
-  '@read-frog/providers@0.8.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.20(zod@4.6.7))(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)':
+  '@read-frog/providers@0.8.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.21(zod@4.6.7))(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/alibaba': 2.0.111(zod@4.6.7)
       '@ai-sdk/amazon-bedrock': 5.0.172(zod@4.6.7)
@@ -8159,8 +8159,8 @@ snapshots:
       '@ai-sdk/xai': 5.0.70(zod@4.6.7)
       '@read-frog/api-contract': 0.61.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       '@read-frog/definitions': 0.35.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(dompurify@3.5.2)(liquidjs@10.31.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
-      ai: 7.1.20(zod@4.6.7)
-      ai-sdk-ollama: 4.7.2(ai@7.1.20(zod@4.6.7))(zod@4.6.7)
+      ai: 7.1.21(zod@4.6.7)
+      ai-sdk-ollama: 4.7.2(ai@7.1.21(zod@4.6.7))(zod@4.6.7)
       entities: 9.0.0
       ts-pattern: 5.9.2
       zod: 4.6.7
@@ -8967,19 +8967,19 @@ snapshots:
 
   agent-base@9.0.0: {}
 
-  ai-sdk-ollama@4.7.2(ai@7.1.20(zod@4.6.7))(zod@4.6.7):
+  ai-sdk-ollama@4.7.2(ai@7.1.21(zod@4.6.7))(zod@4.6.7):
     dependencies:
       '@ai-sdk/provider': 4.0.43
       '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
-      ai: 7.1.20(zod@4.6.7)
+      ai: 7.1.21(zod@4.6.7)
       jsonrepair: 3.15.0
       ollama: 0.6.4
     transitivePeerDependencies:
       - zod
 
-  ai@7.1.20(zod@4.6.7):
+  ai@7.1.21(zod@4.6.7):
     dependencies:
-      '@ai-sdk/gateway': 4.0.180(zod@4.6.7)
+      '@ai-sdk/gateway': 4.0.181(zod@4.6.7)
       '@ai-sdk/provider': 4.0.43
       '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
       zod: 4.6.7
