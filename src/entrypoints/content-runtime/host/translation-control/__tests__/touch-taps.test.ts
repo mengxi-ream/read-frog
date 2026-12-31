@@ -163,4 +163,15 @@ describe("watchTaps", () => {
     expect(tapOnce(LEFT, link).defaultPrevented).toBe(false)
     expect(onDoubleTap).not.toHaveBeenCalled()
   })
+
+  it("leaves two quick taps on a web component's button to the page", () => {
+    const component = document.body.appendChild(document.createElement("div"))
+    const button = component
+      .attachShadow({ mode: "open" })
+      .appendChild(document.createElement("button"))
+    tapOnce(LEFT, button)
+    vi.advanceTimersByTime(100)
+    expect(tapOnce(LEFT, button).defaultPrevented).toBe(false)
+    expect(onDoubleTap).not.toHaveBeenCalled()
+  })
 })

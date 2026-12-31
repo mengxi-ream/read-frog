@@ -58,7 +58,7 @@ describe("hasSidePanel", () => {
 
   it("is false on Android in a tab that asks for the desktop site, as Linux does", () => {
     const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)"
-    const edge = `${LINUX} Chrome/159.0.0.0 Safari/537.36 EdgA/159.0.0.0`
+    const edge = `${LINUX} Chrome/159.0.0.0 Safari/537.36 Edg/159.0.4402.85`
     const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"
     const userAgentData = { mobile: false, platform: "Linux" }
     const phone = { maxTouchPoints: 5, platform: "Linux armv81" }

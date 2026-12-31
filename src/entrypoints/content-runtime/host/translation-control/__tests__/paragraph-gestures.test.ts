@@ -3,7 +3,8 @@ import type { Config } from "@/types/config/config"
 import type { ParagraphGesture } from "@/types/config/translate"
 import type { Point } from "@/types/dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { storage } from "#imports"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { registerParagraphGestures } from "../paragraph-gestures"
 
 const mocks = vi.hoisted(() => ({
@@ -50,7 +51,14 @@ describe("registerParagraphGestures", () => {
     const onTrigger = vi.fn<(block: Element, config: Config) => void>()
     let config = configWith(gesture)
     stop = registerParagraphGestures({ getConfig: async () => config, onTrigger })
-    return { paragraph, onTrigger, change: (next: ParagraphGesture) => (config = configWith(next)) }
+    return {
+      paragraph,
+      onTrigger,
+      change: (next: ParagraphGesture) => (config = configWith(next)),
+      turnPageTranslationOff: () => {
+        config = { ...config, pageTranslation: { ...config.pageTranslation, enabled: false } }
+      },
+    }
   }
 
   it.each([
@@ -74,5 +82,16 @@ describe("registerParagraphGestures", () => {
     mocks.taps.onDoubleTap!(ON_PARAGRAPH)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalled())
     expect(onTrigger).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ["the gesture changes", "change"],
+    ["page translation is turned off", "turnPageTranslationOff"],
+  ] as const)("gives double taps back to a page in front once %s", async (_, turnOff) => {
+    const page = setUp("doubleTap")
+    await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(true))
+    page[turnOff]("twoFingerTap")
+    await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, { changedAt: turnOff })
+    await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(false))
   })
 })
