@@ -226,8 +226,10 @@ interface ProtocolMap {
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
-  /** Keeps the shape of a chapter's address (utils/manga/adapted-sites.ts), or forgets its site. */
-  keepAdaptedMangaSite: (data: { shape: string; adapted: boolean }) => void
+  /** Keeps the shapes of a chapter's address (utils/manga/adapted-sites.ts). */
+  keepAdaptedMangaSite: (data: { shapes: string[] }) => void
+  /** Forgets all shapes of the site that one is of. */
+  forgetAdaptedMangaSite: (data: { shape: string }) => void
   /** `ruleId`: the built-in rule for the site, which found no page there. */
   reportMangaAdaptation: (data: { result: MangaAdaptation; ruleId: string | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */

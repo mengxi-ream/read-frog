@@ -21,7 +21,7 @@ function shapeOfPath(path: string): string {
 
 // The forms of an address, the same for a site's other chapters and seldom for its other pages:
 // that of https://site.example/read/some-title/12?id=3 is "site.example/read/*/*?id". The first is
-// its own, which is kept; where it may be a later page of a chapter, the second is that chapter's.
+// its own; where it may be a later page of a chapter, the second is that chapter's.
 export function addressShapes(url: string): string[] {
   const { host, pathname, search, hash } = new URL(url)
   // Not by its `searchParams`: Firefox doesn't let a content script go through them.
@@ -36,6 +36,23 @@ export function addressShapes(url: string): string[] {
     `${host}/${shapeOfPath(path)}${names && `?${names}`}${routed && `#${shapeOfPath(routed)}`}`
   const own = shapeOf(pathname, route)
   return [...new Set([own, shapeOf(pathname.replace(PAGE_PART, ""), route.replace(PAGE_PART, ""))])]
+}
+
+/** A page's number after a chapter's, as in "/read/some-title/12/2". */
+const PAGE_OF_CHAPTER = /(?:\d[^/]*|\/(?:p|page))\/\d+(?:\.html?)?\/?$/i
+/** The shape of a chapter that is told from its title's own page. */
+const TITLE_AND_CHAPTER = /\*\/\*(?:\?|$)/
+
+/**
+ * What to keep of an address whose pages the reader confirmed: its own shape, and at a later page
+ * of a chapter also the chapter's, or its first page would be asked about again. Not where the
+ * number may be the chapter: "/comic/5/12" would have the title's page "/comic/5" kept.
+ */
+export function shapesToKeep(url: string): string[] {
+  const { pathname, hash } = new URL(url)
+  const [own, chapter] = addressShapes(url)
+  const isLaterPage = PAGE_OF_CHAPTER.test(pathname) || PAGE_OF_CHAPTER.test(hash)
+  return chapter && isLaterPage && TITLE_AND_CHAPTER.test(chapter) ? [own!, chapter] : [own!]
 }
 
 /** Whether two shapes are of one site. */

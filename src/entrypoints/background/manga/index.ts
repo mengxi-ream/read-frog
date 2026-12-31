@@ -21,7 +21,7 @@ import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
 import { ACCOUNT_TIMEOUT_MS, getMangaAccess, keepMangaRefusal } from "./access"
-import { keepAdaptedSite } from "./adapted-sites"
+import { forgetAdaptedSite, keepAdaptedSite } from "./adapted-sites"
 import { recordTab, setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
@@ -391,9 +391,10 @@ export function setupMangaHandlers(): void {
   })
   onMessage("keepAdaptedMangaSite", async ({ data, sender }) => {
     // Nothing of a private window is kept.
-    if (data.adapted && sender.tab?.incognito) return
-    await keepAdaptedSite(data.shape, data.adapted)
+    if (sender.tab?.incognito) return
+    await keepAdaptedSite(data.shapes)
   })
+  onMessage("forgetAdaptedMangaSite", ({ data }) => forgetAdaptedSite(data.shape))
   onMessage("reportMangaAdaptation", async ({ data }) => {
     await captureMangaEventInBackground({
       event: "manga_adaptation",

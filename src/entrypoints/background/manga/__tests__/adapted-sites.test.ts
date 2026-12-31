@@ -23,8 +23,9 @@ async function tell(type: string, data: unknown, tab: unknown = TAB) {
   await onMessageMock.mock.calls.findLast(([name]) => name === type)![1]({ data, sender: { tab } })
 }
 
-const keep = (shape: string, adapted = true, tab: unknown = TAB) =>
-  tell("keepAdaptedMangaSite", { shape, adapted }, tab)
+const keep = (shape: string, tab: unknown = TAB) =>
+  tell("keepAdaptedMangaSite", { shapes: [shape] }, tab)
+const forget = (shape: string, tab: unknown = TAB) => tell("forgetAdaptedMangaSite", { shape }, tab)
 
 beforeEach(() => {
   fakeBrowser.reset()
@@ -41,7 +42,7 @@ describe("the sites manga translation adapted to", () => {
     ])
     await expect(readAdaptedSites()).resolves.toEqual(["two.example/*", "one.example/read/*"])
     await keep("one.example/*/*")
-    await keep("one.example/viewer?id", false)
+    await forget("one.example/viewer?id")
     await expect(readAdaptedSites()).resolves.toEqual(["two.example/*"])
   })
 
@@ -56,9 +57,9 @@ describe("the sites manga translation adapted to", () => {
   it("keeps nothing of a private window, where one can still be forgotten", async () => {
     const privateTab = { ...TAB, incognito: true }
     await keep("one.example/*")
-    await keep("two.example/*", true, privateTab)
+    await keep("two.example/*", privateTab)
     await expect(readAdaptedSites()).resolves.toEqual(["one.example/*"])
-    await keep("one.example/*", false, privateTab)
+    await forget("one.example/*", privateTab)
     await expect(readAdaptedSites()).resolves.toEqual([])
   })
 })

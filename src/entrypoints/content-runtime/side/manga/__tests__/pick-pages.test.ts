@@ -22,20 +22,26 @@ beforeEach(() => {
   ) {
     // What is in a stack lies in one place, the rest one under the other.
     const shown = [
-      ...document.querySelectorAll("[data-box]:not([data-stack] > :not(:first-child))"),
+      ...document.querySelectorAll(
+        "[data-box]:not([data-stack] [data-box] ~ *, [data-stack] :has([data-box]) ~ *)",
+      ),
     ]
-    const lying = this.closest("[data-stack]")?.firstElementChild ?? this
+    const lying = this.closest("[data-stack]")?.querySelector("[data-box]") ?? this
     const before = shown.slice(0, Math.max(0, shown.indexOf(lying)))
     const top = before.reduce((sum, element) => sum + sizeOf(element)[1], 0)
     return new DOMRect(0, top, ...sizeOf(this))
   })
   const whenLoaded = (axis: 0 | 1) =>
     function (this: HTMLImageElement) {
-      return this.hasAttribute("data-loading") ? 0 : sizeOf(this)[axis]
+      return this.matches("[data-loading], [data-pending]") ? 0 : sizeOf(this)[axis]
     }
   vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockImplementation(whenLoaded(0))
   vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockImplementation(whenLoaded(1))
-  vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true)
+  vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function (
+    this: HTMLImageElement,
+  ) {
+    return !this.hasAttribute("data-pending")
+  })
 })
 
 afterEach(() => {
@@ -65,6 +71,32 @@ describe("pickMangaPages", () => {
   it("takes no placeholder for a page", () => {
     show(`<div>${column("1.jpg", "2.jpg", "wait.png", "wait.png", "wait.png")}</div>`)
     expect(names(pickMangaPages().pages)).toEqual(["1.jpg", "2.jpg"])
+  })
+
+  it("takes none either once the last pages are to come, and it stands for one or two", () => {
+    const wait = page("wait.jpg")
+    show(page("1.jpg") + wait.repeat(3))
+    expect(names(pickMangaPages().pages)).toEqual(["1.jpg"])
+    show(column("1.jpg", "2.jpg", "3.jpg") + wait)
+    expect(names(pickMangaPages().pages)).toEqual(["1.jpg", "2.jpg", "3.jpg"])
+  })
+
+  const linked = (picture: string, to: string) => `<a href="/works/${to}">${picture}</a>`
+
+  it.each([
+    ["an advert that is none", page("advert.jpg", "600x400")],
+    [
+      "the covers of two other works",
+      linked(page("a.jpg", "200x300"), "a") + linked(page("b.jpg", "200x300"), "b"),
+    ],
+  ])("takes the page that is a link to the next one, beside %s", (_, other) => {
+    show(`<div>${linked(page("1.jpg"), "13")}</div><section>${other}</section>`)
+    expect(names(pickMangaPages().pages)).toEqual(["1.jpg"])
+  })
+
+  it("takes none of a list's covers, however large each is", () => {
+    show(["a", "b", "c", "d"].map((name) => linked(page(`${name}.jpg`, "600x400"), name)).join(""))
+    expect(pickMangaPages().pages).toEqual([])
   })
 
   it("takes a page beside a double one, and leaves a picture of another size", () => {
@@ -100,6 +132,37 @@ describe("pickMangaPages", () => {
       ["1.jpg", "2.jpg"].map((name) => `<div data-stack>${hidden(name)}${canvas}</div>`).join(""),
     )
     expect(pickMangaPages().pages.map((element) => element.localName)).toEqual(["canvas", "canvas"])
+  })
+
+  it.each([
+    ["the picture", () => `<picture>${page("1.jpg")}</picture>${canvas}`],
+    ["the canvas", () => `${page("1.jpg")}<div>${canvas}</div>`],
+  ])("takes them for one page where %s is in a wrapper of its own", (_, both) => {
+    show(`<div data-stack>${both()}</div>${page("2.jpg")}`)
+    expect(names(pickMangaPages().pages)).toEqual(["1.jpg", "2.jpg"])
+  })
+
+  it("takes each page of a reader that has them all in one place, with a canvas over each", () => {
+    const slide = (name: string, opacity: number) =>
+      `<div>${page(name).replace("<img", `<img style="opacity: ${opacity}"`)}${canvas.replace("<canvas", `<canvas style="opacity: ${opacity}"`)}</div>`
+    show(`<div data-stack>${slide("1.jpg", 1)}${slide("2.jpg", 0)}${slide("3.jpg", 0)}</div>`)
+    expect(names(pickMangaPages().pages)).toEqual(["1.jpg", "2.jpg", "3.jpg"])
+  })
+
+  // poseidon-scans.net: the canvases are there first, 300 pixels wide and laid across.
+  it("takes no canvas over a picture that is still to come, nor for a strip", () => {
+    const blank = '<canvas data-box="800x1200" style="position: absolute"></canvas>'
+    const loading = (name: string) => page(name).replace("<img", "<img data-pending")
+    show(
+      `<div data-stack>${page("1.jpg")}${blank}</div>` +
+        ["2.jpg", "3.jpg", "4.jpg", "5.jpg"]
+          .map((name) => `<div data-stack>${loading(name)}${blank}</div>`)
+          .join(""),
+    )
+    expect(pickMangaPages()).toMatchObject({
+      pages: [document.querySelector("img")],
+      strips: false,
+    })
   })
 
   it("leaves the hidden pages of a reader that shows one at a time", () => {
@@ -170,6 +233,16 @@ describe("pickChapter", () => {
     expect(pickChapter()).toMatchObject({ holder: document.querySelector("#reader"), text: 0 })
   })
 
+  // nikkangecchan.jp and pixhentai.com: the text is of the pages between, which are still to load.
+  it.each([
+    ["a banner far above", page("banner.jpg", "780x390"), page("1.jpg") + page("2.jpg")],
+    ["another page far above", page("1.jpg"), page("2.jpg")],
+  ])("finds a page of a chapter with %s", (_, above, below) => {
+    const boxed = (html: string) => html.replaceAll(/<img[^>]*>/g, "<figure>$&</figure>")
+    show(`${boxed(above)}<p>${"word ".repeat(300)}</p>${boxed(below)}`)
+    expect(names(pickChapter()?.pages ?? [])).toEqual(["1.jpg"])
+  })
+
   it.each([
     ["nothing of the page speaks of manga", "/holidays/photos", reader],
     ["it is a site's front page", "/", `<h1>Manga</h1>${reader}`],
@@ -187,6 +260,11 @@ describe("pickChapter", () => {
       "there is much text among the pictures",
       "/manga/12",
       `<div>${["1.jpg", "2.jpg", "3.jpg"].map((name) => `${page(name)}<p>${"word ".repeat(120)}</p>`).join("")}</div>`,
+    ],
+    [
+      "there is as much among pictures that each have a box of their own",
+      "/manga/12",
+      `<div>${["1.jpg", "2.jpg", "3.jpg"].map((name) => `<figure>${page(name)}</figure><p>${"word ".repeat(120)}</p>`).join("")}</div>`,
     ],
   ])("finds none where %s", (_, address, html) => {
     show(html, address)

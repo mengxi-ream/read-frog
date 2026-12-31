@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { addressShapes } from "../adapted-sites"
+import { addressShapes, shapesToKeep } from "../adapted-sites"
 
 const shapes = (address: string) => addressShapes(`https://site.example${address}`)
 const shape = (address: string) => shapes(address)[0]!
@@ -44,6 +44,22 @@ describe("addressShapes", () => {
     expect(shape("/read/one-title/12?id=5&page=3#p3")).toBe("site.example/read/*/*?id")
     expect(shape("/one-title/chapter-1")).toBe("site.example/*/*")
     expect(shape("/read/a/1")).not.toBe(addressShapes("https://m.site.example/read/a/1")[0])
+  })
+
+  it.each([
+    ["/read/one/12/2", ["read/*/*/*", "read/*/*"]],
+    ["/manga/one/c435/2.html", ["manga/*/*/*", "manga/*/*"]],
+    ["/one-title/chapter-1/page/2?id=5", ["*/*/page/*?id", "*/*?id"]],
+    ["/#/read/one/12/2", ["#read/*/*/*", "#read/*/*"]],
+    // The number is the chapter, or may be: its title's own page isn't one.
+    ["/read/one/12", ["read/*/*"]],
+    ["/comic/5/12", ["comic/*/*"]],
+    ["/read/some-group/one/3", ["read/*/*/*"]],
+    ["/chapter-12/2", ["*/*"]],
+  ])("keeps of %s: %j", (address, kept) => {
+    expect(shapesToKeep(`https://site.example${address}`)).toEqual(
+      kept.map((path) => `site.example/${path}`),
+    )
   })
 
   // Where it threw, every page in Firefox lost the floating button.

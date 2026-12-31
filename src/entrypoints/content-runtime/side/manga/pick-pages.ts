@@ -84,7 +84,9 @@ function isPlaceholderAddress(address: string): boolean {
  * the picture itself again. Taken for two, it would be translated, and counted, twice.
  */
 function areOnePage(one: MangaPageElement, other: MangaPageElement): boolean {
-  if (one === other || one.parentElement !== other.parentElement) return false
+  // Either may be in a wrapper of its own. Those of two pages may lie in one place too, in a stack.
+  const share = one.parentElement?.contains(other) || other.parentElement?.contains(one)
+  if (one === other || !share) return false
   const [address, otherAddress] = [addressOf(one), addressOf(other)]
   const isCanvasOverPicture = (address === null) !== (otherAddress === null)
   if (!isCanvasOverPicture && (address === null || address !== otherAddress)) return false
@@ -95,7 +97,7 @@ function areOnePage(one: MangaPageElement, other: MangaPageElement): boolean {
 }
 
 /** `pictures` with each page once: by the one that shows, or if both do, by the site's own file. */
-function withoutDoubles(pictures: readonly MangaPageElement[]): MangaPageElement[] {
+export function withoutDoubles(pictures: readonly MangaPageElement[]): MangaPageElement[] {
   const rank = (element: MangaPageElement) =>
     (isShown(element) ? 0 : 2) + (addressOf(element) === null ? 1 : 0)
   return pictures.filter((element, index) => {
@@ -105,27 +107,36 @@ function withoutDoubles(pictures: readonly MangaPageElement[]): MangaPageElement
   })
 }
 
+/** Found to be placeholders: one is still one as the last page comes, which it stands for alone. */
+const placeholders = new Set<string>()
+
 /** The pictures large enough to be pages, once they are there. */
 function largePictures(): MangaPageElement[] {
   const found: MangaPageElement[] = []
+  const toCome = new Set<MangaPageElement>()
   const times = new Map<string, number>()
   for (const element of document.querySelectorAll<MangaPageElement>("img,canvas")) {
     const shown = element.getBoundingClientRect()
     if (shown.width < MIN_DISPLAY_PX || shown.height < MIN_DISPLAY_PX) continue
-    const { width, height } = ownSize(element)
-    if (width < 200 || height < 100 || !isLoaded(element) || element.closest(NOT_CONTENT)) continue
+    if (element.closest(NOT_CONTENT)) continue
+    if (element instanceof HTMLImageElement && !element.complete) {
+      toCome.add(element)
+    } else {
+      const { width, height } = ownSize(element)
+      if (width < 200 || height < 100 || !isLoaded(element)) continue
+    }
     if (element instanceof HTMLImageElement) {
       const address = imageAddress(element)
       if (!address || isPlaceholderAddress(address)) continue
-      times.set(address, (times.get(address) ?? 0) + 1)
+      const time = (times.get(address) ?? 0) + 1
+      times.set(address, time)
+      if (time >= PLACEHOLDER_TIMES) placeholders.add(address)
     }
     found.push(element)
   }
-  const pictures = found.filter((element) => {
-    const address = addressOf(element)
-    return address === null || times.get(address)! < PLACEHOLDER_TIMES
-  })
-  return withoutDoubles(pictures)
+  const pictures = found.filter((element) => !placeholders.has(addressOf(element) ?? ""))
+  // Those to come count till here: a canvas over one isn't a page of its own meanwhile.
+  return withoutDoubles(pictures).filter((element) => !toCome.has(element))
 }
 
 /** Wider than this to its height, one or two pictures are banners; more may be a page in strips. */
@@ -147,6 +158,28 @@ function isShownAlike(a: DOMRect, b: DOMRect): boolean {
 /** Whether a picture can be another page of a reader that shows one as large as `page`. */
 function isLikePage(shown: Size, page: Size): boolean {
   return isAbout(shown.width, page.width, 0.1) || isAbout(shown.height, page.height, 0.05)
+}
+
+/**
+ * The pictures without covers and banners, which are told by those shown like them: beside a page
+ * that is a link to the next one, an advert may be none, and the covers of other works lead away.
+ */
+function withoutLinks(pictures: readonly Picture[]): Picture[] {
+  const left = new Set(pictures)
+  const pages = new Set<Picture>()
+  for (const first of pictures) {
+    if (!left.has(first)) continue
+    const alike = pictures.filter((other) => isShownAlike(other.rect, first.rect))
+    const kept = withoutCovers(new Set(alike.map(({ element }) => element)), isReadingSize)
+    for (const picture of alike) {
+      if (left.delete(picture) && kept.has(picture.element)) pages.add(picture)
+    }
+  }
+  return pictures.filter((picture) => pages.has(picture))
+}
+
+function isBanner({ rect }: Picture): boolean {
+  return rect.width >= rect.height * BANNER_SHAPE
 }
 
 /** Of `pictures`, those shown alike that take the most room. */
@@ -204,9 +237,7 @@ function groupsByHolder(pictures: readonly Picture[]): { holder: Element; group:
   }
   return [...groups.values()].filter(({ group }) => {
     const isReadable = group.some(({ element }) => isReadingSize(element))
-    const areBanners =
-      group.length < 3 && group.every(({ rect }) => rect.width >= rect.height * BANNER_SHAPE)
-    return isReadable && !areBanners
+    return isReadable && (group.length > 2 || !group.every(isBanner))
   })
 }
 
@@ -224,13 +255,28 @@ function areStrips(pages: readonly MangaPageElement[]): boolean {
  * those like the pages in `known` only, if there are any: the reader has seen what is taken.
  */
 export function pickMangaPages(known: readonly Size[] = []): PickedPages {
-  const large = new Set(largePictures())
-  const pictures = [...withoutCovers(large, isReadingSize)]
-    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
-    .filter(({ rect }) => known.length === 0 || known.some((page) => isLikePage(rect, page)))
+  const large = largePictures().map((element) => ({
+    element,
+    rect: element.getBoundingClientRect(),
+  }))
+  const pictures = withoutLinks(large).filter(
+    ({ rect }) => known.length === 0 || known.some((page) => isLikePage(rect, page)),
+  )
+  const groups = groupsByHolder(pictures).map(({ holder, group }) => {
+    return { holder, group, text: textAmong(holder, group) / group.length }
+  })
+  // An article's pictures may each have a box of its own, where there is no text. Two alike tell
+  // little: there may be pages between them that are still to load, each with its caption.
+  const ofArticles = new Set(
+    groups.flatMap(({ holder, group }) => {
+      const figures = group.filter((picture) => !isBanner(picture))
+      if (figures.length < 3) return []
+      return textAmong(holder, figures) / figures.length > MOST_TEXT_PER_PAGE ? figures : []
+    }),
+  )
   let best: { score: number; picked: PickedPages } | null = null
-  for (const { holder, group } of groupsByHolder(pictures)) {
-    const text = textAmong(holder, group) / group.length
+  for (const { holder, group, text } of groups) {
+    if (group.length === 1 && ofArticles.has(group[0]!)) continue
     // One long strip counts for no more than a few pages.
     const area = group.reduce(
       (sum, { rect }) => sum + rect.width * Math.min(rect.height, rect.width * 6),

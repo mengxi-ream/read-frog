@@ -49,7 +49,7 @@ vi.mock("../capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../capture")>()),
   isLoaded: (element: Element) => !element.hasAttribute("data-loading"),
   lookAtPage: (element: Element) =>
-    element.hasAttribute("data-loading")
+    element.hasAttribute("data-loading") || element.hasAttribute("data-blank")
       ? null
       : { key: element instanceof HTMLCanvasElement ? null : element.getAttribute("src") },
   captureMangaPage: captureMock,
@@ -167,6 +167,13 @@ function picture(name: string, box = "800x1200") {
   return image
 }
 
+function canvas(...marks: string[]) {
+  const element = document.createElement("canvas")
+  Object.assign(element, { width: 800, height: 1200 }).setAttribute("data-box", "800x1200")
+  for (const mark of marks) element.setAttribute(mark, "")
+  return element
+}
+
 /** A chapter's pages in their reader. */
 function chapter(...names: string[]) {
   const reader = document.createElement("div")
@@ -270,8 +277,10 @@ beforeEach(async () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
-    const shown = [...document.querySelectorAll("[data-box]")]
-    const before = shown.slice(0, Math.max(0, shown.indexOf(this)))
+    // One laid over the picture before it is in its place.
+    const lying = this.hasAttribute("data-over") ? this.previousElementSibling! : this
+    const shown = [...document.querySelectorAll("[data-box]:not([data-over])")]
+    const before = shown.slice(0, Math.max(0, shown.indexOf(lying)))
     const top = before.reduce((sum, element) => sum + boxOf(element)[1], 0)
     return new DOMRect(0, top, ...boxOf(this))
   })
@@ -281,6 +290,11 @@ beforeEach(async () => {
     }
   vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockImplementation(whenLoaded(0))
   vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockImplementation(whenLoaded(1))
+  vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function (
+    this: HTMLImageElement,
+  ) {
+    return !this.hasAttribute("data-loading")
+  })
   vi.spyOn(fakeBrowser.runtime, "connect").mockReturnValue({
     postMessage: (message: MangaPortRequest) => posted.push(message),
     onMessage: { addListener: (listener: typeof toPage) => (toPage = listener) },
@@ -451,6 +465,20 @@ describe("the question", () => {
     expect(framed.has(late)).toBe(true)
   })
 
+  it("sends nothing of the framed pages either as a single-page app leaves them behind", async () => {
+    setupUrlChangeListener()
+    siteMock.mockReturnValue(BROKEN_RULE)
+    tabSite = window.location.hostname
+    const controller = await ask()
+    await vi.advanceTimersByTimeAsync(5000)
+    look()
+    await vi.advanceTimersByTimeAsync(300)
+    window.history.pushState(null, "", "/title/some-title")
+    expect(controller.getSnapshot()).toMatchObject({ available: false, asking: false })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(sent()).toEqual([])
+  })
+
   it("goes as the reader leaves the chapter in a single-page app", async () => {
     setupUrlChangeListener()
     const controller = await ask()
@@ -482,13 +510,8 @@ describe("the question", () => {
 
   it("tells the reader where the pages can't be read, and frames nothing", async () => {
     const reader = document.createElement("div")
-    for (let index = 0; index < 3; index++) {
-      const canvas = document.createElement("canvas")
-      canvas.width = 800
-      canvas.height = 1200
-      canvas.setAttribute("data-box", "800x1200")
-      reader.append(canvas)
-    }
+    // The last ones are drawn as the reader comes to them.
+    reader.append(canvas(), canvas("data-blank"), canvas("data-blank"))
     document.body.replaceChildren(reader)
     await ask()
     expect(question()!.title).toBe("manga.adapt.unreadable.title")
@@ -503,9 +526,7 @@ describe("the question", () => {
 
   it("says so only on the page where they can't", async () => {
     setupUrlChangeListener()
-    const canvas = document.createElement("canvas")
-    Object.assign(canvas, { width: 800, height: 1200 }).setAttribute("data-box", "800x1200")
-    document.body.replaceChildren(canvas)
+    document.body.replaceChildren(canvas())
     await ask()
     expect(question()!.title).toBe("manga.adapt.unreadable.title")
     window.history.pushState(null, "", "/title/some-title")
@@ -519,11 +540,25 @@ describe("keeping a site", () => {
     await adapt()
     expect(messages("keepAdaptedMangaSite")).toEqual([])
     answer(TRANSLATED)
-    expect(messages("keepAdaptedMangaSite")).toEqual([{ shape: SHAPE, adapted: true }])
+    expect(messages("keepAdaptedMangaSite")).toEqual([{ shapes: [SHAPE] }])
     expect(messages("reportMangaAdaptation")).toEqual([
       { result: "started", ruleId: null },
       { result: "translated", ruleId: null },
     ])
+  })
+
+  it("keeps the chapter too where the reader said so at a later page of it", async () => {
+    setupUrlChangeListener()
+    window.history.replaceState(null, "", "/read/some-title/12/2")
+    const controller = await adapt()
+    answer(TRANSLATED)
+    expect(messages("keepAdaptedMangaSite")).toEqual([{ shapes: [`${SHAPE}/*`, SHAPE] }])
+    for (const address of ["/read/some-title/12", "/read/some-title/13"]) {
+      window.history.pushState(null, "", address)
+      look()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+    }
   })
 
   it("doesn't for a page without text", async () => {
@@ -540,7 +575,7 @@ describe("keeping a site", () => {
     look()
     await vi.advanceTimersByTimeAsync(1000)
     expect(toasts.has("manga-blocked")).toBe(true)
-    expect(messages("keepAdaptedMangaSite")).toEqual([{ shape: SHAPE, adapted: false }])
+    expect(messages("forgetAdaptedMangaSite")).toEqual([{ shape: SHAPE }])
     // Its report says which site it was.
     expect(messages("reportMangaBlocked")).toEqual([])
     expect(controller.getSnapshot().available).toBe(false)
@@ -551,7 +586,7 @@ describe("keeping a site", () => {
     answer(TRANSLATED)
     await expect(controller.tabState()).resolves.toMatchObject({ adapted: true })
     controller.undoAdaptationFromPopup()
-    expect(messages("keepAdaptedMangaSite").at(-1)).toEqual({ shape: SHAPE, adapted: false })
+    expect(messages("forgetAdaptedMangaSite")).toEqual([{ shape: SHAPE }])
     expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false, pages: [] })
   })
 
@@ -576,7 +611,7 @@ describe("keeping a site", () => {
     look()
     await vi.advanceTimersByTimeAsync(600)
     expect(sent()).toHaveLength(1)
-    expect(messages("keepAdaptedMangaSite").at(-1)).toEqual({ shape: SHAPE, adapted: true })
+    expect(messages("keepAdaptedMangaSite")).toEqual([{ shapes: [SHAPE] }, { shapes: [SHAPE] }])
   })
 })
 
@@ -624,8 +659,8 @@ describe("on a site that was kept", () => {
     const controller = await load()
     await expect(controller.setEnabledFromPopup(true)).resolves.toMatchObject({ enabled: true })
     look()
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(question()).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect([...toasts.keys()]).toEqual([])
     expect(sent()).toEqual([])
     readyState.mockReturnValue("complete")
     await vi.advanceTimersByTimeAsync(2000)
@@ -692,6 +727,26 @@ describe("on a site that was kept", () => {
     expect(controller.getSnapshot().available).toBe(true)
     expect(messages("claimSiteIntro")).toEqual([])
   })
+
+  it("shows none either on a chapter that a single-page app has opened, before its pages are there", async () => {
+    setupUrlChangeListener()
+    const controller = await load()
+    await vi.advanceTimersByTimeAsync(3000)
+    document.body.append(document.createElement("p"))
+    await vi.advanceTimersByTimeAsync(500)
+    window.history.pushState(null, "", "/title/some-title")
+    document.body.replaceChildren()
+    controller.setButtonMounted(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    window.history.pushState(null, "", "/read/some-title/13")
+    chapter("1.jpg", "2.jpg")
+    await vi.advanceTimersByTimeAsync(1400)
+    // The site adds something, and the pages are found to have settled.
+    document.body.append(document.createElement("p"))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(controller.getSnapshot().available).toBe(true)
+    expect(messages("claimSiteIntro")).toEqual([])
+  })
 })
 
 describe("in the other tabs that are open", () => {
@@ -703,6 +758,17 @@ describe("in the other tabs that are open", () => {
     await storage.setItem(ADAPTED_SITES_KEY, [])
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot().available).toBe(false)
+  })
+
+  it("has it no more either where a rule names the site, and finds nothing", async () => {
+    siteMock.mockReturnValue(BROKEN_RULE)
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    const controller = await load()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().available).toBe(true)
+    await storage.setItem(ADAPTED_SITES_KEY, [])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot()).toMatchObject({ available: false, pages: [] })
   })
 
   it("learns of it as the browser brings a page back, which heard nothing meanwhile", async () => {
@@ -742,6 +808,35 @@ describe("once it is on", () => {
   })
 })
 
+describe("a reader that draws a canvas over each picture, and hides that", () => {
+  it("has each page sent once", async () => {
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    tabSite = window.location.hostname
+    chapter("1.jpg", "2.jpg")
+    await load()
+    await vi.advanceTimersByTimeAsync(3000)
+    for (const image of document.querySelectorAll("img")) {
+      const box = document.createElement("div")
+      image.replaceWith(box)
+      box.append(image, canvas("data-over"))
+      image.style.opacity = "0"
+    }
+    await vi.advanceTimersByTimeAsync(1000)
+    const [first] = document.querySelectorAll("canvas")
+    const rect = { width: 800, height: 800 }
+    seen?.(
+      [{ target: first, isIntersecting: true, intersectionRect: rect }] as never,
+      {} as IntersectionObserver,
+    )
+    captureMock.mockResolvedValue({ kind: "missed" })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(captureMock.mock.calls.map(([element]) => element.localName)).toEqual([
+      "canvas",
+      "canvas",
+    ])
+  })
+})
+
 describe("where a rule finds nothing any more", () => {
   beforeEach(() => {
     siteMock.mockReturnValue(BROKEN_RULE)
@@ -754,7 +849,7 @@ describe("where a rule finds nothing any more", () => {
       { result: "started", ruleId: "manga-old-reader" },
       { result: "translated", ruleId: "manga-old-reader" },
     ])
-    expect(messages("keepAdaptedMangaSite")).toEqual([{ shape: SHAPE, adapted: true }])
+    expect(messages("keepAdaptedMangaSite")).toEqual([{ shapes: [SHAPE] }])
   })
 
   // The site was kept before it had such a rule.

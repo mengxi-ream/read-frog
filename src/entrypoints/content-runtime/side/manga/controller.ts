@@ -29,6 +29,7 @@ import {
   addressShapes,
   areOfOneSite,
   readAdaptedSites,
+  shapesToKeep,
 } from "@/utils/manga/adapted-sites"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
 import { readLastMangaAccess } from "@/utils/manga/last-access"
@@ -48,7 +49,13 @@ import {
 } from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown, ownSize } from "./page-geometry"
-import { pickChapter, pickMangaPages, pointedAtIn, UNRULED_SITE } from "./pick-pages"
+import {
+  pickChapter,
+  pickMangaPages,
+  pointedAtIn,
+  UNRULED_SITE,
+  withoutDoubles,
+} from "./pick-pages"
 import { isNextPageSize, isReadingSize, picturesForPages, withoutCovers } from "./reading-page"
 import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
@@ -310,8 +317,8 @@ export class MangaController {
   private shapes: readonly string[] = []
   /** The shape of the address the reader is being asked about. */
   private asking: string | null = null
-  /** The reader said yes to this one, and none of its pages is translated yet. */
-  private unproven: string | null = null
+  /** Those the reader said yes to, of an address none of whose pages is translated yet. */
+  private unproven: readonly string[] = []
   /** What was picked last, while pages come from there and not from the site's rules. */
   private picked: PickedPages | null = null
   /** The first picture picked, and since when it is. */
@@ -462,7 +469,12 @@ export class MangaController {
     this.url = href
     this.shapes = addressShapes(href)
     // What was said of the last address isn't true of this one, but for a chapter's next page.
-    if (this.asking === null ? hasMoved : !this.shapes.includes(this.asking)) this.stopAsking()
+    if (this.asking === null) {
+      if (hasMoved) this.stopAsking()
+    } else if (!this.shapes.includes(this.asking)) {
+      this.stopAsking()
+      this.removePicked()
+    }
     const isPicked = this.mayBePicked()
     const site = getMangaSite(this.config, href) ?? (isPicked ? UNRULED_SITE : null)
     const changed =
@@ -949,7 +961,7 @@ export class MangaController {
     }
     this.picked = pickMangaPages(this.pageSizes)
     const known = [...this.pages.keys()].filter((element) => this.isCandidate(element, site))
-    return new Set([...known, ...this.picked.pages])
+    return new Set(withoutDoubles([...new Set([...known, ...this.picked.pages])]))
   }
 
   /** How large the site showed its pages when it was last looked at. */
@@ -1256,6 +1268,11 @@ export class MangaController {
     clearTimeout(this.notFoundTimer)
     this.notFoundTimer = setTimeout(() => {
       if (!this.enabled || !this.site || this.pages.size > 0) return
+      if (this.picked && !this.picked.strips && !this.isSettled) {
+        // There are some, which are still to settle: the page loads.
+        this.armNotFound()
+        return
+      }
       toastManager.add({
         id: MANGA_TOAST_IDS.notFound,
         type: "warning",
@@ -1342,7 +1359,7 @@ export class MangaController {
       this.snapshot.enabled ||
       !this.buttonMounted ||
       // Its event says which site it showed on, and the reader knows the button already.
-      this.picked !== null ||
+      this.isAdapted() ||
       !this.config?.siteIntros.enabled
     ) {
       return
@@ -1997,6 +2014,10 @@ export class MangaController {
     for (const shape of this.kept) if (!kept.includes(shape)) this.adapted.delete(shape)
     for (const shape of kept) this.adapted.add(shape)
     this.kept = kept
+    if (this.picked !== null && !this.mayBePicked()) {
+      this.leavePicked()
+      return
+    }
     this.resolveSite()
     this.emit()
   }
@@ -2022,9 +2043,9 @@ export class MangaController {
       })
       return
     }
-    const areUnreadable = picked.pages.every(
-      (page) => page instanceof HTMLCanvasElement && lookAtPage(page)?.key === null,
-    )
+    // A canvas may not be drawn yet, which tells nothing.
+    const looks = picked.pages.map(lookAtPage).filter((look) => look !== null)
+    const areUnreadable = looks.length > 0 && looks.every(({ key }) => key === null)
     if (picked.strips || areUnreadable) {
       this.tellUnreadable(picked.strips ? "strips" : "canvas")
       return
@@ -2081,8 +2102,8 @@ export class MangaController {
 
   private adapt(shape: string) {
     if (this.asking !== shape) return
-    this.adapted.add(shape)
-    this.unproven = shape
+    this.unproven = shapesToKeep(this.url)
+    for (const other of this.unproven) this.adapted.add(other)
     this.isSettled = true
     this.reportAdaptation("started")
     this.goAhead()
@@ -2106,11 +2127,15 @@ export class MangaController {
 
   /** What was picked aren't the pages: only those that a rule finds are, and the button goes at once. */
   private leavePicked() {
-    for (const page of [...this.pages.values()]) this.removePage(page)
-    this.hadPagesAt = 0
+    this.removePicked()
     this.resolveSite()
     this.scan()
     this.emit()
+  }
+
+  private removePicked() {
+    for (const page of [...this.pages.values()]) this.removePage(page)
+    this.hadPagesAt = 0
   }
 
   private stopAsking() {
@@ -2120,12 +2145,12 @@ export class MangaController {
 
   /** A page of the chapter is translated: the site is kept for its next ones. */
   private proveAdaptation() {
-    const shape = this.unproven
-    if (shape === null) return
-    this.unproven = null
+    const shapes = this.unproven
+    if (shapes.length === 0) return
+    this.unproven = []
     // The site's rule found them after all.
     if (!this.picked) return
-    void sendMessage("keepAdaptedMangaSite", { shape, adapted: true }).catch(() => {})
+    void sendMessage("keepAdaptedMangaSite", { shapes: [...shapes] }).catch(() => {})
     this.reportAdaptation("translated")
   }
 
@@ -2133,8 +2158,8 @@ export class MangaController {
   private undoAdaptation() {
     const shape = this.shapes[0]!
     for (const other of this.adapted) if (areOfOneSite(other, shape)) this.adapted.delete(other)
-    this.unproven = null
-    void sendMessage("keepAdaptedMangaSite", { shape, adapted: false }).catch(() => {})
+    this.unproven = []
+    void sendMessage("forgetAdaptedMangaSite", { shape }).catch(() => {})
     this.leavePicked()
   }
 
