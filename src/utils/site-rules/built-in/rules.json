@@ -5056,6 +5056,7 @@
       "klmanga.*",
       "readallcomics.com",
       "e-hentai.org",
+      "exhentai.org",
       "nhentai.xxx",
       "mangatoto.com",
       "ranfren.neocities.org",
@@ -5826,6 +5827,16 @@
       "images": ["main .list-item-article div.mt-3 > img[src^='http']"]
     },
     "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-e-hentai",
+    "matches": ["e-hentai.org/s/*", "exhentai.org/s/*"],
+    "manga": {
+      "images": ["#img"],
+      "nextPage": "#next",
+      "ignoreSources": ["/509.gif"]
+    },
+    "minExtensionVersion": "1.72.4"
   },
   {
     "id": "manga-hentaizap",

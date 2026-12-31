@@ -79,8 +79,8 @@ describe("the manga site list", () => {
     const probe = document.createDocumentFragment()
     const invalid: string[] = []
     for (const siteRule of MANGA_SITE_RULES) {
-      const { images, rightToLeft, holder, curtain } = siteRule.manga!
-      for (const selector of [...images, rightToLeft, holder, curtain]) {
+      const { images, rightToLeft, holder, curtain, nextPage } = siteRule.manga!
+      for (const selector of [...images, rightToLeft, holder, curtain, nextPage]) {
         if (selector === undefined) continue
         try {
           probe.querySelector(selector)
@@ -281,6 +281,30 @@ describe("the pages in a reader", () => {
         html: `<a href="/Comic/comicInfo/id/1"><img src="/cover.jpg"></a>`,
       },
     },
+    ...["e-hentai.org", "exhentai.org"].map((site) => ({
+      site,
+      chapter: `https://${site}/s/0123456789/1-2`,
+      reader: `<div id="i1" class="sni"><div id="i2"><div class="sn">
+        <a id="prev" href="https://${site}/s/9876543210/1-1"><img src="https://ehgt.org/g/p.png"></a>
+        <a id="next" href="https://${site}/s/0a1b2c3d4e/1-3"><img src="https://ehgt.org/g/n.png"></a></div></div>
+        <div id="i3"><a href="https://${site}/s/0a1b2c3d4e/1-3"><img id="img" data-page src="/h/1/2.webp"></a></div></div>`,
+      elsewhere: {
+        url: `https://${site}/g/1/0123456789/`,
+        html: `<div id="gdt"><a href="https://${site}/s/9876543210/1-1"><img src="https://ehgt.org/1.webp"></a></div>`,
+      },
+    })),
+    ...[
+      ["e-hentai.org", "https://ehgt.org/g/509.gif"],
+      ["exhentai.org", "https://exhentai.org/img/509.gif"],
+    ].map(([site, sign]) => ({
+      site: `${site}, once the reader has seen too much of it`,
+      chapter: `https://${site}/s/0123456789/1-2`,
+      reader: `<div id="i3"><img data-page id="img" src="/h/1/2.webp"></div>`,
+      elsewhere: {
+        url: `https://${site}/s/0123456789/1-2`,
+        html: `<div id="i3"><img id="img" src="${sign}"></div>`,
+      },
+    })),
   ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
     const pagesAt = (url: string, html: string) => {
       const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
@@ -348,6 +372,16 @@ it.each([
   document.body.replaceChildren()
 })
 
+it.each(["https://e-hentai.org/s/0123456789/1-2", "https://exhentai.org/s/0123456789/1-2"])(
+  "knows where the reader links to the next page: %s",
+  (url) => {
+    const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
+    document.body.innerHTML = `<a id="prev" href="/s/9876543210/1-1"></a><a id="next" href="/s/0a1b2c3d4e/1-3"></a>`
+    expect(document.querySelector(site!.nextPage!)?.getAttribute("href")).toBe("/s/0a1b2c3d4e/1-3")
+    document.body.replaceChildren()
+  },
+)
+
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
 it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovideo.jp/watch/mg1"])(
   "is a canvas site where Nico Nico Manga is now: %s",
@@ -405,6 +439,7 @@ describe("resolveMangaSite", () => {
       rightToLeft: ".horizontal",
       holder: "#reader",
       curtain: ".curtain",
+      nextPage: "a.next",
     },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
@@ -425,6 +460,7 @@ describe("resolveMangaSite", () => {
       rightToLeft: "body.rtl,.horizontal",
       holder: ".row,#reader",
       curtain: ".curtain",
+      nextPage: "a.next",
       ignoreSources: ["loading.gif"],
     })
   })

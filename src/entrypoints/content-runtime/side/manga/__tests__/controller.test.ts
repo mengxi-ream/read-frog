@@ -55,6 +55,8 @@ let imageSelector = IMAGE_SELECTOR
 let rightToLeft: string | null = null
 /** The site's rule: what its reader hides the pages with that are beside those it shows. */
 let curtain: string | null = null
+/** The site's rule: its link to the next page. */
+let nextPage: string | null = null
 /** What the reader's list of the sites translated as they open has for an address. */
 let listedAs: (url: string) => string[] = () => []
 
@@ -72,6 +74,7 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
           rightToLeft,
           holder: null,
           curtain,
+          nextPage,
           ignoreSources: [],
         },
 }))
@@ -431,6 +434,7 @@ beforeEach(() => {
   imageSelector = IMAGE_SELECTOR
   rightToLeft = null
   curtain = null
+  nextPage = null
   listedAs = () => []
   posted = []
   toPage = null
@@ -3269,6 +3273,195 @@ describe("a reader that shows one page at a time", () => {
     }
     expect(statuses(controller)).toEqual([])
     expect(sentPages().filter((page) => page === 2)).toHaveLength(1)
+  })
+})
+
+describe("a reader that has an address for each page, and loads none of the next ones", () => {
+  /** The pages the site was asked for ahead of the reader. */
+  let asked: number[] = []
+  /** Part of a picture's address, which the site changes every few minutes. */
+  let stamp = ""
+  /** The last page, which links to itself. */
+  let last = 0
+
+  const markup = (index: number) =>
+    `<a id="next" href="/s/${Math.min(index + 1, last)}"></a>
+    <img class="page" src="https://n${index}.files.example/h${index}/${stamp}/${index}.jpg">`
+
+  beforeEach(() => {
+    nextPage = "#next"
+    asked = []
+    stamp = "found"
+    last = 100
+    vi.stubGlobal("fetch", async (address: string) => {
+      const index = Number(address.split("/").at(-1))
+      asked.push(index)
+      return new Response(markup(index))
+    })
+    chapter(1)
+    document.body.innerHTML = markup(1)
+    // jsdom loads no picture.
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true)
+  })
+
+  /** The site puts another page's picture and link in the place of the last one's. */
+  async function turnTo(index: number, picture: "there" | "coming" = "there") {
+    document.body.innerHTML = markup(index)
+    if (picture === "coming") pages()[0]!.setAttribute("data-loading", "")
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(1)
+  }
+
+  function finish(...indexes: number[]) {
+    for (const index of indexes) answer({ type: "result", id: jobOf(index), result: PAGE_RESULT })
+  }
+
+  /** On page 1, with page 2 sent ahead. */
+  async function open() {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1_000)
+    return controller
+  }
+
+  /** On page 2, with the next four sent ahead: a full bucket, and one more. */
+  async function openOnTwo() {
+    const controller = await open()
+    finish(1, 2)
+    await turnTo(2)
+    await vi.advanceTimersByTimeAsync(5_000)
+    return controller
+  }
+
+  it("has the site asked for them, and shows each at once on the turn", async () => {
+    const controller = await open()
+    expect(asked).toEqual([2])
+    expect(sentPages()).toEqual([1, 2])
+    finish(1, 2)
+
+    await turnTo(2)
+    expect(statuses(controller)).toEqual(["done"])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked).toEqual([2, 3, 4, 5, 6])
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6])
+    finish(3, 4, 5, 6)
+
+    await turnTo(3)
+    expect(statuses(controller)).toEqual(["done"])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked).toEqual([2, 3, 4, 5, 6, 7])
+  })
+
+  it("asks for none before it is on, once it is off, or while the reader only turns past", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked).toEqual([])
+
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1_000)
+    for (const index of [2, 3, 4]) await turnTo(index)
+    expect(asked).toEqual([2])
+
+    controller.turnOff("off")
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked).toEqual([2])
+  })
+
+  it("asks for none where its rule doesn't say so", async () => {
+    nextPage = null
+    await open()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked).toEqual([])
+    expect(sentPages()).toEqual([1])
+  })
+
+  describe("and gives a picture another address by the time the reader gets there", () => {
+    const timesSent = (page: number) => sentPages().filter((index) => index === page).length
+
+    it("shows it at once", async () => {
+      const controller = await openOnTwo()
+      finish(3)
+      stamp = "given-again"
+      await turnTo(3)
+      expect(statuses(controller)).toEqual(["done"])
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(timesSent(3)).toBe(1)
+    })
+
+    it("shows it as soon as its picture is there", async () => {
+      const controller = await openOnTwo()
+      finish(3)
+      stamp = "given-again"
+      await turnTo(3, "coming")
+      expect(statuses(controller)).toEqual([])
+      pages()[0]!.removeAttribute("data-loading")
+      pages()[0]!.dispatchEvent(new Event("load"))
+      expect(statuses(controller)).toEqual(["done"])
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(timesSent(3)).toBe(1)
+    })
+
+    it("doesn't send it again where it is looked at before the browser tells it is there", async () => {
+      const controller = await openOnTwo()
+      finish(3)
+      stamp = "given-again"
+      await turnTo(3, "coming")
+      await vi.advanceTimersByTimeAsync(500)
+      pages()[0]!.removeAttribute("data-loading")
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(statuses(controller)).toEqual(["done"])
+      expect(timesSent(3)).toBe(1)
+    })
+
+    it("goes on with the request that is under way", async () => {
+      const controller = await openOnTwo()
+      stamp = "given-again"
+      await turnTo(3)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(statuses(controller)).toEqual(["working"])
+      expect(timesSent(3)).toBe(1)
+      finish(3)
+      expect(statuses(controller)).toEqual(["done"])
+    })
+
+    it("doesn't take the last page for the one after it", async () => {
+      last = 3
+      const controller = await openOnTwo()
+      expect(asked).toEqual([2, 3])
+      stamp = "given-again"
+      await turnTo(3)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(timesSent(3)).toBe(1)
+      finish(3)
+      expect(statuses(controller)).toEqual(["done"])
+    })
+
+    it("leaves a page as it is that the reader closed", async () => {
+      const controller = await openOnTwo()
+      finish(3)
+      await turnTo(3)
+      controller.dismiss(controller.getSnapshot().pages[0]!.id)
+      await turnTo(4)
+      stamp = "given-again"
+      await turnTo(3)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(statuses(controller)).toEqual([])
+      expect(timesSent(3)).toBe(1)
+    })
+  })
+
+  it("goes on with a page the reader turned past, and shows it as they turn back", async () => {
+    const controller = await openOnTwo()
+    answer({ type: "working", id: jobOf(3) })
+    await turnTo(3)
+    await turnTo(4)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(posted.filter((message) => message.type === "cancel" && message.force)).toEqual([])
+    finish(3)
+    await turnTo(3)
+    expect(statuses(controller)).toEqual(["done"])
   })
 })
 
