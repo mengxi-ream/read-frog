@@ -420,8 +420,11 @@ export type SidePanelAnalyticsEvent =
       properties: { count: number; shown: boolean }
     }
 
-/** How the level picker was closed unanswered: its ×, or marking switched off while it was up. */
-export const DIFFICULT_WORDS_LEVEL_DISMISS_METHODS = ["close", "scan_off"] as const
+/**
+ * How the level picker was closed with no level: its ×, marking switched off while it was up, or
+ * the reader saying they are not learning the language.
+ */
+export const DIFFICULT_WORDS_LEVEL_DISMISS_METHODS = ["close", "scan_off", "not_learning"] as const
 
 export type DifficultWordsLevelDismissMethod =
   (typeof DIFFICULT_WORDS_LEVEL_DISMISS_METHODS)[number]

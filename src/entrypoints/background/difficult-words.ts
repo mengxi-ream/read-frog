@@ -542,9 +542,9 @@ async function pageTabs(exceptTabId?: number): Promise<number[]> {
   return tabs.flatMap((tab) => (tab.id === undefined || tab.id === exceptTabId ? [] : [tab.id]))
 }
 
-/** Tells every open page's top frame, the one whose request or level brought it included. */
-async function tellPages(change: DifficultWordsThresholdChange) {
-  for (const tabId of await pageTabs()) {
+/** Tells every open page's top frame, the one whose request or level brought it included, unless excepted. */
+async function tellPages(change: DifficultWordsThresholdChange, exceptTabId?: number) {
+  for (const tabId of await pageTabs(exceptTabId)) {
     void sendMessage("difficultWordsThresholdChanged", change, { tabId, frameId: 0 }).catch(
       () => {},
     )
@@ -707,6 +707,11 @@ export function setupDifficultWordsHandlers() {
   // A level picked, in a page or the settings, marks its language anew in every page.
   onMessage("broadcastDifficultWordsLevel", async (message) => {
     await tellPages({ kind: "level", ...message.data })
+  })
+
+  // Not the page it was said in: that one is back at its question after an undo.
+  onMessage("broadcastDifficultWordsNotLearning", async (message) => {
+    await tellPages({ kind: "notLearning", ...message.data }, message.sender?.tab?.id)
   })
 
   setupTabMarking()

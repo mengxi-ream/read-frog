@@ -1,5 +1,17 @@
 # @read-frog/extension
 
+## 1.72.2
+
+### Patch Changes
+
+- [#2868](https://github.com/mengxi-ream/read-frog/pull/2868) [`3b6fc9a`](https://github.com/mengxi-ream/read-frog/commit/3b6fc9aa574f3a4b4d6c101e23ba3b17f323bceb) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): translate manga pages whose site gives its pictures to the reader's page only, such as after a Cloudflare check, and add MyReadingManga to the manga sites
+
+- [#2861](https://github.com/mengxi-ream/read-frog/pull/2861) [`9d18136`](https://github.com/mengxi-ream/read-frog/commit/9d1813669d3aac4cebdb1b8f7c492de6f800666d) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): add COMIC OGYAAA!!, Renta!, POSTYPE, Comix, TAKECOMIC, honto and YaoiScan to the manga sites
+
+- [#2865](https://github.com/mengxi-ream/read-frog/pull/2865) [`66aea3a`](https://github.com/mengxi-ream/read-frog/commit/66aea3a2a30f2d64697b621f045fb3e26fa44104) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): find the pages again on six manga sites whose readers changed
+
+- [#2864](https://github.com/mengxi-ream/read-frog/pull/2864) [`0a69a7e`](https://github.com/mengxi-ream/read-frog/commit/0a69a7edda0856a34d6ff424423e0f630bbbdf29) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(difficult-words): say you are not learning a language, so its words are not highlighted and you are not asked about it again
+
 ## 1.72.1
 
 ### Patch Changes
