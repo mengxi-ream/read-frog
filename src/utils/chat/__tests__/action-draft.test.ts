@@ -97,7 +97,7 @@ describe("an action's instructions, as Chat's model changes them", () => {
     expect(cut("Explain the text.")).toBe("Write in English.\nKeep it short.")
     expect(cut("Write in English.")).toBe("Explain the text.\nKeep it short.")
     expect(cut("Keep it short.")).toBe("Explain the text.\nWrite in English.")
-    expect(cut("the text")).toBe("Explain .\nWrite in English.\nKeep it short.")
+    expect(cut("in English.")).toBe("Explain the text.\nWrite \nKeep it short.")
   })
 
   it("makes no change for text that is not there, or is there twice", () => {

@@ -73,6 +73,10 @@ describe("how a version of an AI action stands", () => {
     const saved = { ...explain, systemPrompt: "Explain briefly." }
     expect(actionVersionState(settings(saved), foreign, [foreign])).toBe("saved")
     expect(actionVersionState(settings(explain), foreign, [foreign])).toBe("open")
+    // Nor does it change the order of parts that are where they were.
+    expect(actionVersionChanges(foreign.action, explain).map(({ what }) => what)).toEqual([
+      "instructions",
+    ])
   })
 
   it("can be saved over the action as it was, or as any of the chat's versions has it", () => {

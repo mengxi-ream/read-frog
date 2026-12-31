@@ -188,10 +188,13 @@ function changedLines(
   }
 }
 
-/** The ids of the parts of `action` that `other` has too, in the order `action` has them. */
-function sharedParts(action: ActionDefinition, other: ActionDefinition): string[] {
+/** The ids of the parts of `action` that `other` has too, a line each, in the order `action` has them. */
+function sharedParts(action: ActionDefinition, other: ActionDefinition): string {
   const ids = new Set(other.outputSchema.map((field) => field.id))
-  return action.outputSchema.map((field) => field.id).filter((id) => ids.has(id))
+  return action.outputSchema
+    .map((field) => field.id)
+    .filter((id) => ids.has(id))
+    .join("\n")
 }
 
 /**
@@ -241,7 +244,7 @@ export function actionVersionChanges(
       changes.push({ kind: "removed", what: "part", part: old.name, before: old.description })
     }
   }
-  if (!dequal(sharedParts(base, action), sharedParts(action, base))) {
+  if (sharedParts(base, action) !== sharedParts(action, base)) {
     const names = (parts: ActionDefinition["outputSchema"]) =>
       parts.map((field) => field.name).join(", ")
     changes.push({
