@@ -1,7 +1,11 @@
-import { browser } from "#imports"
+import type { Config } from "@/types/config/config"
+import { browser, storage } from "#imports"
+import { getLocalConfig } from "@/utils/config/storage"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { isFeatureOn } from "@/utils/features"
 import { createLogger } from "@/utils/logging/logger"
+import { watchMangaAccess } from "@/utils/manga/access"
 import { MANGA_CANVAS_MATCHES } from "@/utils/manga/canvas-sites"
-import { watchMangaAccess } from "./access"
 
 const log = createLogger("background/manga/canvas-recorder")
 
@@ -40,8 +44,9 @@ export async function recordTab(tabId: number | undefined) {
 
 /**
  * The page-world recorder of canvas readers (entrypoints/manga-canvas.content.ts) goes on the
- * canvas manga sites where the server lets the account use manga translation, and off them
- * otherwise: it wraps the page's canvas drawing, which no one it is of no use to should carry.
+ * canvas manga sites where the server lets the account use manga translation and simple mode has
+ * it on, and off them otherwise: it wraps the page's canvas drawing, which no one it is of no use
+ * to should carry.
  */
 async function apply(on: boolean) {
   const scripting = browser.scripting
@@ -72,11 +77,31 @@ async function apply(on: boolean) {
 }
 
 export function setupMangaCanvasRecorder() {
-  watchMangaAccess((allowed) => {
+  let allowed: boolean | undefined
+  let switchedOn: boolean | undefined
+  const update = () => {
+    // Not known yet as the background starts, and the recorder may be there from before.
+    if (allowed === undefined || switchedOn === undefined) return
+    const on = allowed && switchedOn
     pending = pending
-      .then(() => apply(allowed))
+      .then(() => apply(on))
       .catch((error: unknown) => {
         log.warn("Could not change the manga canvas recorder", { error })
       })
+  }
+  const hearConfig = (config: Config | null) => {
+    const next = isFeatureOn(config ?? DEFAULT_CONFIG, "manga")
+    if (next === switchedOn) return
+    switchedOn = next
+    update()
+  }
+  watchMangaAccess((next) => {
+    allowed = next
+    update()
+  })
+  storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, hearConfig)
+  void getLocalConfig().then((config) => {
+    // One that changed meanwhile has been heard of already.
+    if (switchedOn === undefined) hearConfig(config)
   })
 }

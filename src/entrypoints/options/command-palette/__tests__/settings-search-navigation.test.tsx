@@ -42,6 +42,9 @@ vi.mock("@/utils/beta-features", async (importOriginal) => {
   }
 })
 
+const mangaAccess = vi.hoisted(() => ({ allowed: false }))
+vi.mock("@/hooks/use-manga-access", () => ({ useMangaAccess: () => mangaAccess }))
+
 vi.mock("../../pages/advanced/simple-mode/links", () => ({
   buildTurnOnLink: () => undefined,
 }))
@@ -89,6 +92,12 @@ vi.mock("../search-items", () => ({
       feature: "sidePanel",
       titleKey: "click-action-title",
       pageKey: "floating-button-page",
+    },
+    {
+      route: "/manga",
+      gate: "manga",
+      titleKey: "manga-title",
+      pageKey: "manga-title",
     },
     {
       sectionId: "beta-experience",
@@ -157,6 +166,7 @@ describe("settings search navigation", () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     mockedBetaFeatures.none = false
+    mangaAccess.allowed = false
   })
 
   it.each(["chrome", "edge", "firefox", "safari"])(
@@ -180,6 +190,16 @@ describe("settings search navigation", () => {
     expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
     expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
+  })
+
+  it("finds manga's settings only for an account the server lets use manga translation", () => {
+    const { unmount } = renderSettingsSearch()
+    expect(screen.queryByRole("button", { name: "manga-title" })).toBeNull()
+    unmount()
+
+    mangaAccess.allowed = true
+    renderSettingsSearch()
+    expect(screen.getByRole("button", { name: "manga-title" })).toBeInTheDocument()
   })
 
   // The section shows with nothing in testing, saying so; only the feature's own row goes.

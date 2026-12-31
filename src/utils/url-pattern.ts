@@ -159,7 +159,8 @@ export function urlMatchesPattern(url: string, rawPattern: string): boolean {
  * This is NOT applied to a pattern someone typed. `example.com` is valid
  * match-pattern syntax with a meaning of its own — that exact host — and
  * silently widening it would be rewriting their input. The website tables store
- * what was typed; see `usePatternList`.
+ * what was typed; see `usePatternList`. The list of manga sites is the exception:
+ * it asks for an address, not for a pattern; see `typedSitePattern`.
  *
  * The config migration carries a frozen copy of this transform, for the stored
  * patterns of the hostname-only matcher this module replaced.

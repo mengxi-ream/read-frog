@@ -23,6 +23,9 @@ export const ROUTE_DEFS = [
   { path: "/custom-actions", titleKey: "options.selectionToolbar.customActions.title" },
   { path: "/page-translation", titleKey: "options.translation.title" },
   { path: "/video-subtitles", feature: "videoSubtitles", titleKey: "options.videoSubtitles.title" },
+  // Only an account the server lets use manga translation sees it, in the sidebar and in the
+  // search; the page sends anyone else home.
+  { path: "/manga", feature: "manga", titleKey: "options.manga.title" },
   { path: "/floating-button", feature: "floatingButton", titleKey: "options.floatingButton.title" },
   {
     path: "/selection-toolbar",
@@ -61,6 +64,7 @@ export const ROUTE_DEFS = [
   // pages own no sidebar entry, but route exactly like any other page.
   { path: "/advanced/glossary", feature: "glossary", titleKey: "options.advanced.glossary.title" },
   { path: "/advanced/glossary/:glossaryId", feature: "glossary" },
+  { path: "/advanced/site-rules", titleKey: "options.siteRules.title" },
   { path: "/advanced/simple-mode", titleKey: "options.simpleMode.title" },
   { path: "/advanced/other-settings", titleKey: "options.advanced.otherSettings.title" },
   { path: "/preference/config-backup" },
@@ -72,6 +76,8 @@ export const ROUTE_DEFS = [
   { path: "/page-translation/translation-control" },
   { path: "/page-translation/translation-control/auto-translate-websites" },
   { path: "/page-translation/translation-control/never-auto-translate-websites" },
+  // Site rules moved to Advanced, as manga translation goes by them too; this path only exists so
+  // links made before that change still land on them.
   { path: "/page-translation/translation-control/site-rules" },
   { path: "/page-translation/translation-queue" },
   { path: "/video-subtitles/sites", feature: "videoSubtitles" },
@@ -79,6 +85,7 @@ export const ROUTE_DEFS = [
   { path: "/video-subtitles/style/custom-css", feature: "videoSubtitles" },
   { path: "/video-subtitles/prompts", feature: "videoSubtitles" },
   { path: "/video-subtitles/subtitles-queue", feature: "videoSubtitles" },
+  { path: "/manga/sites", feature: "manga" },
 ] as const satisfies readonly {
   path: string
   feature?: FeatureTag

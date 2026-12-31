@@ -41,8 +41,9 @@ function openInNewTab(url: string) {
  */
 export function UsageCard() {
   const account = useUserAccountMenu()
-  // Simple mode: with video subtitles off, its quota leaves along with its pages.
+  // Simple mode: a feature's quota leaves along with its pages.
   const subtitlesOn = useFeatureOn("videoSubtitles")
+  const mangaOn = useFeatureOn("manga")
   const sessionCheckFailed = account.state === ACCOUNT_STATE.CHECK_FAILED
 
   return (
@@ -56,7 +57,7 @@ export function UsageCard() {
             <AiSubtitlesUsage sessionCheckFailed={sessionCheckFailed} />
           </>
         )}
-        <MangaUsageSection sessionCheckFailed={sessionCheckFailed} />
+        {mangaOn && <MangaUsageSection sessionCheckFailed={sessionCheckFailed} />}
       </CardContent>
       <UsageFooter
         state={account.state}

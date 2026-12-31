@@ -319,6 +319,7 @@ popup:
   enabledFloatingButton: 启用悬浮按钮
   enabledSelectionToolbar: 启用选择工具栏
   alwaysTranslate: 总是翻译这个网站
+  alwaysTranslateManga: "总是翻译这里的漫画"
   addToWhitelist: 在此网站启用扩展
   addToBlacklist: 在此网站禁用扩展
   options: 选项
@@ -800,6 +801,7 @@ options:
     duplicate: 该模式已在列表中
     gluedWildcard: '"*" 必须代表地址中完整的一段，例如 *.example.com 或 example.*'
     unsupported: 无法匹配这个地址。不支持端口，也不支持 http 和 https 以外的协议。
+    notAddress: 这不是网址。请输入 example.com 这样的网址
   preference:
     title: 偏好设置
     pageDescription: 设置陪读蛙的外观与生效范围，以及配置的同步与备份方式。
@@ -1948,6 +1950,7 @@ options:
   siteRules:
     title: 站点规则
     description: 针对特定网站调整翻译行为的规则。
+    descriptionWithManga: "针对特定网站调整翻译的规则，网页和漫画都用它。"
     userRules:
       title: 用户规则
       description: 以 JSON 数组形式编写自己的站点规则。规则会应用于 URL 匹配的页面；用户规则优先于内置规则。
@@ -2154,6 +2157,34 @@ options:
           confirm: 确认
           cancel: 取消
           description: 这将删除所有已缓存的 AI 断句结果。下次播放启用 AI 断句的视频时，将重新处理字幕。
+  manga:
+    title: "漫画"
+    description: "把漫画图片里的字换成你的语言，画面保持原样。"
+    demoImageAlt: "在漫画网页上点一下漫画按钮，气泡里的日文变成中文"
+    pagesLeft: "还剩 $1 页"
+    pagesLeftThisMonth: "本月还剩 $1 页"
+    sectionTitle: "网站"
+    autoTranslate:
+      title: "打开就翻译的网站"
+      description: "在这些网站打开漫画就开始翻译，不用再点按钮。页数照常计算"
+      address: "网址"
+      placeholder: "输入网址，例如 shonenjumpplus.com"
+    sites:
+      title: "支持的网站"
+      description: "少年ジャンプ＋、WEBTOON、哔哩哔哩漫画等 $1 个网站"
+      search: "搜索网站名或网址"
+      noResults: "没有找到网站"
+      groups:
+        zh: "中文"
+        other: "其他"
+        adult: "成人"
+      missing:
+        title: "没有你看的网站？"
+        description: "把网址发给我们，我们来加"
+        action: "告诉我们"
+    customRules:
+      title: "自定义规则"
+      description: "网站没翻译，或者翻错了图？给它写一条站点规则"
   simpleMode:
     title: "简洁模式"
     pageDescription: "关掉的功能就像没装：网页上不出现，快捷键也不响应。它的设置会保留，重新打开后一切照旧。"
@@ -2177,6 +2208,9 @@ options:
       videoSubtitles:
         title: "视频字幕"
         description: "在视频播放器里加上翻译字幕按钮"
+      manga:
+        title: "漫画翻译"
+        description: "在漫画网站上，把漫画里的字翻成你的语言"
       inputTranslation:
         title: "输入翻译"
         description: "在任意输入框中快速连按 3 次空格键（或按你设置的快捷键），即可翻译你输入的内容"
@@ -2938,16 +2972,16 @@ manga:
       title: "登录后翻译漫画"
       description: "登录后有免费的漫画翻译额度。"
     free:
-      title: "免费的漫画翻译页数用完了"
+      title: "本月的免费漫画翻译页数用完了"
       description: "升级 Pro，漫画马上接着翻。"
-      benefit1: "每月 500 页漫画翻译，免费版一共 $1 页"
+      benefit1: "每月 $1 页漫画翻译，免费版每月 $2 页"
       benefit2: "每月约 3,000 个网页、约 200 小时视频字幕"
       benefit3: "笔记不限量，闪卡复习不限次"
       note: "每翻一页也会用掉一点内置 AI 的每周额度。还没翻的页保持原图。"
     paid:
       title: "本月的漫画翻译页数用完了"
     pro:
-      description: "Pro 每月 $1 页，$2恢复。Ultra 每月 1,400 页，升级后马上接着翻。"
+      description: "Pro 每月 $1 页，$2恢复。Ultra 每月 $3 页，升级后马上接着翻。"
     ultra:
       description: "Ultra 每月 $1 页，$2恢复。还没翻的页保持原图。"
       ok: "知道了"

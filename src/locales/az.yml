@@ -319,6 +319,7 @@ popup:
   enabledFloatingButton: Üzən düyməni aktiv et
   enabledSelectionToolbar: Seçim alətlər panelini aktiv et
   alwaysTranslate: Bu saytı həmişə tərcümə et
+  alwaysTranslateManga: "Buradakı manqanı həmişə tərcümə et"
   addToWhitelist: Bu saytda genişlənməni aktiv et
   addToBlacklist: Bu saytda genişlənməni deaktiv et
   options: Parametrlər
@@ -800,6 +801,7 @@ options:
     duplicate: Bu şablon artıq siyahıdadır
     gluedWildcard: '"*" ünvanın bütöv bir hissəsini əvəz etməlidir, məsələn *.example.com və ya example.*'
     unsupported: Read Frog bu ünvanı uyğunlaşdıra bilmir. Portlar və http ilə https xaricindəki sxemlər dəstəklənmir.
+    notAddress: Bu, veb-sayt ünvanı deyil. example.com kimi bir ünvan daxil edin
   preference:
     title: Ümumi parametrlər
     pageDescription: Read Frog genişlənməsinin görünüşünü, harada işləyəcəyini, konfiqurasiyanın necə sinxronlaşdırılacağını və ehtiyat nüsxəsinin necə yaradılacağını təyin edin.
@@ -1943,6 +1945,7 @@ options:
   siteRules:
     title: Sayt qaydaları
     description: Müəyyən saytların necə tərcümə edildiyini tənzimləyən sayta xas qaydalar.
+    descriptionWithManga: "Veb səhifələrin və manqanın necə tərcümə edildiyini tənzimləyən sayta xas qaydalar."
     userRules:
       title: İstifadəçi qaydaları
       description: Öz sayt qaydalarınızı JSON massivi kimi təyin edin. Qaydalar URL ünvanı şablonlarına uyğun gələn səhifələrə tətbiq olunur; istifadəçi qaydaları daxili qaydalardan üstündür.
@@ -2149,6 +2152,34 @@ options:
           confirm: Təsdiqlə
           cancel: Ləğv et
           description: Keşdəki bütün süni intellekt seqmentləşdirmə nəticələri silinəcək. Növbəti dəfə süni intellekt seqmentləşdirməsi aktiv halda video açdıqda subtitrlər yenidən işlənəcək.
+  manga:
+    title: "Manqa"
+    description: "Manqa səhifələrindəki yazını öz dilinizə çevirin; rəsmlər olduğu kimi qalır."
+    demoImageAlt: "Manqa düyməsinə klikləyəndə səhifədəki danışıq balonlarında yapon dilindəki yazı Azərbaycan dilinə çevrilir"
+    pagesLeft: "Qalan səhifə: $1"
+    pagesLeftThisMonth: "Bu ay qalan səhifə: $1"
+    sectionTitle: "Saytlar"
+    autoTranslate:
+      title: "Açılan kimi tərcümə olunan saytlar"
+      description: "Bu saytlarda manqa siz açan kimi, düyməyə klikləmədən tərcümə olunmağa başlayır. Səhifələr həmişəki kimi sayılır"
+      address: "Ünvan"
+      placeholder: "Ünvan daxil edin, məsələn, shonenjumpplus.com"
+    sites:
+      title: "Dəstəklənən saytlar"
+      description: "MANGA Plus, WEBTOON və 少年ジャンプ＋ daxil olmaqla $1 sayt"
+      search: "Ada və ya ünvana görə axtarın"
+      noResults: "Sayt tapılmadı"
+      groups:
+        zh: "Çin dili"
+        other: "Digər"
+        adult: "Yetkinlər üçün"
+      missing:
+        title: "Oxuduğunuz sayt yoxdur?"
+        description: "Ünvanını bizə göndərin, əlavə edək"
+        action: "Bizə bildirin"
+    customRules:
+      title: "Fərdi qaydalar"
+      description: "Sayt tərcümə olunmur, yaxud səhv şəkillər tərcümə olunur? Onun üçün sayt qaydası yazın"
   simpleMode:
     title: "Sadə rejim"
     pageDescription: "Söndürdüyünüz funksiya sanki quraşdırılmayıb: veb səhifələrdə görünmür və qısayolları işləmir. Ayarları saxlanılır, ona görə də yenidən yandıranda hər şey əvvəlki kimi olur."
@@ -2172,6 +2203,9 @@ options:
       videoSubtitles:
         title: "Video subtitrləri"
         description: "Video pleyerlərə tərcümə olunmuş subtitr düyməsi əlavə edir"
+      manga:
+        title: "Manqa tərcüməsi"
+        description: "Manqa saytlarında manqa səhifələrindəki yazını tərcümə edir"
       inputTranslation:
         title: "Daxil edilən mətnin tərcüməsi"
         description: "İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə və ya təyin etdiyiniz qısayolu basın"
@@ -2926,16 +2960,16 @@ manga:
       title: "Manqanı tərcümə etmək üçün daxil olun"
       description: "Daxil olanda pulsuz manqa tərcüməsi səhifələriniz olur."
     free:
-      title: "Pulsuz manqa tərcüməsi səhifələriniz bitdi"
+      title: "Bu ayın pulsuz manqa tərcüməsi səhifələri bitdi"
       description: "Pro-ya keçin, manqa dərhal tərcümə olunmağa davam etsin."
-      benefit1: "Ayda 500 manqa səhifəsi, pulsuz planda cəmi $1"
+      benefit1: "Ayda $1 manqa səhifəsi, pulsuz planda $2"
       benefit2: "Ayda təxminən 3 000 veb səhifə və təxminən 200 saat video subtitri"
       benefit3: "Limitsiz qeydlər və kart təkrarı"
       note: "Hər səhifə daxili süni intellektin həftəlik kvotasından da bir az istifadə edir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
     paid:
       title: "Bu ayın manqa tərcüməsi səhifələri bitdi"
     pro:
-      description: "Pro-da ayda $1 səhifə var, $2 tarixində yenilənir. Ultra-da ayda 1 400: keçin, manqa dərhal tərcümə olunmağa davam etsin."
+      description: "Pro-da ayda $1 səhifə var, $2 tarixində yenilənir. Ultra-da ayda $3: keçin, manqa dərhal tərcümə olunmağa davam etsin."
     ultra:
       description: "Ultra-da ayda $1 səhifə var, $2 tarixində yenilənir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
       ok: "Aydındır"

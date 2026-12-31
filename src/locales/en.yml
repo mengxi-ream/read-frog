@@ -319,6 +319,7 @@ popup:
   enabledFloatingButton: Enable floating button
   enabledSelectionToolbar: Enable selection toolbar
   alwaysTranslate: Always translate this site
+  alwaysTranslateManga: "Always translate manga here"
   addToWhitelist: Enable extension on this site
   addToBlacklist: Disable extension on this site
   options: Options
@@ -800,6 +801,7 @@ options:
     duplicate: This pattern is already in the list
     gluedWildcard: A "*" has to stand for a whole part of the address, like *.example.com or example.*
     unsupported: Read Frog cannot match this address. Ports and schemes other than http and https are not supported.
+    notAddress: That isn't a website address. Enter one like example.com
   preference:
     title: Preferences
     pageDescription: Set how Read Frog looks, where it runs, and how your config is synced and backed up.
@@ -2085,6 +2087,7 @@ options:
   siteRules:
     title: Site rules
     description: Per-site rules that adjust how specific websites are translated.
+    descriptionWithManga: "Per-site rules that adjust how web pages and manga are translated."
     userRules:
       title: User Rules
       description: Define your own site rules as a JSON array. Rules apply to pages whose URL matches their patterns; user rules take precedence over built-in rules.
@@ -2291,6 +2294,34 @@ options:
           confirm: Confirm
           cancel: Cancel
           description: This will delete all cached AI segmentation results. The next time you play a video with AI segmentation enabled, it will re-process the subtitles.
+  manga:
+    title: "Manga"
+    description: "Put the text in manga pages into your language, with the art left as it is."
+    demoImageAlt: "A click on the manga button turns the Japanese in a manga page's speech bubbles into English"
+    pagesLeft: "Pages left: $1"
+    pagesLeftThisMonth: "Pages left this month: $1"
+    sectionTitle: "Websites"
+    autoTranslate:
+      title: "Sites translated as you open them"
+      description: "Manga on these sites starts translating as you open it, without a click on the button. Pages count as usual"
+      address: "Address"
+      placeholder: "Enter an address, such as shonenjumpplus.com"
+    sites:
+      title: "Supported sites"
+      description: "$1 sites, including MANGA Plus, WEBTOON and Tapas"
+      search: "Search by name or address"
+      noResults: "No sites found"
+      groups:
+        zh: "Chinese"
+        other: "Other"
+        adult: "Adult"
+      missing:
+        title: "Is a site you read missing?"
+        description: "Send us its address and we'll add it"
+        action: "Tell us"
+    customRules:
+      title: "Custom rules"
+      description: "A site isn't translated, or the wrong pictures are? Write a site rule for it"
   simpleMode:
     title: "Simple mode"
     pageDescription: "A feature you turn off is as if it weren't installed: it no longer shows on web pages, and its shortcuts do nothing. Its settings are kept, so turning it back on brings everything back as it was."
@@ -2314,6 +2345,9 @@ options:
       videoSubtitles:
         title: "Video Subtitles"
         description: "Add a translated subtitles button to video players"
+      manga:
+        title: "Manga Translation"
+        description: "Translate the text in manga pages on manga sites"
       inputTranslation:
         title: "Input Translation"
         description: "Press the space bar three times quickly, or the shortcut you set, in any input box to translate what you typed there"
@@ -3075,16 +3109,16 @@ manga:
       title: "Log in to translate manga"
       description: "Logging in gives you free manga translation pages."
     free:
-      title: "Your free manga translation pages are used up"
+      title: "This month's free manga translation pages are used up"
       description: "Upgrade to Pro and the manga keeps translating right away."
-      benefit1: "500 manga pages a month, $1 in total on Free"
+      benefit1: "$1 manga pages a month, $2 on Free"
       benefit2: "About 3,000 web pages and about 200 hours of video subtitles a month"
       benefit3: "Unlimited notes and flashcard reviews"
       note: "Each page also uses a little of Built-in AI's weekly quota. Pages not yet translated stay as they are."
     paid:
       title: "This month's manga translation pages are used up"
     pro:
-      description: "Pro has $1 pages a month, back on $2. Ultra has 1,400 a month: upgrade and the manga keeps translating right away."
+      description: "Pro has $1 pages a month, back on $2. Ultra has $3 a month: upgrade and the manga keeps translating right away."
     ultra:
       description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
       ok: "Got it"
