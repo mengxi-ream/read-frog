@@ -5,7 +5,7 @@ import type { ThinkingSnapshot } from "@/types/background-stream"
 import type {
   CustomActionExecutionContext,
   CustomActionExecutionRequest,
-} from "@/utils/custom-action-execution"
+} from "@/utils/custom-action-request"
 import type { CachedWebPageContext } from "@/utils/host/translate/webpage-context"
 import type { PageSource } from "@/utils/page-source"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -13,10 +13,8 @@ import {
   createSelectionToolbarRuntimeError,
   isAbortError,
 } from "@/components/ui/selection-popover/inline-error"
-import {
-  buildCustomActionExecutionRequest,
-  runCustomActionExecution,
-} from "@/utils/custom-action-execution"
+import { runCustomActionExecution } from "@/utils/custom-action-execution"
+import { buildCustomActionExecutionRequest } from "@/utils/custom-action-request"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 import { givenPageContext } from "@/utils/page-source"
 

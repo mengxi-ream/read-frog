@@ -22,6 +22,12 @@ vi.mock("@/utils/auth/auth-client", () => ({
   authClient: { useSession: () => ({ data: null, isPending: false }) },
 }))
 
+const mocks = vi.hoisted(() => ({
+  /** Null in a browser whose Chat can't open beside the page. */
+  openChat: null as import("vitest").Mock<(subject: unknown) => Promise<boolean>> | null,
+}))
+vi.mock("../../use-chat-for-action", () => ({ useChatForAction: () => mocks.openChat }))
+
 vi.mock("@/components/form/quick-insertable-textarea-field-auto-save", () => ({
   QuickInsertableTextareaFieldAutoSave: ({
     label,
@@ -219,7 +225,7 @@ describe("customActionConfigForm notebase availability", () => {
     expect(duplicate.sampleData).not.toBe(action.sampleData)
   })
 
-  it("copies a prompt carrying the custom action's current settings", async () => {
+  it("copies a prompt carrying the custom action's current settings where Chat can't open", async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
 

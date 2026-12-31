@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { StepRow, ToolStepRow } from "./answer-steps"
 import type { ToolCallPart } from "./call-title"
 import type {
+  ChatActionSubject,
   ChatCompactionData,
   ChatHighlightsContext,
   ChatPageContext,
@@ -21,6 +22,7 @@ import {
   IconPlayerStop,
   IconQuote,
   IconSearch,
+  IconWand,
   IconWorldSearch,
   IconWorldWww,
 } from "@tabler/icons-react"
@@ -46,6 +48,7 @@ import {
 } from "@/components/ui/base-ui/trace"
 import { parseVideoTime } from "@/utils/chat/read-transcript"
 import { notebookToolTitle } from "@/utils/chat/tool-titles"
+import { isBuiltInActionId } from "@/utils/constants/custom-action"
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { createLogger } from "@/utils/logging/logger"
@@ -53,7 +56,7 @@ import { sendMessage } from "@/utils/message"
 import { cn } from "@/utils/styles/utils"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
 import { usePanelHost } from "../host/context"
-import { isRecordDrawn, rowsIn, sourcesOf, stepCount } from "./answer-steps"
+import { isRecordDrawn, rowsIn, sourcesOf, stepCount, toolOutput } from "./answer-steps"
 import { callTitle } from "./call-title"
 import { highlightsLabel } from "./highlights-label"
 
@@ -172,6 +175,40 @@ function readTranscriptTitle(input: unknown, running: boolean): string {
     : i18n.t("sidePanel.chat.tools.readTranscript")
 }
 
+/** The name a call gives an AI action. It may give an id, which says nothing to the user. */
+function namedAction(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null
+  const name = value.trim()
+  return isBuiltInActionId(name) || /^[\da-f]{8}-[\da-f-]{27}$/i.test(name) ? null : name
+}
+
+function readActionsTitle(input: unknown, running: boolean): string {
+  const name = namedAction((input as { action?: unknown } | undefined)?.action)
+  if (name === null) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.readingActions" : "sidePanel.chat.tools.readActions",
+    )
+  }
+  return i18n.t(
+    running ? "sidePanel.chat.tools.readingAction" : "sidePanel.chat.tools.readAction",
+    [name],
+  )
+}
+
+function draftActionTitle(part: ToolCallPart, running: boolean): string {
+  const { name, action } = (part.input ?? {}) as { name?: unknown; action?: unknown }
+  const named = toolOutput(part)?.version?.action.name ?? namedAction(name) ?? namedAction(action)
+  if (named === null) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.tryingNewVersion" : "sidePanel.chat.tools.triedNewVersion",
+    )
+  }
+  return i18n.t(
+    running ? "sidePanel.chat.tools.tryingVersion" : "sidePanel.chat.tools.triedVersion",
+    [named],
+  )
+}
+
 function findsIn(part: ToolCallPart): boolean {
   return typeof (part.input as { find?: unknown } | undefined)?.find === "string"
 }
@@ -199,6 +236,14 @@ const TOOL_VIEWS: Record<string, ToolView> = {
   web_search: {
     title: (part, running) => webSearchTitle(part.input, running),
     icon: () => <IconWorldSearch />,
+  },
+  read_actions: {
+    title: (part, running) => readActionsTitle(part.input, running),
+    icon: () => <IconWand />,
+  },
+  draft_action: {
+    title: draftActionTitle,
+    icon: () => <IconWand />,
   },
 }
 
@@ -547,6 +592,18 @@ function PageTag({ page }: { page: ChatPageContext }) {
   )
 }
 
+/** The AI action the user opened Chat for. */
+function ActionTag({ action }: { action: ChatActionSubject }) {
+  return (
+    <span className={cn(TAG_CLASS_NAME, "hover:text-muted-foreground")}>
+      {action.kind === "new" ? <IconWand /> : <Icon icon={action.icon} className="size-3.5" />}
+      <span className="truncate">
+        {action.kind === "new" ? i18n.t("sidePanel.chat.actionStart.newAction") : action.name}
+      </span>
+    </span>
+  )
+}
+
 /** The page's highlights a message was sent with: how many, and, opened, which. */
 function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
   const { items, omitted = 0 } = highlights
@@ -583,22 +640,25 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
 }
 
 /**
- * What went with the user's message, above it on the right: the page and its
- * highlights as tags, then the selection as a quote.
+ * What went with the user's message, above it on the right: the AI action it is
+ * about, the page and its highlights as tags, then the selection as a quote.
  */
 export function MessageContext({
+  action,
   page,
   highlights,
   selection,
 }: {
+  action?: ChatActionSubject
   page?: ChatPageContext
   highlights?: ChatHighlightsContext
   selection?: ChatSelectionContext
 }) {
   return (
     <>
-      {(page || highlights) && (
+      {(action || page || highlights) && (
         <div className="flex max-w-[85%] min-w-0 flex-wrap justify-end gap-1 self-end">
+          {action && <ActionTag action={action} />}
           {page && <PageTag page={page} />}
           {highlights && <HighlightsTag highlights={highlights} />}
         </div>

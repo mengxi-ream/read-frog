@@ -1,5 +1,6 @@
 import type { ReasoningUIPart, TextUIPart } from "ai"
 import type { ToolCallPart } from "./call-title"
+import type { ChatActionVersion } from "@/utils/chat/action-version"
 import type {
   ChatCompactionData,
   ChatToolOutput,
@@ -47,6 +48,8 @@ export type AnswerSegment =
   /** The calls of a step that wait for the user, answered on one card. */
   | { kind: "approval"; key: string; calls: ToolCallPart[] }
   | { kind: "card"; key: string; part: Extract<Part, { type: "data-card" }> }
+  /** The version of an AI action the answer ends up with, for the user to see and save. */
+  | { kind: "version"; key: string; version: ChatActionVersion }
   | { kind: "compaction"; key: string; part: Extract<Part, { type: "data-compaction" }> }
 
 function isErrorAction(value: unknown): value is ErrorAction {
@@ -79,7 +82,13 @@ export function toolOutput(part: ToolCallPart): ChatToolOutput | null {
     ...(isErrorAction(output.action) && { action: output.action }),
     ...(typeof output.siteAccess === "string" && { siteAccess: output.siteAccess }),
     ...(output.outcome === "empty" && { outcome: "empty" as const }),
+    ...(output.version && { version: output.version }),
   }
+}
+
+/** The versions of AI actions an answer made, in order. */
+export function actionVersionsOf(message: ChatUIMessage): ChatActionVersion[] {
+  return message.parts.flatMap((part) => (isToolUIPart(part) && toolOutput(part)?.version) || [])
 }
 
 /** How a call ended. `live`: whether the answer it is in is still being written. */
@@ -137,6 +146,10 @@ export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSeg
   let steps: Extract<AnswerSegment, { kind: "steps" }> | null = null
   let approval: Extract<AnswerSegment, { kind: "approval" }> | null = null
   let cutTold = false
+  // An answer that tried an action more than once shows its last version: the others are steps.
+  const lastVersions = new Map(
+    actionVersionsOf(message).map((version) => [version.action.id, version.id]),
+  )
 
   const stepsFrom = (key: string) => {
     if (steps) return steps
@@ -170,17 +183,17 @@ export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSeg
       }
       const group = stepsFrom(key)
       const state = stepState(part, live)
+      const output = toolOutput(part)
       const last = group.rows.at(-1)
       if (readsOn(last, part, state)) {
         ;(last as ToolStepRow).calls.push(part)
       } else {
-        group.rows.push({
-          kind: "tool",
-          key: part.toolCallId,
-          calls: [part],
-          state,
-          output: toolOutput(part),
-        })
+        group.rows.push({ kind: "tool", key: part.toolCallId, calls: [part], state, output })
+      }
+      const version = output?.version
+      if (version && lastVersions.get(version.action.id) === version.id) {
+        steps = null
+        segments.push({ kind: "version", key: `${key}-version`, version })
       }
       return
     }

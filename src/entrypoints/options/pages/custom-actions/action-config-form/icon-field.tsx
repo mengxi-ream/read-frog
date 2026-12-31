@@ -14,11 +14,10 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/base-ui/popover"
-import { ICON_PATTERN } from "@/utils/constants/custom-action"
+import { CURATED_ICON_OPTIONS, ICON_PATTERN } from "@/utils/constants/custom-action"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { withForm } from "./form"
-import { CURATED_ICON_OPTIONS } from "./icon-field-options"
 
 interface IconPickerPopoverProps {
   open: boolean

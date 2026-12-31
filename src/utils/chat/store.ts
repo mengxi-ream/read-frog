@@ -39,9 +39,9 @@ export async function deleteConversation(id: string): Promise<void> {
   await deleteChatImages([id])
 }
 
-/** The conversations that have a message, newest first. */
-export async function listConversations(limit = 50): Promise<ChatConversationSummary[]> {
-  const records = await db.chatConversation.orderBy("updatedAt").reverse().limit(limit).toArray()
+/** The conversations that have a message, newest first: every one that is kept. */
+export async function listConversations(): Promise<ChatConversationSummary[]> {
+  const records = await db.chatConversation.orderBy("updatedAt").reverse().toArray()
   return records
     .filter((record) => record.messages.length > 0)
     .map(({ id, title, updatedAt, waitingSince }) => ({

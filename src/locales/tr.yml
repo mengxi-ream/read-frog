@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "Videonun dökümü okunuyor"
       searchedTranscript: "Dökümde “$1” arandı"
       searchingTranscript: "Dökümde “$1” aranıyor"
+      readingActions: "AI eylemlerin okunuyor"
+      readActions: "AI eylemlerin okundu"
+      readingAction: "“$1” okunuyor"
+      readAction: "“$1” okundu"
+      tryingVersion: "“$1” deneniyor"
+      triedVersion: "“$1” denendi"
+      tryingNewVersion: "Yeni sürüm deneniyor"
+      triedNewVersion: "Yeni sürüm denendi"
       page:
         readPage: "Sayfayı okuma"
         readTranscript: "Videonun dökümünü okuma"
       web:
         readUrl: "Web sayfasını adresiyle okuma"
         webSearch: "Web'de arama"
+      action:
+        readActions: "AI eylemlerini okuma"
+        draftAction: "AI eyleminin yeni sürümünü oluşturup deneme"
       notebook:
         listNotebases: "Notebase listeleme"
         getNotebaseSchema: "Notebase alanlarını görüntüleme"
@@ -234,6 +245,48 @@ sidePanel:
       alwaysAllowed: "Artık sormadan çalışacak: $1"
       changeSetting: "Değiştir"
       waiting: "Onay bekliyor"
+    actionStart:
+      changeTitle: "“$1” neyi farklı yapsın?"
+      newTitle: "Yeni eylem, seçtiğin metinle ne yapsın?"
+      description: "Kendi sözlerinle anlat. Denemek için bir cümle yapıştırabilirsin."
+      copyNote: "Sohbet bir kopyayı değiştirir. Orijinali kalır."
+      newAction: "Yeni AI eylemi"
+      suggestions:
+        shorter: "Yanıtları kısalt"
+        simpler: "Daha basit kelimeler kullan"
+        example: "Örnek bir cümle ekle"
+        formal: "Neyin resmî, neyin argo olduğunu söyle"
+        grammar: "Dil bilgisini açıkla"
+        natural: "Doğal duracak şekilde yeniden yaz"
+    actionVersion:
+      label:
+        new: "Yeni sürüm"
+        newAction: "Yeni eylem"
+        copy: "Senin kopyan"
+        earlier: "Önceki sürüm"
+        saved: "Kaydedildi"
+        outdated: "Güncel değil"
+      triedOn: "“$1” ile denendi"
+      kind:
+        added: "Eklendi"
+        changed: "Değişti"
+        removed: "Kaldırıldı"
+      what:
+        name: "Ad"
+        icon: "Simge"
+        instructions: "Yanıtlama şekli"
+        look: "Görünüm"
+        order: "Bölümlerin sırası"
+      exactWords: "Tam metni gör"
+      save: "Araç çubuğuna kaydet"
+      undo: "Geri al"
+      orSay: "Ya da neyin değişeceğini söyle."
+      use: "Kullanmak için bir sayfada metin seç ve $1 simgesine bas."
+      copyNote: "Read Frog'un “$1” eyleminin yerini alır. Orijinali ayarlarda kapalı olarak kalır. Read Frog güncellemeleri kopyana ulaşmaz."
+      outdatedNote: "Bu sürüm hazırlandıktan sonra “$1” başka bir yerde değiştirildi veya silindi. Bu sürümü kaydetmek o değişikliği geri alır."
+      notShown: "“$1” görünmeyecek: bu eylemin kartının kendi tasarımı var. Görmek için sohbetten standart görünümü iste."
+      unlinked: "Bundan sonra kaydettiğin notlarda “$1” olmayacak."
+      failed: "Değişiklik kaydedilemedi. Tekrar dene."
     compaction:
       running: "Bağlam sıkıştırılıyor"
       done: "Bağlam sıkıştırıldı"
@@ -1172,6 +1225,12 @@ options:
           description: "Aşağıdaki istemi kopyalayıp kullandığınız yapay zekâ sohbet asistanına (ChatGPT, Claude, DeepSeek, Kimi…) yapıştırın. Önce ne istediğinizi sorar, ardından her ayara ne yazmanız gerektiğini söyler. İstem bu eylemin mevcut ayarlarını içerir ama API anahtarlarını içermez."
           copy: "İstemi kopyala"
           copyFailed: "İstem kopyalanamadı. Tekrar deneyin."
+        chat:
+          change: "Bu eylemi sohbette değiştir"
+          describe: "Sohbette anlatın"
+          describeDescription: "Ne istediğinizi kendi sözlerinizle söyleyin."
+          copyPrompt: "Başka bir yapay zekâ için istemi kopyala"
+          unavailable: "Sohbet bu sayfanın yanında açılamıyor."
         icon: Simge
         iconField:
           chooseAriaLabel: Simge seç
@@ -2403,6 +2462,7 @@ action:
   addCustomAction: Özel AI eylemi ekle
   askFollowUp: Devam sorusu sor
   followUpPlaceholder: Bir devam sorusu sorun
+  followUpActionPlaceholder: "Sorun ya da neyin değişeceğini söyleyin"
   followUpSend: Sohbette sor
   followUpBack: Geri
   followUpWaiting: Sohbete gönderildi. Yanıtı görmek için Read Frog yan panelini açın.

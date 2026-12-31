@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "Reading the video's transcript"
       searchedTranscript: "Searched the transcript for “$1”"
       searchingTranscript: "Searching the transcript for “$1”"
+      readingActions: "Reading your AI actions"
+      readActions: "Read your AI actions"
+      readingAction: "Reading “$1”"
+      readAction: "Read “$1”"
+      tryingVersion: "Trying “$1”"
+      triedVersion: "Tried “$1”"
+      tryingNewVersion: "Trying a new version"
+      triedNewVersion: "Tried a new version"
       page:
         readPage: "Read the page"
         readTranscript: "Read the video's transcript"
       web:
         readUrl: "Read a web page by its address"
         webSearch: "Search the web"
+      action:
+        readActions: "Read your AI actions"
+        draftAction: "Make a version of an AI action and try it"
       notebook:
         listNotebases: "List Notebases"
         getNotebaseSchema: "Look up a Notebase's fields"
@@ -234,6 +245,48 @@ sidePanel:
       alwaysAllowed: "Runs without asking from now on: $1"
       changeSetting: "Change"
       waiting: "Needs you"
+    actionStart:
+      changeTitle: "What should “$1” do differently?"
+      newTitle: "What should the new action do with the text you select?"
+      description: "Say it in your own words. You can paste a sentence to try it on."
+      copyNote: "Chat changes a copy. The original stays."
+      newAction: "New AI action"
+      suggestions:
+        shorter: "Make the answers shorter"
+        simpler: "Use simpler words"
+        example: "Add an example sentence"
+        formal: "Tell me what is formal and what is slang"
+        grammar: "Explain the grammar"
+        natural: "Rewrite the text so it sounds natural"
+    actionVersion:
+      label:
+        new: "New version"
+        newAction: "New action"
+        copy: "Your own copy"
+        earlier: "Earlier version"
+        saved: "Saved"
+        outdated: "Out of date"
+      triedOn: "Tried on “$1”"
+      kind:
+        added: "Added"
+        changed: "Changed"
+        removed: "Removed"
+      what:
+        name: "Name"
+        icon: "Icon"
+        instructions: "How it answers"
+        look: "How it looks"
+        order: "Order of its parts"
+      exactWords: "See the exact words"
+      save: "Save to toolbar"
+      undo: "Undo"
+      orSay: "Or say what to change."
+      use: "Select text on a page and press $1 to use it."
+      copyNote: "It takes the place of Read Frog's $1, which stays in settings, turned off. Read Frog's updates won't reach your copy."
+      outdatedNote: "$1 was changed or deleted somewhere else after this version was made. Saving this version would undo that."
+      notShown: "$1 won't show: this action's card has a design of its own. Ask Chat for the standard look to see it."
+      unlinked: "Notes you save from now on won't have $1."
+      failed: "Couldn't save the change. Try again."
     compaction:
       running: "Compacting context"
       done: "Context compacted"
@@ -1177,6 +1230,12 @@ options:
           description: "Copy the prompt below and paste it into your AI chat assistant (ChatGPT, Claude, DeepSeek, Kimi…). It asks what you want first, then tells you what to put in each setting. The prompt includes this action's current settings, but no API keys."
           copy: "Copy prompt"
           copyFailed: "Couldn't copy the prompt. Try again."
+        chat:
+          change: "Change this action in Chat"
+          describe: "Describe it in Chat"
+          describeDescription: "Say what you want in your own words."
+          copyPrompt: "Copy prompt for another AI"
+          unavailable: "Chat can't open beside this page."
         icon: Icon
         iconField:
           chooseAriaLabel: Choose icon
@@ -2545,6 +2604,7 @@ action:
   addCustomAction: Add custom AI action
   askFollowUp: Ask follow-up
   followUpPlaceholder: Ask a follow-up question
+  followUpActionPlaceholder: "Ask, or say what to change"
   followUpSend: Ask in Chat
   followUpBack: Back
   followUpWaiting: Sent to Chat. To see the answer, open the Read Frog side panel.

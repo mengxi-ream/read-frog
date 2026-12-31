@@ -4,9 +4,10 @@ import type { ChatFollowUpRequest } from "@/utils/chat/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
-import { sidePanelChatKey } from "@/utils/chat/current-conversation"
+import { chatActionKey, sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { captureLogs, logRecord } from "@/utils/logging/testing"
 import {
+  createChatActionHandler,
   createChatFollowUpHandler,
   createChatHighlightsHandler,
   createOpenSidePanelToolHandler,
@@ -1051,9 +1052,7 @@ describe("Chat opened from annotation mode's pill", () => {
     await expect(broken.handle(askMessage)).resolves.toEqual({ ok: false })
     expect(inPage.show).not.toHaveBeenCalled()
     expect(broken.onOpened).not.toHaveBeenCalled()
-    expect(logs).toContainEqual(
-      logRecord("error", "Could not start a conversation for the page's highlights"),
-    )
+    expect(logs).toContainEqual(logRecord("error", "Could not open Chat on a new conversation"))
   })
 
   it("is what a page's message opens, pointing the window's panel at the new conversation", async () => {
@@ -1078,5 +1077,48 @@ describe("Chat opened from annotation mode's pill", () => {
       via: "annotation",
     })
     expect(onHighlightsChatOpened).toHaveBeenCalledWith(3, true)
+  })
+})
+
+describe("Chat opened for an AI action from the options page", () => {
+  const subject = {
+    kind: "change" as const,
+    actionId: "explain",
+    name: "Explain",
+    icon: "tabler:star",
+  }
+  const openMessage = { data: { subject }, sender: { tab: { id: 123, windowId: 456 } } }
+
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
+
+  it("opens Chrome's panel before anything is awaited, on a conversation that knows the action", async () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const { routing, toolRequests, notifyToolRequested } = panelRouting(sidePanel)
+    // By the time the panel is told of its conversation, the action is kept with it.
+    let knew: unknown
+    notifyToolRequested.mockImplementation(async () => {
+      const chatId = await storage.getItem<string>(sidePanelChatKey(456))
+      knew = await storage.getItem(chatActionKey(chatId!))
+    })
+
+    const result = createChatActionHandler(routing)(openMessage)
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
+
+    await expect(result).resolves.toEqual({ ok: true, shown: true })
+    await vi.waitFor(() => expect(knew).toEqual(subject))
+    expect(toolRequests.take(456)).toEqual({ tool: "chat", via: "action_settings" })
+  })
+
+  it("says when no panel shows beside the page, so that it can offer something else", async () => {
+    const sidePanel = {
+      open: vi.fn<(...args: any[]) => any>().mockRejectedValue(new Error("not supported")),
+    }
+    const { routing } = panelRouting(sidePanel, inPagePanels(false))
+    await expect(createChatActionHandler(routing)(openMessage)).resolves.toEqual({
+      ok: true,
+      shown: false,
+    })
   })
 })

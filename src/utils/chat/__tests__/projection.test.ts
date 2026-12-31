@@ -2,6 +2,7 @@ import type { ModelMessage } from "ai"
 import type { ChatCompactionData, ChatTurnState, ChatUIMessage } from "../types"
 import { validateModelMessages } from "ai"
 import { describe, expect, it } from "vitest"
+import { cardRunText } from "../card"
 import { CLEARED_RESULT_NOTE } from "../context"
 import { DECLINED_CALL_NOTE } from "../endings"
 import { LEFT_OUT_IMAGE_NOTES } from "../images"
@@ -176,7 +177,7 @@ describe("projectContext", () => {
       {
         role: "user",
         content: [
-          { type: "text", text: 'Run the "Dictionary" action on the selected text.' },
+          { type: "text", text: cardRunText(card) },
           { type: "text", text: "<selection>\nconsolidates\n</selection>" },
         ],
       },

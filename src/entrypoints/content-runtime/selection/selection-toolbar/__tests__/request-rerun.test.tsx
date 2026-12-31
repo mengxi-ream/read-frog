@@ -776,7 +776,7 @@ describe("selection toolbar requests", () => {
       ])
     })
 
-    it("hands over an action's answer, with the action's name and icon", async () => {
+    it("hands over an action's answer, with what Chat draws it with and tries the action on", async () => {
       streamBackgroundStructuredObjectMock.mockResolvedValue(
         createStructuredObjectSnapshot({ summary: "A short summary" }),
       )
@@ -810,7 +810,9 @@ describe("selection toolbar requests", () => {
           ...(action.icon && { icon: action.icon }),
           targetCode: config.language.targetCode,
           selection: "Selected text",
+          paragraph: "Selected text inside a paragraph.",
           answer: { summary: "A short summary" },
+          design: { outputSchema: action.outputSchema, layout: action.layout },
           provider: expect.stringMatching(/.+/),
         },
       ])

@@ -3,6 +3,7 @@
 import type { UIMessageChunk } from "ai"
 import type { PanelTarget } from "../../host/types"
 import type {
+  ChatActionSubject,
   ChatConversationSnapshot,
   ChatFailureKind,
   ChatTurnState,
@@ -37,9 +38,11 @@ const mocks = vi.hoisted(() => ({
 // Chat's settings, as the panel writes them.
 vi.mock("@/utils/atoms/config", async () => {
   const { atom } = await import("jotai")
+  const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
   return {
     configFieldsAtomMap: {
       chat: atom(null, async (_get, _set, update: unknown) => await mocks.writeChat(update)),
+      selectionToolbar: atom(DEFAULT_CONFIG.selectionToolbar),
     },
   }
 })
@@ -350,6 +353,41 @@ describe("what an empty conversation offers to ask", () => {
 
     expect(await screen.findByText("sidePanel.chat.empty.title")).toBeInTheDocument()
     expect(offered()).toEqual([])
+  })
+})
+
+describe("a conversation opened for an AI action", () => {
+  const action: ChatActionSubject = {
+    kind: "change",
+    actionId: "explain",
+    name: "Explain",
+    icon: "tabler:star",
+  }
+
+  it("sends nothing by itself, and takes the action along with the first message alone", async () => {
+    mocks.snapshot = { ...conversation(), action }
+    mocks.sendTurn.mockImplementation(async () =>
+      turnStream(`a${mocks.questions}`, "Done.", { status: "done" }),
+    )
+    render(<ChatTool target={target} shown />)
+
+    const shorter = await screen.findByRole("button", {
+      name: "sidePanel.chat.actionStart.suggestions.shorter",
+    })
+    expect(mocks.sendTurn).not.toHaveBeenCalled()
+    fireEvent.click(shorter)
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledTimes(2))
+
+    const sent = mocks.sendTurn.mock.calls.map(([{ messages }]) => messages.at(-1)!.parts)
+    expect(sent).toEqual([
+      [
+        { type: "data-action", data: action },
+        { type: "text", text: "sidePanel.chat.actionStart.suggestions.shorter" },
+      ],
+      [{ type: "text", text: "Question 1" }],
+    ])
   })
 })
 

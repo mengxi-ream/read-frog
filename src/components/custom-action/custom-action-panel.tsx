@@ -31,6 +31,7 @@ import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { buildCustomActionExecutionPlan } from "@/utils/custom-action-execution"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
+import { i18n } from "@/utils/i18n"
 import {
   applyNoteEdits,
   getEditableNoteFields,
@@ -451,14 +452,20 @@ function Footer({
           ? {
               pending: isRunning,
               sessionKey: `${request.sessionKey}:${request.selectionText}`,
+              // Chat can change the action itself.
+              placeholder: i18n.t("action.followUpActionPlaceholder"),
               getCard: () => ({
                 source: { kind: "action", actionId: request.actionId },
                 name: action?.name ?? "",
                 ...(action?.icon && { icon: action.icon }),
                 targetCode,
                 selection: request.cleanSelection,
+                paragraph: request.contextText,
                 // As the card shows it: with the reader's edits.
                 answer: !error && noteEditor.note ? noteEditor.note : null,
+                ...(action && {
+                  design: { outputSchema: action.outputSchema, layout: action.layout },
+                }),
                 provider: providers.find((provider) => provider.id === providerId)?.name ?? "",
               }),
             }

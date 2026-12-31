@@ -171,12 +171,23 @@ sidePanel:
       readingTranscript: "正在讀影片字幕"
       searchedTranscript: "在影片字幕中搜尋了「$1」"
       searchingTranscript: "正在影片字幕中搜尋「$1」"
+      readingActions: "正在讀你的 AI 指令"
+      readActions: "讀了你的 AI 指令"
+      readingAction: "正在讀「$1」"
+      readAction: "讀了「$1」"
+      tryingVersion: "正在試「$1」"
+      triedVersion: "試了「$1」"
+      tryingNewVersion: "正在試新版本"
+      triedNewVersion: "試了新版本"
       page:
         readPage: "讀網頁"
         readTranscript: "讀影片字幕"
       web:
         readUrl: "依網址讀網頁"
         webSearch: "上網搜尋"
+      action:
+        readActions: "讀你的 AI 指令"
+        draftAction: "做一個新版本的 AI 指令並試一次"
       notebook:
         listNotebases: "列出筆記庫"
         getNotebaseSchema: "查看筆記庫欄位"
@@ -234,6 +245,48 @@ sidePanel:
       alwaysAllowed: "之後直接執行：$1"
       changeSetting: "變更"
       waiting: "等你確認"
+    actionStart:
+      changeTitle: "你想讓「$1」怎麼改？"
+      newTitle: "新指令要對你選取的文字做什麼？"
+      description: "用自己的話說就行，也可以貼一句話進來試。"
+      copyNote: "對話改的是副本，原來的會保留。"
+      newAction: "新的 AI 指令"
+      suggestions:
+        shorter: "回答短一點"
+        simpler: "用更簡單的詞"
+        example: "加一個例句"
+        formal: "告訴我哪些是正式說法，哪些是俚語"
+        grammar: "講解文法"
+        natural: "改寫得更自然"
+    actionVersion:
+      label:
+        new: "新版本"
+        newAction: "新指令"
+        copy: "你自己的副本"
+        earlier: "之前的版本"
+        saved: "已儲存"
+        outdated: "已過期"
+      triedOn: "用「$1」試過"
+      kind:
+        added: "新增"
+        changed: "修改"
+        removed: "刪除"
+      what:
+        name: "名稱"
+        icon: "圖示"
+        instructions: "怎麼回答"
+        look: "卡片外觀"
+        order: "各部分的順序"
+      exactWords: "看具體改了哪些字"
+      save: "儲存到工具列"
+      undo: "復原"
+      orSay: "或者繼續說要改什麼。"
+      use: "在網頁上選取文字，點 $1 就能用。"
+      copyNote: "它會代替陪讀蛙內建的「$1」。原來的還在設定裡，只是關掉了。以後陪讀蛙更新內建的，你的副本不會跟著更新。"
+      outdatedNote: "這個版本做好以後，「$1」又在別處被改過或刪掉了。儲存這個版本會蓋掉那次改動。"
+      notShown: "「$1」不會顯示出來：這個指令的卡片用的是自己的設計。想看到它，可以讓對話換成標準樣式。"
+      unlinked: "以後儲存的筆記裡不會再有「$1」。"
+      failed: "沒能儲存這次改動，請重試。"
     compaction:
       running: "正在壓縮上下文"
       done: "上下文已壓縮"
@@ -1177,6 +1230,12 @@ options:
           description: "複製下方的提示詞，貼給你常用的 AI 助理（ChatGPT、Claude、DeepSeek、Kimi 等）。它會先問你想做什麼，再告訴你每一項怎麼填。提示詞包含這個動作目前的設定，但不含 API 金鑰。"
           copy: "複製提示詞"
           copyFailed: "複製失敗，請再試一次"
+        chat:
+          change: "在對話裡改這個指令"
+          describe: "在對話裡說你想要什麼"
+          describeDescription: "用自己的話描述就行。"
+          copyPrompt: "複製提示詞給其他 AI"
+          unavailable: "這個頁面旁邊打不開對話。"
         icon: 圖示
         iconField:
           chooseAriaLabel: 選擇圖示
@@ -2408,6 +2467,7 @@ action:
   addCustomAction: 新增自訂 AI 指令
   askFollowUp: 追問
   followUpPlaceholder: 繼續追問
+  followUpActionPlaceholder: "追問，或者說說要改什麼"
   followUpSend: 在對話中提問
   followUpBack: 返回
   followUpWaiting: 已傳送到對話。開啟陪讀蛙側邊欄即可查看回答。

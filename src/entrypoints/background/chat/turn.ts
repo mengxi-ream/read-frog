@@ -104,11 +104,12 @@ import { createLogger } from "@/utils/logging/logger"
 import { truncateText } from "@/utils/truncate-text"
 import { captureFeatureUsedEventInBackground } from "../analytics"
 import { BackgroundStreamError } from "../background-stream"
+import { createActionTools } from "./action-tools"
 import { refreshChatBadge } from "./badge"
 import { previewCall } from "./call-preview"
 import { resolveChatModel } from "./model"
 import { createNotebookTools, listNotebookTools } from "./notebook-tools"
-import { createPageTools } from "./page-tools"
+import { createPageReader, createPageTools } from "./page-tools"
 import { readToolPermissionChoices } from "./tool-permissions"
 import { toToolSet } from "./tools"
 import { createWebTools } from "./web-tools"
@@ -223,8 +224,31 @@ function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): Chat
               data: { title: part.data.title, url: part.data.url },
             },
           ]
-        case "data-selection":
-          return [{ type: "data-selection", data: { text: clipSelection(part.data.text) } }]
+        case "data-selection": {
+          const { text, paragraph } = part.data
+          return [
+            {
+              type: "data-selection",
+              data: { text: clipSelection(text), ...(paragraph && { paragraph }) },
+            },
+          ]
+        }
+        case "data-action": {
+          const { data } = part
+          return data.kind === "new"
+            ? [{ type: "data-action", data: { kind: "new" } }]
+            : [
+                {
+                  type: "data-action",
+                  data: {
+                    kind: "change",
+                    actionId: data.actionId,
+                    name: data.name,
+                    icon: data.icon,
+                  },
+                },
+              ]
+        }
         case "data-image": {
           const { id, mediaType, width, height, bytes } = part.data
           // Only what names a kept image: the image itself is read by its id.
@@ -643,14 +667,17 @@ export async function startChatTurn(
     const given = (entry: ChatToolEntry) =>
       toolPermission(entry.name, entry.effect, choices) !== "off"
     const notebookEntries = createNotebookTools(notebookTools ?? [], { page })
+    const pageContext = {
+      tabId,
+      // A new message's tab is on its page. An answer started again reads the
+      // tab only while it still is: see `expected`.
+      expected: request.trigger === "submit-message" ? null : page,
+    }
+    const pageReader = createPageReader(pageContext)
     const entries = [
-      ...createPageTools({
-        tabId,
-        // A new message's tab is on its page. An answer started again reads the
-        // tab only while it still is: see `expected`.
-        expected: request.trigger === "submit-message" ? null : page,
-      }),
+      ...createPageTools(pageContext, pageReader),
       ...createWebTools({ conversation }),
+      ...createActionTools({ conversation, readPageText: pageReader.readText }),
       ...notebookEntries,
     ].filter(given)
     const asked = new Set(

@@ -23,14 +23,9 @@ function t(key: "trigger" | "title" | "description" | "copy" | "copyFailed") {
 }
 
 // Copies a prompt the user pastes into their own chat assistant, which asks
-// what they want and walks them through the settings. The prompt is long, so
-// the popover only explains it. It is built on copy, from the form's current
-// values: an edit still waiting to autosave is already in it.
-export function AiConfigHelperButton({
-  getAction,
-}: {
-  getAction: () => SelectionToolbarCustomAction
-}) {
+// what they want and walks them through the settings. It is built on copy, from
+// the form's current values: an edit still waiting to autosave is already in it.
+function useCopyPrompt(getAction: () => SelectionToolbarCustomAction) {
   const store = useStore()
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -59,6 +54,17 @@ export function AiConfigHelperButton({
     timerRef.current = setTimeout(setCopied, COPIED_FEEDBACK_MS, false)
   }
 
+  return { copied, copy: () => void handleCopy() }
+}
+
+interface CopyPromptProps {
+  getAction: () => SelectionToolbarCustomAction
+}
+
+/** The prompt is long, so the popover only explains it. */
+export function AiConfigHelperButton({ getAction }: CopyPromptProps) {
+  const { copied, copy } = useCopyPrompt(getAction)
+
   return (
     <Popover>
       <PopoverTrigger render={<Button type="button" variant="outline-accent" size="xs" />}>
@@ -70,11 +76,25 @@ export function AiConfigHelperButton({
           <PopoverTitle>{t("title")}</PopoverTitle>
           <PopoverDescription>{t("description")}</PopoverDescription>
         </PopoverHeader>
-        <Button type="button" size="sm" onClick={() => void handleCopy()}>
+        <Button type="button" size="sm" onClick={copy}>
           {copied ? <IconCheck /> : <IconCopy />}
           {copied ? i18n.t("action.copied") : t("copy")}
         </Button>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The same prompt, at the editor's foot where Chat can change the action itself. */
+export function CopyPromptButton({ getAction }: CopyPromptProps) {
+  const { copied, copy } = useCopyPrompt(getAction)
+
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={copy}>
+      {copied ? <IconCheck /> : <IconCopy />}
+      {copied
+        ? i18n.t("action.copied")
+        : i18n.t("options.selectionToolbar.customActions.form.chat.copyPrompt")}
+    </Button>
   )
 }

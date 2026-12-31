@@ -38,6 +38,7 @@ import type {
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
 import type { ActivePage, PageState } from "@/utils/chat/page-state"
 import type {
+  ChatActionSubject,
   ChatConversationSnapshot,
   ChatConversationSummary,
   ChatFollowUpRequest,
@@ -145,6 +146,11 @@ interface ProtocolMap {
    * panel for the sender's tab, and sends nothing. `count` is how many annotations are drawn on it.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
+  /**
+   * From the options page: Chat opens in the side panel beside it, in a new conversation, and asks
+   * what the AI action should do. It sends nothing.
+   */
+  openChatForAction: (data: { subject: ChatActionSubject }) => ChatHighlightsOpenResult
   /**
    * To a tab's top frame, from the side panel's Chat: what is highlighted on its page, by the
    * reader's annotations and by a readfrog.app page's own pens, drawn or not.
