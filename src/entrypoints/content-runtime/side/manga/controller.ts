@@ -357,6 +357,8 @@ export class MangaController {
    * next page would start as one of a site they saw it on.
    */
   private unnoticed = false
+  /** Tells them after all, once a page shows that was still under way as it went off. */
+  private untold: (() => void) | null = null
   /**
    * It came on as the site is on the reader's list, and they haven't stayed on the page yet. None
    * of it is sent before: it may be one of many tabs they only go past.
@@ -1132,12 +1134,8 @@ export class MangaController {
     }
     if (asks !== this.asks) return
     this.checking = null
-    if (wentOff) {
-      this.turnOff()
-    } else if (ranOut) {
-      this.runOut()
-      this.emit()
-    }
+    if (wentOff) this.turnOff()
+    else if (ranOut) this.runOut()
   }
 
   /** The manga button. */
@@ -1164,6 +1162,7 @@ export class MangaController {
     if (this.starting) return
     const ask = ++this.asks
     this.starting = true
+    this.untold = null
     this.emit()
     let prepared: MangaPrepareResult
     try {
@@ -1220,11 +1219,18 @@ export class MangaController {
     this.justTurnedOn = !isByItself(this.trigger)
   }
 
-  /** There is a translation for the reader now, or they ask for one: it is on for the tab. */
+  /** There is a translation for the reader now, or they ask for one. */
   private notice() {
     if (!this.unnoticed) return
     this.unnoticed = false
     if (this.enabled) this.rememberForTab("on")
+    else this.untold?.()
+  }
+
+  /** Says why it went off, to a reader who has seen something of it. */
+  private explain(open: () => void) {
+    if (this.unnoticed) this.untold = open
+    else open()
   }
 
   /**
@@ -1264,6 +1270,7 @@ export class MangaController {
   private runOut() {
     this.goOff()
     for (const picture of this.everyPicture()) if (picture.status !== "done") this.letGo(picture)
+    this.emit()
   }
 
   private goOff() {
@@ -1982,7 +1989,6 @@ export class MangaController {
   }
 
   private onResult(page: Picture, result: MangaPageResult) {
-    if (drawsAnything(result)) this.notice()
     this.failuresInARow = 0
     this.unreadableInARow = 0
     if (page.key) {
@@ -1999,6 +2005,7 @@ export class MangaController {
       this.emit()
       return
     }
+    if (drawsAnything(result)) this.notice()
     this.showResult(page, true)
   }
 
@@ -2074,16 +2081,14 @@ export class MangaController {
         this.runOut()
         // With pages left, the next chapter would turn it on, to be refused again.
         if (left > 0) this.rememberForTab("ranOut")
-        if (this.unnoticed) this.emit()
-        else this.openQuotaDialog(failure.data, left > 0 ? { left, needed } : null)
+        this.explain(() => this.openQuotaDialog(failure.data, left > 0 ? { left, needed } : null))
         return
       }
       case "credit":
         this.runOut()
         // The allowance doesn't tell of it: the next chapter would do the same.
         this.rememberForTab("ranOut")
-        if (this.unnoticed) this.emit()
-        else void this.openCreditDialog(failure.resetAt)
+        this.explain(() => void this.openCreditDialog(failure.resetAt))
         return
       case "dropped":
         // The reader may have come back to it meanwhile.

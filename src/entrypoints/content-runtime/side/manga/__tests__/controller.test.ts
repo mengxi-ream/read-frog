@@ -4269,6 +4269,45 @@ describe("a site on the reader's list of those translated as they open", () => {
     expect(controller.getSnapshot().dialog?.kind).toBe(dialog)
   })
 
+  /** The server refuses at once what there is no page left for, and takes its time for the others. */
+  async function runOutEarly(failure: typeof QUOTA | { kind: "credit"; resetAt: null }) {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    answer({ type: "working", id: jobOf(1) })
+    answer({ type: "failure", id: jobOf(3), failure })
+    await vi.advanceTimersByTimeAsync(0)
+    return controller
+  }
+
+  it.each([
+    ["pages", QUOTA],
+    ["credit", { kind: "credit", resetAt: null }],
+  ] as const)(
+    "tells the reader that the %s ran out once a page shows that was still to come",
+    async (_, failure) => {
+      planMock.mockResolvedValue({ plan: "ultra" })
+      const controller = await runOutEarly(failure)
+      expect(controller.getSnapshot()).toMatchObject({ enabled: false, dialog: null })
+      answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(statuses(controller)).toEqual(["done"])
+      expect(controller.getSnapshot().dialog?.kind).toBe(failure.kind)
+      expect(tabMemory.on).toBeNull()
+    },
+  )
+
+  it("tells them no second time where they click before that page shows", async () => {
+    const controller = await runOutEarly(QUOTA)
+    usageIs({ kind: "ok", usage: { ...USAGE, remainingPages: 0 } })
+    controller.onButtonClick()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().dialog?.kind).toBe("quota")
+    controller.closeDialog()
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    expect(controller.getSnapshot().dialog).toBeNull()
+  })
+
   it("is on for the tab once the reader has a page tried again", async () => {
     const controller = await load()
     scrollTo(1)
