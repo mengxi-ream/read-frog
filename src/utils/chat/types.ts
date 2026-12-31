@@ -120,9 +120,10 @@ export interface ChatFollowUpRequest {
 export type ChatFollowUpResult = { ok: true; shown: boolean } | { ok: false }
 
 /**
- * Whether Chat was opened for the page's highlights, from annotation mode's
- * pill, and whether the side panel shows it now. Not shown, it waits as the
- * conversation the panel opens on next, as a follow-up does.
+ * Whether Chat was opened, for the page's highlights from annotation mode's
+ * pill or for an AI action from the options page, and whether the side panel
+ * shows it now. Not shown, it waits as the conversation the panel opens on
+ * next, as a follow-up does.
  */
 export type ChatHighlightsOpenResult = ChatFollowUpResult
 

@@ -63,16 +63,27 @@ export function toActionDefinition(action: SelectionToolbarCustomAction): Action
   }
 }
 
+/**
+ * The definition as JSON has it, by the action. In Firefox a version reaches the
+ * panel in a page as objects of another window than the settings', and `dequal`
+ * finds objects of two windows different. Kept, as every word a chat streams
+ * compares each of its versions with the others.
+ */
+const plainDefinitions = new WeakMap<ActionDefinition, unknown>()
+
+function plainDefinition(action: ActionDefinition): unknown {
+  if (!plainDefinitions.has(action)) {
+    const values = DEFINITION_KEYS.map((key) => action[key])
+    plainDefinitions.set(action, JSON.parse(JSON.stringify(values)))
+  }
+  return plainDefinitions.get(action)
+}
+
 export function isSameDefinition(
   a: ActionDefinition | undefined,
   b: ActionDefinition | undefined,
 ): boolean {
-  if (!a || !b) return a === b
-  // As JSON has them. In Firefox a version reaches the panel in a page as objects of another
-  // window than the settings', and `dequal` finds objects of two windows different.
-  const plain = (action: ActionDefinition): unknown =>
-    JSON.parse(JSON.stringify(DEFINITION_KEYS.map((key) => action[key])))
-  return dequal(plain(a), plain(b))
+  return a && b ? dequal(plainDefinition(a), plainDefinition(b)) : a === b
 }
 
 /**
@@ -80,11 +91,36 @@ export function isSameDefinition(
  * stored nowhere, so it is right in every window, and after a change made on
  * the options page or by sync.
  * - `saved`: the action is this version;
+ * - `unchanged`: it is, and was before: the version took back what the chat had
+ *   changed and the user never saved, so there is nothing to save or to undo;
  * - `open`: it can be saved;
  * - `outdated`: the action was changed outside this chat since, and saving
  *   would undo that.
  */
-export type ActionVersionState = "saved" | "open" | "outdated"
+export type ActionVersionState = "saved" | "unchanged" | "open" | "outdated"
+
+/**
+ * The ways the action has been that saving the version may write over: those of
+ * the chat with no change from outside it in between. A version made after such
+ * a change has it in its `from`, which none before it knows.
+ */
+function definitionsKnownTo(
+  version: ChatActionVersion,
+  versionsInChat: readonly ChatActionVersion[],
+): ActionDefinition[] {
+  let known: ActionDefinition[] = []
+  let reached = false
+  for (const { id, action, from } of versionsInChat) {
+    if (action.id !== version.action.id) continue
+    if (from && !known.some((definition) => isSameDefinition(definition, from))) {
+      if (reached) break
+      known = [from]
+    }
+    known.push(action)
+    if (id === version.id) reached = true
+  }
+  return known
+}
 
 export function actionVersionState(
   selectionToolbar: Config["selectionToolbar"],
@@ -93,15 +129,41 @@ export function actionVersionState(
 ): ActionVersionState {
   const { action, from, replaces } = version
   const current = findSelectionToolbarAction(selectionToolbar, action.id)
-  if (isSameDefinition(current, action)) return "saved"
-  // A new action, and a copy of Read Frog's own, are not in the settings until
-  // they are saved, and are gone from them again once they are undone or deleted.
-  if (!current) return !from || replaces ? "open" : "outdated"
-  const known = [
-    from,
-    ...versionsInChat.filter((other) => other.action.id === action.id).map((other) => other.action),
-  ]
-  return known.some((other) => isSameDefinition(current, other)) ? "open" : "outdated"
+  if (!current) {
+    // A copy that is not saved stands where Read Frog's own action is.
+    const original = replaces && findSelectionToolbarAction(selectionToolbar, replaces)
+    if (original && isSameDefinition(original, action)) return "unchanged"
+    // A copy and a new action are not in the settings until they are saved, and
+    // are gone from them again once they are undone or deleted.
+    const isNew = versionsInChat.some((other) => other.action.id === action.id && !other.from)
+    return replaces || isNew ? "open" : "outdated"
+  }
+  if (isSameDefinition(current, action)) {
+    return isSameDefinition(from, action) ? "unchanged" : "saved"
+  }
+  return definitionsKnownTo(version, versionsInChat).some((known) =>
+    isSameDefinition(current, known),
+  )
+    ? "open"
+    : "outdated"
+}
+
+/**
+ * The action a version is compared with, to say what it changes. While it can
+ * be saved, that is what saving it would find: the action as the settings have
+ * it now, or Read Frog's own, which a copy takes the place of; none for a new
+ * action. Else it is what the version was made from, which an undo puts back.
+ */
+export function actionVersionBase(
+  selectionToolbar: Config["selectionToolbar"],
+  { action, from, replaces }: ChatActionVersion,
+  state: ActionVersionState,
+): SelectionToolbarCustomAction | undefined {
+  if (state !== "open") return from
+  return (
+    findSelectionToolbarAction(selectionToolbar, action.id) ??
+    (replaces && findSelectionToolbarAction(selectionToolbar, replaces))
+  )
 }
 
 /** One thing a version changes, with the lines it takes out and puts in. */
@@ -133,14 +195,17 @@ function sharedParts(action: ActionDefinition, other: ActionDefinition): string[
 }
 
 /**
- * What a version changes, read from the two actions themselves, never from what
- * the model says of it: a page can talk a model into a change, and the user is
- * to see it. A new action's words are all new.
+ * What a version changes of `base`, read from the two actions themselves, never
+ * from what the model says of it: a page can talk a model into a change, and
+ * the user is to see it. A new action, with no base, is all new.
  */
-export function actionVersionChanges({ action, from }: ChatActionVersion): ActionVersionChange[] {
+export function actionVersionChanges(
+  action: ActionDefinition,
+  base: ActionDefinition | undefined,
+): ActionVersionChange[] {
   const instructionsOf = ({ systemPrompt, prompt }: ActionDefinition) =>
     [systemPrompt, prompt].filter((text) => text.trim()).join("\n\n")
-  if (!from) {
+  if (!base) {
     return [
       { kind: "added", what: "instructions", after: instructionsOf(action) },
       ...action.outputSchema.map((field) => ({
@@ -155,11 +220,11 @@ export function actionVersionChanges({ action, from }: ChatActionVersion): Actio
   const compare = (what: "name" | "instructions", before: string, after: string) => {
     if (before !== after) changes.push({ kind: "changed", what, ...changedLines(before, after) })
   }
-  compare("name", from.name, action.name)
-  if (from.icon !== action.icon) changes.push({ kind: "changed", what: "icon" })
-  compare("instructions", instructionsOf(from), instructionsOf(action))
+  compare("name", base.name, action.name)
+  if (base.icon !== action.icon) changes.push({ kind: "changed", what: "icon" })
+  compare("instructions", instructionsOf(base), instructionsOf(action))
   for (const field of action.outputSchema) {
-    const old = from.outputSchema.find((candidate) => candidate.id === field.id)
+    const old = base.outputSchema.find((candidate) => candidate.id === field.id)
     if (!old) {
       changes.push({ kind: "added", what: "part", part: field.name, after: field.description })
     } else if (old.name !== field.name || old.description !== field.description) {
@@ -171,21 +236,21 @@ export function actionVersionChanges({ action, from }: ChatActionVersion): Actio
       })
     }
   }
-  for (const old of from.outputSchema) {
+  for (const old of base.outputSchema) {
     if (!action.outputSchema.some((field) => field.id === old.id)) {
       changes.push({ kind: "removed", what: "part", part: old.name, before: old.description })
     }
   }
-  if (!dequal(sharedParts(from, action), sharedParts(action, from))) {
+  if (!dequal(sharedParts(base, action), sharedParts(action, base))) {
     const names = (parts: ActionDefinition["outputSchema"]) =>
       parts.map((field) => field.name).join(", ")
     changes.push({
       kind: "changed",
       what: "order",
-      before: names(from.outputSchema),
+      before: names(base.outputSchema),
       after: names(action.outputSchema),
     })
   }
-  if (!isSameLook(from, action)) changes.push({ kind: "changed", what: "look" })
+  if (!isSameLook(base, action)) changes.push({ kind: "changed", what: "look" })
   return changes
 }

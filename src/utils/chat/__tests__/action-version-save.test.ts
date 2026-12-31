@@ -12,7 +12,12 @@ import {
   BUILT_IN_DICTIONARY_ACTION_ID,
   BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
 } from "@/utils/constants/custom-action"
-import { findSelectionToolbarAction, getBuiltInDictionaryAction } from "@/utils/custom-actions"
+import {
+  findSelectionToolbarAction,
+  getBuiltInDictionaryAction,
+  patchSelectionToolbarAction,
+} from "@/utils/custom-actions"
+import { skipNotebaseFields } from "@/utils/notebase/mapping"
 import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import { toActionDefinition } from "../action-version"
 import { withVersionSaved, withVersionUndone } from "../action-version-save"
@@ -75,8 +80,19 @@ const save = async (one: ChatActionVersion, chat: ChatActionVersion[] = [one]) =
 const undo = async (one: ChatActionVersion) =>
   await write((config) => withVersionUndone(config, one))
 
+/** As the options page writes what the user sets for an action. */
+const set = async (id: string, patch: Parameters<typeof patchSelectionToolbarAction>[2]) =>
+  await write(({ selectionToolbar }) => ({
+    selectionToolbar: patchSelectionToolbarAction(selectionToolbar, id, patch),
+  }))
+
 const actionIn = ({ selectionToolbar }: Config, id: string) =>
   findSelectionToolbarAction(selectionToolbar, id)
+/** What a save of the action's answer writes where. */
+const links = (config: Config, id = "explain") =>
+  actionIn(config, id)!.notebaseConnection?.mappings.map(
+    ({ localFieldId, notebaseColumnId }) => `${localFieldId} → ${notebaseColumnId}`,
+  )
 /** The toolbar as the user sees it. */
 const toolbar = (config: Config) =>
   getSelectionToolbarItems(config)
@@ -115,27 +131,43 @@ describe("saving a version of the user's own action", () => {
     await seed((config) => (config.selectionToolbar.customActions = [explain]))
     const without = version({ outputSchema: [explain.outputSchema[0]!] }, { from: explain })
 
-    const links = (config: Config) =>
-      actionIn(config, "explain")!.notebaseConnection!.mappings.map(
-        ({ localFieldId, notebaseColumnId }) => `${localFieldId} → ${notebaseColumnId}`,
-      )
     expect(links(await save(without))).toEqual(["a → column-a"])
     expect(links(await undo(without))).toEqual(["a → column-a", "b → column-b"])
 
     await save(without)
-    await write(({ selectionToolbar }) => ({
-      selectionToolbar: {
-        ...selectionToolbar,
-        customActions: selectionToolbar.customActions.map((action) => ({
-          ...action,
-          notebaseConnection: {
-            ...notebook("a"),
-            mappings: [{ ...notebook("a").mappings[0]!, notebaseColumnId: "column-b" }],
-          },
-        })),
+    await set("explain", {
+      notebaseConnection: {
+        ...notebook("a"),
+        mappings: [{ ...notebook("a").mappings[0]!, notebaseColumnId: "column-b" }],
       },
-    }))
+    })
     expect(links(await undo(without))).toEqual(["a → column-b"])
+  })
+
+  it("gives a part back its notebook column when a later version has the part again", async () => {
+    const skips = { ...explain, notebaseConnection: skipNotebaseFields(notebook("a", "b"), ["a"]) }
+    await seed((config) => (config.selectionToolbar.customActions = [skips]))
+    const tone = { id: "c", name: "Tone", type: "string", description: "Its tone." } as const
+    const without = version({ outputSchema: [tone] }, { from: skips })
+    const removed = actionIn(await save(without), "explain")!
+    expect(removed.notebaseConnection!.mappings).toEqual([])
+
+    const back = version({ outputSchema: explain.outputSchema }, { from: removed })
+    const { notebaseConnection } = actionIn(await save(back, [without, back]), "explain")!
+    expect(notebaseConnection).toEqual(skips.notebaseConnection)
+  })
+
+  it("leaves a notebook column the user turned off since turned off after an undo", async () => {
+    await seed((config) => (config.selectionToolbar.customActions = [explain]))
+    const shorter = version({ systemPrompt: "Explain briefly." }, { from: explain })
+    const saved = actionIn(await save(shorter), "explain")!
+    await set("explain", {
+      notebaseConnection: skipNotebaseFields(saved.notebaseConnection!, ["b"]),
+    })
+
+    const undone = await undo(shorter)
+    expect(links(undone)).toEqual(["a → column-a"])
+    expect(actionIn(undone, "explain")!.notebaseConnection!.skippedFieldIds).toEqual(["b"])
   })
 
   it("leaves an action that was changed elsewhere since as it is", async () => {
@@ -234,22 +266,29 @@ describe("saving the user's copy of one of Read Frog's own actions", () => {
     expect(undone.difficultWords.lookupActionId).toBe(DICTIONARY)
 
     await save(copy)
-    await write(({ selectionToolbar }) => ({
-      selectionToolbar: {
-        ...selectionToolbar,
-        customActions: selectionToolbar.customActions.map((action) => ({
-          ...action,
-          providerId: "p3",
-          shortcut: "Alt+Shift+Y",
-        })),
-      },
-    }))
+    await set(COPY, { providerId: "p3", shortcut: "Alt+Shift+Y" })
     expect(actionIn(await undo(copy), DICTIONARY)).toMatchObject({
       enabled: true,
       providerId: "p3",
       shortcut: "Alt+Shift+Y",
       notebaseConnection: without.notebaseConnection,
     })
+  })
+
+  it("leaves what the user turned off for the copy since turned off after an undo", async () => {
+    const before = await seedDictionary()
+    const copy = copyOf(before)
+    const { notebaseConnection } = actionIn(await save(copy), COPY)!
+    await set(COPY, {
+      notebaseConnection: skipNotebaseFields(notebaseConnection!, ["default-dictionary-term"]),
+    })
+    expect(links(await undo(copy), DICTIONARY)).toEqual([
+      "default-dictionary-memory-tips → column-default-dictionary-memory-tips",
+    ])
+
+    await save(copy)
+    await set(COPY, { notebaseConnection: undefined })
+    expect(links(await undo(copy), DICTIONARY)).toBeUndefined()
   })
 
   it("leaves the original's key where it is when the original was off, as another action may have it", async () => {

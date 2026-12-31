@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
-import { actionVersionChanges, actionVersionState, toActionDefinition } from "../action-version"
+import {
+  actionVersionBase,
+  actionVersionChanges,
+  actionVersionState,
+  toActionDefinition,
+} from "../action-version"
 
 const explain: SelectionToolbarCustomAction = {
   id: "explain",
@@ -43,6 +48,13 @@ const settings = (...customActions: SelectionToolbarCustomAction[]) => ({
   ...DEFAULT_CONFIG.selectionToolbar,
   customActions,
 })
+/** The first version of the user's copy of the dictionary. */
+const dictionaryCopy = (change: Partial<ActionDefinition> = {}) =>
+  version({ id: "copy", ...change }, { from: dictionary, replaces: BUILT_IN_DICTIONARY_ACTION_ID })
+const asSaved = ({ action }: ChatActionVersion): SelectionToolbarCustomAction => ({
+  ...action,
+  providerId: "p1",
+})
 
 describe("how a version of an AI action stands", () => {
   it("is saved while the action is that version, whatever else the user set for it", () => {
@@ -77,37 +89,78 @@ describe("how a version of an AI action stands", () => {
     const edited = { ...explain, systemPrompt: "Edited on the options page." }
     expect(actionVersionState(settings(edited), first, [first])).toBe("outdated")
     expect(actionVersionState(settings(), first, [first])).toBe("outdated")
+
+    // Nor once a version made of the changed action is saved: this one would still undo the change.
+    const second = version({ name: "Second" }, { from: edited })
+    const chat = [first, second]
+    expect(actionVersionState(settings(edited), second, chat)).toBe("open")
+    expect(actionVersionState(settings(asSaved(second)), first, chat)).toBe("outdated")
   })
 
   it("can be saved again when a new action, or a copy of Read Frog's own, is gone", () => {
-    const created = version({ id: "new" })
-    const copy = version(
-      { id: "copy" },
-      { from: dictionary, replaces: BUILT_IN_DICTIONARY_ACTION_ID },
-    )
-    for (const one of [created, copy]) {
-      expect(actionVersionState(settings(), one, [one])).toBe("open")
-      const saved = { ...one.action, providerId: "p1" }
-      expect(actionVersionState(settings(saved), one, [one])).toBe("saved")
+    for (const first of [version({ id: "new" }), dictionaryCopy({ name: "Words" })]) {
+      expect(actionVersionState(settings(), first, [first])).toBe("open")
+      const saved = asSaved(first)
+      expect(actionVersionState(settings(saved), first, [first])).toBe("saved")
+
+      // A version made of the saved one is as good as the first when that is taken back.
+      const second = version({ name: "Second" }, { from: saved, replaces: first.replaces })
+      expect(actionVersionState(settings(), second, [first, second])).toBe("open")
     }
+  })
+
+  it("has nothing to save when it takes back in the chat what was never saved", () => {
+    const back = version({}, { from: explain })
+    const chat = [version({ name: "First" }, { from: explain }), back]
+    expect(actionVersionState(settings(explain), back, chat)).toBe("unchanged")
+    // It is a version like any other once the action is another.
+    expect(actionVersionState(settings({ ...explain, name: "First" }), back, chat)).toBe("open")
+
+    // A copy that is what its original is would only take that one's place.
+    const copy = dictionaryCopy()
+    expect(actionVersionState(settings(), copy, [copy])).toBe("unchanged")
+  })
+})
+
+describe("what a version is compared with", () => {
+  const baseOf = (one: ChatActionVersion, ...customActions: SelectionToolbarCustomAction[]) => {
+    const selectionToolbar = settings(...customActions)
+    return actionVersionBase(
+      selectionToolbar,
+      one,
+      actionVersionState(selectionToolbar, one, [one, second]),
+    )
+  }
+  const second = version({ name: "Second" }, { from: explain })
+
+  it("is the action it would be saved over, while it can be saved", () => {
+    const first = version({ name: "First" }, { from: explain })
+    expect(baseOf(first, explain)).toEqual(explain)
+    // Another version is saved since: that one is what saving this would change.
+    expect(baseOf(first, asSaved(second))).toEqual(asSaved(second))
+    expect(baseOf(dictionaryCopy({ name: "Words" }))?.id).toBe(BUILT_IN_DICTIONARY_ACTION_ID)
+    expect(baseOf(version({ id: "new" }))).toBeUndefined()
+  })
+
+  it("is what an undo puts back once it is saved", () => {
+    const first = version({ name: "First" }, { from: explain })
+    expect(baseOf(first, asSaved(first))).toBe(explain)
   })
 })
 
 describe("what a version changes", () => {
   it("is each thing that differs, with the lines taken out and put in", () => {
-    const changed = version(
-      {
-        name: "Explain it",
-        icon: "tabler:book",
-        systemPrompt: "Explain the text.\nWrite in French.\nKeep it short.",
-        outputSchema: [
-          { ...explain.outputSchema[0]!, description: "What it means, in one line." },
-          { id: "c", name: "Example", type: "string", description: "A sentence with it." },
-        ],
-      },
-      { from: explain },
-    )
-    expect(actionVersionChanges(changed)).toEqual([
+    const changed: ActionDefinition = {
+      ...explain,
+      name: "Explain it",
+      icon: "tabler:book",
+      systemPrompt: "Explain the text.\nWrite in French.\nKeep it short.",
+      outputSchema: [
+        { ...explain.outputSchema[0]!, description: "What it means, in one line." },
+        { id: "c", name: "Example", type: "string", description: "A sentence with it." },
+      ],
+    }
+    expect(actionVersionChanges(changed, explain)).toEqual([
       { kind: "changed", what: "name", before: "Explain", after: "Explain it" },
       { kind: "changed", what: "icon" },
       {
@@ -132,10 +185,8 @@ describe("what a version changes", () => {
     const [first, second] = explain.outputSchema
     expect(
       actionVersionChanges(
-        version(
-          { outputSchema: [second!, first!], layout: "<b>{{ value.Origin }}</b>" },
-          { from: explain },
-        ),
+        { ...explain, outputSchema: [second!, first!], layout: "<b>{{ value.Origin }}</b>" },
+        explain,
       ),
     ).toEqual([
       {
@@ -149,7 +200,7 @@ describe("what a version changes", () => {
   })
 
   it("is all of the words of a new action", () => {
-    expect(actionVersionChanges(version({ id: "new" }))).toEqual([
+    expect(actionVersionChanges(explain, undefined)).toEqual([
       {
         kind: "added",
         what: "instructions",

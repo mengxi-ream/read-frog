@@ -100,6 +100,17 @@ export function describeCard({ layout, outputSchema }: Look): string {
 export const MARKED_CARDS = [buildSentenceAnalysisActionLayout, buildImproveWritingActionLayout]
 
 /**
+ * Whether a card draws the marks an annotation field holds (`isAnnotationField`),
+ * where another would show the user their JSON. One the user wrote may.
+ */
+export function drawsMarks(layout: string | undefined, fieldId: string): boolean {
+  const source = resolveActionLayout({ layout })
+  if (source === DEFAULT_LAYOUT) return false
+  const slots = readCardSlots(source)
+  return slots === null || slots.contextTerm === fieldId
+}
+
+/**
  * Whether two versions of an action look alike, but for the parts only one of
  * them has: a card built anew for its parts has another layout and is the
  * same card.

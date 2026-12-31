@@ -265,6 +265,7 @@ sidePanel:
         copy: "Bản sao của bạn"
         earlier: "Phiên bản trước"
         saved: "Đã lưu"
+        unchanged: "Không thay đổi"
         outdated: "Đã cũ"
       triedOn: "Đã thử với “$1”"
       kind:
@@ -282,6 +283,7 @@ sidePanel:
       undo: "Hoàn tác"
       orSay: "Hoặc nói điều cần thay đổi."
       use: "Chọn văn bản trên trang rồi nhấn $1 để dùng."
+      useFromMenu: "Chọn văn bản trên trang, nhấn $1 rồi nhấn $2 để dùng."
       copyNote: "Bản này thay thế “$1” của Read Frog. Bản gốc vẫn còn trong cài đặt nhưng đã tắt. Các bản cập nhật của Read Frog sẽ không áp dụng cho bản sao của bạn."
       outdatedNote: "“$1” đã bị sửa hoặc xóa ở nơi khác sau khi phiên bản này được tạo. Lưu phiên bản này sẽ hủy thay đổi đó."
       notShown: "“$1” sẽ không hiển thị vì thẻ của hành động này có thiết kế riêng. Để xem, hãy yêu cầu Trò chuyện dùng giao diện chuẩn."

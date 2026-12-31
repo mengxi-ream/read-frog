@@ -1,9 +1,6 @@
 import type { ActionDefinition, ChatActionVersion } from "./action-version"
 import type { Config } from "@/types/config/config"
-import type {
-  SelectionToolbarCustomAction,
-  SelectionToolbarCustomActionNotebaseConnection,
-} from "@/types/config/selection-toolbar"
+import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import {
   findSelectionToolbarAction,
   removeCustomAction,
@@ -22,35 +19,73 @@ import { actionVersionState, toActionDefinition } from "./action-version"
 // writes: each checks how the version stands there, and changes nothing when
 // that is no longer what the card showed.
 
-type NotebaseConnection = SelectionToolbarCustomActionNotebaseConnection | undefined
+const hasPart = ({ outputSchema }: Pick<ActionDefinition, "outputSchema">, partId: string) =>
+  outputSchema.some((field) => field.id === partId)
 
-/** The action with another definition. A part that is gone takes its Notebase link and its sample along. */
-function withDefinition(
+/**
+ * What the user has set for the action's parts, its Notebase links and its
+ * sample, with what the parts that come back in `outputSchema` had. That is
+ * from the newest of `earlier`, the action as the settings had it, with the
+ * part. A part the action still has keeps what the user has set for it since.
+ */
+function withPartsBack(
   action: SelectionToolbarCustomAction,
-  { layout, ...definition }: ActionDefinition,
-  targetCode: Config["language"]["targetCode"],
-): SelectionToolbarCustomAction {
-  const next = sanitizeSelectionToolbarCustomAction({ ...action, ...definition, layout })
+  outputSchema: ActionDefinition["outputSchema"],
+  earlier: readonly SelectionToolbarCustomAction[],
+): Pick<SelectionToolbarCustomAction, "notebaseConnection" | "sampleData"> {
+  const { notebaseConnection: connection, sampleData } = action
+  const back = outputSchema.flatMap(({ id }) => {
+    const had = hasPart(action, id) ? undefined : earlier.find((one) => hasPart(one, id))
+    return had ? [{ id, had }] : []
+  })
+  const links = back.flatMap(({ id, had: { notebaseConnection: link } }) =>
+    link && link.notebaseId === connection?.notebaseId ? [{ id, link }] : [],
+  )
+  const samples = back.flatMap(({ id, had }) => {
+    const sample = had.sampleData?.values[id]
+    return sample === undefined ? [] : [[id, sample] as const]
+  })
   return {
-    ...next,
-    sampleData: syncLayoutSampleData(next.sampleData, next.outputSchema, targetCode),
+    notebaseConnection: connection && {
+      ...connection,
+      mappings: [
+        ...connection.mappings,
+        ...links.flatMap(({ id, link }) =>
+          link.mappings.filter((mapping) => mapping.localFieldId === id),
+        ),
+      ],
+      skippedFieldIds: [
+        ...(connection.skippedFieldIds ?? []),
+        ...links.flatMap(({ id, link }) => (link.skippedFieldIds?.includes(id) ? [id] : [])),
+      ],
+    },
+    sampleData: sampleData && {
+      ...sampleData,
+      values: { ...sampleData.values, ...Object.fromEntries(samples) },
+    },
   }
 }
 
 /**
- * The connection with what `earlier` had for the same notebook that it no
- * longer has. A part both have keeps the link it has now
- * (`sanitizeCustomActionNotebaseConnection`).
+ * The action with another definition. A part that is gone takes its Notebase
+ * link and its sample along, and has them again when it comes back
+ * (`withPartsBack`).
  */
-function withEarlierLinks(
-  connection: NonNullable<NotebaseConnection>,
-  earlier: NotebaseConnection,
-): NonNullable<NotebaseConnection> {
-  if (earlier?.notebaseId !== connection.notebaseId) return connection
+function withDefinition(
+  action: SelectionToolbarCustomAction,
+  { layout, ...definition }: ActionDefinition,
+  targetCode: Config["language"]["targetCode"],
+  earlier: readonly SelectionToolbarCustomAction[] = [],
+): SelectionToolbarCustomAction {
+  const next = sanitizeSelectionToolbarCustomAction({
+    ...action,
+    ...withPartsBack(action, definition.outputSchema, earlier),
+    ...definition,
+    layout,
+  })
   return {
-    ...connection,
-    mappings: [...connection.mappings, ...earlier.mappings],
-    skippedFieldIds: [...(connection.skippedFieldIds ?? []), ...(earlier.skippedFieldIds ?? [])],
+    ...next,
+    sampleData: syncLayoutSampleData(next.sampleData, next.outputSchema, targetCode),
   }
 }
 
@@ -145,9 +180,7 @@ function withOriginalBack(config: Config, version: ChatActionVersion): Partial<C
     enabled: version.from?.enabled !== false,
     providerId: copy.providerId,
     shortcut: copy.shortcut || original.shortcut,
-    notebaseConnection: copy.notebaseConnection
-      ? withEarlierLinks(copy.notebaseConnection, original.notebaseConnection)
-      : original.notebaseConnection,
+    notebaseConnection: withPartsBack(copy, original.outputSchema, [original]).notebaseConnection,
     saveDestination: copy.saveDestination ?? original.saveDestination,
     anki: copy.anki ?? original.anki,
     maimemo: copy.maimemo ?? original.maimemo,
@@ -177,9 +210,13 @@ export function withVersionSaved(
   if (actionVersionState(selectionToolbar, version, versionsInChat) !== "open") return {}
   const current = findSelectionToolbarAction(selectionToolbar, version.action.id)
   if (current) {
+    const earlier = versionsInChat
+      .filter(({ action }) => action.id === current.id)
+      .flatMap(({ from }) => from ?? [])
+      .toReversed()
     return {
       selectionToolbar: replaceSelectionToolbarAction(selectionToolbar, {
-        ...withDefinition(current, version.action, language.targetCode),
+        ...withDefinition(current, version.action, language.targetCode, earlier),
         enabled: true,
       }),
     }
@@ -216,19 +253,10 @@ export function withVersionUndone(config: Config, version: ChatActionVersion): P
     selectionToolbar: replaceSelectionToolbarAction(
       selectionToolbar,
       withDefinition(
-        {
-          ...current,
-          enabled: from.enabled === false ? false : current.enabled,
-          notebaseConnection:
-            current.notebaseConnection &&
-            withEarlierLinks(current.notebaseConnection, from.notebaseConnection),
-          sampleData: current.sampleData && {
-            ...current.sampleData,
-            values: { ...from.sampleData?.values, ...current.sampleData.values },
-          },
-        },
+        { ...current, enabled: from.enabled === false ? false : current.enabled },
         toActionDefinition(from),
         language.targetCode,
+        [from],
       ),
     ),
   }

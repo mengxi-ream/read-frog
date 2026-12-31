@@ -69,7 +69,10 @@ export function useStoredConversation(store: ConversationStore | null): CurrentC
   return { chatId, open, startNew }
 }
 
-/** The conversation as the background has it: undefined while it is read, null when it has no message yet. */
+/**
+ * The conversation as the background has it: undefined while it is read, null
+ * when it has no message yet and was not opened for an AI action either.
+ */
 export function useConversationSnapshot(
   chatId: string | null,
 ): ChatConversationSnapshot | null | undefined {

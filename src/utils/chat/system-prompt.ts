@@ -162,9 +162,9 @@ function actionsSection(toolNames: readonly string[]): string {
  * it have none. Where the user turned off some notebook tools and not all,
  * it is told which, and whether it can still save. The web section follows
  * which of the tools that reach the web the turn has, and the section on AI
- * actions whether it has the tools for them. A model that is sent the
- * user's images (`readsImages`) is told it sees them. Nothing else changes the
- * text.
+ * actions whether it has the tools for them (and then the interface language,
+ * for the name of their settings page). A model that is sent the user's images
+ * (`readsImages`) is told it sees them. Nothing else changes the text.
  */
 export function chatSystemPrompt(
   toolNames: readonly string[],

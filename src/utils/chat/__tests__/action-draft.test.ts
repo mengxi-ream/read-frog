@@ -7,6 +7,7 @@ import {
   createDefaultImproveWritingAction,
   createDefaultSentenceAnalysisAction,
 } from "@/utils/constants/config"
+import { isAnnotationField } from "@/utils/layout-host/slots"
 import { applyActionDraft, describeAction } from "../action-draft"
 import { describeCard, isSameLook, partsNotShown, readCardSlots } from "../action-look"
 import { toActionDefinition } from "../action-version"
@@ -52,7 +53,20 @@ function problems(base: ActionDefinition, args: Record<string, unknown>): string
   return result.problems.join("\n")
 }
 
+/** The action after one draft upon the other, as versions of a chat are made. */
+function drafts(base: ActionDefinition, ...changes: Record<string, unknown>[]): ActionDefinition {
+  const history = [base]
+  for (const args of changes) {
+    const result = applyActionDraft(history[0]!, args, history.slice(1))
+    if (!result.ok) throw new Error(result.problems.join("\n"))
+    history.unshift(result.action)
+  }
+  return history[0]!
+}
+
 const names = ({ outputSchema }: ActionDefinition) => outputSchema.map((field) => field.name)
+const remove = (...parts: string[]) => ({ parts: parts.map((name) => ({ name, remove: true })) })
+const bringBack = (...parts: string[]) => ({ parts: parts.map((name) => ({ name })) })
 
 describe("an action's instructions, as Chat's model changes them", () => {
   it("changes the one place an edit names, and nothing else of the action", () => {
@@ -67,6 +81,23 @@ describe("an action's instructions, as Chat's model changes them", () => {
       ...explain,
       systemPrompt: "Explain the text.\nWrite in French.\nKeep it short.\nNever use jargon.",
     })
+  })
+
+  it("leaves them to the last space when nobody asked for a change of them", () => {
+    const own = { ...explain, systemPrompt: "Explain the text. \n" }
+    const withExample = { parts: [{ name: "Example", description: "A sentence with it." }] }
+    expect(draft(own, withExample).systemPrompt).toBe(own.systemPrompt)
+    expect(draft(own, { edits: [{ find: "", replace: "Be brief." }] }).systemPrompt).toBe(
+      "Explain the text. \nBe brief.",
+    )
+  })
+
+  it("takes a whole rule out with its line, and part of one without", () => {
+    const cut = (find: string) => draft(explain, { edits: [{ find, replace: "" }] }).systemPrompt
+    expect(cut("Explain the text.")).toBe("Write in English.\nKeep it short.")
+    expect(cut("Write in English.")).toBe("Explain the text.\nKeep it short.")
+    expect(cut("Keep it short.")).toBe("Explain the text.\nWrite in English.")
+    expect(cut("the text")).toBe("Explain .\nWrite in English.\nKeep it short.")
   })
 
   it("makes no change for text that is not there, or is there twice", () => {
@@ -156,6 +187,23 @@ describe("the parts of an action's answer, as Chat's model changes them", () => 
     ).toMatch(/at least one part/)
   })
 
+  // Only Built-in AI has limits on them, and the options page sets none.
+  it("may be longer and more than a new one can, when the user's action has such parts", () => {
+    const long = { ...explain.outputSchema[0]!, name: "x".repeat(89) }
+    const own = {
+      ...explain,
+      outputSchema: Array.from({ length: 33 }, (_, index) =>
+        index === 0 ? long : { ...long, id: `p${index}`, name: `Part ${index}` },
+      ),
+    }
+    expect(draft(own, { name: "Explain it" }).outputSchema).toEqual(own.outputSchema)
+    expect(draft(own, remove("Part 1")).outputSchema).toHaveLength(32)
+
+    const added = { parts: [{ name: "y".repeat(89), description: "More." }] }
+    expect(problems(own, added)).toMatch(/at most 32 parts/)
+    expect(problems(explain, added)).toMatch(/is not a name a part can have/)
+  })
+
   it("leaves the marks a card draws as the JSON they are", () => {
     expect(
       problems(sentenceAnalysis, { parts: [{ name: "Annotations", description: "In words." }] }),
@@ -217,6 +265,8 @@ describe("an action's card after a change of its parts", () => {
       'card: "Phrase" in heading, "Explanation" in main, "Tip" in tips; then "Origin", each under its name',
     )
     expect(draft(withTips, { list: true }).layout).toBe(DEFAULT_LAYOUT)
+    // As Claude Haiku 5.5 asks for one now and then.
+    expect(draft(withTips, { list: true, card: {} }).layout).toBe(DEFAULT_LAYOUT)
 
     expect(problems(explain, { card: { main: "Explanation" } })).toMatch(/a part in `heading`/)
     expect(problems(explain, { card: { heading: "Phrase", main: "Explanation" } })).toMatch(
@@ -233,5 +283,82 @@ describe("an action's card after a change of its parts", () => {
     expect(problems(own, { parts: [{ name: "Origin", new_name: "History" }] })).toMatch(
       /cannot be renamed here/,
     )
+  })
+})
+
+describe("the marks on a card, which are JSON", () => {
+  it.each([
+    ["the sentence they are in", dictionary, remove("Sentence")],
+    ["the card's main text, which leaves a list", dictionary, remove("Definition")],
+    ["the dictionary card", dictionary, { list: true }],
+    ["the card of Sentence Analysis", sentenceAnalysis, { list: true }],
+    ["the card of Improve Writing", improveWriting, { list: true }],
+  ])("go with %s", (_, action, change) => {
+    const marks = action.outputSchema.find(isAnnotationField)!
+    const result = applyActionDraft(action, change)
+    expect(result).toMatchObject({ ok: true, dropped: [marks.name] })
+    expect(names((result as { action: ActionDefinition }).action)).not.toContain(marks.name)
+  })
+
+  it("stay where the user has them in a list", () => {
+    const own = { ...sentenceAnalysis, layout: DEFAULT_LAYOUT }
+    expect(names(draft(own, { name: "Sentences" }))).toEqual(names(own))
+  })
+})
+
+describe("an action after the user takes a change back in the chat", () => {
+  it.each([
+    ["a part", dictionary, remove("MemoryTips"), bringBack("MemoryTips")],
+    ["the sentence, with its marks", dictionary, remove("Sentence"), bringBack("Sentence")],
+    ["the card's main text", dictionary, remove("Definition"), bringBack("Definition")],
+    [
+      "the dictionary card",
+      dictionary,
+      { list: true },
+      {
+        card: {
+          heading: "Term",
+          pronunciation: "Phonetic",
+          word_class: "PartOfSpeech",
+          level: "Difficulty",
+          main: "Definition",
+          example: "Sentence",
+          example_translation: "SentenceTranslation",
+          tips: "MemoryTips",
+        },
+      },
+    ],
+    ["the marks", sentenceAnalysis, remove("Annotations"), bringBack("Annotations")],
+    ["the card made for marks", improveWriting, { list: true }, bringBack("Annotations")],
+  ])("is what it was, with %s", (_, action, change, back) => {
+    expect(drafts(action, change)).not.toEqual(action)
+    expect(drafts(action, change, back)).toEqual(action)
+  })
+
+  it("has the part as it last was, or as the model writes it now", () => {
+    const shorter = { parts: [{ name: "Origin", description: "In a word." }] }
+    const [explanation, origin] = explain.outputSchema
+    expect(drafts(explain, shorter, remove("Origin"), bringBack("origin")).outputSchema).toEqual([
+      explanation,
+      { ...origin, description: "In a word." },
+    ])
+    const longer = { parts: [{ name: "Origin", description: "At length.", after: "" }] }
+    expect(drafts(explain, remove("Origin"), longer).outputSchema).toEqual([
+      { ...origin, description: "At length." },
+      explanation,
+    ])
+  })
+
+  it("does not have what the user took out besides", () => {
+    // The marks were taken out alone, before the sentence was.
+    const unmarked = names(dictionary).filter((name) => name !== "SentenceTerm")
+    const change = [{ name: "Words" }, remove("SentenceTerm")]
+    expect(names(drafts(dictionary, ...change))).toEqual(unmarked)
+    expect(names(drafts(dictionary, ...change, remove("Sentence"), bringBack("Sentence")))).toEqual(
+      unmarked,
+    )
+    // The list was asked for, before its main text was taken out.
+    const list = [{ list: true }, remove("Definition"), bringBack("Definition")]
+    expect(drafts(dictionary, ...list).layout).toBe(DEFAULT_LAYOUT)
   })
 })

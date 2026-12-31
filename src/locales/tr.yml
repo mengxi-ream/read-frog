@@ -265,6 +265,7 @@ sidePanel:
         copy: "Senin kopyan"
         earlier: "Önceki sürüm"
         saved: "Kaydedildi"
+        unchanged: "Değişmedi"
         outdated: "Güncel değil"
       triedOn: "“$1” ile denendi"
       kind:
@@ -282,6 +283,7 @@ sidePanel:
       undo: "Geri al"
       orSay: "Ya da neyin değişeceğini söyle."
       use: "Kullanmak için bir sayfada metin seç ve $1 simgesine bas."
+      useFromMenu: "Kullanmak için bir sayfada metin seç, $1 simgesine, sonra $2 simgesine bas."
       copyNote: "Read Frog'un “$1” eyleminin yerini alır. Orijinali ayarlarda kapalı olarak kalır. Read Frog güncellemeleri kopyana ulaşmaz."
       outdatedNote: "Bu sürüm hazırlandıktan sonra “$1” başka bir yerde değiştirildi veya silindi. Bu sürümü kaydetmek o değişikliği geri alır."
       notShown: "“$1” görünmeyecek: bu eylemin kartının kendi tasarımı var. Görmek için sohbetten standart görünümü iste."

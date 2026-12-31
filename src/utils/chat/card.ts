@@ -24,7 +24,8 @@ export function actionSubjectText(subject: ChatActionSubject): string {
 
 /**
  * A card's answer as text: the translation, or each field the action filled
- * on a line of its own. The model reads it as its own answer, and Copy copies it.
+ * on a line of its own. The model reads it as the answer to the user's run of
+ * the card (`cardRunText`), and Copy copies it.
  */
 export function cardAnswerText({ answer }: Pick<ChatCard, "answer">): string {
   if (typeof answer === "string") return answer

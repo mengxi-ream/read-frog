@@ -6,7 +6,7 @@ export type SidePanelToolId = "chat" | "translate" | "review"
 
 /**
  * A tool the panel was asked to show, and what asked: a shortcut, or for Chat a follow-up,
- * annotation mode's Ask Chat or a page's question.
+ * annotation mode's Ask Chat, a page's question or the options page, for an AI action.
  */
 export interface SidePanelToolRequest {
   tool: SidePanelToolId

@@ -1,7 +1,17 @@
 import type { ReactNode } from "react"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import type { ActionVersionChange, ChatActionVersion } from "@/utils/chat/action-version"
-import { IconAlertTriangle, IconCheck, IconChevronDown, IconInfoCircle } from "@tabler/icons-react"
+import type {
+  ActionDefinition,
+  ActionVersionChange,
+  ChatActionVersion,
+} from "@/utils/chat/action-version"
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconChevronDown,
+  IconDotsVertical,
+  IconInfoCircle,
+} from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { use, useMemo, useState } from "react"
 import { Icon } from "@/components/icon"
@@ -22,9 +32,14 @@ import {
 } from "@/components/ui/base-ui/trace"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { partsNotShown } from "@/utils/chat/action-look"
-import { actionVersionChanges, actionVersionState } from "@/utils/chat/action-version"
+import {
+  actionVersionBase,
+  actionVersionChanges,
+  actionVersionState,
+} from "@/utils/chat/action-version"
 import { withVersionSaved, withVersionUndone } from "@/utils/chat/action-version-save"
 import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
+import { resolveMaimemoWordField } from "@/utils/connected-apps/action-settings"
 import { i18n } from "@/utils/i18n"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import { createLogger } from "@/utils/logging/logger"
@@ -98,17 +113,20 @@ function VersionChanges({
   )
 }
 
-/** The parts a version removes that notes were saved with, by name. */
-function unlinkedParts(version: ChatActionVersion): string[] {
-  const { notebaseConnection, anki }: Partial<SelectionToolbarCustomAction> = version.from ?? {}
+/** The parts of `base` that notes are saved with and the version doesn't have, by name. */
+function unlinkedParts(
+  base: SelectionToolbarCustomAction | undefined,
+  { outputSchema }: ActionDefinition,
+): string[] {
+  if (!base) return []
+  const { notebaseConnection, anki, maimemo } = base
   const linked = new Set([
     ...(notebaseConnection?.mappings ?? []).map((mapping) => mapping.localFieldId),
     ...(anki?.enabled ? anki.mappings : []).map((mapping) => mapping.fieldId),
+    ...(maimemo?.enabled ? [resolveMaimemoWordField(base, maimemo)?.id] : []),
   ])
-  return (version.from?.outputSchema ?? [])
-    .filter(
-      ({ id }) => linked.has(id) && !version.action.outputSchema.some((field) => field.id === id),
-    )
+  return base.outputSchema
+    .filter(({ id }) => linked.has(id) && !outputSchema.some((field) => field.id === id))
     .map((field) => field.name)
 }
 
@@ -129,28 +147,56 @@ function Note({ warning = false, children }: { warning?: boolean; children: Reac
   )
 }
 
-// Stands in for the action's icon in the localized text, which draws it.
-const ICON_MARK = "\uE000"
+// Stand in for the icons in the localized text, which draws them.
+const MENU_MARK = "\uE000"
+const ACTION_MARK = "\uE001"
 
-/** How to use an action that was just saved: its button, as it is on the toolbar. */
-function UseHint({ icon }: { icon: string }) {
-  const [before, after] = i18n.t("sidePanel.chat.actionVersion.use", [ICON_MARK]).split(ICON_MARK)
+/**
+ * How to use an action that was just saved: its button, as it is on the
+ * toolbar, or in the toolbar's menu for one that is not pinned.
+ */
+function UseHint({ action, pinned }: { action: ActionDefinition; pinned: boolean }) {
+  const iconClassName = "inline size-3.5 align-[-0.15em] text-foreground"
+  const text = pinned
+    ? i18n.t("sidePanel.chat.actionVersion.use", [ACTION_MARK])
+    : i18n.t("sidePanel.chat.actionVersion.useFromMenu", [MENU_MARK, ACTION_MARK])
   return (
     <span className="min-w-0 flex-1 basis-40 text-muted-foreground">
-      {before}
-      <Icon icon={icon} className="inline size-3.5 align-[-0.15em] text-foreground" />
-      {after}
+      {text.split(/([\uE000\uE001])/).map((piece) => {
+        if (piece === MENU_MARK) {
+          return (
+            <IconDotsVertical
+              key={piece}
+              role="img"
+              aria-label={i18n.t("action.moreActions")}
+              className={iconClassName}
+            />
+          )
+        }
+        if (piece === ACTION_MARK) {
+          return (
+            <Icon
+              key={piece}
+              icon={action.icon}
+              aria-hidden={false}
+              aria-label={action.name}
+              className={iconClassName}
+            />
+          )
+        }
+        return piece
+      })}
     </span>
   )
 }
 
-/** Which kind of version it is, while it can be saved. */
-function versionLabel({ from, replaces }: ChatActionVersion): string {
+/** Which kind of version it is, while it can be saved. `isNew`: as an action the user hasn't got. */
+function versionLabel({ replaces }: ChatActionVersion, isNew: boolean): string {
   if (replaces) return i18n.t("sidePanel.chat.actionVersion.label.copy")
   return i18n.t(
-    from
-      ? "sidePanel.chat.actionVersion.label.new"
-      : "sidePanel.chat.actionVersion.label.newAction",
+    isNew
+      ? "sidePanel.chat.actionVersion.label.newAction"
+      : "sidePanel.chat.actionVersion.label.new",
   )
 }
 
@@ -181,13 +227,18 @@ export function ActionVersionCard({
   const writeConfig = useSetAtom(writeConfigAtom)
   const lockedRecords = useAtomValue(configSyncLockedAtom)
   const theme = use(ThemeContext)?.theme ?? "light"
-  const { action, example, from, replaces } = version
+  const { selectionToolbar } = config
+  const { action, example, replaces } = version
   const latest =
     versionsInChat.findLast((other) => other.action.id === action.id)?.id === version.id
-  const state = actionVersionState(config.selectionToolbar, version, versionsInChat)
-  const changes = useMemo(() => actionVersionChanges(version), [version])
+  const state = actionVersionState(selectionToolbar, version, versionsInChat)
+  const base = useMemo(
+    () => actionVersionBase(selectionToolbar, version, state),
+    [selectionToolbar, version, state],
+  )
+  const changes = useMemo(() => actionVersionChanges(action, base), [action, base])
   const hidden = useMemo(() => partsNotShown(action), [action])
-  const unlinked = unlinkedParts(version)
+  const unlinked = unlinkedParts(base, action)
   const toolbarItem = getSelectionToolbarItems(config).find((item) => item.id === action.id)
   const locked = [action.id, replaces].some((id) => id && isLockedAction(lockedRecords, id))
 
@@ -202,8 +253,11 @@ export function ActionVersionCard({
 
   const label = {
     saved: i18n.t("sidePanel.chat.actionVersion.label.saved"),
+    unchanged: i18n.t("sidePanel.chat.actionVersion.label.unchanged"),
     outdated: i18n.t("sidePanel.chat.actionVersion.label.outdated"),
-    open: latest ? versionLabel(version) : i18n.t("sidePanel.chat.actionVersion.label.earlier"),
+    open: latest
+      ? versionLabel(version, !base)
+      : i18n.t("sidePanel.chat.actionVersion.label.earlier"),
   }[state]
 
   const header = (
@@ -232,9 +286,10 @@ export function ActionVersionCard({
         >
           {i18n.t("sidePanel.chat.actionVersion.undo")}
         </Button>
-        {toolbarItem?.shown && <UseHint icon={action.icon} />}
+        {toolbarItem?.shown && <UseHint action={action} pinned={toolbarItem.pinned} />}
       </>
     ),
+    unchanged: null,
     open: (
       <>
         <Button
@@ -275,26 +330,32 @@ export function ActionVersionCard({
           speakSurface="side_panel"
         />
       </CardContent>
-      <CardFooter className="flex-col items-stretch gap-3 rounded-b-lg bg-transparent leading-normal">
-        <VersionChanges changes={changes} isNew={!from} />
-        {hidden.length > 0 && (
-          <Note>{i18n.t("sidePanel.chat.actionVersion.notShown", [hidden.join(", ")])}</Note>
-        )}
-        {unlinked.length > 0 && (
-          <Note>{i18n.t("sidePanel.chat.actionVersion.unlinked", [unlinked.join(", ")])}</Note>
-        )}
-        {replaces && from?.id === replaces && (
-          <Note>{i18n.t("sidePanel.chat.actionVersion.copyNote", [from.name])}</Note>
-        )}
-        {state === "outdated" && (
-          <Note warning>{i18n.t("sidePanel.chat.actionVersion.outdatedNote", [action.name])}</Note>
-        )}
-        {locked ? (
-          <Note>{i18n.t("configSync.lockedDescription")}</Note>
-        ) : (
-          decision && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{decision}</div>
-        )}
-      </CardFooter>
+      {state !== "unchanged" && (
+        <CardFooter className="flex-col items-stretch gap-3 rounded-b-lg bg-transparent leading-normal">
+          <VersionChanges changes={changes} isNew={!base} />
+          {hidden.length > 0 && (
+            <Note>{i18n.t("sidePanel.chat.actionVersion.notShown", [hidden.join(", ")])}</Note>
+          )}
+          {unlinked.length > 0 && (
+            <Note>{i18n.t("sidePanel.chat.actionVersion.unlinked", [unlinked.join(", ")])}</Note>
+          )}
+          {replaces && base?.id === replaces && (
+            <Note>{i18n.t("sidePanel.chat.actionVersion.copyNote", [base.name])}</Note>
+          )}
+          {state === "outdated" && (
+            <Note warning>
+              {i18n.t("sidePanel.chat.actionVersion.outdatedNote", [action.name])}
+            </Note>
+          )}
+          {locked ? (
+            <Note>{i18n.t("configSync.lockedDescription")}</Note>
+          ) : (
+            decision && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{decision}</div>
+            )
+          )}
+        </CardFooter>
+      )}
     </>
   )
 

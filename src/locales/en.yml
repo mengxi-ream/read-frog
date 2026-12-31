@@ -265,6 +265,7 @@ sidePanel:
         copy: "Your own copy"
         earlier: "Earlier version"
         saved: "Saved"
+        unchanged: "Unchanged"
         outdated: "Out of date"
       triedOn: "Tried on “$1”"
       kind:
@@ -282,6 +283,7 @@ sidePanel:
       undo: "Undo"
       orSay: "Or say what to change."
       use: "Select text on a page and press $1 to use it."
+      useFromMenu: "Select text on a page, press $1, then $2 to use it."
       copyNote: "It takes the place of Read Frog's $1, which stays in settings, turned off. Read Frog's updates won't reach your copy."
       outdatedNote: "$1 was changed or deleted somewhere else after this version was made. Saving this version would undo that."
       notShown: "$1 won't show: this action's card has a design of its own. Ask Chat for the standard look to see it."

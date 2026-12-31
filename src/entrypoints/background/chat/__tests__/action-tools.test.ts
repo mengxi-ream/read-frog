@@ -6,7 +6,8 @@ import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
-import { withVersionSaved } from "@/utils/chat/action-version-save"
+import { toActionDefinition } from "@/utils/chat/action-version"
+import { withVersionSaved, withVersionUndone } from "@/utils/chat/action-version-save"
 import { actionSubjectText } from "@/utils/chat/card"
 import { CONFIG_SYNC_LOCKED_ITEM } from "@/utils/config-sync/locked"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -27,12 +28,8 @@ type RunAction = NonNullable<Parameters<typeof createActionTools>[0]["runAction"
 
 const DICTIONARY = BUILT_IN_DICTIONARY_ACTION_ID
 const dictionary = findSelectionToolbarAction(DEFAULT_CONFIG.selectionToolbar, DICTIONARY)!
-/** A change it takes in a test, where its texts are keys, too long for the names of parts. */
+/** Gives it tokens to fill in, which it has none of in a test, where its texts are keys. */
 const dictionaryChange = {
-  parts: dictionary.outputSchema.map((field, index) => ({
-    name: field.name,
-    new_name: `Part ${index}`,
-  })),
   edits: [
     { find: dictionary.prompt, replace: "{{selection}} in {{paragraphs}}" },
     { find: "", replace: "Look at {{paragraphs}} only." },
@@ -113,6 +110,8 @@ async function changeSettings(change: (config: Config) => Partial<Config> | void
 /** As the user's press on the version's card saves it. */
 const save = async (version: ChatActionVersion) =>
   await changeSettings((config) => withVersionSaved(config, version, [version]))
+const undo = async (version: ChatActionVersion) =>
+  await changeSettings((config) => withVersionUndone(config, version))
 
 beforeEach(async () => {
   fakeBrowser.reset()
@@ -180,6 +179,76 @@ describe("a version of an AI action", () => {
 
     const { version } = await newTurn().draft(shorter)
     expect(version!.action.systemPrompt).toBe("Explain it in one line of English, kindly.")
+  })
+
+  it("starts from the version the user saved, when they passed over a later one", async () => {
+    const { draft, newTurn, keep } = setup()
+    const first = await draft(shorter)
+    keep(first)
+    keep(await draft({ action: "Explain", parts: [{ name: "Example", description: "One." }] }))
+    await save(first.version!)
+
+    const { version, text } = await newTurn().draft({ action: "Explain", name: "Explain it" })
+    expect(version!.action).toEqual({ ...first.version!.action, name: "Explain it" })
+    // The model has the example in mind, and would put it back.
+    expect(text).toMatch(/without what only your last version had/)
+  })
+
+  it("leaves nothing to save when it takes back what was never saved, and the next starts there", async () => {
+    const { draft } = setup()
+    await draft(shorter)
+    const back = await draft({
+      action: "Explain",
+      edits: [{ find: "in one line of English", replace: "in English" }],
+    })
+    expect(back.version!.action).toEqual(toActionDefinition(explain))
+    expect(back.text).toMatch(/There is nothing to save/)
+    expect(back.text).not.toContain("sidePanel.chat.actionVersion.save")
+
+    const next = await draft({ action: "Explain", name: "Explain it" })
+    expect(next.version!.action).toEqual({ ...toActionDefinition(explain), name: "Explain it" })
+  })
+
+  it("starts over from the settings when the user turns it down, for what they had or want instead", async () => {
+    const { draft, runAction } = setup()
+    const startOver = { action: "Explain", start_over: true }
+    expect((await draft(startOver)).text).toMatch(/nothing to take back/)
+    expect(runAction).not.toHaveBeenCalled()
+
+    await draft(shorter)
+    const instead = await draft({ ...startOver, name: "Explain it" })
+    expect(instead.version!.action).toEqual({ ...toActionDefinition(explain), name: "Explain it" })
+    const back = await draft(startOver)
+    expect(back.version!.action).toEqual(toActionDefinition(explain))
+  })
+
+  it("brings back a part it took out as the part it was, also once that was saved", async () => {
+    const outputSchema = [
+      { id: "b", name: "Origin", type: "string", description: "Where it comes from." } as const,
+      ...explain.outputSchema,
+    ]
+    await changeSettings(({ selectionToolbar }) => {
+      selectionToolbar.customActions[0]!.outputSchema = outputSchema
+    })
+    const { draft, newTurn, keep } = setup()
+    const without = await draft({ action: "Explain", parts: [{ name: "Origin", remove: true }] })
+    keep(without)
+    const bringBack = { action: "Explain", parts: [{ name: "Origin" }] }
+    expect((await newTurn().draft(bringBack)).version!.action.outputSchema).toEqual(outputSchema)
+
+    await save(without.version!)
+    expect((await newTurn().draft(bringBack)).version!.action.outputSchema).toEqual(outputSchema)
+  })
+
+  it("is told to write no Markdown, but not for that of the text itself", async () => {
+    const { draft, runAction } = setup()
+    runAction.mockResolvedValue({
+      output: { Explanation: "An **animal**." },
+      thinking: { status: "complete", text: "" },
+    })
+    expect((await draft(shorter)).text).toMatch(/Markdown marks/)
+    const rename = { action: "Explain", name: "Explain it", text: "a **frog**" }
+    expect((await draft(rename)).text).not.toMatch(/Markdown marks/)
   })
 
   it("is not made when its AI fails, and the user can fix what the failure asks for", async () => {
@@ -309,6 +378,21 @@ describe("a new AI action", () => {
     expect(version!.from).toBeUndefined()
   })
 
+  it("can still be changed once the user took it off the toolbar again", async () => {
+    const { draft, newTurn, keep } = setup()
+    const first = await draft({ ...args, name: "Formal" })
+    keep(first)
+    await save(first.version!)
+    const friendlier = { action: "Formal", edits: [{ find: "", replace: "Be friendly." }] }
+    const second = await newTurn().draft(friendlier)
+    keep(second)
+    await undo(first.version!)
+
+    const third = await newTurn().draft({ action: "Formal", name: "Friendly" })
+    expect(third.version!.action).toEqual({ ...second.version!.action, name: "Friendly" })
+    expect(third.version!.from).toBeUndefined()
+  })
+
   it("runs on the AI Chat runs on when that is the user's own", async () => {
     const own = DEFAULT_CONFIG.providersConfig.find(({ provider }) => provider === "openai")!
     await changeSettings((config) => ({
@@ -350,6 +434,24 @@ describe("a change of one of Read Frog's own actions", () => {
     const third = await newTurn().draft({ action: DICTIONARY, name: "Words" })
     expect(third.version).toMatchObject({ action: { id }, from: { id }, replaces: DICTIONARY })
     expect(runAction.mock.calls.at(-1)![0].builtInAiReasoningUse).toBe(id)
+  })
+
+  it("can take back the original's name, and stays the one copy of this chat", async () => {
+    const { draft, newTurn, keep } = setup([ran(DICTIONARY, name)])
+    const first = await draft({ action: name, name: "Words" })
+    keep(first)
+    const back = await newTurn().draft({ action: "Words", name })
+    keep(back)
+    const { id } = first.version!.action
+    expect(back.version!.action).toEqual({ ...toActionDefinition(dictionary), id })
+    expect(back.text).toMatch(/There is nothing to save/)
+
+    const third = await newTurn().draft({ action: name, name: "Words" })
+    keep(third)
+    expect(third.version).toMatchObject({ action: { id }, from: { id: DICTIONARY } })
+    // The original has that name too, turned off.
+    await save(third.version!)
+    expect((await newTurn().draft({ action: "Words", name })).version!.action.name).toBe(name)
   })
 })
 

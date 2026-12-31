@@ -265,6 +265,7 @@ sidePanel:
         copy: "Tu copia"
         earlier: "Versión anterior"
         saved: "Guardada"
+        unchanged: "Sin cambios"
         outdated: "Desactualizada"
       triedOn: "Probada con «$1»"
       kind:
@@ -282,6 +283,7 @@ sidePanel:
       undo: "Deshacer"
       orSay: "O di qué cambiar."
       use: "Selecciona texto en una página y pulsa $1 para usarla."
+      useFromMenu: "Selecciona texto en una página, pulsa $1 y luego $2 para usarla."
       copyNote: "Ocupa el lugar de «$1» de Read Frog, que sigue en la configuración, desactivada. Las actualizaciones de Read Frog no llegarán a tu copia."
       outdatedNote: "«$1» se cambió o se eliminó en otro sitio después de crear esta versión. Si guardas esta versión, desharás ese cambio."
       notShown: "«$1» no se verá: la tarjeta de esta acción tiene un diseño propio. Para verlo, pide en el chat el aspecto estándar."

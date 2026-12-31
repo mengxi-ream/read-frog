@@ -4,7 +4,7 @@ import type { Config } from "@/types/config/config"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { ChatActionVersion } from "@/utils/chat/action-version"
 import type { ChatUIMessage } from "@/utils/chat/types"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
@@ -72,9 +72,14 @@ const button = (name: string) => screen.queryByRole("button", { name })
 const savedPrompt = async () =>
   (await storage.getItem<Config>("local:config"))!.selectionToolbar.customActions[0]!.systemPrompt
 
-async function renderChat(messages: ChatUIMessage[], action = explain) {
+async function renderChat(
+  messages: ChatUIMessage[],
+  action = explain,
+  unpinned: string[] = DEFAULT_CONFIG.selectionToolbar.unpinned,
+) {
   const config = structuredClone(DEFAULT_CONFIG)
   config.selectionToolbar.customActions = [action]
+  config.selectionToolbar.unpinned = unpinned
   await storage.setItem("local:config", config)
   const store = createStore()
   store.set(configAtom, config)
@@ -128,6 +133,76 @@ describe("the card of a version of an AI action", () => {
     fireEvent.click(button("Explain sidePanel.chat.actionVersion.label.earlier")!)
     fireEvent.click(screen.getAllByRole("button", { name: SAVE })[0]!)
     await waitFor(async () => expect(await savedPrompt()).toBe("Explain briefly."))
+  })
+
+  it("says what saving an earlier version would change of the later one that is saved", async () => {
+    const example = { id: "c", name: "Example", type: "string", description: "One." } as const
+    const first = versionOf("v1", "Explain briefly.")
+    const second: ChatActionVersion = {
+      ...first,
+      id: "v2",
+      action: { ...first.action, outputSchema: [...explain.outputSchema, example] },
+    }
+    await renderChat([question("u1"), answer("a1", first), question("u2"), answer("a2", second)], {
+      ...explain,
+      ...second.action,
+      // Linked to a column since it was saved.
+      notebaseConnection: {
+        notebaseId: "notebook",
+        notebaseNameSnapshot: "Words",
+        connectedAccount: { id: "user", name: "Reader", email: "reader@example.com", image: null },
+        mappings: [
+          {
+            id: "link",
+            localFieldId: "c",
+            notebaseColumnId: "column",
+            notebaseColumnNameSnapshot: "Example",
+          },
+        ],
+      },
+    })
+    fireEvent.click(button("Explain sidePanel.chat.actionVersion.label.earlier")!)
+    const changes = screen.getByText("sidePanel.chat.actionVersion.kind.removed").closest("dl")
+    expect(changes).toHaveTextContent(/^sidePanel\.chat\.actionVersion\.kind\.removedExample$/)
+    expect(screen.getByText("sidePanel.chat.actionVersion.unlinked")).toBeInTheDocument()
+  })
+
+  it("says that notes lose the word MaiMemo saves, when the version has no such part", async () => {
+    const word = { id: "w", name: "Word", type: "string", description: "The word." } as const
+    const withWord: SelectionToolbarCustomAction = {
+      ...explain,
+      outputSchema: [word, ...explain.outputSchema],
+      maimemo: { enabled: true, notepadId: "pad", notepadTitle: "Words", wordFieldId: "w" },
+    }
+    const without = { ...versionOf("v1", explain.systemPrompt), from: withWord }
+    await renderChat([question("u1"), answer("a1", without)], withWord)
+    expect(screen.getByText("sidePanel.chat.actionVersion.unlinked")).toBeInTheDocument()
+  })
+
+  it("has nothing to press for a version that is what the settings have", async () => {
+    await renderChat([
+      question("u1"),
+      answer("a1", versionOf("v1", "Explain briefly.")),
+      question("u2"),
+      answer("a2", versionOf("v2", explain.systemPrompt)),
+    ])
+    expect(screen.getByText("sidePanel.chat.actionVersion.label.unchanged")).toBeInTheDocument()
+    expect(button(SAVE)).toBeNull()
+    expect(button(UNDO)).toBeNull()
+    // No Undo would be lost with the answer.
+    expect(button(REGENERATE)).toBeInTheDocument()
+  })
+
+  it("says where to find the action once it is saved: on the toolbar, or in its menu", async () => {
+    const messages = [question("u1"), answer("a1", versionOf("v1", "Explain briefly."))]
+    await renderChat(messages, explain, ["explain"])
+    fireEvent.click(button(SAVE)!)
+    expect(await screen.findByText("sidePanel.chat.actionVersion.useFromMenu")).toBeInTheDocument()
+    cleanup()
+
+    await renderChat(messages, explain, [])
+    fireEvent.click(button(SAVE)!)
+    expect(await screen.findByText("sidePanel.chat.actionVersion.use")).toBeInTheDocument()
   })
 
   it("does not save over a change made on the options page since: it offers to try again", async () => {

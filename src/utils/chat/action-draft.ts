@@ -13,8 +13,9 @@ import {
   isSelectionOutputField,
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
+import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import { isAnnotationField } from "@/utils/layout-host/slots"
-import { CARD_PLACES, describeCard, MARKED_CARDS, readCardSlots } from "./action-look"
+import { CARD_PLACES, describeCard, drawsMarks, MARKED_CARDS, readCardSlots } from "./action-look"
 
 // How Chat's model reads an AI action (`read_actions`) and changes one
 // (`draft_action`): as its name, its instructions, the parts of its answer and
@@ -26,7 +27,7 @@ type Field = SelectionToolbarCustomActionOutputField
 /** The most output fields the server takes for one action. */
 const MAX_PARTS = 32
 
-/** An action as `read_actions` gives it to the model: all that `draft_action` can change. */
+/** An action as `read_actions` gives it to the model: all that `draft_action` can change but its icon. */
 export function describeAction(action: ActionDefinition): string {
   const parts = action.outputSchema.map((field, index) => {
     const what = isSelectionOutputField(field)
@@ -48,7 +49,8 @@ export function describeAction(action: ActionDefinition): string {
 }
 
 export type ActionDraftResult =
-  | { ok: true; action: ActionDefinition }
+  /** `dropped`: the names of the parts that went with the card that drew them, which no one asked for. */
+  | { ok: true; action: ActionDefinition; dropped: string[] }
   /** What the model has to do differently, a line each. */
   | { ok: false; problems: string[] }
 
@@ -96,6 +98,16 @@ function placesOf(find: string, source: string): [start: number, end: number][] 
   )
 }
 
+/** The text without what is from `start` to `end`: a line taken out whole goes with its line break. */
+function cutOut(source: string, start: number, end: number): string {
+  const [before, after] = [source.slice(0, start), source.slice(end)]
+  if (before === "" || before.endsWith("\n")) {
+    if (after.startsWith("\n")) return before + after.slice(1)
+    if (after === "") return before.slice(0, -1)
+  }
+  return before + after
+}
+
 /** The action's instructions and message after the model's edits, each made in the one place it names. */
 function editTexts(
   { systemPrompt, prompt, outputSchema }: ActionDefinition,
@@ -106,7 +118,8 @@ function editTexts(
     const find = text(edit.find)?.trim() ?? ""
     const replace = text(edit.replace) ?? ""
     if (find === "") {
-      if (replace.trim()) systemPrompt = `${systemPrompt.trimEnd()}\n${replace.trim()}`.trim()
+      const added = replace.trim()
+      if (added) systemPrompt += systemPrompt && !systemPrompt.endsWith("\n") ? `\n${added}` : added
       continue
     }
     const inInstructions = placesOf(find, systemPrompt)
@@ -114,7 +127,9 @@ function editTexts(
     const found = inInstructions.length + inMessage.length
     if (found === 1) {
       const put = (source: string, [start, end]: [number, number]) =>
-        `${source.slice(0, start)}${replace}${source.slice(end)}`
+        replace.trim()
+          ? `${source.slice(0, start)}${replace}${source.slice(end)}`
+          : cutOut(source, start, end)
       if (inInstructions[0]) systemPrompt = put(systemPrompt, inInstructions[0])
       else prompt = put(prompt, inMessage[0]!)
       continue
@@ -131,7 +146,7 @@ function editTexts(
           : `edits: ${quote(find)} is not in the instructions. Copy it from them exactly.`,
     )
   }
-  return { systemPrompt: systemPrompt.trim(), prompt }
+  return { systemPrompt, prompt }
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -150,14 +165,57 @@ function moveAfter(fields: Field[], field: Field, name: string, problems: string
   return others.toSpliced(index + 1, 0, field)
 }
 
-/** The parts after the model's changes, and the old names of those it renamed. */
+/** A part that comes back into the answer, and the action that had it last. */
+interface PartBack {
+  field: Field
+  of: ActionDefinition
+}
+
+/**
+ * The part of this name the action had before, from the newest of `history`
+ * that has one: taken out and asked for again, it is the same part, with its
+ * id, which its links and its place on the card go by. None when it is still
+ * there under another name.
+ */
+function findPartBack(
+  name: string,
+  fields: readonly Field[],
+  history: readonly ActionDefinition[],
+): PartBack | undefined {
+  for (const of of history) {
+    const field = of.outputSchema.find((candidate) => sameName(candidate.name, name))
+    if (field) return fields.some(({ id }) => id === field.id) ? undefined : { field, of }
+  }
+  return undefined
+}
+
+/** The parts with one that comes back in its old place: after the last of those it stood behind. */
+function putBack(fields: readonly Field[], field: Field, { outputSchema }: ActionDefinition) {
+  const before = outputSchema.slice(
+    0,
+    outputSchema.findIndex(({ id }) => id === field.id),
+  )
+  const index = fields.findLastIndex(({ id }) => before.some((other) => other.id === id))
+  return fields.toSpliced(index + 1, 0, field)
+}
+
+interface ChangedParts {
+  fields: Field[]
+  /** The old names of those the model renamed. */
+  renamed: string[]
+  back: PartBack[]
+}
+
+/** The parts after the model's changes. `history` is how the action was, newest first. */
 function changeParts(
   outputSchema: readonly Field[],
   changes: Record<string, unknown>[],
+  history: readonly ActionDefinition[],
   problems: string[],
-): { fields: Field[]; renamed: string[] } {
+): ChangedParts {
   let fields = [...outputSchema]
   const renamed: string[] = []
+  const back: PartBack[] = []
   for (const change of changes) {
     const name = text(change.name)?.trim()
     if (!name) {
@@ -176,6 +234,7 @@ function changeParts(
       continue
     }
     let next: Field
+    const partBack = field ? undefined : findPartBack(name, fields, history)
     if (field) {
       if (description && isAnnotationField(field)) {
         problems.push(
@@ -190,6 +249,16 @@ function changeParts(
       }
       if (next.name !== field.name) renamed.push(field.name)
       fields = fields.map((candidate) => (candidate === field ? next : candidate))
+    } else if (partBack) {
+      const { field: old, of } = partBack
+      const isFixed = isAnnotationField(old) || isSelectionOutputField(old)
+      next = {
+        ...old,
+        ...(newName && { name: newName }),
+        ...(description && !isFixed && { description }),
+      }
+      fields = putBack(fields, next, of)
+      back.push({ field: next, of })
     } else {
       if (!description) {
         problems.push(
@@ -204,11 +273,13 @@ function changeParts(
     if (after !== undefined) fields = moveAfter(fields, next, after, problems)
   }
 
-  if (getModelOutputFields(fields).length === 0) {
-    problems.push("parts: the answer needs at least one part.")
+  if (fields.length > MAX_PARTS && fields.length > outputSchema.length) {
+    problems.push(`parts: an answer has at most ${MAX_PARTS} parts.`)
   }
-  if (fields.length > MAX_PARTS) problems.push(`parts: an answer has at most ${MAX_PARTS} parts.`)
+  const had = history.flatMap((action) => action.outputSchema)
   for (const field of fields) {
+    // An action on the user's own AI may have names that Built-in AI does not take.
+    if (had.some(({ id, name }) => id === field.id && name === field.name)) continue
     if (
       !HostedAiOutputFieldSchema.shape.name.safeParse(field.name).success ||
       LAYOUT_RESERVED_FIELD_NAMES.some((name) => name === field.name)
@@ -219,20 +290,38 @@ function changeParts(
       problems.push(`parts: two parts are named ${quote(field.name)}. Give each its own name.`)
     }
   }
-  return { fields, renamed }
+  return { fields, renamed, back }
 }
 
 /**
- * The dictionary card for the parts there are now: each stays where it was,
- * but for those the model puts somewhere (`card`, a part's name by place).
- * Null when nothing is left for its heading or its main text.
+ * The marks that went with this sentence when it left the dictionary card, for
+ * when it is back. None while the card has it: its marks are there, or the user
+ * took them out.
+ */
+function marksOn(
+  sentenceId: string,
+  [base, ...earlier]: readonly ActionDefinition[],
+): PartBack | undefined {
+  const sentenceOf = (action: ActionDefinition | undefined) =>
+    readCardSlots(action?.layout)?.context
+  if (sentenceOf(base) === sentenceId) return undefined
+  const of = earlier.find((action) => sentenceOf(action) === sentenceId)
+  const field = of?.outputSchema.find(({ id }) => id === readCardSlots(of.layout)?.contextTerm)
+  return of && field && { field, of }
+}
+
+/**
+ * The dictionary card for the parts there are now, and those parts: each stays
+ * where it was, but for those the model puts somewhere (`card`, a part's name
+ * by place). Null when nothing is left for its heading or its main text.
  */
 function buildCard(
-  fields: readonly Field[],
+  fields: Field[],
   current: CardSlots,
   card: Record<string, unknown>,
+  history: readonly ActionDefinition[],
   problems: string[],
-): string | null {
+): { layout: string; fields: Field[] } | null {
   const slots = new Map<DictionarySlot, string>()
   for (const [slot, id] of Object.entries(current) as [DictionarySlot, string][]) {
     if (fields.some((field) => field.id === id)) slots.set(slot, id)
@@ -248,7 +337,69 @@ function buildCard(
     for (const [slot, id] of slots) if (id === field.id) slots.delete(slot)
     slots.set(CARD_PLACES[place as CardPlace], field.id)
   }
-  return buildDictionaryLayout({ slots: Object.fromEntries(slots) })
+  const marks = slots.has("contextTerm") ? undefined : marksOn(slots.get("context") ?? "", history)
+  if (marks) {
+    slots.set("contextTerm", marks.field.id)
+    fields = putBack(fields, marks.field, marks.of)
+  }
+  const layout = buildDictionaryLayout({ slots: Object.fromEntries(slots) })
+  return layout === null ? null : { layout, fields }
+}
+
+/** The action's look for the parts there are now, and those parts, with the marks the look draws. */
+function changeLook(
+  base: ActionDefinition,
+  args: Readonly<Record<string, unknown>>,
+  { fields, renamed, back }: ChangedParts,
+  history: readonly ActionDefinition[],
+  problems: string[],
+): { layout: string | undefined; fields: Field[] } {
+  const { layout } = base
+  const isList = resolveActionLayout(base) === DEFAULT_LAYOUT
+  const cardsBack = back.map(({ field, of }) => ({
+    id: field.id,
+    slots: readCardSlots(of.layout) ?? {},
+  }))
+  const cardSlots =
+    readCardSlots(layout) ??
+    // Without its heading or its main text the card became a list, and is a card again with it.
+    (isList &&
+      cardsBack.find(({ id, slots }) => id === slots.term || id === slots.definition)?.slots)
+  // A part that comes back takes its place on the card again, unless another has it now.
+  const slots: CardSlots = {
+    ...Object.fromEntries(
+      cardsBack.flatMap((card) => Object.entries(card.slots).filter(([, id]) => id === card.id)),
+    ),
+    ...cardSlots,
+  }
+
+  // Models pass an empty one with `list`, too.
+  const placed = isRecord(args.card) && Object.values(args.card).some(text) ? args.card : null
+  if (placed) {
+    const card = buildCard(fields, slots, placed, history, problems)
+    if (card) return card
+    const missing = ["heading", "main"].filter((place) => !text(placed[place]))
+    problems.push(
+      `card: it needs the name of a part in ${missing.map((place) => `\`${place}\``).join(" and ") || "`heading` and `main`"}. Add one in \`parts\` if none fits.`,
+    )
+    return { layout, fields }
+  }
+  if (args.list === true) return { layout: DEFAULT_LAYOUT, fields }
+  if (cardSlots) {
+    return buildCard(fields, slots, {}, history, problems) ?? { layout: DEFAULT_LAYOUT, fields }
+  }
+  // The marks of a text are drawn by a card made for them, which comes back with them.
+  const marksAreBack = isList && back.some(({ field }) => isAnnotationField(field))
+  if (marksAreBack || MARKED_CARDS.some((build) => build(base.outputSchema) === layout)) {
+    const marked = MARKED_CARDS.flatMap((build) => build(fields) ?? [])[0]
+    return { layout: marked ?? DEFAULT_LAYOUT, fields }
+  }
+  for (const oldName of renamed.filter((old) => layout?.includes(old))) {
+    problems.push(
+      `parts: the action's card has a design of its own that shows ${quote(oldName)} by its name, so the part cannot be renamed here. Leave its name as it is, and tell the user that they can rename it in Read Frog's options.`,
+    )
+  }
+  return { layout, fields }
 }
 
 const TOKENS = SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS.map(
@@ -274,10 +425,13 @@ const readsText = (texts: readonly string[]) =>
 /**
  * The action with the model's changes (`draft_action`'s arguments) made in it,
  * or what is wrong with them. Whatever the arguments leave out stays as it was.
+ * `earlier` is how the action was before `base` in the chat, newest first: a
+ * part that was taken out since comes back from there.
  */
 export function applyActionDraft(
   base: ActionDefinition,
   args: Readonly<Record<string, unknown>>,
+  earlier: readonly ActionDefinition[] = [],
 ): ActionDraftResult {
   const problems: string[] = []
   const name = text(args.name)?.trim() || base.name
@@ -287,32 +441,21 @@ export function applyActionDraft(
     records(args.edits),
     problems,
   )
-  const { fields, renamed } = changeParts(base.outputSchema, records(args.parts), problems)
+  const history = [base, ...earlier]
+  const parts = changeParts(base.outputSchema, records(args.parts), history, problems)
+  const { layout, fields } = changeLook(base, args, parts, history, problems)
 
-  const cardSlots = readCardSlots(base.layout)
-  let { layout } = base
-  const placed = isRecord(args.card) ? args.card : null
-  if (placed) {
-    const card = buildCard(fields, cardSlots ?? {}, placed, problems)
-    if (card === null) {
-      const missing = ["heading", "main"].filter((place) => !text(placed[place]))
-      problems.push(
-        `card: it needs the name of a part in ${missing.map((place) => `\`${place}\``).join(" and ") || "`heading` and `main`"}. Add one in \`parts\` if none fits.`,
-      )
-    }
-    layout = card ?? layout
-  } else if (args.list === true) {
-    layout = DEFAULT_LAYOUT
-  } else if (cardSlots) {
-    layout = buildCard(fields, cardSlots, {}, problems) ?? DEFAULT_LAYOUT
-  } else if (MARKED_CARDS.some((build) => build(base.outputSchema) === layout)) {
-    layout = MARKED_CARDS.flatMap((build) => build(fields) ?? [])[0] ?? DEFAULT_LAYOUT
-  } else {
-    for (const oldName of renamed.filter((old) => layout?.includes(old))) {
-      problems.push(
-        `parts: the action's card has a design of its own that shows ${quote(oldName)} by its name, so the part cannot be renamed here. Leave its name as it is, and tell the user that they can rename it in Read Frog's options.`,
-      )
-    }
+  // Marks are JSON, which any other card would show as it is: they go with the
+  // card that drew them. Where the user had them in a list before, they stay.
+  const dropped = fields.filter(
+    (field) =>
+      isAnnotationField(field) &&
+      !drawsMarks(layout, field.id) &&
+      (drawsMarks(base.layout, field.id) || !base.outputSchema.some(({ id }) => id === field.id)),
+  )
+  const outputSchema = fields.filter((field) => !dropped.includes(field))
+  if (getModelOutputFields(outputSchema).length === 0) {
+    problems.push("parts: the answer needs at least one part.")
   }
 
   if (!name) problems.push("name: a new action needs one.")
@@ -323,11 +466,11 @@ export function applyActionDraft(
     icon,
     systemPrompt,
     prompt,
-    outputSchema: fields,
+    outputSchema,
     ...(layout !== undefined && { layout }),
   }
   // What the user's own action had before is theirs.
-  const before = new Set(unknownTokens(textsOf(base)))
+  const before = new Set(unknownTokens(history.flatMap(textsOf)))
   const unknown = unknownTokens(textsOf(action)).filter((token) => !before.has(token))
   if (unknown.length > 0) {
     problems.push(`There is no ${unknown.join(", ")}. Use only ${TOKENS.join(", ")}.`)
@@ -336,5 +479,7 @@ export function applyActionDraft(
     problems.push("The action must read the selected text: keep {{selection}} in it.")
   }
 
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, action }
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, action, dropped: dropped.map((field) => field.name) }
 }
