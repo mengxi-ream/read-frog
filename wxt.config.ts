@@ -76,9 +76,12 @@ export default defineConfig({
       "scripting",
       "webNavigation",
       // Manga translation fetches a page's picture with the Referer the page's own request
-      // has, which many manga sites require (background/manga/fetch-image.ts). No warning: it
-      // acts only where the host permissions below already reach. Safari applies no such rule
-      // to an extension's own requests, so its manifest leaves it out.
+      // has, which many manga sites require (background/manga/fetch-image.ts), and where a site
+      // refuses the background all the same, lets the page read that one picture for a moment
+      // (background/manga/read-leave.ts). No warning: it acts only where the host permissions
+      // below already reach. Safari's manifest leaves it out, as neither works there: it applies
+      // no such rule to an extension's own requests, and takes one that changes an answer's
+      // headers without applying it (27.2).
       ...(browser !== "safari" ? ["declarativeNetRequestWithHostAccess"] : []),
       ...(browser !== "firefox" && browser !== "safari" ? ["offscreen", "sidePanel"] : []),
     ],
