@@ -530,7 +530,37 @@
   --rf-ring-flash-ring: color-mix(in oklab, var(--rf-destructive) 40%, transparent);
 }
 
+/* On a phone, all of a panel whose buttons stand side by side grows, as `touch-scale-125`: there is
+   no room between them to lend a finger, and grown together they stay aligned. Lengths inside it
+   grow too, so one measured outside, as `--available-height` is, divides by `--touch-scale`. */
+@utility touch-scale-* {
+  &:is(.touch *) {
+    --touch-scale: calc(--value(integer) / 100);
+    zoom: var(--touch-scale);
+  }
+}
+
+/* For what isn't a <button>, the height every button takes a finger in below. */
+@utility touch-target {
+  &:is(.touch *):not([class*="touch-scale-"] *)::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
 @layer base {
+  /* On a phone, a button takes a finger within 44px of its middle and looks as it does on a
+     computer. Only `inset`: with a width, height or transform here, a component's own
+     `after:-inset-*` would shrink. */
+  .touch button {
+    position: relative;
+  }
+  .touch button:not([class*="touch-scale-"] *)::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
   * {
     @apply border-border outline-ring/50;
   }
