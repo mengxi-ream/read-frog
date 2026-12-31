@@ -38,7 +38,7 @@ import {
 } from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown, ownSize } from "./page-geometry"
-import { LoadedPictures, pagesAfter, pictureId } from "./pictures-ahead"
+import { areTogether, LoadedPictures, pagesAfter, pictureId } from "./pictures-ahead"
 import {
   isNextPageSize,
   isPageFile,
@@ -352,7 +352,10 @@ export class MangaController {
   private readonly loaded = new LoadedPictures(() => this.onLoadedAhead())
   /** The next pages are looked for among what the site has loaded: too few are in the document. */
   private looksPast = false
-  /** By `pictureId`, the key each picture that `picturesAhead` found was first known by. */
+  /**
+   * By `pictureId`, the key by which each picture that `picturesAhead` found, and each page it found
+   * them for, was first known.
+   */
   private readonly firstKeys = new Map<string, string>()
   /**
    * The pages the reader closed, by `keptAs`: they stay as they are until manga translation
@@ -647,7 +650,11 @@ export class MangaController {
 
   /** The site loaded a picture that may be one of the next pages. */
   private onLoadedAhead() {
-    if (this.looksPast) this.lookAgain()
+    if (!this.looksPast) return
+    // Or it is on the page that comes in now. Until a scan finds that page, the picture counts as
+    // one the site shows besides, and what is under way for it would be let go of.
+    this.scan()
+    this.lookAgain()
   }
 
   private onScroll = () => this.scheduleAlign(true)
@@ -1457,14 +1464,16 @@ export class MangaController {
         this.loaded.after(key, count, shown, isPageAfter) ??
         [],
     )
-    const hasNumbers = hidden.some((image) => steps.get(image) !== null)
+    // One that is no step away is a copy of the page on screen, and tells nothing of the others.
+    const hasNumbers = hidden.some((image) => (steps.get(image) ?? 0) !== 0)
     const found =
       numbered.length > 0 || hasNumbers
         ? numbered
         : this.nextInOrder(hidden, shown, isPageSize).filter(isPageAfter)
     if (found.length === 0) return []
-    for (const name of [key, ...found.map((image) => pageKey(image)!)]) {
-      if (!this.firstKeys.has(pictureId(name))) this.firstKeys.set(pictureId(name), name)
+    for (const name of [...known.map((page) => page.key), ...found.map(pageKey)]) {
+      if (name === null || this.firstKeys.has(pictureId(name))) continue
+      this.firstKeys.set(pictureId(name), name)
     }
     return found
       .slice(0, PAGES_AHEAD)
@@ -1597,7 +1606,7 @@ export class MangaController {
         this.post({ type: "priority", id: picture.job, priority })
       }
     }
-    if (!isTurning) this.tidyAhead(seen)
+    if (!isTurning) this.tidyAhead()
     const onScreen = [...wanted.keys()].filter(isOnScreen)
     for (const page of onScreen) if (this.isUntried(page)) void this.start(page)
     let tokens = this.tokensForAhead(onScreen)
@@ -1610,13 +1619,24 @@ export class MangaController {
     this.emit()
   }
 
-  /** Lets the pictures go that the reader, now at `page`, has no use for any more. */
-  private tidyAhead(page: Page | undefined) {
-    for (const [key, picture] of [...this.ahead]) {
-      if (picture.priority !== null) continue
-      // As the pages of a chapter that the reader left, which the site takes out of the document.
-      const isElsewhere = !!page && pagesAfter(page.key, picture.key) === null
-      if (isElsewhere || !isTried(picture)) this.forget(key, picture)
+  /**
+   * Lets the pictures go that the reader has no use for any more. One that `picturesAhead` could
+   * find again stays, or a skipped one would be asked for without end.
+   */
+  private tidyAhead() {
+    const rest = [...this.ahead].filter(([, { priority }]) => priority === null)
+    if (rest.length === 0 || !this.site) return
+    const names = this.pointedAt(this.site).map(pageKey)
+    const inDocument = new Set(names.map((name) => name && pictureId(name)))
+    const pages = [...this.pages.values()]
+    for (const [key, picture] of rest) {
+      // Of a chapter that the reader left. Out of the document alone doesn't tell: a site may take
+      // the address off a page as soon as the reader is some pages on.
+      const isLeft =
+        pages.length > 0 &&
+        !inDocument.has(pictureId(key)) &&
+        !pages.some((page) => areTogether(page.key, key))
+      if (isLeft || !isTried(picture)) this.forget(key, picture)
     }
   }
 

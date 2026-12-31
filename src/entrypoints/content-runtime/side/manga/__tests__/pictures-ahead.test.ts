@@ -44,6 +44,17 @@ describe("the number in a picture's name", () => {
     expect(pictureId(at("a.example/3.jpg?cid=77&key=fedcba9876543210"))).toBe(picture)
     expect(pictureId(at("a.example/3.jpg?cid=78&key=0123456789abcdef"))).not.toBe(picture)
   })
+
+  // Taken for the same, a page would show the translation of the other.
+  it.each([
+    "chapter=65a1f0c2b7d94e3f8a6b1c2d",
+    "id=1735689600",
+    "url=https%3A%2F%2Fa.example%2F9",
+    "key=12",
+  ])("tells two pictures apart by %s", (query) => {
+    const picture = pictureId(at(`a.example/3.jpg?${query}`))
+    expect(pictureId(at(`a.example/3.jpg?${query.slice(0, -1)}7`))).not.toBe(picture)
+  })
 })
 
 describe("the pictures a site has loaded", () => {

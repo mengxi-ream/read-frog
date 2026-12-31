@@ -7,10 +7,13 @@ import { isLoaded } from "./capture"
 
 const PICTURE_FILE = /\.(?:avif|gif|jpe?g|png|webp)$/i
 /**
- * A value this long in an address is a token, and may be another one each time the site asks for the
- * same picture. A shorter one, such as a chapter's number, may be all that tells two pictures apart.
+ * The names of what signs an address, which may be another one each time the site asks for the same
+ * picture. A value by any other name, or a short one, may be all that tells two pictures apart, such
+ * as a chapter's number: left out, a page would show the translation of another.
  */
-const TOKEN_LENGTH = 10
+const SIGNATURE =
+  /^(?:key|token|sig|sign|signature|expires|auth_key|policy|key-pair-id|x-(?:amz|goog)-.+)$/i
+const SIGNATURE_LENGTH = 10
 /** Pictures kept at hand, for a reader who turns back and forth. */
 const MAX_HELD = 24
 
@@ -24,24 +27,30 @@ interface PictureName {
   id: string
 }
 
-/** Reads the name in a picture's key (`pageKey`); null without an address, or a number in it. */
-function nameOf(key: string | null): PictureName | null {
+/** Reads the address in a picture's key (`pageKey`); null without one. */
+function addressIn(key: string | null) {
   const address = key?.match(/^img:(https?:\S+)$/)?.[1]
   if (!address) return null
-  let path: string
-  let url: URL
   try {
-    url = new URL(address)
-    path = decodeURIComponent(url.pathname)
+    const { hostname, pathname, searchParams } = new URL(address)
+    const path = decodeURIComponent(pathname)
+    const at = path.lastIndexOf("/") + 1
+    const folder = hostname.replace(/\d+/g, "#") + path.slice(0, at)
+    return { folder, file: path.slice(at).replace(PICTURE_FILE, ""), searchParams }
   } catch {
     return null
   }
-  const at = path.lastIndexOf("/") + 1
-  const folder = url.hostname.replace(/\d+/g, "#") + path.slice(0, at)
-  const file = path.slice(at).replace(PICTURE_FILE, "")
-  const numbers = file.match(/\d+/g)
-  if (!numbers) return null
-  const query = [...url.searchParams].filter(([, value]) => value.length < TOKEN_LENGTH)
+}
+
+/** Reads the name in a picture's key; null without an address, or a number in it. */
+function nameOf(key: string | null): PictureName | null {
+  const address = addressIn(key)
+  const numbers = address?.file.match(/\d+/g)
+  if (!address || !numbers) return null
+  const { folder, file, searchParams } = address
+  const query = [...searchParams].filter(
+    ([parameter, value]) => value.length < SIGNATURE_LENGTH || !SIGNATURE.test(parameter),
+  )
   return {
     folder,
     words: file.replace(/\d+/g, "#"),
@@ -56,18 +65,25 @@ function pagesBetween(from: PictureName, to: PictureName): number | null {
   return at === -1 ? 0 : Number(to.numbers[at]) - Number(from.numbers[at])
 }
 
-/** Tells the picture of `key` by its file, whatever token its address has; else it is the key. */
+/** Tells the picture of `key` by its file, however its address is signed; else it is the key. */
 export function pictureId(key: string): string {
   return nameOf(key)?.id ?? key
 }
 
 /**
  * How many pages the picture of `other` comes after that of `key`, by the numbers in their names:
- * below zero when it comes before, null when they aren't pages of one chapter.
+ * below zero when it comes before, null when the names don't tell. They are of two chapters then, or
+ * of one that names its pages with hashes, or has each in a folder of its own.
  */
 export function pagesAfter(key: string | null, other: string | null): number | null {
   const [from, to] = [nameOf(key), nameOf(other)]
   return from && to && pagesBetween(from, to)
+}
+
+/** Whether the files of two pictures lie in one folder, as most sites have those of a chapter. */
+export function areTogether(key: string | null, other: string | null): boolean {
+  const folder = addressIn(key)?.folder
+  return folder !== undefined && folder === addressIn(other)?.folder
 }
 
 /** The pictures the site has loaded, in the document or out of it. */
