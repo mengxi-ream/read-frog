@@ -62,6 +62,11 @@ describe("searchMangaSites", () => {
     ],
     ["a mobile page's address", "https://m.webtoons.com/en/x", ["WEBTOON", "webtoons.com"]],
     [
+      "an address without its ending yet",
+      "https://www.shonenjumpplus",
+      ["少年ジャンプ＋", "shonenjumpplus.com"],
+    ],
+    [
       "a page's address, where only the mobile site has a rule",
       "https://m.fanfox.net/manga/x/v01/c001/1.html",
       ["Manga Fox", "m.fanfox.net"],

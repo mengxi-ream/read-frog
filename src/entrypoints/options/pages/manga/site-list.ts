@@ -85,7 +85,8 @@ export function searchMangaSites(
 ): readonly MangaSiteGroup[] {
   const text = fold(query)
   if (!text) return groups
-  const typed = toAddress(query.trim().toLowerCase())
+  // Also a `www.` that no ending follows yet: no address here has one.
+  const typed = toAddress(query.trim().toLowerCase()).replace(/^www\d?\./, "")
   const isPage = query.includes("/")
   const isFound = (address: string) =>
     urlMatchesPattern(`https://${typed}/`, `*.${address}`) ||
