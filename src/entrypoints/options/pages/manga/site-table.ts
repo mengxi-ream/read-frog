@@ -251,6 +251,7 @@ export const MANGA_SITES: Record<MangaSiteGroupId, readonly SiteEntry[]> = {
     ["Cartoon Porn Comics", "cartoonporn.to"],
     ["E-Hentai", "e-hentai.org"],
     ["e621", "e621.net"],
+    ["ExHentai", "exhentai.org"],
     ["ガールズエッチコミックス", "girls-h-comics.com"],
     ["Hanime1", "hanime1.me", "hanimeone.me"],
     ["HentaiPaw", "hentaipaw.com", "ja.hentaipaw.com"],

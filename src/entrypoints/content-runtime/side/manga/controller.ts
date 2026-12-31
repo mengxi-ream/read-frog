@@ -51,6 +51,7 @@ import {
   PRINT_KEY,
   wasHurried,
 } from "./capture"
+import { NextPages } from "./next-pages"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown, ownSize } from "./page-geometry"
 import {
@@ -439,11 +440,12 @@ export class MangaController {
    */
   private readonly ahead = new Map<string, Picture>()
   private readonly loaded = new LoadedPictures(() => this.onLoadedAhead())
-  /** The next pages are looked for among what the site has loaded: too few are in the document. */
+  private readonly nextPages = new NextPages(() => this.onLoadedAhead())
+  /** The next pages are looked for past those in the document: too few are there. */
   private looksPast = false
   /**
    * By `pictureId`, the key by which each picture that `picturesAhead` found, and each page it found
-   * them for, was first known.
+   * them for, was first known, also where the page shows it by another address (`recognize`).
    */
   private readonly firstKeys = new Map<string, string>()
   /**
@@ -606,8 +608,12 @@ export class MangaController {
     if (!isPicked) this.forgetPick()
     // Before the server has let the account in: what the site clears from the browser's list till
     // then would never be heard of.
-    if (site) this.loaded.watch()
-    else this.loaded.stop()
+    if (site) {
+      this.loaded.watch()
+    } else {
+      this.loaded.stop()
+      this.nextPages.stop()
+    }
     if (!site || !this.allowed) {
       this.stopWatching()
       this.forgetAhead()
@@ -766,7 +772,7 @@ export class MangaController {
     else this.onLoadedAhead()
   }
 
-  /** The site loaded a picture that may be one of the next pages. */
+  /** A picture that may be one of the next pages has loaded, or another page may be asked for. */
   private onLoadedAhead() {
     if (!this.looksPast) return
     // Or it is on the page that comes in now. Until a scan finds that page, the picture counts as
@@ -805,7 +811,9 @@ export class MangaController {
       // The reader has to stay on a page they turned to as on one they scrolled to.
       if (turned) this.awaitStay()
     }
-    if (!look || !this.showing || !this.isUntried(page)) return
+    if (!look) return
+    this.recognize(page)
+    if (!this.showing || !this.isUntried(page)) return
     if (!this.showKept(page)) this.lookAgain()
   }
 
@@ -1010,6 +1018,7 @@ export class MangaController {
         page = this.addPage(element)
         // Translated before the reader turned to it, it needs no wait for them to stay.
         const isNamed = page.key !== null && isLoaded(element)
+        if (isNamed) this.recognize(page)
         if (this.showing && isNamed && this.isUntried(page)) this.showKept(page)
         changed = true
       } else if (!(element instanceof HTMLCanvasElement) && pageKey(element) !== page.key) {
@@ -1629,6 +1638,8 @@ export class MangaController {
     const wanted = new Map<Picture, number>()
     const ordered = this.orderedPages().filter((page) => !page.skipped)
     const onScreen = ordered.filter((page) => page.onScreen)
+    // The browser may tell that a picture is there before its `load` does (`onPicture`).
+    for (const page of onScreen) this.recognize(page)
     let next: number
     if (onScreen.length > 0) {
       this.noneShownSince = null
@@ -1668,7 +1679,8 @@ export class MangaController {
 
   /**
    * The pictures of the pages after `known` that the site has loaded and doesn't show, the next one
-   * first. No page is asked of the site that it hasn't loaded by itself.
+   * first. The site is asked for none it hasn't loaded by itself, but where its rule says so
+   * (`nextPages`).
    */
   private picturesAhead(known: Page[]): Picture[] {
     const { site } = this
@@ -1715,10 +1727,15 @@ export class MangaController {
     )
     // One that is no step away is a copy of the page on screen, and tells nothing of the others.
     const hasNumbers = hidden.some((image) => (steps.get(image) ?? 0) !== 0)
-    const found =
+    const onPage =
       numbered.length > 0 || hasNumbers
         ? numbered
         : this.nextInOrder(hidden, shown, isPageSize).filter(isPageAfter)
+    // Safari counts what `nextPages` has loaded among what the site has: to go by that where the
+    // files are numbered would end at the last one asked for.
+    const found = site.nextPage
+      ? this.nextPages.after(shown, site, PAGES_AHEAD).filter(isPageAfter)
+      : onPage
     if (found.length === 0) return []
     for (const name of [...known.map((page) => page.key), ...found.map(pageKey)]) {
       if (name === null || this.firstKeys.has(pictureId(name))) continue
@@ -1765,6 +1782,17 @@ export class MangaController {
    */
   private keptAs(key: string): string {
     return this.firstKeys.get(pictureId(key)) ?? key
+  }
+
+  /**
+   * A page whose picture was found ahead of the reader may show it by another address by now: it goes
+   * by the one it was found by.
+   */
+  private recognize({ element, key }: Page) {
+    if (!this.site?.nextPage || !(element instanceof HTMLImageElement)) return
+    if (key === null || this.firstKeys.has(pictureId(key))) return
+    const found = this.nextPages.find(element, this.site)
+    if (found) this.firstKeys.set(pictureId(key), this.keptAs(pageKey(found)!))
   }
 
   private everyPicture(): Picture[] {
@@ -1880,8 +1908,10 @@ export class MangaController {
     const pages = [...this.pages.values()]
     for (const [key, picture] of rest) {
       // Of a chapter that the reader left. Out of the document alone doesn't tell: a site may take
-      // the address off a page as soon as the reader is some pages on.
+      // the address off a page as soon as the reader is some pages on. One that has an address for
+      // each page may have each of its files in a folder of its own.
       const isLeft =
+        !this.site.nextPage &&
         pages.length > 0 &&
         !inDocument.has(pictureId(key)) &&
         !pages.some((page) => areTogether(page.key, key))
@@ -2616,6 +2646,7 @@ export class MangaController {
     this.stopAsking()
     this.stopWatching()
     this.loaded.stop()
+    this.nextPages.stop()
     this.forgetAhead()
     for (const page of [...this.pages.values()]) this.removePage(page)
     this.site = null

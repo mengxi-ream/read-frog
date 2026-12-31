@@ -18,6 +18,7 @@ export const UNRULED_SITE: MangaSite = {
   rightToLeft: null,
   holder: null,
   curtain: null,
+  nextPage: null,
   ignoreSources: [],
 }
 

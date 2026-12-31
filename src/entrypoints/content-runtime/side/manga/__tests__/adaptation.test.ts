@@ -147,6 +147,7 @@ const BROKEN_RULE: MangaSite = {
   rightToLeft: null,
   holder: null,
   curtain: null,
+  nextPage: null,
   ignoreSources: [],
 }
 
