@@ -22,6 +22,8 @@ const HOVER_HANDLERS = /\bon(?:Mouse|Pointer)(?:Enter|Over)=/
 
 /** Files where that is fine, and what a phone has instead. */
 const CLASS_EXCEPTIONS: Record<string, string> = {
+  "components/ui/selection-popover/index.tsx":
+    "the grip; the window is dragged by all of its header",
   "entrypoints/content-runtime/selection/selection-toolbar/close-button.tsx":
     "not rendered on a phone, whose ⋮ menu has the choices",
   "entrypoints/content-runtime/side/components/pdf-viewer-button/index.tsx":

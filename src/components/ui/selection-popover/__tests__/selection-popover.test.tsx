@@ -495,6 +495,15 @@ describe("selectionPopover", () => {
     })
   })
 
+  // Rnd writes its own prop over the `style` it is given.
+  it("leaves the text it is about in sight on a phone, by the height Rnd itself is given", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    renderPopover()
+    expect(latestRndProps?.maxHeight).toContain("65%")
+  })
+
   it("configures react-rnd with drag handle and eight resize directions", () => {
     const { element } = renderPopover()
     mockRect(element, { left: 120, top: 140, width: 500, height: 220 })

@@ -537,6 +537,8 @@ function SelectionPopoverShell({
     },
     [forwardedRef, rndRef],
   )
+  // On a phone the text it is about stays in sight above it, where there is height for both.
+  const maxHeight = opensFromBottom() ? "max(65%, min(100%, 20rem))" : "100%"
 
   return (
     <Rnd
@@ -551,7 +553,7 @@ function SelectionPopoverShell({
       // popover's own CSS pixels, which 100vw and 100vh are not on a page that
       // zooms itself. Rnd and re-resizable read a percentage against it too.
       maxWidth="100%"
-      maxHeight="100%"
+      maxHeight={maxHeight}
       dragHandleClassName={SELECTION_POPOVER_DRAG_HANDLE_CLASS}
       cancel={SELECTION_POPOVER_NO_DRAG_SELECTOR}
       // react-draggable's hack clears the page's selection a frame after a drag
@@ -582,8 +584,7 @@ function SelectionPopoverShell({
         ...style,
         opacity: "var(--rf-selection-opacity, 1)",
         maxWidth: "100%",
-        // On a phone the text it is about stays in sight above it, where there is height for both.
-        maxHeight: opensFromBottom() ? "max(65%, min(100%, 20rem))" : "100%",
+        maxHeight,
       }}
       onDragStart={() => {
         handleDragStart()
@@ -774,7 +775,7 @@ function SelectionPopoverHeader({
             <div
               className={cn(
                 "absolute top-0 left-1/2 -translate-x-1/2 p-1 transition-all duration-200",
-                isDragging ? "opacity-100" : "opacity-0 group-hover:opacity-100 touch:opacity-100",
+                isDragging ? "opacity-100" : "opacity-0 group-hover:opacity-100",
               )}
             >
               <IconGripHorizontal className="size-4" />
