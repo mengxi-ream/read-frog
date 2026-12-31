@@ -19,10 +19,10 @@ describe("setupUninstallSurvey", () => {
 
   // The website reads these parameters by name and saves them with the answer.
   it.each([
-    { uiLocale: "zh-CN", path: "/zh/uninstall" },
-    { uiLocale: "zh-TW", path: "/zh-TW/uninstall" },
+    { uiLocale: "zh-CN", path: "/zh/survey/uninstall" },
+    { uiLocale: "zh-TW", path: "/zh-TW/survey/uninstall" },
     // The website isn't in Azerbaijani.
-    { uiLocale: "az", path: "/en/uninstall" },
+    { uiLocale: "az", path: "/en/survey/uninstall" },
   ] as const)("opens $path for $uiLocale and says what it ran on", async ({ uiLocale, path }) => {
     getUiLocaleMock.mockReturnValue(uiLocale)
     vi.spyOn(browser.i18n, "getUILanguage").mockReturnValue("fr-CA")
@@ -40,6 +40,7 @@ describe("setupUninstallSurvey", () => {
     const url = new URL(setUninstallURL.mock.lastCall![0])
     expect(url.origin + url.pathname).toBe(env.WXT_WEBSITE_URL + path)
     expect(Object.fromEntries(url.searchParams)).toEqual({
+      from: "uninstall",
       rf_version: EXTENSION_VERSION,
       browser_type: "chrome",
       browser_version: "158.0.0.0",

@@ -54,14 +54,19 @@ function getUILang(): string {
 }
 
 /**
- * The website decides which survey this address leads to, so changing the
- * questions needs no release. It also knows who is signed in from its own
- * cookies: nothing about the account goes in the link.
+ * The survey in Ribbit that asks why the extension was removed. Its questions
+ * can't change once it is live: new ones take a new survey, and its key here.
  */
+const UNINSTALL_SURVEY_KEY = "uninstall"
+
 export async function setupUninstallSurvey() {
   const browserType = import.meta.env.BROWSER
 
-  const url = new URL(`/${resolveBlogLocale(getUiLocale())}/uninstall`, env.WXT_WEBSITE_URL)
+  // Nothing about the account goes in the link: the website knows who is signed
+  // in from its own cookies.
+  const path = `/${resolveBlogLocale(getUiLocale())}/survey/${UNINSTALL_SURVEY_KEY}`
+  const url = new URL(path, env.WXT_WEBSITE_URL)
+  url.searchParams.set("from", "uninstall")
   url.searchParams.set("rf_version", EXTENSION_VERSION)
   url.searchParams.set("browser_type", browserType)
   url.searchParams.set("browser_version", getBrowserVersion(browserType))
