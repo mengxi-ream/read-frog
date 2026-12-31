@@ -3279,8 +3279,9 @@ describe("a site on the reader's list of those translated as they open", () => {
         scrollTo(1)
         await vi.advanceTimersByTimeAsync(400)
         look("hidden")
-        // The rest of the chapter goes on loading.
+        // The chapter goes on loading.
         addPage(index)
+        pages()[1]!.dispatchEvent(new Event("load"))
         await vi.advanceTimersByTimeAsync(10_000)
       }
       expect(controller.getSnapshot().enabled).toBe(true)
