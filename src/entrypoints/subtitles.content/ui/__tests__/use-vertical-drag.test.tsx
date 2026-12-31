@@ -45,10 +45,10 @@ vi.mock("../use-controls-visible", async () => {
 })
 
 function SubtitlesBox() {
-  const { refs, positionStyle } = useVerticalDrag()
+  const { refs, windowStyle, positionStyle } = useVerticalDrag()
   return (
     // oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here
-    <div ref={refs.window}>
+    <div ref={refs.window} style={{ fontSize: windowStyle.fontSize }}>
       {/* oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here */}
       <div ref={refs.container} data-testid="box" style={positionStyle}>
         {/* oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here */}
@@ -81,7 +81,10 @@ function savedPosition(store: ReturnType<typeof createStore>) {
 }
 
 /** Mounts the box the way the subtitles do: in a shadow root whose host sits in the player. */
-function renderBox(store: ReturnType<typeof createStore>) {
+function renderBox(
+  store: ReturnType<typeof createStore>,
+  ui: Partial<React.ContextType<typeof SubtitlesUIContext>> = {},
+) {
   const player = document.createElement("div")
   player.getBoundingClientRect = () =>
     ({ top: 0, left: 0, right: 800, bottom: 500, width: 800, height: 500 }) as DOMRect
@@ -93,7 +96,7 @@ function renderBox(store: ReturnType<typeof createStore>) {
 
   render(
     <Provider store={store}>
-      <SubtitlesUIContext value={{} as React.ContextType<typeof SubtitlesUIContext>}>
+      <SubtitlesUIContext value={ui as React.ContextType<typeof SubtitlesUIContext>}>
         <SubtitlesBox />
       </SubtitlesUIContext>
     </Provider>,
@@ -232,6 +235,32 @@ describe("useVerticalDrag", () => {
       act(() => controls.setVisible(false))
       expect(box.style.bottom).toBe("0%")
       expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 0 })
+    })
+  })
+
+  describe("in a phone's low player", () => {
+    const phone = (minFontSize = 14) => ({
+      phonePlayer: { controlsLayer: "#controls", minFontSize },
+    })
+
+    it("rises only as far as the controls reach", () => {
+      const low = renderBox(createBoxStore({ position: { anchor: "bottom", percent: 4 } }), phone())
+      expect(low.style.bottom).toBe("10%")
+
+      const clear = renderBox(
+        createBoxStore({ position: { anchor: "bottom", percent: 30 } }),
+        phone(),
+      )
+      expect(clear.style.bottom).toBe("30%")
+    })
+
+    // 3% of the test player's 500px is 15px.
+    it.each([
+      [14, "15px"],
+      [18, "18px"],
+    ])("keeps the text at %ipx or more", (minFontSize, fontSize) => {
+      const box = renderBox(createBoxStore(), phone(minFontSize))
+      expect(box.parentElement!.style.fontSize).toBe(fontSize)
     })
   })
 })

@@ -882,6 +882,7 @@ const SETTING_ITEMS = [
   {
     sectionId: "subtitles-pause-on-hover",
     route: "/video-subtitles",
+    gate: "computer",
     titleKey: "options.videoSubtitles.preference.pauseOnHover.title",
     descriptionKey: "options.videoSubtitles.preference.pauseOnHover.description",
     pageKey: "options.videoSubtitles.title",

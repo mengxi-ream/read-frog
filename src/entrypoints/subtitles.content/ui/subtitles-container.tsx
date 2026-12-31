@@ -21,7 +21,7 @@ export function SubtitlesContainer() {
   const { stateData, isVisible } = useAtomValue(subtitlesDisplayAtom)
   const showState = useAtomValue(subtitlesShowStateAtom)
   const showContent = useAtomValue(subtitlesShowContentAtom)
-  const { embedded } = useSubtitlesUI()
+  const { embedded, phonePlayer } = useSubtitlesUI()
   const menuInControls = isMenuInControls(embedded)
   const aiWaitMessage = useAiSubtitlesWaitMessage(showState === "loading")
   // Portals into this host rather than the docked toast host, which hangs off
@@ -50,7 +50,7 @@ export function SubtitlesContainer() {
         )}
       </div>
 
-      {!menuInControls && (
+      {!menuInControls && !phonePlayer && (
         <div className="absolute inset-0 z-40 overflow-visible">
           <SubtitlesSettingsPanel />
         </div>
@@ -65,10 +65,13 @@ export function SubtitlesContainer() {
       )}
 
       <WordLookupCard />
-      <AnchoredToastProvider
-        toastManager={subtitlesAnchoredToastManager}
-        portalProps={{ container: shadowWrapper }}
-      />
+      {/* A phone player's are with its menu, which would cover them here. */}
+      {!phonePlayer && (
+        <AnchoredToastProvider
+          toastManager={subtitlesAnchoredToastManager}
+          portalProps={{ container: shadowWrapper }}
+        />
+      )}
     </div>
   )
 }

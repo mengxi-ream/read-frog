@@ -9,12 +9,24 @@ export interface ControlsConfig {
   observe?: MutationObserverInit
 }
 
+/** A player made for fingers: with no room for our menu in it, and no pointer to hover with. */
+export interface PhonePlayerConfig {
+  /**
+   * What the player lays over all of itself to take the taps. The subtitles go beside it instead
+   * of in the player, where no finger would reach them.
+   */
+  controlsLayer: string
+  /** In px, before the reader's own scale: a share of a phone player's height is too small to read. */
+  minFontSize: number
+}
+
 export interface PlatformConfig {
   /** Which site's player this is; picks that site's translate-on-open switch. */
   platform: SubtitlesPlatform
   embedded?: boolean
   silentErrors?: boolean
   containerShrinkRatio?: (container: HTMLElement) => number | null
+  phonePlayer?: PhonePlayerConfig
   subtitlesZIndex?: number
 
   selectors: {

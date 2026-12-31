@@ -49,6 +49,10 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     return this.config.containerShrinkRatio
   }
 
+  get phonePlayer() {
+    return this.config.phonePlayer
+  }
+
   get supportsSidebar() {
     return this.config.supportsSidebar ?? false
   }

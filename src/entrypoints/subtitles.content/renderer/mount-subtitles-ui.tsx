@@ -20,7 +20,7 @@ import { mountSubtitlesToast } from "./mount-subtitles-toast"
 
 interface MountSubtitlesUIOptions {
   adapter: SubtitlesProvidersAdapter
-  config: Pick<PlatformConfig, "selectors" | "subtitlesZIndex">
+  config: Pick<PlatformConfig, "selectors" | "subtitlesZIndex" | "controls" | "phonePlayer">
   menuBelow?: boolean
 }
 
@@ -38,6 +38,29 @@ export function unmountSubtitlesUI(): void {
   host.remove()
 }
 
+/**
+ * Over the layer that takes a phone player's taps, so that a finger reaches the subtitles; under
+ * it while the controls it holds are up, since those need the taps then.
+ */
+function stackWithControlsLayer(
+  shadowHost: HTMLElement,
+  controlsLayer: Element,
+  isShowingControls: () => boolean,
+): () => void {
+  const restack = () => {
+    shadowHost.style.zIndex = isShowingControls() ? "0" : "1"
+  }
+  restack()
+  const observer = new MutationObserver(restack)
+  observer.observe(controlsLayer, {
+    attributes: true,
+    attributeFilter: ["class"],
+    childList: true,
+    subtree: true,
+  })
+  return () => observer.disconnect()
+}
+
 export async function mountSubtitlesUI({
   adapter,
   config,
@@ -46,7 +69,10 @@ export async function mountSubtitlesUI({
   const videoContainer = await waitForElement(config.selectors.playerContainer)
   if (!videoContainer) return
 
-  const parentEl = videoContainer as HTMLElement
+  const controlsLayer = config.phonePlayer
+    ? document.querySelector(config.phonePlayer.controlsLayer)
+    : null
+  const parentEl = controlsLayer?.parentElement ?? (videoContainer as HTMLElement)
   const computedStyle = window.getComputedStyle(parentEl)
   if (computedStyle.position === "static") {
     parentEl.style.position = "relative"
@@ -92,16 +118,24 @@ export async function mountSubtitlesUI({
 
   const reactRoot = ReactDOM.createRoot(reactContainer)
   const cleanupToast = mountSubtitlesToast()
+  const stopStacking = controlsLayer
+    ? stackWithControlsLayer(
+        shadowHost,
+        controlsLayer,
+        () => config.controls?.checkVisibility(parentEl) ?? false,
+      )
+    : undefined
 
   ;(shadowHost as any).__reactShadowContainerCleanup = () => {
     cleanupToast()
+    stopStacking?.()
     reactRoot?.unmount()
     hostBuilder.cleanup()
   }
 
   isolatePlayerEvents(shadowHost)
   mountedHost = shadowHost
-  parentEl.appendChild(shadowHost)
+  parentEl.insertBefore(shadowHost, controlsLayer)
 
   const app = (
     <ShadowWrapperContext value={reactContainer}>

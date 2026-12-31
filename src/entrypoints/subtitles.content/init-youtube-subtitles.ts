@@ -1,14 +1,19 @@
 import type { ContentScriptContext } from "#imports"
 import type { YoutubeMode } from "./platforms/youtube/config"
-import { YOUTUBE_NAVIGATE_FINISH_EVENT } from "@/utils/constants/subtitles"
+import {
+  YOUTUBE_NAVIGATE_FINISH_EVENT,
+  YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT,
+} from "@/utils/constants/subtitles"
 import { createLogger } from "@/utils/logging/logger"
 import { bindSubtitlesToggleShortcut } from "./bind-subtitles-toggle-shortcut"
 import { createYoutubeSubtitlesAdapter } from "./platforms/youtube"
 import { createYoutubeCaptionTrackListener } from "./platforms/youtube/caption-track-listener"
 import { getYoutubeConfig } from "./platforms/youtube/config"
 import { isYoutubeEmbed, resolveYoutubeMode } from "./platforms/youtube/mode"
+import { keepPhoneTranslateButton } from "./platforms/youtube/phone-translate-button"
 import { watchShortsActiveReel } from "./platforms/youtube/shorts-active-reel-watcher"
 import { createShortsTranslateButtonMount } from "./renderer/mount-shorts-translate-button"
+import { mountSubtitlesMenuSheet } from "./renderer/mount-subtitles-menu-sheet"
 import { mountSubtitlesSidebar, unmountSubtitlesSidebar } from "./renderer/mount-subtitles-sidebar"
 import { mountSubtitlesUI, unmountSubtitlesUI } from "./renderer/mount-subtitles-ui"
 
@@ -81,6 +86,10 @@ export function initYoutubeSubtitles(ctx: ContentScriptContext) {
     disposers.push(() => trackListener.stop())
     void adapter.initialize()
 
+    if (mode === "phone") {
+      disposers.push(mountSubtitlesMenuSheet(adapter), keepPhoneTranslateButton(adapter))
+    }
+
     if (mode === "shorts") {
       // Shorts reuse one player across reels, so the adapter learns about the next
       // reel from the DOM rather than from YouTube's navigation events.
@@ -98,7 +107,9 @@ export function initYoutubeSubtitles(ctx: ContentScriptContext) {
     const mode = resolveYoutubeMode()
     if (!mode) {
       // No player on this page; a session from before keeps handling its own
-      // navigation, the same as when YouTube returns to it.
+      // navigation, the same as when YouTube returns to it. Not on the phone site,
+      // which lends its one player to pages that are not supported.
+      if (session?.mode === "phone") teardownSession()
       return
     }
 
@@ -128,7 +139,9 @@ export function initYoutubeSubtitles(ctx: ContentScriptContext) {
 
   // An embed is its own frame and never navigates; everything else is the YouTube SPA.
   if (!isYoutubeEmbed()) {
-    window.addEventListener(YOUTUBE_NAVIGATE_FINISH_EVENT, tryInit)
-    ctx.onInvalidated(() => window.removeEventListener(YOUTUBE_NAVIGATE_FINISH_EVENT, tryInit))
+    for (const type of [YOUTUBE_NAVIGATE_FINISH_EVENT, YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT]) {
+      window.addEventListener(type, tryInit)
+      ctx.onInvalidated(() => window.removeEventListener(type, tryInit))
+    }
   }
 }

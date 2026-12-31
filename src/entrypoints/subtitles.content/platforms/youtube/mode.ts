@@ -22,10 +22,16 @@ function isYoutubeShorts(): boolean {
   return YOUTUBE_SHORTS_PATH_PATTERN.test(window.location.pathname)
 }
 
+/** The site phones are sent to. Its player is not the desktop one, so it has a mode of its own. */
+function isYoutubePhoneSite(): boolean {
+  return window.location.hostname === "m.youtube.com"
+}
+
 /** The player layout the current URL shows, or null where YouTube has no player to translate. */
 export function resolveYoutubeMode(): YoutubeMode | null {
   if (isYoutubeEmbed()) return "embed"
-  if (isYoutubeShorts()) return "shorts"
-  if (isYoutubeWatch() || isYoutubeLive()) return "watch"
+  // The phone site's Shorts have yet another player, not supported so far.
+  if (isYoutubeShorts()) return isYoutubePhoneSite() ? null : "shorts"
+  if (isYoutubeWatch() || isYoutubeLive()) return isYoutubePhoneSite() ? "phone" : "watch"
   return null
 }

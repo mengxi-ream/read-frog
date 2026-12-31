@@ -522,6 +522,7 @@ type SelectionPopoverShellProps = Omit<
   "onDrag" | "onDragStart" | "ref"
 > &
   Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace" | "holdsBottomEdge"> & {
+    maxHeight?: number
     ref?: React.Ref<HTMLDivElement>
   }
 
@@ -536,6 +537,7 @@ function SelectionPopoverShell({
   handleWheel,
   handlePointerDown,
   isDragging: _isDragging,
+  maxHeight: givenMaxHeight,
   minHeight,
   minWidth,
   onMouseDown,
@@ -568,7 +570,7 @@ function SelectionPopoverShell({
   // a rem here is the page's own.
   const seenHeight = `(100% - ${unseen.top / scale}px)`
   const maxHeight = opensFromBottom()
-    ? `max(0.65 * ${seenHeight}, min(${seenHeight}, 320px))`
+    ? (givenMaxHeight ?? `max(0.65 * ${seenHeight}, min(${seenHeight}, 320px))`)
     : "100%"
 
   return (
@@ -643,11 +645,14 @@ function SelectionPopoverContent({
   container,
   finalFocus,
   lookedUpText,
+  maxHeight,
   render,
   ...props
 }: useRender.ComponentProps<"div"> &
   React.ComponentProps<"div"> & {
     container?: SelectionPopoverPortalContainer
+    /** On a phone, where it comes up from below: how tall it can be, in px, in place of the default. */
+    maxHeight?: number
     /**
      * The page's text it is about, to keep in sight on a phone, where it comes up from below. A
      * new one for each selection it takes: once the reader has scrolled the page, only that
@@ -809,6 +814,7 @@ function SelectionPopoverContent({
           handleResizeStop={handleResizeStop}
           handleWheel={handleWheel}
           handlePointerDown={handlePointerDown}
+          maxHeight={maxHeight}
         >
           {shell}
         </SelectionPopoverShell>

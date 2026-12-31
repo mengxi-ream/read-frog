@@ -7,6 +7,7 @@ import { DEFAULT_SUBTITLE_POSITION } from "@/utils/constants/subtitles"
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
 import { subtitlesPositionAtom } from "../atoms"
 import { subtitlesHeldAtom } from "../learning/atoms"
+import { holdToDrag } from "./hold-to-drag"
 import { useSubtitlesUI } from "./subtitles-ui-context"
 import { useControlsInfo } from "./use-controls-visible"
 
@@ -94,7 +95,7 @@ function getKeepStillMinPercent(playerHeight: number): number {
 }
 
 export function useVerticalDrag() {
-  const { controlsConfig, containerShrinkRatio } = useSubtitlesUI()
+  const { controlsConfig, containerShrinkRatio, phonePlayer } = useSubtitlesUI()
   const windowRef = useRef<HTMLDivElement>(null)
   const { controlsVisible: liveControlsVisible, controlsHeight } = useControlsInfo(
     windowRef,
@@ -149,26 +150,33 @@ export function useVerticalDrag() {
     setWindowStyle({
       width: rects.videoRect.width,
       height: rects.videoRect.height,
-      fontSize: rects.videoRect.height * BASE_FONT_RATIO * shrinkRatio,
+      fontSize: Math.max(
+        rects.videoRect.height * BASE_FONT_RATIO * shrinkRatio,
+        phonePlayer?.minFontSize ?? 0,
+      ),
     })
   })
 
-  const onPointerDown = useEffectEvent((e: PointerEvent) => {
-    if (e.button !== 0) return
-    handleRef.current?.setPointerCapture(e.pointerId)
+  const startDrag = useEffectEvent((y: number) => {
     isDraggingRef.current = true
     setIsDragging(true)
-    startYRef.current = e.clientY
+    startYRef.current = y
     dragOriginRef.current = { ...position }
     // Kept still, the box may sit higher than the position saved: the drag starts from where
     // it is seen.
     startPositionRef.current = getSeenPosition()
     dragStartSeenRef.current = getSeenPosition()
+  })
+
+  const onPointerDown = useEffectEvent((e: PointerEvent) => {
+    if (e.button !== 0) return
+    handleRef.current?.setPointerCapture(e.pointerId)
+    startDrag(e.clientY)
     e.preventDefault()
     e.stopPropagation()
   })
 
-  const onPointerMove = useEffectEvent((e: PointerEvent) => {
+  const moveDrag = useEffectEvent((y: number) => {
     if (!isDraggingRef.current) return
 
     const rects = getRects(containerRef)
@@ -178,7 +186,7 @@ export function useVerticalDrag() {
     const videoHeight = videoRect.height
 
     // Calculate deltaY relative to video container height
-    const deltaY = e.clientY - startYRef.current
+    const deltaY = y - startYRef.current
     const deltaPercent = (deltaY / videoHeight) * 100
 
     // Calculate new position based on current anchor
@@ -205,7 +213,7 @@ export function useVerticalDrag() {
     // If the anchor changed, restart the drag from here in the new anchor
     if (newAnchorPosition.anchor !== startPositionRef.current.anchor) {
       startPositionRef.current = newAnchorPosition
-      startYRef.current = e.clientY
+      startYRef.current = y
       setPosition(newAnchorPosition)
       return
     }
@@ -213,7 +221,9 @@ export function useVerticalDrag() {
     setPosition({ ...startPositionRef.current, percent: newPercent })
   })
 
-  const onPointerUp = useEffectEvent(() => {
+  const onPointerMove = useEffectEvent((e: PointerEvent) => moveDrag(e.clientY))
+
+  const endDrag = useEffectEvent(() => {
     if (!isDraggingRef.current) return
     isDraggingRef.current = false
     setIsDragging(false)
@@ -251,8 +261,11 @@ export function useVerticalDrag() {
 
     handle.addEventListener("pointerdown", onPointerDown)
     handle.addEventListener("pointermove", onPointerMove)
-    handle.addEventListener("pointerup", onPointerUp)
-    handle.addEventListener("lostpointercapture", onPointerUp)
+    handle.addEventListener("pointerup", endDrag)
+    handle.addEventListener("lostpointercapture", endDrag)
+    const stopHoldToDrag = phonePlayer
+      ? holdToDrag(container, { onStart: startDrag, onMove: moveDrag, onEnd: endDrag })
+      : undefined
 
     const resizeObserver = new ResizeObserver(() => {
       updateWindowStyle()
@@ -282,8 +295,9 @@ export function useVerticalDrag() {
       cancelAnimationFrame(frame)
       handle.removeEventListener("pointerdown", onPointerDown)
       handle.removeEventListener("pointermove", onPointerMove)
-      handle.removeEventListener("pointerup", onPointerUp)
-      handle.removeEventListener("lostpointercapture", onPointerUp)
+      handle.removeEventListener("pointerup", endDrag)
+      handle.removeEventListener("lostpointercapture", endDrag)
+      stopHoldToDrag?.()
       resizeObserver.disconnect()
     }
   })
@@ -292,10 +306,15 @@ export function useVerticalDrag() {
     return setupListeners()
   }, [])
 
-  const controlsOffsetPercent =
+  const controlsPercent =
     !keepStill && controlsVisible && position.anchor === "bottom" && windowStyle.height > 0
       ? (controlsHeight / windowStyle.height) * 100
       : 0
+  // A phone's player is too low to lift the box by all of it: just clear of the controls, or it
+  // ends up under the buttons at the top.
+  const controlsOffsetPercent = phonePlayer
+    ? Math.max(0, controlsPercent - getSeenPosition().percent)
+    : controlsPercent
 
   const positionStyle: SubtitlePositionStyle =
     position.anchor === "top"

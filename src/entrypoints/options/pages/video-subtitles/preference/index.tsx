@@ -3,6 +3,7 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { subtitlesPlatformSchema } from "@/types/config/subtitles"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../components/config-item"
 import { ConfigNavItem } from "../../../components/config-nav-item"
@@ -57,18 +58,21 @@ export function PreferenceSection() {
         />
       </ConfigItem>
       <WordLookupActionItem />
-      <ConfigItem
-        id="subtitles-pause-on-hover"
-        title={i18n.t("options.videoSubtitles.preference.pauseOnHover.title")}
-        description={i18n.t("options.videoSubtitles.preference.pauseOnHover.description")}
-      >
-        <Switch
-          checked={videoSubtitlesConfig.pauseOnHover}
-          onCheckedChange={(pauseOnHover) => {
-            void setVideoSubtitlesConfig({ pauseOnHover })
-          }}
-        />
-      </ConfigItem>
+      {/* A finger doesn't hover. */}
+      {!isPhoneOrTabletBrowser() && (
+        <ConfigItem
+          id="subtitles-pause-on-hover"
+          title={i18n.t("options.videoSubtitles.preference.pauseOnHover.title")}
+          description={i18n.t("options.videoSubtitles.preference.pauseOnHover.description")}
+        >
+          <Switch
+            checked={videoSubtitlesConfig.pauseOnHover}
+            onCheckedChange={(pauseOnHover) => {
+              void setVideoSubtitlesConfig({ pauseOnHover })
+            }}
+          />
+        </ConfigItem>
+      )}
     </ConfigSection>
   )
 }

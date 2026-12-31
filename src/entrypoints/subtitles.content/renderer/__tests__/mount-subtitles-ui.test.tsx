@@ -78,4 +78,29 @@ describe("mountSubtitlesUI", () => {
     expect(hosts()).toHaveLength(1)
     expect(hosts()[0]?.parentElement).toBe(newPlayer)
   })
+
+  it("goes over a phone player's controls layer, and under it while the controls show", async () => {
+    const page = addPlayer("page")
+    page.innerHTML = `<div id="player"></div><div id="controls"><div class="overlay"></div></div>`
+    const controlsLayer = page.querySelector("#controls")!
+    const isShown = () => !!page.querySelector(".overlay.fadein")
+
+    await mountSubtitlesUI({
+      adapter,
+      config: {
+        selectors: { video: "video", playerContainer: "#player" },
+        phonePlayer: { controlsLayer: "#controls", minFontSize: 14 },
+        controls: { measureHeight: () => 0, checkVisibility: isShown },
+      },
+    })
+    const host = hosts()[0] as HTMLElement
+    expect(host.nextElementSibling).toBe(controlsLayer)
+    expect(host.style.zIndex).toBe("1")
+
+    // Drawn anew for the next video, not only shown and hidden.
+    controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
+    controlsLayer.querySelector(".overlay")!.classList.remove("fadein")
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
+  })
 })

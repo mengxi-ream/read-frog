@@ -17,9 +17,10 @@ export function useHoldPlayback() {
   const hovered = useAtomValue(subtitlesHoveredAtom)
   const lookup = useAtomValue(wordLookupAtom)
   const { pauseOnHover } = useAtomValue(configFieldsAtomMap.videoSubtitles)
-  const { getVideoElement } = useSubtitlesUI()
+  const { getVideoElement, phonePlayer } = useSubtitlesUI()
   const pausedByHoldRef = useRef(false)
-  const hoverHolds = pauseOnHover && hovered
+  // The setting can come from the reader's computer: a finger on the subtitles doesn't hover.
+  const hoverHolds = pauseOnHover && hovered && !phonePlayer
   const lookingUp = lookup !== null
   const hold = hoverHolds || lookingUp
 

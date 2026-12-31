@@ -37,10 +37,10 @@ function createVideo(initiallyPaused: boolean) {
   return { video, pause, play, pressPlay }
 }
 
-function renderHold(video: HTMLVideoElement) {
+function renderHold(video: HTMLVideoElement, phonePlayer?: object) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={subtitlesStore}>
-      <SubtitlesUIContext value={{ getVideoElement: () => video } as never}>
+      <SubtitlesUIContext value={{ getVideoElement: () => video, phonePlayer } as never}>
         {children}
       </SubtitlesUIContext>
     </Provider>
@@ -121,6 +121,18 @@ describe("useHoldPlayback", () => {
     rest()
 
     expect(pause).not.toHaveBeenCalled()
+  })
+
+  it("does not pause under a finger, but still does for a lookup", () => {
+    const { video, pause } = createVideo(false)
+    renderHold(video, {})
+
+    hover(true)
+    rest()
+    expect(pause).not.toHaveBeenCalled()
+
+    lookUpWord(0)
+    expect(pause).toHaveBeenCalledOnce()
   })
 
   it("still pauses for a lookup with pause-on-hover off, and plays on close under the pointer", () => {
