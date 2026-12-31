@@ -5,7 +5,13 @@ import { FeatureSwitch } from "@/components/feature-switch"
 import { useMangaAccess } from "@/hooks/use-manga-access"
 import { configAtom } from "@/utils/atoms/config"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import { childrenOf, isFeatureOn, listedFeatures, parentOf } from "@/utils/features"
+import {
+  childrenOf,
+  hasFeatureSwitch,
+  isFeatureOn,
+  listedFeatures,
+  parentOf,
+} from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { getSimpleModeRowId, SIMPLE_MODE_SECTION_ID } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
@@ -52,7 +58,7 @@ function FeatureRow({ id }: { id: FeatureId }) {
   const { search } = useLocation()
   const rowId = getSimpleModeRowId(id)
   const parent = parentOf(id)
-  const children = childrenOf(id)
+  const children = childrenOf(id).filter(hasFeatureSwitch)
   // Each row greys on its own, against its parent, so a row two levels under a feature that is
   // off is no fainter than the one above it.
   const underFeatureOff = parent !== undefined && !isFeatureOn(config, parent)

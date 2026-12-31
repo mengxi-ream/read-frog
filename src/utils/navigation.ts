@@ -4,6 +4,7 @@ import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-a
 import { browser } from "#imports"
 import { isInPageFrame } from "./in-page-frame"
 import { sendMessage } from "./message"
+import { isPhoneOrTabletBrowser } from "./side-panel"
 
 export interface OpenOptionsPageOptions {
   route?: `/${string}`
@@ -326,6 +327,37 @@ export async function openInNewTab(url: string) {
   // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
   // popup belongs to, as it does in a tab.
   if (browser.extension.getViews({ type: "popup" }).includes(window)) window.close()
+}
+
+/**
+ * Starts a mail to `address`, from the popup. Firefox on Android opens the address's website when
+ * `tabs.create` is given a `mailto:`, and nothing when the popup goes to one: there only a web
+ * page gets to the mail app.
+ */
+export async function openMailTo(address: string) {
+  const url = `mailto:${address}`
+  if (import.meta.env.BROWSER !== "firefox" || !isPhoneOrTabletBrowser()) {
+    await openInNewTab(url)
+    return
+  }
+  if (isInPageFrame()) {
+    window.open(url, "_top")
+    return
+  }
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+    await browser.scripting.executeScript({
+      target: { tabId: tab!.id! },
+      func: (to: string) => {
+        window.location.href = to
+      },
+      args: [url],
+    })
+    window.close()
+  } catch {
+    // No web page behind the popup, or one closed to extensions. This page has the address too.
+    await openOptionsPage({ route: "/help-and-community" })
+  }
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {

@@ -26,7 +26,7 @@ import { SUPPORT_EMAIL } from "@/utils/constants/app"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { i18n } from "@/utils/i18n"
 import { resolveUiLocale } from "@/utils/i18n/locale-map"
-import { openInNewTab } from "@/utils/navigation"
+import { openInNewTab, openMailTo } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { getReviewUrl } from "@/utils/utils"
 import { mangaTabAtom } from "../atoms/manga"
@@ -115,7 +115,7 @@ export function MoreMenu() {
           </DropdownMenuItem>
 
           <DropdownMenuItem
-            onClick={() => openExternal(`mailto:${SUPPORT_EMAIL}`)}
+            onClick={() => void openMailTo(SUPPORT_EMAIL)}
             className="cursor-pointer"
           >
             <IconMail className="size-4" />
