@@ -4691,6 +4691,7 @@
       "funbe*.com",
       "tkor*.com",
       "toonkor*.org",
+      "*.toonkor.net",
       "www.twmanga.com",
       "www.mgeko.cc",
       "greentoon.net",
@@ -6349,5 +6350,15 @@
       "images": ["body.single-post .entry-content img.img-myreadingmanga"]
     },
     "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-ac-qq",
+    "matches": "ac.qq.com/ComicView/*",
+    "manga": {
+      "images": ["#comicContain > li > img", "#comicContainCross .pic-with-roast > img"],
+      "ignoreSources": ["pixel.gif"],
+      "rightToLeft": "#toolPageList > li + li:last-child > [onclick^='goPage(0)']"
+    },
+    "minExtensionVersion": "1.71.3"
   }
 ]

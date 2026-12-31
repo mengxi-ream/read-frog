@@ -84,7 +84,6 @@ describe("searchMangaSites", () => {
 
   it("finds none for a page of a desktop site where only the mobile one has a rule", () => {
     expect(search("https://fanfox.net/manga/x/v01/c001/1.html")).toEqual([])
-    expect(search("https://ac.qq.com/ComicView/index/id/1/cid/1")).toEqual([])
   })
 
   it("puts the address that was looked up first", () => {
