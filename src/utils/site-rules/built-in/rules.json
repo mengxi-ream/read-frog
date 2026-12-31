@@ -6432,5 +6432,77 @@
       "images": [".kg-full-page-img img"]
     },
     "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-comic-ogyaaa",
+    "matches": "comic-ogyaaa.com",
+    "manga": {
+      "images": [".js-page-image"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-takecomic",
+    "matches": "takecomic.jp/episodes/*",
+    "manga": {
+      "images": [".-cv-page-canvas > canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-honto",
+    "matches": "bs.web-viewer.honto.jp/*/clipstudioreader_hybrid/index.php*",
+    "manga": {
+      "images": ["#screen_layer > canvas:first-child"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-renta",
+    "matches": "renta.papy.co.jp/read/*",
+    "manga": {
+      "images": ["#viewWrap canvas.canvas"],
+      "canvas": true,
+      "rightToLeft": "#viewWrap .imgWrap[style*='row-reverse']",
+      "holder": "#viewWrap:has(> .pageWrap), #viewer",
+      "curtain": ".curtain"
+    },
+    "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-postype",
+    "matches": ["www.postype.com/@*/post/*", "www.postype.com/*/@*/post/*"],
+    "manga": {
+      "images": ["#post-content figure.photoset img"]
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-comix-li",
+    "matches": "comix.li",
+    "manga": {
+      "images": [".rpage-page > img.rpage-page__img"],
+      "rightToLeft": ".rpage--rtl"
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-yaoiscan",
+    "matches": "yaoiscan.com/read/*/*chapter-*",
+    "manga": {
+      "images": [".reading-content .page-break img.wp-manga-chapter-img"]
+    },
+    "minExtensionVersion": "1.71.3"
+  },
+  {
+    "id": "manga-myreadingmanga",
+    "matches": "myreadingmanga.info",
+    "manga": {
+      "images": ["body.single-post .entry-content img.img-myreadingmanga"]
+    },
+    "minExtensionVersion": "1.72.2"
   }
 ]

@@ -10,11 +10,13 @@ import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { captureMangaPage, lookAtPage } from "../capture"
 
-const { sendMessageMock } = vi.hoisted(() => ({
+const { sendMessageMock, whileLetReadMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
+  whileLetReadMock: vi.fn<() => Promise<Response | null>>(),
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: sendMessageMock }))
+vi.mock("../read-leave", () => ({ whileLetRead: whileLetReadMock }))
 
 // ------------------------------------------------------------------ canvases, which jsdom hasn't
 
@@ -1063,6 +1065,22 @@ describe("an <img> page", () => {
       expect.objectContaining({ credentials: "include", headers: { Accept: MANGA_IMAGE_ACCEPT } }),
       expect.objectContaining({ credentials: "omit", headers: { Accept: MANGA_IMAGE_ACCEPT } }),
     ])
+  })
+
+  // As long as the page may, so may the site's own scripts.
+  it.each([
+    ["once its server refused the background", true, true, true],
+    ["not when the background couldn't reach its server", false, true, false],
+    ["not while the page shows nothing of it", true, false, false],
+  ])("is asked to be let read %s", async (_, refused, loaded, asked) => {
+    whileLetReadMock.mockResolvedValue(new Response("the file"))
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"))
+    const image = picture("p1.jpg")
+    Object.defineProperty(image, "complete", { value: loaded })
+    const capture = captureMangaPage(image, "address", refused)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await capture).kind).toBe(asked ? "source" : "unreadable")
+    expect(whileLetReadMock).toHaveBeenCalledTimes(asked ? 1 : 0)
   })
 })
 

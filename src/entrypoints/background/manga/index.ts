@@ -28,6 +28,8 @@ import { ACCOUNT_TIMEOUT_MS, getMangaAccess, keepMangaRefusal } from "./access"
 import { recordTab, setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
+import { dispatchMangaReadPort } from "./read-leave"
+import { dropLeftoverRules } from "./session-rules"
 import { classifyMangaError, requestMangaPage } from "./translate"
 import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from "./upload-queue"
 
@@ -287,8 +289,9 @@ function stopJob(id: string, force: boolean) {
   if (!force) post(job.port, { type: "failure", id, failure: { kind: "dropped" } })
 }
 
-/** The port a page's manga translation runs over; false for a port of something else. */
+/** The ports a page's manga translation runs over; false for a port of something else. */
 export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
+  if (dispatchMangaReadPort(port)) return true
   if (port.name !== MANGA_PORT_NAME) return false
   port.onMessage.addListener((message: MangaPortRequest) => {
     switch (message?.type) {
@@ -359,6 +362,7 @@ function changeTabSites(change: (sites: Record<string, string>) => void) {
 
 export function setupMangaHandlers(): void {
   setupMangaCanvasRecorder()
+  void dropLeftoverRules()
   onMessage("getMangaAccess", ({ data }) => getMangaAccess(data?.fresh ?? false))
   onMessage("fetchMangaUsage", () => fetchMangaUsage())
   onMessage("getMangaTabSite", async ({ sender }) => {

@@ -21,7 +21,7 @@ const places = new Map<Element, { rect: DOMRect; scale?: number; mirrored?: bool
 let slideBy = 0
 let slid = 0
 
-function pageIn(wrappers: string[], style = "") {
+function pageIn(wrappers: string[], style = "", holderSelector?: string) {
   let holder: HTMLElement = document.body
   for (const wrapperStyle of wrappers) {
     const wrapper = document.createElement("div")
@@ -33,7 +33,7 @@ function pageIn(wrappers: string[], style = "") {
   picture.setAttribute("style", style)
   holder.append(picture)
   places.set(picture, { rect: new DOMRect(100, 50, 800, 1200) })
-  return { picture, holder, overlay: new MangaPageOverlay(picture, () => false) }
+  return { picture, holder, overlay: new MangaPageOverlay(picture, () => false, holderSelector) }
 }
 
 const drawing = () => document.querySelector<HTMLElement>("read-frog-manga-page")
@@ -124,6 +124,19 @@ describe("where a page's lettering and its bar go", () => {
     overlay.align()
     expect(drawing()?.parentElement).toBe(document.body)
     expect(zIndexOf(drawing())).toBe("10")
+  })
+
+  // Its reader counts what is beside the picture.
+  it("puts the lettering in what the site's rule names, or in <body> with the page out of it", () => {
+    const { overlay, picture } = pageIn(["color: red", ""], "", "[style*='red']")
+    const named = document.body.firstElementChild!
+    overlay.setResult(PREPARED)
+    overlay.align()
+    expect(drawing()?.parentElement).toBe(named)
+
+    document.body.append(picture)
+    overlay.align(true)
+    expect(drawing()?.parentElement).toBe(document.body)
   })
 
   // One that is shown through a slot, say, which what is beside it is not.

@@ -16,6 +16,19 @@ import type {
 export const MANGA_PORT_NAME = "manga"
 
 /**
+ * The port a page may read one of its pictures over, by itself, while it is open
+ * (background/manga/read-leave.ts). The page sends a `MangaReadRequest`, and is answered `true`
+ * once it may.
+ */
+export const MANGA_READ_PORT_NAME = "manga-read"
+
+export interface MangaReadRequest {
+  url: string
+  /** The page's origin. */
+  page: string
+}
+
+/**
  * What an `<img>` in Chrome asks for. Every fetch of a page's picture sends this, from the
  * background and from the page alike, so a site that picks the format by it sends every reader
  * the same file, whatever their browser: one page, one fingerprint, one cache entry.

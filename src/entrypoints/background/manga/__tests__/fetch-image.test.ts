@@ -64,7 +64,7 @@ beforeEach(() => {
   updateSessionRules.mockClear()
   Object.defineProperty(browser, "declarativeNetRequest", {
     configurable: true,
-    value: { updateSessionRules },
+    value: { updateSessionRules, getSessionRules: async () => [] },
   })
   setBackgroundPrivate(false)
 })
