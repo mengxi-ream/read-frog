@@ -18,6 +18,12 @@ function patternsOf(rule: Pick<SiteRule, "matches">): string[] {
   return Array.isArray(rule.matches) ? rule.matches : [rule.matches]
 }
 
+/** What a site shows in a page's place to a reader who has seen too much of it. */
+const LIMIT_SIGNS = [
+  ["e-hentai.org", "https://ehgt.org/g/509.gif"],
+  ["exhentai.org", "https://exhentai.org/img/509.gif"],
+] as const
+
 /** Where a wildcard inside a host leads: every site the rule means. */
 const WILDCARD_HOSTS: Record<string, string[]> = {
   "seiga.nicovideo.*": ["seiga.nicovideo.jp"],
@@ -309,10 +315,7 @@ describe("the pages in a reader", () => {
         html: `<div id="gdt"><a href="https://${site}/s/9876543210/1-1"><img src="https://ehgt.org/1.webp"></a></div>`,
       },
     })),
-    ...[
-      ["e-hentai.org", "https://ehgt.org/g/509.gif"],
-      ["exhentai.org", "https://exhentai.org/img/509.gif"],
-    ].map(([site, sign]) => ({
+    ...LIMIT_SIGNS.map(([site, sign]) => ({
       site: `${site}, once the reader has seen too much of it`,
       chapter: `https://${site}/s/0123456789/1-2`,
       reader: `<div id="i3"><img data-page id="img" src="/h/1/2.webp"></div>`,
@@ -499,6 +502,15 @@ it.each(["https://e-hentai.org/s/0123456789/1-2", "https://exhentai.org/s/012345
     document.body.replaceChildren()
   },
 )
+
+// 1.72.3 and older skip these sites' own rule, for the `nextPage` in it: they have the sites only by
+// the rule that covers many others.
+it.each(LIMIT_SIGNS)("%s: 1.72.3 doesn't take its limit sign for a page either", (host, sign) => {
+  const rules = RAW_RULES.flatMap((rule) => parseRemoteSiteRule(rule, "1.72.3") ?? [])
+  const site = resolveMangaSite(`https://${host}/s/0123456789/1-2`, rules, [], [])!
+  expect(site.nextPage).toBeNull()
+  expect(site.ignoreSources.filter((source) => sign.includes(source))).not.toEqual([])
+})
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
 it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovideo.jp/watch/mg1"])(

@@ -5273,7 +5273,9 @@
         "ajax-loader.gif",
         "readerarea.svg",
         "image/gif",
-        "/static/loading.gif"
+        "/static/loading.gif",
+        "ehgt.org/g/509.gif",
+        "exhentai.org/img/509.gif"
       ]
     },
     "minExtensionVersion": "1.71.3"
