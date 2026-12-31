@@ -552,17 +552,20 @@ describe("on a phone", () => {
     fireEvent.mouseEnter(screen.getByTestId("floating-button-stack"))
   }
 
-  // A config brought over from another device can say "panel", which a phone has none of.
-  it("comes out at the first tap and translates at the second", async () => {
-    const { frog } = await renderOnPhone({ clickAction: "panel" })
+  it.each([
+    [
+      "translate",
+      ["tryToSetEnablePageTranslationOnContentScript", expect.objectContaining({ enabled: true })],
+    ],
+    ["panel", ["toggleSidePanel", undefined]],
+  ] as const)("comes out at the first tap and does its %s at the second", async (action, sent) => {
+    const { frog } = await renderOnPhone({ clickAction: action })
 
     tap(frog)
     expect(actionMessages()).toEqual([])
     tap(frog)
 
-    expect(actionMessages()).toEqual([
-      ["tryToSetEnablePageTranslationOnContentScript", expect.objectContaining({ enabled: true })],
-    ])
+    expect(actionMessages()).toEqual([sent])
   })
 
   // All that Edge has of one after a zoom: see `createFingersDown`.

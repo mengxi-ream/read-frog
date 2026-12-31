@@ -26,9 +26,8 @@ export function isToolUsefulOn(id: FloatingButtonToolId, content: PageContent): 
 }
 
 /**
- * What a click on the frog does: the side panel only where it can show, so not on phones and
- * tablets, nor with simple mode's switch for it off. Elsewhere the frog translates, whatever its
- * click action says.
+ * What a click on the frog does: the side panel only with simple mode's switch for it on. With it
+ * off the frog translates, whatever its click action says.
  */
 export function getFrogClickAction(config: Pick<Config, "sidePanel" | "floatingButton">) {
   return config.floatingButton.clickAction === "panel" && isSidePanelEnabled(config)

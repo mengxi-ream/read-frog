@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, render, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { MemoryRouter } from "react-router"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -76,14 +76,5 @@ describe("the side panel's shortcuts", () => {
     expect(
       within(row("side-panel-shortcut")).getByText(/^options\.shortcuts\.clash:/),
     ).toHaveTextContent("options.shortcuts.clash:options.shortcuts.pageTranslation.title")
-  })
-
-  it("has no rows on a phone, which has no side panel", async () => {
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
-    })
-    await renderRows(sidePanelConfig())
-
-    expect(screen.queryByText("options.shortcuts.sidePanel.title")).toBeNull()
   })
 })

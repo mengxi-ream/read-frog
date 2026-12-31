@@ -2,7 +2,7 @@
 
 import type { ComposerImage, ComposerImages, ReadyImage } from "../use-composer-images"
 import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 import { ChatComposer } from "../chat-composer"
 
 vi.mock("../chat-model-menu", () => ({ ChatModelMenu: () => null }))
@@ -80,6 +80,21 @@ describe("ChatComposer", () => {
     fireEvent.keyDown(input(), { key: "Enter", isComposing: true })
     expect(onSend).not.toHaveBeenCalled()
     expect(input().value).toBe("你好")
+  })
+
+  it("leaves Enter to break the line on a phone, whose keyboard has no Shift+Enter", () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0)" })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const { onSend } = renderComposer()
+    fireEvent.change(input(), { target: { value: "What is this page about?" } })
+
+    // False once something prevented the browser's own, which is the new line.
+    expect(fireEvent.keyDown(input(), { key: "Enter" })).toBe(true)
+    expect(onSend).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.send" }))
+    expect(onSend).toHaveBeenCalledWith("What is this page about?")
   })
 
   it("sends nothing when there is nothing written", () => {

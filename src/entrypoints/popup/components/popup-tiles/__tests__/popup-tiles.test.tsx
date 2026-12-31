@@ -123,14 +123,14 @@ describe("popup tiles", () => {
     },
   )
 
-  it("has no side panel tile in a browser that cannot show one, such as Edge for Android", async () => {
+  it("has the side panel tile in Edge for Android, whose pages show the panel", async () => {
     vi.stubGlobal("navigator", {
       userAgent:
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0",
     })
     try {
       renderTiles()
-      expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS])
+      expect((await tileRow()).names).toEqual([SCAN, FILES, PANEL, SETTINGS])
     } finally {
       vi.unstubAllGlobals()
     }

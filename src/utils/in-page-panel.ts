@@ -4,9 +4,9 @@ import type { SelectionMenuAction } from "@/utils/context-menu"
 /**
  * The side panel where the browser can't open its own panel beside the page: Firefox, Safari,
  * Chromium before 116, Opera before 135, a popup window or an installed app's, and a browser that
- * turns `sidePanel.open()` down (360's). The page's top frame shows it at the right
- * (content-runtime/side/in-page-panel.ts) in an iframe of this page, which is the side panel's own
- * app. Listed in web_accessible_resources.
+ * turns `sidePanel.open()` down (360's). The page's top frame shows it at the right, or on a phone
+ * over the page, in an iframe of this page (content-runtime/side/in-page-panel.ts), which is the
+ * side panel's own app. Listed in web_accessible_resources.
  */
 export const IN_PAGE_PANEL_PAGE = "/in-page-panel.html" as const
 
@@ -68,8 +68,11 @@ export interface InPagePanelHostInfo {
   page: InPagePanelPage
 }
 
-/** From the shell to the panel, over the port. */
-export type InPagePanelShellMessage = { type: "push"; push: InPagePanelPush }
+/** From the shell to the panel, over the port. `back`: a phone's Back button was pressed. */
+export type InPagePanelShellMessage = { type: "push"; push: InPagePanelPush } | { type: "back" }
 
-/** From the panel to the shell, over the port. */
-export type InPagePanelMessage = { type: "ready" } | { type: "close" }
+/**
+ * From the panel to the shell, over the port. From a phone's: `stay`, as Back closed something in
+ * the panel, and `touch`, for each time the user touches it.
+ */
+export type InPagePanelMessage = { type: "ready" | "close" | "stay" | "touch" }

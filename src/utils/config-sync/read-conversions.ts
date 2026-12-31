@@ -10,6 +10,7 @@ import {
   toCustomModel,
   toTensdaqBaseURL,
 } from "@/utils/config/migration-scripts/v165-to-v166"
+import { isPhoneOrTablet } from "@/utils/config/migration-scripts/v167-to-v168"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -195,6 +196,17 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     field: "baseURL",
     convert: (value, record) =>
       record.data.provider === "tensdaq" ? toTensdaqBaseURL(value) : value,
+  },
+  // v167-to-v168: "panel" became "translate" on phones and tablets, whose frog had translated.
+  // Elsewhere the migration left it, and a "translate" that differs from it is the user's.
+  {
+    kind: "setting",
+    field: "value",
+    deviceMigration: "v168-phone-frog-click",
+    convert: (value, record) =>
+      record.id === "floatingButton.clickAction" && value === "panel" && isPhoneOrTablet()
+        ? "translate"
+        : value,
   },
 ]
 

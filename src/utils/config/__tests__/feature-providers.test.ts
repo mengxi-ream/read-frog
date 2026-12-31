@@ -132,13 +132,6 @@ describe("feature providers", () => {
       expect(getShownFeatureKeys(sidePanelOn)).toContain("chat")
     })
 
-    it("has no Chat on a phone, which has no side panel, whatever the switch says", () => {
-      vi.stubGlobal("navigator", {
-        userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/146.0.0.0 Mobile Safari/537.36",
-      })
-      expect(getAvailableFeatureKeys(sidePanelOn)).not.toContain("chat")
-    })
-
     it("keeps a feature that is switched off, which only the shown list drops", () => {
       const subtitlesOff = {
         ...sidePanelOn,

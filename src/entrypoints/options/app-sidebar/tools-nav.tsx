@@ -22,7 +22,6 @@ import { configAtom } from "@/utils/atoms/config"
 import { TRANSLATION_HUB_PAGE_PATH } from "@/utils/constants/translation-hub"
 import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
-import { hasSidePanel } from "@/utils/side-panel"
 import { NavGroup, NavSubLinkItem } from "./nav-group"
 import { getPageTitleKey, getRouteFeature, hasPage } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
@@ -56,7 +55,7 @@ export function ToolsNav() {
             isActive={isAt(pathname, "/tts")}
           />
           {/* Chat lives in the side panel, so its page shows only while the panel does. */}
-          {hasSidePanel() && shows("/chat") && (
+          {shows("/chat") && (
             <NavLinkItem
               to="/chat"
               icon={messageCircle}

@@ -29,6 +29,7 @@ import {
 import { Switch } from "@/components/ui/base-ui/switch"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { ImagesUnsupportedNote, openProviderSettings } from "./chat-images"
 import { ChatModelMenu } from "./chat-model-menu"
 import { ComposerChips } from "./composer-chips"
@@ -189,15 +190,18 @@ export function ChatComposer({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-4">
-      <InputGroup>
+    <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-4 touch-line:py-1">
+      <InputGroup className="touch-line:flex-row!">
         {(page ||
           selection ||
           highlights.length > 0 ||
           images.images.length > 0 ||
           unsupported) && (
           // Everything in the box starts 12px in: the chips, the text, the controls.
-          <InputGroupAddon align="block-start" className="flex-wrap gap-1.5 px-3 pt-3">
+          <InputGroupAddon
+            align="block-start"
+            className="flex-wrap gap-1.5 px-3 pt-3 touch-line:hidden"
+          >
             <ComposerChips
               page={page}
               pageAttached={pageAttached}
@@ -252,8 +256,10 @@ export function ChatComposer({
             onImages(files)
           }}
           onKeyDown={(event) => {
-            // Enter sends; Shift+Enter breaks the line. An Enter that picks a
-            // candidate in an input method is the input method's.
+            // Enter sends; Shift+Enter breaks the line, and so does Enter on a phone, whose
+            // keyboard has no Shift+Enter. An Enter that picks a candidate in an input method
+            // is the input method's.
+            if (isPhoneOrTabletBrowser()) return
             if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
             event.preventDefault()
             send()
@@ -261,9 +267,12 @@ export function ChatComposer({
           placeholder={placeholder}
           aria-label={placeholder}
           rows={1}
-          className="max-h-40 min-h-10 px-3 text-base! leading-relaxed"
+          className="max-h-40 min-h-10 px-3 text-base! leading-relaxed touch-line:max-h-12"
         />
-        <InputGroupAddon align="block-end" className="gap-1 px-3 pb-3">
+        <InputGroupAddon
+          align="block-end"
+          className="gap-1 px-3 pb-3 touch-line:w-auto touch-line:py-0 touch-line:[&>:not(:last-child)]:hidden"
+        >
           <PlusMenu
             readsImages={readsImages}
             settingsProviderId={imageInput.settingsProviderId}

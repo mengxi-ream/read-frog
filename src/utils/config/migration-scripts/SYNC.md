@@ -205,7 +205,8 @@ setting the schema lets name anything (an action, a provider) lands as it is.
    stays on the device, was off. Scenario tests cover it ("the click on the
    frog"): the device that migrates changing something after the user's pick
    elsewhere and before it, and the user picking "translate" there later with
-   the Beta off.
+   the Beta off. `v167-to-v168` is another, for the same setting: "panel" became
+   "translate" on phones, where the panel had not shown until then.
 
 ## Adding a field to a synced record
 

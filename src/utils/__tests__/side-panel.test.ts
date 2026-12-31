@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { hasSidePanel, isSidePanelEnabled } from "@/utils/side-panel"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { hasBrowserSidePanel, isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 const CHROME_158 =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
@@ -34,8 +35,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("hasSidePanel", () => {
-  it("is true on every desktop browser, with a panel of its own or not", () => {
+describe("isPhoneOrTabletBrowser", () => {
+  it("is false on every desktop browser", () => {
     for (const [build, userAgent] of [
       ["chrome", CHROME_158],
       ["chrome", CHROME_109],
@@ -43,20 +44,20 @@ describe("hasSidePanel", () => {
       ["safari", SAFARI_MAC],
     ] as const) {
       browserAt(build, userAgent)
-      expect(hasSidePanel(), `${build} ${userAgent}`).toBe(true)
+      expect(isPhoneOrTabletBrowser(), `${build} ${userAgent}`).toBe(false)
     }
   })
 
-  it("is false on Android, where Edge's open() succeeds and shows nothing", () => {
+  it("is true on Android", () => {
     browserAt("edge", EDGE_ANDROID)
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
     browserAt("chrome", CHROME_158, { userAgentData: { mobile: true } })
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
     browserAt("firefox", FIREFOX_ANDROID)
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
   })
 
-  it("is false on Android in a tab that asks for the desktop site, as Linux does", () => {
+  it("is true on Android in a tab that asks for the desktop site, as Linux does", () => {
     const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)"
     const edge = `${LINUX} Chrome/159.0.0.0 Safari/537.36 Edg/159.0.4402.85`
     const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"
@@ -64,32 +65,35 @@ describe("hasSidePanel", () => {
     const phone = { maxTouchPoints: 5, platform: "Linux armv81" }
 
     browserAt("edge", edge, { ...phone, userAgentData })
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
     browserAt("firefox", firefox, phone)
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
 
     for (const platform of ["Linux x86_64", "Linux aarch64"]) {
       browserAt("firefox", firefox, { maxTouchPoints: 10, platform })
-      expect(hasSidePanel(), `a laptop with a touch screen, ${platform}`).toBe(true)
+      expect(isPhoneOrTabletBrowser(), `a laptop with a touch screen, ${platform}`).toBe(false)
     }
   })
 
-  it("is false on an iPhone, and on an iPad, which says it is a Mac", () => {
+  it("is true on an iPhone, and on an iPad, which says it is a Mac", () => {
     browserAt("safari", SAFARI_IPHONE)
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
     browserAt("safari", SAFARI_MAC, { maxTouchPoints: 5 })
-    expect(hasSidePanel()).toBe(false)
+    expect(isPhoneOrTabletBrowser()).toBe(true)
   })
 })
 
-describe("isSidePanelEnabled", () => {
-  it("follows simple mode's switch where the panel can show", () => {
-    browserAt("firefox", FIREFOX)
-    expect(isSidePanelEnabled({ sidePanel: { enabled: true, followSelection: false } })).toBe(true)
-    expect(isSidePanelEnabled({ sidePanel: { enabled: false, followSelection: false } })).toBe(
-      false,
-    )
-    browserAt("chrome", CHROME_158, { userAgentData: { mobile: true } })
-    expect(isSidePanelEnabled({ sidePanel: { enabled: true, followSelection: false } })).toBe(false)
+describe("hasBrowserSidePanel", () => {
+  it("is false in Edge on Android, whose open() succeeds and shows nothing", () => {
+    const withSidePanel = fakeBrowser as { sidePanel?: object }
+    withSidePanel.sidePanel = { open: async () => {} }
+    onTestFinished(() => {
+      delete withSidePanel.sidePanel
+    })
+
+    browserAt("edge", CHROME_158)
+    expect(hasBrowserSidePanel()).toBe(true)
+    browserAt("edge", EDGE_ANDROID)
+    expect(hasBrowserSidePanel()).toBe(false)
   })
 })

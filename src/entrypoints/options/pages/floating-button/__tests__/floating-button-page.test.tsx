@@ -64,17 +64,4 @@ describe("floating button page", () => {
       expect(screen.getByText("options.floatingButton.pageDescription")).toBeInTheDocument()
     },
   )
-
-  it("has no click action to set on a phone, which has no side panel, even with the switch on", () => {
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
-    })
-    renderFloatingButtonPage(true)
-
-    expect(screen.queryByText("click action")).toBeNull()
-    expect(screen.getByText("display")).toBeInTheDocument()
-    expect(
-      screen.getByText("options.floatingButton.pageDescriptionWithoutClickAction"),
-    ).toBeInTheDocument()
-  })
 })

@@ -31,19 +31,12 @@ export interface SearchItem {
    */
   feature?: FeatureTag
   /**
-   * Found only where its section can show. sidePanel: in a browser with a side panel.
-   * pdfViewerButton: in browsers whose own PDF viewer can show the button. manga: for an account
-   * the server lets use manga translation. pictureButtons: for such an account on a computer.
-   * googleDrive: where the settings have Drive sync. phone and computer: on that kind of device.
+   * Found only where its section can show. pdfViewerButton: in browsers whose own PDF viewer can
+   * show the button. manga: for an account the server lets use manga translation. pictureButtons:
+   * for such an account on a computer. googleDrive: where the settings have Drive sync. phone and
+   * computer: on that kind of device.
    */
-  gate?:
-    | "sidePanel"
-    | "pdfViewerButton"
-    | "manga"
-    | "pictureButtons"
-    | "googleDrive"
-    | "phone"
-    | "computer"
+  gate?: "pdfViewerButton" | "manga" | "pictureButtons" | "googleDrive" | "phone" | "computer"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -60,7 +53,6 @@ type SearchItemDefinition = Omit<
 
 /** Pages the sidebar shows only where their gate is open. */
 const PAGE_GATES: Partial<Record<SidebarPagePath, SearchItem["gate"]>> = {
-  "/chat": "sidePanel",
   "/manga": "manga",
 }
 
@@ -350,7 +342,6 @@ const SETTING_ITEMS = [
   {
     sectionId: "side-panel-shortcut",
     route: "/preference/shortcuts",
-    gate: "sidePanel",
     feature: "sidePanel",
     titleKey: "options.shortcuts.sidePanel.panel.title",
     descriptionKey: "options.shortcuts.sidePanel.panel.description",
@@ -360,7 +351,6 @@ const SETTING_ITEMS = [
   {
     sectionId: "side-panel-translate-shortcut",
     route: "/preference/shortcuts",
-    gate: "sidePanel",
     feature: "sidePanel",
     titleKey: "options.shortcuts.sidePanel.translate.title",
     descriptionKey: "options.shortcuts.sidePanel.translate.description",
@@ -756,7 +746,6 @@ const SETTING_ITEMS = [
   {
     sectionId: "floating-button-click-action",
     route: "/floating-button",
-    gate: "sidePanel",
     feature: "sidePanel",
     titleKey: "options.floatingButton.clickAction.title",
     descriptionKey: "options.floatingButton.clickAction.description",
@@ -1022,7 +1011,6 @@ const SETTING_ITEMS = [
   {
     sectionId: "chat-tools",
     route: "/chat",
-    gate: "sidePanel",
     titleKey: "options.chat.tools.title",
     descriptionKey: "options.chat.tools.description",
     pageKey: "options.chat.title",

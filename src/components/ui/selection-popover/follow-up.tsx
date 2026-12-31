@@ -50,8 +50,7 @@ export const SelectionFollowUpSendContext = createContext<SendSelectionFollowUp>
 
 /**
  * Whether a selection card offers Ask follow-up, in place of its provider
- * picker: only with a side panel to answer it in, so not on phones and
- * tablets, nor with the side panel off in simple mode.
+ * picker: not with the side panel, which answers it, off in simple mode.
  */
 export function useSelectionFollowUpOn(): boolean {
   const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)

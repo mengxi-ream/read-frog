@@ -17,12 +17,4 @@ describe("useSelectionFollowUpOn", () => {
       expect(result.current).toBe(true)
     },
   )
-
-  it("offers none on a phone, which has no side panel", () => {
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
-    })
-    const { result } = renderHook(() => useSelectionFollowUpOn())
-    expect(result.current).toBe(false)
-  })
 })

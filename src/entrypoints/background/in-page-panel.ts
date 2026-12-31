@@ -6,7 +6,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
 import { createTabTurns } from "./tab-turns"
 
 const log = createLogger("background/in-page-panel")
@@ -17,6 +17,11 @@ const log = createLogger("background/in-page-panel")
  */
 function openPanelKey(tabId: number) {
   return `session:inPagePanel:${tabId}` as const
+}
+
+/** In `storage.session`, on a phone: the page the tab's panel was open on last. */
+function panelPageKey(tabId: number) {
+  return `session:inPagePanelPage:${tabId}` as const
 }
 
 /** In `storage.session`, for as long as the tab is open: the conversation its panel shows. */
@@ -109,11 +114,20 @@ export function createInPagePanels({
 
     /**
      * The token of the tab's panel, for the tab's next page to open it again with. None once
-     * simple mode has the side panel off: the tab forgets its panel then.
+     * simple mode has the side panel off: the tab forgets its panel then. On a phone it does on
+     * any other page too, all of which the panel would cover.
      */
-    async reopenToken(tabId: number): Promise<string | null> {
+    async reopenToken(
+      tabId: number,
+      page: { url: string | undefined; reloaded: boolean },
+    ): Promise<string | null> {
       const token = await storage.getItem<string>(openPanelKey(tabId))
-      if (token && !(await sidePanelOn())) {
+      if (!token) return null
+      const isAnotherPage =
+        isPhoneOrTabletBrowser() &&
+        !page.reloaded &&
+        page.url !== (await storage.getItem<string>(panelPageKey(tabId)))
+      if (isAnotherPage || !(await sidePanelOn())) {
         await forget(tabId)
         return null
       }
@@ -182,15 +196,20 @@ export function setupInPagePanelMessageHandler({
   registerMessageHandler("inPagePanelClosed", async ({ sender }) => {
     if (typeof sender.tab?.id === "number") await storage.removeItem(openPanelKey(sender.tab.id))
   })
-  registerMessageHandler("getInPagePanelToReopen", async ({ sender }) => {
+  registerMessageHandler("getInPagePanelToReopen", async ({ sender, data }) => {
     if (typeof sender.tab?.id !== "number" || sender.frameId !== 0) return null
-    return await panels.reopenToken(sender.tab.id)
+    return await panels.reopenToken(sender.tab.id, {
+      url: sender.tab.url,
+      reloaded: data.reloaded,
+    })
   })
   registerMessageHandler("getInPagePanelHost", async ({ sender }) => {
     const tab = sender.tab
     if (typeof tab?.id !== "number" || typeof tab.windowId !== "number") return null
     const token = await storage.getItem<string>(openPanelKey(tab.id))
     if (!token) return null
+    // Asked for each time the panel loads, on whichever page it is open.
+    if (isPhoneOrTabletBrowser()) await storage.setItem(panelPageKey(tab.id), tab.url)
     return {
       tabId: tab.id,
       windowId: tab.windowId,
@@ -226,6 +245,6 @@ export function setupInPagePanelMessageHandler({
     })
   })
   tabs?.onRemoved.addListener((tabId) => {
-    void storage.removeItems([openPanelKey(tabId), panelChatKey(tabId)])
+    void storage.removeItems([openPanelKey(tabId), panelPageKey(tabId), panelChatKey(tabId)])
   })
 }

@@ -81,20 +81,6 @@ describe("getFloatingButtonTools", () => {
     }
   })
 
-  it("translates on a click on a phone, which has no side panel", () => {
-    vi.stubGlobal("navigator", {
-      userAgent:
-        "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36",
-    })
-    try {
-      const config = configWith({ clickAction: "panel" })
-      expect(getFrogClickAction(config)).toBe("translate")
-      expect(ids(config)).toEqual(["difficultWords"])
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
   it("leaves out translate where the frog translates", () => {
     expect(ids(configWith({ clickAction: "translate" }))).toEqual(["sidePanel", "difficultWords"])
   })

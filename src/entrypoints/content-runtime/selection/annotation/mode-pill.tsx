@@ -64,8 +64,8 @@ function AskChatButton({ count }: { count: number }) {
  * Annotation mode's one piece of UI: a pill at the bottom of the page that
  * says the mode is on, counts what was annotated, and switches it off. With
  * the toolbar out of the way, it (and Esc) is the way out. Once something is
- * annotated, it also opens Chat about it, where there is a side panel for it:
- * not on phones and tablets, nor with the side panel off in simple mode.
+ * annotated, it also opens Chat about it, unless the side panel is off in
+ * simple mode.
  */
 export function AnnotationModePill() {
   const { mode, setMode, count } = useAnnotation()

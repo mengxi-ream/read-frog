@@ -86,14 +86,8 @@ describe("the side panel's keys on a page", () => {
     expect(mockRegister).not.toHaveBeenCalled()
   })
 
-  it("listens for nothing while simple mode has the panel off, or on a phone", async () => {
+  it("listens for nothing while simple mode has the panel off", async () => {
     mockGetLocalConfig.mockResolvedValue(sidePanelConfig({ enabled: false }))
-    await bindSidePanelShortcutKeys()
-
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
-    })
-    mockGetLocalConfig.mockResolvedValue(sidePanelConfig())
     await bindSidePanelShortcutKeys()
 
     expect(mockRegister).not.toHaveBeenCalled()

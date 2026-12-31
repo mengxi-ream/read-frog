@@ -21,6 +21,14 @@
     }
   }
 }
+/* A phone on its side with the keyboard up has 60 to 80px left: one line. */
+@custom-variant touch-line {
+  @media (height < 200px) {
+    &:is(.touch *) {
+      @slot;
+    }
+  }
+}
 /* Base UI uses data-orientation="horizontal|vertical", map to short variants for Tailwind */
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);

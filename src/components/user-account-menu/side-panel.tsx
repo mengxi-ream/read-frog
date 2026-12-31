@@ -24,7 +24,7 @@ const AVATAR_BUTTON_CLASS_NAME =
  * The account at the bottom of the side panel's rail: just the avatar. A guest's logs in; a
  * signed-in one opens the account menu on `menuSide`, into the panel, away from the rail.
  */
-export function UserAccountMenuSidePanel({ menuSide }: { menuSide: "left" | "right" }) {
+export function UserAccountMenuSidePanel({ menuSide }: { menuSide: "left" | "right" | "bottom" }) {
   const account = useUserAccountMenu()
   const avatar = <AccountAvatar account={account} />
   const checkFailedLabel = `${i18n.t("account.checkFailed")} · ${i18n.t("account.checkFailedRetry")}`

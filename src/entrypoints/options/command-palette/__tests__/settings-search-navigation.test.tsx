@@ -88,7 +88,6 @@ vi.mock("../search-items", () => ({
     {
       sectionId: "floating-button-click-action",
       route: "/floating-button",
-      gate: "sidePanel",
       feature: "sidePanel",
       titleKey: "click-action-title",
       pageKey: "floating-button-page",
@@ -180,17 +179,6 @@ describe("settings search navigation", () => {
       expect(screen.getByRole("button", { name: "beta-some-feature-title" })).toBeInTheDocument()
     },
   )
-
-  it("leaves the frog's click action out on a phone, which has no side panel", () => {
-    vi.stubGlobal("navigator", {
-      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Firefox/146.0",
-    })
-    renderSettingsSearch()
-
-    expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
-    expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
-  })
 
   it("finds manga's settings only for an account the server lets use manga translation", () => {
     const { unmount } = renderSettingsSearch()

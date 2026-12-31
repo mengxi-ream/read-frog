@@ -314,6 +314,18 @@ describe("the side panel's toggle: the frog's click and the panel key", () => {
     expect(getSidePanelApi({ sidebarAction: { open: vi.fn<() => void>() } } as any)).toBeNull()
   })
 
+  it("leaves Edge's on Android alone, whose open() succeeds and shows nothing", () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile Safari/537.36",
+    })
+    try {
+      const sidePanel = { open: vi.fn<(...args: any[]) => any>() }
+      expect(getSidePanelApi({ sidePanel } as any)).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("syncs Chromium side panel enabled state via setOptions", async () => {
     const setOptions = vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined)
     const sidePanel = {

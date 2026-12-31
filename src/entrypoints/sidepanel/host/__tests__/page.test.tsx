@@ -5,8 +5,9 @@ import type { PanelTarget } from "../types"
 import type { SelectionMenuAction } from "@/utils/context-menu"
 import type { ShellConnection } from "@/utils/in-page-frame"
 import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
-import { act, renderHook } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import { NO_HIGHLIGHTS } from "@/utils/chat/page-state"
 import { connectToShell, IN_PAGE_FRAME_HELLO } from "@/utils/in-page-frame"
 import { sendMessage } from "@/utils/message"
@@ -201,6 +202,58 @@ describe("the panel in a page", () => {
     panelHost.close()
 
     expect(port.postMessage.mock.calls).toEqual([[{ type: "ready" }], [{ type: "close" }]])
+  })
+
+  it("closes what is open in it at Back, one at a time, before the panel", async () => {
+    const { port } = host()
+    const back = () =>
+      act(async () => port.onmessage?.(new MessageEvent("message", { data: { type: "back" } })))
+    render(
+      <Popover>
+        <PopoverTrigger>History</PopoverTrigger>
+        <PopoverContent>Conversations</PopoverContent>
+      </Popover>,
+    )
+    fireEvent.click(screen.getByText("History"))
+    expect(screen.getByText("Conversations")).toBeInTheDocument()
+
+    await back()
+    expect(screen.queryByText("Conversations")).toBeNull()
+    expect(port.postMessage).toHaveBeenLastCalledWith({ type: "stay" })
+
+    await back()
+    expect(port.postMessage).toHaveBeenLastCalledWith({ type: "close" })
+  })
+
+  // Edge gives Back to the frame the user touched last.
+  it("hears Back itself in Edge on a phone, again after each thing it closed", async () => {
+    const watchers: Array<{ onclose: (() => void) | null }> = []
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 10; K) EdgA/159.0.0.0" })
+    vi.stubGlobal(
+      "CloseWatcher",
+      class {
+        onclose: (() => void) | null = null
+        constructor() {
+          watchers.push(this)
+        }
+      },
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const { port } = host()
+    const editor = document.createElement("textarea")
+    editor.addEventListener("keydown", (event) => event.preventDefault())
+    document.body.append(editor)
+    editor.focus()
+
+    watchers[0]!.onclose?.()
+    expect(port.postMessage).not.toHaveBeenCalled()
+    expect(watchers).toHaveLength(2)
+
+    editor.remove()
+    watchers[1]!.onclose?.()
+    expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "close" })
   })
 
   it("reads the page through the background, and takes a page it can't read as unreadable", async () => {

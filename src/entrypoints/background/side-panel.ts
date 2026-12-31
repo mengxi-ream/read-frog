@@ -15,6 +15,7 @@ import { storage } from "#imports"
 import { chatActionKey, sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 const log = createLogger("background/side-panel")
 
@@ -154,8 +155,12 @@ export function onlyInBrowserWindows(
   }
 }
 
-/** Chrome's and Edge's side panel API; null in browsers without one, which show the panel in the page. */
+/**
+ * Chrome's and Edge's side panel API; null in browsers without one, which show the panel in the
+ * page, and in Edge on Android, whose `open()` succeeds and shows nothing.
+ */
 export function getSidePanelApi(extensionBrowser: typeof browser): ChromiumSidePanelApi | null {
+  if (isPhoneOrTabletBrowser()) return null
   const { sidePanel } = extensionBrowser as { sidePanel?: Partial<ChromiumSidePanelApi> }
   if (typeof sidePanel?.open === "function") return sidePanel as ChromiumSidePanelApi
 

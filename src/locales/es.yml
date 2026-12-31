@@ -300,6 +300,7 @@ sidePanel:
       noModel: "Elige primero un modelo para el chat."
       tooLong: "Esta conversación es demasiado larga para el modelo. Inicia un chat nuevo."
       cutOff: "La respuesta del modelo se cortó antes de terminar. Inténtalo de nuevo o pide menos cada vez."
+      networkLost: "Se perdió la conexión a la red antes de terminar la respuesta. Inténtalo de nuevo."
       tooManySteps: "La respuesta necesitó demasiados pasos y se detuvo. Inténtalo de nuevo para que continúe, o pide menos cada vez."
       disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
       imagesDropped: "El modelo no recibió las imágenes. Inténtalo de nuevo sin ellas o elige un modelo que pueda leer imágenes."

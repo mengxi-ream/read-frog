@@ -6,9 +6,10 @@ import { describe, expect, it } from "vitest"
 // nobody sees that on a computer.
 
 const SOURCE_ROOT = path.resolve(import.meta.dirname, "../../..")
-/** What web pages show: the content scripts' own UI and the components it is made of. */
+/** What web pages show: the content scripts' own UI, the side panel and the components of both. */
 const PAGE_UI_FOLDERS = [
   "entrypoints/content-runtime",
+  "entrypoints/sidepanel",
   "entrypoints/subtitles.content",
   "components",
 ]

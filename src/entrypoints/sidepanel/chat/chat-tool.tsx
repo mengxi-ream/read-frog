@@ -130,7 +130,7 @@ function ChatSuggestions({
               <li key={suggestion.id}>
                 <Button
                   variant="ghost"
-                  className="h-auto min-h-9 w-full items-start justify-start gap-2 px-[7px] py-[7px] text-left text-base leading-normal font-normal whitespace-normal [&_svg]:mt-[3px] [&_svg]:text-muted-foreground"
+                  className="h-auto min-h-9 w-full items-start justify-start gap-2 px-[7px] py-[7px] text-left text-base leading-normal font-normal whitespace-normal touch:py-[11px] [&_svg]:mt-[3px] [&_svg]:text-muted-foreground"
                   onClick={() => onPick(suggestion.text)}
                 >
                   {suggestion.icon}

@@ -79,7 +79,7 @@ export function ChatHistory({
             >
               <button
                 type="button"
-                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm outline-none focus-visible:underline"
+                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm outline-none focus-visible:underline touch:min-h-11"
                 onClick={() => {
                   onOpen(conversation.id)
                   setOpen(false)
@@ -97,7 +97,7 @@ export function ChatHistory({
               <Button
                 variant="ghost-secondary"
                 size="icon-xs"
-                className="mr-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+                className="mr-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:mx-2.5 touch:opacity-100"
                 title={i18n.t("sidePanel.chat.deleteConversation")}
                 aria-label={i18n.t("sidePanel.chat.deleteConversation")}
                 onClick={() => remove(conversation.id)}

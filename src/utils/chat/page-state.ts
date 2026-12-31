@@ -1,6 +1,7 @@
 import type { PageHighlight } from "@/utils/chat/types"
 import { browser } from "#imports"
 import { clipSelection } from "@/utils/chat/page-context"
+import { PANEL_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { sendMessage } from "@/utils/message"
 
 /** The page open beside the panel. */
@@ -55,10 +56,14 @@ export async function readPageState(tabId: number): Promise<PageState> {
   try {
     const results = await browser.scripting.executeScript({
       target: { tabId, allFrames: true },
-      func: () => ({
-        selection: globalThis.getSelection?.()?.toString() ?? "",
+      func: (heldKey: string) => ({
+        selection:
+          globalThis.getSelection?.()?.toString() ||
+          (globalThis as unknown as Record<string, string | undefined>)[heldKey] ||
+          "",
         contentType: document.contentType,
       }),
+      args: [PANEL_SELECTION_WINDOW_KEY],
     })
     const readable = !results.some(
       ({ frameId, result }) => frameId === 0 && VIEWED_FILE.test(result?.contentType ?? ""),

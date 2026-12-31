@@ -35,6 +35,13 @@ export const CONTENT_RUNTIME_PARTS_WINDOW_KEY = "__READ_FROG_CONTENT_PARTS__" as
 export const STARTED_FOR_SELECTION_WINDOW_KEY = "__READ_FROG_STARTED_FOR_SELECTION__" as const
 
 /**
+ * Set in a phone's page while the side panel is open over it: the text that was selected as it
+ * opened, which the page has selected no more (content-runtime/side/in-page-panel.ts). Chat reads
+ * it as the page's selection (utils/chat/page-state.ts).
+ */
+export const PANEL_SELECTION_WINDOW_KEY = "__READ_FROG_PANEL_SELECTION__" as const
+
+/**
  * The parts this loader should run, taken so a later loader in the frame does
  * not run them again. An iframe whose parts an earlier loader already took
  * gets none: falling back to the page parts would mount the top-frame-only side UI.
