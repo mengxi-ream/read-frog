@@ -133,6 +133,9 @@ export default defineConfig({
             optional: ["technicalAndInteraction"],
           },
         },
+        // The same package. 142 is the first Android version with the data collection
+        // permissions above.
+        gecko_android: { strict_min_version: "142.0" },
       },
     }),
   }),
