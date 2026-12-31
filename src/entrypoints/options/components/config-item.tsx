@@ -20,9 +20,10 @@ const LAYOUT = {
     root: "flex-wrap items-center justify-between gap-3",
     // The label takes the slack, but only down to a control column wide enough to hold a
     // select — without the floor, a long description squeezes the control to its own width.
-    // In a row narrower than both, the label gives way instead: what fits the control column
-    // (110px, plus the gap) stays beside it, and only wider controls go under it.
-    label: "min-w-[min(320px,calc(100%-122px))] flex-1",
+    // In a row too narrow for 320px of each, the label gives way, down to 128px, before the
+    // control goes under it. Much less and a description is a word or two a line; much more and,
+    // on a 360px phone, one menu goes under its label while the ones around it stay beside theirs.
+    label: "min-w-[clamp(128px,calc(100%-332px),320px)] flex-1",
     control: "min-w-[110px] items-end",
   },
   vertical: {

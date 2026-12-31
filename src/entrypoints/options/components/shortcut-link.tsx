@@ -25,7 +25,7 @@ export function ShortcutLink({ sectionId, className }: { sectionId: string; clas
         to={buildSectionLink(SHORTCUTS_PATH, sectionId)}
         className={cn(
           buttonVariants({ variant: "ghost", size: "xs" }),
-          "-ml-2.5 text-muted-foreground",
+          "-ml-2.5 h-auto min-h-6 shrink whitespace-normal text-muted-foreground",
         )}
       >
         <IconCommand />
