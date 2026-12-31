@@ -182,8 +182,9 @@ export default function FloatingButton() {
   const isKeyboardUp = useKeyboardUp(isPhone)
   const isSelectionWindowOpen = usePagePanelOpen("selectionWindow")
   /** On a phone, a window is as wide as the screen, and the keyboard brings a send button here. */
-  const makesWay = isPhone && (isKeyboardUp || isSelectionWindowOpen)
   const isPanelOpen = isToolkitOpen || isSettingsOpen
+  // Not from under its own panel, whose popup has text boxes that bring the keyboard up.
+  const makesWay = isPhone && !isPanelOpen && (isKeyboardUp || isSelectionWindowOpen)
   const isAtGuidePassage = useGuidePassage(isPhone)
 
   useEffect(() => {
@@ -234,11 +235,11 @@ export default function FloatingButton() {
     }
   }, [isPhone, isHitAreaExpanded])
 
-  // Going fullscreen removes the button from the DOM, so an in-flight drag can
-  // never receive its pointerup: cancel it here, or the body keeps the grabbing
-  // cursor and the text-selection lock after fullscreen exits.
+  // Going fullscreen, and making way on a phone, remove the button from the DOM,
+  // so an in-flight drag can never receive its pointerup: cancel it here, or the
+  // body keeps the grabbing cursor and the text-selection lock after it is back.
   useEffect(() => {
-    if (!isFullscreen) return
+    if (!isFullscreen && !makesWay) return
 
     const pendingDrag = pendingDragRef.current
     if (pendingDrag) {
@@ -253,7 +254,7 @@ export default function FloatingButton() {
     setIsDropdownOpen(false)
     setIsToolkitOpen(false)
     setIsSettingsOpen(false)
-  }, [isFullscreen, setIsDraggingButton])
+  }, [isFullscreen, makesWay, setIsDraggingButton])
 
   // A click set to translate the page, while simple mode has page translation off, says so
   // beside the button and offers the switch, instead of quietly doing something else.

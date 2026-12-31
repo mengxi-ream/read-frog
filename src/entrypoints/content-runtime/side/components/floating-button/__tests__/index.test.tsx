@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { sendMessage } from "@/utils/message"
+import { markPagePanelOpen } from "@/utils/page-panels"
 import FloatingButton from ".."
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
@@ -605,6 +606,16 @@ describe("on a phone", () => {
 
     act(() => textBox.blur())
     expect(screen.queryByTestId("floating-main-button")).not.toBeNull()
+  })
+
+  it("ends a drag as it makes way, and hears no more of the finger", async () => {
+    const { frog } = await renderOnPhone()
+    touch(frog, "pointerDown")
+    touch(frog, "pointerMove", 100, 300)
+    expect(document.body.style.userSelect).toBe("none")
+
+    act(() => onTestFinished(markPagePanelOpen("selectionWindow")))
+    expect(document.body.style.userSelect).toBe("")
   })
 })
 

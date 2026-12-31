@@ -213,13 +213,16 @@ function ToolkitPanel({
 
   if (isHiding) return <HideFloatingButtonView onBack={() => setIsHiding(false)} />
 
+  /** On a phone the rows under the tools line up with their icons, past their grips. */
+  const hasGrips = tools.length > 0
+
   return (
     <>
       <div className="flex h-8 shrink-0 items-center px-2 text-[13px] font-medium">
         {i18n.t("options.floatingButton.toolkit.title")}
       </div>
       <PanelSeparator />
-      {tools.length > 0 && (
+      {hasGrips && (
         <>
           <ToolRows
             tools={tools}
@@ -235,7 +238,12 @@ function ToolkitPanel({
           <PanelSeparator />
         </>
       )}
-      <label className="flex shrink-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-secondary touch:pl-7">
+      <label
+        className={cn(
+          "flex shrink-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-secondary",
+          hasGrips && "touch:pl-7",
+        )}
+      >
         <IconLock className="mt-px size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[13px] leading-4">
@@ -259,11 +267,13 @@ function ToolkitPanel({
       {isPhoneOrTabletBrowser() && (
         <>
           <PhoneRow
+            className={cn(hasGrips && "pl-7")}
             Icon={IconSettings}
             label={i18n.t("options.floatingButton.tooltips.settings")}
             onClick={onOpenSettings}
           />
           <PhoneRow
+            className={cn(hasGrips && "pl-7")}
             Icon={IconEyeOff}
             label={i18n.t("options.floatingButton.closeMenu.title")}
             onClick={() => setIsHiding(true)}
@@ -275,10 +285,12 @@ function ToolkitPanel({
 }
 
 function PhoneRow({
+  className,
   Icon,
   label,
   onClick,
 }: {
+  className?: string
   Icon: ComponentType<{ className?: string }>
   label: string
   onClick: () => void
@@ -286,7 +298,10 @@ function PhoneRow({
   return (
     <button
       type="button"
-      className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1.5 pl-7 text-left text-[13px] hover:bg-secondary"
+      className={cn(
+        "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1.5 pl-2 text-left text-[13px] hover:bg-secondary",
+        className,
+      )}
       onClick={onClick}
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -334,7 +349,7 @@ function FrogClickRow() {
   return (
     // Wraps where the words run long: the choice moves under the title rather
     // than either being cut off.
-    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md py-1 pr-1 pl-2 touch:pr-2 touch:pl-7">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md py-1 pr-1 pl-2">
       <span className="flex items-center gap-2 text-[13px] whitespace-nowrap">
         <img src={readFrogLogoUrl} alt="" className="size-4 shrink-0 rounded-full" />
         {title}
