@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: フローティングボタンを有効化
   enabledSelectionToolbar: 選択ツールバーを有効化
   alwaysTranslate: このサイトを常に翻訳する
+  alwaysTranslateManga: "ここの漫画を常に翻訳する"
   addToWhitelist: このサイトで拡張機能を有効にする
   addToBlacklist: このサイトで拡張機能を無効にする
   options: オプション
@@ -1880,6 +1881,7 @@ options:
   siteRules:
     title: サイトルール
     description: 特定のウェブサイトの翻訳動作を調整するルールです。
+    descriptionWithManga: "特定のウェブサイトの翻訳動作を調整するルールです。ウェブページと漫画の両方に使われます。"
     userRules:
       title: ユーザールール
       description: JSON 配列として独自のサイトルールを定義します。URL がパターンに一致するページに適用され、ユーザールールは組み込みルールより優先されます。
@@ -2086,6 +2088,34 @@ options:
           confirm: 確認
           cancel: キャンセル
           description: すべてのキャッシュされたAI区切り結果が削除されます。次回AI区切りを有効にして動画を再生すると、字幕が再処理されます。
+  manga:
+    title: "漫画"
+    description: "漫画の画像にある文字をあなたの言語に置き換えます。絵はそのままです。"
+    demoImageAlt: "漫画のページで漫画ボタンをクリックすると、吹き出しの英語が日本語になる"
+    pagesLeft: "残り $1 ページ"
+    pagesLeftThisMonth: "今月の残り $1 ページ"
+    sectionTitle: "サイト"
+    autoTranslate:
+      title: "開くだけで翻訳するサイト"
+      description: "これらのサイトでは、漫画を開くとボタンを押さなくても翻訳が始まります。ページ数は通常どおり数えます"
+      address: "アドレス"
+      placeholder: "アドレスを入力（例: shonenjumpplus.com）"
+    sites:
+      title: "対応サイト"
+      description: "少年ジャンプ＋、カドコミ、ピッコマなど $1 サイト"
+      search: "サイト名またはアドレスで検索"
+      noResults: "サイトが見つかりません"
+      groups:
+        zh: "中国語"
+        other: "その他"
+        adult: "成人向け"
+      missing:
+        title: "読んでいるサイトがありませんか？"
+        description: "アドレスを送っていただければ追加します"
+        action: "知らせる"
+    customRules:
+      title: "カスタムルール"
+      description: "翻訳されないサイトや、違う画像が翻訳されるサイトには、サイトルールを書けます"
   simpleMode:
     title: "シンプルモード"
     pageDescription: "オフにした機能は、インストールしていないのと同じになります。ウェブページに表示されず、ショートカットも反応しません。設定は保持されるので、オンに戻せば元どおりに使えます。"
@@ -2109,6 +2139,9 @@ options:
       videoSubtitles:
         title: "動画字幕"
         description: "動画プレーヤーに翻訳字幕のボタンを追加します"
+      manga:
+        title: "漫画翻訳"
+        description: "漫画サイトで、漫画の中の文字をあなたの言語に翻訳します"
       inputTranslation:
         title: "入力翻訳"
         description: "任意の入力欄でスペースキーを素早く3回押す（または設定したショートカットを押す）と、入力した内容を翻訳します"

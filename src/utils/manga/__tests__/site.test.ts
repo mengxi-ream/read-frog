@@ -2,12 +2,13 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { describe, expect, it } from "vitest"
 import { version } from "@/../package.json"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_SITE_RULES } from "@/utils/site-rules/built-in"
 import rawBuiltInRules from "@/utils/site-rules/built-in/rules.json"
 import { parseRemoteSiteRule } from "@/utils/site-rules/remote/document"
 import { urlMatchesRule } from "@/utils/site-rules/resolve"
 import { MANGA_CANVAS_MATCHES, mangaCanvasMatchPatterns } from "../canvas-sites"
-import { resolveMangaSite } from "../site"
+import { getMangaSite, resolveMangaSite } from "../site"
 
 const RAW_RULES = rawBuiltInRules as unknown as Array<Record<string, unknown>>
 const MANGA_RULES = RAW_RULES.filter((rule) => "manga" in rule)
@@ -413,5 +414,14 @@ describe("resolveMangaSite", () => {
         [],
       ),
     ).toBeNull()
+  })
+})
+
+describe("getMangaSite", () => {
+  it("finds no manga site while simple mode has manga translation off", () => {
+    const url = "https://shonenjumpplus.com/episode/1"
+    const manga = { ...DEFAULT_CONFIG.manga, enabled: false }
+    expect(getMangaSite(DEFAULT_CONFIG, url)).not.toBeNull()
+    expect(getMangaSite({ ...DEFAULT_CONFIG, manga }, url)).toBeNull()
   })
 })

@@ -21,6 +21,9 @@ vi.mock("../pages/shortcuts", () => ({
 vi.mock("../pages/preference/config/manual-sync", () => ({
   ManualSyncPage: () => <LocationProbe page="manual-sync" />,
 }))
+vi.mock("../pages/advanced/site-rules", () => ({
+  SiteRulesPage: () => <LocationProbe page="site-rules" />,
+}))
 vi.mock("../pages/file-translation", () => ({
   FileTranslationPage: () => <LocationProbe page="file-translation" />,
 }))
@@ -77,6 +80,18 @@ describe("the Shortcuts page, which moved into Preferences", () => {
       renderAt(entry)
 
       expect((await screen.findByTestId("page")).textContent).toBe(`shortcuts ${landsOn}`)
+    })
+  }
+})
+
+describe("the Site rules page, which moved from Page Translation to Advanced", () => {
+  for (const search of ["", "?section=site-rules-user-rules"]) {
+    it(`sends an old link (${search || "to the page"}) to its new place`, async () => {
+      renderAt(`/page-translation/translation-control/site-rules${search}`)
+
+      expect((await screen.findByTestId("page")).textContent).toBe(
+        `site-rules /advanced/site-rules${search}`,
+      )
     })
   }
 })

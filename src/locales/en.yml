@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: Enable floating button
   enabledSelectionToolbar: Enable selection toolbar
   alwaysTranslate: Always translate this site
+  alwaysTranslateManga: "Always translate manga here"
   addToWhitelist: Enable extension on this site
   addToBlacklist: Disable extension on this site
   options: Options
@@ -2022,6 +2023,7 @@ options:
   siteRules:
     title: Site rules
     description: Per-site rules that adjust how specific websites are translated.
+    descriptionWithManga: "Per-site rules that adjust how web pages and manga are translated."
     userRules:
       title: User Rules
       description: Define your own site rules as a JSON array. Rules apply to pages whose URL matches their patterns; user rules take precedence over built-in rules.
@@ -2228,6 +2230,34 @@ options:
           confirm: Confirm
           cancel: Cancel
           description: This will delete all cached AI segmentation results. The next time you play a video with AI segmentation enabled, it will re-process the subtitles.
+  manga:
+    title: "Manga"
+    description: "Put the text in manga pages into your language, with the art left as it is."
+    demoImageAlt: "A click on the manga button turns the Japanese in a manga page's speech bubbles into English"
+    pagesLeft: "Pages left: $1"
+    pagesLeftThisMonth: "Pages left this month: $1"
+    sectionTitle: "Websites"
+    autoTranslate:
+      title: "Sites translated as you open them"
+      description: "Manga on these sites starts translating as you open it, without a click on the button. Pages count as usual"
+      address: "Address"
+      placeholder: "Enter an address, such as shonenjumpplus.com"
+    sites:
+      title: "Supported sites"
+      description: "$1 sites, including MANGA Plus, WEBTOON and Tapas"
+      search: "Search by name or address"
+      noResults: "No sites found"
+      groups:
+        zh: "Chinese"
+        other: "Other"
+        adult: "Adult"
+      missing:
+        title: "Is a site you read missing?"
+        description: "Send us its address and we'll add it"
+        action: "Tell us"
+    customRules:
+      title: "Custom rules"
+      description: "A site isn't translated, or the wrong pictures are? Write a site rule for it"
   simpleMode:
     title: "Simple mode"
     pageDescription: "A feature you turn off is as if it weren't installed: it no longer shows on web pages, and its shortcuts do nothing. Its settings are kept, so turning it back on brings everything back as it was."
@@ -2251,6 +2281,9 @@ options:
       videoSubtitles:
         title: "Video Subtitles"
         description: "Add a translated subtitles button to video players"
+      manga:
+        title: "Manga Translation"
+        description: "Translate the text in manga pages on manga sites"
       inputTranslation:
         title: "Input Translation"
         description: "Press the space bar three times quickly, or the shortcut you set, in any input box to translate what you typed there"

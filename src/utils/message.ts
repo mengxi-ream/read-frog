@@ -74,6 +74,7 @@ import type {
   MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
+  MangaTabMemory,
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -214,15 +215,9 @@ interface ProtocolMap {
   getMangaAccess: (data?: { fresh?: boolean }) => boolean
   /** The allowance, asked of the server. */
   fetchMangaUsage: () => MangaPrepareResult
-  /**
-   * The site the sender's tab has manga translation on for, for its next page to start with it.
-   * Null once the reader turned it off, or it can't work there; it stays when it only stopped for
-   * now, after failures or with no page of the allowance left. With the credit spent, or fewer
-   * pages left than a strip counts, it is `MANGA_RAN_OUT`: the next page would turn it on, only to
-   * be refused.
-   */
-  getMangaTabSite: () => string | null
-  setMangaTabSite: (data: { site: string | null }) => void
+  /** What the sender's tab remembers for its next page; null where that is nothing. */
+  getMangaTabMemory: () => MangaTabMemory | null
+  setMangaTabMemory: (data: { memory: MangaTabMemory | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void

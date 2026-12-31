@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: 启用悬浮按钮
   enabledSelectionToolbar: 启用选择工具栏
   alwaysTranslate: 总是翻译这个网站
+  alwaysTranslateManga: "总是翻译这里的漫画"
   addToWhitelist: 在此网站启用扩展
   addToBlacklist: 在此网站禁用扩展
   options: 选项
@@ -1885,6 +1886,7 @@ options:
   siteRules:
     title: 站点规则
     description: 针对特定网站调整翻译行为的规则。
+    descriptionWithManga: "针对特定网站调整翻译的规则，网页和漫画都用它。"
     userRules:
       title: 用户规则
       description: 以 JSON 数组形式编写自己的站点规则。规则会应用于 URL 匹配的页面；用户规则优先于内置规则。
@@ -2091,6 +2093,34 @@ options:
           confirm: 确认
           cancel: 取消
           description: 这将删除所有已缓存的 AI 断句结果。下次播放启用 AI 断句的视频时，将重新处理字幕。
+  manga:
+    title: "漫画"
+    description: "把漫画图片里的字换成你的语言，画面保持原样。"
+    demoImageAlt: "在漫画网页上点一下漫画按钮，气泡里的日文变成中文"
+    pagesLeft: "还剩 $1 页"
+    pagesLeftThisMonth: "本月还剩 $1 页"
+    sectionTitle: "网站"
+    autoTranslate:
+      title: "打开就翻译的网站"
+      description: "在这些网站打开漫画就开始翻译，不用再点按钮。页数照常计算"
+      address: "网址"
+      placeholder: "输入网址，例如 shonenjumpplus.com"
+    sites:
+      title: "支持的网站"
+      description: "少年ジャンプ＋、WEBTOON、哔哩哔哩漫画等 $1 个网站"
+      search: "搜索网站名或网址"
+      noResults: "没有找到网站"
+      groups:
+        zh: "中文"
+        other: "其他"
+        adult: "成人"
+      missing:
+        title: "没有你看的网站？"
+        description: "把网址发给我们，我们来加"
+        action: "告诉我们"
+    customRules:
+      title: "自定义规则"
+      description: "网站没翻译，或者翻错了图？给它写一条站点规则"
   simpleMode:
     title: "简洁模式"
     pageDescription: "关掉的功能就像没装：网页上不出现，快捷键也不响应。它的设置会保留，重新打开后一切照旧。"
@@ -2114,6 +2144,9 @@ options:
       videoSubtitles:
         title: "视频字幕"
         description: "在视频播放器里加上翻译字幕按钮"
+      manga:
+        title: "漫画翻译"
+        description: "在漫画网站上，把漫画里的字翻成你的语言"
       inputTranslation:
         title: "输入翻译"
         description: "在任意输入框中快速连按 3 次空格键（或按你设置的快捷键），即可翻译你输入的内容"

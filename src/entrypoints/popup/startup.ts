@@ -7,6 +7,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { readPopupModeSwitch } from "@/utils/experiments/popup-mode-switch"
 import { createLogger } from "@/utils/logging/logger"
+import { readMangaAccess } from "@/utils/manga/access"
 import { getLocalThemeMode } from "@/utils/theme"
 import { getIsInPatterns } from "./atoms/auto-translate"
 import { isIgnoreUrl } from "./atoms/ignore"
@@ -29,6 +30,7 @@ export interface PopupStartupState {
   isInBlacklist: boolean
   popupModeSwitch: PopupModeSwitch | null
   mangaTab: MangaTabState
+  mangaAllowed: boolean
 }
 
 /**
@@ -77,11 +79,12 @@ async function readMangaTab(tabId: number): Promise<MangaTabState> {
  */
 export async function readPopupStartupState(): Promise<PopupStartupState> {
   const host = popupHost()
-  const [storedConfig, themeMode, activeTab, popupModeSwitch] = await Promise.all([
+  const [storedConfig, themeMode, activeTab, popupModeSwitch, mangaAccess] = await Promise.all([
     readOr("config", getLocalConfig, null),
     readOr("theme", getLocalThemeMode, DEFAULT_THEME_MODE),
     readOr("active tab", host.readTab, undefined),
     readOr("popup mode switch", readPopupModeSwitch, null),
+    readOr("manga access", readMangaAccess, null),
   ])
   const config = storedConfig ?? DEFAULT_CONFIG
 
@@ -110,5 +113,6 @@ export async function readPopupStartupState(): Promise<PopupStartupState> {
       : false,
     popupModeSwitch,
     mangaTab,
+    mangaAllowed: mangaAccess?.allowed ?? false,
   }
 }

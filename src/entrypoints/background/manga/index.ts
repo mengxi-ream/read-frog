@@ -9,6 +9,7 @@ import type {
   MangaPrepareResult,
   MangaReadFailure,
   MangaSourceRequest,
+  MangaTabMemory,
 } from "@/utils/manga/protocol"
 import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, mangaPageCount } from "@read-frog/api-contract"
 import { z } from "zod"
@@ -29,8 +30,8 @@ import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from ".
 
 const log = createLogger("background/manga")
 
-/** The site each tab has manga translation on for: on stays on for the next chapter, in that tab. */
-const TAB_SITES_KEY = "session:mangaTabSites" as const
+/** What each tab remembers of manga translation: on stays on for the next chapter, in that tab. */
+const TAB_MEMORIES_KEY = "session:mangaTabMemories" as const
 
 interface Job {
   id: string
@@ -334,22 +335,28 @@ async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   }
 }
 
-const tabSitesSchema = z.record(z.string(), z.string())
+const tabMemoriesSchema: z.ZodType<Record<string, MangaTabMemory>> = z.record(
+  z.string(),
+  z.discriminatedUnion("state", [
+    z.object({ state: z.enum(["on", "off"]), site: z.string() }),
+    z.object({ state: z.literal("ranOut") }),
+  ]),
+)
 
-async function readTabSites(): Promise<Record<string, string>> {
-  const parsed = tabSitesSchema.safeParse(await storage.getItem(TAB_SITES_KEY))
+async function readTabMemories(): Promise<Record<string, MangaTabMemory>> {
+  const parsed = tabMemoriesSchema.safeParse(await storage.getItem(TAB_MEMORIES_KEY))
   return parsed.success ? parsed.data : {}
 }
 
-let tabSitesChange: Promise<unknown> = Promise.resolve()
+let tabMemoriesChange: Promise<unknown> = Promise.resolve()
 
-function changeTabSites(change: (sites: Record<string, string>) => void) {
-  const run = tabSitesChange.then(async () => {
-    const sites = await readTabSites()
-    change(sites)
-    await storage.setItem(TAB_SITES_KEY, sites)
+function changeTabMemories(change: (memories: Record<string, MangaTabMemory>) => void) {
+  const run = tabMemoriesChange.then(async () => {
+    const memories = await readTabMemories()
+    change(memories)
+    await storage.setItem(TAB_MEMORIES_KEY, memories)
   })
-  tabSitesChange = run.catch(() => undefined)
+  tabMemoriesChange = run.catch(() => undefined)
   return run
 }
 
@@ -357,17 +364,17 @@ export function setupMangaHandlers(): void {
   setupMangaCanvasRecorder()
   onMessage("getMangaAccess", ({ data }) => getMangaAccess(data?.fresh ?? false))
   onMessage("fetchMangaUsage", () => fetchMangaUsage())
-  onMessage("getMangaTabSite", async ({ sender }) => {
+  onMessage("getMangaTabMemory", async ({ sender }) => {
     const tabId = sender.tab?.id
     if (tabId === undefined) return null
-    return (await readTabSites())[String(tabId)] ?? null
+    return (await readTabMemories())[String(tabId)] ?? null
   })
-  onMessage("setMangaTabSite", async ({ data, sender }) => {
+  onMessage("setMangaTabMemory", async ({ data, sender }) => {
     const tabId = sender.tab?.id
     if (tabId === undefined) return
-    await changeTabSites((sites) => {
-      if (data.site === null) delete sites[String(tabId)]
-      else sites[String(tabId)] = data.site
+    await changeTabMemories((memories) => {
+      if (data.memory === null) delete memories[String(tabId)]
+      else memories[String(tabId)] = data.memory
     })
   })
   onMessage("fetchMangaImageBytes", async ({ data, sender }) => {
@@ -385,8 +392,8 @@ export function setupMangaHandlers(): void {
     )
   })
   browser.tabs.onRemoved.addListener((tabId) => {
-    void changeTabSites((sites) => {
-      delete sites[String(tabId)]
+    void changeTabMemories((memories) => {
+      delete memories[String(tabId)]
     })
   })
 }

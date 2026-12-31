@@ -1,9 +1,8 @@
 import type { MangaUsage, MangaUsagePool } from "@/utils/manga/usage-schema"
-import { useQuery } from "@tanstack/react-query"
 import { Separator } from "@/components/ui/base-ui/separator"
+import { useMangaAccess, useMangaUsage } from "@/hooks/use-manga-access"
 import { authClient } from "@/utils/auth/auth-client"
 import { i18n } from "@/utils/i18n"
-import { sendMessage } from "@/utils/message"
 import { formatQuotaDate } from "@/utils/subtitles/ai/entitlement"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
@@ -25,27 +24,13 @@ export function MangaUsageSection({
   sessionCheckFailed?: boolean
 }) {
   const { data: session, isPending: isSessionPending } = authClient.useSession()
-  // In both keys: an answer is one account's, and the page stays open while another logs in.
-  const userId = session?.user?.id
-  const access = useQuery({
-    queryKey: ["mangaAccess", userId],
-    // `fresh`: someone the server has let in since it refused them comes here to see.
-    queryFn: () => sendMessage("getMangaAccess", { fresh: true }),
-    enabled: !isSessionPending,
-    staleTime: 60_000,
-    meta: { suppressToast: true },
-  })
-  const usage = useQuery({
-    queryKey: ["mangaUsage", userId],
-    queryFn: () => sendMessage("fetchMangaUsage"),
-    enabled: userId !== undefined && access.data === true,
-    staleTime: 60_000,
-    meta: { suppressToast: true },
-  })
-  if (!access.data || usage.data?.kind === "restricted") return null
+  const { allowed } = useMangaAccess()
+  const usage = useMangaUsage()
+  if (!allowed || usage.data?.kind === "restricted") return null
 
   function renderContent() {
-    if (userId === undefined) return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
+    if (isSessionPending) return <UsagePoolRowSkeleton />
+    if (!session?.user) return <NoSessionNotice sessionCheckFailed={sessionCheckFailed} />
     if (usage.data?.kind === "signedOut") {
       return <UsageNotice>{i18n.t("options.usage.logInToView")}</UsageNotice>
     }

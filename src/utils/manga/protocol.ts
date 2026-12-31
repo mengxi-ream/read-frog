@@ -17,11 +17,21 @@ export const MANGA_PORT_NAME = "manga"
  */
 export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
-/**
- * What a tab remembers in place of its site (`getMangaTabSite`) once the credit is spent, or fewer
- * pages are left than a strip counts. No site is called so.
- */
-export const MANGA_RAN_OUT = "ran out"
+/** What a tab remembers of manga translation, for the next page in it. */
+export type MangaTabMemory =
+  /**
+   * On, for the site: its next page starts with it. It stays so when it only stopped for now,
+   * after failures or with no page of the allowance left.
+   *
+   * Off, for the site: the reader turned it off there, or it can't work there. The next page
+   * doesn't start by itself, whether the site is on the reader's list or not.
+   */
+  | { state: "on" | "off"; site: string }
+  /**
+   * The credit is spent, or fewer pages are left than a strip counts: on whatever site, the next
+   * page would turn it on, only to be refused.
+   */
+  | { state: "ranOut" }
 
 /** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000
@@ -143,4 +153,6 @@ export interface MangaTabState {
   /** A reading page of a supported site, and an account the server lets use manga translation. */
   available: boolean
   enabled: boolean
+  /** The site is on the reader's list: its manga is translated as it opens. */
+  startsByItself: boolean
 }

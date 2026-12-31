@@ -2,15 +2,10 @@ import type { FeatureId } from "@/utils/features"
 import { useAtomValue } from "jotai"
 import { useLocation } from "react-router"
 import { FeatureSwitch } from "@/components/feature-switch"
+import { useMangaAccess } from "@/hooks/use-manga-access"
 import { configAtom } from "@/utils/atoms/config"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import {
-  childrenOf,
-  hasFeatureSwitch,
-  isFeatureOn,
-  parentOf,
-  TOP_LEVEL_FEATURES,
-} from "@/utils/features"
+import { childrenOf, isFeatureOn, listedFeatures, parentOf } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { getSimpleModeRowId, SIMPLE_MODE_SECTION_ID } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
@@ -27,7 +22,7 @@ import { SiteIntrosItem } from "./site-intros"
  * the top-level features only.
  */
 export function SimpleModePage() {
-  const features = TOP_LEVEL_FEATURES.filter((id) => hasFeatureSwitch(id))
+  const { allowed: mangaAllowed } = useMangaAccess()
 
   return (
     <PageLayout
@@ -41,7 +36,7 @@ export function SimpleModePage() {
         title={i18n.t("options.simpleMode.features.title")}
         className="scroll-mt-8"
       >
-        {features.map((id) => (
+        {listedFeatures(mangaAllowed).map((id) => (
           <FeatureRow key={id} id={id} />
         ))}
       </ConfigSection>

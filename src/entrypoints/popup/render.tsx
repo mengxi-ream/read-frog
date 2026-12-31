@@ -13,6 +13,7 @@ import { RecoveryBoundary } from "@/components/recovery/recovery-boundary"
 import { AnchoredToastProvider, ToastProvider } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
+import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
@@ -45,6 +46,7 @@ function HydrateAtoms({
     [typeof baseThemeModeAtom, ThemeMode],
     [typeof popupModeSwitchAtom, PopupModeSwitch | null],
     [typeof mangaTabAtom, MangaTabState],
+    [typeof lastMangaAccessAtom, boolean],
   ]
   children: React.ReactNode
 }) {
@@ -73,6 +75,7 @@ export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
     isInBlacklist,
     popupModeSwitch,
     mangaTab,
+    mangaAllowed,
   } = await readPopupStartupState()
 
   await initI18n(config.uiLanguage)
@@ -101,6 +104,7 @@ export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
               [baseThemeModeAtom, themeMode],
               [popupModeSwitchAtom, popupModeSwitch],
               [mangaTabAtom, mangaTab],
+              [lastMangaAccessAtom, mangaAllowed],
             ]}
           >
             <ThemeProvider>

@@ -137,7 +137,7 @@ describe("popup tiles", () => {
   describe("on a manga page", () => {
     function renderOnMangaPage() {
       const store = createStore()
-      store.set(mangaTabAtom, { available: true, enabled: false })
+      store.set(mangaTabAtom, { available: true, enabled: false, startsByItself: false })
       renderTiles(store)
     }
 
@@ -169,7 +169,7 @@ describe("popup tiles", () => {
       type === "setMangaEnabled" ? { available: true, enabled: true } : undefined,
     )
     const store = createStore()
-    store.set(mangaTabAtom, { available: true, enabled: false })
+    store.set(mangaTabAtom, { available: true, enabled: false, startsByItself: false })
     renderTiles(store)
 
     fireEvent.click(await screen.findByRole("button", { name: MANGA }), click)

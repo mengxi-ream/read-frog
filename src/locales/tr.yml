@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: Yüzen butonu etkinleştir
   enabledSelectionToolbar: Seçim araç çubuğunu etkinleştir
   alwaysTranslate: Bu siteyi her zaman çevir
+  alwaysTranslateManga: "Buradaki mangayı her zaman çevir"
   addToWhitelist: Bu sitede uzantıyı etkinleştir
   addToBlacklist: Bu sitede uzantıyı devre dışı bırak
   options: Seçenekler
@@ -1880,6 +1881,7 @@ options:
   siteRules:
     title: Site kuralları
     description: Belirli web sitelerinin nasıl çevrileceğini ayarlayan site bazlı kurallar.
+    descriptionWithManga: "Web sayfalarının ve manganın nasıl çevrileceğini ayarlayan site bazlı kurallar."
     userRules:
       title: Kullanıcı Kuralları
       description: Kendi site kurallarınızı JSON dizisi olarak tanımlayın. Kurallar, URL'si kalıplarıyla eşleşen sayfalara uygulanır; kullanıcı kuralları yerleşik kurallardan önceliklidir.
@@ -2086,6 +2088,34 @@ options:
           confirm: Onayla
           cancel: İptal
           description: Tüm önbelleğe alınmış AI bölümlendirme sonuçları silinecektir. AI bölümlendirme etkinleştirilmiş bir video oynatıldığında altyazılar yeniden işlenecektir.
+  manga:
+    title: "Manga"
+    description: "Manga sayfalarındaki yazıları kendi dilinize çevirin; çizimler olduğu gibi kalır."
+    demoImageAlt: "Manga düğmesine tıklanınca sayfadaki konuşma balonlarında Japonca yazılar Türkçeye dönüşüyor"
+    pagesLeft: "Kalan sayfa: $1"
+    pagesLeftThisMonth: "Bu ay kalan sayfa: $1"
+    sectionTitle: "Siteler"
+    autoTranslate:
+      title: "Açılır açılmaz çevrilen siteler"
+      description: "Bu sitelerde manga, siz açar açmaz düğmeye tıklamadan çevrilmeye başlar. Sayfalar her zamanki gibi sayılır"
+      address: "Adres"
+      placeholder: "Bir adres girin, örneğin shonenjumpplus.com"
+    sites:
+      title: "Desteklenen siteler"
+      description: "MANGA Plus, WEBTOON ve 少年ジャンプ＋ dahil $1 site"
+      search: "Ada veya adrese göre arayın"
+      noResults: "Site bulunamadı"
+      groups:
+        zh: "Çince"
+        other: "Diğer"
+        adult: "Yetişkin"
+      missing:
+        title: "Okuduğunuz site yok mu?"
+        description: "Adresini bize gönderin, ekleyelim"
+        action: "Bize bildirin"
+    customRules:
+      title: "Özel kurallar"
+      description: "Bir site çevrilmiyor ya da yanlış görseller mi çevriliyor? Onun için bir site kuralı yazın"
   simpleMode:
     title: "Sade mod"
     pageDescription: "Kapattığınız bir özellik hiç yüklenmemiş gibi olur: web sayfalarında görünmez ve kısayolları çalışmaz. Ayarları korunur; yeniden açtığınızda her şey eskisi gibi olur."
@@ -2109,6 +2139,9 @@ options:
       videoSubtitles:
         title: "Video Altyazıları"
         description: "Video oynatıcılara çevrilmiş altyazı düğmesi ekler"
+      manga:
+        title: "Manga Çevirisi"
+        description: "Manga sitelerinde manga sayfalarındaki yazıları çevirir"
       inputTranslation:
         title: "Giriş Çevirisi"
         description: "Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez ya da belirlediğiniz kısayola basarak yazdıklarınızı çevirin"

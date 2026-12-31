@@ -1,7 +1,9 @@
 import type { Config } from "@/types/config/config"
 import type { SiteRule } from "@/types/config/site-rules"
+import { isFeatureOn } from "@/utils/features"
 import { getActiveBuiltInSiteRules } from "@/utils/site-rules/active"
 import { isValidSelector, urlMatchesRule } from "@/utils/site-rules/resolve"
+import { urlMatchesPattern } from "@/utils/url-pattern"
 
 /** What the site rules matching a page say about its manga (the rules' `manga` fields). */
 export interface MangaSite {
@@ -87,11 +89,18 @@ export function resolveMangaSite(
   }
 }
 
+/** The manga site `url` is on; null on any other page, and with manga translation switched off. */
 export function getMangaSite(config: Config, url: string): MangaSite | null {
+  if (!isFeatureOn(config, "manga")) return null
   return resolveMangaSite(
     url,
     getActiveBuiltInSiteRules(),
     config.siteRules?.userRules ?? [],
     config.siteRules?.disabledBuiltInRules ?? [],
   )
+}
+
+/** Whether `url` is on the reader's list of sites whose manga is translated as it opens. */
+export function isAutoTranslatedMangaUrl(config: Config, url: string): boolean {
+  return config.manga.autoTranslatePatterns.some((pattern) => urlMatchesPattern(url, pattern))
 }

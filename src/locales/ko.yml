@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: 플로팅 버튼 활성화
   enabledSelectionToolbar: 선택 툴바 활성화
   alwaysTranslate: 이 사이트 항상 번역
+  alwaysTranslateManga: "여기 만화 항상 번역"
   addToWhitelist: 이 사이트에서 확장 프로그램 활성화
   addToBlacklist: 이 사이트에서 확장 프로그램 비활성화
   options: 옵션
@@ -1880,6 +1881,7 @@ options:
   siteRules:
     title: 사이트 규칙
     description: 특정 웹사이트의 번역 동작을 조정하는 규칙입니다.
+    descriptionWithManga: "특정 웹사이트의 번역 동작을 조정하는 규칙입니다. 웹 페이지와 만화에 모두 쓰입니다."
     userRules:
       title: 사용자 규칙
       description: JSON 배열로 자신만의 사이트 규칙을 정의합니다. URL이 패턴과 일치하는 페이지에 적용되며, 사용자 규칙이 내장 규칙보다 우선합니다.
@@ -2086,6 +2088,34 @@ options:
           confirm: 확인
           cancel: 취소
           description: 모든 캐시된 AI 분할 결과가 삭제됩니다. 다음에 AI 분할이 활성화된 비디오를 재생하면 자막이 다시 처리됩니다.
+  manga:
+    title: "만화"
+    description: "만화 이미지 속 글자를 내 언어로 바꿔 줍니다. 그림은 그대로입니다."
+    demoImageAlt: "만화 페이지에서 만화 버튼을 누르면 말풍선 속 일본어가 한국어로 바뀌는 모습"
+    pagesLeft: "$1페이지 남음"
+    pagesLeftThisMonth: "이번 달 $1페이지 남음"
+    sectionTitle: "사이트"
+    autoTranslate:
+      title: "열면 바로 번역하는 사이트"
+      description: "이 사이트에서는 만화를 열면 버튼을 누르지 않아도 번역이 시작됩니다. 페이지 수는 평소처럼 셉니다"
+      address: "주소"
+      placeholder: "주소 입력 (예: shonenjumpplus.com)"
+    sites:
+      title: "지원하는 사이트"
+      description: "네이버웹툰, 카카오페이지, 少年ジャンプ＋ 등 $1개 사이트"
+      search: "이름 또는 주소로 검색"
+      noResults: "사이트를 찾지 못했습니다"
+      groups:
+        zh: "중국어"
+        other: "기타"
+        adult: "성인"
+      missing:
+        title: "보는 사이트가 없나요?"
+        description: "주소를 보내 주시면 추가하겠습니다"
+        action: "알려 주기"
+    customRules:
+      title: "사용자 지정 규칙"
+      description: "번역되지 않거나 엉뚱한 이미지가 번역되는 사이트에는 사이트 규칙을 작성하세요"
   simpleMode:
     title: "심플 모드"
     pageDescription: "끈 기능은 설치하지 않은 것처럼 됩니다. 웹 페이지에 나타나지 않고, 단축키도 반응하지 않습니다. 설정은 그대로 남아 있어 다시 켜면 이전과 똑같이 돌아옵니다."
@@ -2109,6 +2139,9 @@ options:
       videoSubtitles:
         title: "비디오 자막"
         description: "동영상 플레이어에 번역 자막 버튼을 추가합니다"
+      manga:
+        title: "만화 번역"
+        description: "만화 사이트에서 만화 속 글자를 내 언어로 번역합니다"
       inputTranslation:
         title: "입력 번역"
         description: "입력 필드에서 스페이스바를 빠르게 3번 누르거나 설정한 단축키를 누르면 입력한 내용을 번역합니다"
