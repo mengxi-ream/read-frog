@@ -31,9 +31,9 @@ function usePopupWindow(): PopupWindow | null {
 
 /**
  * One row of tiles under the translate button, as many columns as tiles: difficult words, or
- * manga translation in its place on a manga site's reading page, File Translation, the side panel
- * and the translation settings. Simple mode takes difficult words, File Translation and the side
- * panel away with their features; manga translation and the settings stay.
+ * manga translation in its place on a page that looks like a chapter, File Translation, the side
+ * panel and the translation settings. Simple mode takes difficult words, File Translation and the
+ * side panel away with their features; manga translation and the settings stay.
  */
 export function PopupTiles() {
   const config = useAtomValue(configAtom)

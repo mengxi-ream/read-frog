@@ -80,9 +80,11 @@ describe("pickMangaPages", () => {
     expect(pickMangaPages().pages).toEqual([])
   })
 
+  const canvas = '<canvas data-box="800x1200" width="800" height="1200"></canvas>'
+
   // poseidon-scans.net and namicomi.com: each page would have counted twice.
   it.each([
-    ["a canvas over it", () => '<canvas data-box="800x1200" width="800" height="1200"></canvas>'],
+    ["a canvas over it", () => canvas],
     ["itself over it", (name: string) => page(name)],
   ])("takes a picture with %s for one page", (_, over) => {
     show(
@@ -92,10 +94,30 @@ describe("pickMangaPages", () => {
     expect(names(pages)).toEqual(["1.jpg", "2.jpg"])
   })
 
-  it("takes the canvas where the picture under it is hidden", () => {
-    const picture = '<img src="/p/1.jpg" data-box="800x1200" style="opacity: 0">'
-    show(`<div data-stack>${picture}<canvas data-box="800x1200" width="800" height="1200"></div>`)
-    expect(pickMangaPages().pages.map((element) => element.localName)).toContain("canvas")
+  it("takes the canvas alone where the picture under it is hidden", () => {
+    const hidden = (name: string) => page(name).replace("<img", '<img style="opacity: 0"')
+    show(
+      ["1.jpg", "2.jpg"].map((name) => `<div data-stack>${hidden(name)}${canvas}</div>`).join(""),
+    )
+    expect(pickMangaPages().pages.map((element) => element.localName)).toEqual(["canvas", "canvas"])
+  })
+
+  it("leaves the hidden pages of a reader that shows one at a time", () => {
+    show(page("1.jpg") + page("2.jpg").replace("<img", '<img style="opacity: 0"'))
+    expect(names(pickMangaPages().pages)).toEqual(["1.jpg", "2.jpg"])
+  })
+
+  it.each([
+    ["a transparent picture", '<img src="data:image/gif;base64,R0lGOD" data-box="800x1200">'],
+    ["one without an address", '<img data-box="800x1200">'],
+    ["one that didn't load", '<img src="/404.png" data-box="800x1200" data-loading>'],
+  ])("takes the canvas where %s lies over it", (_, shield) => {
+    show(`<div data-stack>${canvas}${shield}</div>`.repeat(3))
+    expect(pickMangaPages().pages.map((element) => element.localName)).toEqual([
+      "canvas",
+      "canvas",
+      "canvas",
+    ])
   })
 
   it("tells the strips of cut pages from pages", () => {
@@ -139,6 +161,13 @@ describe("pickChapter", () => {
   ])("finds the pages by %s", (_, address, heading) => {
     show(heading + reader, address)
     expect(pickChapter()?.pages).toHaveLength(3)
+  })
+
+  it("finds the page of a one-page reader with an advert before it, and the comments below", () => {
+    show(
+      `<div>${page("advert.jpg", "300x250")}<div id="reader">${page("1.jpg")}</div><p>${"word ".repeat(120)}</p></div>`,
+    )
+    expect(pickChapter()).toMatchObject({ holder: document.querySelector("#reader"), text: 0 })
   })
 
   it.each([

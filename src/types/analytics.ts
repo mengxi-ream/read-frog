@@ -313,9 +313,9 @@ export type SiteIntroEvent =
  * Manga translation's events, built in the background. `manga_image_blocked`: a supported site
  * kept the extension from reading its pages, so its rule needs fixing. `status` is the HTTP status
  * the picture answered, or null when there was none to read. The background adds the sender tab's
- * `site_domain` to that one only: the other two may come from a site no rule names, and which of
- * those someone reads is theirs to know. `manga_rule_found_nothing`: pages were translated on a
- * supported site where its rule found none, so it needs fixing too.
+ * `site_domain` to that one only. `manga_adaptation` may come from a site no rule names, and which
+ * of those someone reads is theirs to know. `manga_rule_found_nothing`: pages were translated on a
+ * supported site where its rule found none, so it needs fixing too; `rule_id` says which it is.
  */
 export type MangaAnalyticsEvent =
   | { event: "manga_image_blocked"; properties: { rule_id: string; status: number | null } }

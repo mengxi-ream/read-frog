@@ -65,9 +65,14 @@ interface Picture {
   rect: DOMRect
 }
 
+/** The address of a picture's file; null for a canvas. */
+function addressOf(element: MangaPageElement): string | null {
+  return element instanceof HTMLImageElement ? imageAddress(element) : null
+}
+
 /** An animated picture's file: an advert, among pages. */
 function isGif(element: MangaPageElement): boolean {
-  return element instanceof HTMLImageElement && /\.gif(?:$|[?#])/i.test(imageAddress(element) ?? "")
+  return /\.gif(?:$|[?#])/i.test(addressOf(element) ?? "")
 }
 
 function isPlaceholderAddress(address: string): boolean {
@@ -75,22 +80,28 @@ function isPlaceholderAddress(address: string): boolean {
 }
 
 /**
- * Whether another picture in its box shows the same page in the same place: some sites lay a canvas
- * over each picture, or the picture itself once more. Taken for two pages, it would be translated,
- * and counted, twice.
+ * Whether two pictures in one place show one page: some sites lay a canvas over each picture, or
+ * the picture itself again. Taken for two, it would be translated, and counted, twice.
  */
-function isSecondOfPage(element: MangaPageElement): boolean {
-  const place = element.getBoundingClientRect()
-  return [...(element.parentElement?.children ?? [])].some((other) => {
-    if (!(other instanceof HTMLImageElement) || other === element || !isShown(other)) return false
-    if (element instanceof HTMLImageElement) {
-      const isLater = other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
-      if (!isLater || imageAddress(other) !== imageAddress(element)) return false
-    }
-    const { left, top, width, height } = other.getBoundingClientRect()
-    return [left - place.left, top - place.top, width - place.width, height - place.height].every(
-      (off) => Math.abs(off) <= 2,
-    )
+function areOnePage(one: MangaPageElement, other: MangaPageElement): boolean {
+  if (one === other || one.parentElement !== other.parentElement) return false
+  const [address, otherAddress] = [addressOf(one), addressOf(other)]
+  const isCanvasOverPicture = (address === null) !== (otherAddress === null)
+  if (!isCanvasOverPicture && (address === null || address !== otherAddress)) return false
+  const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()]
+  return [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height].every(
+    (off) => Math.abs(off) <= 2,
+  )
+}
+
+/** `pictures` with each page once: by the one that shows, or if both do, by the site's own file. */
+function withoutDoubles(pictures: readonly MangaPageElement[]): MangaPageElement[] {
+  const rank = (element: MangaPageElement) =>
+    (isShown(element) ? 0 : 2) + (addressOf(element) === null ? 1 : 0)
+  return pictures.filter((element, index) => {
+    const isWorse = (other: MangaPageElement, at: number) =>
+      areOnePage(element, other) && (rank(element) - rank(other) || index - at) > 0
+    return !pictures.some(isWorse)
   })
 }
 
@@ -103,7 +114,6 @@ function largePictures(): MangaPageElement[] {
     if (shown.width < MIN_DISPLAY_PX || shown.height < MIN_DISPLAY_PX) continue
     const { width, height } = ownSize(element)
     if (width < 200 || height < 100 || !isLoaded(element) || element.closest(NOT_CONTENT)) continue
-    if (isSecondOfPage(element)) continue
     if (element instanceof HTMLImageElement) {
       const address = imageAddress(element)
       if (!address || isPlaceholderAddress(address)) continue
@@ -111,10 +121,11 @@ function largePictures(): MangaPageElement[] {
     }
     found.push(element)
   }
-  return found.filter((element) => {
-    const address = element instanceof HTMLImageElement ? imageAddress(element) : null
+  const pictures = found.filter((element) => {
+    const address = addressOf(element)
     return address === null || times.get(address)! < PLACEHOLDER_TIMES
   })
+  return withoutDoubles(pictures)
 }
 
 /** Wider than this to its height, one or two pictures are banners; more may be a page in strips. */
@@ -183,20 +194,20 @@ function groupsByHolder(pictures: readonly Picture[]): { holder: Element; group:
       holder = holder.parentElement
     }
   }
-  const seen = new Set<string>()
-  const groups: { holder: Element; group: Picture[] }[] = []
-  // From each picture its boxes came from the inside out: the first with a group is the innermost.
+  const groups = new Map<string, { holder: Element; group: Picture[] }>()
   for (const [holder, inIt] of held) {
     const group = largestGroup(inIt)
     const key = group.map((picture) => pictures.indexOf(picture)).join()
-    if (seen.has(key)) continue
-    seen.add(key)
+    // A picture before the group may have had the boxes around it looked at first.
+    const known = groups.get(key)
+    if (!known || known.holder.contains(holder)) groups.set(key, { holder, group })
+  }
+  return [...groups.values()].filter(({ group }) => {
     const isReadable = group.some(({ element }) => isReadingSize(element))
     const areBanners =
       group.length < 3 && group.every(({ rect }) => rect.width >= rect.height * BANNER_SHAPE)
-    if (isReadable && !areBanners) groups.push({ holder, group })
-  }
-  return groups
+    return isReadable && !areBanners
+  })
 }
 
 /** Whether these are the strips of cut pages: lying across, each laid over a box. */

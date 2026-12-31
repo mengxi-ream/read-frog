@@ -211,6 +211,8 @@ const question = () => toasts.get("manga-adapt") as Question | undefined
 
 const controllers: { dispose: () => void }[] = []
 
+type Controller = Awaited<ReturnType<typeof load>>
+
 async function load() {
   const { MangaController } = await import("../controller")
   const controller = new MangaController()
@@ -360,6 +362,59 @@ describe("the question", () => {
     expect(messages("keepAdaptedMangaSite")).toEqual([])
   })
 
+  describe("where manga translation is on in the tab", () => {
+    beforeEach(() => {
+      tabSite = window.location.hostname
+    })
+
+    const readOn = async () => {
+      look()
+      await vi.advanceTimersByTimeAsync(20_000)
+    }
+
+    it("sends nothing until the reader says yes either, nor when asked again after a no", async () => {
+      const controller = await ask()
+      await readOn()
+      expect(question()!.title).toBe("manga.adapt.question")
+      expect(sent()).toEqual([])
+      question()!.data!.secondaryActions[0]!.onClick()
+      await controller.setEnabledFromPopup(true)
+      await readOn()
+      expect(question()!.title).toBe("manga.adapt.question")
+      expect(sent()).toEqual([])
+      question()!.actionProps!.onClick()
+      await readOn()
+      expect(sentNames()).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
+    })
+
+    it("sends nothing of a chapter that a single-page app went on to", async () => {
+      setupUrlChangeListener()
+      const controller = await adapt()
+      const before = sent().length
+      window.history.pushState(null, "", "/viewer?id=7")
+      chapter("71.jpg", "72.jpg")
+      await vi.advanceTimersByTimeAsync(6000)
+      await controller.setEnabledFromPopup(true)
+      await readOn()
+      expect(question()!.title).toBe("manga.adapt.question")
+      expect(sent()).toHaveLength(before)
+      question()!.actionProps!.onClick()
+      await readOn()
+      expect(sentNames().slice(before)).toEqual(["71.jpg", "72.jpg"])
+    })
+  })
+
+  it("stays as it is where the reader clicks again before the next picture is there", async () => {
+    const controller = await ask()
+    const asked = question()
+    const next = picture("8.jpg")
+    next.setAttribute("data-loading", "")
+    document.querySelector("div")!.replaceChildren(next)
+    await vi.advanceTimersByTimeAsync(1000)
+    await controller.setEnabledFromPopup(true)
+    expect([...toasts.values()]).toEqual([asked])
+  })
+
   it("starts with the page on screen and the next four on yes", async () => {
     const controller = await adapt()
     expect(sentNames()).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
@@ -407,6 +462,17 @@ describe("the question", () => {
     expect(reported()).toEqual([])
   })
 
+  it("is about the address that a single-page app went on to unheard", async () => {
+    window.history.replaceState(null, "", "/viewer?id=7")
+    const controller = await load()
+    window.history.pushState(null, "", "/viewer?id=7&volume=2")
+    await expect(controller.tabState()).resolves.toMatchObject({ available: true })
+    window.history.pushState(null, "", "/viewer?id=7&volume=2&part=1")
+    await controller.setEnabledFromPopup(true)
+    expect(question()!.title).toBe("manga.adapt.question")
+    expect(framed.size).toBe(7)
+  })
+
   it("isn't asked where the server doesn't let the account in any more", async () => {
     allowed = false
     await ask()
@@ -434,6 +500,18 @@ describe("the question", () => {
       { url: expect.not.stringContaining(window.location.host), active: true },
     ])
   })
+
+  it("says so only on the page where they can't", async () => {
+    setupUrlChangeListener()
+    const canvas = document.createElement("canvas")
+    Object.assign(canvas, { width: 800, height: 1200 }).setAttribute("data-box", "800x1200")
+    document.body.replaceChildren(canvas)
+    await ask()
+    expect(question()!.title).toBe("manga.adapt.unreadable.title")
+    window.history.pushState(null, "", "/title/some-title")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(question()).toBeUndefined()
+  })
 })
 
 describe("keeping a site", () => {
@@ -457,8 +535,10 @@ describe("keeping a site", () => {
   it("forgets it where the site keeps its pictures from us", async () => {
     await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
     captureMock.mockResolvedValue({ kind: "unreadable", reason: "refused", status: 403 })
-    const controller = await adapt()
-    await vi.advanceTimersByTimeAsync(100)
+    const controller = await ask()
+    await vi.advanceTimersByTimeAsync(3000)
+    look()
+    await vi.advanceTimersByTimeAsync(1000)
     expect(toasts.has("manga-blocked")).toBe(true)
     expect(messages("keepAdaptedMangaSite")).toEqual([{ shape: SHAPE, adapted: false }])
     // Its report says which site it was.
@@ -473,6 +553,30 @@ describe("keeping a site", () => {
     controller.undoAdaptationFromPopup()
     expect(messages("keepAdaptedMangaSite").at(-1)).toEqual({ shape: SHAPE, adapted: false })
     expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false, pages: [] })
+  })
+
+  it("forgets all of it, by whatever address it was kept", async () => {
+    setupUrlChangeListener()
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE, `${window.location.host}/viewer?id`])
+    const controller = await load()
+    await vi.advanceTimersByTimeAsync(3000)
+    controller.undoAdaptationFromPopup()
+    window.history.pushState(null, "", "/viewer?id=7")
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().available).toBe(false)
+  })
+
+  it("keeps it again where the chapter was translated before the reader forgot it", async () => {
+    chapter("1.jpg")
+    const controller = await adapt()
+    answer(TRANSLATED)
+    controller.undoAdaptationFromPopup()
+    await controller.setEnabledFromPopup(true)
+    question()!.actionProps!.onClick()
+    look()
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sent()).toHaveLength(1)
+    expect(messages("keepAdaptedMangaSite").at(-1)).toEqual({ shape: SHAPE, adapted: true })
   })
 })
 
@@ -499,6 +603,35 @@ describe("on a site that was kept", () => {
     expect(next.getSnapshot().enabled).toBe(true)
     expect(sentNames()[0]).toBe("1.jpg")
     expect(question()).toBeUndefined()
+  })
+
+  it("goes on as the reader turns the pages, which the address says", async () => {
+    setupUrlChangeListener()
+    tabSite = window.location.hostname
+    const controller = await load()
+    await vi.advanceTimersByTimeAsync(3000)
+    for (const address of ["/read/some-title/12/2", "/read/some-title/12?page=3"]) {
+      window.history.pushState(null, "", address)
+      look()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+      expect(controller.getSnapshot().pages).not.toEqual([])
+    }
+  })
+
+  it("isn't asked about again where the reader clicks before its pages have settled", async () => {
+    const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("interactive")
+    const controller = await load()
+    await expect(controller.setEnabledFromPopup(true)).resolves.toMatchObject({ enabled: true })
+    look()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(question()).toBeUndefined()
+    expect(sent()).toEqual([])
+    readyState.mockReturnValue("complete")
+    await vi.advanceTimersByTimeAsync(2000)
+    look()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sentNames()[0]).toBe("1.jpg")
   })
 
   it("does nothing on the site's other pages", async () => {
@@ -534,12 +667,61 @@ describe("on a site that was kept", () => {
     expect(sentNames()).toEqual(["1.jpg", "2.jpg"])
   })
 
+  it("doesn't take one either that is there just before it on a page that has loaded", async () => {
+    tabSite = window.location.hostname
+    const advert = document.createElement("section")
+    advert.append(picture("advert.jpg", "600x600"))
+    document.body.replaceChildren(advert)
+    const controller = await load()
+    await vi.advanceTimersByTimeAsync(600)
+    look()
+    expect(controller.getSnapshot().available).toBe(false)
+    const reader = document.createElement("div")
+    reader.append(picture("1.jpg"), picture("2.jpg"))
+    advert.after(reader)
+    await vi.advanceTimersByTimeAsync(3000)
+    look("1.jpg")
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sentNames()).toEqual(["1.jpg", "2.jpg"])
+  })
+
   it("shows no introduction, whose event would name the site", async () => {
     const controller = await load()
     controller.setButtonMounted(true)
     await vi.advanceTimersByTimeAsync(10_000)
     expect(controller.getSnapshot().available).toBe(true)
     expect(messages("claimSiteIntro")).toEqual([])
+  })
+})
+
+describe("in the other tabs that are open", () => {
+  it("has the button once a site is kept in one of them, and no more once it is forgotten", async () => {
+    const controller = await load()
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().available).toBe(true)
+    await storage.setItem(ADAPTED_SITES_KEY, [])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot().available).toBe(false)
+  })
+
+  it("learns of it as the browser brings a page back, which heard nothing meanwhile", async () => {
+    const controller = await load()
+    fakeBrowser.storage.local.onChanged.removeAllListeners()
+    fakeBrowser.storage.onChanged.removeAllListeners()
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().available).toBe(false)
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().available).toBe(true)
+  })
+
+  it("leaves a tab its own yes till a page is translated", async () => {
+    const controller = await adapt()
+    await storage.setItem(ADAPTED_SITES_KEY, ["other.example/*"])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
   })
 })
 
@@ -587,6 +769,18 @@ describe("where a rule finds nothing any more", () => {
     },
   )
 
+  it.each([
+    [
+      "a no",
+      (controller: Controller) => controller && question()!.data!.secondaryActions[0]!.onClick(),
+    ],
+    ["an undo", (controller: Controller) => controller.undoAdaptationFromPopup()],
+  ])("has no button left after %s", async (what, act) => {
+    const controller = what === "a no" ? await ask() : await adapt()
+    act(controller)
+    expect(controller.getSnapshot()).toMatchObject({ available: false, pages: [] })
+  })
+
   it("goes by the rule again once that finds the pages", async () => {
     await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
     chapter("1.jpg", "2.jpg").className = "old-reader"
@@ -600,5 +794,40 @@ describe("where a rule finds nothing any more", () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(question()).toBeUndefined()
     expect(sentNames()).toEqual(["1.jpg", "2.jpg"])
+  })
+})
+
+describe("where a rule finds the pages", () => {
+  beforeEach(() => {
+    siteMock.mockReturnValue(BROKEN_RULE)
+  })
+
+  it("turns it on where the reader clicks before the server let the page know", async () => {
+    chapter("1.jpg", "2.jpg").className = "old-reader"
+    let answerAccess: (allowed: boolean) => void = () => {}
+    const send = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) =>
+      type === "getMangaAccess"
+        ? new Promise((resolve) => (answerAccess = resolve))
+        : send(type, data),
+    )
+    const controller = await load()
+    const click = controller.setEnabledFromPopup(true)
+    answerAccess(true)
+    await expect(click).resolves.toMatchObject({ enabled: true, adapted: false })
+    expect(question()).toBeUndefined()
+  })
+
+  it("turns it on where they come while the reader is asked", async () => {
+    const controller = await ask()
+    expect(question()!.title).toBe("manga.adapt.question")
+    chapter("1.jpg", "2.jpg").className = "old-reader"
+    await vi.advanceTimersByTimeAsync(1000)
+    look()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(question()).toBeUndefined()
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+    expect(sentNames()).toEqual(["1.jpg", "2.jpg"])
+    expect(reported()).toEqual([])
   })
 })

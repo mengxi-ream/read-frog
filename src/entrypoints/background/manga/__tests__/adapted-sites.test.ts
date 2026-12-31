@@ -33,15 +33,16 @@ beforeEach(() => {
 })
 
 describe("the sites manga translation adapted to", () => {
-  it("keeps each once, those of two tabs at once too, and forgets one", async () => {
+  it("keeps each once, those of two tabs at once too, and forgets all of a site", async () => {
     await Promise.all([
       keep("one.example/read/*"),
       keep("two.example/*"),
       keep("one.example/read/*"),
     ])
     await expect(readAdaptedSites()).resolves.toEqual(["two.example/*", "one.example/read/*"])
-    await keep("two.example/*", false)
-    await expect(readAdaptedSites()).resolves.toEqual(["one.example/read/*"])
+    await keep("one.example/*/*")
+    await keep("one.example/viewer?id", false)
+    await expect(readAdaptedSites()).resolves.toEqual(["two.example/*"])
   })
 
   it("keeps the last hundred", async () => {

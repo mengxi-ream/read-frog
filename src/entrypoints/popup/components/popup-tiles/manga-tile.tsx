@@ -7,7 +7,10 @@ import { mangaTabAtom } from "../../atoms/manga"
 import { popupHost } from "../../host"
 import { TileButton, TileTooltipContent } from "./tile"
 
-/** Manga translation on a manga site's reading page, on or off, as the page's own manga button. */
+/**
+ * Manga translation on a manga site's reading page, on or off, as the page's own manga button; and
+ * on one that only looks like it, where the page asks first.
+ */
 export function MangaTile() {
   const [state, setState] = useAtom(mangaTabAtom)
   const toggle = useMutation({

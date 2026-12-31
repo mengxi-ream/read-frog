@@ -17,14 +17,19 @@ import type {
 import type { MangaSite } from "@/utils/manga/site"
 import type { MangaUsage } from "@/utils/manga/usage-schema"
 import { MANGA_RATE_BURST, mangaPageCount } from "@read-frog/api-contract"
-import { browser } from "#imports"
+import { browser, storage } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { canBuyCreditPack } from "@/utils/credit-packs"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
-import { addressShape, readAdaptedSites } from "@/utils/manga/adapted-sites"
+import {
+  ADAPTED_SITES_KEY,
+  addressShapes,
+  areOfOneSite,
+  readAdaptedSites,
+} from "@/utils/manga/adapted-sites"
 import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
 import { readLastMangaAccess } from "@/utils/manga/last-access"
 import { MANGA_PORT_NAME, MANGA_RAN_OUT } from "@/utils/manga/protocol"
@@ -62,8 +67,8 @@ const NOT_FOUND_AFTER_MS = 3000
 /** The button stays this long without a page: a reader may be between two. */
 const LEFT_AFTER_MS = 5000
 /**
- * On another chapter of a site the reader had adapted, what is picked for its pages has to stay the
- * same this long, with the page loaded: an advert may be there before them.
+ * As a chapter of a site opens that the reader had adapted, what is picked for its pages has to
+ * stay the same this long, with the page loaded: an advert may be there before them.
  */
 const PICK_SETTLES_MS = 1000
 /** A finished page's bar shows this long, then waits for the pointer. */
@@ -248,10 +253,11 @@ function margin(size: string): IntersectionObserverInit {
 }
 
 /**
- * Manga translation on one page: finds the manga pages the site's rules point at, follows the
- * reader through them (the page on screen and the next `PAGES_AHEAD`, as they settle), asks the
- * background for each one's translation, and lays it over the page. React reads it as an
- * external store (`subscribe`, `getSnapshot`).
+ * Manga translation on one page: finds the manga pages, by the site's rules or, where none works
+ * and the reader said so, by the look of them (./pick-pages.ts), follows the reader through them
+ * (the page on screen and the next `PAGES_AHEAD`, as they settle), asks the background for each
+ * one's translation, and lays it over the page. React reads it as an external store (`subscribe`,
+ * `getSnapshot`).
  */
 export class MangaController {
   private config: Config | null = null
@@ -260,6 +266,8 @@ export class MangaController {
   /** The server lets the account use manga translation: until then the page is left alone. */
   private allowed = false
   private accessAsked = false
+  /** Once what the server said last has been gone by. */
+  private accessAnswered = Promise.resolve()
   private enabled = false
   /**
    * Translations show: while manga translation is on, and once the allowance or the credit ran
@@ -293,8 +301,13 @@ export class MangaController {
   private readable = false
   private restoreChecked = false
 
-  /** The shapes of addresses (`addressShape`) whose pages are picked where no rule finds any. */
+  /** The shapes of addresses (`addressShapes`) whose pages are picked where no rule finds any. */
   private readonly adapted = new Set<string>()
+  /** Those of them that this browser keeps, as last read. */
+  private kept: readonly string[] = []
+  private stopHearingKept: (() => void) | undefined
+  /** The shapes of `url`. */
+  private shapes: readonly string[] = []
   /** The shape of the address the reader is being asked about. */
   private asking: string | null = null
   /** The reader said yes to this one, and none of its pages is translated yet. */
@@ -418,7 +431,10 @@ export class MangaController {
     const previous = this.config
     this.config = config
     this.hearMoves(true)
-    if (!previous) void this.recallAdaptedSites()
+    if (!previous) {
+      this.stopHearingKept = storage.watch(ADAPTED_SITES_KEY, () => void this.recallAdaptedSites())
+      void this.recallAdaptedSites()
+    }
     if (previous && previous.language.targetCode !== config.language.targetCode) {
       // Every translation is into the old language.
       this.results.clear()
@@ -441,11 +457,13 @@ export class MangaController {
     if (!this.config) return
     const { href } = window.location
     // The server may have been out of reach on the last chapter.
-    if (href !== this.url) this.accessAsked = false
+    const hasMoved = href !== this.url
+    if (hasMoved) this.accessAsked = false
     this.url = href
-    const shape = addressShape(href)
-    if (this.asking !== null && this.asking !== shape) this.stopAsking()
-    const isPicked = this.adapted.has(shape) || this.asking === shape
+    this.shapes = addressShapes(href)
+    // What was said of the last address isn't true of this one, but for a chapter's next page.
+    if (this.asking === null ? hasMoved : !this.shapes.includes(this.asking)) this.stopAsking()
+    const isPicked = this.mayBePicked()
     const site = getMangaSite(this.config, href) ?? (isPicked ? UNRULED_SITE : null)
     const changed =
       (site === null) !== (this.site === null) ||
@@ -501,6 +519,8 @@ export class MangaController {
     if (!(event as PageTransitionEvent).persisted) return
     // One may have been opened as the page was on its way out.
     this.losePort()
+    // Nor did it hear of a site that was kept or forgotten.
+    void this.recallAdaptedSites()
     // What was asked of the background before gets no answer either.
     this.asks++
     this.starting = false
@@ -802,7 +822,7 @@ export class MangaController {
     }
   }
 
-  /** The pages the site's rules find now, with new ones added and gone ones removed. */
+  /** Looks for the pages (`findPages`): new ones are added, and gone ones removed. */
   private scan() {
     const site = this.site
     if (!site || this.disposed) return
@@ -849,6 +869,8 @@ export class MangaController {
       // Many sites add and swap pages as the reader goes past them: that hurries nothing.
       if (turned || this.followTimer === undefined) this.awaitStay()
     }
+    // The site's rule found them after all.
+    if (this.asking !== null && this.picked === null) this.goAhead()
     this.updateOnScreen()
   }
 
@@ -875,7 +897,9 @@ export class MangaController {
   private findPages(site: MangaSite): Set<MangaPageElement> {
     const pointedAt = this.ruledPictures(site).filter((element) => this.isCandidate(element, site))
     const ruled = withoutCovers(new Set(pointedAt), (picture) => this.isPageSize(picture))
-    if (!this.mayPick(site) || [...ruled].some((picture) => this.isPageSize(picture))) {
+    // The pages that a rule says are drawn or cut aren't pictures to pick, there yet or not.
+    const mayPick = !site.canvas && !site.strips && this.mayBePicked()
+    if (!mayPick || [...ruled].some((picture) => this.isPageSize(picture))) {
       this.forgetPick()
       return ruled
     }
@@ -883,11 +907,13 @@ export class MangaController {
   }
 
   /** Whether the address is one whose pages are picked where the site's rules find none. */
-  private mayPick(site: MangaSite): boolean {
-    // Such a site's pages aren't pictures to pick, whether its reader has drawn them yet or not.
-    if (site.canvas || site.strips) return false
-    const shape = addressShape(this.url)
-    return this.adapted.has(shape) || this.asking === shape
+  private mayBePicked(): boolean {
+    return this.isAdapted() || this.asking !== null
+  }
+
+  /** The reader said of this address, or of one like it, that what was picked are its pages. */
+  private isAdapted(): boolean {
+    return this.shapes.some((shape) => this.adapted.has(shape))
   }
 
   private forgetPick() {
@@ -898,11 +924,11 @@ export class MangaController {
 
   /**
    * The pages picked from the page itself. While the reader is asked whether they are the pages,
-   * all that is picked, for them to see. Later, only more like those, and on another chapter
-   * nothing until the pick has settled.
+   * all that is picked, for them to see. Later, only more like those; and where there were none
+   * for a while, as a chapter opens, nothing until the pick has settled.
    */
   private pickPages(site: MangaSite): Set<MangaPageElement> {
-    // The reader is on another chapter, which a single-page app shows without a new page.
+    // A single-page app opens a chapter without loading a new page.
     if (this.pages.size === 0 && Date.now() - this.hadPagesAt >= LEFT_AFTER_MS) {
       this.isSettled = false
     }
@@ -1050,7 +1076,7 @@ export class MangaController {
   private askAccess() {
     if (this.accessAsked || !this.site || document.visibilityState !== "visible") return
     this.accessAsked = true
-    void sendMessage("getMangaAccess", {})
+    this.accessAnswered = sendMessage("getMangaAccess", {})
       .catch(() => this.allowed)
       .then((allowed) => this.setAllowed(allowed))
   }
@@ -1065,7 +1091,10 @@ export class MangaController {
 
   private setAllowed(allowed: boolean) {
     if (this.disposed) return
-    if (!allowed) this.turnOff(true)
+    if (!allowed) {
+      this.turnOff(true)
+      this.stopAsking()
+    }
     this.allowed = allowed
     this.resolveSite()
     this.emit()
@@ -1241,7 +1270,10 @@ export class MangaController {
     if (!this.enabled) return
     const ruleId = this.site?.ruleIds[0]
     this.turnOff(true)
-    if (this.picked) this.undoAdaptation("blocked")
+    if (this.picked) {
+      this.reportAdaptation("blocked")
+      this.undoAdaptation()
+    }
     toastManager.add({
       id: MANGA_TOAST_IDS.blocked,
       type: "error",
@@ -1537,6 +1569,8 @@ export class MangaController {
   }
 
   private async start(page: Page) {
+    // Manga translation may be on in the tab already, but these pages may not be any.
+    if (this.asking !== null) return
     const look = lookAtPage(page.element)
     if (!look) {
       page.waitingSince ??= Date.now()
@@ -1758,7 +1792,6 @@ export class MangaController {
       }
     }
     page.result = result
-    if (drawsAnything(result)) this.proveAdaptation()
     if (!this.showing) {
       page.status = "idle"
       this.emit()
@@ -1776,6 +1809,7 @@ export class MangaController {
       return
     }
     page.status = "done"
+    this.proveAdaptation()
     page.doneAt = fresh ? Date.now() : null
     this.applyNear(page)
     page.overlay.align()
@@ -1955,15 +1989,19 @@ export class MangaController {
 
   // ---------------------------------------------------------------- sites no rule works on
 
+  /** The sites this browser keeps, which another tab may have added to, or taken from. */
   private async recallAdaptedSites() {
-    const shapes = await readAdaptedSites().catch(() => [])
-    if (this.disposed || shapes.length === 0) return
-    for (const shape of shapes) this.adapted.add(shape)
+    const kept = await readAdaptedSites().catch(() => this.kept)
+    if (this.disposed || kept.join() === this.kept.join()) return
+    // Not all of `adapted` is kept: not till a page is translated, and nothing in a private window.
+    for (const shape of this.kept) if (!kept.includes(shape)) this.adapted.delete(shape)
+    for (const shape of kept) this.adapted.add(shape)
+    this.kept = kept
     this.resolveSite()
     this.emit()
   }
 
-  /** What looks like a chapter's pages here; null on any other page, and where a rule has a say. */
+  /** What looks like a chapter's pages; null where nothing does, or a rule says they can't be picked. */
   private lookForChapter(): PickedPages | null {
     if (!this.config) return null
     const site = getMangaSite(this.config, window.location.href)
@@ -1972,10 +2010,12 @@ export class MangaController {
 
   /** Frames what looks like the chapter's pages, and asks the reader whether they are. */
   private async askToAdapt() {
+    // The question is still there.
+    if (this.asking !== null) return
     const picked = this.lookForChapter()
     if (!picked) {
       toastManager.add({
-        id: MANGA_TOAST_IDS.adapt,
+        id: MANGA_TOAST_IDS.notFound,
         type: "warning",
         title: i18n.t("manga.toast.notFound.title"),
         description: i18n.t("manga.adapt.notFound"),
@@ -1989,17 +2029,16 @@ export class MangaController {
       this.tellUnreadable(picked.strips ? "strips" : "canvas")
       return
     }
-    const shape = addressShape(window.location.href)
+    const shape = this.shapes[0]!
     this.asking = shape
     this.accessAsked = true
     // The popup goes by the last answer.
     const allowed = await sendMessage("getMangaAccess", {}).catch(() => false)
     if (this.disposed || this.asking !== shape) return
-    if (!allowed) this.asking = null
     this.setAllowed(allowed)
-    if (!allowed) return
     // Where it watched the page already, nothing changed in it that would have it look.
     this.scan()
+    if (this.asking === null) return
     if (![...this.pages.values()].some(isInWindow)) {
       this.orderedPages()[0]?.element.scrollIntoView({ behavior: "smooth" })
     }
@@ -2046,7 +2085,14 @@ export class MangaController {
     this.unproven = shape
     this.isSettled = true
     this.reportAdaptation("started")
+    this.goAhead()
+  }
+
+  /** What was asked is settled: the reader's click turns it on. */
+  private goAhead() {
     this.stopAsking()
+    // It may be on in the tab already, and is turned on anew: nothing was sent while it was asked.
+    this.turnOff(false)
     this.emit()
     void this.turnOn("popup")
   }
@@ -2055,6 +2101,13 @@ export class MangaController {
     if (this.asking !== shape) return
     this.reportAdaptation("declined")
     this.stopAsking()
+    this.leavePicked()
+  }
+
+  /** What was picked aren't the pages: only those that a rule finds are, and the button goes at once. */
+  private leavePicked() {
+    for (const page of [...this.pages.values()]) this.removePage(page)
+    this.hadPagesAt = 0
     this.resolveSite()
     this.scan()
     this.emit()
@@ -2076,15 +2129,13 @@ export class MangaController {
     this.reportAdaptation("translated")
   }
 
-  private undoAdaptation(result: MangaAdaptation | null) {
-    const shape = addressShape(this.url)
-    this.adapted.delete(shape)
+  /** Nothing of the site is kept. */
+  private undoAdaptation() {
+    const shape = this.shapes[0]!
+    for (const other of this.adapted) if (areOfOneSite(other, shape)) this.adapted.delete(other)
     this.unproven = null
     void sendMessage("keepAdaptedMangaSite", { shape, adapted: false }).catch(() => {})
-    if (result) this.reportAdaptation(result)
-    this.resolveSite()
-    this.scan()
-    this.emit()
+    this.leavePicked()
   }
 
   private reportAdaptation(result: MangaAdaptation) {
@@ -2095,26 +2146,37 @@ export class MangaController {
   // ---------------------------------------------------------------- the popup
 
   async tabState(): Promise<MangaTabState> {
+    // Nothing tells of a move that changes only the parameters of the address (host/listen.ts).
+    this.onMove()
     const state = { available: true, enabled: this.enabled, adapted: this.picked !== null }
     if (this.snapshot.available) return state
     if (this.asking === null && !this.lookForChapter()) return { ...state, available: false }
     // The popup doesn't wait for the background, which may have to start for the question.
     const available = await readLastMangaAccess()
     if (!available) void sendMessage("getMangaAccess", {}).catch(() => {})
+    // On a chapter of a site that was kept, the pages are still to settle.
+    if (this.isAdapted()) return { ...state, available }
     return { available, enabled: false, adapted: false }
   }
 
   async setEnabledFromPopup(enabled: boolean): Promise<MangaTabState> {
+    this.onMove()
     if (!enabled) this.turnOff(true)
-    else if (this.snapshot.available) await this.turnOn("popup")
+    else if (await this.isChapter()) await this.turnOn("popup")
     else await this.askToAdapt()
     return this.tabState()
   }
 
-  /** From the popup: nothing of the site is kept. */
+  /** Whether the reader needn't be asked: a rule finds the pages, or they said before what they are. */
+  private async isChapter(): Promise<boolean> {
+    // The popup goes by the server's last answer, and the page may still wait for its own.
+    await this.accessAnswered
+    return this.snapshot.available || this.isAdapted()
+  }
+
   undoAdaptationFromPopup() {
     this.turnOff(true)
-    this.undoAdaptation(null)
+    this.undoAdaptation()
   }
 
   // ---------------------------------------------------------------- the end
@@ -2123,6 +2185,7 @@ export class MangaController {
     this.turnOff(false)
     this.losePort()
     this.hearMoves(false)
+    this.stopHearingKept?.()
     this.stopAsking()
     this.stopWatching()
     for (const page of [...this.pages.values()]) this.removePage(page)

@@ -226,7 +226,7 @@ interface ProtocolMap {
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
-  /** Keeps the shape of a chapter's address (utils/manga/adapted-sites.ts), or forgets it. */
+  /** Keeps the shape of a chapter's address (utils/manga/adapted-sites.ts), or forgets its site. */
   keepAdaptedMangaSite: (data: { shape: string; adapted: boolean }) => void
   /** `ruleId`: the built-in rule for the site, which found no page there. */
   reportMangaAdaptation: (data: { result: MangaAdaptation; ruleId: string | null }) => void

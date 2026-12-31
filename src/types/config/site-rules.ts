@@ -2,8 +2,9 @@ import { z } from "zod"
 import { MAX_CUSTOM_CSS_LENGTH } from "./translate"
 
 /**
- * A manga site: where its pages are, for manga translation (utils/manga). Only these sites
- * get the manga button, and only on a page where `images` find a page.
+ * A manga site: where its pages are, for manga translation (utils/manga). It gets the manga button
+ * on a page where `images` find a page. Other sites, and one whose `images` find none any more, get
+ * it once the reader said that what was picked are the pages (side/manga/pick-pages.ts).
  */
 export const mangaSiteRuleSchema = z.object({
   // The page pictures: <img> elements, or the <canvas> a site's reader draws a page on. An

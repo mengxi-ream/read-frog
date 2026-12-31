@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { addressShape } from "../adapted-sites"
+import { addressShapes } from "../adapted-sites"
 
-const shape = (address: string) => addressShape(`https://site.example${address}`)
+const shapes = (address: string) => addressShapes(`https://site.example${address}`)
+const shape = (address: string) => shapes(address)[0]!
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("addressShape", () => {
+describe("addressShapes", () => {
   it.each([
     ["other titles and chapters", "/read/one-title/12", "/read/another/3-5"],
     ["another page of a chapter", "/viewer?id=12&page=1", "/viewer?page=7&id=12"],
+    ["another title where addresses begin with it", "/one-title/chapter-1", "/another/chapter-2"],
+    ["a link that says where it was", "/read/one/1", "/read/two/2?utm_source=feed&fbclid=x"],
     ["a chapter with no word of its own", "/a-title-chapter-1/", "/another-title-chapter-20"],
     ["a reader that routes by the hash", "/#/read/one/1", "/#/read/two/2"],
   ])("is the same for %s", (_, one, other) => {
@@ -26,9 +29,21 @@ describe("addressShape", () => {
     expect(shape(one)).not.toBe(shape(other))
   })
 
+  it.each([
+    ["/read/one/12", "/read/one/12/2"],
+    ["/manga/one/chapter-1/", "/manga/one/chapter-1/p/2/"],
+    ["/manga/one/c435/", "/manga/one/c435/2.html"],
+    ["/read/one/12", "/read/one/12/page/3"],
+    ["/#/read/one/12", "/#/read/one/12/2"],
+  ])("knows a later page of the chapter at %s: %s", (chapter, page) => {
+    expect(shape(page)).not.toBe(shape(chapter))
+    expect(shapes(page)).toContain(shape(chapter))
+  })
+
   it("names the site, and no title someone read there", () => {
-    expect(shape("/read/one-title/12?page=3#p3")).toBe("site.example/read/*/*?page")
-    expect(addressShape("https://m.site.example/read/a/1")).not.toBe(shape("/read/a/1"))
+    expect(shape("/read/one-title/12?id=5&page=3#p3")).toBe("site.example/read/*/*?id")
+    expect(shape("/one-title/chapter-1")).toBe("site.example/*/*")
+    expect(shape("/read/a/1")).not.toBe(addressShapes("https://m.site.example/read/a/1")[0])
   })
 
   // Where it threw, every page in Firefox lost the floating button.
@@ -37,6 +52,6 @@ describe("addressShape", () => {
     for (const method of ["keys", "values", "entries", Symbol.iterator] as const) {
       vi.spyOn(parameters, method as "keys").mockReturnValue({} as never)
     }
-    expect(shape("/viewer?page=1&id=12&id=13")).toBe("site.example/viewer?id&page")
+    expect(shape("/viewer?page=1&id=12&id=13")).toBe("site.example/viewer?id")
   })
 })
