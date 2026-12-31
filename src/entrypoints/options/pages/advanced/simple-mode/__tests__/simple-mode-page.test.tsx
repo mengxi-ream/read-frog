@@ -40,6 +40,9 @@ vi.mock("@/utils/atoms/config", () => ({
   configFieldsAtomMap: { siteIntros: siteIntrosAtom },
 }))
 
+const mangaAccess = vi.hoisted(() => ({ allowed: false }))
+vi.mock("@/hooks/use-manga-access", () => ({ useMangaAccess: () => mangaAccess }))
+
 function renderAt(entry: string) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -52,6 +55,18 @@ describe("simple mode page", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+    mangaAccess.allowed = false
+  })
+
+  it("has manga translation's switch only for an account the server lets use it", () => {
+    const row = () => document.getElementById(getSimpleModeRowId("manga"))
+    const { unmount } = renderAt("/advanced/simple-mode")
+    expect(row()).toBeNull()
+    unmount()
+
+    mangaAccess.allowed = true
+    renderAt("/advanced/simple-mode")
+    expect(row()).toBeInTheDocument()
   })
 
   it("has no side panel switch on a phone, which has no side panel", () => {

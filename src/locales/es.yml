@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: Activar botón flotante
   enabledSelectionToolbar: Activar barra de selección
   alwaysTranslate: Traducir siempre este sitio
+  alwaysTranslateManga: "Traducir siempre el manga aquí"
   addToWhitelist: Activar extensión en este sitio
   addToBlacklist: Desactivar extensión en este sitio
   options: Opciones
@@ -744,6 +745,7 @@ options:
     duplicate: Este patrón ya está en la lista
     gluedWildcard: Un "*" debe sustituir una parte completa de la dirección, como *.example.com o example.*
     unsupported: Read Frog no puede hacer coincidir esta dirección. No se admiten los puertos ni los esquemas distintos de http y https.
+    notAddress: Esto no es la dirección de un sitio web. Introduce una como example.com
   preference:
     title: Preferencias
     pageDescription: Define la apariencia de Read Frog, dónde se ejecuta y cómo se sincroniza y respalda tu configuración.
@@ -1881,6 +1883,7 @@ options:
   siteRules:
     title: Reglas de sitio
     description: Reglas por sitio que ajustan cómo se traducen determinados sitios web.
+    descriptionWithManga: "Reglas por sitio que ajustan cómo se traducen las páginas web y el manga."
     userRules:
       title: Reglas de usuario
       description: Define tus propias reglas de sitio como un array JSON. Las reglas se aplican a las páginas cuya URL coincide con sus patrones; las reglas de usuario tienen prioridad sobre las integradas.
@@ -2087,6 +2090,34 @@ options:
           confirm: Confirmar
           cancel: Cancelar
           description: Esto eliminará todos los resultados de segmentación AI en caché. La próxima vez que reproduzcas un video con segmentación AI activada, se volverán a procesar los subtítulos.
+  manga:
+    title: "Manga"
+    description: "Pasa a tu idioma el texto de las páginas de manga; el dibujo se queda como está."
+    demoImageAlt: "Al hacer clic en el botón de manga, el japonés de los bocadillos de la página pasa a español"
+    pagesLeft: "Páginas restantes: $1"
+    pagesLeftThisMonth: "Páginas restantes este mes: $1"
+    sectionTitle: "Sitios web"
+    autoTranslate:
+      title: "Sitios que se traducen al abrirlos"
+      description: "En estos sitios el manga empieza a traducirse en cuanto lo abres, sin hacer clic en el botón. Las páginas cuentan como siempre"
+      address: "Dirección"
+      placeholder: "Introduce una dirección, por ejemplo shonenjumpplus.com"
+    sites:
+      title: "Sitios compatibles"
+      description: "$1 sitios, entre ellos MANGA Plus, WEBTOON y 少年ジャンプ＋"
+      search: "Buscar por nombre o dirección"
+      noResults: "No se encontraron sitios"
+      groups:
+        zh: "Chino"
+        other: "Otros"
+        adult: "Para adultos"
+      missing:
+        title: "¿Falta un sitio que lees?"
+        description: "Envíanos su dirección y lo añadiremos"
+        action: "Avísanos"
+    customRules:
+      title: "Reglas personalizadas"
+      description: "¿Un sitio no se traduce, o se traducen imágenes que no son? Escribe una regla para él"
   simpleMode:
     title: "Modo simple"
     pageDescription: "Una función que desactivas es como si no estuviera instalada: deja de aparecer en las páginas web y sus atajos no hacen nada. Su configuración se conserva, así que al volver a activarla todo queda como estaba."
@@ -2110,6 +2141,9 @@ options:
       videoSubtitles:
         title: "Subtítulos de video"
         description: "Añade a los reproductores de video un botón de subtítulos traducidos"
+      manga:
+        title: "Traducción de manga"
+        description: "Traduce el texto de las páginas de manga en sitios de manga"
       inputTranslation:
         title: "Traducción de entrada"
         description: "Pulsa la barra espaciadora tres veces seguidas, o el atajo que hayas configurado, en cualquier campo de entrada para traducir lo que has escrito"
@@ -2870,16 +2904,16 @@ manga:
       title: "Inicia sesión para traducir manga"
       description: "Con una cuenta tienes páginas gratis de traducción de manga."
     free:
-      title: "Se acabaron tus páginas gratis de traducción de manga"
+      title: "Se acabaron las páginas gratis de traducción de manga de este mes"
       description: "Pásate a Pro y el manga seguirá traduciéndose al instante."
-      benefit1: "500 páginas de manga al mes, $1 en total en el plan gratuito"
+      benefit1: "$1 páginas de manga al mes, $2 en el plan gratuito"
       benefit2: "Unas 3000 páginas web y unas 200 horas de subtítulos de video al mes"
       benefit3: "Notas y repasos de flashcards ilimitados"
       note: "Cada página también gasta un poco de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
     paid:
       title: "Se acabaron las páginas de traducción de manga de este mes"
     pro:
-      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene 1400 al mes: pásate y el manga seguirá traduciéndose al instante."
+      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene $3 al mes: pásate y el manga seguirá traduciéndose al instante."
     ultra:
       description: "Ultra tiene $1 páginas al mes, que vuelven el $2. Las páginas aún sin traducir se quedan como están."
       ok: "Entendido"

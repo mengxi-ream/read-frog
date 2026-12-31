@@ -206,6 +206,8 @@ const SETTINGS: readonly Setting[] = [
   at("difficultWords.lookupActionId"),
   at("pdf.viewerButton"),
   at("fileTranslation.enabled"),
+  at("manga.enabled"),
+  at("manga.autoTranslatePatterns"),
   at("siteIntros.enabled"),
   at("sidePanel.enabled"),
   at("sidePanel.followSelection"),

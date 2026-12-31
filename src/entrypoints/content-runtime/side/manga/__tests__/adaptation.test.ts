@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
 import type { MangaUsage } from "@read-frog/api-contract"
 import type { MangaPageElement } from "../page-geometry"
-import type { MangaPageResult, MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
+import type { Config } from "@/types/config/config"
+import type {
+  MangaPageResult,
+  MangaPortRequest,
+  MangaPortResponse,
+  MangaTabMemory,
+} from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { storeMangaAccess } from "@/utils/manga/access"
 import { ADAPTED_SITES_KEY } from "@/utils/manga/adapted-sites"
-import { MANGA_ACCESS_KEY } from "@/utils/manga/last-access"
+import { EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
 import { setupUrlChangeListener } from "../../../host/listen"
 
 interface Question {
@@ -211,8 +218,14 @@ function answer(result: MangaPageResult) {
 
 // ------------------------------------------------------------------ the background
 
+/** The reader's settings, but for manga translation's, the default ones. */
+const settings = (manga: Partial<Config["manga"]> = {}): Config => ({
+  ...DEFAULT_CONFIG,
+  manga: { ...DEFAULT_CONFIG.manga, ...manga },
+})
+let config = settings()
 let allowed = true
-let tabSite: string | null = null
+let tabMemory: MangaTabMemory = EMPTY_MANGA_TAB_MEMORY
 
 const messages = (type: string) =>
   sendMessageMock.mock.calls.filter(([name]) => name === type).map(([, data]) => data)
@@ -228,7 +241,7 @@ async function load() {
   const { MangaController } = await import("../controller")
   const controller = new MangaController()
   controllers.push(controller)
-  controller.setConfig(DEFAULT_CONFIG)
+  controller.setConfig(config)
   await vi.advanceTimersByTimeAsync(0)
   return controller
 }
@@ -254,8 +267,9 @@ beforeEach(async () => {
   vi.resetModules()
   fakeBrowser.reset()
   window.history.replaceState(null, "", CHAPTER)
+  config = settings()
   allowed = true
-  tabSite = null
+  tabMemory = EMPTY_MANGA_TAB_MEMORY
   posted = []
   seen = null
   toasts.clear()
@@ -271,11 +285,11 @@ beforeEach(async () => {
   sendMessageMock.mockReset()
   sendMessageMock.mockImplementation(async (type) => {
     if (type === "getMangaAccess") return allowed
-    if (type === "getMangaTabSite") return tabSite
+    if (type === "getMangaTabMemory") return tabMemory
     if (type === "fetchMangaUsage") return { kind: "ok", usage: USAGE }
     return undefined
   })
-  await storage.setItem(MANGA_ACCESS_KEY, { allowed: true })
+  await storeMangaAccess({ allowed: true, session: null, askedAt: 0 })
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
   vi.stubGlobal("ResizeObserver", FakeObserver)
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -327,6 +341,7 @@ describe("the popup on a page no rule names", () => {
     await expect(controller.tabState()).resolves.toEqual({
       available: true,
       enabled: false,
+      startsByItself: false,
       adapted: false,
     })
     await vi.advanceTimersByTimeAsync(10_000)
@@ -336,7 +351,7 @@ describe("the popup on a page no rule names", () => {
   })
 
   it("asks the server for the next time where it never said whether the account may", async () => {
-    await storage.removeItem(MANGA_ACCESS_KEY)
+    await storage.removeItem("local:mangaAccess")
     const controller = await load()
     await expect(controller.tabState()).resolves.toMatchObject({ available: false })
     expect(messages("getMangaAccess")).toEqual([{}])
@@ -382,7 +397,7 @@ describe("the question", () => {
 
   describe("where manga translation is on in the tab", () => {
     beforeEach(() => {
-      tabSite = window.location.hostname
+      tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     })
 
     const readOn = async () => {
@@ -472,7 +487,7 @@ describe("the question", () => {
   it("sends nothing of the framed pages either as a single-page app leaves them behind", async () => {
     setupUrlChangeListener()
     siteMock.mockReturnValue(BROKEN_RULE)
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     const controller = await ask()
     await vi.advanceTimersByTimeAsync(5000)
     look()
@@ -634,7 +649,7 @@ describe("on a site that was kept", () => {
     expect(sent()).toEqual([])
 
     controller.dispose()
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     const next = await load()
     await vi.advanceTimersByTimeAsync(3000)
     look()
@@ -646,7 +661,7 @@ describe("on a site that was kept", () => {
 
   it("goes on as the reader turns the pages, which the address says", async () => {
     setupUrlChangeListener()
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     const controller = await load()
     await vi.advanceTimersByTimeAsync(3000)
     for (const address of ["/read/some-title/12/2", "/read/some-title/12?page=3"]) {
@@ -674,7 +689,7 @@ describe("on a site that was kept", () => {
   })
 
   it("does nothing on the site's other pages", async () => {
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     window.history.replaceState(null, "", "/manga/some-title")
     const controller = await load()
     await vi.advanceTimersByTimeAsync(5000)
@@ -684,7 +699,7 @@ describe("on a site that was kept", () => {
 
   // demonicscans.org, nyraxmanga.com: the advert above the chapter is there seconds before it.
   it("doesn't take the advert that comes before the chapter for it", async () => {
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("interactive")
     const advert = document.createElement("section")
     advert.append(picture("advert.jpg", "600x600"))
@@ -707,7 +722,7 @@ describe("on a site that was kept", () => {
   })
 
   it("doesn't take one either that is there just before it on a page that has loaded", async () => {
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     const advert = document.createElement("section")
     advert.append(picture("advert.jpg", "600x600"))
     document.body.replaceChildren(advert)
@@ -815,7 +830,7 @@ describe("once it is on", () => {
 describe("a reader that draws a canvas over each picture, and hides that", () => {
   it("has each page sent once", async () => {
     await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     chapter("1.jpg", "2.jpg")
     await load()
     await vi.advanceTimersByTimeAsync(3000)
@@ -875,7 +890,7 @@ describe("a reader that shows one page at a time", () => {
   }
 
   it("has the next pages sent once the reader says yes, and not before", async () => {
-    tabSite = window.location.hostname
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
     await ask()
     await readOn()
     expect(captureMock).not.toHaveBeenCalled()
@@ -927,6 +942,62 @@ describe("a reader that shows one page at a time", () => {
     question()!.actionProps!.onClick()
     await readOn()
     expect(controller.getSnapshot().pages.map((page) => page.status)).toEqual(["done"])
+  })
+})
+
+describe("on a site of the reader's list, whose manga starts by itself", () => {
+  beforeEach(() => {
+    config = settings({ autoTranslatePatterns: [window.location.hostname] })
+  })
+
+  const readOn = async () => {
+    look()
+    await vi.advanceTimersByTimeAsync(20_000)
+  }
+
+  it("does nothing by itself, and sends nothing until the reader says yes", async () => {
+    const controller = await load()
+    await readOn()
+    expect(controller.getSnapshot().available).toBe(false)
+    expect(question()).toBeUndefined()
+
+    await controller.setEnabledFromPopup(true)
+    await readOn()
+    expect(question()!.title).toBe("manga.adapt.question")
+    expect(sent()).toEqual([])
+    question()!.actionProps!.onClick()
+    await readOn()
+    expect(sentNames()).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
+  })
+
+  it("starts by itself on a chapter once the site is kept", async () => {
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    const controller = await load()
+    await vi.advanceTimersByTimeAsync(3000)
+    await readOn()
+    expect(controller.getSnapshot().enabled).toBe(true)
+    expect(sentNames()).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
+  })
+})
+
+describe("with manga translation switched off", () => {
+  const off = settings({ enabled: false })
+
+  it("offers nothing, and has no button on a site that was kept", async () => {
+    config = off
+    const controller = await load()
+    await expect(controller.tabState()).resolves.toMatchObject({ available: false })
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.getSnapshot().available).toBe(false)
+  })
+
+  it("asks no more once that comes while it asks", async () => {
+    const controller = await ask()
+    controller.setConfig(off)
+    expect(question()).toBeUndefined()
+    expect(framed.size).toBe(0)
+    expect(reported()).toEqual([])
   })
 })
 

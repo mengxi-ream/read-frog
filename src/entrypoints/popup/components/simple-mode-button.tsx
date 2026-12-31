@@ -1,4 +1,5 @@
 import { IconLeaf } from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
 import { FeatureSwitch } from "@/components/feature-switch"
 import { HelpTooltip } from "@/components/help-tooltip"
 import { Button } from "@/components/ui/base-ui/button"
@@ -11,15 +12,16 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/base-ui/drawer"
+import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import { hasFeatureSwitch, TOP_LEVEL_FEATURES } from "@/utils/features"
+import { listedFeatures } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { holdPopupMinHeight, releasePopupMinHeight } from "../popup-height"
 
 /**
  * The browser sizes the popup window to its content, and the drawer is out of flow, so the
- * popup is held at this height while the drawer is open: enough for every switch (twelve, under
- * the popup's 600px cap).
+ * popup is held at this height while the drawer is open: enough for every switch, under the
+ * popup's 600px cap.
  */
 const DRAWER_MIN_HEIGHT = 540
 
@@ -29,7 +31,9 @@ const DRAWER_MIN_HEIGHT = 540
  */
 export function SimpleModeButton() {
   const title = i18n.t("options.simpleMode.title")
-  const features = TOP_LEVEL_FEATURES.filter((id) => hasFeatureSwitch(id))
+  // The last answer, not asked for again: a row that came in a moment later would move the
+  // switches under the pointer.
+  const features = listedFeatures(useAtomValue(lastMangaAccessAtom))
 
   return (
     <Drawer

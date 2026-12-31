@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { MANGA_CANVAS_MATCHES } from "@/utils/manga/canvas-sites"
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -80,6 +82,25 @@ describe("the canvas recorder", () => {
     await serverSays(true)
     await serverSays(false)
     expect(registered).toEqual([])
+  })
+
+  it("goes while simple mode has manga translation off", async () => {
+    const setMangaOn = async (enabled: boolean) => {
+      await storage.setItem("local:config", {
+        ...DEFAULT_CONFIG,
+        manga: { ...DEFAULT_CONFIG.manga, enabled },
+      })
+      await settled()
+    }
+    const serverSays = await start()
+    await serverSays(true)
+    await setMangaOn(false)
+    expect(registered).toEqual([])
+    await serverSays(true)
+    expect(registered).toEqual([])
+
+    await setMangaOn(true)
+    expect(registered).toHaveLength(1)
   })
 
   // The browser forgets it as the extension updates.

@@ -9,6 +9,7 @@ import type {
   MangaPrepareResult,
   MangaReadFailure,
   MangaSourceRequest,
+  MangaTabMemory,
 } from "@/utils/manga/protocol"
 import {
   MANGA_RATE_BURST,
@@ -21,6 +22,7 @@ import { browser, storage } from "#imports"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
+import { changeMangaTabMemory, EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
@@ -36,8 +38,8 @@ import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from ".
 
 const log = createLogger("background/manga")
 
-/** The site each tab has manga translation on for: on stays on for the next chapter, in that tab. */
-const TAB_SITES_KEY = "session:mangaTabSites" as const
+/** What each tab remembers of manga translation: on stays on for the next chapter, in that tab. */
+const TAB_MEMORIES_KEY = "session:mangaTabMemories" as const
 
 interface Job {
   id: string
@@ -342,22 +344,25 @@ async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   }
 }
 
-const tabSitesSchema = z.record(z.string(), z.string())
+const tabMemoriesSchema: z.ZodType<Record<string, MangaTabMemory>> = z.record(
+  z.string(),
+  z.object({ on: z.string().nullable(), ranOut: z.boolean(), off: z.array(z.string()) }),
+)
 
-async function readTabSites(): Promise<Record<string, string>> {
-  const parsed = tabSitesSchema.safeParse(await storage.getItem(TAB_SITES_KEY))
+async function readTabMemories(): Promise<Record<string, MangaTabMemory>> {
+  const parsed = tabMemoriesSchema.safeParse(await storage.getItem(TAB_MEMORIES_KEY))
   return parsed.success ? parsed.data : {}
 }
 
-let tabSitesChange: Promise<unknown> = Promise.resolve()
+let tabMemoriesChange: Promise<unknown> = Promise.resolve()
 
-function changeTabSites(change: (sites: Record<string, string>) => void) {
-  const run = tabSitesChange.then(async () => {
-    const sites = await readTabSites()
-    change(sites)
-    await storage.setItem(TAB_SITES_KEY, sites)
+function changeTabMemories(change: (memories: Record<string, MangaTabMemory>) => void) {
+  const run = tabMemoriesChange.then(async () => {
+    const memories = await readTabMemories()
+    change(memories)
+    await storage.setItem(TAB_MEMORIES_KEY, memories)
   })
-  tabSitesChange = run.catch(() => undefined)
+  tabMemoriesChange = run.catch(() => undefined)
   return run
 }
 
@@ -366,17 +371,15 @@ export function setupMangaHandlers(): void {
   void dropLeftoverRules()
   onMessage("getMangaAccess", ({ data }) => getMangaAccess(data?.fresh ?? false))
   onMessage("fetchMangaUsage", () => fetchMangaUsage())
-  onMessage("getMangaTabSite", async ({ sender }) => {
-    const tabId = sender.tab?.id
-    if (tabId === undefined) return null
-    return (await readTabSites())[String(tabId)] ?? null
+  onMessage("getMangaTabMemory", async ({ sender }) => {
+    return (await readTabMemories())[String(sender.tab?.id)] ?? EMPTY_MANGA_TAB_MEMORY
   })
-  onMessage("setMangaTabSite", async ({ data, sender }) => {
+  onMessage("changeMangaTabMemory", async ({ data, sender }) => {
     const tabId = sender.tab?.id
     if (tabId === undefined) return
-    await changeTabSites((sites) => {
-      if (data.site === null) delete sites[String(tabId)]
-      else sites[String(tabId)] = data.site
+    await changeTabMemories((memories) => {
+      const memory = memories[String(tabId)] ?? EMPTY_MANGA_TAB_MEMORY
+      memories[String(tabId)] = changeMangaTabMemory(memory, data)
     })
   })
   onMessage("fetchMangaImageBytes", async ({ data, sender }) => {
@@ -411,8 +414,8 @@ export function setupMangaHandlers(): void {
     })
   })
   browser.tabs.onRemoved.addListener((tabId) => {
-    void changeTabSites((sites) => {
-      delete sites[String(tabId)]
+    void changeTabMemories((memories) => {
+      delete memories[String(tabId)]
     })
   })
 }

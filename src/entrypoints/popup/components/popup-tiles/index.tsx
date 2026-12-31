@@ -6,7 +6,7 @@ import { useFeatureOn } from "@/hooks/use-feature-on"
 import { configAtom } from "@/utils/atoms/config"
 import { useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { isSidePanelEnabled } from "@/utils/side-panel"
-import { mangaTabAtom } from "../../atoms/manga"
+import { isMangaPageAtom } from "../../atoms/manga"
 import { popupHost } from "../../host"
 import { DifficultWordsTile, useDifficultWordsScan } from "./difficult-words-tile"
 import { FileTranslationTile } from "./file-translation-tile"
@@ -32,12 +32,12 @@ function usePopupWindow(): PopupWindow | null {
 /**
  * One row of tiles under the translate button, as many columns as tiles: difficult words, or
  * manga translation in its place on a page that looks like a chapter, File Translation, the side
- * panel and the translation settings. Simple mode takes difficult words, File Translation and the
- * side panel away with their features; manga translation and the settings stay.
+ * panel and the translation settings. Simple mode takes each away with its feature; the settings
+ * stay.
  */
 export function PopupTiles() {
   const config = useAtomValue(configAtom)
-  const isMangaPage = useAtomValue(mangaTabAtom).available
+  const isMangaPage = useAtomValue(isMangaPageAtom)
   const difficultWordsOn = useFeatureOn("difficultWords") && !isMangaPage
   const fileTranslationOn = useFeatureOn("fileTranslation")
   const { data: signedIn } = useDifficultWordsSignedIn(difficultWordsOn)

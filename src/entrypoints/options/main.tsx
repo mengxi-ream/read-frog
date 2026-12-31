@@ -13,12 +13,14 @@ import { SidebarProvider } from "@/components/ui/base-ui/sidebar"
 import { AnchoredToastProvider, ToastProvider } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
+import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { setupExtensionPageLogging } from "@/utils/logging/setup"
+import { readMangaAccess } from "@/utils/manga/access"
 import { renderPersistentReactRoot } from "@/utils/react-root"
 import { queryClient } from "@/utils/tanstack-query"
 import { applyTheme, getLocalThemeMode, isDarkMode } from "@/utils/theme"
@@ -36,7 +38,11 @@ function HydrateAtoms({
   initialValues,
   children,
 }: {
-  initialValues: [[typeof configAtom, Config], [typeof baseThemeModeAtom, ThemeMode]]
+  initialValues: [
+    [typeof configAtom, Config],
+    [typeof baseThemeModeAtom, ThemeMode],
+    [typeof lastMangaAccessAtom, boolean],
+  ]
   children: React.ReactNode
 }) {
   useHydrateAtoms(initialValues)
@@ -47,7 +53,11 @@ async function initApp() {
   const root = document.getElementById("root")!
   root.className = "antialiased bg-background"
 
-  const [configValue, themeMode] = await Promise.all([getLocalConfig(), getLocalThemeMode()])
+  const [configValue, themeMode, mangaAccess] = await Promise.all([
+    getLocalConfig(),
+    getLocalThemeMode(),
+    readMangaAccess(),
+  ])
   const config = configValue ?? DEFAULT_CONFIG
 
   await initI18n(config.uiLanguage)
@@ -90,6 +100,7 @@ async function initApp() {
           initialValues={[
             [configAtom, config],
             [baseThemeModeAtom, themeMode],
+            [lastMangaAccessAtom, mangaAccess?.allowed ?? false],
           ]}
         >
           <QueryClientProvider client={queryClient}>

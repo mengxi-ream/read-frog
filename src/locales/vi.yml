@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: Bật nút nổi
   enabledSelectionToolbar: Bật thanh công cụ chọn văn bản
   alwaysTranslate: Luôn dịch trang web này
+  alwaysTranslateManga: "Luôn dịch manga ở đây"
   addToWhitelist: Bật tiện ích trên trang web này
   addToBlacklist: Tắt tiện ích trên trang web này
   options: Tùy chọn
@@ -744,6 +745,7 @@ options:
     duplicate: Mẫu này đã có trong danh sách
     gluedWildcard: Dấu "*" phải thay cho trọn một phần của địa chỉ, ví dụ *.example.com hoặc example.*
     unsupported: Read Frog không khớp được địa chỉ này. Cổng và các giao thức ngoài http, https đều không được hỗ trợ.
+    notAddress: Đây không phải là địa chỉ trang web. Hãy nhập địa chỉ dạng example.com
   preference:
     title: Tùy chọn
     pageDescription: Đặt giao diện của Read Frog, nơi tiện ích hoạt động và cách cấu hình được đồng bộ, sao lưu.
@@ -1881,6 +1883,7 @@ options:
   siteRules:
     title: Quy tắc trang web
     description: Quy tắc theo từng trang web để điều chỉnh cách dịch các trang web cụ thể.
+    descriptionWithManga: "Quy tắc theo từng trang web để điều chỉnh cách dịch trang web và manga."
     userRules:
       title: Quy tắc của người dùng
       description: Định nghĩa quy tắc trang web của riêng bạn dưới dạng mảng JSON. Quy tắc áp dụng cho các trang có URL khớp với mẫu; quy tắc của người dùng được ưu tiên hơn quy tắc tích hợp.
@@ -2087,6 +2090,34 @@ options:
           confirm: Xác nhận
           cancel: Hủy
           description: Tất cả kết quả AI phân đoạn đã lưu trong bộ nhớ đệm sẽ bị xóa. Lần tới khi phát video có bật AI phân đoạn, phụ đề sẽ được xử lý lại.
+  manga:
+    title: "Manga"
+    description: "Đổi chữ trong trang manga sang ngôn ngữ của bạn, hình vẽ vẫn giữ nguyên."
+    demoImageAlt: "Nhấp vào nút manga, tiếng Nhật trong bong bóng thoại của trang manga chuyển thành tiếng Việt"
+    pagesLeft: "Còn $1 trang"
+    pagesLeftThisMonth: "Còn $1 trang trong tháng này"
+    sectionTitle: "Trang web"
+    autoTranslate:
+      title: "Trang web được dịch ngay khi mở"
+      description: "Trên các trang này, manga được dịch ngay khi bạn mở, không cần nhấp nút. Số trang vẫn tính như bình thường"
+      address: "Địa chỉ"
+      placeholder: "Nhập địa chỉ, ví dụ shonenjumpplus.com"
+    sites:
+      title: "Trang web được hỗ trợ"
+      description: "$1 trang web, gồm MANGA Plus, WEBTOON và 少年ジャンプ＋"
+      search: "Tìm theo tên hoặc địa chỉ"
+      noResults: "Không tìm thấy trang web nào"
+      groups:
+        zh: "Tiếng Trung"
+        other: "Khác"
+        adult: "Người lớn"
+      missing:
+        title: "Không có trang web bạn đọc?"
+        description: "Gửi địa chỉ cho chúng tôi, chúng tôi sẽ thêm vào"
+        action: "Cho chúng tôi biết"
+    customRules:
+      title: "Quy tắc tùy chỉnh"
+      description: "Trang web không được dịch, hoặc dịch nhầm hình? Hãy viết quy tắc cho trang đó"
   simpleMode:
     title: "Chế độ đơn giản"
     pageDescription: "Tính năng đã tắt sẽ như chưa từng được cài: không xuất hiện trên trang web và phím tắt không còn tác dụng. Cài đặt của nó vẫn được giữ, nên bật lại thì mọi thứ vẫn như cũ."
@@ -2110,6 +2141,9 @@ options:
       videoSubtitles:
         title: "Phụ đề video"
         description: "Thêm nút phụ đề đã dịch vào trình phát video"
+      manga:
+        title: "Dịch manga"
+        description: "Dịch chữ trong trang manga trên các trang web manga"
       inputTranslation:
         title: "Dịch đầu vào"
         description: "Nhấn phím cách nhanh ba lần, hoặc phím tắt bạn đã đặt, trong bất kỳ ô nhập nào để dịch nội dung bạn vừa gõ"
@@ -2870,16 +2904,16 @@ manga:
       title: "Đăng nhập để dịch manga"
       description: "Đăng nhập để có số trang dịch manga miễn phí."
     free:
-      title: "Đã dùng hết số trang dịch manga miễn phí"
+      title: "Đã dùng hết số trang dịch manga miễn phí của tháng này"
       description: "Nâng cấp lên Pro để manga được dịch tiếp ngay."
-      benefit1: "500 trang manga mỗi tháng, gói miễn phí tổng cộng $1 trang"
+      benefit1: "$1 trang manga mỗi tháng, gói miễn phí có $2 trang"
       benefit2: "Khoảng 3.000 trang web và khoảng 200 giờ phụ đề video mỗi tháng"
       benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
       note: "Mỗi trang cũng dùng một chút hạn mức hằng tuần của AI tích hợp. Những trang chưa dịch vẫn giữ nguyên."
     paid:
       title: "Đã dùng hết số trang dịch manga của tháng này"
     pro:
-      description: "Pro có $1 trang mỗi tháng, được cấp lại vào $2. Ultra có 1.400 trang mỗi tháng: nâng cấp để manga được dịch tiếp ngay."
+      description: "Pro có $1 trang mỗi tháng, được cấp lại vào $2. Ultra có $3 trang mỗi tháng: nâng cấp để manga được dịch tiếp ngay."
     ultra:
       description: "Ultra có $1 trang mỗi tháng, được cấp lại vào $2. Những trang chưa dịch vẫn giữ nguyên."
       ok: "Đã hiểu"

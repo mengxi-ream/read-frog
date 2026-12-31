@@ -4689,9 +4689,9 @@
     "id": "manga-ko-commic",
     "matches": [
       "funbe*.com",
-      "happytoon01.com",
       "tkor*.com",
       "toonkor*.org",
+      "*.toonkor.net",
       "www.twmanga.com",
       "www.mgeko.cc",
       "greentoon.net",
@@ -4780,14 +4780,6 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-fhentai",
-    "matches": "fhentai.net",
-    "manga": {
-      "images": ["img[loading='lazy']"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-baramangaonline",
     "matches": "baramangaonline.com",
     "manga": {
@@ -4797,7 +4789,7 @@
   },
   {
     "id": "manga-hitomi",
-    "matches": ["hitomi.la", "hitomi.si"],
+    "matches": ["hitomi.la"],
     "manga": {
       "images": ["#comicImages img", "#mobileImages img", ".chapter-img > img"]
     },
@@ -4855,7 +4847,7 @@
   },
   {
     "id": "manga-kemono",
-    "matches": ["kemono.su", "kemono.cr", "pawchive.pw"],
+    "matches": ["kemono.cr", "pawchive.pw"],
     "manga": {
       "images": [
         ".post__thumbnail figure img",
@@ -4885,16 +4877,13 @@
   {
     "id": "manga-mangadistrict-manhwaclan",
     "matches": [
-      "mangadistrict2.com",
       "manhwaclan.com",
-      "manhuaread.com",
       "www.mangaread.org",
       "mangaforfree.net",
       "bakamh.com",
       "yakshascans.com",
       "toonclash.com",
       "reset-scans.org",
-      "cultivationmanhua.com",
       "freeonlinehd.site",
       "weebrook.com"
     ],
@@ -4970,14 +4959,6 @@
     "matches": "manhwabuddy.com",
     "manga": {
       "images": [".reading-content img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-wto-to",
-    "matches": "wto.to",
-    "manga": {
-      "images": ["div[name='image-item'] > div > img"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5071,19 +5052,15 @@
     "matches": [
       "newmanhwa.com",
       "ex.fangliding.*",
-      "fxfx302.com",
       "comic-meteor.jp",
       "klmanga.*",
       "readallcomics.com",
       "e-hentai.org",
       "nhentai.xxx",
       "mangatoto.com",
-      "batotoo.com",
-      "mangatoto.net",
       "ranfren.neocities.org",
       "readmanga18.com",
       "manga18.club",
-      "utoon.net",
       "manhuapica.com",
       "m.ac.qq.com",
       "rawdevart.art",
@@ -5099,14 +5076,12 @@
       "yymanhua.com",
       "www.antbyw.com",
       "www.ctccomic.com",
-      "nyaa.fan",
       "www.mangago.me",
       "rinkocomics.com",
       "rokaricomics.com",
       "hanimeone.me",
       "roliascan.com",
       "novelpia.com",
-      "manhwaraw18.com",
       "nhentai.to",
       "www.zerobywai.com",
       "www.zerobyw33.com/pc/view/*",
@@ -5117,56 +5092,38 @@
       "jumptoon-next.com",
       "www.mangasincensura.com",
       "lrr.tvc-16.science",
-      "mangarawad.org",
       "mangarawad.blog",
       "mangarawad.buzz",
       "mangaflame.org",
-      "manhwa404.com",
       "manhwahentai.io",
       "beehentai.com",
       "xmanga.org",
       "rokuhentai.com",
       "rawkuma.net",
-      "florascans.net",
       "comic.mf-fleur.jp",
-      "wfwf395.com",
       "wfwf399.com",
       "komiic.com",
       "manhwaus.org",
       "manga18.me",
-      "www.tichct.org",
       "manhuaplus.org",
-      "www.manhuazhan.com",
       "momon-ga.com",
       "blossommanga.com",
-      "w226.npdn.top",
-      "www.hmttmh.com",
       "rawkuma.com",
-      "komiku.com",
-      "komiku.one",
       "manga18fx.cc",
       "rule34.xxx",
-      "webtoonraw.com",
-      "sololevelingfree.vip",
       "topreadmanga.com",
       "kissmanga.in",
-      "revengeoftheiron-bloodedswordhound.one",
       "www.wn03.ru",
-      "02.ikiru.wtf",
       "mangahub.ru",
       "ezmanga.org",
       "magustoon.org",
       "manhwa18.net",
       "violetscans.org",
-      "www.publicdiplomacymagazine.com",
       "raw1001.net",
       "mkissa.to",
       "syosetu.si",
-      "www.iqiyi.com/manhua/*",
-      "mangarawjp.me",
       "cartoonporn.to",
       "e621.net",
-      "kagane.to",
       "soraraw.com",
       "qimanga.com",
       "gomuraw.biz",
@@ -5178,7 +5135,6 @@
       "18comic.vip",
       "www.wn09.shop",
       "nyraxmanga.com",
-      "tiamanhwa.net",
       "www.yinmh.com",
       "www.manhwas.men",
       "*.uzakichanmanga.com",
@@ -5387,18 +5343,6 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-bato",
-    "matches": ["bato.to", "battwo.com", "bato.si", "mto.to"],
-    "manga": {
-      "images": [
-        "#viewer img",
-        "div[name='image-item'] > div > img",
-        "[data-name='image-item'] img"
-      ]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-asuracomic",
     "matches": "asuracomic.net",
     "manga": {
@@ -5500,14 +5444,6 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-zerobywzz",
-    "matches": "www.zerobywzz.com",
-    "manga": {
-      "images": [".uk-text-center img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-dokusho-ojikan-jp",
     "matches": "dokusho-ojikan.jp",
     "manga": {
@@ -5556,15 +5492,6 @@
     "matches": "www.yamibo.com",
     "manga": {
       "images": [".img-responsive", ".needsclick img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-copymanga",
-    "matches": "www.copymanga.site",
-    "manga": {
-      "images": [".comicContent-list img", ".van-image img"],
-      "ignoreSources": ["loading.jpg"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5657,14 +5584,6 @@
         "img.js-page-image"
       ],
       "canvas": true
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-comic-top",
-    "matches": "comic-top.com",
-    "manga": {
-      "images": [".page-wrapper img", ".reader-area img"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5851,7 +5770,7 @@
   },
   {
     "id": "manga-mangapark",
-    "matches": ["mangapark.net", "mangapark.to", "mangapark.org"],
+    "matches": ["mangapark.to"],
     "manga": {
       "images": ["div[data-name='image-show'] img"]
     },
@@ -5874,34 +5793,10 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-batocomic",
-    "matches": ["batocomic.net", "zbato.org"],
-    "manga": {
-      "images": ["div[name='image-item'] img", "div[class*='item'] img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-mangasuika",
-    "matches": "www.mangasuika.com",
-    "manga": {
-      "images": [".box_doc img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-firemanga",
     "matches": "www.firemanga.com",
     "manga": {
       "images": [".imageChap img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-lmanga",
-    "matches": "www.lmanga.com",
-    "manga": {
-      "images": [".ng-scope img"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5918,7 +5813,7 @@
   },
   {
     "id": "manga-manhwahub",
-    "matches": ["manhwahub.net", "manhuatop.org", "aedexnox.vxviral.xyz"],
+    "matches": ["manhwahub.net", "manhuatop.org"],
     "manga": {
       "images": [".page-break img", ".reader-content figure.reader-image img"]
     },
@@ -6006,14 +5901,6 @@
     "matches": "rawotaku.com",
     "manga": {
       "images": [".iv-card.loader.shuffled.active img", ".iv-card.loader.shuffled img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-pixiv-app",
-    "matches": "pixiv.app",
-    "manga": {
-      "images": [".relative > img[data-nimg]"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6134,7 +6021,7 @@
   },
   {
     "id": "manga-arenascan",
-    "matches": ["arenascan.com", "luvyaa.my.id"],
+    "matches": ["arenascan.com"],
     "manga": {
       "images": ["#readerarea img"],
       "ignoreSources": [".svg"]
@@ -6200,7 +6087,7 @@
   },
   {
     "id": "manga-manwadd",
-    "matches": ["manwadd.cc", "manwadb.cc", "manwadb.xyz", "manwath.cc", "manwa.me", "manwa*.*"],
+    "matches": ["manwadd.cc", "manwath.cc", "manwa.me", "manwa*.*"],
     "manga": {
       "images": [".img-content img", "#showimgcontent figure.cImg > img[src^='blob:']"],
       "ignoreSources": ["imagecover3.jpg"]
@@ -6220,30 +6107,6 @@
     "matches": ["w9.kaijimanga.com", "rawfree.*", "failurframe.com/comic/*"],
     "manga": {
       "images": [".entry-content img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-mangakoinu",
-    "matches": "www.mangakoinu.com",
-    "manga": {
-      "images": [".more-box img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-comicmanga",
-    "matches": "comicmanga.cc",
-    "manga": {
-      "images": [".images-chapter img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-mangajikan",
-    "matches": "www.mangajikan.com",
-    "manga": {
-      "images": [".more-box img"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6276,14 +6139,6 @@
     "matches": "palcy.jp",
     "manga": {
       "images": ["ul.pages li img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
-    "id": "manga-xbato",
-    "matches": "xbato.com",
-    "manga": {
-      "images": ["div[name=\"image-items\"] img", "#viewer div img"]
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -6417,15 +6272,6 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-t1-xtoon365-com",
-    "matches": "t1.xtoon365.com",
-    "manga": {
-      "images": ["img.lazy-read"],
-      "ignoreSources": ["/bg_detail.png"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-read-amazon",
     "matches": ["read.amazon.com", "read.amazon.co.jp"],
     "manga": {
@@ -6504,5 +6350,15 @@
       "images": ["body.single-post .entry-content img.img-myreadingmanga"]
     },
     "minExtensionVersion": "1.72.2"
+  },
+  {
+    "id": "manga-ac-qq",
+    "matches": "ac.qq.com/ComicView/*",
+    "manga": {
+      "images": ["#comicContain > li > img", "#comicContainCross .pic-with-roast > img"],
+      "ignoreSources": ["pixel.gif"],
+      "rightToLeft": "#toolPageList > li + li:last-child > [onclick^='goPage(0)']"
+    },
+    "minExtensionVersion": "1.71.3"
   }
 ]

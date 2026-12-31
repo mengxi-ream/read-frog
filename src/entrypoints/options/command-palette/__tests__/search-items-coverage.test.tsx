@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
+import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import App from "../../app"
 import { ROUTE_DEFS } from "../../app-sidebar/nav-items"
@@ -44,6 +45,8 @@ const PAGE_PATHS = ROUTE_DEFS.map((def) => def.path).filter((path) => !path.incl
 async function renderPage(path: string) {
   const store = createStore()
   store.set(configAtom, DEFAULT_CONFIG)
+  // Or the manga pages would send the test to the settings home.
+  store.set(lastMangaAccessAtom, true)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <Provider store={store}>

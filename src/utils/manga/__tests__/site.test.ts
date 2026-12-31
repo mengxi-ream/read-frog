@@ -2,12 +2,13 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { describe, expect, it } from "vitest"
 import { version } from "@/../package.json"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_SITE_RULES } from "@/utils/site-rules/built-in"
 import rawBuiltInRules from "@/utils/site-rules/built-in/rules.json"
 import { parseRemoteSiteRule } from "@/utils/site-rules/remote/document"
 import { urlMatchesRule } from "@/utils/site-rules/resolve"
 import { MANGA_CANVAS_MATCHES, mangaCanvasMatchPatterns } from "../canvas-sites"
-import { resolveMangaSite } from "../site"
+import { getMangaSite, resolveMangaSite } from "../site"
 
 const RAW_RULES = rawBuiltInRules as unknown as Array<Record<string, unknown>>
 const MANGA_RULES = RAW_RULES.filter((rule) => "manga" in rule)
@@ -168,6 +169,7 @@ it.each([
     "https://www.postype.com/en/@some-channel",
   ],
   ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
+  ["https://ac.qq.com/ComicView/index/id/1/cid/1", "https://ac.qq.com/Comic/comicInfo/id/1"],
   [
     "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
     "https://bs.web-viewer.honto.jp/some-book/",
@@ -183,7 +185,7 @@ it.each([
 })
 
 // Readers as these sites build them, and what lies around the pages. `data-page` marks the pages.
-describe("readers that were built anew", () => {
+describe("the pages in a reader", () => {
   const LAZY_SVG = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3C/svg%3E"
   it.each([
     {
@@ -254,6 +256,31 @@ describe("readers that were built anew", () => {
         html: `<a href="/chapter/1-2.html"><img src="/cover.jpg"></a>`,
       },
     },
+    {
+      site: "ac.qq.com",
+      chapter: "https://ac.qq.com/ComicView/index/id/1/cid/1",
+      reader: `<ul id="comicContain">
+        <li class="main_ad_top"><a href="/advert"><img id="adTop" src="/advert.png"></a></li>
+        <li><div class="comic-text"></div><img class="loaded" data-page src="/1.jpg/0"></li>
+        <li><div class="comic-text"></div><img src="//gtimgcdn.ac.qq.com/media/images/pixel.gif"></li></ul>`,
+      elsewhere: {
+        url: "https://ac.qq.com/Comic/comicInfo/id/1",
+        html: `<div class="works-cover"><a href="/ComicView/index/id/1/cid/1"><img src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "ac.qq.com, with two pages side by side",
+      chapter: "https://ac.qq.com/ComicView/index/id/1/cid/1",
+      reader: `<ul id="comicContainCross"><li class="active">
+        <div class="half"><div class="pic-with-roast left-img"><img data-page src="/1.jpg/0">
+        <div class="own-roast"><img src="/portrait.jpg"></div></div></div>
+        <div class="half"><div class="pic-with-roast right-img"><img data-page src="/2.jpg/0"></div></div></li>
+        <li><div class="all"><div class="pic-with-roast all-img"><img data-page src="/3.jpg/0"></div></div></li></ul>`,
+      elsewhere: {
+        url: "https://ac.qq.com/Comic/all",
+        html: `<a href="/Comic/comicInfo/id/1"><img src="/cover.jpg"></a>`,
+      },
+    },
   ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
     const pagesAt = (url: string, html: string) => {
       const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
@@ -289,6 +316,36 @@ describe("readers that were built anew", () => {
     expect(pagesIn("archive category")).toEqual([])
     document.body.className = ""
   })
+})
+
+// With two pages side by side, the site has a Japanese work's last pages first in the document. Its
+// list of pages tells, by the spreads it leads to. The class `is-japan` doesn't: the site sets it
+// where a work has no comments.
+it.each([
+  { work: "from right to left", bodyClass: "view cross-page", spreads: [2, 1, 0], expected: true },
+  {
+    work: "from left to right, without comments",
+    bodyClass: "view cross-page is-japan",
+    spreads: [0, 1, 2],
+    expected: false,
+  },
+  { work: "on one spread", bodyClass: "view cross-page", spreads: [0], expected: false },
+])("ac.qq.com: knows how a work is read, $work", ({ bodyClass, spreads, expected }) => {
+  const { rightToLeft } = resolveMangaSite(
+    "https://ac.qq.com/ComicView/index/id/1/cid/1",
+    BUILT_IN_SITE_RULES,
+    [],
+    [],
+  )!
+  const entries = spreads.map(
+    (spread, index) =>
+      `<li><a href="javascript:void(0)" onclick=goPage(${spread});return false;>${index + 1}</a></li>`,
+  )
+  document.body.className = bodyClass
+  document.body.innerHTML = `<ul id="toolPageList">${entries.join("")}</ul>`
+  expect(document.querySelector(rightToLeft!) !== null).toBe(expected)
+  document.body.className = ""
+  document.body.replaceChildren()
 })
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
@@ -434,5 +491,14 @@ describe("resolveMangaSite", () => {
         [],
       ),
     ).toBeNull()
+  })
+})
+
+describe("getMangaSite", () => {
+  it("finds no manga site while simple mode has manga translation off", () => {
+    const url = "https://shonenjumpplus.com/episode/1"
+    const manga = { ...DEFAULT_CONFIG.manga, enabled: false }
+    expect(getMangaSite(DEFAULT_CONFIG, url)).not.toBeNull()
+    expect(getMangaSite({ ...DEFAULT_CONFIG, manga }, url)).toBeNull()
   })
 })

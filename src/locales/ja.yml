@@ -263,6 +263,7 @@ popup:
   enabledFloatingButton: フローティングボタンを有効化
   enabledSelectionToolbar: 選択ツールバーを有効化
   alwaysTranslate: このサイトを常に翻訳する
+  alwaysTranslateManga: "ここの漫画を常に翻訳する"
   addToWhitelist: このサイトで拡張機能を有効にする
   addToBlacklist: このサイトで拡張機能を無効にする
   options: オプション
@@ -744,6 +745,7 @@ options:
     duplicate: このパターンは既にリストにあります
     gluedWildcard: "「*」はアドレスの一区切り全体を表す必要があります。例: *.example.com、example.*"
     unsupported: このアドレスは照合できません。ポート指定と、http・https 以外のスキームには対応していません。
+    notAddress: これはサイトのアドレスではありません。example.com のようなアドレスを入力してください
   preference:
     title: 環境設定
     pageDescription: Read Frog の外観、動作する範囲、設定の同期とバックアップ方法を指定します。
@@ -1881,6 +1883,7 @@ options:
   siteRules:
     title: サイトルール
     description: 特定のウェブサイトの翻訳動作を調整するルールです。
+    descriptionWithManga: "特定のウェブサイトの翻訳動作を調整するルールです。ウェブページと漫画の両方に使われます。"
     userRules:
       title: ユーザールール
       description: JSON 配列として独自のサイトルールを定義します。URL がパターンに一致するページに適用され、ユーザールールは組み込みルールより優先されます。
@@ -2087,6 +2090,34 @@ options:
           confirm: 確認
           cancel: キャンセル
           description: すべてのキャッシュされたAI区切り結果が削除されます。次回AI区切りを有効にして動画を再生すると、字幕が再処理されます。
+  manga:
+    title: "漫画"
+    description: "漫画の画像にある文字をあなたの言語に置き換えます。絵はそのままです。"
+    demoImageAlt: "漫画のページで漫画ボタンをクリックすると、吹き出しの英語が日本語になる"
+    pagesLeft: "残り $1 ページ"
+    pagesLeftThisMonth: "今月の残り $1 ページ"
+    sectionTitle: "サイト"
+    autoTranslate:
+      title: "開くだけで翻訳するサイト"
+      description: "これらのサイトでは、漫画を開くとボタンを押さなくても翻訳が始まります。ページ数は通常どおり数えます"
+      address: "アドレス"
+      placeholder: "アドレスを入力（例: shonenjumpplus.com）"
+    sites:
+      title: "対応サイト"
+      description: "少年ジャンプ＋、カドコミ、ピッコマなど $1 サイト"
+      search: "サイト名またはアドレスで検索"
+      noResults: "サイトが見つかりません"
+      groups:
+        zh: "中国語"
+        other: "その他"
+        adult: "成人向け"
+      missing:
+        title: "読んでいるサイトがありませんか？"
+        description: "アドレスを送っていただければ追加します"
+        action: "知らせる"
+    customRules:
+      title: "カスタムルール"
+      description: "翻訳されないサイトや、違う画像が翻訳されるサイトには、サイトルールを書けます"
   simpleMode:
     title: "シンプルモード"
     pageDescription: "オフにした機能は、インストールしていないのと同じになります。ウェブページに表示されず、ショートカットも反応しません。設定は保持されるので、オンに戻せば元どおりに使えます。"
@@ -2110,6 +2141,9 @@ options:
       videoSubtitles:
         title: "動画字幕"
         description: "動画プレーヤーに翻訳字幕のボタンを追加します"
+      manga:
+        title: "漫画翻訳"
+        description: "漫画サイトで、漫画の中の文字をあなたの言語に翻訳します"
       inputTranslation:
         title: "入力翻訳"
         description: "任意の入力欄でスペースキーを素早く3回押す（または設定したショートカットを押す）と、入力した内容を翻訳します"
@@ -2870,16 +2904,16 @@ manga:
       title: "ログインして漫画を翻訳"
       description: "ログインすると、無料の漫画翻訳枠を使えます。"
     free:
-      title: "無料の漫画翻訳ページを使い切りました"
+      title: "無料の漫画翻訳ページの今月分を使い切りました"
       description: "Pro にアップグレードすると、漫画の翻訳をすぐに続けられます。"
-      benefit1: "漫画翻訳は毎月 500 ページ、無料プランでは合計 $1 ページ"
+      benefit1: "漫画翻訳は毎月 $1 ページ、無料プランでは毎月 $2 ページ"
       benefit2: "ウェブページは毎月約 3,000 件、動画字幕は約 200 時間"
       benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
       note: "1 ページごとに、組み込み AI の週ごとの枠も少し使います。まだ翻訳していないページは元のままです。"
     paid:
       title: "今月の漫画翻訳ページを使い切りました"
     pro:
-      description: "Pro は毎月 $1 ページで、$2に戻ります。Ultra は毎月 1,400 ページ。アップグレードすると漫画の翻訳をすぐに続けられます。"
+      description: "Pro は毎月 $1 ページで、$2に戻ります。Ultra は毎月 $3 ページ。アップグレードすると漫画の翻訳をすぐに続けられます。"
     ultra:
       description: "Ultra は毎月 $1 ページで、$2に戻ります。まだ翻訳していないページは元のままです。"
       ok: "OK"

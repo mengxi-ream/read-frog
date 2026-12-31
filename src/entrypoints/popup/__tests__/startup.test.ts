@@ -29,7 +29,12 @@ beforeEach(async () => {
   fakeBrowser.reset()
   vi.restoreAllMocks()
   vi.mocked(sendMessage).mockReset()
-  vi.mocked(sendMessage).mockResolvedValue({ available: false, enabled: false, adapted: false })
+  vi.mocked(sendMessage).mockResolvedValue({
+    available: false,
+    enabled: false,
+    startsByItself: false,
+    adapted: false,
+  })
   await storage.setItem("local:config", storedConfig())
   await storage.setMeta("local:config", { schemaVersion: CONFIG_SCHEMA_VERSION })
   vi.spyOn(fakeBrowser.tabs, "query").mockResolvedValue([TAB] as any)
@@ -109,8 +114,8 @@ describe("readPopupStartupState", () => {
 })
 
 describe("whether the popup is on a manga page", () => {
-  const MANGA = { available: true, enabled: false, adapted: false }
-  const NO_MANGA = { available: false, enabled: false, adapted: false }
+  const MANGA = { available: true, enabled: false, startsByItself: true, adapted: false }
+  const NO_MANGA = { available: false, enabled: false, startsByItself: false, adapted: false }
 
   beforeEach(() => {
     vi.useFakeTimers()

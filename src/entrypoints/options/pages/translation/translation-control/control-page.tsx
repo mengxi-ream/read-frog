@@ -8,7 +8,7 @@ import { SmallParagraphFilterItem } from "./small-paragraph-filter-item"
 
 /**
  * Drilled into from the Translation page: every rule for what translates without being asked
- * and what never does — by site, by language, or by how little text a paragraph holds. Three
+ * and what never does — by site, by language, or by how little text a paragraph holds. Two
  * of the rows are lists long enough to earn pages of their own, drilled into from here.
  */
 export function TranslationControlPage() {
@@ -42,11 +42,6 @@ export function TranslationControlPage() {
         <AutoTranslateLanguagesItem />
         <SkipLanguagesItem />
         <SmallParagraphFilterItem />
-        <ConfigNavItem
-          to="/page-translation/translation-control/site-rules"
-          title={i18n.t("options.siteRules.title")}
-          description={i18n.t("options.siteRules.description")}
-        />
       </ConfigDetailSection>
     </PageLayout>
   )
