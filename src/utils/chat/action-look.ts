@@ -58,18 +58,23 @@ function withoutDirections(built: string): string {
   )
 }
 
+/** What the style sheets of the cards below say of it, each of them once. */
+const OLD_DIRECTION_STYLES = [
+  ".rf-sa-sentence:dir(rtl) .rf-t{background-position-x:100%}\n",
+  ".rf-sa-sentence:dir(rtl) .rf-bk>svg{transform:scaleX(-1)}\n",
+  "inset-inline-start:0;",
+]
+
 /**
  * A card that layout-engine 0.13 or older built, which people have saved, but for what it says of
  * that. It says no more than this, so any other direction in a card was set by hand.
  */
 function withoutOldDirections(saved: string): string {
-  return saved
+  return OLD_DIRECTION_STYLES.reduce((card, style) => card.replace(style, ""), saved)
     .replace(
       /(<p class="rf-(?:sa-sentence|sa-translation|iw-src|iw-sum|iw-imp-t)") dir="auto"/g,
       "$1",
     )
-    .replace(/^\.rf-sa-sentence:dir\(rtl\) .*\n/gm, "")
-    .replace("inset-inline-start:0;", "")
     .replaceAll("-inline-start:", "-left:")
 }
 
@@ -87,7 +92,8 @@ function isOwnCard(layout: string, built: string | null): boolean {
 /**
  * The part in each slot of the dictionary card, by its id; null for any other
  * layout, one the user changed by hand included. A card is Read Frog's own
- * only when building it from what it was read as gives the same text again.
+ * only when building it from what it was read as gives the same card again:
+ * see `isOwnCard`.
  */
 export function readCardSlots(layout: string | undefined): CardSlots | null {
   if (!layout) return null

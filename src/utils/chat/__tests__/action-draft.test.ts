@@ -336,6 +336,11 @@ describe("an action's card after a change of its parts", () => {
     ["a direction", "<p ", '<p dir="rtl" '],
     ["a direction in a style", "font-weight:", "unicode-bidi:plaintext;font-weight:"],
     ["a rule about direction", "</style>", ".mine:dir(rtl){margin:0}\n</style>"],
+    [
+      "a rule for what ours are for",
+      "</style>",
+      ".rf-sa-sentence:dir(rtl) .rf-t{color:red}\n</style>",
+    ],
   ])("is the user's once they changed %s in it", (_, from, to) => {
     for (const [card, action] of OWN_CARDS) {
       for (const layout of [savedCards[card], action.layout!]) {
