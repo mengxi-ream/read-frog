@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import {
   claimPageTranslationRequestFailure,
   reportPageTranslationRequestFailed,
 } from "@/utils/host/translate/translation-session"
 import { registerNodeTranslationTriggers } from "../node-translation"
+import { registerParagraphGestures } from "../paragraph-gestures"
 
 const mocks = vi.hoisted(() => ({
   block: document.createElement("p"),
@@ -29,6 +30,10 @@ vi.mock("@/utils/host/dom/find", () => ({
 
 vi.mock("@/utils/host/translate/node-manipulation", () => ({
   removeOrShowNodeTranslation: mocks.removeOrShowNodeTranslation,
+}))
+
+vi.mock("../paragraph-gestures", () => ({
+  registerParagraphGestures: vi.fn<typeof registerParagraphGestures>(() => () => {}),
 }))
 
 vi.mock("@/utils/message", () => ({
@@ -86,6 +91,7 @@ describe("registerNodeTranslationTriggers", () => {
             node: expect.objectContaining({ enabled: true }),
           }),
         }),
+        undefined,
       )
       expect(mocks.sendMessage).toHaveBeenCalledWith(
         "injectCurrentIframesAfterTopFrameNodeTranslation",
@@ -190,6 +196,33 @@ describe("hover translation when Built-in AI refuses", () => {
       mocks.removeOrShowNodeTranslation.mock.calls.every(([block]) => block === mocks.block),
     ).toBe(true)
     expect(mocks.promptForBuiltInAiRefusal).toHaveBeenCalledOnce()
+  })
+
+  it("translates again only the piece of text a finger meant", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    mocks.getLocalConfig.mockResolvedValue(createConfig())
+    mocks.sendMessage.mockResolvedValue(undefined)
+    mocks.promptForBuiltInAiRefusal.mockResolvedValue(true)
+    refuseParagraphs(spentPoolError())
+    teardown = registerNodeTranslationTriggers()
+    const { onTrigger } = vi.mocked(registerParagraphGestures).mock.calls[0]![0]
+    const text = document.createTextNode("Loose text.")
+    onTrigger({ block: mocks.block, text }, createConfig())
+    await vi.waitFor(() => expect(mocks.promptForBuiltInAiRefusal).toHaveBeenCalledOnce())
+
+    mocks.removeOrShowNodeTranslation.mockResolvedValue(true)
+    mocks.promptForBuiltInAiRefusal.mock.calls[0]![1].retry()
+    await vi.waitFor(() => expect(mocks.removeOrShowNodeTranslation).toHaveBeenCalledTimes(3))
+    expect(mocks.removeOrShowNodeTranslation.mock.calls.map(([, , only]) => only)).toEqual([
+      text,
+      text,
+      text,
+    ])
   })
 
   it("stays quiet about a refusal the running page translation already asked about", async () => {

@@ -19,9 +19,19 @@ const EDITORS = '[contenteditable]:not([contenteditable="false"])'
 /** Reaches from the middle of a gap between two paragraphs, or from the page's margin. */
 const PARAGRAPH_REACH_PX = 32
 
-interface NearParagraph {
+export interface TappedParagraph {
   block: Element
+  /** Where the block has other blocks in it too: the piece of its own text that is meant. */
+  text?: Node
+}
+
+interface NearParagraph extends TappedParagraph {
   distance: number
+}
+
+interface Place {
+  box: DOMRect
+  text?: Node
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -67,10 +77,14 @@ function readBlock(element: Element, config: Config, own: Node[] = [], blocks: E
   return { own, blocks }
 }
 
-function getLines(node: Node, { x, width }: DOMRect): DOMRect[] {
+/** The lines of a piece of text, each as wide as its block. */
+function getLines(text: Node, { x, width }: DOMRect): Place[] {
   const range = document.createRange()
-  range.selectNodeContents(node)
-  return [...range.getClientRects()].map((line) => new DOMRect(x, line.y, width, line.height))
+  range.selectNodeContents(text)
+  return [...range.getClientRects()].map((line) => ({
+    box: new DOMRect(x, line.y, width, line.height),
+    text,
+  }))
 }
 
 function findParagraphNear(
@@ -81,13 +95,13 @@ function findParagraphNear(
 ): NearParagraph | null {
   const { own, blocks } = readBlock(block, config)
   const box = block.getBoundingClientRect()
-  const lines = blocks.length > 0 ? own.flatMap((node) => getLines(node, box)) : [box]
+  const lines: Place[] = blocks.length > 0 ? own.flatMap((text) => getLines(text, box)) : [{ box }]
   const places = own.length > 0 && !isPartOfEditor(block) ? lines : []
   let nearest: NearParagraph | null = null
   for (const place of places) {
-    const distance = getDistance(point, place)
-    if (distance < (nearest?.distance ?? reach) && isShownNear(point, place, block)) {
-      nearest = { block, distance }
+    const distance = getDistance(point, place.box)
+    if (distance < (nearest?.distance ?? reach) && isShownNear(point, place.box, block)) {
+      nearest = { block, text: place.text, distance }
     }
   }
   for (const inner of blocks) {
@@ -107,7 +121,7 @@ function findParagraphNear(
  * The paragraph a tap is on, or the nearest to it. A finger between two paragraphs, or in the
  * margin, is on what holds them, which can be the whole article.
  */
-function findTappedParagraph(points: readonly Point[], config: Config): Element | null {
+function findTappedParagraph(points: readonly Point[], config: Config): TappedParagraph | null {
   const found = points.flatMap((point): NearParagraph | [] => {
     const block = findNearestAncestorBlockNodeAt(point, config)
     if (!block) return []
@@ -119,8 +133,8 @@ function findTappedParagraph(points: readonly Point[], config: Config): Element 
   const [first, ...rest] = found.filter(({ distance }) => distance === nearest)
   if (!first) return null
   return rest.reduce(
-    (innermost, { block }) => (innermost.contains(block) ? block : innermost),
-    first.block,
+    (innermost, next) => (innermost.block.contains(next.block) ? next : innermost),
+    first,
   )
 }
 
@@ -130,7 +144,7 @@ export function registerParagraphGestures({
   onTrigger,
 }: {
   getConfig: () => Promise<Config | null>
-  onTrigger: (block: Element, config: Config) => void
+  onTrigger: (paragraph: TappedParagraph, config: Config) => void
 }): () => void {
   const readGesture = (config: Config | null): ParagraphGesture =>
     config && isFeatureOn(config, "pageTranslation")
@@ -152,12 +166,12 @@ export function registerParagraphGestures({
 
   const trigger = async (
     gesture: ParagraphGesture,
-    findBlock: (config: Config) => Element | null,
+    find: (config: Config) => TappedParagraph | null,
   ) => {
     const config = await getConfig()
     if (!config || readGesture(config) !== gesture) return
-    const block = findBlock(config)
-    if (block) onTrigger(block, config)
+    const paragraph = find(config)
+    if (paragraph) onTrigger(paragraph, config)
   }
 
   const stopWatching = watchTaps({
@@ -169,9 +183,9 @@ export function registerParagraphGestures({
     // In annotation mode they are two words to mark.
     takesDoubleTap: () => readGesture(latest) === "doubleTap" && !isPagePanelOpen("annotationMode"),
     onDoubleTap: (point) => {
-      const block = latest && findTappedParagraph([point], latest)
-      if (block) void trigger("doubleTap", () => block)
-      return block !== null
+      const paragraph = latest && findTappedParagraph([point], latest)
+      if (paragraph) void trigger("doubleTap", () => paragraph)
+      return paragraph !== null
     },
   })
 

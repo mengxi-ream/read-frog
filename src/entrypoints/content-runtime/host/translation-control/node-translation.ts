@@ -43,7 +43,7 @@ export function registerNodeTranslationTriggers(): () => void {
     )
   }
 
-  const translateNode = async (block: Element, config: Config) => {
+  const translateNode = async (block: Element, config: Config, only?: Node) => {
     // A paragraph's error is drawn in place and reported, never thrown, and the call
     // returns once every paragraph of the node is done, so its refusals are the ones
     // reported meanwhile. Another node's hover can overlap and land here too: the prompt
@@ -56,7 +56,7 @@ export function registerNodeTranslationTriggers(): () => void {
     })
     let didTranslate: boolean
     try {
-      didTranslate = await removeOrShowNodeTranslation(block, config)
+      didTranslate = await removeOrShowNodeTranslation(block, config, only)
     } finally {
       stopListening()
     }
@@ -77,7 +77,7 @@ export function registerNodeTranslationTriggers(): () => void {
       feature: "pageTranslation",
       analyticsFeature: ANALYTICS_FEATURE.PAGE_TRANSLATION,
       trigger: "user",
-      retry: () => void retranslateNode(block),
+      retry: () => void retranslateNode(block, only),
     })
   }
 
@@ -86,11 +86,11 @@ export function registerNodeTranslationTriggers(): () => void {
    * or an inline error now, so the first toggle takes them off and the second translates
    * the node again on the new provider.
    */
-  const retranslateNode = async (block: Element) => {
+  const retranslateNode = async (block: Element, only?: Node) => {
     const config = await getCurrentConfig()
     if (!config) return
-    await removeOrShowNodeTranslation(block, config)
-    await translateNode(block, config)
+    await removeOrShowNodeTranslation(block, config, only)
+    await translateNode(block, config, only)
   }
 
   const preview = createNodeTranslationPreview()
@@ -105,8 +105,8 @@ export function registerNodeTranslationTriggers(): () => void {
   const teardownGestures = isPhoneOrTabletBrowser()
     ? registerParagraphGestures({
         getConfig: getCurrentConfig,
-        onTrigger: (block, config) => {
-          void translateNode(block, config)
+        onTrigger: ({ block, text }, config) => {
+          void translateNode(block, config, text)
         },
       })
     : undefined

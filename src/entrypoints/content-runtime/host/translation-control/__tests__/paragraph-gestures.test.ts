@@ -2,11 +2,11 @@
 import type { Config } from "@/types/config/config"
 import type { ParagraphGesture } from "@/types/config/translate"
 import type { Point } from "@/types/dom"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { markPagePanelOpen } from "@/utils/page-panels"
-import { registerParagraphGestures } from "../paragraph-gestures"
+import { registerParagraphGestures, type TappedParagraph } from "../paragraph-gestures"
 
 const mocks = vi.hoisted(() => ({
   blockAt: vi.fn<(point: { x: number; y: number }) => Element | null>(),
@@ -49,7 +49,7 @@ describe("registerParagraphGestures", () => {
     const article = document.querySelector("article")!
     const paragraph = document.querySelector("p")!
     mocks.blockAt.mockImplementation((point) => (point === ON_PARAGRAPH ? paragraph : article))
-    const onTrigger = vi.fn<(block: Element, config: Config) => void>()
+    const onTrigger = vi.fn<(paragraph: TappedParagraph, config: Config) => void>()
     let config = configWith(gesture)
     stop = registerParagraphGestures({ getConfig: async () => config, onTrigger })
     return {
@@ -69,7 +69,8 @@ describe("registerParagraphGestures", () => {
     const { paragraph, onTrigger } = setUp("twoFingerTap")
     mocks.taps.onTap!(taps)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
-    expect(onTrigger.mock.calls[0]![0]).toBe(paragraph)
+    const [tapped] = onTrigger.mock.calls[0]!
+    expect([tapped.block, tapped.text]).toEqual([paragraph, undefined])
   })
 
   describe("with no finger on a paragraph", () => {
@@ -83,14 +84,14 @@ describe("registerParagraphGestures", () => {
       }
     }
     async function tap(points: Point[]) {
-      const onTrigger = vi.fn<(block: Element, config: Config) => void>()
+      const onTrigger = vi.fn<(paragraph: TappedParagraph, config: Config) => void>()
       stop = registerParagraphGestures({
         getConfig: async () => configWith("twoFingerTap"),
         onTrigger,
       })
       mocks.taps.onTap!(points)
       await new Promise((resolve) => setTimeout(resolve))
-      return onTrigger.mock.calls.map(([block]) => block.id)
+      return onTrigger.mock.calls.map(([{ block, text }]) => text?.textContent ?? block.id)
     }
 
     beforeEach(() => {
@@ -148,6 +149,41 @@ describe("registerParagraphGestures", () => {
         [],
       ],
     ])("translates the nearest or nothing, never all: %s", async (_, points, translated) => {
+      expect(await tap(points)).toEqual(translated)
+    })
+
+    it.each([
+      ["before its paragraphs", 20, ["Loose start."]],
+      ["between them", 60, ["Loose middle."]],
+      ["in one of them", 40, ["one"]],
+    ])("means only the text it is on, of a block's own %s", async (_, top, translated) => {
+      document.body.innerHTML = `<div>Loose start.<p id="one">One.</p>Loose middle.<p id="two">Two.</p></div>`
+      layOut({
+        body: [0, 0, 400, 800],
+        div: [20, 10, 360, 80],
+        "#one": [20, 30, 360, 20],
+        "#two": [20, 70, 360, 20],
+      })
+      const lines: Record<string, number> = { "Loose start.": 10, "Loose middle.": 50 }
+      Object.defineProperty(Range.prototype, "getClientRects", {
+        configurable: true,
+        value(this: Range) {
+          return [new DOMRect(20, lines[this.startContainer.textContent!], 80, 20)]
+        },
+      })
+      onTestFinished(() => {
+        Reflect.deleteProperty(Range.prototype, "getClientRects")
+      })
+      const div = document.querySelector("div")!
+      const pageHit = document.elementFromPoint.bind(document)
+      document.elementFromPoint = (x, y) => {
+        const hit = pageHit(x, y)
+        return hit === document.body ? div : hit
+      }
+      const points = [
+        { x: 200, y: top },
+        { x: 280, y: top },
+      ]
       expect(await tap(points)).toEqual(translated)
     })
   })
@@ -213,7 +249,7 @@ describe("registerParagraphGestures", () => {
     mocks.taps.onTap!([IN_MARGIN, IN_MARGIN])
     mocks.taps.onTap!([ON_PARAGRAPH, ON_PARAGRAPH])
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalled())
-    expect(onTrigger.mock.calls.map(([block]) => block)).toEqual([paragraph])
+    expect(onTrigger.mock.calls.map(([{ block }]) => block)).toEqual([paragraph])
   })
 
   it.each([
