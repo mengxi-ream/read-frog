@@ -45,14 +45,10 @@ function slotVariables(): Map<string, DictionarySlot> {
   )
 }
 
-/**
- * A card's text but for what it says of the ways its texts run. The cards that
- * layout-engine 0.13 and older built, which people have saved, say little of
- * that, and are the same cards otherwise.
- */
-function withoutDirections(layout: string): string {
+/** A card this version builds, but for what it says of the ways its texts run. */
+function withoutDirections(built: string): string {
   return (
-    layout
+    built
       .replace(/<span dir="[^"]*">(.*?)<\/span>/g, "$1")
       .replace(/ dir="[^"]*"/g, "")
       // The style sheet: rules about direction, one to a line, then what is left in others.
@@ -62,9 +58,30 @@ function withoutDirections(layout: string): string {
   )
 }
 
-/** Whether a layout is the card Read Frog builds, whatever version of it: not one changed by hand. */
+/**
+ * A card that layout-engine 0.13 or older built, which people have saved, but for what it says of
+ * that. It says no more than this, so any other direction in a card was set by hand.
+ */
+function withoutOldDirections(saved: string): string {
+  return saved
+    .replace(
+      /(<p class="rf-(?:sa-sentence|sa-translation|iw-src|iw-sum|iw-imp-t)") dir="auto"/g,
+      "$1",
+    )
+    .replace(/^\.rf-sa-sentence:dir\(rtl\) .*\n/gm, "")
+    .replace("inset-inline-start:0;", "")
+    .replaceAll("-inline-start:", "-left:")
+}
+
+/**
+ * Whether a layout is the card Read Frog builds, as this version does or as earlier ones did, and
+ * not one changed by hand.
+ */
 function isOwnCard(layout: string, built: string | null): boolean {
-  return built !== null && withoutDirections(built) === withoutDirections(layout)
+  return (
+    built !== null &&
+    (layout === built || withoutOldDirections(layout) === withoutDirections(built))
+  )
 }
 
 /**

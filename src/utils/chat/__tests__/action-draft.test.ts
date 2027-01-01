@@ -312,12 +312,14 @@ describe("an action's card after a change of its parts", () => {
     expect(isSameLook(dictionary, changed)).toBe(true)
   })
 
-  // As people have them saved: layout-engine 0.5 to 0.13 built them.
-  it.each([
+  const OWN_CARDS = [
     ["dictionary", dictionary],
     ["sentenceAnalysis", sentenceAnalysis],
     ["improveWriting", improveWriting],
-  ] as const)(
+  ] as const
+
+  // As people have them saved: layout-engine 0.5 to 0.13 built them.
+  it.each(OWN_CARDS)(
     "is known as Read Frog's own when an earlier version built it: %s",
     (card, action) => {
       const layout = savedCards[card]
@@ -326,11 +328,23 @@ describe("an action's card after a change of its parts", () => {
       const changed = draft({ ...action, layout }, withNewPart)
       expect(changed.layout).not.toBe(DEFAULT_LAYOUT)
       expect(partsNotShown(changed)).toEqual([])
-
-      const byHand = layout.replace("font-weight:", "font-style:italic;font-weight:")
-      expect(draft({ ...action, layout: byHand }, withNewPart).layout).toBe(byHand)
     },
   )
+
+  it.each([
+    ["a style", "font-weight:", "font-style:italic;font-weight:"],
+    ["a direction", "<p ", '<p dir="rtl" '],
+    ["a direction in a style", "font-weight:", "unicode-bidi:plaintext;font-weight:"],
+    ["a rule about direction", "</style>", ".mine:dir(rtl){margin:0}\n</style>"],
+  ])("is the user's once they changed %s in it", (_, from, to) => {
+    for (const [card, action] of OWN_CARDS) {
+      for (const layout of [savedCards[card], action.layout!]) {
+        const byHand = layout.replace(from, to)
+        expect(byHand).not.toBe(layout)
+        expect(draft({ ...action, layout: byHand }, { name: "Another name" }).layout).toBe(byHand)
+      }
+    }
+  })
 
   it("is a list once the marks it was made for are gone", () => {
     const { layout } = draft(sentenceAnalysis, {

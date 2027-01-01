@@ -144,9 +144,8 @@ describe("a version of an action with a card an earlier Read Frog built", () => 
   })
 
   it("would undo what the user changed by hand, if only a direction", () => {
-    const mine = { ...saved, layout: '<p>{{ ["Term"] }}</p>' }
-    const shorter = version({ systemPrompt: "Explain briefly." }, { from: mine })
-    const turned = { ...mine, layout: '<p dir="rtl">{{ ["Term"] }}</p>' }
+    const shorter = version({ systemPrompt: "Explain briefly." }, { from: saved })
+    const turned = { ...saved, layout: saved.layout.replace("<p ", '<p dir="rtl" ') }
     expect(actionVersionState(settings(turned), shorter, [shorter])).toBe("outdated")
   })
 })
