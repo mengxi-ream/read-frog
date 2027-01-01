@@ -14,9 +14,9 @@ import {
 } from "../usage-group"
 
 /**
- * Manga translation's page allowance, on the usage card of an account the server lets use it: a
- * row for the plan's pages, and one for each time the account was given some. The plan's come back
- * each month, Free's too; given ones expire.
+ * The page allowance of manga and picture translation, on the usage card of an account the server
+ * lets use them: a row for the plan's pages, and one for each time the account was given some. The
+ * plan's come back each month, Free's too; given ones expire.
  */
 export function MangaUsageSection({
   sessionCheckFailed = false,

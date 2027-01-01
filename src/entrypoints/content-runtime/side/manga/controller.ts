@@ -1170,7 +1170,7 @@ export class MangaController {
       id: `${this.session}-${this.nextPageId++}`,
       overlay: new MangaPageOverlay(
         element,
-        (over) => this.pages.get(over)?.isLayer ?? false,
+        (over) => over instanceof HTMLElement && !!this.pages.get(over)?.isLayer,
         this.site?.holder,
       ),
       large: false,
