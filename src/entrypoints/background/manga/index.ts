@@ -63,6 +63,25 @@ const queue = new MangaUploadQueue(
   tellQueuedPages,
 )
 
+const MAX_ANSWERED = 500
+/**
+ * What the server has answered in full, by `answerKey`. It keeps that answer and takes no tokens to
+ * give it again, so the page needn't wait in the line. Where each page has a document of its own, the
+ * page the reader turns to is asked for again, and the tokens may all have gone on it just before.
+ * In memory, as the bucket is: a background that starts anew counts a full one.
+ */
+const answered = new Set<string>()
+
+function answerKey(fingerprint: string, targetLanguage: string): string {
+  return `${targetLanguage} ${fingerprint}`
+}
+
+function rememberAnswer(key: string) {
+  answered.delete(key)
+  answered.add(key)
+  if (answered.size > MAX_ANSWERED) answered.delete(answered.values().next().value!)
+}
+
 function post(port: Browser.runtime.Port, message: MangaPortResponse) {
   try {
     port.postMessage(message)
@@ -174,7 +193,9 @@ async function translatePage(
   // server takes them from once it has all of it.
   let deadline = Number.POSITIVE_INFINITY
   let withPage = false
-  let held: number | null = null
+  const key = answerKey(fingerprint, targetLanguage)
+  let held: number | null = answered.has(key) ? 0 : null
+  if (held === 0) queue.cancel(job.id, null)
   for (;;) {
     if (held === null) {
       const cost = queue.costOf(pages)
@@ -211,6 +232,7 @@ async function translatePage(
       )
       if (answer.done.cached) queue.giveBack(cost)
       rememberUsage(answer.done.usage)
+      rememberAnswer(key)
       post(job.port, { type: "result", id: job.id, result: answer.result })
       return
     } catch (error) {
@@ -220,6 +242,11 @@ async function translatePage(
         return
       }
       const failure = classifyMangaError(error)
+      if (cost === 0 && (failure.code === "imageRequired" || failure.code === "rateLimited")) {
+        // The server no longer has the answer: the page needs tokens, as any other.
+        held = null
+        continue
+      }
       if (failure.code === "imageRequired" && !withPage) {
         if (job.letGo) {
           queue.release(cost)
