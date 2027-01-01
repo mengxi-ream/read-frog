@@ -181,9 +181,11 @@ export default function FloatingButton() {
   const isPhone = isPhoneOrTabletBrowser()
   const isKeyboardUp = useKeyboardUp(isPhone)
   const isSelectionWindowOpen = usePagePanelOpen("selectionWindow")
-  /** On a phone, a window is as wide as the screen, and the keyboard brings a send button here. */
   const isPanelOpen = isToolkitOpen || isSettingsOpen
-  // Not from under its own panel, whose popup has text boxes that bring the keyboard up.
+  /**
+   * On a phone, a window is as wide as the screen, and the keyboard brings a send button here. Not
+   * from under its own panel, whose popup has text boxes that bring the keyboard up.
+   */
   const makesWay = isPhone && !isPanelOpen && (isKeyboardUp || isSelectionWindowOpen)
   const isAtGuidePassage = useGuidePassage(isPhone)
 
@@ -338,6 +340,9 @@ export default function FloatingButton() {
 
   const isEdgeTabOut =
     isFloatingButtonLocked || isFloatingButtonExpanded || isMangaOffered || isGuideHintShown
+  // Locked, the tools stay out with the frog. The gear still waits for the
+  // pointer to come over them: until it fades in, its place is the page's.
+  const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded || isGuideHintShown
   // A phone has no pointer to bring it out of its rest, and the page's text runs under it.
   const isOpaque = isFloatingButtonExpanded || isPhone
 
@@ -458,7 +463,8 @@ export default function FloatingButton() {
     setIsDraggingButton(false)
 
     if (shouldTriggerClick) {
-      if (isPhone && !isEdgeTabOut) {
+      // By the tools, not the tab, which is out by itself to offer manga translation.
+      if (isPhone && !areToolsOut) {
         setIsHitAreaExpanded(true)
         return
       }
@@ -530,9 +536,6 @@ export default function FloatingButton() {
   // Where they come out, the manga button's hint has its arrow.
   const areControlsOut = isFloatingButtonExpanded && !isMangaHintShown
 
-  // Locked, the tools stay out with the frog. The gear still waits for the
-  // pointer to come over them: until it fades in, its place is the page's.
-  const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded || isGuideHintShown
   const restingClassName = isOpaque ? undefined : "opacity-60"
   const settingsClassName = isFloatingButtonLocked
     ? isFloatingButtonExpanded

@@ -560,6 +560,16 @@ describe("on a phone", () => {
     ])
   })
 
+  it("comes out with its tools at the first tap on a manga page too, whose tab is out already", async () => {
+    mangaMock.available = true
+    const { frog } = await renderOnPhone({ clickAction: "translate" })
+
+    tap(frog)
+    expect(actionMessages()).toEqual([])
+    tap(frog)
+    expect(actionMessages()).toHaveLength(1)
+  })
+
   it("goes back in once it is left alone, or as something else is tapped", async () => {
     vi.useFakeTimers()
     const { frog } = await renderOnPhone()
