@@ -399,7 +399,14 @@ export function ensureTranslationOnlyAnchorState(
   directionAround: DirectionAround,
 ): TranslationOnlyAnchorState {
   const existingState = getAnchorState(anchor)
-  if (existingState) return existingState
+  if (existingState) {
+    // One text that is too long for its line moves the whole element, whichever comes first.
+    if (directionAround.alignStart && !existingState.directionAround?.alignStart) {
+      existingState.directionAround = directionAround
+      anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
+    }
+    return existingState
+  }
 
   const attributeAdjustments = [
     {

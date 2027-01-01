@@ -1,6 +1,6 @@
 import type { Config } from "@/types/config/config"
 import { getLanguageDirection } from "@read-frog/definitions"
-import { isBlockTransNode, isHTMLElement, isTextNode } from "../dom/filter"
+import { isHTMLElement, isTextNode } from "../dom/filter"
 import { getOwnerDocument } from "../dom/node"
 
 export function setTranslationDirAndLang(element: HTMLElement, config: Config): void {
@@ -43,20 +43,21 @@ export function readDirectionAround(
 }
 
 /**
- * `readDirectionAround`, for a translation that takes the place of the text of `place`, and gives
+ * `readDirectionAround`, for a translation that takes the place of `nodes` in `place`, and gives
  * `place` its `dir`. Only text too long for one line leaves the side the page says, as it does in
  * a translation under its paragraph: a short one would leave behind the icon or the bullet beside
  * it, whatever draws that. A list item's own marker goes where the `dir` says, and its text with it.
  */
 export function readDirectionInPlace(
   place: Element,
+  nodes: readonly Node[],
   config: Config,
   wasOpposed?: boolean,
 ): DirectionAround {
   const around = readDirectionAround(place, config, wasOpposed)
   if (!around.alignStart) return around
   const style = window.getComputedStyle(place)
-  return { ...around, alignStart: style.textAlign === "end" || hasMarker(style) || wraps(place) }
+  return { ...around, alignStart: style.textAlign === "end" || hasMarker(style) || wraps(nodes) }
 }
 
 /**
@@ -81,7 +82,7 @@ export function readOpposedWrapperDisplay(
     style.display === "contents" ||
     hasMarker(style) ||
     holdsMoreThan(parent, nodes)
-  return !sharesItsLines && wraps(parent) ? "block" : "inline"
+  return !sharesItsLines && wraps(nodes) ? "block" : "inline"
 }
 
 /** A list item's own marker, or the triangle of a `<summary>`. */
@@ -106,23 +107,17 @@ function holdsMoreThan(parent: Element, nodes: readonly Node[]): boolean {
   })
 }
 
-/** Whether `parent` has text too long for one line, but for the blocks in it. */
-function wraps(parent: Element): boolean {
-  const range = getOwnerDocument(parent).createRange()
+/** Whether the text of `nodes` is too long for one line. */
+function wraps(nodes: readonly Node[]): boolean {
+  const range = getOwnerDocument(nodes[0]!).createRange()
   let first: DOMRect | undefined
   const goesOn = (node: Node): boolean => {
     if (isTextNode(node)) {
       range.selectNodeContents(node)
       return [...range.getClientRects()].some((box) => box.top >= (first ??= box).bottom)
     }
-    if (!isHTMLElement(node)) return false
-    if (node.tagName === "BR" || isBlockTransNode(node)) {
-      // What comes after it starts a line anyway.
-      first = undefined
-      return false
-    }
     // What only a screen reader gets is in a box of one pixel, a word on each line.
-    return node.offsetWidth !== 1 && [...node.childNodes].some(goesOn)
+    return isHTMLElement(node) && node.offsetWidth !== 1 && [...node.childNodes].some(goesOn)
   }
-  return [...parent.childNodes].some(goesOn)
+  return nodes.some(goesOn)
 }

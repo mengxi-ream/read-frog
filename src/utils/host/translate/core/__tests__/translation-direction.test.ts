@@ -211,24 +211,46 @@ describe("a translation in place of the page's text", () => {
 
   const LEFT = 'style="text-align:left"'
 
-  // A run ends at a <br> or a block. All the runs of an element are on one side.
+  // A run ends at a <br> or a block.
   it.each([
-    ["its own, when one of its texts is long", "start", `${LINE}<br>${TEXT}`],
-    [
-      "its own, when the line ends with a tag",
-      "start",
-      `The first public version<b> was released in</b><i> October 2012.</i>`,
-    ],
-    ["the page's, when all of them are short", "left", `${LINE}<br>${LINE}`],
-    [
-      "the page's, when only a block in it is long",
-      "left",
-      `${LINE}<p ${BLOCK_ATTRIBUTE}>${TEXT}</p>${LINE}`,
-    ],
-  ])("starts on a side that is %s", async (_, textAlign, html) => {
+    ["another short one", `${LINE}<br>${LINE}`],
+    ["a long block", `${LINE}<p ${BLOCK_ATTRIBUTE}>${TEXT}</p>`],
+  ])("stays on the page's side, in one line above %s", async (_, html) => {
     const text = openPage(LEFT, `<div id="text">${html}</div>`)
     await translationOnly([text.firstChild!], "ar")
-    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", textAlign])
+    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", "left"])
+  })
+
+  it.each([
+    ["long one, then the short one", [2, 0]],
+    ["short one, then the long one", [0, 2]],
+  ])("moves the whole element for one long text: the %s", async (_, order) => {
+    const text = openPage(LEFT, `<div id="text">${LINE}<br>${TEXT}</div>`)
+    const before = text.outerHTML
+    const runs = [...text.childNodes]
+    for (const index of order) await translationOnly([runs[index]!], "ar")
+    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", "start"])
+
+    removeAllTranslatedWrapperNodes(document)
+    flushBatchedOperations()
+    expect(text.outerHTML).toBe(before)
+  })
+
+  it("moves a text of several paragraphs, though each is short", async () => {
+    const text = openPage(LEFT, `<div id="text" style="white-space: pre-line">One.\n\nTwo.</div>`)
+    await translationOnly([text], "ar")
+    expect(mockTranslateTextForPage).toHaveBeenCalledTimes(2)
+    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", "start"])
+  })
+
+  // A page can have thousands of lines in one element.
+  it("measures each of the texts of an element once", async () => {
+    const text = openPage(LEFT, `<div id="text">${Array(20).fill(LINE).join("<br>")}</div>`)
+    const lines = [...text.childNodes].filter((node) => node instanceof Text)
+    const measure = vi.spyOn(Range.prototype, "getClientRects")
+    await Promise.all(lines.map((line) => translationOnly([line], "ar")))
+    expect(measure).toHaveBeenCalledTimes(20)
+    measure.mockRestore()
   })
 
   it.each([
@@ -327,6 +349,10 @@ describe("a translation in place of the page's text", () => {
       ["a list has no markers", `${NO_MARKER}<li id="text">${MARKED}</li></ul>`],
       ["the marker is not its own", `<ul><li><p id="text">${MARKED}</p></li></ul>`],
       [
+        "its line ends at a tag",
+        `<p id="text">The first public version<b> was released in</b><i> October 2012.</i></p>`,
+      ],
+      [
         "CSS only clears floats",
         `<style>p::after { content: ""; display: table; }</style><p id="text">${MARKED}</p>`,
       ],
@@ -345,14 +371,21 @@ describe("a translation in place of the page's text", () => {
       expect(getComputedStyle(wrapper()!).display).toBe("contents")
     })
 
-    it("keeps its direction when it replaces a translation that needed no wrapper", async () => {
-      const paragraph = openPage('style="text-align:left"', `<p id="text">${MARKED}</p>`)
-      mockTranslateTextForPage.mockResolvedValueOnce("لغة <b>عالية المستوى</b>.")
+    it.each([
+      ["needed no wrapper", MARKED, TEXT.slice("The first".length)],
+      ["was shorter until the site wrote more", MARKED_LINE, ` language. ${TEXT}`],
+    ])("keeps its direction when it replaces one that %s", async (_, before, end) => {
+      const paragraph = openPage('style="text-align:left"', `<p id="text">${before}</p>`)
+      mockTranslateTextForPage.mockResolvedValue("لغة <b>عالية المستوى</b>.")
       await translationOnly([paragraph], "ar", "walk-1")
-      expect(wrapper()).toBeNull()
-      expect(paragraph.dir).toBe("rtl")
-
+      // As React does, in the text node that is there.
+      ;(paragraph.lastChild as Text).data = end
       await translationOnly([paragraph], "ar", "walk-2")
+      expect(wrapper()).toBeNull()
+      expect([paragraph.dir, getComputedStyle(paragraph).textAlign]).toEqual(["rtl", "start"])
+
+      mockTranslateTextForPage.mockResolvedValue("ترجمة")
+      await translationOnly([paragraph], "ar", "walk-3")
       expect(paragraph.dir).toBe("")
       expect(getComputedStyle(wrapper()!)).toMatchObject({
         display: "block",

@@ -63,6 +63,7 @@ import {
 import { diagnoseParagraph, settleDisplayedTranslation } from "../paragraph-diagnosis"
 import { translateTextForPage } from "../translate-variants"
 import {
+  readDirectionAround,
   readDirectionInPlace,
   readOpposedWrapperDisplay,
   setTranslationDirAndLang,
@@ -836,7 +837,7 @@ async function maybeTranslateVirtualUnitRuns(
       layoutSource,
       config,
       getTranslationOnlyAnchorState,
-      readDirectionInPlace(layoutSource, config),
+      readDirectionAround(layoutSource, config),
     )
     state.splitRecords ??= []
     virtualTranslationOnlyGenerationSequence += 1
@@ -1073,9 +1074,9 @@ async function translateTranslationOnlyRun(
 
     const aroundSwap = swapAnchor && getTranslationOnlyAnchorState(swapAnchor)?.directionAround
     const directionAround =
-      aroundSwap && swapAnchor === parentNode
+      aroundSwap?.alignStart && swapAnchor === parentNode
         ? aroundSwap
-        : readDirectionInPlace(parentNode, config, aroundSwap?.opposed)
+        : readDirectionInPlace(parentNode, allChildNodes, config, aroundSwap?.opposed)
     const wrapperDisplay = directionAround.opposed
       ? readOpposedWrapperDisplay(parentNode, allChildNodes)
       : "contents"
