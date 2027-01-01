@@ -2632,6 +2632,7 @@ hostedAi:
     tooltip: "Consume la cuota a $1× la velocidad de $2."
   availability:
     authenticationRequired: Inicia sesión para usar este proveedor
+    ownActionsLogInRequired: "Inicia sesión para ejecutar tus propias acciones de IA con la IA integrada. Sin iniciar sesión, solo ejecuta las integradas."
     ultraRequired: Se requiere el plan Ultra
     proRequired: Se requiere el plan Pro o Ultra
     quotaExhausted: Cuota agotada

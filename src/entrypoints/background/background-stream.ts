@@ -53,6 +53,7 @@ import { z } from "zod"
 import { BACKGROUND_STREAM_PORTS } from "@/types/background-stream"
 import { createStructuredObjectSchema } from "@/utils/ai/structured-object-schema"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
+import { mayBeSignedIn } from "@/utils/auth/api-session"
 import { PROVIDER_ATTRIBUTION } from "@/utils/constants/providers"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { creditPackAction, logInAction, upgradeAction } from "@/utils/error-action"
@@ -1184,6 +1185,18 @@ async function createHostedStructuredObjectPartStream(
 ): Promise<AsyncIterable<unknown>> {
   const { providerId, outputSchema, prompt, instructions, temperature, requestId } =
     serializablePayload
+  // The server runs only the built-in actions for a guest. Without a session
+  // cookie the reader is one, so it is said here, with no request to wait for.
+  if (serializablePayload.builtInAction === false && !(await mayBeSignedIn())) {
+    throw withRequestErrorMeta(
+      new BackgroundStreamError(
+        "UNAUTHORIZED",
+        i18n.t("hostedAi.availability.ownActionsLogInRequired"),
+        { action: logInAction() },
+      ),
+      { isRetryable: false, kind: "access-denied" },
+    )
+  }
   const { fields, errorContext } = await resolveHostedModelRequest(
     providerId,
     "customAction",

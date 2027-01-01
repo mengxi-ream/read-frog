@@ -110,6 +110,13 @@ export type BackgroundStructuredObjectStreamSnapshot = BackgroundStreamSnapshot<
 export type BackgroundStreamStructuredObjectSerializablePayload =
   BaseBackgroundStreamSerializablePayload & {
     outputSchema: BackgroundStructuredObjectOutputField[]
+    /**
+     * Built-in AI only: whether the action is one of the extension's built-in
+     * ones. Guests may run only those on Built-in AI, and the server refuses
+     * the others without a session, so the background refuses one that is
+     * `false` without a request when the reader has no session cookie.
+     */
+    builtInAction?: boolean
   }
 
 export type BackgroundStreamNoteSuggestionSerializablePayload =
