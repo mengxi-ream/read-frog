@@ -443,13 +443,48 @@ describe("read_transcript", () => {
   })
 
   it("says a video with no captions has no transcript, and not to guess", async () => {
-    reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT } }
+    reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT, aiSubtitles: "unavailable" } }
     const output = await transcript(turnTools(7))
     expect(output).toMatchObject({ isError: true, outcome: "empty" })
     expect(output.text).toContain("Video: Goliath frogs - YouTube")
     expect(output.text).toContain("This video has no captions")
     expect(output.text).toContain("do not guess")
+    expect(output.text).not.toContain("AI subtitles")
   })
+
+  it("says AI subtitles are being made, which is no failure, and reads again on the next call", async () => {
+    reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT, aiSubtitles: "making" } }
+    const tools = turnTools(7)
+    const output = await transcript(tools)
+    expect(output).toMatchObject({ outcome: "empty" })
+    expect(output.text).toContain("is making AI subtitles for it now")
+    expect(output.text).not.toContain("subtitles.requestAiSubtitles")
+    reads = { 0: READ }
+    expect((await transcript(tools)).isError).toBeUndefined()
+  })
+
+  it("does not send the user to ask again for AI subtitles that came back empty", async () => {
+    reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT, aiSubtitles: "no-speech" } }
+    const { text } = await transcript(turnTools(7))
+    expect(text).toContain("no speech was found in it")
+    expect(text).not.toContain("subtitles.requestAiSubtitles")
+  })
+
+  it.each([
+    ["in-player", false],
+    ["no-player-button", true],
+  ])(
+    "says where the user, and only the user, can ask for AI subtitles (%s)",
+    async (aiSubtitles, needsReload) => {
+      reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT, aiSubtitles } }
+      const { text } = await transcript(turnTools(7))
+      // The button's own label, which is in the user's language.
+      expect(text).toContain('"subtitles.requestAiSubtitles"')
+      expect(text).toContain("Pro or Ultra plan")
+      expect(text).toContain("only the user can start them, not you")
+      expect(text.includes("after a reload of the page")).toBe(needsReload)
+    },
+  )
 
   it("says why the captions could not be loaded, and reads again on the next call", async () => {
     reads = {

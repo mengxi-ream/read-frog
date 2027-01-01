@@ -31,7 +31,7 @@ export function PromptList({ toolbarStart }: { toolbarStart?: ReactNode }) {
     <section className="w-full">
       <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">{toolbarStart}</div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Activity mode={isExportMode ? "visible" : "hidden"}>
             <Button
               variant="outline"

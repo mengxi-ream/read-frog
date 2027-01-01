@@ -24,7 +24,7 @@ import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { hasSidePanel } from "@/utils/side-panel"
 import { NavGroup, NavSubLinkItem } from "./nav-group"
-import { getPageTitleKey, getRouteFeature } from "./nav-items"
+import { getPageTitleKey, getRouteFeature, hasPage } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
 
 const OVERLAY_TOOLS_PATHS = ["/floating-button", "/selection-toolbar", "/context-menu"] as const
@@ -35,7 +35,7 @@ export function ToolsNav() {
   const config = useAtomValue(configAtom)
   // A page of a feature simple mode turned off leaves the sidebar with it, and a group left
   // with nothing to list goes too.
-  const shows = (path: RoutePath) => isShown(config, getRouteFeature(path))
+  const shows = (path: RoutePath) => hasPage(path) && isShown(config, getRouteFeature(path))
   const shownOverlayToolsPaths = OVERLAY_TOOLS_PATHS.filter(shows)
 
   return (

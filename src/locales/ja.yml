@@ -2631,6 +2631,7 @@ hostedAi:
     tooltip: "$2 の $1 倍の速さで利用枠を消費します。"
   availability:
     authenticationRequired: ログインすると利用できます
+    ownActionsLogInRequired: "自分の AI アクションを組み込み AI で実行するにはログインしてください。ログインしていない場合、組み込み AI で実行できるのは組み込みのアクションだけです。"
     ultraRequired: Ultra プランが必要です
     proRequired: Pro または Ultra プランが必要です
     quotaExhausted: 利用枠を使い切りました

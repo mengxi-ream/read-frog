@@ -5,7 +5,7 @@ import { setupContentScriptLogging } from "@/utils/logging/setup"
 import { readVideo } from "./read-video"
 
 /**
- * Reads the captions of the video in the frame it is injected into, for
+ * Reads what is said in the video in the frame it is injected into, for
  * Chat's `read_transcript` tool: the background runs it with
  * `scripting.executeScript` in the frame that plays the video, and gets what
  * it returns. Injected on demand, as the page reader is: a page whose video

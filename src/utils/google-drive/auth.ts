@@ -3,6 +3,7 @@ import { browser, storage } from "#imports"
 import { env } from "@/env"
 import { createLogger } from "@/utils/logging/logger"
 import { GOOGLE_DRIVE_TOKEN_STORAGE_KEY } from "../constants/config"
+import { isPhoneOrTabletBrowser } from "../side-panel"
 
 const log = createLogger("google-drive/auth")
 
@@ -53,6 +54,15 @@ export type GoogleUserInfo = z.infer<typeof googleUserInfoSchema>
  */
 export function isGoogleDriveSyncSupported(): boolean {
   return typeof browser.identity?.launchWebAuthFlow === "function"
+}
+
+/**
+ * Whether the settings have Drive sync at all. Phones and tablets go without: Firefox on Android has
+ * no `identity` API, and Edge on Android has `launchWebAuthFlow`, which fails with "Couldn't create a
+ * browser window to display an authorization page."
+ */
+export function hasGoogleDriveSyncSetting(): boolean {
+  return !isPhoneOrTabletBrowser()
 }
 
 /**

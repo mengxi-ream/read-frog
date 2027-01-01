@@ -442,7 +442,7 @@ function AssignmentRow({
   const label = (
     <label className="flex w-fit items-center gap-2">
       <Switch checked={checked} disabled={checked || disabled} onCheckedChange={onCheckedChange} />
-      <span id={nameId} className="text-sm">
+      <span id={nameId} className="text-sm wrap-anywhere">
         {children}
       </span>
       {upgradeTo && <UpgradePlanBadge plan={upgradeTo} />}
@@ -452,8 +452,11 @@ function AssignmentRow({
     return label
   }
   return (
-    <div className="flex items-center justify-between gap-3">
-      {label}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      {/* The name wraps, down to 120px with its switch, before the control goes under it. Much more
+          would put the menus under their names in English on a 360px phone. A few long words still
+          break, such as «предложения» in Russian. */}
+      <div className="min-w-30 flex-1">{label}</div>
       {renderTrailing(nameId)}
     </div>
   )

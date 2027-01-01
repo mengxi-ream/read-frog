@@ -1,6 +1,6 @@
 export * from "./types"
 export { AiSubtitlesFetcher } from "./ai"
-export type { AiSubtitlesWaitStart } from "./ai"
+export type { AiSubtitlesWaitStart, LoadedAiSubtitles } from "./ai"
 export { bilibiliTrackSource, watchBilibiliTrackChoices } from "./bilibili"
 export { CourseraSubtitlesFetcher, watchCourseraTrackChoices } from "./coursera"
 export { edxTrackSource } from "./edx"

@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from "node:fs"
 import process from "node:process"
+import ViteYaml from "@modyfi/vite-plugin-yaml"
 import react from "@vitejs/plugin-react"
 import { configDefaults, defineConfig } from "vitest/config"
 import { WxtVitest } from "wxt/testing/vitest-plugin"
@@ -18,7 +19,8 @@ const JSDOM_OPTIONS = { url: "https://neutral-test.example/" }
 
 export default defineConfig({
   // TODO: remove any
-  plugins: [WxtVitest() as any, react()],
+  // ViteYaml loads the locale files as the build does, for a test of the real i18n.
+  plugins: [WxtVitest() as any, react(), ViteYaml()],
   resolve: {
     // WxtVitest brings wxt.config.ts's aliases but not its `vite` options.
     // Only local packages need deduping here: the CodeMirror tests must still

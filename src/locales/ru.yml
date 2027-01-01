@@ -2631,6 +2631,7 @@ hostedAi:
     tooltip: "Скорость расхода квоты: $1× по сравнению с $2."
   availability:
     authenticationRequired: Войдите, чтобы использовать этого провайдера
+    ownActionsLogInRequired: "Войдите, чтобы запускать свои AI-действия на встроенном ИИ. Без входа встроенный ИИ выполняет только встроенные действия."
     ultraRequired: Требуется план Ultra
     proRequired: Требуется план Pro или Ultra
     quotaExhausted: Квота исчерпана

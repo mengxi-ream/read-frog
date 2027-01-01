@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
+import type { PlatformConfig } from "@/entrypoints/subtitles.content/platforms"
+import type { PageAiSubtitles } from "@/utils/subtitles/ai/page-ai-subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { rememberMadeAiSubtitles } from "@/utils/subtitles/ai/made-ai-subtitles"
+import { publishPageAiSubtitles } from "@/utils/subtitles/ai/page-ai-subtitles"
 import {
   NoSubtitlesError,
   OverlaySubtitlesError,
@@ -13,11 +18,29 @@ const mocks = vi.hoisted(() => ({
   source: {} as {
     selectPlayer?: () => void
     getVideoId: () => string | null
+    getConfig: () => PlatformConfig | null
     getVideo: () => HTMLVideoElement | null
     getVideoPageUrl?: () => string | null
     isAdPlaying?: () => boolean
     isUnstarted?: () => boolean
     createFetcher: () => SubtitlesFetcher
+  },
+  /** Every AI subtitles call that reaches the server, by name. */
+  serverCalls: [] as string[],
+  getSubtitles: vi.fn<(input: { id: string; durationSec: number }) => Promise<unknown>>(),
+}))
+
+vi.mock("@/utils/orpc/client", () => ({
+  orpcClient: {
+    videoTranscript: new Proxy(
+      {},
+      {
+        get: (_, name: string) => async (input: { id: string; durationSec: number }) => {
+          mocks.serverCalls.push(name)
+          return name === "getSubtitles" ? await mocks.getSubtitles(input) : undefined
+        },
+      },
+    ),
   },
 }))
 
@@ -55,7 +78,12 @@ beforeEach(() => {
   document.title = "Goliath frogs - YouTube"
   mocks.platform = "youtube"
   current = fetcher()
-  mocks.source = { getVideoId: () => "frog", getVideo: () => null, createFetcher: () => current }
+  mocks.source = {
+    getVideoId: () => "frog",
+    getConfig: () => null,
+    getVideo: () => null,
+    createFetcher: () => current,
+  }
 })
 
 afterEach(() => {
@@ -70,6 +98,7 @@ describe("readVideo", () => {
       transcript: {
         title: "Goliath frogs - YouTube",
         url: window.location.href,
+        source: "captions",
         language: "en",
         lines: [
           { start: 0, end: 1500, text: "the goliath frog" },
@@ -207,6 +236,7 @@ describe("readVideo", () => {
     const createFetcher = vi.fn<() => SubtitlesFetcher>(() => current)
     mocks.source = {
       getVideoId: () => "frog",
+      getConfig: () => null,
       getVideo: () => null,
       isUnstarted: () => true,
       createFetcher,
@@ -243,6 +273,165 @@ describe("readVideo", () => {
       })
       expect(current.hasAvailableSubtitles).not.toHaveBeenCalled()
       expect(current.restorePlayerCaptions).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("with AI subtitles", () => {
+    const WATCH = "https://www.youtube.com/watch?v=frog"
+    const NO_CAPTIONS = { hasAvailableSubtitles: async () => false }
+    const AI_LINES = [{ start: 0, end: 2000, text: "Said by the frog.", translation: "青蛙说的。" }]
+
+    let page: PageAiSubtitles
+    let config: PlatformConfig
+    let takeBack: () => void
+
+    const readText = async () => {
+      const read = await readVideo()
+      return (
+        read.status === "read" && {
+          source: read.transcript.source,
+          text: read.transcript.lines.map((line) => line.text).join(" "),
+        }
+      )
+    }
+    const FROM_AI = { source: "ai", text: "Said by the frog." }
+    const FROM_CAPTIONS = { source: "captions", text: "the goliath frog is the largest frog." }
+
+    beforeEach(() => {
+      fakeBrowser.reset()
+      mocks.serverCalls = []
+      mocks.getSubtitles.mockReset().mockResolvedValue({
+        id: "transcript-1",
+        detectedLanguage: "en",
+        segments: [{ start: 0, end: 2, text: "Said by the frog." }],
+      })
+      page = { makingFor: null, loaded: null, showing: false }
+      takeBack = publishPageAiSubtitles(() => page)
+      config = {
+        createAiSubtitlesContext: async () => ({ videoId: "frog", url: WATCH, durationSec: 60 }),
+      } as unknown as PlatformConfig
+      mocks.source.getConfig = () => config
+    })
+
+    afterEach(() => {
+      takeBack()
+      // In every case here: `create` is what starts a paid job, and `get` can queue one again.
+      const other = mocks.serverCalls.filter((name) => name !== "getSubtitles")
+      if (other.length > 0) throw new Error(`The reader called ${other.join(", ")}`)
+    })
+
+    const loaded = (videoId = "frog") => ({ videoId, language: "en", lines: AI_LINES })
+
+    it("reads the AI subtitles the player shows before the video's captions, and leaves those alone", async () => {
+      Object.assign(page, { loaded: loaded(), showing: true })
+      const createFetcher = vi.spyOn(mocks.source, "createFetcher")
+      expect(await readVideo()).toMatchObject({
+        status: "read",
+        transcript: {
+          source: "ai",
+          language: "en",
+          lines: [{ start: 0, end: 2000, text: "Said by the frog." }],
+        },
+      })
+      expect(createFetcher).not.toHaveBeenCalled()
+      expect(mocks.serverCalls).toEqual([])
+    })
+
+    it("reads the captions when the AI subtitles are not what the player shows", async () => {
+      page.loaded = loaded()
+      expect(await readText()).toEqual(FROM_CAPTIONS)
+    })
+
+    it.each([
+      ["has none", NO_CAPTIONS],
+      ["has some that fail to load", { fetch: failing(new OverlaySubtitlesError("timed out")) }],
+    ])("reads AI subtitles that are not shown for a video that %s", async (_, overrides) => {
+      current = fetcher(overrides)
+      page.loaded = loaded()
+      expect(await readText()).toEqual(FROM_AI)
+    })
+
+    it.each([true, false])(
+      "does not pass another video's AI subtitles off as this one's (shown: %s)",
+      async (showing) => {
+        current = fetcher(NO_CAPTIONS)
+        Object.assign(page, { loaded: loaded("toad"), showing })
+        expect(await readVideo()).toMatchObject({ status: "no-captions" })
+      },
+    )
+
+    it("says they are being made, and does not wait for them", async () => {
+      current = fetcher(NO_CAPTIONS)
+      page.makingFor = "frog"
+      expect(await readVideo()).toMatchObject({ status: "no-captions", aiSubtitles: "making" })
+    })
+
+    it("reads the captions while AI subtitles are being made", async () => {
+      page.makingFor = "frog"
+      expect(await readText()).toEqual(FROM_CAPTIONS)
+    })
+
+    it("says the user can ask for them while they are being made for another video", async () => {
+      current = fetcher(NO_CAPTIONS)
+      page.makingFor = "toad"
+      expect(await readVideo()).toMatchObject({ status: "no-captions", aiSubtitles: "in-player" })
+    })
+
+    it("reads the ones made before a reload, by the transcription they are in", async () => {
+      current = fetcher(NO_CAPTIONS)
+      await rememberMadeAiSubtitles({ url: WATCH }, "transcript-1")
+      expect(await readText()).toEqual(FROM_AI)
+      expect(mocks.getSubtitles).toHaveBeenCalledWith({ id: "transcript-1", durationSec: 60 })
+    })
+
+    it("says nothing is said in a video whose AI subtitles came back empty", async () => {
+      current = fetcher(NO_CAPTIONS)
+      await rememberMadeAiSubtitles({ url: WATCH }, "transcript-1")
+      mocks.getSubtitles.mockResolvedValue({ detectedLanguage: null, segments: [] })
+      expect(await readVideo()).toMatchObject({ status: "no-captions", aiSubtitles: "no-speech" })
+    })
+
+    it("says the user can ask for them when the ones made before can no longer be loaded", async () => {
+      current = fetcher(NO_CAPTIONS)
+      await rememberMadeAiSubtitles({ url: WATCH }, "transcript-1")
+      mocks.getSubtitles.mockRejectedValue(new Error("no plan any more"))
+      expect(await readVideo()).toMatchObject({ status: "no-captions", aiSubtitles: "in-player" })
+    })
+
+    it("says the player's button is not there where the subtitles feature does not run", async () => {
+      current = fetcher(NO_CAPTIONS)
+      takeBack()
+      expect(await readVideo()).toMatchObject({
+        status: "no-captions",
+        aiSubtitles: "no-player-button",
+      })
+    })
+
+    it("asks the user to sign in to a site that keeps its captions from them, unless AI subtitles are there", async () => {
+      current = fetcher(NO_CAPTIONS)
+      Object.assign(config, {
+        canOfferAiSubtitles: async () => false,
+        subtitlesNeedLogin: async () => true,
+      })
+      expect(await readVideo()).toMatchObject({
+        status: "not-ready",
+        message: expect.stringContaining("sign in to the site"),
+      })
+      page.makingFor = "frog"
+      expect(await readVideo()).toMatchObject({ status: "no-captions", aiSubtitles: "making" })
+      page.loaded = loaded()
+      expect(await readText()).toEqual(FROM_AI)
+    })
+
+    it.each<[string, Partial<PlatformConfig>]>([
+      ["a live stream", { isLiveContent: async () => true }],
+      ["a private video", { isPrivateVideo: async () => true }],
+      ["a video the site says not to offer them for", { canOfferAiSubtitles: async () => false }],
+      ["a site that has none", { createAiSubtitlesContext: undefined }],
+    ])("does not say the user can ask for them for %s", async (_, overrides) => {
+      current = fetcher(NO_CAPTIONS)
+      Object.assign(config, overrides)
+      expect(await readVideo()).toMatchObject({ status: "no-captions", aiSubtitles: "unavailable" })
     })
   })
 })
