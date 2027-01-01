@@ -481,7 +481,7 @@ export default function FloatingButton() {
   }
 
   const handleMouseEnter = () => {
-    // Browsers send a tap's mouse events too, which would leave the column out for good.
+    // A tap sends mouse events too: each one here, as to translate, would bring the column out.
     if (!isDraggingButton && !isPhone) {
       setIsHitAreaExpanded(true)
     }
@@ -659,9 +659,12 @@ export default function FloatingButton() {
                   : [
                       "cursor-pointer",
                       floatingButtonSide === "right" ? "justify-start" : "justify-end",
-                      hasMangaTab ? "h-[38px]" : [edgeTabClassName, "h-10"],
+                      // Up to the manga button and no further: it would lie over that one.
+                      hasMangaTab
+                        ? "relative h-[38px] touch:after:absolute touch:after:top-0 touch:after:-bottom-1.5"
+                        : [edgeTabClassName, "touch-target h-10"],
                       // Before the press: a browser that has started to scroll keeps the finger.
-                      "touch-target touch:touch-none touch:select-none",
+                      "touch:touch-none touch:select-none",
                       // Tucked in, less than half of it is on the screen.
                       isEdgeTabOut ? "touch:after:inset-x-0" : "touch:after:-inset-x-6",
                     ],
@@ -755,7 +758,7 @@ function FloatingButtonCloseMenu({
   side,
   onDropdownOpenChange,
 }: FloatingButtonCloseMenuProps) {
-  const [{ hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.floatingButton)
+  const setVisibility = useSetAtom(controlVisibilityAtoms.floatingButton)
   const setHiddenUntilReload = useSetAtom(isFloatingButtonHiddenUntilReloadAtom)
   const [open, setOpen] = useState(false)
   const controlOffsetClassName =
@@ -771,7 +774,9 @@ function FloatingButtonCloseMenu({
   useEffect(() => () => closeWithButton(), [])
 
   const handleHideOnSite = (hostname: string) => {
-    void setVisibility({ hiddenSites: addSitePattern(hiddenSites, hostname) })
+    void setVisibility((current) => ({
+      hiddenSites: addSitePattern(current.hiddenSites, hostname),
+    }))
   }
 
   const handleHideOnAllSites = () => {

@@ -21,20 +21,27 @@ const EDGE_ANDROID =
   "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0"
 const ARTICLE = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:18px/1.7 Georgia;margin:20px}</style>
 <h1>Night trains are back</h1><p>Sleeper services between Paris and Berlin returned last winter, and most cabins have been full since. Operators say they cannot buy carriages fast enough.</p><div style="height:1500px"></div>`
+const DRAWING = encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect width="800" height="1200" fill="#eee"/></svg>',
+)
+const CHAPTER = `<!doctype html><html lang="ja"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}img{display:block;width:100%}</style>
+${`<img class="viewerFixedImage" src="data:image/svg+xml,${DRAWING}">`.repeat(3)}`
 
 const extension = path.resolve(process.argv[2] ?? ".output/chrome-mv3")
 const screenshots = process.argv[3]
 const chromePath = process.env.CHROME_PATH
 if (!chromePath) throw new Error("Set CHROME_PATH to Chrome for Testing or Chromium")
 
-const server = createServer((_, response) => {
+const server = createServer(({ url }, response) => {
   response.setHeader("content-type", "text/html; charset=utf-8")
-  response.end(ARTICLE)
+  response.end(url === "/chapter" ? CHAPTER : ARTICLE)
 })
 await new Promise((resolve) => {
   server.listen(0, "127.0.0.1", resolve)
 })
 const pageUrl = `http://localhost:${server.address().port}/`
+// By its name, one of the sites in `rules.json`.
+const chapterUrl = `http://web-ace.localhost:${server.address().port}/chapter`
 
 const profile = mkdtempSync(path.join(tmpdir(), "touch-targets-"))
 const chrome = spawn(
@@ -312,6 +319,12 @@ try {
     await wait(1000)
     await pressInToolbar("Translation")
   })
+
+  await evaluate(`chrome.storage.local.set({
+    mangaAccess: { allowed: true, session: null, askedAt: Date.now() },
+  })`)
+  await page("Page.navigate", { url: chapterUrl })
+  await measure("chapter of a manga", "Translate manga")
 } finally {
   chrome.kill()
   server.close()
