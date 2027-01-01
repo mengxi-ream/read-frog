@@ -78,6 +78,15 @@ const SelectionPopoverRootContext = React.createContext<SelectionPopoverRootCont
 const SelectionPopoverContentContext =
   React.createContext<SelectionPopoverContentContextValue | null>(null)
 const SELECTION_POPOVER_OPEN_EVENT = "read-frog:selection-popover-open"
+const SELECTION_POPOVER_DISMISS_EVENT = "read-frog:selection-popover-dismiss"
+
+/**
+ * Closes the open window as a press beside it does: not a pinned one. For a finger held on the
+ * page, which sends none of what Base UI closes a window for.
+ */
+export function dismissSelectionPopover(): void {
+  window.dispatchEvent(new CustomEvent(SELECTION_POPOVER_DISMISS_EVENT))
+}
 
 interface PinnedPlace {
   owner: string
@@ -413,9 +422,13 @@ function SelectionPopoverRoot({
       }
     }
 
+    const handleDismiss = () => setOpen(false)
+
     window.addEventListener("blur", handleWindowBlur)
+    window.addEventListener(SELECTION_POPOVER_DISMISS_EVENT, handleDismiss)
     return () => {
       window.removeEventListener("blur", handleWindowBlur)
+      window.removeEventListener(SELECTION_POPOVER_DISMISS_EVENT, handleDismiss)
     }
   }, [disablePointerDismissal, open, pinned, setOpen])
 

@@ -10,7 +10,7 @@ import type { DeferredSelectionOpenDetail } from "@/utils/constants/selection"
 import type { SettledSelection } from "@/utils/finger-selection"
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
-import { readPinnedWindowTop } from "@/components/ui/selection-popover"
+import { dismissSelectionPopover, readPinnedWindowTop } from "@/components/ui/selection-popover"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { peekAnnotationController } from "@/utils/annotate"
 import { getBlockText, offsetsToRange } from "@/utils/annotate/text-offsets"
@@ -634,14 +634,20 @@ export function SelectionToolbar() {
     const openForFinger = ({ isInTextBox, x, y }: SettledSelection) => {
       const selectionSnapshot = readSelectionSnapshot(window.getSelection())
       if (!selectionSnapshot) return
-      // By the ranges: Edge's own selection is in <body> for text in a shadow root.
+      // By the ranges: Edge's own selection is in <body> for text in a shadow root. By both ends: a
+      // handle of our window's text can be dragged out onto the page.
       const isInOurUi = isInTextBox
         ? isInReadFrogUi(getDeepActiveElement())
-        : selectionSnapshot.ranges.some(({ startContainer }) => isInReadFrogUi(startContainer))
+        : selectionSnapshot.ranges.some(
+            ({ startContainer, endContainer }) =>
+              isInReadFrogUi(startContainer) || isInReadFrogUi(endContainer),
+          )
       if (isInOurUi) {
         preserveSelectionStateRef.current = true
         return
       }
+      // The window of the last word would lie under the toolbar.
+      dismissSelectionPopover()
       openToolbar(selectionSnapshot, { x, y }, true)
       setSelectionTick((tick) => tick + 1)
     }
