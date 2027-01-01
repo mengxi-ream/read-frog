@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 // vitest.setup.ts swaps the facade for a key-echoing stub. This file tests the real one,
-// against a few hand-written resources because vitest can't load the .yml locale files.
+// against a few hand-written resources, so it doesn't depend on the locale files' text.
 vi.unmock("@/utils/i18n")
 
 vi.mock("@/utils/i18n/resources", async () => ({

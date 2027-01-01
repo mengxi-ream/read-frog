@@ -2646,6 +2646,7 @@ hostedAi:
     tooltip: "Tiêu hao hạn mức nhanh gấp $1 lần $2."
   availability:
     authenticationRequired: Đăng nhập để sử dụng nhà cung cấp này
+    ownActionsLogInRequired: "Đăng nhập để chạy hành động AI của riêng bạn bằng AI tích hợp. Khi chưa đăng nhập, AI tích hợp chỉ chạy các hành động tích hợp sẵn."
     ultraRequired: Yêu cầu gói Ultra
     proRequired: Yêu cầu gói Pro hoặc Ultra
     quotaExhausted: Đã hết hạn mức
