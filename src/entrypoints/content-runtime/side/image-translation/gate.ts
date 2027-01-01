@@ -6,7 +6,6 @@ import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
-import { IMAGE_TRANSLATION_PLAN_TTL_MS } from "@/utils/image-translation/protocol"
 import { createLogger } from "@/utils/logging/logger"
 import { watchMangaAccess } from "@/utils/manga/access"
 import { sendMessage } from "@/utils/message"
@@ -25,6 +24,8 @@ const log = createLogger("image-translation")
 const REST_MS = 400
 /** The hotkey waits this long at most to hear of the account's plan. */
 const HOTKEY_PLAN_WAIT_MS = 2000
+/** A plan without picture translation is asked again after this: a better one may be bought by then. */
+const NO_PICTURES_TTL_MS = 60_000
 
 export const PICTURE_TOAST_IDS = {
   notAPicture: "picture-not-a-picture",
@@ -44,6 +45,10 @@ const ANY_SIZE = { width: 1, height: 1 }
 const hasPictures = (plan: ImageTranslationPlan | null) =>
   plan?.plan === "pro" || plan?.plan === "ultra"
 
+/** Whether the plan is known to have no picture translation, by what was heard lately. */
+const lacksPictures = (plan: ImageTranslationPlan | null) =>
+  plan !== null && !hasPictures(plan) && Date.now() - plan.askedAt < NO_PICTURES_TTL_MS
+
 export class PictureGate {
   private state: PictureGateState | null = null
   private allowed = false
@@ -58,6 +63,8 @@ export class PictureGate {
   private pointer: (Point & { at: number }) | null = null
   private restTimer: ReturnType<typeof setTimeout> | undefined
   private plan: ImageTranslationPlan | null = null
+  /** Whether manga translation is on in the page, as the right-click menu was told. */
+  private toldMangaOn: boolean | null = null
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -69,18 +76,32 @@ export class PictureGate {
   /** The controller, once something wanted it. */
   getController = () => this.controller
 
+  /** Where the pointer is; null while that isn't heard of. */
+  getPointer(): Point | null {
+    return this.pointing && this.pointer && { x: this.pointer.x, y: this.pointer.y }
+  }
+
   update(state: PictureGateState) {
     const wasTranslated = this.state?.pageTranslated ?? false
     this.state = state
-    this.stopWatching ??= watchMangaAccess((allowed) => {
-      this.allowed = allowed
-      this.apply()
-    })
+    this.stopWatching ??= this.startWatching()
     if (state.pageTranslated && !wasTranslated && isFeatureOn(state.config, "imageTranslation")) {
       // Kept for an hour by the background: most of the times nothing is asked of the server.
       void sendMessage("getMangaAccess", { anyPage: true }).catch(() => {})
     }
     this.apply()
+  }
+
+  private startWatching(): () => void {
+    window.addEventListener("pageshow", this.onPageShow)
+    const unwatch = watchMangaAccess((allowed) => {
+      this.allowed = allowed
+      this.apply()
+    })
+    return () => {
+      window.removeEventListener("pageshow", this.onPageShow)
+      unwatch()
+    }
   }
 
   dispose() {
@@ -141,11 +162,32 @@ export class PictureGate {
     } else if (!this.hasButtons) {
       this.pointing?.abort()
       this.pointing = null
+      this.pointer = null
       clearTimeout(this.restTimer)
       this.restTimer = undefined
     }
     this.controller?.gateChanged(this.isOn ? this.state!.config : null, this.hasButtons)
+    this.tellMenu()
     for (const listener of this.listeners) listener()
+  }
+
+  /**
+   * The browser's right-click menu is the same for every tab: the background leaves its items for
+   * pictures out while the page in front has manga translation on. Each page says so itself, also
+   * that it hasn't, as the last one in the tab may have had it.
+   */
+  private tellMenu() {
+    const mangaOn = this.state?.mangaOn ?? false
+    if (!this.allowed || mangaOn === this.toldMangaOn || isPhoneOrTabletBrowser()) return
+    this.toldMangaOn = mangaOn
+    void sendMessage("mangaPageChanged", { on: mangaOn }).catch(() => {})
+  }
+
+  /** The browser brought the page back as it was left: others were in the tab since. */
+  private onPageShow = (event: PageTransitionEvent) => {
+    if (!event.persisted) return
+    this.toldMangaOn = null
+    this.tellMenu()
   }
 
   /** The code for all that happens from here on; null once it is off again, or can't be loaded. */
@@ -253,19 +295,29 @@ export class PictureGate {
   // ---------------------------------------------------------------- the hover translation hotkey
 
   hotkeyPictureAt = (point: Point, block: Element | null): HTMLImageElement | null => {
-    const { plan } = this
-    const isKnown = plan !== null && Date.now() - plan.askedAt < IMAGE_TRANSLATION_PLAN_TTL_MS
+    const isLacking = lacksPictures(this.plan)
+    if (!this.isOn || (isLacking && !this.controller)) return null
+    const picture = pictureClearOfText(point, POINTED_MIN_SIZE, block)
     // The key goes on doing what it did for an account whose plan has no picture translation.
-    if (!this.isOn || (isKnown && !hasPictures(plan))) return null
-    return pictureClearOfText(point, POINTED_MIN_SIZE, block)
+    return picture && (!isLacking || this.controller?.isTaken(picture)) ? picture : null
   }
 
   toggleByHotkey = async (image: HTMLImageElement): Promise<boolean> => {
     if (!this.isOn) return false
+    // To take a translation off, no plan is needed.
+    if (this.controller?.isTaken(image)) {
+      this.controller.toggle(image, "shortcut")
+      return true
+    }
     const tooLate = new Promise<null>((resolve) => setTimeout(resolve, HOTKEY_PLAN_WAIT_MS, null))
-    if (!hasPictures(await Promise.race([this.askPlan(false), tooLate]))) return false
+    if (!hasPictures(await Promise.race([this.askPlanForHotkey(), tooLate]))) return false
     void this.load().then((controller) => controller?.toggle(image, "shortcut"))
     return true
+  }
+
+  private async askPlanForHotkey(): Promise<ImageTranslationPlan | null> {
+    const kept = await this.askPlan(false)
+    return !kept || hasPictures(kept) || lacksPictures(kept) ? kept : this.askPlan(true)
   }
 
   // ---------------------------------------------------------------- the account's plan

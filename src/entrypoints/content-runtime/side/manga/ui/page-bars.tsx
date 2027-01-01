@@ -161,9 +161,12 @@ function PageBar({ page }: { page: MangaPageView }) {
 export function PeekButton({
   peeking,
   onPeek: peek,
+  container = shadowWrapper ?? document.body,
 }: {
   peeking: boolean
   onPeek: (on: boolean) => void
+  /** What its hint is drawn in. */
+  container?: HTMLElement
 }) {
   return (
     <Tooltip>
@@ -199,11 +202,11 @@ export function PeekButton({
         <IconEye className="size-4.5" />
       </TooltipTrigger>
       <TooltipContent
-        container={shadowWrapper ?? document.body}
+        container={container}
         side="bottom"
         sideOffset={6}
         className="notranslate pointer-events-none whitespace-nowrap"
-        positionerClassName="pointer-events-none"
+        positionerClassName="z-2147483647 pointer-events-none"
       >
         {i18n.t("manga.bar.holdToPeek")}
       </TooltipContent>

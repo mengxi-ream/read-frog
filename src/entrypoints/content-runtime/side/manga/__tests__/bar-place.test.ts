@@ -40,6 +40,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  document.head.replaceChildren()
   document.body.replaceChildren()
   Reflect.deleteProperty(document, "elementsFromPoint")
 })
@@ -89,6 +90,23 @@ it.each([
   const width = name.startsWith("another") ? 800 : 1
   if (tag === "img") Object.defineProperty(layer, "naturalWidth", { value: width })
   expect(place().covered).toBe(covered)
+})
+
+// The browser gives the link for every point of the layer, and its box is a line of text.
+it.each([
+  ["a link stretched over the card", false],
+  ["the card itself", true],
+])("goes above a layer drawn by %s", (_name, isHolder) => {
+  const drawing = document.createElement(isHolder ? "div" : "a")
+  drawing.className = "drawing"
+  drawing.getBoundingClientRect = () =>
+    isHolder ? new DOMRect(0, 0, 1024, 900) : new DOMRect(10, 780, 200, 20)
+  if (isHolder) drawing.append(page)
+  document.body.append(drawing)
+  document.elementsFromPoint = () => [drawing, page, document.body]
+  const layer = `content: ""; position: absolute; z-index: 1`
+  document.head.innerHTML = `<style>.drawing::after { ${layer} }</style>`
+  expect(place()).toEqual({ top: 8, zIndex: "1", covered: false })
 })
 
 it("goes above a shade known to let the picture through", () => {

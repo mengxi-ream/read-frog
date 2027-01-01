@@ -2,7 +2,6 @@ import type { Browser } from "#imports"
 import type { InPagePanels } from "./in-page-panel"
 import type { Config } from "@/types/config/config"
 import type { SelectionMenuAction } from "@/utils/context-menu"
-import type { MangaTabMemory } from "@/utils/manga/protocol"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -26,7 +25,6 @@ import { i18n } from "@/utils/i18n"
 import { IN_PAGE_PANEL_PAGE } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { readMangaAccess, watchMangaAccess } from "@/utils/manga/access"
-import { TAB_MEMORIES_KEY } from "@/utils/manga/tab-memory"
 import { onMessage, sendMessage } from "@/utils/message"
 import {
   getPageTranslationEnabled,
@@ -39,6 +37,13 @@ const log = createLogger("background/context-menu")
 
 /** The browser's own side panel (Chrome's and Edge's); Firefox and Safari show the one in a page. */
 const SIDE_PANEL_PAGE = "/sidepanel.html"
+
+/** There while the tab's page has manga translation on. */
+const getMangaPageKey = (tabId: number) => `session:mangaPage.${tabId}` as const
+const MANGA_PAGE_KEY_PREFIX = "mangaPage."
+
+/** Not our own pages, where nothing could translate a picture: one in Chat is on such a page. */
+const PICTURE_ITEM_PAGES = ["http://*/*", "https://*/*", "file:///*"]
 
 /**
  * Register all context menu event listeners synchronously
@@ -91,7 +96,9 @@ export function registerContextMenuListeners(
   // (floating button, auto-translate, etc.) without interfering with
   // the translation logic in translation-signal.ts
   browser.storage.session.onChanged.addListener(async (changes) => {
-    if (TAB_MEMORIES_KEY.replace("session:", "") in changes) await updatePictureItems()
+    if (Object.keys(changes).some((key) => key.startsWith(MANGA_PAGE_KEY_PREFIX))) {
+      await updatePictureItems()
+    }
     for (const [key, change] of Object.entries(changes)) {
       // Check if this is a translation state change
       if (key.startsWith(TRANSLATION_STATE_KEY_PREFIX.replace("session:", ""))) {
@@ -114,6 +121,16 @@ export function registerContextMenuListeners(
 
   onMessage("sidePanelMenuOpened", (message) => {
     panelMenuWindowId = message.data.windowId
+  })
+
+  onMessage("mangaPageChanged", async ({ data, sender }) => {
+    const tabId = sender.tab?.id
+    if (tabId === undefined) return
+    if (data.on) await storage.setItem(getMangaPageKey(tabId), true)
+    else await storage.removeItem(getMangaPageKey(tabId))
+  })
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void storage.removeItem(getMangaPageKey(tabId))
   })
 
   // Handle menu item clicks
@@ -179,7 +196,12 @@ async function createContextMenuItems(config: Config) {
 
     if (allowedInMenu && isShown(config, PICTURE_CONTEXT_MENU_ITEM_FEATURES)) {
       for (const { id, titleKey } of PICTURE_CONTEXT_MENU_ITEMS) {
-        browser.contextMenus.create({ id, title: i18n.t(titleKey), contexts: ["image"] })
+        browser.contextMenus.create({
+          id,
+          title: i18n.t(titleKey),
+          contexts: ["image"],
+          documentUrlPatterns: PICTURE_ITEM_PAGES,
+        })
       }
     }
   }
@@ -192,17 +214,19 @@ async function createContextMenuItems(config: Config) {
   await updatePictureItems()
 }
 
+let pictureItemsUpdate = 0
+
 /**
  * Takes the items for pictures out of the menu, which all tabs share, while manga translation is
- * on in the tab in front.
+ * on in the page in front.
  */
 async function updatePictureItems() {
   if (!allowedInMenu) return
+  const update = ++pictureItemsUpdate
   const [tab] = await queryTabsWithoutAccessPrompt({ active: true, currentWindow: true })
-  const memories = await storage.getItem<Record<string, MangaTabMemory>>(TAB_MEMORIES_KEY)
-  const mangaHost = memories?.[String(tab?.id)]?.on
-  // It stays on for that site as the tab goes on to another.
-  const visible = !mangaHost || !tab?.url || new URL(tab.url).hostname !== mangaHost
+  const visible = tab?.id === undefined || !(await storage.getItem(getMangaPageKey(tab.id)))
+  // One that began later has read what is newer.
+  if (update !== pictureItemsUpdate) return
   for (const { id } of PICTURE_CONTEXT_MENU_ITEMS) {
     try {
       await browser.contextMenus.update(id, { visible })

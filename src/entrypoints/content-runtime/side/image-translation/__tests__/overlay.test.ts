@@ -38,7 +38,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  document.head.replaceChildren()
   document.body.replaceChildren()
+  Reflect.deleteProperty(document, "elementsFromPoint")
 })
 
 // What has no z-index is painted in the page's order.
@@ -70,6 +72,120 @@ it("moves nothing of a site whose rules go by what comes after the picture", () 
   translateIn(`<img><p class="over caption" style="position: absolute"></p>`)
   expect(document.querySelector(".caption")!.matches("img + .caption")).toBe(true)
   expect(before("img")).toBe(true)
+})
+
+it("goes by a caption's look too, and lets what the pointer brings out come out", () => {
+  const caption = `<p class="over caption" style="position: absolute"></p>`
+  for (const rule of ["img + .caption { color: red }", ".caption { opacity: 0 }"]) {
+    document.head.innerHTML = `<style>${rule}</style>`
+    translateIn(`<img>${caption}`)
+    expect(document.querySelector(".caption")!.matches("img + .caption")).toBe(true)
+  }
+})
+
+describe("a picture that is a layer under the pointer", () => {
+  const isAfterPicture = ({ image }: ImageOverlay) =>
+    !!(image.compareDocumentPosition(drawing()) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it.each([
+    ["before the pointer is on it", ""],
+    ["with the pointer on it", "opacity: 0.9"],
+  ])("has the drawing over it, and its badge in sight after, translated %s", (_name, style) => {
+    const badge = `<p class="over" style="position: absolute"></p>`
+    const overlay = translateIn(`${badge}<div class="media" style="${style}"><img></div>`)
+    const media = document.querySelector<HTMLElement>(".media")!
+    for (let times = 0; times < 2; times++) {
+      media.style.opacity = ""
+      overlay.trail()
+      expect(before(".over")).toBe(true)
+      media.style.opacity = "0.9"
+      expect(overlay.trail()).toBe(true)
+      expect(isAfterPicture(overlay)).toBe(true)
+    }
+  })
+
+  it("keeps the drawing where it is where that does for both", () => {
+    const overlay = translateIn(`<img><p class="over caption" style="position: absolute"></p>`)
+    const removed = vi.spyOn(drawing(), "remove")
+    for (const filter of ["brightness(0.9)", ""]) {
+      overlay.image.style.filter = filter
+      expect(overlay.trail()).toBe(true)
+      expect(isAfterPicture(overlay)).toBe(true)
+    }
+    expect(removed).not.toHaveBeenCalled()
+  })
+})
+
+describe("the bar", () => {
+  const slotOf = (overlay: ImageOverlay) => overlay.barSlot.style
+  const layOver = (top: Element) => {
+    document.elementsFromPoint = () => [top, document.querySelector("img")!, document.body]
+  }
+
+  it("is hidden with a picture that another one lies over, and seen through a shade", () => {
+    const overlay = translateIn(`<img><img class="top" style="position: absolute">`)
+    const top = document.querySelector(".top")!
+    Object.defineProperty(top, "naturalWidth", { value: 800 })
+    places.set(top, new DOMRect(...PICTURE))
+    layOver(top)
+    overlay.setBar("out")
+    expect(slotOf(overlay).visibility).toBe("hidden")
+
+    const shade = document.createElement("div")
+    shade.style.backgroundColor = "rgba(0, 0, 0, 0.4)"
+    places.set(shade, new DOMRect(...PICTURE))
+    top.replaceWith(shade)
+    layOver(shade)
+    overlay.align(true)
+    expect(slotOf(overlay).visibility).toBe("")
+  })
+
+  const frameOf = (overlay: ImageOverlay) => overlay.barSlot.parentElement!
+
+  /** In a pane, both where they are once something scrolled, and `shown` of the picture in it. */
+  function scrollTo(overlay: ImageOverlay, pane: DOMRect, picture: DOMRect, shown: DOMRect) {
+    const card = document.querySelector<HTMLElement>("#card")!
+    card.style.overflow = "hidden"
+    places.set(card, pane)
+    places.set(overlay.image, picture)
+    places.set(frameOf(overlay), shown)
+    document.elementsFromPoint = () => [overlay.image, document.body]
+    overlay.setBar("out")
+    overlay.align(true)
+  }
+
+  it("leaves the window with its picture, where the page scrolls a card that cuts it off", () => {
+    const overlay = translateIn("<img>")
+    const above = new DOMRect(100, -1200, 400, 300)
+    scrollTo(overlay, above, above, above)
+    expect(Number.parseFloat(slotOf(overlay).top)).toBeLessThan(300)
+  })
+
+  it("doesn't hang out of a pane that shows the last of its picture", () => {
+    const overlay = translateIn("<img>")
+    const shown = new DOMRect(100, 180, 400, 20)
+    scrollTo(overlay, new DOMRect(0, 0, 600, 200), new DOMRect(100, 180, 400, 300), shown)
+    expect(frameOf(overlay).style.height).toBe("20px")
+    expect(frameOf(overlay).hasAttribute("data-low")).toBe(false)
+  })
+
+  it("has the pointer only while it can be seen", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000)
+    const overlay = translateIn("<img>")
+    const bar = document.createElement("div")
+    overlay.barSlot.append(bar)
+    places.set(bar, new DOMRect(40, 60, 200, 30))
+    places.set(frameOf(overlay), new DOMRect(...PICTURE))
+    document.elementsFromPoint = () => [overlay.image, document.body]
+    const beside = { x: 50, y: 70 }
+    overlay.setBar("out")
+    expect(overlay.holds(beside)).toBe(true)
+    overlay.setBar("waiting")
+    expect(overlay.holds(beside)).toBe(true)
+    now.mockReturnValue(1400)
+    expect(overlay.holds(beside)).toBe(false)
+    expect(overlay.holds({ x: 150, y: 70 })).toBe(true)
+  })
 })
 
 it("stays hidden with a turned picture", () => {

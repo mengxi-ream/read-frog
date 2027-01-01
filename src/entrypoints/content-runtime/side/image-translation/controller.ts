@@ -35,6 +35,7 @@ import { isClickOn, pictureAt, POINTED_MIN_SIZE } from "./find-picture"
 import { ImageOverlay } from "./overlay"
 import { isTooDense, passageAt, passageBox, preparePicture, releasePicture } from "./render"
 import { translateImage } from "./run"
+import { scrollToShow } from "./scroll-to-show"
 import { createSurface } from "./surface"
 
 const log = createLogger("image-translation")
@@ -225,6 +226,8 @@ export class PictureController {
   private menu: PictureSnapshot["menu"] = null
   private picking: { wayIn: WayIn; stop: AbortController } | null = null
   private listClosed: { id: string; at: number } | null = null
+  /** The passage whose original the last press closed: the click that comes of it isn't another. */
+  private pressClosed: ImageText | null = null
   private surface: Surface | null = null
 
   private watching: AbortController | null = null
@@ -310,7 +313,11 @@ export class PictureController {
   private moveInto(holder: Element | null) {
     if (holder === (this.surface?.holder ?? null)) return
     this.surface?.remove()
-    // The site may close its dialog with something of ours open in it, which then goes on the page.
+    // These are at a picture that is seen where they were. A dialog is at none, and goes along, as
+    // when the site closes its own with that in it.
+    this.card = null
+    this.list = null
+    this.menu = null
     this.surface = holder && createSurface(holder, () => this.moveInto(null))
     this.emit()
   }
@@ -517,6 +524,12 @@ export class PictureController {
   retry(id: string) {
     const picture = this.find(id)
     if (picture) this.start(picture.image, picture.lastKind, picture.wayIn)
+  }
+
+  /** Whether a picture has a translation, or one on its way. */
+  isTaken(image: HTMLImageElement): boolean {
+    const picture = this.pictures.get(image)
+    return !!picture && (picture.run !== null || picture.shown !== null)
   }
 
   /** The hover translation hotkey: translates a picture, or takes back what it did. */
@@ -840,6 +853,7 @@ export class PictureController {
 
   closeCard = () => {
     if (!this.card) return
+    this.pressClosed = this.card.text
     this.card = null
     this.emit()
   }
@@ -872,12 +886,9 @@ export class PictureController {
     if (!this.list) return
     this.list = { ...this.list, picked: text }
     this.emit()
-    const { overlay } = this.list.picture
-    const { top, bottom } = overlay.passageMark.getBoundingClientRect()
-    const free = window.innerHeight / 2
-    if (overlay.passageMark.isConnected && (top < 0 || bottom > free)) {
-      window.scrollBy({ top: (top + bottom) / 2 - free / 2, behavior: "smooth" })
-    }
+    const { image, overlay } = this.list.picture
+    const { passageMark } = overlay
+    if (passageMark.isConnected) scrollToShow(image, passageMark, window.innerHeight / 2)
   }
 
   private pickPassage(picture: Picture, text: ImageText) {
@@ -885,12 +896,11 @@ export class PictureController {
     if (isPhoneOrTabletBrowser()) {
       this.list = { picture, picked: text }
     } else {
-      if (this.card?.picture === picture && this.card.text === text) {
-        this.closeCard()
-        return
-      }
+      const isOpen = this.card?.picture === picture && this.card.text === text
+      const wasOpen = this.pressClosed === text
+      this.pressClosed = null
       this.list = null
-      this.card = { picture, text }
+      this.card = isOpen || wasOpen ? null : { picture, text }
     }
     this.emit()
   }
@@ -1001,6 +1011,7 @@ export class PictureController {
   private watch() {
     if (this.watching) return
     this.watching = new AbortController()
+    this.pointer = this.gate.getPointer()
     const { signal } = this.watching
     const passive = { capture: true, passive: true, signal }
     window.addEventListener("click", this.onClick, { capture: true, signal })
@@ -1009,6 +1020,7 @@ export class PictureController {
       "pointerdown",
       ({ clientX, clientY }) => {
         this.pressed = { x: clientX, y: clientY }
+        this.pressClosed = null
       },
       passive,
     )
@@ -1049,6 +1061,10 @@ export class PictureController {
     if (this.trailFrame !== null) cancelAnimationFrame(this.trailFrame)
     this.alignFrame = null
     this.trailFrame = null
+    // Not heard of from here on.
+    this.pointer = null
+    this.pressed = null
+    this.released = null
   }
 
   /** Pictures that left the page, or whose element shows another one now. */
@@ -1103,7 +1119,10 @@ export class PictureController {
       changed = true
       if (!hovered && picture.offered) this.withdraw(picture)
     }
-    if (changed) this.emit()
+    if (!changed) return
+    this.emit()
+    // The site may show a picture in another way under the pointer, at once and without a word.
+    if (this.watching) this.stir()
   }
 
   private scheduleAlign(scrolled = false) {

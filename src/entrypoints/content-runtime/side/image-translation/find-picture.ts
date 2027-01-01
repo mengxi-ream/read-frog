@@ -1,7 +1,7 @@
 import type { Point } from "@/types/dom"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { pageKey } from "../manga/capture"
-import { isShown } from "../manga/page-geometry"
+import { isShown, pseudoLayers } from "../manga/page-geometry"
 
 export interface MinSize {
   width: number
@@ -14,7 +14,7 @@ export const BUTTONS_MIN_SIZE: MinSize = { width: 240, height: 160 }
 export const POINTED_MIN_SIZE: MinSize = { width: 80, height: 32 }
 
 /** What shows something else than the pictures under it. */
-const OPAQUE_TAGS = new Set(["VIDEO", "CANVAS", "IFRAME", "EMBED", "OBJECT"])
+const OPAQUE_TAGS = new Set(["IMG", "VIDEO", "CANVAS", "IFRAME", "EMBED", "OBJECT"])
 const OPAQUE_ALPHA = 0.8
 /** An element this much of a picture's size lies over all of it. */
 const COVERS_MOST = 0.6
@@ -41,9 +41,9 @@ function hitsAt(root: DocumentOrShadowRoot & Node, { x, y }: Point): Element[] {
 
 /** Whether nothing under an element shows through it. */
 export function isOpaque(element: Element): boolean {
-  if (OPAQUE_TAGS.has(element.tagName)) return true
   const { backgroundColor, backgroundImage, opacity } = getComputedStyle(element)
   if (Number(opacity || 1) < OPAQUE_ALPHA) return false
+  if (OPAQUE_TAGS.has(element.tagName)) return true
   if (backgroundImage.includes("url(")) return true
   if (!backgroundColor || backgroundColor === "transparent") return false
   const alpha = backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)
@@ -126,7 +126,8 @@ export function pictureClearOfText(
 
 /**
  * Whether a click at a point is on the picture itself: not on something the site has on it, such
- * as a button, which keeps its clicks. What lies over all of the picture is only a layer.
+ * as a button, which keeps its clicks. What lies over all of the picture is only a layer, also
+ * where it is drawn by something that is elsewhere.
  */
 export function isClickOn(image: HTMLImageElement, point: Point): boolean {
   const found = findAt(point, { width: 1, height: 1 })
@@ -134,8 +135,10 @@ export function isClickOn(image: HTMLImageElement, point: Point): boolean {
   const picture = image.getBoundingClientRect()
   return found.over.every((element) => {
     if (element.contains(image)) return true
-    const { width, height } = element.getBoundingClientRect()
-    return width * height >= picture.width * picture.height * COVERS_MOST
+    const boxes = isOver(point, element) ? [element.getBoundingClientRect()] : pseudoLayers(element)
+    return boxes.some(
+      ({ width, height }) => width * height >= picture.width * picture.height * COVERS_MOST,
+    )
   })
 }
 

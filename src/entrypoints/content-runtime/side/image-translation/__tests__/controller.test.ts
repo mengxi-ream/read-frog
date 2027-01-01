@@ -12,25 +12,35 @@ const LAYOUT = vi.hoisted(() => ({
   bounds: { left: -40, right: 40, top: -10, bottom: 10 },
 }))
 
-const { translateMock, trackMock, toastMock, planMock, placeMock, clickOnMock } = vi.hoisted(
-  () => ({
-    translateMock:
-      vi.fn<
-        (
-          image: HTMLImageElement,
-          kind: string,
-          language: string,
-          signal: AbortSignal,
-        ) => Promise<PictureAnswer>
-      >(),
-    trackMock: vi.fn<(event: Record<string, unknown>) => Promise<void>>(),
-    toastMock: vi.fn<(toast: { id?: string }) => void>(),
-    planMock: vi.fn<(fresh: boolean) => Promise<{ plan: string | null; askedAt: number } | null>>(),
-    /** Where a point of the window is in a picture. */
-    placeMock: vi.fn<(point: Point) => Point | null>(),
-    clickOnMock: vi.fn<() => boolean>(),
-  }),
-)
+const {
+  translateMock,
+  trackMock,
+  toastMock,
+  planMock,
+  placeMock,
+  clickOnMock,
+  holdsMock,
+  pointerMock,
+} = vi.hoisted(() => ({
+  translateMock:
+    vi.fn<
+      (
+        image: HTMLImageElement,
+        kind: string,
+        language: string,
+        signal: AbortSignal,
+      ) => Promise<PictureAnswer>
+    >(),
+  trackMock: vi.fn<(event: Record<string, unknown>) => Promise<void>>(),
+  toastMock: vi.fn<(toast: { id?: string }) => void>(),
+  planMock: vi.fn<(fresh: boolean) => Promise<{ plan: string | null; askedAt: number } | null>>(),
+  /** Where a point of the window is in a picture. */
+  placeMock: vi.fn<(point: Point) => Point | null>(),
+  clickOnMock: vi.fn<() => boolean>(),
+  holdsMock: vi.fn<(image: HTMLImageElement, point: Point) => boolean>(),
+  /** Where the gate last heard the pointer. */
+  pointerMock: vi.fn<() => Point | null>(),
+}))
 
 vi.mock("../run", () => ({ translateImage: translateMock }))
 vi.mock("@/utils/analytics", () => ({ trackFeatureUsed: trackMock }))
@@ -48,6 +58,7 @@ vi.mock("../find-picture", () => ({
 // jsdom has no layout and no canvas: what is over the picture is taken at its word.
 vi.mock("../overlay", () => ({
   ImageOverlay: class {
+    constructor(readonly image: HTMLImageElement) {}
     barSlot = document.createElement("div")
     passageMark = document.createElement("div")
     setResult = () => {}
@@ -56,8 +67,9 @@ vi.mock("../overlay", () => ({
     setPeeking = () => {}
     markPassage = () => {}
     destroy = () => {}
+    trail = () => false
     toPicture = placeMock
-    holds = () => true
+    holds = (point: Point) => holdsMock(this.image, point)
   },
 }))
 vi.mock("../render", async (importOriginal) => ({
@@ -102,7 +114,8 @@ function underWay() {
 let controller: PictureController
 
 function newController(): PictureController {
-  const made = new PictureController({ askPlan: planMock } as unknown as PictureGate)
+  const gate = { askPlan: planMock, getPointer: pointerMock }
+  const made = new PictureController(gate as unknown as PictureGate)
   made.gateChanged(DEFAULT_CONFIG, true)
   return made
 }
@@ -141,6 +154,8 @@ beforeEach(() => {
   toastMock.mockReset()
   clickOnMock.mockReset().mockReturnValue(true)
   placeMock.mockReset().mockImplementation((point) => point)
+  holdsMock.mockReset().mockReturnValue(true)
+  pointerMock.mockReset().mockReturnValue(null)
   planMock.mockReset().mockImplementation(async () => ({ plan: "ultra", askedAt: Date.now() }))
   controller = newController()
 })
@@ -414,6 +429,29 @@ describe("a click on a translated picture", () => {
     expect(controller.getSnapshot().card !== null).toBe(isOurs)
   })
 
+  it("is one click with the press that closed the original already", () => {
+    const at = { clientX: 100, clientY: 100 }
+    const press = () => window.dispatchEvent(new PointerEvent("pointerdown", at))
+    const isOpen = () => controller.getSnapshot().card !== null
+    press()
+    click(100, 100)
+    expect(isOpen()).toBe(true)
+    // As the popover does at a finger's press outside it.
+    press()
+    controller.closeCard()
+    click(100, 100)
+    expect(isOpen()).toBe(false)
+    press()
+    click(100, 100)
+    expect(isOpen()).toBe(true)
+    // Closed by a press elsewhere, it is opened by the next one on it.
+    press()
+    controller.closeCard()
+    press()
+    click(100, 100)
+    expect(isOpen()).toBe(true)
+  })
+
   it("picks the picture while the reader picks one", () => {
     controller.togglePicking("popup")
     click(100, 100)
@@ -456,14 +494,57 @@ it("gives the page back once a translation starts while the reader picks a pictu
   await settle()
 })
 
-// jsdom knows no modal dialogs; an element in full screen is above the page too.
-it("draws in what the browser shows above the page, for as long as it does", async () => {
+it("goes by where the pointer is now, not where it left the last picture", async () => {
+  const [first, second] = [addPicture(), addPicture("https://site.example/b.png")]
+  holdsMock.mockImplementation((image, { x }) => x === (image === first ? 1 : 2))
+  const point = (x: number) => {
+    pointerMock.mockReturnValue({ x, y: 0 })
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: x }))
+  }
+  const scroll = () => document.dispatchEvent(new Event("scroll"))
+  point(1)
+  controller.offer(first, "picture_buttons")
+  expect(bar()?.type).toBe("offer")
+  point(3)
+  expect(bar()).toBeNull()
+
+  point(2)
+  controller.offer(second, "picture_buttons")
+  scroll()
+  expect(bar()?.type).toBe("offer")
+  // The page moved it from under the pointer.
+  holdsMock.mockReturnValue(false)
+  scroll()
+  expect(bar()).toBeNull()
+})
+
+/** jsdom knows no modal dialogs; an element in full screen is above the page too. */
+function addHolder() {
   const holder = document.createElement("div")
   const fullscreen = vi.fn<() => Element | null>(() => holder)
   Object.defineProperty(document, "fullscreenElement", { get: fullscreen, configurable: true })
+  document.body.append(holder)
+  return { holder, fullscreen }
+}
+
+it("leaves no list or original behind as what is drawn goes somewhere else", async () => {
+  const { holder } = addHolder()
+  const [inHolder, onPage] = [addPicture(), addPicture("https://site.example/b.png")]
+  holder.append(inHolder)
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.start(inHolder, "standard", "context_menu")
+  await settle()
+  controller.toggleList(controller.getSnapshot().pictures[0]!.id)
+  expect(controller.getSnapshot()).toMatchObject({ surface: { holder }, list: { slot: {} } })
+  controller.offer(onPage, "picture_buttons")
+  expect(controller.getSnapshot()).toMatchObject({ surface: null, list: null, card: null })
+  Reflect.deleteProperty(document, "fullscreenElement")
+})
+
+it("draws in what the browser shows above the page, for as long as it does", async () => {
+  const { holder, fullscreen } = addHolder()
   planMock.mockResolvedValue({ plan: "free", askedAt: Date.now() })
   const image = addPicture()
-  document.body.append(holder)
   holder.append(image)
   controller.start(image, "standard", "context_menu")
   await vi.waitFor(() => expect(controller.getSnapshot().dialog?.kind).toBe("upgrade"))

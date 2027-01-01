@@ -1,6 +1,6 @@
 import type { Box, MangaPageElement } from "./page-geometry"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
-import { isShown, stackingIndex } from "./page-geometry"
+import { isShown, pseudoLayers, stackingIndex } from "./page-geometry"
 
 /** Between the bar and the page's edges, the window's, and the site's things. */
 export const BAR_GAP = 8
@@ -31,13 +31,22 @@ function elementsOver(element: MangaPageElement, xs: number[], ys: number[]): El
   for (const x of xs) {
     for (const y of ys) {
       for (const hit of document.elementsFromPoint(x, y)) {
-        // The page itself, or what holds it, where it lets the pointer through.
-        if (hit.contains(element)) break
+        // The page itself, or what holds it, where it lets the pointer through. What holds it may
+        // draw a layer over it too.
+        if (hit === element) break
+        if (hit.contains(element) && pseudoLayers(hit).length === 0) break
         if (!hit.hasAttribute(OVERLAY_HOST_ATTRIBUTE)) over.add(hit)
       }
     }
   }
   return [...over]
+}
+
+/** The z-index in `container` that shows right above `layer`, and above what it draws itself. */
+function indexOver(layer: Element, container: Element): number {
+  const drawn = Math.max(...pseudoLayers(layer).map(({ zIndex }) => Number(zIndex) || 0))
+  const index = Number.isFinite(drawn) ? String(drawn) : undefined
+  return Number(stackingIndex(layer, container, index)) || 0
 }
 
 /** Whether the page can't be seen, or only dimly, under `layer`. */
@@ -55,7 +64,8 @@ function hides(layer: Element, isLayer: LayerCheck): boolean {
  * see-through until the pointer comes to it, and takes the clicks all the same: the bar stays
  * clear of it from the start, or it would jump away from under the pointer. What is taller than
  * half of what shows of the page is no such thing but a layer over it, to turn pages with, and the
- * bar goes above it. `zIndex` is the page's own in `container`, where the bar is.
+ * bar goes above it. So is what isn't there itself, only a layer it draws (`pseudoLayers`).
+ * `zIndex` is the page's own in `container`, where the bar is.
  */
 export function placeForBar(
   element: MangaPageElement,
@@ -74,23 +84,25 @@ export function placeForBar(
     (_, index) => left + 2 + ((right - left - 4) * index) / count,
   )
   const tall = (bottom - Math.max(seen.top, 0)) / 2
+  // The other way round where less shows of the page than the gap.
+  const [start, end] = [Math.min(left, right), Math.max(left, right)]
   let top = BAR_GAP
   for (let step = 0; step < MAX_STEPS; step++) {
     const edge = Math.max(seen.top, top) + BAR_GAP
     if (edge + size.height > bottom) break
     const over = elementsOver(element, xs, [edge + 2, edge + size.height - 2])
+    const isThere = (box: DOMRect) =>
+      box.bottom > edge && box.top < edge + size.height && box.right > start && box.left < end
     const things = over
+      .filter((other) => !other.contains(element))
       .map((other) => other.getBoundingClientRect())
-      .filter((box) => box.height < tall)
+      .filter((box) => box.height < tall && isThere(box))
     if (things.length > 0) {
       top = Math.max(...things.map((box) => box.bottom))
       continue
     }
-    const layers = over.filter((layer) => !hides(layer, isLayer))
-    const highest = Math.max(
-      0,
-      ...layers.map((layer) => Number(stackingIndex(layer, container)) || 0),
-    )
+    const layers = over.filter((layer) => layer.contains(element) || !hides(layer, isLayer))
+    const highest = Math.max(0, ...layers.map((layer) => indexOver(layer, container)))
     return {
       top,
       zIndex: highest > (Number(zIndex) || 0) ? String(highest) : zIndex,

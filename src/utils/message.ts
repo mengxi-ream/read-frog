@@ -257,6 +257,8 @@ interface ProtocolMap {
   }) => void
   /** To a tab's top frame, from the popup: the reader picks a picture on the page. */
   startPicturePicking: () => void
+  /** From a tab's page: whether manga translation is on in it, for the right-click menu. */
+  mangaPageChanged: (data: { on: boolean }) => void
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left

@@ -970,7 +970,8 @@ export function createBackgroundAnalytics(
 
   /**
    * Single entry point for `feature_used`. Callers report values they observed;
-   * the background validates them and adds the sender tab's hostname.
+   * the background validates them and adds the sender tab's hostname, except to
+   * a picture's translation, which must go without (`normalizeFeatureUsedEvent`).
    */
   async function captureFeatureUsedEventInBackground(
     properties: FeatureUsedEventProperties,
@@ -986,10 +987,7 @@ export function createBackgroundAnalytics(
       return
     }
 
-    // Funnel features must record every step (e.g. note-suggestion shown vs
-    // accepted), so they skip the once-per-day adoption throttle, which would
-    // drop the second same-day event. Their volume follows deliberate user
-    // actions; see FEATURES_BYPASSING_DAILY_FEATURE_CACHE.
+    // The once-per-day adoption throttle would drop their second same-day event.
     if (FEATURES_BYPASSING_DAILY_FEATURE_CACHE.has(normalizedProperties.feature)) {
       await captureFeatureUsedEvent(normalizedProperties)
       return

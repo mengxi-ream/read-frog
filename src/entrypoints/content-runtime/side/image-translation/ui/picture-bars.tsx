@@ -237,9 +237,10 @@ function DoneBar({
 }: BarProps & { kind: ImageTranslationKind }) {
   const { id, peeking } = picture
   const hasList = snapshot.list?.id === id
+  const surface = useSurface()
   return (
     <>
-      <PeekButton peeking={peeking} onPeek={(on) => controller.peek(id, on)} />
+      <PeekButton peeking={peeking} onPeek={(on) => controller.peek(id, on)} container={surface} />
       <ToolbarDivider />
       <span className="flex h-7 items-center px-1">
         <span className="flex items-center rounded-md bg-muted p-0.5">

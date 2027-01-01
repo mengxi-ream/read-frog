@@ -1,6 +1,6 @@
 // Where a manga page is on screen, and what of the site's is around and over it. In viewport
-// pixels, but for `ownSize`, in the picture's own, and `layoutOffset` and `layoutPlace`, in the
-// page's.
+// pixels, but for `ownSize`, in the picture's own, and `layoutOffset`, `layoutPlace` and
+// `pseudoLayers`, in the page's.
 
 /** A page: its `<img>` or `<canvas>`, or the box of one that its reader shows in strips. */
 export type MangaPageElement = HTMLElement
@@ -190,7 +190,7 @@ function differs(value: string | undefined, initial = "none"): boolean {
 }
 
 /** Whether an element holds the fixed ones inside it, as the window does otherwise. */
-function holdsFixed(style: CSSStyleDeclaration): boolean {
+export function holdsFixed(style: CSSStyleDeclaration): boolean {
   return (
     differs(style.transform) ||
     differs(style.translate) ||
@@ -221,10 +221,10 @@ export function isolates(style: CSSStyleDeclaration): boolean {
 /**
  * The z-index something in `container` needs to show right above `element`: that of the
  * outermost stacking context around it in there, its own included. A z-index counts on a
- * positioned box, and on a flex or grid item without a position.
+ * positioned box, and on a flex or grid item without a position. `index` is that of something in
+ * `element`, to show right above that.
  */
-export function stackingIndex(element: Element, container: Element): string {
-  let index = "auto"
+export function stackingIndex(element: Element, container: Element, index = "auto"): string {
   for (let node: Element | null = element; node && node !== container; node = node.parentElement) {
     const style = getComputedStyle(node)
     const parent = node.parentElement ? getComputedStyle(node.parentElement).display : ""
@@ -233,6 +233,21 @@ export function stackingIndex(element: Element, container: Element): string {
     else if (isolates(style)) index = "0"
   }
   return index
+}
+
+/**
+ * What `element` draws before or after all it holds, out of their flow: a link may be stretched
+ * over its whole card by one, and the browser says of a point there that it is on the link.
+ */
+export function pseudoLayers(
+  element: Element,
+): { zIndex: string; width: number; height: number }[] {
+  return ["::before", "::after"].flatMap((pseudo) => {
+    const { content, position, zIndex, width, height } = getComputedStyle(element, pseudo)
+    if (!content || /^(?:none|normal)$/.test(content) || !/absolute|fixed/.test(position)) return []
+    const px = (value: string) => Number.parseFloat(value) || 0
+    return [{ zIndex, width: px(width), height: px(height) }]
+  })
 }
 
 // A browser without one of these would refuse both in one selector.

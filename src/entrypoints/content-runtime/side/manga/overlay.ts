@@ -4,7 +4,7 @@ import type { PreparedMangaPage } from "./render"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { MANGA_PAGE_UI_CSS } from "@/utils/content-ui-css"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
-import { placeForBar } from "./bar-place"
+import { BAR_GAP, placeForBar } from "./bar-place"
 import {
   clippingAncestors,
   drawnRect,
@@ -317,7 +317,7 @@ export class PictureOverlay<Prepared extends Size> {
   private peeking = false
   private framed = false
   protected visible = false
-  private barState: "none" | "waiting" | "out" = "none"
+  protected barState: "none" | "waiting" | "out" = "none"
   /**
    * Whether the drawing goes beside the picture, or in what `holder` finds; once false, it goes to
    * the end of <body> for good.
@@ -476,10 +476,12 @@ export class PictureOverlay<Prepared extends Size> {
     this.bar.setZIndex(place.zIndex)
     this.barSlot.style.visibility = place.covered ? "hidden" : ""
     // Scrolled with the page, the browser holds the bar at the window's top without a jolt. A
-    // page in a pane, or fixed, is followed, and its bar put where that comes to.
+    // page in a pane, or fixed, is followed, and its bar put where that comes to. It leaves the
+    // window with the page: what opens at one of its buttons goes by where that is.
     const followed = fixed || panes.length > 0
     this.barSlot.toggleAttribute("data-followed", followed)
-    const top = followed ? Math.max(0, place.top - seen.top) : place.top
+    const lowest = seen.height - BAR_SIZE.height - BAR_GAP
+    const top = followed ? Math.max(0, Math.min(place.top - seen.top, lowest)) : place.top
     const { height } = this.bar.ruler()({ left: 0, top: 0, width: 0, height: top })
     this.barSlot.style.top = `${height}px`
   }
@@ -500,10 +502,12 @@ export class PictureOverlay<Prepared extends Size> {
       const { left, top } = container.getBoundingClientRect()
       places.push(rect.left - left, rect.top - top)
     }
-    return [
-      ...places.map((value) => value.toFixed(2)),
-      getComputedStyle(this.element).opacity,
-    ].join(" ")
+    return [...places.map((value) => value.toFixed(2)), this.look()].join(" ")
+  }
+
+  /** What else of the page its drawing goes by. */
+  protected look(): string {
+    return getComputedStyle(this.element).opacity
   }
 
   protected place(full = false) {
@@ -547,14 +551,19 @@ export class PictureOverlay<Prepared extends Size> {
     if (seen) setBox(bar.frame, toBar(seen))
   }
 
-  /** The places for the drawing in `holder`, which holds the picture, the best one first. */
+  /** The places for the drawing where `holder`, which holds the picture, is; the best one first. */
   protected spots(holder: Element): Spot[] {
     return [{ parent: holder, next: null }]
   }
 
-  /** Where layout has what the drawing must not move by being in `_parent`. */
+  /** What the drawing must not change by being in `_parent`, such as where layout has the page. */
   protected layoutIn(_parent: Element): string {
     return layoutPlace(this.element)
+  }
+
+  /** Whether the drawing's place still is the one for it, `_holder` being what holds the picture. */
+  protected isInPlace(_holder: Element): boolean {
+    return true
   }
 
   /** Whether the drawing went somewhere else in the page. */
@@ -569,7 +578,10 @@ export class PictureOverlay<Prepared extends Size> {
       this.putDrawing({ parent: container, next: null })
       return true
     }
-    if (this.spot?.holder === holder && host.parentNode === this.spot.parent) return false
+    const { spot: last } = this
+    const isThere = last?.holder === holder && host.parentNode === last.parent
+    if (isThere && this.isInPlace(holder)) return false
+    host.remove()
     for (const spot of this.spots(holder)) {
       // What it moved in the place before it is no measure for this one.
       host.remove()

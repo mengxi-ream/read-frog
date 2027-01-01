@@ -11,7 +11,6 @@ import {
 } from "@/utils/context-menu"
 import { i18n } from "@/utils/i18n"
 import { captureLogs, loggedError, logRecord } from "@/utils/logging/testing"
-import { TAB_MEMORIES_KEY } from "@/utils/manga/tab-memory"
 import { initializeContextMenu, registerContextMenuListeners } from "../context-menu"
 
 // vi.mock factories run during the static imports above, before this module's
@@ -19,7 +18,7 @@ import { initializeContextMenu, registerContextMenuListeners } from "../context-
 const { sendMessageMock, ensureInitializedConfigMock, messageListeners } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
   ensureInitializedConfigMock: vi.fn<(...args: any[]) => any>(),
-  messageListeners: new Map<string, (message: { data: any }) => void>(),
+  messageListeners: new Map<string, (message: { data: any; sender?: any }) => unknown>(),
 }))
 const storageSetItemMock = vi.fn<(...args: any[]) => any>()
 const pushToInPagePanelMock = vi.fn<(...args: any[]) => any>()
@@ -32,7 +31,7 @@ const sessionStorageListeners: Array<
 vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
   onMessage: vi.fn<(...args: any[]) => any>(
-    (type: string, listener: (message: { data: any }) => void) => {
+    (type: string, listener: (message: { data: any; sender?: any }) => unknown) => {
       messageListeners.set(type, listener)
       return () => messageListeners.delete(type)
     },
@@ -544,16 +543,22 @@ describe("background context menu", () => {
     )
   })
 
-  it("has the items for pictures follow the tab in front, whichever tab an event is of", async () => {
+  it("has the items for pictures follow the page in front, whichever tab an event is of", async () => {
     vi.stubEnv("BROWSER", "chrome")
     const config = createConfig(true)
     Object.assign(config, { imageTranslation: { enabled: true } })
     ensureInitializedConfigMock.mockResolvedValue(config)
     const news = { id: 1, url: "https://news.example/" }
     const reader = { id: 2, url: "https://manga.example/chapter" }
-    storage.getItem = vi.fn<(...args: any[]) => any>(async (key: string) => {
-      if (key === TAB_MEMORIES_KEY) return { 2: { on: "manga.example", ranOut: false, off: [] } }
-      return key === "local:mangaAccess" ? { allowed: true, session: null, askedAt: 1 } : null
+    const kept = new Map<string, unknown>([
+      ["local:mangaAccess", { allowed: true, session: null, askedAt: 1 }],
+    ])
+    storage.getItem = vi.fn<(...args: any[]) => any>(async (key: string) => kept.get(key) ?? null)
+    storage.setItem = vi.fn<(...args: any[]) => any>(async (key: string, value: unknown) => {
+      kept.set(key, value)
+    })
+    storage.removeItem = vi.fn<(...args: any[]) => any>(async (key: string) => {
+      kept.delete(key)
     })
     browser.windows.onFocusChanged.addListener = vi.fn<(...args: any[]) => any>()
     registerContextMenuListeners(async () => {}, inPagePanels)
@@ -565,11 +570,16 @@ describe("background context menu", () => {
       vi
         .mocked(browser.contextMenus.update)
         .mock.calls.findLast(([id]) => id === PICTURE_CONTEXT_MENU_ITEMS[0].id)?.[1].visible
+    /** The reader's page says whether manga translation is on in it. */
+    const say = async (on: boolean) => {
+      await messageListeners.get("mangaPageChanged")!({ data: { on }, sender: { tab: reader } })
+      await getSessionStorageListener()({ "mangaPage.2": {} })
+    }
 
     browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([news])
     await initializeContextMenu()
     expect(isShown()).toBe(true)
-    await heard(browser.tabs.onUpdated)(reader.id, { status: "complete" }, reader)
+    await say(true)
     expect(isShown()).toBe(true)
 
     browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([reader])
@@ -577,6 +587,18 @@ describe("background context menu", () => {
     expect(isShown()).toBe(false)
     await heard(browser.tabs.onUpdated)(news.id, { status: "complete" }, news)
     expect(isShown()).toBe(false)
+
+    // The tab went on to a page of the same site without a chapter in it. What is read of the tab
+    // before that is no news any more, however late it comes.
+    const { promise: late, resolve } = Promise.withResolvers<unknown[]>()
+    vi.mocked(browser.tabs.query).mockImplementationOnce(() => late as never)
+    const stale = heard(browser.windows.onFocusChanged)(2)
+    await say(false)
+    expect(isShown()).toBe(true)
+    kept.set("session:mangaPage.2", true)
+    resolve([reader])
+    await stale
+    expect(isShown()).toBe(true)
 
     // Before Chrome 123 the browser gives no promise back.
     vi.mocked(browser.contextMenus.update).mockClear().mockReturnValue(undefined)

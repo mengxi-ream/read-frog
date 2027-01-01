@@ -128,7 +128,7 @@ export function registerNodeTranslationTriggerListeners({
     return hoveredPoint ?? { ...mousePosition }
   }
 
-  // --- Mousemove: throttled + distance threshold ---
+  // --- Mousemove: all but the position is throttled, and waits for a distance ---
   let lastMoveX = 0
   let lastMoveY = 0
   let moveThrottleTimer: ReturnType<typeof setTimeout> | null = null
@@ -202,7 +202,7 @@ export function registerNodeTranslationTriggerListeners({
         }
       }
 
-      // Throttled position update, except while a ring follows the pointer
+      // The rest is throttled, except while a ring follows the pointer
       if (moveThrottleTimer && !previewConfig) return
 
       moveThrottleTimer = setTimeout(() => {

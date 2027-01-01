@@ -6,16 +6,24 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { URL_CHANGE_EVENT } from "../../../host/listen"
 import { PictureGate } from "../gate"
 
-const { planMock, startMock, toggleMock, offerMock, underMock } = vi.hoisted(() => ({
-  planMock: vi.fn<() => Promise<ImageTranslationPlan | null>>(),
-  startMock: vi.fn<PictureController["start"]>(),
-  toggleMock: vi.fn<PictureController["toggle"]>(),
-  offerMock: vi.fn<PictureController["offer"]>(),
-  underMock: vi.fn<() => HTMLImageElement | null>(),
-}))
+const { planMock, mangaMock, takenMock, startMock, toggleMock, offerMock, underMock } = vi.hoisted(
+  () => ({
+    planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
+    /** What the background is told of manga translation in the page. */
+    mangaMock: vi.fn<(on: boolean) => void>(),
+    takenMock: vi.fn<PictureController["isTaken"]>(),
+    startMock: vi.fn<PictureController["start"]>(),
+    toggleMock: vi.fn<PictureController["toggle"]>(),
+    offerMock: vi.fn<PictureController["offer"]>(),
+    underMock: vi.fn<() => HTMLImageElement | null>(),
+  }),
+)
 
 vi.mock("@/utils/message", () => ({
-  sendMessage: async (type: string) => (type === "getImageTranslationPlan" ? planMock() : true),
+  sendMessage: async (type: string, data: { fresh: boolean; on: boolean }) => {
+    if (type === "mangaPageChanged") mangaMock(data.on)
+    return type === "getImageTranslationPlan" ? planMock(data.fresh) : true
+  },
 }))
 vi.mock("@/utils/manga/access", () => ({
   watchMangaAccess: (hear: (allowed: boolean) => void) => {
@@ -27,6 +35,7 @@ vi.mock("../controller", () => ({
   PictureController: class {
     start = startMock
     toggle = toggleMock
+    isTaken = takenMock
     offer = offerMock
     gateChanged = () => {}
   },
@@ -106,6 +115,34 @@ describe("the hover translation hotkey", () => {
     await vi.waitFor(() => expect(toggleMock).toHaveBeenCalledExactlyOnceWith(picture, "shortcut"))
   })
 
+  it("asks again a minute after a plan without it, which may have been a better one since", async () => {
+    turnOn()
+    const picture = addPicture("https://site.example/a.png")
+    underMock.mockReturnValue(picture)
+    planMock.mockImplementation(async (fresh) =>
+      fresh ? { plan: "pro", askedAt: Date.now() } : { plan: "free", askedAt: Date.now() - 65_000 },
+    )
+    expect(await gate.toggleByHotkey(picture)).toBe(true)
+    await vi.waitFor(() => expect(toggleMock).toHaveBeenCalledOnce())
+  })
+
+  it("takes a translation off whatever is known of the plan", async () => {
+    turnOn()
+    const picture = addPicture("https://site.example/a.png")
+    underMock.mockReturnValue(picture)
+    planMock.mockResolvedValue({ plan: "pro", askedAt: Date.now() })
+    await gate.toggleByHotkey(picture)
+    await vi.waitFor(() => expect(toggleMock).toHaveBeenCalledOnce())
+
+    takenMock.mockReturnValue(true)
+    planMock.mockReset().mockResolvedValue({ plan: "free", askedAt: Date.now() })
+    await gate.askPlan(false)
+    planMock.mockReset().mockReturnValue(new Promise(() => {}))
+    expect(gate.hotkeyPictureAt(POINT, null)).toBe(picture)
+    expect(await gate.toggleByHotkey(picture)).toBe(true)
+    expect(toggleMock).toHaveBeenCalledTimes(2)
+  })
+
   it("doesn't wait long for a server that doesn't answer", async () => {
     vi.useFakeTimers()
     turnOn()
@@ -114,6 +151,20 @@ describe("the hover translation hotkey", () => {
     await vi.advanceTimersByTimeAsync(2000)
     expect(await toggled).toBe(false)
   })
+})
+
+it("says of each page whether manga translation is on in it, also of one that came back", () => {
+  const told = () => mangaMock.mock.calls.map(([on]) => on)
+  turnOn()
+  turnOn()
+  expect(told()).toEqual([false])
+  gate.update({ config: DEFAULT_CONFIG, pageTranslated: true, mangaOn: true })
+  expect(told()).toEqual([false, true])
+  const comeBack = (persisted: boolean) =>
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }))
+  comeBack(false)
+  comeBack(true)
+  expect(told()).toEqual([false, true, true])
 })
 
 it("brings the buttons out again once a site has moved on from the part they are hidden on", async () => {

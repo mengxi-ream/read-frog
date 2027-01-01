@@ -3,13 +3,22 @@ import type { PassageBox, PreparedPicture } from "./render"
 import type { Point } from "@/types/dom"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { PictureOverlay, setBox } from "../manga/overlay"
-import { drawnRect, isFixedIn, isolates, layoutPlace, sharedBox } from "../manga/page-geometry"
+import {
+  drawnRect,
+  isFixedIn,
+  isolates,
+  isShown,
+  layoutPlace,
+  sharedBox,
+} from "../manga/page-geometry"
 import { isOpaque } from "./find-picture"
 import { drawPictureBand, fitPicture } from "./render"
 
 /** A picture lower than this has no room for its bar. */
 const LOW_PX = 48
 const EDGE_PX = 4
+/** A bar that goes in fades for this long (ui/picture-bars.tsx), and comes back for the pointer. */
+const FADE_MS = 300
 
 const NO_TRANSFORM = "none"
 
@@ -74,6 +83,11 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   private current: PreparedPicture | null = null
   private passage: PassageBox | null = null
   private isInTurned = false
+  private layering = ""
+  /** `layerDepth` as the drawing's place was chosen. */
+  private placedDepth = -1
+  private wasLayer = false
+  private fadedAt = 0
 
   constructor(
     readonly image: HTMLImageElement,
@@ -84,6 +98,11 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     this.bar.frame.classList.add("rf-wide-bar")
     this.passageMark.className = "rf-passage"
     this.bands.append(...this.corners)
+  }
+
+  override setBar(state: "none" | "waiting" | "out") {
+    if (state === "waiting" && this.barState === "out") this.fadedAt = performance.now() + FADE_MS
+    super.setBar(state)
   }
 
   override setResult(prepared: PreparedPicture | null) {
@@ -149,11 +168,61 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   protected override spots(holder: Element): Spot[] {
     const picture = this.image.closest("picture") ?? this.image
     const first = this.firstThingOver()
+    this.placedDepth = this.layerDepth()
     const spots = [picture.nextSibling, null].map((next) => ({ parent: holder, next }))
     // Painted over the picture all the same, where the site's rules go by what comes after that.
-    if (!isLayered(getComputedStyle(this.image)))
-      spots.splice(1, 0, { parent: holder, next: picture })
+    // They may do so only under the pointer, for what is hidden until then.
+    if (this.isLayeredIn(holder)) this.wasLayer = true
+    else {
+      const next = picture.nextElementSibling
+      const isFirst = !this.wasLayer && next !== null && this.isHiddenOver(next)
+      spots.splice(isFirst ? 0 : 1, 0, { parent: holder, next: picture })
+    }
     return first ? [{ parent: first.parentElement!, next: first }, ...spots] : spots
+  }
+
+  private isHiddenOver(element: Element): boolean {
+    const boxes = [this.image, element].map((each) => each.getBoundingClientRect())
+    return !isShown(element) && sharedBox(boxes) !== null
+  }
+
+  /** Whether the picture is in a layer of `parent`, or is one: it is over what comes before that. */
+  private isLayeredIn(parent: Element): boolean {
+    for (
+      let node: Element | null = this.image;
+      node && node !== parent;
+      node = node.parentElement
+    ) {
+      if (isLayered(getComputedStyle(node))) return true
+    }
+    return false
+  }
+
+  /** How many elements are between the picture and the first layer it is in; none for one itself. */
+  private layerDepth(): number {
+    let depth = 0
+    let node: Element | null = this.image
+    for (; node && !isLayered(getComputedStyle(node)); node = node.parentElement) depth++
+    return depth
+  }
+
+  /**
+   * A picture that fades or grows under the pointer is a layer meanwhile, over a drawing that comes
+   * before it. After that, a badge may be under a drawing that doesn't.
+   */
+  protected override isInPlace(holder: Element): boolean {
+    if (this.layerDepth() === this.placedDepth) return true
+    const { host } = this.drawing
+    const best = this.spots(holder)[0]!
+    return best.parent === host.parentNode && (best.next === host || best.next === host.nextSibling)
+  }
+
+  protected override look(): string {
+    return `${super.look()} ${getComputedStyle(this.image).filter} ${this.readLayering()}`
+  }
+
+  private readLayering(): string {
+    return `${getComputedStyle(this.image).zIndex} ${this.layerDepth()}`
   }
 
   /** What the site has over the picture although it comes before that in the page. */
@@ -183,14 +252,21 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   protected override layoutIn(parent: Element): string {
     return [this.image, parent, ...parent.children]
       .filter((element) => !element.hasAttribute(OVERLAY_HOST_ATTRIBUTE))
-      .map((element) => (element instanceof HTMLElement ? layoutPlace(element) : ""))
+      .map((element) => {
+        const { opacity, visibility, color, backgroundColor } = getComputedStyle(element)
+        const place = element instanceof HTMLElement ? layoutPlace(element) : ""
+        return [place, opacity, visibility, color, backgroundColor].join()
+      })
       .join()
   }
 
   protected override place(full = false) {
-    super.place(full)
+    const layering = this.readLayering()
+    super.place(full || layering !== this.layering)
+    this.layering = this.readLayering()
     if (!this.visible) return
-    this.bar.frame.toggleAttribute("data-low", this.bar.frame.offsetHeight < LOW_PX)
+    // Its own height: one that is scrolled out of its pane has as little to show, and its bar goes.
+    this.bar.frame.toggleAttribute("data-low", this.image.getBoundingClientRect().height < LOW_PX)
     if (!this.surroundings || !this.drawing.host.isConnected) return
     if (full) this.isInTurned = this.findTurned()
     const style = getComputedStyle(this.image)
@@ -278,9 +354,11 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     if (left < EDGE_PX) this.barSlot.style.translate = `${EDGE_PX - left}px 0`
   }
 
-  /** Whether a point of the window is on the picture, or on its bar. */
+  /** Whether a point of the window is on the picture, or on its bar where that can be seen. */
   holds({ x, y }: Point): boolean {
-    const boxes = [this.screenRect, this.barSlot.firstElementChild?.getBoundingClientRect()]
+    const isSeen = this.barState === "out" || performance.now() < this.fadedAt
+    const bar = isSeen ? this.barSlot.firstElementChild : null
+    const boxes = [this.screenRect, bar?.getBoundingClientRect()]
     return boxes.some(
       (box) => box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
     )

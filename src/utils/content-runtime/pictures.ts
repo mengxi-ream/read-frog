@@ -8,7 +8,7 @@ export interface PictureActions {
   /**
    * The picture the hover translation hotkey means at a point. Null where it means `block`, what it
    * would translate there otherwise: on text of that which lies on the picture, and for an account
-   * known to have no picture translation.
+   * known to have no picture translation, unless this one is translated.
    */
   hotkeyPictureAt: (point: Point, block: Element | null) => HTMLImageElement | null
   /**
