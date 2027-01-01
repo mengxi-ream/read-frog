@@ -5,8 +5,9 @@ import type { Config } from "@/types/config/config"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { storage } from "#imports"
+import { maimemoConnectedStub } from "@/hooks/__tests__/use-maimemo-connected-stub"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -371,6 +372,69 @@ describe("NoteSuggestionCard", () => {
     expect(
       screen.getByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
     ).toBeDisabled()
+  })
+
+  // The words are the answer's own: each once and as it was sent, however many notes hold it.
+  it("names the words Maimemo's dictionary lacks, and counts the notes that hold them", async () => {
+    maimemoConnectedStub.connected = true
+    onTestFinished(() => {
+      maimemoConnectedStub.connected = false
+    })
+    mocks.sendMessage.mockImplementation(async (type: string) =>
+      type === "saveToConnectedApp"
+        ? {
+            ok: true,
+            saved: 1,
+            duplicates: 0,
+            // By place among the words sent: ["Qwzx", "cite", "qwzx", "zzyx"].
+            notSaved: {
+              noteIndexes: [0, 2, 3],
+              words: ["Qwzx", "qwzx", "zzyx"],
+              error: { kind: "rejected", reason: "unknown_word", word: "Qwzx" },
+            },
+          }
+        : undefined,
+    )
+    const action = createAction({
+      saveDestination: "maimemo",
+      maimemo: {
+        enabled: true,
+        notepadId: "np1",
+        notepadTitle: "Read Frog",
+        wordFieldId: "field-term",
+      },
+    })
+    const store = createStoreWithAction(action)
+    await storage.setItem("local:config", store.get(configAtom))
+    const notes = [
+      { Term: "Qwzx", Definition: "a word it lacks" },
+      { Term: "cite", Definition: "to quote" },
+      { Term: "", Definition: "no term" },
+      { Term: " Qwzx ", Definition: "the first one again" },
+      { Term: "qwzx", Definition: "another, but for its capital" },
+      { Term: "zzyx", Definition: "a third" },
+    ]
+    const translate = vi.spyOn(i18n, "t")
+    renderCard(store, action, notes)
+
+    clickSave()
+    await waitFor(() =>
+      expect(mocks.toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "warning",
+          title: "connectedApps.toast.maimemo.partlySaved",
+          description: "connectedApps.toast.maimemo.unknownWord",
+        }),
+      ),
+    )
+    expect(mocks.sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+      payload: { app: "maimemo", notepadId: "np1", words: ["Qwzx", "cite", "qwzx", "zzyx"] },
+    })
+    // Four notes hold the three words.
+    expect(translate).toHaveBeenCalledWith("connectedApps.toast.maimemo.partlySaved", ["4"])
+    expect(translate).toHaveBeenCalledWith("connectedApps.toast.maimemo.unknownWord", [
+      "Qwzx, qwzx, zzyx",
+    ])
   })
 
   // The hub passes one that says no while the card is out of sight, and a new one once it is in

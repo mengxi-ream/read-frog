@@ -149,17 +149,19 @@ describe("the toolbar's order", () => {
     )
   })
 
-  // A new built-in action, or a new button of the toolbar's own, goes at the
-  // end of every stored order when the config is parsed. That order is then
-  // one nobody chose on every older install, and need not be the order a new
-  // install starts with: whoever adds one lists it in `SETTING_DEFAULTS` as a
-  // value the toolbar's order has started with, then updates this list.
+  // A parse gives a new built-in action a place in every stored order, after
+  // the item before it in the default order; a new button of the toolbar's
+  // own goes at the end. That order is then one nobody chose on every older
+  // install, and need not be the order a new install starts with: whoever
+  // adds one lists it in `SETTING_DEFAULTS` as a value the toolbar's order
+  // has started with, then updates this list.
   it("starts with these items", () => {
     expect([...SELECTION_TOOLBAR_FEATURE_IDS, ...BUILT_IN_ACTION_IDS]).toEqual([
       "translate",
       "speak",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
     ])
   })

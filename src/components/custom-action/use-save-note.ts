@@ -25,10 +25,10 @@ import {
   getConnectedAppFailureReason,
   openConnectedAppActionSettings,
   openConnectedAppErrorSettings,
-  showAnkiPartlySavedToast,
   showAnkiSavedUndecidedToast,
   showConnectedAppFailedToast,
   showConnectedAppSavedToast,
+  showPartlySavedToast,
 } from "./connected-app-toasts"
 import { useSaveToNotebase } from "./use-save-to-notebase"
 
@@ -41,6 +41,20 @@ export interface SaveNoteRequest extends SaveToNotebaseRequest {
    * request's own `save()` has returned "failed".
    */
   onRetried?: (outcome: SaveToNotebaseOutcome, destination: SaveDestination) => void
+}
+
+/** What became of a save, for a caller that shows each note's own outcome. */
+export interface SaveNoteResult {
+  outcome: SaveToNotebaseOutcome
+  /** Where it went, or would have. */
+  destination: SaveDestination
+  /**
+   * With "saved": the notes the app did not take though it took others, by
+   * their place in the request's `results`, and why.
+   */
+  notSaved?: { noteIndexes: number[]; error: ConnectedAppError }
+  /** With "failed": why, when it was an app that failed. */
+  error?: ConnectedAppError
 }
 
 /**
@@ -102,20 +116,23 @@ export function useSaveNote() {
       .catch(() => {})
   }
 
-  const save = async (request: SaveNoteRequest): Promise<SaveToNotebaseOutcome> => {
+  const saveNotes = async (request: SaveNoteRequest): Promise<SaveNoteResult> => {
     const { destination: requested, onRetried: _onRetried, ...notebaseRequest } = request
     const destination = requested ?? getEffectiveSaveDestination(readConnected(), request.action)
     return destination === "notebase"
-      ? notebase.save(notebaseRequest)
+      ? { outcome: await notebase.save(notebaseRequest), destination }
       : saveToApp(destination, request)
   }
+
+  const save = async (request: SaveNoteRequest): Promise<SaveToNotebaseOutcome> =>
+    (await saveNotes(request)).outcome
 
   const saveToApp = async (
     app: ConnectedAppId,
     request: SaveNoteRequest,
-  ): Promise<SaveToNotebaseOutcome> => {
+  ): Promise<SaveNoteResult> => {
     const { results } = request
-    if (results.length === 0) return "failed"
+    if (results.length === 0) return { outcome: "failed", destination: app }
     const startedAt = Date.now()
     const surface = request.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR
     const saveSource: NoteSaveSurface = request.analyticsSource ?? "custom_action"
@@ -163,12 +180,18 @@ export function useSaveNote() {
             onRetried: undefined,
           })
         }
-        showAnkiPartlySavedToast(indexes.size, notSaved.error, {
-          retry: () => saveRestTo(app),
-          saveToNotebase: () => saveRestTo("notebase"),
-          openSettings: () => openSettings(notSaved.error),
-        })
-        return "saved"
+        showPartlySavedToast(
+          app,
+          indexes.size,
+          notSaved.error,
+          {
+            retry: () => saveRestTo(app),
+            saveToNotebase: () => saveRestTo("notebase"),
+            openSettings: () => openSettings(notSaved.error),
+          },
+          notSaved.words ?? [],
+        )
+        return { outcome: "saved", destination: app, notSaved }
       }
       const undecided =
         app === "anki" && action.anki && result.saved > 0
@@ -183,14 +206,14 @@ export function useSaveNote() {
             openSettings: () => openConnectedAppActionSettings("anki", action.id),
           },
         )
-      } else {
+      } else if (!request.quiet) {
         showConnectedAppSavedToast(app, result, result.notepadTitle || place)
       }
       const notepadId = app === "maimemo" ? action.maimemo?.notepadId : undefined
       if (notepadId && result.notepadTitle?.trim() && result.notepadTitle !== place) {
         refreshMaimemoNotepadTitle(notepadId, result.notepadTitle)
       }
-      return "saved"
+      return { outcome: "saved", destination: app }
     }
 
     const { error } = result
@@ -212,11 +235,13 @@ export function useSaveNote() {
       saveToNotebase: () => saveAgain("notebase"),
       openSettings: () => openSettings(error),
     })
-    return "failed"
+    return { outcome: "failed", destination: app, error }
   }
 
   return {
     save,
+    /** As `save`, and says which notes did not go in. */
+    saveNotes,
     isSaving: notebase.isSaving || savingApp !== null,
     /** The app a save is on its way to, if any. */
     savingApp,

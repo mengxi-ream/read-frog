@@ -26,6 +26,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   getAnkiSetupProblem,
   getAnkiSourceFieldName,
+  getMaimemoWordFieldChoices,
   resolveMaimemoWordField,
 } from "@/utils/connected-apps/action-settings"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
@@ -125,7 +126,10 @@ function WordFieldSelect({
   action: SelectionToolbarCustomAction
   onPick: (fieldId: string) => void
 }) {
-  const items = action.outputSchema.map((field) => ({ value: field.id, label: field.name }))
+  const items = getMaimemoWordFieldChoices(action).map((field) => ({
+    value: field.id,
+    label: field.name,
+  }))
   return (
     <Select<string | null>
       value={null}

@@ -15,6 +15,7 @@ import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-s
 import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
+import { BUILT_IN_ACTION_IDS } from "@/utils/constants/custom-action"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { reorderSelectionToolbarItems } from "@/utils/selection-toolbar-items"
@@ -909,7 +910,7 @@ describe("Built-in AI's Claude Sonnet 5.5, which v161 moves to 5.6", () => {
   const all = (providerId: string, hub: string[]) => ({
     features: FEATURES.map(() => providerId),
     hub,
-    builtIn: [providerId, providerId, providerId],
+    builtIn: BUILT_IN_ACTION_IDS.map(() => providerId),
     mine: providerId,
   })
 

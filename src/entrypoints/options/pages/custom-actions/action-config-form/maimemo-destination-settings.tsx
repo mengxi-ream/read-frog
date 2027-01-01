@@ -7,7 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import { resolveMaimemoWordField } from "@/utils/connected-apps/action-settings"
+import {
+  getMaimemoWordFieldChoices,
+  resolveMaimemoWordField,
+} from "@/utils/connected-apps/action-settings"
 import { cn } from "@/utils/styles/utils"
 import { MaimemoNotepadPicker } from "./maimemo-notepad-picker"
 import { t, useSaveSettings } from "./save-to-settings"
@@ -33,7 +36,10 @@ export function MaimemoDestinationSettings({
   }
 
   const wordField = enabled ? resolveMaimemoWordField(values, maimemo) : null
-  const fieldItems = values.outputSchema.map((field) => ({ value: field.id, label: field.name }))
+  const fieldItems = getMaimemoWordFieldChoices(values, wordField?.id).map((field) => ({
+    value: field.id,
+    label: field.name,
+  }))
   const wordFieldSelect = (
     <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
       {waitingForWordField ? t("maimemo.pickWordField") : t("maimemo.wordField")}

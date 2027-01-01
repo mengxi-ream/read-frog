@@ -18,6 +18,7 @@ import type { DifficultWordAsk, DifficultWordSeen } from "@/utils/difficult-word
 import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
+import { layoutQueries, vocabProfilesQuery } from "@/utils/layout-calls/queries"
 import { DifficultWordsSession } from "../session"
 
 interface Toast {
@@ -65,7 +66,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
-vi.mock("@/utils/orpc/client", () => ({
+vi.mock("@/utils/orpc/client", async () => ({
+  orpc: (await import("@/utils/layout-calls/__tests__/query-keys")).LAYOUT_QUERY_ORPC,
   orpcClient: { vocab: { setLevel: mocks.setLevel, setSkipped: mocks.setSkipped } },
 }))
 vi.mock("@/components/ui/base-ui/toast", () => ({
@@ -482,6 +484,31 @@ describe("DifficultWordsSession", () => {
         "broadcastDifficultWordsNotLearning",
         expect.anything(),
       )
+    })
+
+    // The other tabs are told; this one is not, and its cards show the levels
+    // too (the vocab.profile function of a layout).
+    it("has this page's cards read the levels again once it is saved, and once it is taken back", async () => {
+      const load = vi.fn<() => Promise<string>>(async () => "levels")
+      const read = () =>
+        layoutQueries.client.query({ ...vocabProfilesQuery("reader"), queryFn: load })
+      session = createSession()
+      mocks.host!.onNeedsLevel(["es"], performance.now())
+      await read()
+
+      mocks.setSkipped.mockRejectedValueOnce(new Error("offline"))
+      await expect(session.pickNotLearning()).rejects.toThrow("offline")
+      await read()
+      expect(load).toHaveBeenCalledTimes(1)
+
+      await session.pickNotLearning()
+      await read()
+      expect(load).toHaveBeenCalledTimes(2)
+
+      undoLast()
+      await settle()
+      await read()
+      expect(load).toHaveBeenCalledTimes(3)
     })
 
     it("can be taken back only once it is saved, and is then asked about first again", async () => {

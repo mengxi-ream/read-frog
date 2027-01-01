@@ -1277,6 +1277,62 @@ options:
           confirm: Sil
           cancel: İptal
         layout:
+          calls:
+            menu: "İşlevler"
+            menuSave: "Kaydet"
+            menuRead: "Oku"
+            fnFollowAction: "Başka bir eylemin kaydettiği gibi"
+            fnLevel: "Dil seviyesi"
+            fnSavedBefore: "Daha önce kaydedilen"
+            maimemoHint: "Defterin kimliğini notepad'den sonra yazın. Önce herhangi bir eylem için “Kaydet” bölümünde bir defter seçerseniz buraya kendiliğinden yazılır."
+            levelLabel: "Seviyeniz:"
+            dialogAddTitle: "Kaydet düğmesi ekle"
+            dialogFindTitle: "Daha önce kaydedileni ekle"
+            repickTitle: "Notebase'i yeniden seç"
+            repickDescription: "Bu düzen, hesabınızda olmayan bir Notebase kullanıyor. Kendinizinkilerden birini seçin, sonra her sütunu eşleştirin."
+            saveWhat: "Ne kaydedilsin"
+            findWhat: "Ne aransın"
+            eachOf: "“$1” içindeki her öğe"
+            wholeResult: "Sonucun tamamı"
+            toNotebase: "Notebase'e kaydet"
+            inNotebase: "Notebase'de ara"
+            mapping: "Alan eşleme"
+            mappingSummary: "Kaydedilen $1 · Kaydedilmeyen $2"
+            findSummary: "Kullanılan $1 · Kullanılmayan $2"
+            notUsed: "Kullanma"
+            itemContent: "Her öğedeki içerik"
+            resultContent: "Sonuçtaki içerik"
+            layoutContent: "Düzenin kaydettiği içerik"
+            notebaseField: "Notebase alanı"
+            selection: "Kaynak metin"
+            selectionExample: "seçilen metin"
+            markSaved: "Daha önce kaydedileni işaretle"
+            markSavedDescription: "Altında o zamanki “$1” gösterilir; yine de tekrar kaydedilebilir"
+            markSavedPlain: "Altında belirtilir; yine de tekrar kaydedilebilir"
+            saveAll: "“Tümünü kaydet” düğmesi ekle"
+            saveAllDescription: "Listenin sonunda: henüz kaydedilmeyenleri tek seferde kaydeder"
+            insert: "Ekle"
+            apply: "Uygula"
+            findColumn: "Aranacak sütun"
+            showColumn: "Gösterilecek sütun"
+            savedBeforeLabel: "Daha önce kaydedildi:"
+            signInFirst: "Notebase seçmek için giriş yapın"
+            loadFailed: "Notebase'leriniz veya alanları yüklenemedi"
+            retry: "Yeniden dene"
+            uses: "Bu düzenin kullandıkları:"
+            useLevel: "$1 seviyenizi okur"
+            useFind: "“$1” içinde bu kelimelerin “$2” alanını okur"
+            useFindPlain: "“$1” içinde bu kelimelerin olup olmadığını okur"
+            useAdd: "Tıklanınca “$1” içine kaydeder"
+            useFollow: "Tıklanınca “$1” eyleminin ayarlarıyla kaydeder"
+            useAnki: "Tıklanınca Anki destesi “$1” içine kaydeder"
+            useMaimemo: "Tıklanınca bir Maimemo defterine kaydeder"
+            useComputedRead: "Başka bir şey daha okur; burada listelenemez: işlev adını düzen oluşturuyor"
+            useComputedSave: "Tıklanınca başka bir yere de kaydeder; burada listelenemez: işlev adını düzen oluşturuyor"
+            notebaseMissing: "Okuma ve kaydetme · bu Notebase bulunamıyor"
+            notebaseMissingRead: "Okuma · bu Notebase bulunamıyor"
+            notebaseMissingSave: "Kaydetme · bu Notebase bulunamıyor"
+            pickAgain: "Yeniden seç"
           title: Düzen
           description: Sonucun açılır pencerede nasıl göründüğü. Liquid ile HTML; yanıt akarken alanlar dolar.
           reset: Varsayılana döndür
@@ -1347,6 +1403,10 @@ options:
             tooLong: Bu düzen $1 karakterden uzun ve kaydedilemez.
             fieldNotShown: '"$1" bu düzende gösterilmiyor.'
             reservedFieldName: '"$1" alan adı düzenlerde ayrılmıştır. Alanı yeniden adlandırın.'
+            unknownFunction: "“$1” adlı bir işlev yok."
+            functionWrongFilter: "“$1”, $2 filtresiyle çağrılır."
+            functionMissingParam: "“$1” için $2 gerekir; onsuz hiçbir şey yapmaz."
+            functionUnknownParam: "“$1”, “$2” almaz; yok sayılır."
           cssLimit:
             blockDepth: bloklar $1 düzeyden daha derin iç içe
             parenDepth: parantezler $1 düzeyden daha derin iç içe
@@ -1506,6 +1566,10 @@ options:
           fieldMemoryTipsDescription: "Sözcüğü hatırlamanın yolları: en fazla 3 ipucu, her satırda bir tane, her biri teknik adı ve iki nokta ile başlar (ör. Sözcük yapısı: …); gerçekten işe yarayan bir şey yoksa boş dize."
           fieldDifficulty: "Zorluk"
           fieldDifficultyDescription: "Tahmini CEFR zorluk düzeyi: A1, A2, B1, B2, C1 veya C2."
+        sentenceAnalysisWords:
+          name: "Cümle Analizi (Kelimelerle)"
+          description: "Çevirinin altında yeni kelimeleri listeler; Sözlük nereye kaydediyorsa oraya tek tek veya birlikte kaydedin"
+          fieldWords: "Kelimeler"
         sentenceAnalysis:
           name: "Cümle Analizi"
           description: "Uzun bir cümleyi öğretmen gibi işaretler: çekirdeği, her yan cümleyi ve zor noktaları"
@@ -2452,6 +2516,7 @@ action:
   saveToNotebaseSaving: Kaydediliyor...
   saveToNotebaseSuccess: Notebase'e kaydedildi
   saveToNotebaseFailed: Notebase'e kaydetme başarısız oldu
+  saveToNotebaseNoAnswer: "Sunucu yanıt vermedi. Yine de kaydedilmiş olabilir: yeniden deneyin."
   saveToNotebaseLoginRequired: Notebase'e kaydetmek için readfrog.app'te oturum açın
   saveToNotebaseAccessDenied: Bu hesap seçilen Notebase'e erişemiyor
   saveToNotebaseLimitExceeded: Daha fazla Notebase notu kaydetmek için yükseltme gerekir
@@ -2837,6 +2902,7 @@ connectedApps:
       emptyFieldDescription: "“$1” boş."
       rejectedMessage: "Kaydedilmedi. Maimemo'nun yanıtı: $1"
       unknownWord: "Maimemo sözlüğünde “$1” yok"
+      partlySaved: "$1 kelime Maimemo'ya kaydedilmedi; diğerleri kaydedildi"
       notepadMissing: "“$1” listesine kaydedilemiyor"
       notepadMissingDescription: "Kaydedilmedi. Liste silinmiş ya da şu an bağlı Maimemo hesabında olmayabilir. Ayarlardan başka bir liste seçin."
   settings:
@@ -3020,3 +3086,24 @@ manga:
     resetsOn: "$1 tarihinde sıfırlanır"
     expiresOn: "$1 tarihinde sona erer"
     loadError: "Kotanız yüklenemedi. Lütfen daha sonra tekrar deneyin."
+layoutCalls:
+  save: "Kaydet"
+  saved: "Kaydedildi"
+  saveAllTo: "Tümünü $1 içine kaydet"
+  savePickedTo: "Seçilenleri $1 içine kaydet"
+  withCount: "$1 · $2"
+  namedPlace: "“$1”"
+  unknownWord: "Maimemo sözlüğünde yok"
+  actionMissing: "Bu düzenin izlediği eylem bulunamıyor"
+  noFields: "Düzenin alanları bu eylemin alanlarıyla eşleşmiyor"
+  invalidContent: "Sütun bu içeriği alamıyor"
+  notSavedToNotebase: "$1 not Notebase'e kaydedilmedi"
+  previewSaved: "Örnek: daha önce kaydedilen"
+  signIn:
+    title: "Notebase'e kaydetmek için giriş yapın"
+    description: "Sonra Kaydet'e tekrar basın."
+    action: "Giriş yap"
+  notebaseMissing:
+    title: "Bu düzenin kaydettiği Notebase bulunamıyor"
+    description: "Hiçbir şey kaydedilmedi. Bir Notebase'i yeniden seçin."
+    action: "Yeniden seç"

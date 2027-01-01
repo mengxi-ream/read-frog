@@ -106,7 +106,19 @@ export class WordSaver {
       const rest = [...words]
       while (rest.length > 0) {
         const room = await to.holdRoom(rest.length)
-        if (room === 0) throw new SavingStopped("noteLimit", "note_limit")
+        if (room === 0) {
+          // A note that is in needs no room, and a word looked up before may
+          // have one: saved, with the answer to that lost. Saving it again
+          // costs no lookup, and the Notebase says whether it is there.
+          const lookedUp = rest.filter((word) => this.hasAnswer(word, dictionary))
+          if (lookedUp.length === 0) throw new SavingStopped("noteLimit", "note_limit")
+          for (const word of lookedUp) {
+            rest.splice(rest.indexOf(word), 1)
+            if (!stop) await limit(async () => await saveOne(word, dictionary, to))
+          }
+          if (stop) throw stop
+          continue
+        }
         const batch = rest.splice(0, room)
         // No more than three of a request wait at the limit, so that a word the reader saves
         // while a long list is on its way comes soon.
@@ -140,6 +152,10 @@ export class WordSaver {
     if (saved.length > 0 && tracked.destination === "notebase") refreshNotebaseQueries()
     stop?.tell?.()
     tell(stop?.status ?? "done")
+  }
+
+  private hasAnswer(word: PageWord, dictionary: Dictionary): boolean {
+    return this.answers.get(word.id)?.key === dictionary.prepareLookUp(word).key
   }
 
   private lookUp(word: PageWord, dictionary: Dictionary): Promise<DictionaryAnswer> {

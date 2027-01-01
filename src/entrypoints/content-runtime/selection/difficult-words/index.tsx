@@ -20,6 +20,7 @@ import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
 import { difficultWordsTab, useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
+import { layoutQueries } from "@/utils/layout-calls/queries"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { isShortcutEmpty, isValidShortcut } from "@/utils/shortcut"
@@ -202,6 +203,12 @@ function DifficultWordsRuntime() {
 
   const applyThresholdChange = useEffectEvent(
     (change: Parameters<DifficultWordsSession["applyThresholdChange"]>[0]) => {
+      // A layout's cards show the level too (its vocab.profile function),
+      // marking or not. Here, and not in a listener of their own: a page can
+      // have only one for a kind of message.
+      if (change.kind === "level" || change.kind === "notLearning") {
+        layoutQueries.levelsChanged()
+      }
       sessionRef.current?.applyThresholdChange(change)
     },
   )

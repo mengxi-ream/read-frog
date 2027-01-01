@@ -34,6 +34,7 @@ const {
   listNotepadsInMaimemo,
   probeConnectedApp,
   queryConnectedApp,
+  resetMaimemoCallCount,
   saveToConnectedApp,
 } = await import("../connected-apps")
 
@@ -107,6 +108,7 @@ describe("connected apps in the background", () => {
     mocks.accessToken.mockReset()
     mocks.disconnect.mockReset()
     forgetMaimemoToken()
+    resetMaimemoCallCount()
   })
 
   afterEach(() => {
@@ -187,6 +189,37 @@ describe("connected apps in the background", () => {
       .split("\n")
       .filter((line) => !line.startsWith("#"))
     expect(words).toEqual(["apple", "banana", "cherry"])
+  })
+
+  it("does not start a save that would cross Maimemo's limit, and says to wait at once", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-29T00:00:00Z") })
+    try {
+      mocks.accessToken.mockResolvedValue(token("tok"))
+      const maimemo = fakeMaimemoWithNotepad("陪读蛙")
+      vi.stubGlobal("fetch", maimemo.fetch)
+      const save = async (word: string) => {
+        const saving = saveWord(word)
+        await vi.advanceTimersByTimeAsync(50)
+        return await saving
+      }
+
+      // 20 calls in 10 s: six saves of three calls go out, a seventh would be 21.
+      for (const word of ["a", "b", "c", "d", "e", "f"]) {
+        await expect(save(word)).resolves.toMatchObject({ ok: true, saved: 1 })
+      }
+      const calls = maimemo.fetch.mock.calls.length
+      await expect(save("g")).resolves.toEqual({
+        ok: false,
+        error: { kind: "unavailable", reason: "rate_limited" },
+      })
+      expect(maimemo.fetch).toHaveBeenCalledTimes(calls)
+
+      // The window has passed: it goes out again.
+      await vi.advanceTimersByTimeAsync(10_000)
+      await expect(save("g")).resolves.toMatchObject({ ok: true, saved: 1 })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("logs a failed save's status and Maimemo's code, not the word", async () => {

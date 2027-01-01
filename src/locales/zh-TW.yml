@@ -1282,6 +1282,62 @@ options:
           confirm: 刪除
           cancel: 取消
         layout:
+          calls:
+            menu: "功能"
+            menuSave: "儲存到"
+            menuRead: "讀取"
+            fnFollowAction: "跟隨某個指令"
+            fnLevel: "語言程度"
+            fnSavedBefore: "以前存過的"
+            maimemoHint: "把雲詞本的 ID 填在 notepad 後面。先在「儲存到」裡為任一指令選好雲詞本，這裡就會自動填上。"
+            levelLabel: "你的程度："
+            dialogAddTitle: "插入儲存按鈕"
+            dialogFindTitle: "插入「以前存過的」"
+            repickTitle: "重新選筆記庫"
+            repickDescription: "這個版式用的筆記庫不在你的帳號裡。選一個你自己的，再把每一欄對上。"
+            saveWhat: "儲存什麼"
+            findWhat: "查什麼"
+            eachOf: "「$1」裡的每一條"
+            wholeResult: "整份結果"
+            toNotebase: "存到筆記庫"
+            inNotebase: "在哪個筆記庫裡找"
+            mapping: "欄位對應"
+            mappingSummary: "存 $1 · 不存 $2"
+            findSummary: "用 $1 · 不用 $2"
+            notUsed: "不用"
+            itemContent: "每一條裡的內容"
+            resultContent: "結果裡的內容"
+            layoutContent: "版式裡存的內容"
+            notebaseField: "筆記庫欄位"
+            selection: "原文"
+            selectionExample: "選取的文字"
+            markSaved: "標出以前存過的"
+            markSavedDescription: "在下面顯示當時的「$1」，仍然可以再存"
+            markSavedPlain: "在下面標明，仍然可以再存"
+            saveAll: "加「全部儲存」按鈕"
+            saveAllDescription: "放在清單最後，一次存完還沒存的"
+            insert: "插入"
+            apply: "套用"
+            findColumn: "查找的欄位"
+            showColumn: "顯示的欄位"
+            savedBeforeLabel: "以前存過："
+            signInFirst: "登入後才能選筆記庫"
+            loadFailed: "筆記庫或其欄位載入失敗"
+            retry: "重試"
+            uses: "這個版式會用到："
+            useLevel: "讀取$1程度"
+            useFind: "讀取「$1」裡這幾個詞的「$2」"
+            useFindPlain: "讀取「$1」裡有沒有這幾個詞"
+            useAdd: "點擊後存到「$1」"
+            useFollow: "點擊後按「$1」的設定儲存"
+            useAnki: "點擊後存到 Anki 牌組「$1」"
+            useMaimemo: "點擊後存到墨墨雲詞本"
+            useComputedRead: "還會讀取別的內容，這裡列不出：函式名稱是版式拼出來的"
+            useComputedSave: "點擊後還會存到別處，這裡列不出：函式名稱是版式拼出來的"
+            notebaseMissing: "讀取和儲存 · 找不到這個筆記庫"
+            notebaseMissingRead: "讀取 · 找不到這個筆記庫"
+            notebaseMissingSave: "儲存 · 找不到這個筆記庫"
+            pickAgain: "重新選"
           title: 版面
           description: 結果在彈出視窗中的顯示方式。使用 HTML + Liquid，欄位會隨回答串流填入。
           reset: 還原預設
@@ -1352,6 +1408,10 @@ options:
             tooLong: 版面超過 $1 個字元，無法儲存。
             fieldNotShown: 「$1」未在此版面中顯示。
             reservedFieldName: 欄位名稱「$1」是版面保留名稱，請重新命名該欄位。
+            unknownFunction: "沒有名為「$1」的函式。"
+            functionWrongFilter: "「$1」要用 $2 過濾器呼叫。"
+            functionMissingParam: "「$1」缺少 $2，這樣寫不會有作用。"
+            functionUnknownParam: "「$1」不接受「$2」，這一項會被忽略。"
           cssLimit:
             blockDepth: 區塊巢狀超過 $1 層
             parenDepth: 括號巢狀超過 $1 層
@@ -1511,6 +1571,10 @@ options:
           fieldMemoryTipsDescription: "幫助記住詞條的方法：最多 3 條，每條一行，以技巧名稱和冒號開頭（例如 字根字首：…）；沒有真正有用的就回傳空字串。"
           fieldDifficulty: 難度
           fieldDifficultyDescription: 預估 CEFR 難度等級 A1、A2、B1、B2、C1 或 C2。
+        sentenceAnalysisWords:
+          name: "句構分析（含生詞）"
+          description: "在譯文下面列出生詞，可以逐個或一起儲存到「字典」存的地方"
+          fieldWords: "生詞"
         sentenceAnalysis:
           name: "句構分析"
           description: "像老師一樣批註難懂的長句：主幹、子句和難點一目了然"
@@ -2457,6 +2521,7 @@ action:
   saveToNotebaseSaving: 儲存中…
   saveToNotebaseSuccess: 已儲存到筆記庫
   saveToNotebaseFailed: 儲存到筆記庫失敗
+  saveToNotebaseNoAnswer: "伺服器沒有回應，可能已經存好了。請再試一次。"
   saveToNotebaseLoginRequired: 請先到 readfrog.app 登入後再儲存到筆記庫
   saveToNotebaseAccessDenied: 目前帳號無法存取所選筆記庫
   saveToNotebaseLimitExceeded: 需要升級後才能儲存更多筆記庫內容
@@ -2842,6 +2907,7 @@ connectedApps:
       emptyFieldDescription: "「$1」是空的。"
       rejectedMessage: "沒存進去。墨墨的原話：$1"
       unknownWord: "墨墨詞庫裡沒有 $1"
+      partlySaved: "$1 個詞沒存進墨墨，其餘的存好了"
       notepadMissing: "雲詞本「$1」用不了了"
       notepadMissingDescription: "沒存進去。它可能被刪了，或者不在現在連接的墨墨帳號裡。到設定裡換一本。"
   settings:
@@ -3025,3 +3091,24 @@ manga:
     resetsOn: "$1 重置"
     expiresOn: "$1 過期"
     loadError: "無法載入額度，請稍後重試。"
+layoutCalls:
+  save: "儲存"
+  saved: "已儲存"
+  saveAllTo: "全部儲存到$1"
+  savePickedTo: "儲存所選到$1"
+  withCount: "$1 · $2 條"
+  namedPlace: "「$1」"
+  unknownWord: "墨墨詞庫裡沒有"
+  actionMissing: "找不到這個版式要跟隨的指令"
+  noFields: "版式裡的欄位和這個指令對不上"
+  invalidContent: "這一欄存不了這個內容"
+  notSavedToNotebase: "$1 條沒存進筆記庫"
+  previewSaved: "（範例）當時存的內容"
+  signIn:
+    title: "登入後才能儲存到筆記庫"
+    description: "登入後再點一次儲存。"
+    action: "去登入"
+  notebaseMissing:
+    title: "找不到這個版式要存的筆記庫"
+    description: "沒有儲存。請重新選一個筆記庫。"
+    action: "重新選"

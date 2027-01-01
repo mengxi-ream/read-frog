@@ -11,6 +11,14 @@ const DESTINATION_ICONS = {
   maimemo: maimemoIcon,
 } as const
 
+/**
+ * A destination's icon as an address any page can load: in a web page, a bare
+ * path would load from the page's site.
+ */
+export function getSaveDestinationIconUrl(destination: SaveDestination): string {
+  return normalizeLogoUrl(DESTINATION_ICONS[destination])
+}
+
 /** A destination's icon: Read Frog's for the Notebase, and each app's own. */
 export function SaveDestinationIcon({
   destination,
@@ -21,8 +29,7 @@ export function SaveDestinationIcon({
 }) {
   return (
     <img
-      // Made absolute: in a web page, a bare path would load from the page's site.
-      src={normalizeLogoUrl(DESTINATION_ICONS[destination])}
+      src={getSaveDestinationIconUrl(destination)}
       alt=""
       aria-hidden
       draggable={false}

@@ -9,7 +9,8 @@
  * lang-javascript.
  */
 
-import type { Extension } from "@codemirror/state"
+import type { ChangeDesc, EditorState, Extension } from "@codemirror/state"
+import type { DecorationSet, ViewUpdate } from "@codemirror/view"
 import type { LayoutCompletionSource } from "@read-frog/layout-engine/codemirror"
 import type {
   LayoutCssBudgetLimit,
@@ -20,7 +21,8 @@ import type { LayoutDiagnostic } from "@read-frog/layout-engine/editor"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
 import { closePercentBrace, liquid } from "@codemirror/lang-liquid"
 import { linter } from "@codemirror/lint"
-import { EditorState } from "@codemirror/state"
+import { EditorState as CodeMirrorState, StateEffect } from "@codemirror/state"
+import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view"
 import {
   createLayoutCompletionSource,
   fieldPills,
@@ -30,6 +32,7 @@ import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
 import { analyzeLayout, lintLayout } from "@read-frog/layout-engine/editor"
 import { ExternalChange } from "@uiw/react-codemirror"
 import { i18n } from "@/utils/i18n"
+import { analyzeLayoutCallUsage } from "@/utils/layout-calls/usage"
 import {
   createCustomActionLayoutHost,
   CUSTOM_ACTION_LAYOUT_HOST,
@@ -96,6 +99,112 @@ export function liquidLayoutFieldPills(getFields: () => readonly LiquidEditorFie
 }
 
 // ---------------------------------------------------------------------------
+// Id pills
+
+// A layout names a Notebase and its columns by id, so a rename breaks nothing;
+// an id says nothing to a reader, so each one the editor has a name for shows
+// as a pill with the name. The text keeps the id, and like a field pill it is
+// atomic. An id without a name (someone else's Notebase) stays as written.
+
+class IdPillWidget extends WidgetType {
+  constructor(
+    readonly id: string,
+    readonly label: string,
+  ) {
+    super()
+  }
+
+  override eq(other: IdPillWidget): boolean {
+    return other.id === this.id && other.label === this.label
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const pill = view.dom.ownerDocument.createElement("span")
+    pill.className = "cm-rf-id-pill"
+    pill.title = this.id
+    pill.textContent = this.label
+    return pill
+  }
+
+  override ignoreEvent(): boolean {
+    return false
+  }
+}
+
+const refreshIdPills = StateEffect.define()
+
+/** Rebuilds the id pills of `view` against its names: call it when they change. */
+export function refreshLayoutIdPills(view: EditorView): void {
+  view.dispatch({ effects: refreshIdPills.of(null) })
+}
+
+const idPillTheme = EditorView.baseTheme({
+  ".cm-rf-id-pill": {
+    padding: "0 0.3em",
+    borderRadius: "4px",
+    backgroundColor: "rgba(232, 185, 35, 0.24)",
+    fontFamily: "var(--font-sans, sans-serif)",
+  },
+})
+
+export function liquidLayoutIdPills(getNames: () => ReadonlyMap<string, string>): Extension {
+  const build = (
+    state: EditorState,
+    previous: DecorationSet,
+    changes: ChangeDesc | null,
+  ): DecorationSet => {
+    const source = state.doc.toString()
+    if (analyzeLayout(source).parseError) {
+      // Mid-edit the text often does not parse: keep the pills there were,
+      // minus any whose id changed.
+      return (changes ? previous.map(changes) : previous).update({
+        filter: (from, to, value) =>
+          state.sliceDoc(from, to) === (value.spec.widget as IdPillWidget).id,
+      })
+    }
+    const names = getNames()
+    return Decoration.set(
+      analyzeLayoutCallUsage(source).ids.flatMap((ref) => {
+        const label = names.get(ref.id)
+        return label === undefined
+          ? []
+          : [
+              Decoration.replace({ widget: new IdPillWidget(ref.id, label) }).range(
+                ref.from,
+                ref.to,
+              ),
+            ]
+      }),
+    )
+  }
+
+  const plugin = ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+
+      constructor(view: EditorView) {
+        this.decorations = build(view.state, Decoration.none, null)
+      }
+
+      update(update: ViewUpdate) {
+        const refresh = update.transactions.some((tr) =>
+          tr.effects.some((effect) => effect.is(refreshIdPills)),
+        )
+        if (update.docChanged || refresh) {
+          this.decorations = build(update.state, this.decorations, update.changes)
+        }
+      }
+    },
+    {
+      decorations: (value) => value.decorations,
+      provide: (self) =>
+        EditorView.atomicRanges.of((view) => view.plugin(self)?.decorations ?? Decoration.none),
+    },
+  )
+  return [plugin, idPillTheme]
+}
+
+// ---------------------------------------------------------------------------
 // Diagnostics
 
 const LINT_KEY = "options.selectionToolbar.customActions.form.layout.lint"
@@ -133,6 +242,13 @@ const LINT_MESSAGES: Record<LayoutLintCode, (params: string[]) => string> = {
   typeAnswerFilterNotLast: () => i18n.t(`${LINT_KEY}.typeAnswerFilterNotLast`),
   typeAnswerFilterInAttribute: () => i18n.t(`${LINT_KEY}.typeAnswerFilterInAttribute`),
   typeAnswerUnsupported: () => i18n.t(`${LINT_KEY}.typeAnswerUnsupported`),
+  unknownFunction: ([name = ""]) => i18n.t(`${LINT_KEY}.unknownFunction`, [name]),
+  functionWrongFilter: ([name = "", filter = ""]) =>
+    i18n.t(`${LINT_KEY}.functionWrongFilter`, [name, filter]),
+  functionMissingParam: ([name = "", param = ""]) =>
+    i18n.t(`${LINT_KEY}.functionMissingParam`, [name, param]),
+  functionUnknownParam: ([name = "", param = ""]) =>
+    i18n.t(`${LINT_KEY}.functionUnknownParam`, [name, param]),
   tooLong: ([maxLength = ""]) => i18n.t(`${LINT_KEY}.tooLong`, [maxLength]),
   fieldNotShown: ([name = ""]) => i18n.t(`${LINT_KEY}.fieldNotShown`, [name]),
   reservedFieldName: ([name = ""]) => i18n.t(`${LINT_KEY}.reservedFieldName`, [name]),
@@ -196,7 +312,7 @@ export function liquidLayoutLinter(options: {
  * rewrites (their callers check the cap themselves).
  */
 export function layoutLengthLimit(maxLength: number, onReject: () => void): Extension {
-  return EditorState.transactionFilter.of((tr) => {
+  return CodeMirrorState.transactionFilter.of((tr) => {
     if (!tr.docChanged || tr.annotation(ExternalChange)) return tr
     const length = tr.newDoc.length
     if (length <= maxLength || length <= tr.startState.doc.length) return tr

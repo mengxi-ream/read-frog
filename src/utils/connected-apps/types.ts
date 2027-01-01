@@ -133,13 +133,19 @@ export interface ConnectedAppSaveSuccess {
   /** The Maimemo notepad's title as the save found it, which a rename in Maimemo changes. */
   notepadTitle?: string
   /**
-   * Notes the app didn't take, though it took or already had others: their
-   * indexes in the payload, and why. That is the app's own failure when there
-   * was one, which stopped the rest, else the first note it refused. Only
-   * Anki saves note by note. A save that neither took nor already had any
-   * fails instead.
+   * Notes (or words) the app didn't take, though it took or already had
+   * others: their indexes in the payload, and why. That is the app's own
+   * failure when there was one, which stopped the rest, else the first one it
+   * refused: Anki saves note by note, and Maimemo leaves out the words its
+   * dictionary lacks. A save that neither took nor already had any fails
+   * instead.
    */
-  notSaved?: { noteIndexes: number[]; error: ConnectedAppError }
+  notSaved?: {
+    noteIndexes: number[]
+    /** From an app that saves words: the ones it didn't take, each once, in the order sent. */
+    words?: string[]
+    error: ConnectedAppError
+  }
 }
 
 export type ConnectedAppSaveResult =

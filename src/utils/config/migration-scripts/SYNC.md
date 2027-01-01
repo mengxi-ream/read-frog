@@ -93,10 +93,14 @@ device may hold though nobody chose it.
   website's guide sets; the provider a feature starts on) has a rule of its
   own in `isUnchosenSetting`. Extend the rule when a new start is added.
 - **A new built-in action, or a new button of the selection toolbar's own**:
-  a parse puts its id at the end of every stored `selectionToolbar.order`.
-  List that order (the old one with the new id last) as one the toolbar's
-  order has started with, beside the order a new install starts with. A test
-  fails when the toolbar's items change.
+  a parse gives its id a place in every stored `selectionToolbar.order`: a
+  built-in action after the item before it in the default order, a button at
+  the end. List that order (the old one with the new id placed so) as one the
+  toolbar's order has started with, beside the order a new install starts
+  with when that is another. A test fails when the toolbar's
+  items change. The migration leaves the order alone, and gives the action
+  the state a new install has: a value it took from another field would go
+  up as the user's.
 
 ### A value older builds must not misread
 
@@ -456,12 +460,20 @@ These are how sync behaves today, accepted as they are.
     later one's stays, whichever the user arranged with more care.
   - An action a device lacks (one it could not take from the cloud) drops out
     of the order when the order changes on that device, and ends last on the
-    others.
+    others. A built-in action that device's build does not have drops out the
+    same way; on the others it goes back after the item before it in the
+    default order.
   - An order changed while the Beta was off is not sent once the device has
     counted its settings, and the next order from the cloud replaces it.
   - Actions the cloud's order does not name go after the ones it names, in
-    the order each device lists them. Two devices can differ in those until
-    the order changes on one of them.
+    the order each device lists them (a built-in action: after the item before
+    it in the default order). Two devices can differ in those until the order
+    changes on one of them.
+- **The selection toolbar's "more" menu goes whole too**
+  (`selectionToolbar.unpinned`). A build that does not have a built-in action
+  holds a list without it. So a newer built-in action the user moved into the
+  menu is back on the toolbar once a pin changes on a device with such a
+  build, and stays there until it is moved into the menu again.
 - **A provider comes without its API key.** A feature set to a provider on one
   device runs on the other only once the key is entered there.
 - **A value a build cannot store waits for the update.** That device keeps

@@ -8,7 +8,10 @@ import {
   getAnkiSetupProblem,
   getAnkiSourceFieldName,
   getEffectiveSaveDestination,
+  getMaimemoWordFieldChoices,
   getUndecidedAnkiFieldIds,
+  getValidAnkiMappings,
+  matchAnkiFieldsByName,
   pickDefaultMaimemoNotepad,
   withConnectedAppTurnedOff,
   withUndecidedAnkiFieldsSkipped,
@@ -25,6 +28,16 @@ const dictionary = {
     field("default-dictionary-definition", "Definition"),
     field("default-dictionary-context", "Sentence"),
     field("default-dictionary-context-term", "Sentence term"),
+  ],
+}
+
+// Sentence Analysis (with Vocabulary): its marks and its words are JSON.
+const sentenceWithWords = {
+  outputSchema: [
+    field("default-sentence-analysis-sentence", "Sentence"),
+    field("default-sentence-analysis-annotations", "Annotations"),
+    field("default-sentence-analysis-translation", "Translation"),
+    field("default-sentence-analysis-words", "Words"),
   ],
 }
 
@@ -71,12 +84,119 @@ describe("default Anki settings", () => {
     ])
   })
 
+  it("leaves out the words of Sentence Analysis (with Vocabulary), JSON as well", () => {
+    const settings = createDefaultAnkiSettings(sentenceWithWords, names)
+    expect(settings.createdModelFields).toEqual(["Sentence", "Translation", "Source"])
+    expect(settings.mappings.map((mapping) => mapping.fieldId)).toEqual([
+      "default-sentence-analysis-sentence",
+      "default-sentence-analysis-translation",
+      ANKI_ORIGIN_FIELD_ID,
+    ])
+    expect(settings.skippedFieldIds).toEqual([
+      "default-sentence-analysis-annotations",
+      "default-sentence-analysis-words",
+    ])
+    expect(getUndecidedAnkiFieldIds(sentenceWithWords, settings)).toEqual([])
+  })
+
   it("calls a field the action gained since undecided", () => {
     const settings = createDefaultAnkiSettings(dictionary, names)
     const grown = { outputSchema: [...dictionary.outputSchema, field("synonyms", "Synonyms")] }
 
     expect(getUndecidedAnkiFieldIds(dictionary, settings)).toEqual([])
     expect(getUndecidedAnkiFieldIds(grown, settings)).toEqual(["synonyms"])
+  })
+})
+
+describe("a note type of the reader's own", () => {
+  it("takes each field into its namesake, whatever the case", () => {
+    expect(matchAnkiFieldsByName(dictionary, "Source", ["term", "SENTENCE", "Source"])).toEqual({
+      mappings: [
+        { fieldId: "default-dictionary-term", ankiField: "term" },
+        { fieldId: "default-dictionary-context", ankiField: "SENTENCE" },
+        { fieldId: ANKI_ORIGIN_FIELD_ID, ankiField: "Source" },
+      ],
+      skippedFieldIds: ["default-dictionary-context-term"],
+    })
+  })
+
+  it("leaves out the JSON that has no namesake, and the other fields undecided", () => {
+    const settings = {
+      enabled: true,
+      deckName: "Default",
+      modelName: "Basic",
+      ...matchAnkiFieldsByName(sentenceWithWords, "Source", ["Front", "Back"]),
+    }
+    expect(settings.mappings).toEqual([])
+    expect(settings.skippedFieldIds).toEqual([
+      "default-sentence-analysis-annotations",
+      "default-sentence-analysis-words",
+    ])
+    expect(getUndecidedAnkiFieldIds(sentenceWithWords, settings)).toEqual([
+      "default-sentence-analysis-sentence",
+      "default-sentence-analysis-translation",
+      ANKI_ORIGIN_FIELD_ID,
+    ])
+  })
+
+  // What the words field is called in a UI language (単語, 단어, Từ mới) is
+  // what note types there call the field for the word itself: a namesake is
+  // no field made for the list.
+  const wordsIn = (name: string) => ({
+    outputSchema: sentenceWithWords.outputSchema.map((output) =>
+      output.id === "default-sentence-analysis-words" ? field(output.id, name) : output,
+    ),
+  })
+
+  it.each([
+    ["English", "Words", ["Words", "Meaning", "Example"]],
+    ["Japanese", "単語", ["単語", "意味", "例文"]],
+    ["Korean", "단어", ["단어", "뜻", "예문"]],
+    ["Vietnamese", "Từ mới", ["Từ mới", "Nghĩa", "Ví dụ"]],
+  ])(
+    "saves a card's marks into a field the reader named after them, a list of words into none (%s)",
+    (_, wordsName, noteType) => {
+      expect(
+        matchAnkiFieldsByName(wordsIn(wordsName), "Source", [...noteType, "annotations"]),
+      ).toEqual({
+        mappings: [{ fieldId: "default-sentence-analysis-annotations", ankiField: "annotations" }],
+        skippedFieldIds: ["default-sentence-analysis-words"],
+      })
+    },
+  )
+
+  it("still saves a list of words where the reader puts it", () => {
+    const action = wordsIn("単語")
+    const noteType = ["単語", "意味", "例文"]
+    const picked = { fieldId: "default-sentence-analysis-words", ankiField: "単語" }
+    const settings = {
+      enabled: true,
+      deckName: "Default",
+      modelName: "語彙",
+      mappings: [picked],
+    }
+
+    expect(getValidAnkiMappings(action, settings, noteType)).toEqual([picked])
+    expect(getUndecidedAnkiFieldIds(action, settings)).not.toContain(picked.fieldId)
+  })
+})
+
+describe("the field Maimemo takes the word from", () => {
+  const ids = (fields: ReadonlyArray<{ id: string }>) => fields.map(({ id }) => id)
+
+  it("can be any but a list of words, which is no word", () => {
+    expect(ids(getMaimemoWordFieldChoices(sentenceWithWords))).toEqual([
+      "default-sentence-analysis-sentence",
+      "default-sentence-analysis-annotations",
+      "default-sentence-analysis-translation",
+    ])
+    expect(ids(getMaimemoWordFieldChoices(dictionary))).toEqual(ids(dictionary.outputSchema))
+  })
+
+  it("still lists a list of words the reader picked before", () => {
+    expect(
+      ids(getMaimemoWordFieldChoices(sentenceWithWords, "default-sentence-analysis-words")),
+    ).toEqual(ids(sentenceWithWords.outputSchema))
   })
 })
 
@@ -208,7 +328,7 @@ describe("buildAnkiSavePayload", () => {
 })
 
 describe("buildMaimemoSavePayload", () => {
-  it("takes the term field's word from each result, once", () => {
+  it("takes the term field's word from each result, once, and says which results hold it", () => {
     expect(
       buildMaimemoSavePayload(
         dictionary,
@@ -216,7 +336,10 @@ describe("buildMaimemoSavePayload", () => {
         "np1",
         [{ Term: " apple " }, { Term: "apple" }, { Term: "" }, { Term: "pear" }],
       ),
-    ).toEqual({ app: "maimemo", notepadId: "np1", words: ["apple", "pear"] })
+    ).toEqual({
+      payload: { app: "maimemo", notepadId: "np1", words: ["apple", "pear"] },
+      resultIndexes: [[0, 1], [3]],
+    })
   })
 
   it("takes the field the reader picked", () => {
@@ -227,7 +350,7 @@ describe("buildMaimemoSavePayload", () => {
         { enabled: true, notepadId: "np1", notepadTitle: "N", wordFieldId: "a" },
         "np1",
         [{ Phrase: "look up", Notes: "x" }],
-      ).words,
+      ).payload.words,
     ).toEqual(["look up"])
   })
 })

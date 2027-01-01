@@ -1277,6 +1277,62 @@ options:
           confirm: 削除
           cancel: キャンセル
         layout:
+          calls:
+            menu: "機能"
+            menuSave: "保存先"
+            menuRead: "読み取り"
+            fnFollowAction: "ほかのアクションと同じ保存先"
+            fnLevel: "言語レベル"
+            fnSavedBefore: "以前に保存したもの"
+            maimemoHint: "notepad の後に単語帳の ID を書いてください。先にいずれかのアクションの「保存先」で単語帳を選ぶと、ここに自動で入ります。"
+            levelLabel: "あなたのレベル："
+            dialogAddTitle: "保存ボタンを挿入"
+            dialogFindTitle: "「以前に保存したもの」を挿入"
+            repickTitle: "Notebase を選び直す"
+            repickDescription: "このレイアウトが使う Notebase はあなたのアカウントにありません。自分の Notebase を選び、列を 1 つずつ対応させてください。"
+            saveWhat: "保存する内容"
+            findWhat: "調べる内容"
+            eachOf: "「$1」の各項目"
+            wholeResult: "結果全体"
+            toNotebase: "保存先の Notebase"
+            inNotebase: "調べる Notebase"
+            mapping: "フィールドの対応"
+            mappingSummary: "保存 $1 · 保存しない $2"
+            findSummary: "使う $1 · 使わない $2"
+            notUsed: "使わない"
+            itemContent: "各項目の内容"
+            resultContent: "結果の内容"
+            layoutContent: "レイアウトが保存する内容"
+            notebaseField: "Notebase のフィールド"
+            selection: "原文"
+            selectionExample: "選択したテキスト"
+            markSaved: "以前に保存したものを示す"
+            markSavedDescription: "下に当時の「$1」を表示します。もう一度保存することもできます"
+            markSavedPlain: "下にその旨を表示します。もう一度保存することもできます"
+            saveAll: "「すべて保存」ボタンを追加"
+            saveAllDescription: "リストの最後に置き、未保存のものをまとめて保存します"
+            insert: "挿入"
+            apply: "適用"
+            findColumn: "調べる列"
+            showColumn: "表示する列"
+            savedBeforeLabel: "以前の保存："
+            signInFirst: "Notebase を選ぶにはログインしてください"
+            loadFailed: "Notebase またはそのフィールドを読み込めませんでした"
+            retry: "再試行"
+            uses: "このレイアウトが使うもの："
+            useLevel: "$1のレベルを読み取る"
+            useFind: "「$1」からこれらの単語の「$2」を読み取る"
+            useFindPlain: "「$1」にこれらの単語があるかを読み取る"
+            useAdd: "クリックで「$1」に保存"
+            useFollow: "クリックで「$1」の設定どおりに保存"
+            useAnki: "クリックで Anki のデッキ「$1」に保存"
+            useMaimemo: "クリックで Maimemo の単語帳に保存"
+            useComputedRead: "ほかの内容も読み取ります（関数名をレイアウトが組み立てるため、ここには表示できません）"
+            useComputedSave: "クリックでほかの場所にも保存します（関数名をレイアウトが組み立てるため、ここには表示できません）"
+            notebaseMissing: "読み取りと保存 · この Notebase が見つかりません"
+            notebaseMissingRead: "読み取り · この Notebase が見つかりません"
+            notebaseMissingSave: "保存 · この Notebase が見つかりません"
+            pickAgain: "選び直す"
           title: レイアウト
           description: ポップアップでの結果の表示方法です。HTML と Liquid で記述し、回答のストリーミングに合わせてフィールドが埋まります。
           reset: デフォルトに戻す
@@ -1347,6 +1403,10 @@ options:
             tooLong: このレイアウトは $1 文字を超えているため保存できません。
             fieldNotShown: 「$1」はこのレイアウトに表示されません。
             reservedFieldName: フィールド名「$1」はレイアウトの予約名です。フィールドの名前を変更してください。
+            unknownFunction: "「$1」という関数はありません。"
+            functionWrongFilter: "「$1」は $2 フィルターで呼び出します。"
+            functionMissingParam: "「$1」には $2 が必要です。このままでは何も起こりません。"
+            functionUnknownParam: "「$1」は「$2」を受け取りません。無視されます。"
           cssLimit:
             blockDepth: ブロックの入れ子が $1 段を超えています
             parenDepth: 括弧の入れ子が $1 段を超えています
@@ -1506,6 +1566,10 @@ options:
           fieldMemoryTipsDescription: "語を覚えるためのコツ：最大 3 個、1 行に 1 つずつ、それぞれ技法名とコロンで始める（例：語の構成：…）。本当に役立つものがなければ空文字列。"
           fieldDifficulty: "難易度"
           fieldDifficultyDescription: "推定 CEFR 難易度：A1、A2、B1、B2、C1、C2。"
+        sentenceAnalysisWords:
+          name: "構文解析（単語つき）"
+          description: "訳文の下に単語を一覧表示し、辞書の保存先へ 1 つずつ、またはまとめて保存できます"
+          fieldWords: "単語"
         sentenceAnalysis:
           name: "構文解析"
           description: "長い文を先生のように書き込み、骨組み・節・つまずきやすい所をひと目で示す"
@@ -2452,6 +2516,7 @@ action:
   saveToNotebaseSaving: 保存中...
   saveToNotebaseSuccess: Notebase に保存しました
   saveToNotebaseFailed: Notebase への保存に失敗しました
+  saveToNotebaseNoAnswer: "サーバーから応答がありません。保存されている可能性があります。もう一度お試しください。"
   saveToNotebaseLoginRequired: Notebase に保存するには readfrog.app にログインしてください
   saveToNotebaseAccessDenied: このアカウントでは選択した Notebase にアクセスできません
   saveToNotebaseLimitExceeded: さらに Notebase ノートを保存するにはアップグレードが必要です
@@ -2837,6 +2902,7 @@ connectedApps:
       emptyFieldDescription: "「$1」が空です。"
       rejectedMessage: "保存されていません。Maimemo のメッセージ：$1"
       unknownWord: "Maimemo の辞書に「$1」がありません"
+      partlySaved: "$1 語は Maimemo に保存されませんでした。残りは保存済みです"
       notepadMissing: "単語帳「$1」に保存できません"
       notepadMissingDescription: "保存されていません。削除されたか、いま接続している Maimemo のアカウントにない可能性があります。設定で別の単語帳を選んでください。"
   settings:
@@ -3020,3 +3086,24 @@ manga:
     resetsOn: "$1 にリセット"
     expiresOn: "$1 に失効"
     loadError: "利用枠を読み込めませんでした。しばらくしてから再試行してください。"
+layoutCalls:
+  save: "保存"
+  saved: "保存済み"
+  saveAllTo: "すべて$1に保存"
+  savePickedTo: "選択した項目を$1に保存"
+  withCount: "$1 · $2 件"
+  namedPlace: "「$1」"
+  unknownWord: "Maimemo の辞書にありません"
+  actionMissing: "このレイアウトが従うアクションが見つかりません"
+  noFields: "レイアウトのフィールドがこのアクションと一致しません"
+  invalidContent: "この列にはこの内容を保存できません"
+  notSavedToNotebase: "$1 件を Notebase に保存できませんでした"
+  previewSaved: "サンプル：以前に保存した内容"
+  signIn:
+    title: "Notebase に保存するにはログインしてください"
+    description: "ログイン後、もう一度「保存」を押してください。"
+    action: "ログイン"
+  notebaseMissing:
+    title: "このレイアウトの保存先の Notebase が見つかりません"
+    description: "保存されていません。Notebase を選び直してください。"
+    action: "選び直す"

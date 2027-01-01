@@ -1,6 +1,10 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { LayoutStatus } from "@read-frog/layout-engine/contract"
-import type { LayoutRenderReport, LayoutWarnCode } from "@read-frog/layout-engine/dom"
+import type {
+  LayoutCallsOptions,
+  LayoutRenderReport,
+  LayoutWarnCode,
+} from "@read-frog/layout-engine/dom"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { SelectionToolbarCustomActionOutputField } from "@/types/config/selection-toolbar"
 import type { ReadAloudSource } from "@/utils/read-aloud/language"
@@ -47,6 +51,10 @@ interface CustomActionLayoutViewProps {
   // another in order, once the answer is done. Off in the options preview,
   // which only shows the layout.
   autoplay?: boolean
+  // What runs the functions the layout calls. Left out where a card is only
+  // shown (a chat's copy of one): its reads give nothing and its save
+  // triggers stay hidden.
+  calls?: LayoutCallsOptions
   className?: string
   onRenderInfo?: (info: CustomActionLayoutRenderInfo) => void
 }
@@ -77,6 +85,7 @@ export function CustomActionLayoutView({
   theme,
   speakSurface,
   autoplay = false,
+  calls,
   className,
   onRenderInfo,
 }: CustomActionLayoutViewProps) {
@@ -126,6 +135,7 @@ export function CustomActionLayoutView({
         status={status}
         fallbackSources={FALLBACK_SOURCES}
         speak={speak}
+        calls={calls}
         math={loadLayoutMath}
         onReport={handleReport}
         onWarn={logLayoutWarning}

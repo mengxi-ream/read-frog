@@ -1,4 +1,5 @@
 import type { LayoutSampleDataEditing } from "./layout-preview"
+import type { ResetTarget } from "./reset-layout"
 import type { LiquidCodeEditorHandle } from "@/components/ui/liquid-code-editor"
 import type {
   SelectionToolbarCustomAction,
@@ -23,6 +24,7 @@ import {
   IconVolume,
 } from "@tabler/icons-react"
 import { useSelector } from "@tanstack/react-store"
+import { useAtomValue } from "jotai"
 import { lazy, Suspense, useDeferredValue, useMemo, useRef, useState } from "react"
 import { useFieldContext } from "@/components/form/form-context"
 import { useAutosaveContext } from "@/components/form/use-autosave"
@@ -67,19 +69,23 @@ import {
 } from "@/components/ui/base-ui/popover"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { MAX_CUSTOM_ACTION_LAYOUT_LENGTH } from "@/types/config/selection-toolbar"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { analyzeLayoutCallUsage, replaceLayoutIds } from "@/utils/layout-calls/usage"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
+import { layoutSampleValues, syncLayoutSampleData } from "@/utils/layout-host/sample"
 import {
-  buildDictionaryActionLayout,
-  buildImproveWritingActionLayout,
-  buildSentenceAnalysisActionLayout,
   isDictionaryShaped,
   isImproveWritingShaped,
   isSentenceAnalysisShaped,
 } from "@/utils/layout-host/slots"
 import { CUSTOM_ACTION_LAYOUT_SECTION_ID } from "@/utils/navigation"
 import { withForm } from "./form"
+import { LayoutCallMenu } from "./layout-call-menu"
+import { LayoutCallUsageList } from "./layout-call-usage"
 import { LayoutPreview } from "./layout-preview"
+import { getResetLayout } from "./reset-layout"
+import { useLayoutNotebases } from "./use-layout-notebases"
 
 type Field = SelectionToolbarCustomActionOutputField
 
@@ -252,10 +258,12 @@ function SyntaxHelp({ example }: { example: string }) {
 function LayoutToolbar({
   source,
   outputSchema,
+  sampleValues,
   editor,
 }: {
   source: string
   outputSchema: Field[]
+  sampleValues: Readonly<Record<string, string>>
   editor: React.RefObject<LiquidCodeEditorHandle | null>
 }) {
   return (
@@ -307,6 +315,12 @@ function LayoutToolbar({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <LayoutCallMenu
+        source={source}
+        outputSchema={outputSchema}
+        sampleValues={sampleValues}
+        editor={editor}
+      />
       <div className="ml-auto">
         <SyntaxHelp example={outputSchema[0]?.name ?? "name"} />
       </div>
@@ -320,6 +334,8 @@ function LayoutToolbar({
 interface LayoutEditorPaneProps {
   value: string
   outputSchema: Field[]
+  /** The preview's sample answer, by field name. */
+  sampleValues: Readonly<Record<string, string>>
   onChange: (value: string) => void
   onBlur: () => void
   onCompositionStart: () => void
@@ -331,6 +347,7 @@ interface LayoutEditorPaneProps {
 function LayoutEditorPane({
   value,
   outputSchema,
+  sampleValues,
   onChange,
   onBlur,
   onCompositionStart,
@@ -345,16 +362,30 @@ function LayoutEditorPane({
     () => getUnusedFields(analyzedValue, outputSchema),
     [analyzedValue, outputSchema],
   )
+  const usage = useMemo(() => analyzeLayoutCallUsage(analyzedValue), [analyzedValue])
+  // The Notebases the layout names: their names for the editor, and whether
+  // each is the reader's. Not asked for while the layout names none.
+  const notebaseIds = useMemo(
+    () => [...new Set(usage.ids.flatMap((ref) => (ref.role === "notebase" ? [ref.id] : [])))],
+    [usage],
+  )
+  const notebases = useLayoutNotebases(notebaseIds, notebaseIds.length > 0)
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-      <LayoutToolbar source={value} outputSchema={outputSchema} editor={editor} />
+      <LayoutToolbar
+        source={value}
+        outputSchema={outputSchema}
+        sampleValues={sampleValues}
+        editor={editor}
+      />
       <div className="min-h-0 min-w-0 flex-1">
         <Suspense fallback={<Skeleton className="h-full min-h-60" />}>
           <LiquidCodeEditor
             handleRef={editor}
             value={value}
             fields={outputSchema}
+            idNames={notebases.names}
             maxLength={MAX_CUSTOM_ACTION_LAYOUT_LENGTH}
             onChange={(next) => {
               setLimitHit(false)
@@ -379,6 +410,21 @@ function LayoutEditorPane({
         </p>
       )}
       {value.trim() === "" && <p className="text-sm text-muted-foreground">{t("emptyNotice")}</p>}
+      <LayoutCallUsageList
+        usage={usage}
+        notebases={notebases}
+        onReplaceIds={(replacements, notebaseId) =>
+          onChange(
+            replaceLayoutIds(
+              value,
+              analyzeLayoutCallUsage(value).ids.filter(
+                (ref) => ref.id === notebaseId || ref.notebaseId === notebaseId,
+              ),
+              replacements,
+            ),
+          )
+        }
+      />
       {unusedFields.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted-foreground">{t("unusedFields")}</span>
@@ -403,8 +449,6 @@ function LayoutEditorPane({
 
 // ---------------------------------------------------------------------------
 // Restore default
-
-type ResetTarget = "fieldList" | "dictionary" | "sentenceAnalysis" | "improveWriting"
 
 function ResetMenu({
   outputSchema,
@@ -471,19 +515,6 @@ function ResetConfirmDialog({
   )
 }
 
-function getResetLayout(target: ResetTarget, outputSchema: Field[]): string {
-  switch (target) {
-    case "dictionary":
-      return buildDictionaryActionLayout(outputSchema) ?? DEFAULT_LAYOUT
-    case "sentenceAnalysis":
-      return buildSentenceAnalysisActionLayout(outputSchema) ?? DEFAULT_LAYOUT
-    case "improveWriting":
-      return buildImproveWritingActionLayout(outputSchema) ?? DEFAULT_LAYOUT
-    default:
-      return DEFAULT_LAYOUT
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Editable layout (custom actions)
 
@@ -525,6 +556,14 @@ function EditableLayoutField({
   const setLayout = (next: string, immediate = false) => {
     autosave.edit(() => field.handleChange(next), { immediate })
   }
+
+  // What the preview shows, which a snippet's dialog reads a list's items from.
+  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
+  const sampleValues = useMemo(
+    () =>
+      layoutSampleValues(syncLayoutSampleData(sampleData, outputSchema, targetCode), outputSchema),
+    [sampleData, outputSchema, targetCode],
+  )
 
   const previewProps = {
     source: previewSource,
@@ -580,6 +619,7 @@ function EditableLayoutField({
               <LayoutEditorPane
                 value={value}
                 outputSchema={outputSchema}
+                sampleValues={sampleValues}
                 onChange={(next) => setLayout(next)}
                 onBlur={() => {
                   field.handleBlur()

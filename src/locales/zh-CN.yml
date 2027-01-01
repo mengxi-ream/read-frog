@@ -1282,6 +1282,62 @@ options:
           confirm: 删除
           cancel: 取消
         layout:
+          calls:
+            menu: "功能"
+            menuSave: "保存到"
+            menuRead: "读取"
+            fnFollowAction: "跟随某个指令"
+            fnLevel: "语言水平"
+            fnSavedBefore: "以前存过的"
+            maimemoHint: "把云词本的 ID 填在 notepad 后面。先在「保存到」里为任意指令选好云词本，这里就会自动填上。"
+            levelLabel: "你的水平："
+            dialogAddTitle: "插入保存按钮"
+            dialogFindTitle: "插入「以前存过的」"
+            repickTitle: "重新选笔记库"
+            repickDescription: "这个版式用的笔记库不在你的账号里。选一个你自己的，再把每一列对上。"
+            saveWhat: "保存什么"
+            findWhat: "查什么"
+            eachOf: "「$1」里的每一条"
+            wholeResult: "整份结果"
+            toNotebase: "存到笔记库"
+            inNotebase: "在哪个笔记库里找"
+            mapping: "字段映射"
+            mappingSummary: "存 $1 · 不存 $2"
+            findSummary: "用 $1 · 不用 $2"
+            notUsed: "不用"
+            itemContent: "每一条里的内容"
+            resultContent: "结果里的内容"
+            layoutContent: "版式里存的内容"
+            notebaseField: "笔记库字段"
+            selection: "原文"
+            selectionExample: "选中的文字"
+            markSaved: "标出以前存过的"
+            markSavedDescription: "在下面显示当时的「$1」，仍然可以再存"
+            markSavedPlain: "在下面标明，仍然可以再存"
+            saveAll: "加「全部保存」按钮"
+            saveAllDescription: "放在列表最后，一次存完还没存的"
+            insert: "插入"
+            apply: "应用"
+            findColumn: "查找的列"
+            showColumn: "显示的列"
+            savedBeforeLabel: "以前存过："
+            signInFirst: "登录后才能选笔记库"
+            loadFailed: "笔记库或其字段加载失败"
+            retry: "重试"
+            uses: "这个版式会用到："
+            useLevel: "读取$1水平"
+            useFind: "读取「$1」里这几个词的「$2」"
+            useFindPlain: "读取「$1」里有没有这几个词"
+            useAdd: "点击后存到「$1」"
+            useFollow: "点击后按「$1」的设置保存"
+            useAnki: "点击后存到 Anki 牌组「$1」"
+            useMaimemo: "点击后存到墨墨云词本"
+            useComputedRead: "还会读取别的内容，这里列不出：函数名是版式拼出来的"
+            useComputedSave: "点击后还会存到别处，这里列不出：函数名是版式拼出来的"
+            notebaseMissing: "读取和保存 · 找不到这个笔记库"
+            notebaseMissingRead: "读取 · 找不到这个笔记库"
+            notebaseMissingSave: "保存 · 找不到这个笔记库"
+            pickAgain: "重新选"
           title: 版式
           description: 结果在弹窗中的显示方式。使用 HTML + Liquid，字段会随回答流式填入。
           reset: 恢复默认
@@ -1352,6 +1408,10 @@ options:
             tooLong: 版式超过 $1 个字符，无法保存。
             fieldNotShown: 「$1」未在此版式中显示。
             reservedFieldName: 字段名「$1」是版式保留名，请重命名该字段。
+            unknownFunction: "没有名为「$1」的函数。"
+            functionWrongFilter: "「$1」要用 $2 过滤器调用。"
+            functionMissingParam: "「$1」缺少 $2，这样写不会起作用。"
+            functionUnknownParam: "「$1」不接受「$2」，这一项会被忽略。"
           cssLimit:
             blockDepth: 块嵌套超过 $1 层
             parenDepth: 括号嵌套超过 $1 层
@@ -1511,6 +1571,10 @@ options:
           fieldMemoryTipsDescription: "帮助记住词条的方法：最多 3 条，每条一行，以技巧名和冒号开头（如 词根词缀：…）；没有真正有用的就返回空字符串。"
           fieldDifficulty: 难度
           fieldDifficultyDescription: 预估 CEFR 难度等级：A1、A2、B1、B2、C1 或 C2。
+        sentenceAnalysisWords:
+          name: "长难句分析（含生词）"
+          description: "在译文下面列出生词，可以逐个或一起保存到「词典」存的地方"
+          fieldWords: "生词"
         sentenceAnalysis:
           name: "长难句分析"
           description: "像老师一样批注长难句：主干、从句和难点一目了然"
@@ -2457,6 +2521,7 @@ action:
   saveToNotebaseSaving: 保存中...
   saveToNotebaseSuccess: 已保存到笔记库
   saveToNotebaseFailed: 保存到笔记库失败
+  saveToNotebaseNoAnswer: "服务器没有回应，可能已经存好了。请再试一次。"
   saveToNotebaseLoginRequired: 请先在 readfrog.app 登录后再保存到笔记库
   saveToNotebaseAccessDenied: 当前账号无法访问选中的笔记库
   saveToNotebaseLimitExceeded: 需要升级后才能保存更多笔记库内容
@@ -2842,6 +2907,7 @@ connectedApps:
       emptyFieldDescription: "「$1」是空的。"
       rejectedMessage: "没存进去。墨墨的原话：$1"
       unknownWord: "墨墨词库里没有 $1"
+      partlySaved: "$1 个词没存进墨墨，其余的存好了"
       notepadMissing: "云词本「$1」用不了了"
       notepadMissingDescription: "没存进去。它可能被删了，或者不在现在连接的墨墨账号里。去设置里换一本。"
   settings:
@@ -3025,3 +3091,24 @@ manga:
     resetsOn: "$1 重置"
     expiresOn: "$1 过期"
     loadError: "无法加载额度，请稍后重试。"
+layoutCalls:
+  save: "保存"
+  saved: "已保存"
+  saveAllTo: "全部保存到$1"
+  savePickedTo: "保存所选到$1"
+  withCount: "$1 · $2 条"
+  namedPlace: "「$1」"
+  unknownWord: "墨墨词库里没有"
+  actionMissing: "找不到这个版式要跟随的指令"
+  noFields: "版式里的字段和这个指令对不上"
+  invalidContent: "这一列存不了这个内容"
+  notSavedToNotebase: "$1 条没存进笔记库"
+  previewSaved: "（示例）当时存的内容"
+  signIn:
+    title: "登录后才能保存到笔记库"
+    description: "登录后再点一次保存。"
+    action: "去登录"
+  notebaseMissing:
+    title: "找不到这个版式要存的笔记库"
+    description: "没有保存。请重新选一个笔记库。"
+    action: "重新选"

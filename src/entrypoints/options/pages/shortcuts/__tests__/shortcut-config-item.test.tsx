@@ -84,14 +84,17 @@ describe("shortcut bindings", () => {
       "translation-hub-shortcut",
       getActionShortcutId("default-dictionary"),
       getActionShortcutId("default-sentence-analysis"),
+      getActionShortcutId("default-sentence-analysis-with-words"),
       getActionShortcutId("default-improve-writing"),
       getActionShortcutId("custom-1"),
       "side-panel-shortcut",
       "side-panel-translate-shortcut",
     ])
-    expect(
-      bindings.find((binding) => binding.id === getActionShortcutId("custom-1"))?.shortcut,
-    ).toBe("")
+    // A custom action starts without a key, and so does the built-in one that
+    // starts off.
+    for (const id of ["custom-1", "default-sentence-analysis-with-words"]) {
+      expect(bindings.find((binding) => binding.id === getActionShortcutId(id))?.shortcut).toBe("")
+    }
   })
 
   it("lists the hover translation shortcut only while hover translation uses it", () => {

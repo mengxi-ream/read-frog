@@ -123,6 +123,10 @@ vi.mock("../custom-action-content", () => ({
     </>
   ),
 }))
+// Gone with the card: what its layout's triggers would call.
+vi.mock("../layout-calls/use-layout-calls", () => ({
+  useLayoutCalls: () => ({ run: async () => [] }),
+}))
 vi.mock("../use-save-to-notebase", () => ({
   useSaveToNotebase: () => ({
     save: mocks.save,

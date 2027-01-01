@@ -15,21 +15,35 @@ export function getConnectedAppPlace(
   return (app === "anki" ? action.anki?.deckName : action.maimemo?.notepadTitle) ?? ""
 }
 
+/**
+ * What a save sends, and which results each of its notes or words stands for
+ * (`resultIndexes`, by the note's or the word's place in the payload).
+ */
 function buildPayload(
   action: SelectionToolbarCustomAction,
   app: ConnectedAppId,
   results: readonly Record<string, unknown>[],
   origin: NoteOriginInput | null | undefined,
-): ConnectedAppSavePayload | null {
+): { payload: ConnectedAppSavePayload; resultIndexes: number[][] } | null {
   if (app === "anki") {
-    return action.anki ? buildAnkiSavePayload(action, action.anki, results, origin) : null
+    if (!action.anki) return null
+    return {
+      payload: buildAnkiSavePayload(action, action.anki, results, origin),
+      // One note per result.
+      resultIndexes: results.map((_, index) => [index]),
+    }
   }
   return action.maimemo?.notepadId
     ? buildMaimemoSavePayload(action, action.maimemo, action.maimemo.notepadId, results)
     : null
 }
 
-/** Has the background, which alone reaches them, save results to Anki or Maimemo. */
+/**
+ * Has the background, which alone reaches them, save results to Anki or
+ * Maimemo. What it says was not saved is by place in `results`: the
+ * background answers by place in what was sent, where one word may stand for
+ * several results.
+ */
 export async function saveResultsToConnectedApp({
   action,
   app,
@@ -47,10 +61,11 @@ export async function saveResultsToConnectedApp({
   results: readonly Record<string, unknown>[]
   origin?: NoteOriginInput | null
 }): Promise<ConnectedAppSaveResult> {
-  const payload = canSaveToConnectedApp(connected, action, app)
+  const built = canSaveToConnectedApp(connected, action, app)
     ? buildPayload(action, app, results, origin)
     : null
-  if (!payload) return { ok: false, error: { kind: "needs_setup", reason: "not_connected" } }
+  if (!built) return { ok: false, error: { kind: "needs_setup", reason: "not_connected" } }
+  const { payload, resultIndexes } = built
   if (payload.app === "maimemo" && payload.words.length === 0) {
     return {
       ok: false,
@@ -62,7 +77,13 @@ export async function saveResultsToConnectedApp({
     }
   }
   try {
-    return await sendMessage("saveToConnectedApp", { payload })
+    const saved = await sendMessage("saveToConnectedApp", { payload })
+    if (!saved.ok || !saved.notSaved) return saved
+    const noteIndexes = saved.notSaved.noteIndexes
+      .flatMap((index) => resultIndexes[index] ?? [])
+      .toSorted((a, b) => a - b)
+    // The answer as it came but for these indexes: its other fields are each app's own.
+    return { ...saved, notSaved: { ...saved.notSaved, noteIndexes } }
   } catch (error) {
     return {
       ok: false,

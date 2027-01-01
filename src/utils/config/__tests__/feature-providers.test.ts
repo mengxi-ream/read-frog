@@ -555,6 +555,7 @@ describe("feature providers", () => {
           providerId: "jalapenocloud-default",
           notebaseConnection: undefined,
         },
+        sentenceAnalysisWords: DEFAULT_CONFIG.selectionToolbar.builtInActions.sentenceAnalysisWords,
         improveWriting: DEFAULT_CONFIG.selectionToolbar.builtInActions.improveWriting,
       })
     })

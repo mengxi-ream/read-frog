@@ -9,7 +9,7 @@ import type {
   SelectionToolbarCustomActionOutputField,
 } from "@/types/config/selection-toolbar"
 import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
-import { isAnnotationField } from "@/utils/layout-host/slots"
+import { isCardJsonField, isWordListField } from "@/utils/layout-host/slots"
 import { sanitizeAnkiFieldNames } from "./anki/note-type"
 
 // What an action's settings for each connected app mean: whether it can save
@@ -40,6 +40,20 @@ export function resolveMaimemoWordField(
     ? action.outputSchema.find((field) => field.id === settings.wordFieldId)
     : undefined
   return picked ?? action.outputSchema.find((field) => field.id.endsWith("dictionary-term")) ?? null
+}
+
+/**
+ * The fields the reader can pick the word from. Not a list of words (Sentence
+ * Analysis (with Vocabulary)'s), which is JSON and no word, unless it is the
+ * pick already: a setting made before stays as it is.
+ */
+export function getMaimemoWordFieldChoices(
+  action: Pick<SelectionToolbarCustomAction, "outputSchema">,
+  pickedFieldId?: string,
+): SelectionToolbarCustomActionOutputField[] {
+  return action.outputSchema.filter(
+    (field) => !isWordListField(field) || field.id === pickedFieldId,
+  )
 }
 
 /**
@@ -86,15 +100,16 @@ export interface AnkiDefaultNames {
 /**
  * What Anki starts with when it is turned on for an action: a note type of
  * its own with one field per output field, and one for where the note came
- * from. A field that holds a card's annotations is left out (not saved):
- * they read as raw JSON on a card. The reader can still map it.
+ * from. A field that holds JSON only the action's card draws (its
+ * annotations, a list of words) is left out (not saved): it reads as raw JSON
+ * on an Anki card. The reader can still map it.
  */
 export function createDefaultAnkiSettings(
   action: Pick<SelectionToolbarCustomAction, "outputSchema">,
   names: AnkiDefaultNames,
 ): ActionAnkiSettings {
-  const saved = action.outputSchema.filter((field) => !isAnnotationField(field))
-  const skipped = action.outputSchema.filter((field) => isAnnotationField(field))
+  const saved = action.outputSchema.filter((field) => !isCardJsonField(field))
+  const skipped = action.outputSchema.filter((field) => isCardJsonField(field))
   const fieldNames = sanitizeAnkiFieldNames([
     ...saved.map((field) => field.name),
     names.originFieldName,
@@ -137,6 +152,34 @@ export function getAnkiSourceFieldIds(
   action: Pick<SelectionToolbarCustomAction, "outputSchema">,
 ): string[] {
   return [...action.outputSchema.map((field) => field.id), ANKI_ORIGIN_FIELD_ID]
+}
+
+/**
+ * Mappings for a note type of the reader's own: each field into the Anki
+ * field of the same name, ignoring case. A field with no namesake is left:
+ * JSON only the action's card draws not saved, any other undecided.
+ *
+ * A list of words takes no namesake. Its name in the reader's language (単語,
+ * 단어, Từ mới) is what note types there call the field for the word itself,
+ * which would get the JSON. The reader can still map it.
+ */
+export function matchAnkiFieldsByName(
+  action: Pick<SelectionToolbarCustomAction, "outputSchema">,
+  originFieldName: string,
+  modelFields: readonly string[],
+): Pick<ActionAnkiSettings, "mappings" | "skippedFieldIds"> {
+  const byLowerName = new Map(modelFields.map((field) => [field.toLowerCase(), field]))
+  const mappings: ActionAnkiSettings["mappings"] = []
+  const skipped: string[] = []
+  for (const fieldId of getAnkiSourceFieldIds(action)) {
+    const name = getAnkiSourceFieldName(action, fieldId, originFieldName)
+    const match = isWordListField({ id: fieldId })
+      ? undefined
+      : byLowerName.get(name.trim().toLowerCase())
+    if (match) mappings.push({ fieldId, ankiField: match })
+    else if (isCardJsonField({ id: fieldId })) skipped.push(fieldId)
+  }
+  return { mappings, ...(skipped.length > 0 && { skippedFieldIds: skipped }) }
 }
 
 /** The mappings that still place one of the action's fields, into a field the note type has. */

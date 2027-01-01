@@ -66,16 +66,28 @@ export function buildAnkiSavePayload(
   }
 }
 
-/** The word of each result that has one, from the action's word field, for its notepad. */
+/**
+ * The word of each result that has one, from the action's word field, for its
+ * notepad: each word once. `resultIndexes` says which results a word came
+ * from, by the word's place in `words`.
+ */
 export function buildMaimemoSavePayload(
   action: Action,
   settings: ActionMaimemoSettings,
   notepadId: string,
   results: readonly Result[],
-): MaimemoSavePayload {
+): { payload: MaimemoSavePayload; resultIndexes: number[][] } {
   const field = resolveMaimemoWordField(action, settings)
-  const words = field
-    ? results.map((result) => valueText(result[field.name])).filter((word) => word !== "")
-    : []
-  return { app: "maimemo", notepadId, words: [...new Set(words)] }
+  const indexesByWord = new Map<string, number[]>()
+  results.forEach((result, index) => {
+    const word = field ? valueText(result[field.name]) : ""
+    if (word === "") return
+    const indexes = indexesByWord.get(word)
+    if (indexes) indexes.push(index)
+    else indexesByWord.set(word, [index])
+  })
+  return {
+    payload: { app: "maimemo", notepadId, words: [...indexesByWord.keys()] },
+    resultIndexes: [...indexesByWord.values()],
+  }
 }

@@ -4,9 +4,11 @@ import { compileLayout, renderLayoutHtml } from "@read-frog/layout-engine/core"
 import { lintLayout } from "@read-frog/layout-engine/editor"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { describe, expect, it } from "vitest"
+import { CUSTOM_ACTION_FUNCTIONS } from "@/utils/layout-host/functions"
 import { buildCustomActionLayoutScope, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
 import {
   buildAiConfigHelperPrompt,
+  EXAMPLE_FUNCTIONS_LAYOUT,
   EXAMPLE_LAYOUT,
   EXAMPLE_OUTPUT_FIELDS,
 } from "../ai-config-helper-prompt"
@@ -87,8 +89,91 @@ describe("the layout example in the AI config helper prompt", () => {
   })
 })
 
+describe("the functions example in the AI config helper prompt", () => {
+  const schema = [{ id: "words", name: "Words", type: "string" as const, description: "" }]
+  const value = { Words: '[{"word":"ephemeral","meaning":"short-lived"},{"word":"plane"}]' }
+
+  function render(found: unknown) {
+    const compiled = compileLayout(EXAMPLE_FUNCTIONS_LAYOUT)
+    if (!compiled.ok) throw compiled.error
+    const asked: Array<{ name: string; args: unknown }> = []
+    const html = renderLayoutHtml(
+      compiled.compiled,
+      buildCustomActionLayoutScope({
+        outputSchema: schema,
+        value,
+        selection: "",
+        targetCode: "en",
+        status: "done",
+      }),
+      {
+        calls: {
+          query: (name, args) => {
+            asked.push({ name, args })
+            return found
+          },
+          mutation: (name, args) => {
+            asked.push({ name, args })
+            return `id-${asked.length}`
+          },
+        },
+      },
+    )
+    return { html, asked }
+  }
+
+  it("lints clean against the custom action host", () => {
+    expect(lintLayout(EXAMPLE_FUNCTIONS_LAYOUT, CUSTOM_ACTION_LAYOUT_HOST, schema)).toEqual([])
+  })
+
+  it("looks all the words up at once, and gives each row a trigger for its own note", () => {
+    const { html, asked } = render(undefined)
+
+    expect(asked).toEqual([
+      {
+        name: "notebase.find",
+        args: {
+          notebase: "NOTEBASE_ID",
+          column: "WORD_COLUMN_ID",
+          values: ["ephemeral", "plane"],
+          show: "MEANING_COLUMN_ID",
+        },
+      },
+      {
+        name: "notebase.add",
+        args: {
+          notebase: "NOTEBASE_ID",
+          WORD_COLUMN_ID: "ephemeral",
+          MEANING_COLUMN_ID: "short-lived",
+        },
+      },
+      { name: "notebase.add", args: { notebase: "NOTEBASE_ID", WORD_COLUMN_ID: "plane" } },
+    ])
+    expect(html).toContain('data-call="id-2" data-call-group="words"')
+    expect(html).toContain('data-call="id-3" data-call-group="words"')
+    expect(html).toContain('data-call-all="words"')
+    expect(html).not.toContain("saved before")
+  })
+
+  // The mark comes after the card looks finished. It goes into its row's one
+  // line, before the button: it adds no line and moves nothing I may press.
+  it("marks the word that was saved before, in the row that is there without the mark", () => {
+    const { html } = render([{ value: "plane", show: "an aircraft" }])
+    const mark = "<small>saved before: an aircraft</small>"
+
+    expect(html.match(/saved before/g)).toHaveLength(1)
+    expect(html).toContain(`<b>plane</b><span></span>${mark}\n  <button`)
+    expect(html.replace(mark, "")).toBe(render(undefined).html)
+    expect(EXAMPLE_FUNCTIONS_LAYOUT).toContain(
+      ".row>b,.row>span,.row>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    )
+    expect(EXAMPLE_FUNCTIONS_LAYOUT).toContain(".row>b{flex:none;max-width:45%}")
+  })
+})
+
 describe("buildAiConfigHelperPrompt", () => {
   const input = {
+    notebases: null,
     otherActionNames: ["Explain", "Summarize"],
     uiLocale: "zh-CN",
     targetCode: "zh-Hans",
@@ -197,6 +282,68 @@ describe("buildAiConfigHelperPrompt", () => {
       LAYOUT_FILTER_NAMES.filter((name) => !unused.includes(name)).map((name) => `\`${name}\``),
     )
     expect(filters).toEqual(expect.arrayContaining(["`math`", "`annotate`", "`newline_to_br`"]))
+  })
+
+  it("asks for room to be kept for what a read brings, and for a checkbox to name its group", () => {
+    const prompt = buildAiConfigHelperPrompt({ ...input, action: createAction() })
+
+    expect(prompt).toContain("keep room for it")
+    expect(prompt).toContain("never move or wrap a button")
+    expect(prompt).toContain('<input data-call-pick="{{ save }}" data-call-group="name">')
+  })
+
+  it("lists every function a layout can call, written as its declaration has it", () => {
+    const prompt = buildAiConfigHelperPrompt({ ...input, action: createAction() })
+    const listed = [...prompt.matchAll(/^- `"([\w.]+)" \| (call|action): ([^`]*)`: \S/gm)].map(
+      ([, name, filter, args]) => ({ name, filter, args }),
+    )
+
+    expect(listed.map(({ name }) => name)).toEqual(Object.keys(CUSTOM_ACTION_FUNCTIONS))
+    expect(listed).toContainEqual({
+      name: "notebase.find",
+      filter: "call",
+      args: "notebase, values, column?, show?",
+    })
+    expect(listed).toContainEqual({
+      name: "action.save",
+      filter: "action",
+      args: "action, to?, …fields",
+    })
+    expect(listed).toContainEqual({ name: "maimemo.add", filter: "action", args: "notepad, word" })
+  })
+
+  it("gives my Notebases and their columns by id", () => {
+    const prompt = buildAiConfigHelperPrompt({
+      ...input,
+      action: createAction(),
+      notebases: [
+        {
+          id: "nb-1",
+          name: "Vocabulary",
+          columns: [
+            { id: "col-1", name: "Word", type: "string" },
+            { id: "col-2", name: "Seen", type: "number" },
+          ],
+        },
+        { id: "nb-2", name: "Empty", columns: [] },
+      ],
+    })
+
+    expect(prompt).toContain(
+      "- `nb-1`: Vocabulary\n  - `col-1`: Word (string)\n  - `col-2`: Seen (number)\n- `nb-2`: Empty",
+    )
+    expect(prompt).toContain("Write these ids exactly; never invent one.")
+  })
+
+  it("sends me to the editor's menu when it has no Notebase ids to write", () => {
+    const menu = "options.selectionToolbar.customActions.form.layout.calls.menu"
+    const signedOut = buildAiConfigHelperPrompt({ ...input, action: createAction() })
+    const none = buildAiConfigHelperPrompt({ ...input, action: createAction(), notebases: [] })
+
+    expect(signedOut).toContain("You don't have the ids of my Notebases (I'm not signed in")
+    expect(signedOut).toContain(`add that part with "${menu}" (${menu}@en) in the layout editor`)
+    expect(none).toContain("You don't have the ids of my Notebases (I have none yet)")
+    expect(none).not.toContain("Write these ids exactly")
   })
 
   it("names the target language the {{targetLanguage}} token fills in", () => {

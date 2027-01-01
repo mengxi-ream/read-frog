@@ -1,4 +1,4 @@
-import type { NotebaseRowCreateInput, NotebaseRowCreateManyInput } from "@read-frog/api-contract"
+import type { NotebaseRowCreateInput } from "@read-frog/api-contract"
 import type { NoteOriginInput, NoteSaveSurface } from "@read-frog/definitions"
 import type { SaveToNotebaseAnalyticsSource } from "./save-to-notebase-dialog-atom"
 import type { AnalyticsFailureReason, SurfaceByFeature } from "@/types/analytics"
@@ -10,7 +10,7 @@ import type {
 import type { GuideDictionaryNotebaseTracking } from "@/utils/guide/dictionary-notebase"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSetAtom, useStore } from "jotai"
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
@@ -22,6 +22,7 @@ import {
   getActiveGuideDictionaryNotebaseTrackingForAction,
 } from "@/utils/guide/dictionary-notebase"
 import { formatUiList, i18n } from "@/utils/i18n"
+import { layoutQueries } from "@/utils/layout-calls/queries"
 import { sendMessage } from "@/utils/message"
 import { buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { trackNoteSaveCompleted, trackNoteSaveRequested } from "@/utils/note-save/analytics"
@@ -29,6 +30,7 @@ import {
   createNotebaseConnectedAccountSnapshot,
   sanitizeCustomActionNotebaseConnection,
 } from "@/utils/notebase/connection"
+import { createNotesOnce } from "@/utils/notebase/create-notes"
 import {
   isORPCForbiddenError,
   isORPCNoteLimitExceededError,
@@ -52,7 +54,11 @@ import {
   showNotebaseConnectionInvalidToast,
   showNotebaseLimitExceededToast,
 } from "./notebase-toasts"
-import { saveToNotebaseDialogAtom } from "./save-to-notebase-dialog-atom"
+import {
+  saveToNotebaseDialogAtom,
+  unsettledCreateKey,
+  unsettledCreates,
+} from "./save-to-notebase-dialog-atom"
 
 export type SaveToNotebaseOutcome = "saved" | "dialog_opened" | "failed"
 
@@ -70,6 +76,18 @@ export interface SaveToNotebaseRequest {
    * finishes in the background, away from the page.
    */
   origin?: NoteOriginInput | null
+  /**
+   * No toast for a save that went in: the caller shows that itself (a card's
+   * trigger turns to "Saved"), and a toast would cover the triggers beside it.
+   * What the reader has to act on is still told.
+   */
+  quiet?: boolean
+  /**
+   * The notes' ids, one per result, from a caller that fixed them when the
+   * save was first asked for: a note that is there already then counts as
+   * saved, so a save tried again is not made twice.
+   */
+  rowIds?: readonly string[]
 }
 
 /** One direct save, as reported to the server (request header) and to analytics. */
@@ -81,9 +99,27 @@ interface DirectNoteSaveAttempt {
   startedAt: number
 }
 
-interface DirectNoteSaveVariables<TInput> {
-  input: TInput
+/** The fields a save left out without the reader having chosen to. */
+interface UndecidedFields {
+  actionId: string
+  notebaseId: string
+  fieldIds: string[]
+  fieldNames: string[]
+}
+
+/**
+ * One direct save and all that its outcome needs. It travels with the save:
+ * one card may save for two actions at once, each with its own Notebase.
+ */
+interface DirectNoteSave {
+  notebaseId: string
+  notebaseName: string | undefined
+  notes: Array<NotebaseRowCreateInput["data"]>
+  rowIds: readonly string[]
   attempt: DirectNoteSaveAttempt
+  quiet: boolean
+  guideTracking: GuideDictionaryNotebaseTracking | null
+  undecided: UndecidedFields | null
 }
 
 function toNoteSaveContext(attempt: DirectNoteSaveAttempt) {
@@ -103,14 +139,6 @@ export function useSaveToNotebase() {
   const isAuthenticated = !!session?.user
   const currentAccount = createNotebaseConnectedAccountSnapshot(session?.user)
   const [isPreparingSave, setIsPreparingSave] = useState(false)
-  const savingNotebaseNameRef = useRef<string | undefined>(undefined)
-  const savingGuideTrackingRef = useRef<GuideDictionaryNotebaseTracking | null>(null)
-  const savingUndecidedFieldsRef = useRef<{
-    actionId: string
-    notebaseId: string
-    fieldIds: string[]
-    fieldNames: string[]
-  } | null>(null)
   const store = useStore()
 
   // Reads the config from the store when it runs: a save has just written the
@@ -149,8 +177,17 @@ export function useSaveToNotebase() {
     }).catch(() => {})
   }
 
-  const handleSaveSuccess = (notebaseId: string, attempt: DirectNoteSaveAttempt) => {
+  const handleSaveSuccess = ({
+    notebaseId,
+    notebaseName,
+    rowIds,
+    attempt,
+    quiet,
+    guideTracking,
+    undecided,
+  }: DirectNoteSave) => {
     trackNoteSaveCompleted({ ...attempt, path: "direct" })
+    layoutQueries.noteSaved(notebaseId, rowIds)
     // The new note's cards join the combined review's count unless its
     // notebase is asleep. The count only covers the notebases in this page's
     // cached list, which can predate the connected one (made in another tab or
@@ -160,13 +197,9 @@ export function useSaveToNotebase() {
       queryKey: orpc.srs.scheduleStatusStats.key(),
     })
     const notebaseUrl = getNotebaseDetailUrl(notebaseId)
-    const guideTracking = savingGuideTrackingRef.current
-    savingGuideTrackingRef.current = null
     if (guideTracking) {
       completeGuideDictionaryNotebase(guideTracking, notebaseId)
     }
-    const undecided = savingUndecidedFieldsRef.current
-    savingUndecidedFieldsRef.current = null
     if (undecided) {
       // Names the fields the note left out without the reader having chosen
       // to, on every save until each one is mapped or skipped: a connection
@@ -212,10 +245,11 @@ export function useSaveToNotebase() {
       })
       return
     }
+    if (quiet) return
     const toastId = toastManager.add({
       type: "success",
       title: i18n.t("action.saveToNotebaseSuccess"),
-      description: savingNotebaseNameRef.current,
+      description: notebaseName,
       actionProps: {
         children: i18n.t("action.openNotebase"),
         onClick: () => {
@@ -235,8 +269,6 @@ export function useSaveToNotebase() {
       path: "direct",
       failureReason: classifyFailureReason(error),
     })
-    savingGuideTrackingRef.current = null
-    savingUndecidedFieldsRef.current = null
     if (isORPCUnauthorizedError(error)) {
       toastManager.add({ type: "error", title: i18n.t("action.saveToNotebaseLoginRequired") })
       return
@@ -278,33 +310,32 @@ export function useSaveToNotebase() {
     })
   }
 
-  // Plain mutations rather than the oRPC query utils: each call carries its own
-  // save context, which the utils only accept once per mutation.
+  // A plain mutation rather than the oRPC query utils: each call carries its
+  // own save context, which the utils only accept once per mutation.
   const saveMutation = useMutation({
     meta: {
       suppressToast: true,
     },
-    mutationFn: ({ input, attempt }: DirectNoteSaveVariables<NotebaseRowCreateInput>) =>
-      orpcClient.notebaseRow.create(input, { context: toNoteSaveContext(attempt) }),
-    onSuccess: (_data, variables) => {
-      handleSaveSuccess(variables.input.notebaseId, variables.attempt)
+    mutationFn: async ({ notebaseId, notes, rowIds, attempt }: DirectNoteSave) => {
+      const context = toNoteSaveContext(attempt)
+      const { saved, error } = await createNotesOnce(
+        {
+          create: (input) => orpcClient.notebaseRow.create(input, { context }),
+          createMany: (input) => orpcClient.notebaseRow.createMany(input, { context }),
+        },
+        notebaseId,
+        notes,
+      )
+      if (error === undefined) return
+      // The save failed, with some of its notes in: a card shows those as saved.
+      if (saved > 0) layoutQueries.noteSaved(notebaseId, rowIds.slice(0, saved))
+      throw error
     },
-    onError: (error, variables) => {
-      handleSaveError(error, variables.attempt)
+    onSuccess: (_data, saved) => {
+      handleSaveSuccess(saved)
     },
-  })
-
-  const saveManyMutation = useMutation({
-    meta: {
-      suppressToast: true,
-    },
-    mutationFn: ({ input, attempt }: DirectNoteSaveVariables<NotebaseRowCreateManyInput>) =>
-      orpcClient.notebaseRow.createMany(input, { context: toNoteSaveContext(attempt) }),
-    onSuccess: (_data, variables) => {
-      handleSaveSuccess(variables.input.notebaseId, variables.attempt)
-    },
-    onError: (error, variables) => {
-      handleSaveError(error, variables.attempt)
+    onError: (error, failed) => {
+      handleSaveError(error, failed.attempt)
     },
   })
 
@@ -320,7 +351,7 @@ export function useSaveToNotebase() {
   }
 
   const save = async (request: SaveToNotebaseRequest): Promise<SaveToNotebaseOutcome> => {
-    const { action, results, analyticsSource } = request
+    const { action, results, analyticsSource, rowIds } = request
     const origin = request.origin ?? undefined
     const originField = origin ? { origin } : {}
     const surface = request.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR
@@ -355,6 +386,10 @@ export function useSaveToNotebase() {
       })()
     }
 
+    const unsettledCreate = currentAccount
+      ? unsettledCreates.get(unsettledCreateKey(currentAccount.id, action.id))
+      : undefined
+
     const openCreateOrConnectDialog = async () => {
       const trackingLookup = getGuideDictionaryNotebaseTracking(action.id)
       const guideDictionaryNotebaseTracking = trackingLookup ? await trackingLookup : null
@@ -366,6 +401,8 @@ export function useSaveToNotebase() {
           saveSource,
           analyticsSurface: surface,
           origin,
+          rowIds,
+          again: unsettledCreate,
         }),
       })
       return "dialog_opened" as const
@@ -384,6 +421,8 @@ export function useSaveToNotebase() {
           saveSource,
           analyticsSurface: surface,
           origin,
+          rowIds,
+          again: unsettledCreate,
         }),
         connectedAccount,
       })
@@ -421,6 +460,7 @@ export function useSaveToNotebase() {
           saveSource,
           analyticsSurface: surface,
           origin,
+          rowIds,
         },
       )
       setSaveToNotebaseDialog({
@@ -461,51 +501,41 @@ export function useSaveToNotebase() {
       const cellsList = results.map(
         (result) => buildNotebaseRowCells(linkedAction, schema, result).cells,
       )
-      savingNotebaseNameRef.current = notebaseConnection.notebaseNameSnapshot
       const undecidedFields = getUndecidedOutputFields(linkedAction)
-      savingUndecidedFieldsRef.current =
-        undecidedFields.length > 0
-          ? {
-              actionId: action.id,
-              notebaseId: notebaseConnection.notebaseId,
-              fieldIds: undecidedFields.map((field) => field.id),
-              fieldNames: undecidedFields.map((field) => field.name),
-            }
-          : null
       const trackingLookup = getGuideDictionaryNotebaseTracking(action.id)
-      savingGuideTrackingRef.current = trackingLookup ? await trackingLookup : null
-      const attempt: DirectNoteSaveAttempt = {
-        surface,
-        saveSource,
-        isGuide: savingGuideTrackingRef.current !== null,
-        noteCount: cellsList.length,
-        startedAt,
-      }
+      const guideTracking = trackingLookup ? await trackingLookup : null
 
-      // Row-save failures are toasted by the mutation onError handlers; the
-      // outer catch below only handles pre-save failures (list/getSchema).
+      // A row-save failure is toasted by the mutation's onError; the outer
+      // catch below only handles pre-save failures (list/getSchema).
       try {
-        const [firstCells] = cellsList
-        if (cellsList.length === 1 && firstCells) {
-          await saveMutation.mutateAsync({
-            input: {
-              notebaseId: notebaseConnection.notebaseId,
-              data: {
-                cells: firstCells,
-                ...originField,
-              },
-            },
-            attempt,
-          })
-        } else {
-          await saveManyMutation.mutateAsync({
-            input: {
-              notebaseId: notebaseConnection.notebaseId,
-              rows: cellsList.map((cells) => ({ cells, ...originField })),
-            },
-            attempt,
-          })
-        }
+        await saveMutation.mutateAsync({
+          notebaseId: notebaseConnection.notebaseId,
+          notebaseName: notebaseConnection.notebaseNameSnapshot,
+          notes: cellsList.map((cells, index) => ({
+            ...(rowIds?.[index] ? { id: rowIds[index] } : {}),
+            cells,
+            ...originField,
+          })),
+          rowIds: rowIds ?? [],
+          attempt: {
+            surface,
+            saveSource,
+            isGuide: guideTracking !== null,
+            noteCount: cellsList.length,
+            startedAt,
+          },
+          quiet: request.quiet === true,
+          guideTracking,
+          undecided:
+            undecidedFields.length > 0
+              ? {
+                  actionId: action.id,
+                  notebaseId: notebaseConnection.notebaseId,
+                  fieldIds: undecidedFields.map((field) => field.id),
+                  fieldNames: undecidedFields.map((field) => field.name),
+                }
+              : null,
+        })
       } catch {
         return "failed"
       }
@@ -544,7 +574,7 @@ export function useSaveToNotebase() {
 
   return {
     save,
-    isSaving: isPreparingSave || saveMutation.isPending || saveManyMutation.isPending,
+    isSaving: isPreparingSave || saveMutation.isPending,
     isAuthenticated,
     hasCurrentAccount: !!currentAccount,
   }

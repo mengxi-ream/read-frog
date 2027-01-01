@@ -7,7 +7,7 @@ import type { SurfaceByFeature } from "@/types/analytics"
 import type { NoteEdits } from "@/utils/notebase/note-edit"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { createContext, use, useEffect, useMemo, useRef, useState } from "react"
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Icon } from "@/components/icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
@@ -44,6 +44,7 @@ import {
 import { customActionRequestAtom } from "./atoms"
 import { CustomActionContent } from "./custom-action-content"
 import { CustomActionToolButton } from "./custom-action-tool-button"
+import { useLayoutCalls } from "./layout-calls/use-layout-calls"
 import { EditNoteButton, NoteFieldsEditor } from "./note-fields-editor"
 import { SaveNoteButton } from "./save-note-button"
 import {
@@ -99,6 +100,9 @@ function useCustomActionPanelState(
   const setConfig = useSetAtom(writeConfigAtom)
   const lockedRecords = useAtomValue(configSyncLockedAtom)
   const trackedFailureKeyRef = useRef<string | null>(null)
+  // The footer's own reading of where a note comes from, when its host gave
+  // one: a save from the card's layout takes the same.
+  const noteOriginRef = useRef<(() => NoteOriginInput | null) | null>(null)
   const open = request !== null
   const actionId = request?.actionId ?? null
   const cleanSelection = request?.cleanSelection ?? ""
@@ -283,6 +287,7 @@ function useCustomActionPanelState(
       invalidFieldNames,
     },
     titleText: (webPageContext?.webTitle ?? getSourceDocumentTitle()) || null,
+    noteOriginRef,
     cardSurface: CARD_SURFACES[request.surface] ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR,
     changeProvider: (providerId: string) => {
       void setConfig({
@@ -356,6 +361,7 @@ function Answer({ inPopover }: { inPopover: boolean }) {
     cardSurface,
     error,
     noteEditor,
+    noteOriginRef,
     request,
     result,
     sourceEdit,
@@ -363,6 +369,11 @@ function Answer({ inPopover }: { inPopover: boolean }) {
     targetCode,
     thinking,
   } = useCustomActionPanel()
+  const calls = useLayoutCalls({
+    actionId: request.actionId,
+    surface: cardSurface,
+    getNoteOrigin: () => (noteOriginRef.current ? noteOriginRef.current() : request.noteOrigin),
+  })
   return (
     <>
       <ReadAloudSourceContext value={request.readAloud}>
@@ -376,6 +387,7 @@ function Answer({ inPopover }: { inPopover: boolean }) {
           value={noteEditor.note}
           thinking={thinking}
           speakSurface={cardSurface}
+          calls={calls}
           showSource={inPopover}
           autoplay={inPopover}
           noteEditor={
@@ -447,6 +459,7 @@ function Footer({
     error,
     isRunning,
     noteEditor,
+    noteOriginRef,
     providerId,
     providers,
     regenerate,
@@ -455,6 +468,12 @@ function Footer({
     targetCode,
     titleText,
   } = useCustomActionPanel()
+  useLayoutEffect(() => {
+    noteOriginRef.current = getNoteOrigin ?? null
+    return () => {
+      noteOriginRef.current = null
+    }
+  }, [getNoteOrigin, noteOriginRef])
   return (
     <SelectionToolbarFooterContent
       start={children}

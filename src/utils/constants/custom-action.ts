@@ -44,6 +44,8 @@ export const CURATED_ICON_OPTIONS = [
 ] as const
 export const BUILT_IN_DICTIONARY_ACTION_ID = "default-dictionary"
 export const BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID = "default-sentence-analysis"
+// Not `default-sentence-analysis-words`: that is the id of its words field.
+export const BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID = "default-sentence-analysis-with-words"
 export const BUILT_IN_IMPROVE_WRITING_ACTION_ID = "default-improve-writing"
 
 // The code-owned actions, by id → their key in `selectionToolbar.builtInActions`,
@@ -53,6 +55,7 @@ export const BUILT_IN_IMPROVE_WRITING_ACTION_ID = "default-improve-writing"
 export const BUILT_IN_ACTION_KEYS = {
   [BUILT_IN_DICTIONARY_ACTION_ID]: "dictionary",
   [BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID]: "sentenceAnalysis",
+  [BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID]: "sentenceAnalysisWords",
   [BUILT_IN_IMPROVE_WRITING_ACTION_ID]: "improveWriting",
 } as const
 
@@ -65,13 +68,24 @@ export function isBuiltInActionId(id: string): id is BuiltInActionId {
   return Object.hasOwn(BUILT_IN_ACTION_KEYS, id)
 }
 
+// The built-in actions that wait to be turned on: off for a new install, for
+// one that gets the action with an update, and as what sync takes for
+// untouched. The others start on.
+const BUILT_IN_ACTIONS_STARTING_OFF: ReadonlySet<string> = new Set([
+  BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID,
+])
+
+export function isBuiltInActionOnByDefault(id: string): boolean {
+  return !BUILT_IN_ACTIONS_STARTING_OFF.has(id)
+}
+
 // The keys the built-in actions start with; a custom action starts with none,
 // but for a copy Chat made of a built-in one, which takes over its key.
 // Alt+Shift because a bare Alt+<letter> is what the reading shortcuts use, and
 // these letters because Chrome, Edge and ChromeOS keep Alt+Shift+A, B, I, L,
 // M, N, S and T for themselves, and the translation mode and the Translation
-// Hub already have M and H.
-export const BUILT_IN_ACTION_DEFAULT_SHORTCUTS: Record<BuiltInActionId, string> = {
+// Hub already have M and H. One not listed starts without a key.
+export const BUILT_IN_ACTION_DEFAULT_SHORTCUTS: Partial<Record<BuiltInActionId, string>> = {
   [BUILT_IN_DICTIONARY_ACTION_ID]: "Alt+Shift+D",
   [BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID]: "Alt+Shift+G",
   [BUILT_IN_IMPROVE_WRITING_ACTION_ID]: "Alt+Shift+W",

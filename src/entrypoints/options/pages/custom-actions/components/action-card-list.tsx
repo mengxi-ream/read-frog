@@ -19,6 +19,7 @@ import {
   BUILT_IN_DICTIONARY_ACTION_ID,
   BUILT_IN_IMPROVE_WRITING_ACTION_ID,
   BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+  BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID,
   DEFAULT_ACTION_NAME,
 } from "@/utils/constants/custom-action"
 import { getBuiltInActions, patchSelectionToolbarAction } from "@/utils/custom-actions"
@@ -33,6 +34,7 @@ import {
 import { setSelectionToolbarCustomActions } from "@/utils/selection-toolbar-items"
 import { EntityListItem } from "../../../components/entity-list-item"
 import { EntityListRail } from "../../../components/entity-list-rail"
+import { TruncatedText } from "../../../components/truncated-text"
 import { customActionEditorTabAtom, selectedCustomActionIdAtom } from "../atoms"
 import { useChatForAction } from "../use-chat-for-action"
 import { AddActionDialog } from "./add-action-dialog"
@@ -182,6 +184,9 @@ function BuiltInActionCard({ action }: { action: SelectionToolbarCustomAction })
         {action.id === BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID && (
           <RecentChangeBadge kind="new" date="2026-09-27" />
         )}
+        {action.id === BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID && (
+          <RecentChangeBadge kind="new" date="2027-01-01" />
+        )}
         {action.id === BUILT_IN_IMPROVE_WRITING_ACTION_ID && (
           <RecentChangeBadge kind="new" date="2026-09-27" />
         )}
@@ -190,7 +195,7 @@ function BuiltInActionCard({ action }: { action: SelectionToolbarCustomAction })
       <EntityListItem.Content>
         <EntityListItem.Identity>
           <Icon icon={action.icon} className="size-4 shrink-0 text-zinc-600 dark:text-zinc-300" />
-          <span className="truncate text-sm font-medium">{action.name}</span>
+          <TruncatedText text={action.name} className="min-w-0 text-sm font-medium" />
         </EntityListItem.Identity>
         <EntityListItem.Toggle
           aria-label={action.name}
@@ -243,7 +248,7 @@ function CustomActionCard({ action }: { action: SelectionToolbarCustomAction }) 
           <div className="size-4">
             <Icon icon={action.icon} className="size-4 shrink-0 text-zinc-600 dark:text-zinc-300" />
           </div>
-          <span className="truncate text-sm font-medium">{action.name}</span>
+          <TruncatedText text={action.name} className="min-w-0 text-sm font-medium" />
         </EntityListItem.Identity>
         <EntityListItem.Toggle
           aria-label={action.name}

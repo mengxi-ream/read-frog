@@ -17,6 +17,11 @@ export function isORPCNoteLimitExceededError(error: unknown) {
   return isORPCPublicAppError(error, "NOTE_LIMIT_EXCEEDED")
 }
 
+/** The server has something under the id a create came with. */
+export function isORPCAlreadyExistsError(error: unknown) {
+  return isORPCPublicAppError(error, "RESOURCE_ALREADY_EXISTS")
+}
+
 export function isORPCNotFoundError(error: unknown) {
   return error instanceof ORPCError && (error.code === "NOT_FOUND" || error.status === 404)
 }

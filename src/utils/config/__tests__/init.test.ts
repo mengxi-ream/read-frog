@@ -270,10 +270,11 @@ describe("initializeConfig", () => {
     const stored = setItemMock.mock.calls[0]?.[1] as Config
     expect(stored.selectionToolbar.order).toEqual([
       "speak",
-      "translate",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
+      "translate",
     ])
     expect(stored.selectionToolbar.unpinned).toEqual(["speak"])
   })

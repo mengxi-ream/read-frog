@@ -7,6 +7,7 @@ import { defineLayoutHost } from "@read-frog/layout-engine/contract"
 import { buildLayoutScope } from "@read-frog/layout-engine/core"
 import { MAX_CUSTOM_ACTION_LAYOUT_LENGTH } from "@/types/config/selection-toolbar"
 import { getSelectionOutputValues } from "@/utils/constants/custom-action"
+import { CUSTOM_ACTION_FUNCTIONS } from "./functions"
 import { contentLocaleFor, getImproveWritingLabels, getSentenceAnalysisLabels } from "./labels"
 import { IMPROVE_WRITING_LABELS_CTX_KEY, SENTENCE_ANALYSIS_LABELS_CTX_KEY } from "./slots"
 
@@ -15,7 +16,7 @@ import { IMPROVE_WRITING_LABELS_CTX_KEY, SENTENCE_ANALYSIS_LABELS_CTX_KEY } from
 // references), and `ctx` carries the selected text, the target language, and
 // the sentence analysis and Improve Writing cards' words in that language,
 // next to the built-in `fields` and `status`. These ctx keys are part of every saved layout: add
-// new ones, never rename or remove one.
+// new ones, never rename or remove one. Its layouts may call CUSTOM_ACTION_FUNCTIONS.
 export function createCustomActionLayoutHost(maxSourceLength = MAX_CUSTOM_ACTION_LAYOUT_LENGTH) {
   return defineLayoutHost({
     id: "extension.custom-action",
@@ -33,6 +34,7 @@ export function createCustomActionLayoutHost(maxSourceLength = MAX_CUSTOM_ACTION
     },
     scopeKey: "name",
     maxSourceLength,
+    functions: CUSTOM_ACTION_FUNCTIONS,
   })
 }
 

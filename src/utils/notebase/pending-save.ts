@@ -22,6 +22,8 @@ import { selectionToolbarCustomActionNotebaseConnectionSchema } from "@/types/co
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { findSelectionToolbarAction, replaceSelectionToolbarAction } from "@/utils/custom-actions"
 import { guideDictionaryNotebaseTrackingSchema } from "@/utils/guide/dictionary-notebase"
+import { createNotesOnce } from "./create-notes"
+import { isORPCNotFoundError } from "./errors"
 import { buildNotebaseRowCells } from "./mapping"
 
 export const NOTEBASE_PENDING_SAVE_STORAGE_KEY = "notebasePendingSave"
@@ -98,6 +100,20 @@ const currentPendingConnectedNotebaseSaveSchema = pendingNotebaseSaveBaseSchema.
   kind: zod.literal("save_to_connected_notebase"),
   connectionSnapshot: selectionToolbarCustomActionNotebaseConnectionSchema,
   results: zod.array(zod.record(zod.string(), zod.unknown())).min(1),
+  // The notes' ids, one per result, when whoever saves gave them some: a
+  // save tried again under the same ids is not made twice. Dropped rather
+  // than refused when they do not read, as the save is still good without.
+  rowIds: zod.array(zod.uuid()).optional().catch(undefined),
+  // The Notebase asked for instead, once the linked one turned out not to be
+  // this account's: every further try asks for the same one, so that one whose
+  // answer got lost is found there, not made again.
+  replacement: zod
+    .object({
+      notebaseId: zod.uuid(),
+      columns: zod.array(pendingNotebaseSaveColumnSchema).min(1),
+    })
+    .optional()
+    .catch(undefined),
 })
 
 const legacyPendingConnectedNotebaseSaveSchema = pendingNotebaseSaveBaseSchema
@@ -109,6 +125,8 @@ const legacyPendingConnectedNotebaseSaveSchema = pendingNotebaseSaveBaseSchema
   .transform(({ result, ...rest }) => ({
     ...rest,
     results: [result],
+    rowIds: undefined,
+    replacement: undefined,
   }))
 
 export const pendingConnectedNotebaseSaveSchema = zod.union([
@@ -132,6 +150,15 @@ interface PendingNotebaseSaveOptions {
   origin?: NoteOriginInput
   /** The ids of the notes, where they have some already. One per result. */
   rowIds?: readonly string[]
+  /**
+   * The Notebase and columns an earlier try for the same action asked for,
+   * whose outcome is not known: asked for again, so that a Notebase the
+   * server did make is found there (`recoverCreatedNotebase`). A note
+   * without an id of its own takes the id of one of that try's `rows` that
+   * says the same, so it is found there too, not put in a second time.
+   */
+  again?: Pick<PendingCreateNotebaseSave, "notebaseId" | "columns"> &
+    Partial<Pick<PendingCreateNotebaseSave, "rows">>
 }
 
 export type PendingNotebaseSaveActionStatus =
@@ -165,13 +192,32 @@ export function createPendingNotebaseSave(
   now = Date.now(),
   options?: PendingNotebaseSaveOptions,
 ): PendingCreateNotebaseSave {
-  const columns = action.outputSchema.map((field) => ({
+  const fresh = action.outputSchema.map((field) => ({
     localFieldId: field.id,
     localFieldName: field.name,
     localFieldType: field.type,
     notebaseColumnId: getRandomUUID(),
     notebaseColumnName: field.name,
   }))
+  // The earlier try's Notebase, while the action's fields are what they were for it.
+  const fieldsOf = (columns: typeof fresh) =>
+    JSON.stringify(columns.map(({ notebaseColumnId: _id, ...field }) => field))
+  const again =
+    options?.again && fieldsOf(options.again.columns) === fieldsOf(fresh) ? options.again : null
+  const columns = again?.columns ?? fresh
+  const earlierIds = new Map<string, string[]>()
+  for (const row of again?.rows ?? []) {
+    const said = JSON.stringify(row.cells)
+    earlierIds.set(said, [...(earlierIds.get(said) ?? []), row.id])
+  }
+  const rows = results.map((result, index) => {
+    const cells = Object.fromEntries(
+      columns.map((column) => [column.notebaseColumnId, result[column.localFieldName] ?? null]),
+    )
+    const id =
+      options?.rowIds?.[index] ?? earlierIds.get(JSON.stringify(cells))?.shift() ?? getRandomUUID()
+    return { id, cells }
+  })
 
   return {
     kind: "create_notebase",
@@ -187,14 +233,9 @@ export function createPendingNotebaseSave(
     ...(options?.saveSource ? { saveSource: options.saveSource } : {}),
     ...(options?.analyticsSurface ? { analyticsSurface: options.analyticsSurface } : {}),
     ...(options?.origin ? { origin: options.origin } : {}),
-    notebaseId: getRandomUUID(),
+    notebaseId: again?.notebaseId ?? getRandomUUID(),
     columns,
-    rows: results.map((result, index) => ({
-      id: options?.rowIds?.[index] ?? getRandomUUID(),
-      cells: Object.fromEntries(
-        columns.map((column) => [column.notebaseColumnId, result[column.localFieldName] ?? null]),
-      ),
-    })),
+    rows,
   }
 }
 
@@ -221,14 +262,20 @@ export function createPendingConnectedNotebaseSave(
     ...(options?.origin ? { origin: options.origin } : {}),
     connectionSnapshot: connection,
     results,
+    ...(options?.rowIds ? { rowIds: [...options.rowIds] } : {}),
   }
+}
+
+/** The notes of a pending create, as they are sent. */
+function notesOfPending(pending: PendingCreateNotebaseSave) {
+  const originField = pending.origin ? { origin: pending.origin } : {}
+  return pending.rows.map((row) => ({ ...row, ...originField }))
 }
 
 export function buildNotebaseCreateInputFromPending(
   pending: PendingCreateNotebaseSave,
 ): NotebaseCreateInput {
-  const originField = pending.origin ? { origin: pending.origin } : {}
-  const rows = pending.rows.map((row) => ({ ...row, ...originField }))
+  const rows = notesOfPending(pending)
   const [firstRow] = rows
 
   return {
@@ -452,6 +499,49 @@ export function doesSchemaMatchPendingColumns(
       column.config.format === "number"
     )
   })
+}
+
+export interface CreatedNotebaseRecovery {
+  /**
+   * "found": it is there, with the columns asked for. "gone": the server
+   * knows no such Notebase of this account, or one with other columns, so
+   * asking for it again cannot help. "unknown": the server could not be asked.
+   */
+  notebase: "found" | "gone" | "unknown"
+  /** With "found": how many of the pending notes are in it, counted from the first. */
+  saved: number
+  /** With "found": what kept the rest of the notes out. */
+  error?: unknown
+}
+
+/**
+ * After a create the server did not refuse outright: whether the Notebase is
+ * there all the same, made by a try whose answer never came. When it is, the
+ * pending notes go in under their ids, which leaves the ones it holds as they
+ * are: the Notebase may have been made for an earlier save of the action, with
+ * other notes.
+ */
+export async function recoverCreatedNotebase(
+  api: {
+    getSchema: (id: string) => Promise<NotebaseGetSchemaOutput>
+    notes: Parameters<typeof createNotesOnce>[0]
+  },
+  pending: PendingCreateNotebaseSave,
+): Promise<CreatedNotebaseRecovery> {
+  let schema: NotebaseGetSchemaOutput
+  try {
+    schema = await api.getSchema(pending.notebaseId)
+  } catch (error) {
+    return { notebase: isORPCNotFoundError(error) ? "gone" : "unknown", saved: 0 }
+  }
+  if (!doesSchemaMatchPendingColumns(schema, pending)) return { notebase: "gone", saved: 0 }
+
+  const { saved, error } = await createNotesOnce(
+    api.notes,
+    pending.notebaseId,
+    notesOfPending(pending),
+  )
+  return { notebase: "found", saved, ...(error !== undefined && { error }) }
 }
 
 /** The save context a pending save reports, both as a request header and in analytics. */

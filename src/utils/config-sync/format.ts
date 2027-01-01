@@ -21,6 +21,7 @@ import {
   BUILT_IN_ACTION_DEFAULT_SHORTCUTS,
   BUILT_IN_ACTION_KEYS,
   isBuiltInActionId,
+  isBuiltInActionOnByDefault,
 } from "@/utils/constants/custom-action"
 import { defaultProviderDescriptions } from "./default-descriptions"
 import { builtInAiModelKind, pagePromptKind, siteRuleKind, subtitlePromptKind } from "./item-kinds"
@@ -404,7 +405,7 @@ const builtInActionKind: RecordKind = {
   isDefault: (id, field, value) => {
     switch (field) {
       case "enabled":
-        return value === true
+        return value === isBuiltInActionOnByDefault(id)
       case "providerId":
         return value === DEFAULT_BUILT_IN_AI_PROVIDER_ID
       case "shortcut":
@@ -417,17 +418,20 @@ const builtInActionKind: RecordKind = {
         return value === undefined
     }
   },
-  defaultValue: (_id, field) => {
+  defaultValue: (id, field) => {
     switch (field) {
       case "enabled":
-        return true
+        return isBuiltInActionOnByDefault(id)
       case "providerId":
         return DEFAULT_BUILT_IN_AI_PROVIDER_ID
       default:
         return undefined
     }
   },
-  defaultFields: () => ({ enabled: true, providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID }),
+  defaultFields: (id) => ({
+    enabled: isBuiltInActionOnByDefault(id),
+    providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  }),
   canRemove: () => false,
   label: () => undefined,
   write: (config, records, context) => {

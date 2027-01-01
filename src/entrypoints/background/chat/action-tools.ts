@@ -563,10 +563,11 @@ export function createActionTools({
         ].join("\n"),
       )
     }
-    // Marks no other look can draw: the model did not take them out, and would put them back.
+    // Marks or a list of words no other look can draw: the model did not take them out, and would
+    // put them back.
     const dropped =
       drafted.dropped.length > 0 &&
-      `${drafted.dropped.map((name) => JSON.stringify(name)).join(", ")} went along: it is the JSON of marks on a card, which this version does not draw and would show as it is. Leave it out, unless they want those marks back.`
+      `${drafted.dropped.map((name) => JSON.stringify(name)).join(", ")} went along: it is the JSON of marks or of a list of words on a card, which this version does not draw and would show as it is. Leave it out, unless they want that back.`
     // As the options page names a new action. Two may share a name, but the user could not tell them
     // apart; a copy may have the name of its original, which it takes the place of.
     const taken = actions

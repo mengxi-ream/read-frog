@@ -14,6 +14,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { streamBackgroundStructuredObject } from "@/utils/content-script/background-stream-client"
 import { StreamPortError } from "@/utils/content-script/port-streaming"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
+import { layoutQueries, notebaseFindQuery } from "@/utils/layout-calls/queries"
 import { sendMessage } from "@/utils/message"
 import { orpcClient } from "@/utils/orpc/client"
 import { WordSaver } from "../word-saver"
@@ -39,10 +40,11 @@ vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => Promi
 vi.mock("@/utils/content-script/background-stream-client", () => ({
   streamBackgroundStructuredObject: vi.fn<(...args: any[]) => Promise<unknown>>(),
 }))
-vi.mock("@/utils/orpc/client", () => {
+vi.mock("@/utils/orpc/client", async () => {
+  const { LAYOUT_QUERY_ORPC } = await import("@/utils/layout-calls/__tests__/query-keys")
   const key = { key: () => ["key"] }
   return {
-    orpc: { notebase: { list: key }, srs: { scheduleStatusStats: key } },
+    orpc: { ...LAYOUT_QUERY_ORPC, notebase: { list: key }, srs: { scheduleStatusStats: key } },
     orpcClient: {
       billing: { status: vi.fn<() => Promise<unknown>>() },
       notebase: {
@@ -344,6 +346,35 @@ describe("saving words to the Notebase", () => {
     expect(last.saved.toSorted()).toEqual([id(1), id(2)])
     expect(server.notes.size).toBe(2)
   })
+
+  // A card's layout may look the same Notebase up ("saved before?"), and
+  // keeps what it read for a while.
+  it("has the page's cards read the Notebase again, whether a word made it or went into it", async () => {
+    const read = vi.fn<() => Promise<string>>(async () => "read")
+    const saver = new WordSaver(store)
+    // Ids of this test's own: the page remembers the ones it saved.
+    const [first, second] = [word(101), word(102)]
+
+    await save(saver, [first])
+    const notebaseId = linkedNotebase()!.notebaseId
+    const readAgain = () =>
+      layoutQueries.client.query({
+        ...notebaseFindQuery("reader", { notebaseId, values: ["words"] }),
+        queryFn: read,
+      })
+    expect(layoutQueries.isSaved(first.id)).toBe(true)
+    await readAgain()
+
+    await save(saver, [second])
+    await readAgain()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(layoutQueries.isSaved(second.id)).toBe(true)
+
+    // There already, from a save whose answer got lost: as good as saved.
+    await save(new WordSaver(store), [second])
+    await readAgain()
+    expect(read).toHaveBeenCalledTimes(3)
+  })
 })
 
 describe("what stops every word", () => {
@@ -357,6 +388,28 @@ describe("what stops every word", () => {
     expect(second.last).toMatchObject({ status: "noteLimit", saved: [] })
     expect(lookedUp).toHaveLength(3)
     expect(toastManager.add).not.toHaveBeenCalled()
+  })
+
+  // The note limit is about new notes: one that is in needs no room.
+  it("takes the words that are in for saved, though there is no room left for more", async () => {
+    server.limit = 2
+    const write = vi.mocked(orpcClient.notebaseRow.create).getMockImplementation()!
+    vi.mocked(orpcClient.notebaseRow.create).mockImplementationOnce((async (...args: any[]) => {
+      await (write as (...args: any[]) => Promise<unknown>)(...args)
+      throw new TypeError("Failed to fetch")
+    }) as never)
+    const saver = new WordSaver(store)
+    const first = await save(saver, words(2))
+    expect([first.last.saved.length, first.last.failed.length]).toEqual([1, 1])
+    expect(server.notes.size).toBe(2)
+
+    const again = await save(saver, [...words(2), word(3)])
+    // Both are in. The third is new: for it there is no room, and it is not looked up.
+    expect(again.last.status).toBe("noteLimit")
+    expect(again.last.saved.toSorted()).toEqual([id(1), id(2)])
+    expect(again.last.failed).toEqual([])
+    expect(lookedUp).toEqual(["word1", "word2"])
+    expect(server.notes.size).toBe(2)
   })
 
   it("goes on where the limit went up, or a word gave its room back", async () => {

@@ -17,6 +17,7 @@ import {
   isImproveWritingShaped,
   isSentenceAnalysisShaped,
 } from "./slots"
+import { SENTENCE_ANALYSIS_WORDS_ID_RE } from "./words-layout"
 
 // Sample data for the layout preview on the options page: the selection, the
 // language the answer is written for, and a value per output field, keyed by
@@ -446,6 +447,42 @@ const IMPROVE_WRITING_SAMPLES: Record<SupportedUiLocale, ImproveWritingSample> =
   }),
 }
 
+// The word list of "Sentence Analysis (with Vocabulary)" for the sample
+// sentence: each word with its part of speech and meaning in the UI language.
+function wordList(items: ReadonlyArray<readonly [word: string, pos: string, meaning: string]>) {
+  return JSON.stringify(items.map(([word, pos, meaning]) => ({ word, pos, meaning })))
+}
+
+// For ENGLISH_SENTENCE: the words for a verb and an adverb, then what
+// "postpone", "hastily" and "undermine" mean.
+function englishSentenceWords(
+  [verb, adverb]: readonly [string, string],
+  [postpone, hastily, undermine]: readonly [string, string, string],
+) {
+  return wordList([
+    ["postpone", verb, postpone],
+    ["hastily", adverb, hastily],
+    ["undermine", verb, undermine],
+  ])
+}
+
+const SENTENCE_ANALYSIS_WORD_SAMPLES: Record<SupportedUiLocale, string> = {
+  en: wordList([
+    ["方案", "noun", "plan; proposal"],
+    ["成本", "noun", "cost"],
+    ["拥堵", "noun", "congestion"],
+  ]),
+  "zh-CN": englishSentenceWords(["动词", "副词"], ["推迟", "仓促地", "损害；削弱"]),
+  "zh-TW": englishSentenceWords(["動詞", "副詞"], ["延後", "倉促地", "損害；削弱"]),
+  ja: englishSentenceWords(["動詞", "副詞"], ["延期する", "性急に", "損なう"]),
+  ko: englishSentenceWords(["동사", "부사"], ["연기하다", "성급하게", "훼손하다"]),
+  es: englishSentenceWords(["verbo", "adverbio"], ["aplazar", "apresuradamente", "socavar"]),
+  ru: englishSentenceWords(["глагол", "наречие"], ["откладывать", "поспешно", "подрывать"]),
+  tr: englishSentenceWords(["fiil", "zarf"], ["ertelemek", "aceleyle", "sarsmak"]),
+  vi: englishSentenceWords(["động từ", "trạng từ"], ["hoãn lại", "vội vàng", "làm suy yếu"]),
+  az: englishSentenceWords(["feil", "zərf"], ["təxirə salmaq", "tələsik", "sarsıtmaq"]),
+}
+
 type Field = SelectionToolbarCustomActionOutputField
 type SampleData = SelectionToolbarCustomActionSampleData
 
@@ -453,9 +490,29 @@ type SampleData = SelectionToolbarCustomActionSampleData
 // the layout scope converts a number field's.
 const SAMPLE_NUMBER = "3"
 
+// How many items a sample list has: enough to show a list, and one of them
+// saved before (the preview's `notebase.find`).
+const SAMPLE_LIST_LENGTH = 3
+
+// A sample for a field asked for as a JSON list of objects: its description
+// names the items' keys in double quotes, as the presets' do. Each key's
+// value is the key, numbered. Null for any other field.
+function sampleListFor(description: string): string | null {
+  if (!/json/i.test(description)) return null
+  const keys = [
+    ...new Set(Array.from(description.matchAll(/"([a-z_][\w-]*)"/gi), ([, key]) => key!)),
+  ]
+  if (keys.length === 0) return null
+  return JSON.stringify(
+    Array.from({ length: SAMPLE_LIST_LENGTH }, (_item, index) =>
+      Object.fromEntries(keys.map((key) => [key, `${key} ${index + 1}`])),
+    ),
+  )
+}
+
 // The value a new sample gives a field of `outputSchema`, written in `locale`:
 // a number for a number field, the curated text for a field a generated card
-// places, else the field's own name.
+// places, a list for a field asked for as one, else the field's own name.
 function sampleValueFor(
   outputSchema: readonly Field[],
   locale: SupportedUiLocale,
@@ -478,8 +535,15 @@ function sampleValueFor(
     getImproveWritingSlots(outputSchema),
     IMPROVE_WRITING_SAMPLES[locale].values,
   )
-  return (field) =>
-    field.type === "number" ? SAMPLE_NUMBER : (curatedByFieldId.get(field.id) ?? field.name)
+  for (const field of outputSchema) {
+    if (SENTENCE_ANALYSIS_WORDS_ID_RE.test(field.id)) {
+      curatedByFieldId.set(field.id, SENTENCE_ANALYSIS_WORD_SAMPLES[locale])
+    }
+  }
+  return (field) => {
+    if (field.type === "number") return SAMPLE_NUMBER
+    return curatedByFieldId.get(field.id) ?? sampleListFor(field.description) ?? field.name
+  }
 }
 
 // A new sample for an action with `outputSchema`, written for a reader of

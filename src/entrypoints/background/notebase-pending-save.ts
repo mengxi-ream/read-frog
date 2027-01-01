@@ -35,6 +35,7 @@ import {
   isConnectedNotebaseInList,
   refreshNotebaseConnectionAccountSnapshot,
 } from "@/utils/notebase/connection"
+import { createNotesOnce } from "@/utils/notebase/create-notes"
 import {
   isORPCForbiddenError,
   isORPCNotFoundError,
@@ -47,12 +48,13 @@ import {
   buildNotebaseCreateInputFromPending,
   clearPendingNotebaseSave,
   createPendingNotebaseSave,
-  doesSchemaMatchPendingColumns,
   getNotebaseDetailUrl,
   getPendingNotebaseSave,
   getPendingNotebaseSaveContext,
   getPendingNoteSaveAnalyticsSurface,
   isPendingNotebaseSaveExpired,
+  recoverCreatedNotebase,
+  setPendingNotebaseSave,
   validateStillCanSavePendingConnectedNotebaseSave,
   validateStillCanSavePendingCreateNotebaseSave,
 } from "@/utils/notebase/pending-save"
@@ -65,6 +67,7 @@ const log = createLogger("background/notebase-pending-save")
 interface PendingNotebaseSaveProcessorDeps {
   waitUntilReady: () => Promise<void>
   getPendingNotebaseSave: () => Promise<PendingNotebaseSave | null>
+  setPendingNotebaseSave: (pending: PendingNotebaseSave) => Promise<void>
   clearPendingNotebaseSave: () => Promise<void>
   getConfig: () => Promise<Config | null>
   setConfig: (config: Config) => Promise<void>
@@ -209,26 +212,43 @@ async function completePendingSave(
   return true
 }
 
+/** Whether the Notebase a failed create asked for is there after all, with the pending notes in it. */
+async function isNotebaseThereAfterAll(
+  deps: PendingNotebaseSaveProcessorDeps,
+  pendingNotebaseSave: PendingCreateNotebaseSave,
+) {
+  const noteSave = getPendingNotebaseSaveContext(pendingNotebaseSave)
+  const recovery = await recoverCreatedNotebase(
+    {
+      getSchema: deps.getSchema,
+      notes: {
+        create: (input) => deps.createRow(input, noteSave),
+        createMany: (input) => deps.createRows(input, noteSave),
+      },
+    },
+    pendingNotebaseSave,
+  )
+  const isThere = recovery.notebase === "found" && recovery.error === undefined
+  if (!isThere) {
+    log.warn("No Notebase with the pending columns and notes after a failed create", {
+      pendingId: pendingNotebaseSave.id,
+      notebaseId: pendingNotebaseSave.notebaseId,
+      notebase: recovery.notebase,
+      error: recovery.error,
+    })
+  }
+  return isThere
+}
+
 async function tryDuplicateCreateRecovery(
   deps: PendingNotebaseSaveProcessorDeps,
   pendingNotebaseSave: PendingCreateNotebaseSave,
   connectedAccount: SelectionToolbarCustomActionNotebaseAccount,
 ) {
-  try {
-    const schema = await deps.getSchema(pendingNotebaseSave.notebaseId)
-    if (!doesSchemaMatchPendingColumns(schema, pendingNotebaseSave)) {
-      log.warn("Duplicate recovery schema did not match pending columns", {
-        pendingId: pendingNotebaseSave.id,
-        notebaseId: pendingNotebaseSave.notebaseId,
-      })
-      return false
-    }
-
-    return await completePendingSave(deps, pendingNotebaseSave, connectedAccount)
-  } catch (error) {
-    log.warn("Duplicate recovery failed", { error })
-    return false
-  }
+  return (
+    (await isNotebaseThereAfterAll(deps, pendingNotebaseSave)) &&
+    (await completePendingSave(deps, pendingNotebaseSave, connectedAccount))
+  )
 }
 
 async function getPendingLocalValidationStatus<TPending extends PendingNotebaseSave>(
@@ -304,8 +324,22 @@ async function createReplacementNotebaseFromConnectedPending(
       ...(pendingNotebaseSave.saveSource ? { saveSource: pendingNotebaseSave.saveSource } : {}),
       analyticsSurface: pendingNotebaseSave.analyticsSurface,
       ...(pendingNotebaseSave.origin ? { origin: pendingNotebaseSave.origin } : {}),
+      ...(pendingNotebaseSave.rowIds ? { rowIds: pendingNotebaseSave.rowIds } : {}),
+      again: pendingNotebaseSave.replacement,
     },
   )
+  // Kept before it is asked for: the next try, after a restart of this worker
+  // too, asks for the same Notebase, and the same notes.
+  if (pendingNotebaseSave.replacement?.notebaseId !== replacementPendingNotebaseSave.notebaseId) {
+    await deps.setPendingNotebaseSave({
+      ...pendingNotebaseSave,
+      rowIds: replacementPendingNotebaseSave.rows.map((row) => row.id),
+      replacement: {
+        notebaseId: replacementPendingNotebaseSave.notebaseId,
+        columns: replacementPendingNotebaseSave.columns,
+      },
+    })
+  }
 
   try {
     await deps.createNotebase(
@@ -329,8 +363,10 @@ async function createReplacementNotebaseFromConnectedPending(
       return false
     }
 
-    log.warn("Replacement create failed; keeping pending save until expiry", { error })
-    return false
+    if (!(await isNotebaseThereAfterAll(deps, replacementPendingNotebaseSave))) {
+      log.warn("Replacement create failed; keeping pending save until expiry", { error })
+      return false
+    }
   }
 
   const latestConfig = await deps.getConfig()
@@ -603,28 +639,23 @@ async function processConnectedPendingSave(
 
   const noteSave = getPendingNotebaseSaveContext(pendingNotebaseSave)
   const originField = pendingNotebaseSave.origin ? { origin: pendingNotebaseSave.origin } : {}
+  const { rowIds } = pendingNotebaseSave
   try {
-    const [firstCells] = cellsList
-    if (cellsList.length === 1 && firstCells) {
-      await deps.createRow(
-        {
-          notebaseId: refreshedConnection.notebaseId,
-          data: {
-            cells: firstCells,
-            ...originField,
-          },
-        },
-        noteSave,
-      )
-    } else {
-      await deps.createRows(
-        {
-          notebaseId: refreshedConnection.notebaseId,
-          rows: cellsList.map((cells) => ({ cells, ...originField })),
-        },
-        noteSave,
-      )
-    }
+    // A note of the pending save may be there already: the page saved it
+    // under the same id before this ran, or an earlier try here did.
+    const { error } = await createNotesOnce(
+      {
+        create: (input) => deps.createRow(input, noteSave),
+        createMany: (input) => deps.createRows(input, noteSave),
+      },
+      refreshedConnection.notebaseId,
+      cellsList.map((cells, index) => ({
+        ...(rowIds?.[index] ? { id: rowIds[index] } : {}),
+        cells,
+        ...originField,
+      })),
+    )
+    if (error !== undefined) throw error
   } catch (error) {
     if (isORPCUnauthorizedError(error)) {
       log.info("Auth disappeared during connected row save; keeping pending save", {
@@ -719,6 +750,7 @@ export function setupNotebasePendingSaveProcessor(waitUntilReady: () => Promise<
   const processPendingNotebaseSave = createNotebasePendingSaveProcessor({
     waitUntilReady,
     getPendingNotebaseSave,
+    setPendingNotebaseSave,
     clearPendingNotebaseSave,
     getConfig: getLocalConfig,
     setConfig: setLocalConfig,

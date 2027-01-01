@@ -324,6 +324,31 @@ describe("saving the user's copy of one of Read Frog's own actions", () => {
     expect(links(await undo(copy), DICTIONARY)).toBeUndefined()
   })
 
+  // Off, the original can still be linked: a layout's button that follows it
+  // saves through it, and the dialog that makes its notebook links it.
+  it("keeps the notebook the original was linked to while off, when the copy never had one", async () => {
+    const before = await seed((config) => {
+      config.selectionToolbar.builtInActions.dictionary = { enabled: true, providerId: "p1" }
+    })
+    expect(links(before, DICTIONARY)).toBeUndefined()
+    const copy = copyOf(before)
+    expect(links(await save(copy), COPY)).toBeUndefined()
+
+    await set(DICTIONARY, { notebaseConnection: notebook("default-dictionary-term") })
+    const undone = await undo(copy)
+    expect(actionIn(undone, DICTIONARY)).toMatchObject({ enabled: true })
+    expect(links(undone, DICTIONARY)).toEqual([
+      "default-dictionary-term → column-default-dictionary-term",
+    ])
+
+    // One the user gave the copy since is the one that comes back, as before.
+    await save(copy)
+    await set(COPY, { notebaseConnection: notebook("default-dictionary-definition") })
+    expect(links(await undo(copy), DICTIONARY)).toEqual([
+      "default-dictionary-definition → column-default-dictionary-definition",
+    ])
+  })
+
   it("leaves the original's key where it is when the original was off, as another action may have it", async () => {
     const before = await seedDictionary({ enabled: false })
     const copy = copyOf(before)

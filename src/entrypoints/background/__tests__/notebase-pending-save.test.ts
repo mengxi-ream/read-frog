@@ -1,4 +1,4 @@
-import type { NotebaseGetSchemaOutput } from "@read-frog/api-contract"
+import type { NotebaseCreateInput, NotebaseGetSchemaOutput } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
 import type { Config } from "@/types/config/config"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
@@ -14,6 +14,7 @@ import {
   buildNotebaseCreateInputFromPending,
   createPendingConnectedNotebaseSave,
   createPendingNotebaseSave,
+  pendingNotebaseSaveSchema,
 } from "@/utils/notebase/pending-save"
 import {
   createNotebasePendingSaveProcessor,
@@ -127,6 +128,7 @@ function createDeps({
   return {
     waitUntilReady: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
     getPendingNotebaseSave: vi.fn<(...args: any[]) => any>().mockResolvedValue(pending),
+    setPendingNotebaseSave: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
     clearPendingNotebaseSave: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
     getConfig: vi.fn<(...args: any[]) => any>().mockResolvedValue(config),
     setConfig: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
@@ -400,6 +402,31 @@ describe("notebase pending save processor", () => {
     expect(deps.setConfig).toHaveBeenCalledTimes(1)
     expect(deps.clearPendingNotebaseSave).toHaveBeenCalledTimes(1)
     expect(deps.openNotebasePage).toHaveBeenCalledWith(pending.notebaseId)
+    // Its note goes in under its id: there already when this create made the
+    // Notebase, new when an earlier save with other notes did.
+    expect(deps.createRow).toHaveBeenCalledExactlyOnceWith(
+      {
+        notebaseId: pending.notebaseId,
+        data: { id: pending.rows[0]!.id, cells: pending.rows[0]!.cells },
+      },
+      expect.anything(),
+    )
+  })
+
+  it("keeps a pending create whose Notebase is there but will not take its notes", async () => {
+    const action = createAction()
+    const pending = createPendingNotebaseSave(action, [{ summary: "A short summary" }], 1_000)
+    const deps = createDeps({ pending, config: createConfig(action), authenticated: true })
+    deps.createNotebase.mockRejectedValueOnce(
+      new ORPCError("RESOURCE_ALREADY_EXISTS", { status: 409 }),
+    )
+    deps.getSchema.mockResolvedValueOnce(createMatchingSchema(pending))
+    deps.createRow.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+
+    await createNotebasePendingSaveProcessor(deps)("auth-cookie-change")
+
+    expect(deps.setConfig).not.toHaveBeenCalled()
+    expect(deps.clearPendingNotebaseSave).not.toHaveBeenCalled()
   })
 
   it("saves a connected pending row when the logged-in account still owns the connection", async () => {
@@ -468,6 +495,174 @@ describe("notebase pending save processor", () => {
     )
     expect(deps.clearPendingNotebaseSave).toHaveBeenCalledTimes(1)
     expect(deps.openNotebasePage).toHaveBeenCalledWith("notebase-1")
+  })
+
+  // A card's trigger gives its note an id at the first press: a save that
+  // follows the sign-in keeps it, so the next press of that trigger finds the
+  // note there instead of making it again.
+  describe("notes that came with ids of their own", () => {
+    const IDS = ["0b1f6a54-8a3e-4c57-9d1b-2f4e6a7c8d90", "3d2c1b0a-1111-4222-8333-444455556666"]
+    const exists = () => new ORPCError("RESOURCE_ALREADY_EXISTS", { status: 409 })
+
+    function connectedPending(results: Array<Record<string, unknown>>) {
+      const action = createConnectedAction()
+      const pending = createPendingConnectedNotebaseSave(
+        action,
+        action.notebaseConnection!,
+        results,
+        1_000,
+        { rowIds: IDS.slice(0, results.length) },
+      )
+      const deps = createDeps({ pending, config: createConfig(action), authenticated: true })
+      deps.getSchema.mockResolvedValueOnce(createConnectedSchema())
+      return { pending, deps }
+    }
+
+    it("saves each note under its id", async () => {
+      const one = connectedPending([{ summary: "First" }])
+      await createNotebasePendingSaveProcessor(one.deps)("auth-cookie-change")
+      expect(one.deps.createRow).toHaveBeenCalledExactlyOnceWith(
+        { notebaseId: "notebase-1", data: { id: IDS[0], cells: { "column-summary": "First" } } },
+        expect.anything(),
+      )
+
+      const two = connectedPending([{ summary: "First" }, { summary: "Second" }])
+      await createNotebasePendingSaveProcessor(two.deps)("auth-cookie-change")
+      expect(two.deps.createRows).toHaveBeenCalledExactlyOnceWith(
+        {
+          notebaseId: "notebase-1",
+          rows: [
+            { id: IDS[0], cells: { "column-summary": "First" } },
+            { id: IDS[1], cells: { "column-summary": "Second" } },
+          ],
+        },
+        expect.anything(),
+      )
+    })
+
+    it("takes a note that is there already as saved, and saves the others of its batch", async () => {
+      const one = connectedPending([{ summary: "First" }])
+      one.deps.createRow.mockRejectedValueOnce(exists())
+      await createNotebasePendingSaveProcessor(one.deps)("auth-cookie-change")
+      expect(one.deps.clearPendingNotebaseSave).toHaveBeenCalledTimes(1)
+      expect(one.deps.reportNoteSave).toHaveBeenCalledExactlyOnceWith(
+        expect.not.objectContaining({ failureReason: expect.anything() }),
+      )
+
+      const two = connectedPending([{ summary: "First" }, { summary: "Second" }])
+      two.deps.createRows.mockRejectedValueOnce(exists())
+      two.deps.createRow.mockRejectedValueOnce(exists()).mockResolvedValueOnce({ txid: 1 })
+      await createNotebasePendingSaveProcessor(two.deps)("auth-cookie-change")
+      expect(
+        two.deps.createRow.mock.calls.map(([input]) => (input as { data: { id: string } }).data.id),
+      ).toEqual(IDS)
+      expect(two.deps.clearPendingNotebaseSave).toHaveBeenCalledTimes(1)
+      expect(two.deps.openNotebasePage).toHaveBeenCalledWith("notebase-1")
+    })
+
+    it("keeps the pending save when a note after the ones that are there cannot be sent", async () => {
+      const { deps } = connectedPending([{ summary: "First" }, { summary: "Second" }])
+      deps.createRows.mockRejectedValueOnce(exists())
+      deps.createRow
+        .mockRejectedValueOnce(exists())
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+
+      await createNotebasePendingSaveProcessor(deps)("auth-cookie-change")
+
+      // For the next try, which finds the first note there again.
+      expect(deps.clearPendingNotebaseSave).not.toHaveBeenCalled()
+      expect(deps.reportNoteSave).not.toHaveBeenCalled()
+    })
+
+    // The linked Notebase is not this account's: a new one is made for the
+    // notes. Its answer may get lost like any other.
+    it("asks for the same replacement Notebase on every try, and finds it there once made", async () => {
+      const { deps } = connectedPending([{ summary: "First" }, { summary: "Second" }])
+      deps.getSchema.mockReset()
+      deps.listNotebases.mockResolvedValue([])
+      deps.createNotebase.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      deps.getSchema.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      const run = createNotebasePendingSaveProcessor(deps)
+
+      await run("auth-cookie-change")
+      expect(deps.clearPendingNotebaseSave).not.toHaveBeenCalled()
+      const [first] = deps.createNotebase.mock.calls[0]! as [NotebaseCreateInput]
+      // Kept with the Notebase it asked for, for the next try, a restart of the worker included.
+      const kept = deps.setPendingNotebaseSave.mock.calls.at(-1)![0] as PendingNotebaseSave
+      expect(pendingNotebaseSaveSchema.parse(structuredClone(kept))).toEqual(kept)
+      const columns = first.options?.initialColumns ?? []
+
+      deps.getPendingNotebaseSave.mockResolvedValue(kept)
+      deps.createNotebase.mockRejectedValueOnce(exists())
+      deps.getSchema.mockImplementationOnce(async (id: string) => ({
+        id,
+        name: first.name,
+        updatedAt: new Date(),
+        notebaseColumns: columns.map((column, index) => ({
+          id: column.id,
+          notebaseId: id,
+          name: column.name,
+          config: column.config,
+          position: index,
+          isPrimary: index === 0,
+          wrap: false,
+          width: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })),
+      }))
+      await run("auth-cookie-change")
+
+      const [, second] = deps.createNotebase.mock.calls.map(
+        ([input]) => input as NotebaseCreateInput,
+      )
+      expect(second!.id).toBe(first.id)
+      expect(second!.options?.initialColumns).toEqual(columns)
+      expect(deps.getSchema).toHaveBeenLastCalledWith(first.id)
+      expect(deps.createRows).toHaveBeenLastCalledWith(
+        { notebaseId: first.id, rows: IDS.map((id) => expect.objectContaining({ id })) },
+        expect.anything(),
+      )
+      expect(deps.clearPendingNotebaseSave).toHaveBeenCalledTimes(1)
+      expect(deps.openNotebasePage).toHaveBeenCalledWith(first.id)
+    })
+
+    it("gives notes that came without ids the same ones on every try of a replacement Notebase", async () => {
+      const action = createConnectedAction()
+      const pending = createPendingConnectedNotebaseSave(
+        action,
+        action.notebaseConnection!,
+        [{ summary: "First" }],
+        1_000,
+      )
+      const deps = createDeps({ pending, config: createConfig(action), authenticated: true })
+      deps.listNotebases.mockResolvedValue([])
+      deps.createNotebase.mockRejectedValue(new TypeError("Failed to fetch"))
+      deps.getSchema.mockRejectedValue(new TypeError("Failed to fetch"))
+      const run = createNotebasePendingSaveProcessor(deps)
+
+      await run("auth-cookie-change")
+      deps.getPendingNotebaseSave.mockResolvedValue(
+        deps.setPendingNotebaseSave.mock.calls.at(-1)![0],
+      )
+      await run("auth-cookie-change")
+
+      const rowIds = deps.createNotebase.mock.calls.map(
+        ([input]) => (input as NotebaseCreateInput).options?.initialRow?.id,
+      )
+      expect(rowIds[0]).toEqual(expect.any(String))
+      expect(rowIds[1]).toBe(rowIds[0])
+    })
+
+    it("keeps the ids when the notes go into a replacement Notebase", async () => {
+      const { deps } = connectedPending([{ summary: "First" }, { summary: "Second" }])
+      deps.createRows.mockRejectedValueOnce(new ORPCError("NOT_FOUND", { status: 404 }))
+      await createNotebasePendingSaveProcessor(deps)("auth-cookie-change")
+
+      const [input] = deps.createNotebase.mock.calls[0]!
+      const { initialRows } = (input as { options: { initialRows: Array<{ id: string }> } }).options
+      expect(initialRows.map((row) => row.id)).toEqual(IDS)
+    })
   })
 
   it("keeps fields set to don't save after the click when it refreshes the connection", async () => {

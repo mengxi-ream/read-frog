@@ -7,11 +7,12 @@ import type {
   SelectionToolbarCustomAction,
   SelectionToolbarCustomActionNotebaseConnection,
 } from "@/types/config/selection-toolbar"
+import type { PendingCreateNotebaseSave } from "@/utils/notebase/pending-save"
 import { ORPCError } from "@orpc/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
 import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
@@ -19,12 +20,13 @@ import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { formatUiList, i18n } from "@/utils/i18n"
+import { layoutQueries, notebaseFindQuery } from "@/utils/layout-calls/queries"
 import { sendMessage } from "@/utils/message"
 import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { mapNotebaseField } from "@/utils/notebase/mapping"
 import { orpcClient } from "@/utils/orpc/client"
 import { SaveNoteButton } from "../save-note-button"
-import { saveToNotebaseDialogAtom } from "../save-to-notebase-dialog-atom"
+import { saveToNotebaseDialogAtom, unsettledCreates } from "../save-to-notebase-dialog-atom"
 import { SaveToNotebaseDialogHost } from "../save-to-notebase-dialog-host"
 import { useSaveToNotebase } from "../use-save-to-notebase"
 
@@ -95,8 +97,9 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: toastManagerMock,
 }))
 
-vi.mock("@/utils/orpc/client", () => ({
+vi.mock("@/utils/orpc/client", async () => ({
   orpc: {
+    ...(await import("@/utils/layout-calls/__tests__/query-keys")).LAYOUT_QUERY_ORPC,
     maimemoConnection: {
       status: {
         queryOptions: (options: object) => ({ ...options, queryFn: () => maimemoStatusMock() }),
@@ -334,6 +337,7 @@ describe("saveToNotebaseButton notebase availability", () => {
     // must not seed the next.
     await fakeBrowser.storage.local.clear()
     vi.clearAllMocks()
+    unsettledCreates.clear()
     toastManagerMock.add.mockReset().mockReturnValue("toast-id")
     toastManagerMock.close.mockReset()
     notebaseRowCreateMock.mockReset()
@@ -1105,6 +1109,51 @@ describe("saveToNotebaseButton notebase availability", () => {
       expect(notebaseRowCreateMock.mock.calls[0]?.[0].data).not.toHaveProperty("origin")
     })
 
+    // A card's own triggers say what was saved: the toast would cover them.
+    it("says nothing of a quiet save that went in, and still says why one did not", async () => {
+      const config = cloneConfig(DEFAULT_CONFIG)
+      notebaseRowCreateManyMock.mockResolvedValueOnce({ txid: 1 })
+      function QuietSaveButton() {
+        const { save } = useSaveToNotebase()
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              void save({
+                action: createConnectedAction(),
+                results: [{ summary: "First" }, { summary: "Second" }],
+                quiet: true,
+              })
+            }
+          >
+            Save quietly
+          </button>
+        )
+      }
+      const store = createStore()
+      store.set(configAtom, config)
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Provider store={store}>
+            <QuietSaveButton />
+          </Provider>
+        </QueryClientProvider>,
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: "Save quietly" }))
+      await waitFor(() => expect(notebaseRowCreateManyMock).toHaveBeenCalledTimes(1))
+      await act(async () => {})
+      expect(toastManagerMock.add).not.toHaveBeenCalled()
+
+      notebaseRowCreateManyMock.mockRejectedValueOnce(new Error("offline"))
+      fireEvent.click(screen.getByRole("button", { name: "Save quietly" }))
+      await waitFor(() =>
+        expect(toastManagerMock.add).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "error", title: i18n.t("action.saveToNotebaseFailed") }),
+        ),
+      )
+    })
+
     it("puts the origin on every note of a batch save", async () => {
       const config = cloneConfig(DEFAULT_CONFIG)
       notebaseRowCreateManyMock.mockResolvedValue({ txid: 1 })
@@ -1157,6 +1206,747 @@ describe("saveToNotebaseButton notebase availability", () => {
       expect(dialog.open && dialog.pendingNotebaseSave.kind).toBe("save_to_connected_notebase")
       expect(dialog.open && dialog.pendingNotebaseSave.origin).toEqual(origin)
     })
+  })
+
+  /** Saves through one hook, as a card whose layout saves for several actions does. */
+  function renderSaves(
+    saves: Record<string, Parameters<ReturnType<typeof useSaveToNotebase>["save"]>[0]>,
+  ) {
+    const outcomes: string[] = []
+    function SaveButtons() {
+      const { save } = useSaveToNotebase()
+      return Object.entries(saves).map(([name, request]) => (
+        <button
+          key={name}
+          type="button"
+          onClick={() => void save(request).then((outcome) => outcomes.push(outcome))}
+        >
+          {name}
+        </button>
+      ))
+    }
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    const queryClient = new QueryClient()
+    const tree = () => (
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <SaveButtons />
+          <SaveToNotebaseDialogHost />
+        </Provider>
+      </QueryClientProvider>
+    )
+    const view = render(tree())
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
+    /** Draws again, as the page does once the session it reads has changed. */
+    const redraw = () => view.rerender(tree())
+    return { store, outcomes, press, redraw }
+  }
+
+  // A layout's trigger fixes its note's id at the first press, and saves
+  // under it on every later try.
+  describe("notes that come with ids of their own", () => {
+    const exists = () => new ORPCError("RESOURCE_ALREADY_EXISTS", { status: 409 })
+    const FIRST = { summary: "First" }
+    const SECOND = { summary: "Second" }
+    let ids: [string, string]
+
+    beforeEach(() => {
+      notebaseRowCreateManyMock.mockReset().mockResolvedValue({ txid: 1 })
+      // New for every test: the page remembers the ones it saved.
+      ids = [crypto.randomUUID(), crypto.randomUUID()]
+    })
+
+    it("sends them with a direct save", async () => {
+      const { outcomes, press } = renderSaves({
+        "Save one": { action: createConnectedAction(), results: [FIRST], rowIds: [ids[0]] },
+        "Save two": { action: createConnectedAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+
+      press("Save one")
+      await waitFor(() => expect(outcomes).toEqual(["saved"]))
+      expect(notebaseRowCreateMock).toHaveBeenCalledExactlyOnceWith(
+        { notebaseId: "notebase-1", data: { id: ids[0], cells: { "column-summary": "First" } } },
+        expect.anything(),
+      )
+
+      press("Save two")
+      await waitFor(() => expect(outcomes).toEqual(["saved", "saved"]))
+      expect(notebaseRowCreateManyMock).toHaveBeenCalledExactlyOnceWith(
+        {
+          notebaseId: "notebase-1",
+          rows: [
+            { id: ids[0], cells: { "column-summary": "First" } },
+            { id: ids[1], cells: { "column-summary": "Second" } },
+          ],
+        },
+        expect.anything(),
+      )
+    })
+
+    it("counts a note that is there already as saved: it went in on a try whose answer got lost", async () => {
+      const { outcomes, press } = renderSaves({
+        "Save one": { action: createConnectedAction(), results: [FIRST], rowIds: [ids[0]] },
+        "Save two": { action: createConnectedAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+
+      notebaseRowCreateMock.mockRejectedValueOnce(exists())
+      press("Save one")
+      await waitFor(() => expect(outcomes).toEqual(["saved"]))
+
+      // Together they are refused as one, so each goes again by its own id.
+      notebaseRowCreateManyMock.mockRejectedValueOnce(exists())
+      notebaseRowCreateMock.mockReset().mockRejectedValueOnce(exists()).mockResolvedValue({})
+      press("Save two")
+      await waitFor(() => expect(outcomes).toEqual(["saved", "saved"]))
+      expect(notebaseRowCreateMock.mock.calls.map(([input]) => input.data.id)).toEqual(ids)
+      expect(toastManagerMock.add).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error" }),
+      )
+    })
+
+    it("still fails when a note that is not there cannot go in", async () => {
+      const { outcomes, press } = renderSaves({
+        "Save two": { action: createConnectedAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+      notebaseRowCreateManyMock.mockRejectedValueOnce(exists())
+      notebaseRowCreateMock
+        .mockReset()
+        .mockRejectedValueOnce(exists())
+        .mockRejectedValueOnce(new ORPCError("CELL_VALIDATION_FAILED", { status: 422 }))
+
+      press("Save two")
+
+      await waitFor(() => expect(outcomes).toEqual(["failed"]))
+      expect(toastManagerMock.add).toHaveBeenCalledWith({
+        type: "error",
+        title: i18n.t("action.saveToNotebaseInvalidContent"),
+      })
+      // The one that is in is known as saved all the same: its trigger says so.
+      expect(ids.map((id) => layoutQueries.isSaved(id))).toEqual([true, false])
+    })
+
+    it("says which went in when the note limit keeps the rest out", async () => {
+      const { outcomes, press } = renderSaves({
+        "Save two": { action: createConnectedAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+      notebaseRowCreateManyMock.mockRejectedValueOnce(exists())
+      notebaseRowCreateMock
+        .mockReset()
+        .mockRejectedValueOnce(exists())
+        .mockRejectedValueOnce(new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }))
+
+      press("Save two")
+
+      await waitFor(() => expect(outcomes).toEqual(["failed"]))
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({ title: i18n.t("action.saveToNotebaseLimitExceeded") }),
+      )
+      expect(ids.map((id) => layoutQueries.isSaved(id))).toEqual([true, false])
+    })
+
+    it("gives them to the notes of the Notebase a dialog makes", () => {
+      const { store, press } = renderSaves({
+        "Save two": { action: createAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+
+      press("Save two")
+
+      const dialog = store.get(saveToNotebaseDialogAtom)
+      expect(
+        dialog.open &&
+          dialog.pendingNotebaseSave.kind === "create_notebase" &&
+          dialog.pendingNotebaseSave.rows.map((row) => row.id),
+      ).toEqual(ids)
+    })
+
+    it("keeps them in a save that waits for a sign-in", () => {
+      mockAuthState.session = null as unknown as typeof mockAuthState.session
+      const { store, press } = renderSaves({
+        "Save two": { action: createConnectedAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+
+      press("Save two")
+
+      const dialog = store.get(saveToNotebaseDialogAtom)
+      expect(
+        dialog.open &&
+          dialog.pendingNotebaseSave.kind === "save_to_connected_notebase" &&
+          dialog.pendingNotebaseSave.rowIds,
+      ).toEqual(ids)
+    })
+
+    // A card's lookups ("saved before?") are kept for a while: whatever saves
+    // a note has them asked again.
+    it("has the page's cards read the Notebase again once notes went into it", async () => {
+      const read = vi.fn<() => Promise<string>>(async () => "read")
+      const readAgain = () =>
+        layoutQueries.client.query({
+          ...notebaseFindQuery("reader", { notebaseId: "notebase-1", values: ["words"] }),
+          queryFn: read,
+        })
+      await readAgain()
+      const { outcomes, press } = renderSaves({
+        "Save one": { action: createConnectedAction(), results: [FIRST], rowIds: [ids[0]] },
+        "Save without an id": { action: createConnectedAction(), results: [SECOND] },
+      })
+
+      notebaseRowCreateMock.mockRejectedValueOnce(new Error("offline"))
+      press("Save one")
+      await waitFor(() => expect(outcomes).toEqual(["failed"]))
+      await readAgain()
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(layoutQueries.isSaved(ids[0])).toBe(false)
+
+      press("Save one")
+      await waitFor(() => expect(outcomes).toEqual(["failed", "saved"]))
+      await readAgain()
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(layoutQueries.isSaved(ids[0])).toBe(true)
+
+      // The save button below a card gives no ids, and counts all the same.
+      press("Save without an id")
+      await waitFor(() => expect(outcomes).toEqual(["failed", "saved", "saved"]))
+      await readAgain()
+      expect(read).toHaveBeenCalledTimes(3)
+    })
+
+    it("knows the notes the dialog saved into the Notebase it made", async () => {
+      const { store, press } = renderSaves({
+        "Save two": { action: createAction(), results: [FIRST, SECOND], rowIds: ids },
+      })
+      press("Save two")
+      expect(layoutQueries.isSaved(ids[0])).toBe(false)
+
+      fireEvent.click(
+        screen.getByRole("button", { name: i18n.t("action.saveToNotebaseCreateAndSaveShort") }),
+      )
+
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(ids.map((id) => layoutQueries.isSaved(id))).toEqual([true, true])
+    })
+  })
+
+  // "Create and save" makes the Notebase with the notes in it, in one request.
+  // When its answer is lost the Notebase is there, and the dialog was not told.
+  describe("a create whose answer got lost", () => {
+    const exists = () => new ORPCError("RESOURCE_ALREADY_EXISTS", { status: 409 })
+    const offline = () => new TypeError("Failed to fetch")
+    const createAndSave = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: i18n.t("action.saveToNotebaseCreateAndSaveShort") }),
+      )
+    let ids: [string, string]
+
+    beforeEach(() => {
+      ids = [crypto.randomUUID(), crypto.randomUUID()]
+      notebaseRowCreateManyMock.mockReset().mockResolvedValue({ txid: 1 })
+    })
+
+    function pendingCreate(store: ReturnType<typeof createStore>): PendingCreateNotebaseSave {
+      const dialog = store.get(saveToNotebaseDialogAtom)
+      if (!dialog.open || dialog.pendingNotebaseSave.kind !== "create_notebase") {
+        throw new Error("no create dialog is open")
+      }
+      return dialog.pendingNotebaseSave
+    }
+
+    /** The Notebase a pending create asks for, as the server has it once made. */
+    function madeSchema(pending: PendingCreateNotebaseSave): NotebaseGetSchemaOutput {
+      return {
+        id: pending.notebaseId,
+        name: pending.actionName,
+        updatedAt: new Date(),
+        notebaseColumns: pending.columns.map((column, index) => ({
+          id: column.notebaseColumnId,
+          notebaseId: pending.notebaseId,
+          name: column.notebaseColumnName,
+          config:
+            column.localFieldType === "number"
+              ? { type: "number", decimal: 0, format: "number" }
+              : { type: "string" },
+          position: index,
+          isPrimary: index === 0,
+          wrap: false,
+          width: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })),
+      }
+    }
+
+    function openDialog() {
+      const term = createDictionaryAction().outputSchema[0]!.name
+      const view = renderSaves({
+        "Save two": { action: createDictionaryAction(), results: [{}, {}], rowIds: ids },
+        "Save one": { action: createDictionaryAction(), results: [{}], rowIds: [ids[1]] },
+        // As the card's own save button: its notes come without ids.
+        "Save plain": { action: createDictionaryAction(), results: [{ [term]: "cite" }] },
+        "Save another": { action: createDictionaryAction(), results: [{ [term]: "trust" }] },
+      })
+      view.press("Save two")
+      return { ...view, pending: pendingCreate(view.store) }
+    }
+
+    /** The dialog's create fails with nothing learned of it, and the dialog is closed. */
+    async function loseAnswerAndClose(store: ReturnType<typeof createStore>) {
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(offline())
+      vi.mocked(orpcClient.notebase.getSchema).mockRejectedValueOnce(offline())
+      createAndSave()
+      await waitFor(() => expect(toastManagerMock.add).toHaveBeenCalled())
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+      toastManagerMock.add.mockClear()
+    }
+
+    it("looks for the Notebase, and takes the save as done when it is there", async () => {
+      const { store, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(offline())
+      vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(madeSchema(pending))
+      // The notes are in it: they came with the Notebase.
+      notebaseRowCreateManyMock.mockRejectedValueOnce(exists())
+      notebaseRowCreateMock.mockRejectedValue(exists())
+
+      createAndSave()
+
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(orpcClient.notebase.getSchema).toHaveBeenCalledWith({ id: pending.notebaseId })
+      expect(getStoredDictionaryConnection(store)?.notebaseId).toBe(pending.notebaseId)
+      expect(ids.map((id) => layoutQueries.isSaved(id))).toEqual([true, true])
+      expect(toastManagerMock.add).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error" }),
+      )
+    })
+
+    it("finds it on the next try in the same dialog, when it could not be looked for", async () => {
+      const { store, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create)
+        .mockRejectedValueOnce(offline())
+        .mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema)
+        .mockRejectedValueOnce(offline())
+        .mockResolvedValueOnce(madeSchema(pending))
+
+      createAndSave()
+      await waitFor(() =>
+        expect(toastManagerMock.add).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "error", title: i18n.t("action.saveToNotebaseFailed") }),
+        ),
+      )
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+
+      createAndSave()
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(vi.mocked(orpcClient.notebase.create).mock.calls.map(([input]) => input.id)).toEqual([
+        pending.notebaseId,
+        pending.notebaseId,
+      ])
+      expect(getStoredDictionaryConnection(store)?.notebaseId).toBe(pending.notebaseId)
+    })
+
+    it("asks for the same Notebase when the dialog is opened again, and puts in the notes it lacks", async () => {
+      const { store, press, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(offline())
+      vi.mocked(orpcClient.notebase.getSchema).mockRejectedValueOnce(offline())
+      createAndSave()
+      await waitFor(() => expect(toastManagerMock.add).toHaveBeenCalled())
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+
+      // Another press, of one note this time: the same Notebase and columns.
+      press("Save one")
+      const again = pendingCreate(store)
+      expect(again.notebaseId).toBe(pending.notebaseId)
+      expect(again.columns).toEqual(pending.columns)
+      expect(again.rows.map((row) => row.id)).toEqual([ids[1]])
+
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(madeSchema(pending))
+      createAndSave()
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      // Under its id, which leaves a note the Notebase holds as it is.
+      expect(notebaseRowCreateMock).toHaveBeenCalledExactlyOnceWith(
+        { notebaseId: pending.notebaseId, data: expect.objectContaining({ id: ids[1] }) },
+        expect.anything(),
+      )
+      expect(layoutQueries.isSaved(ids[1])).toBe(true)
+
+      // That create went through: a dialog after it makes a Notebase of its own.
+      const { selectionToolbar } = cloneConfig(store.get(configAtom))
+      delete selectionToolbar.builtInActions.dictionary.notebaseConnection
+      await act(() => store.set(configFieldsAtomMap.selectionToolbar, selectionToolbar))
+      press("Save one")
+      expect(pendingCreate(store).notebaseId).not.toBe(pending.notebaseId)
+    })
+
+    it("stays open when a note the Notebase lacks cannot go in, and asks for the same Notebase again", async () => {
+      const { store, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockRejectedValue(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockResolvedValue(madeSchema(pending))
+      notebaseRowCreateManyMock.mockRejectedValueOnce(
+        new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }),
+      )
+
+      createAndSave()
+
+      await waitFor(() =>
+        expect(toastManagerMock.add).toHaveBeenCalledWith(
+          expect.objectContaining({ title: i18n.t("action.saveToNotebaseLimitExceeded") }),
+        ),
+      )
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+      expect(getStoredDictionaryConnection(store)).toBeUndefined()
+      expect(ids.map((id) => layoutQueries.isSaved(id))).toEqual([false, false])
+
+      // One of the two is there, the other still has no room: the page learns of the first.
+      notebaseRowCreateManyMock.mockRejectedValueOnce(exists())
+      notebaseRowCreateMock
+        .mockRejectedValueOnce(exists())
+        .mockRejectedValueOnce(new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }))
+      toastManagerMock.add.mockClear()
+      createAndSave()
+      await waitFor(() => expect(toastManagerMock.add).toHaveBeenCalled())
+      expect(ids.map((id) => layoutQueries.isSaved(id))).toEqual([true, false])
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+
+      // With room again, the same dialog puts them in.
+      createAndSave()
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(notebaseRowCreateManyMock).toHaveBeenLastCalledWith(
+        { notebaseId: pending.notebaseId, rows: ids.map((id) => expect.objectContaining({ id })) },
+        expect.anything(),
+      )
+      expect(getStoredDictionaryConnection(store)?.notebaseId).toBe(pending.notebaseId)
+    })
+
+    // The card's own save button gives its notes no ids: asked again for the
+    // same Notebase, a note that says the same is the same note.
+    it("keeps the id of a note without one when it is asked for again, so it is not put in twice", async () => {
+      const { store, press } = openDialog()
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+      press("Save plain")
+      const first = pendingCreate(store)
+      await loseAnswerAndClose(store)
+
+      press("Save plain")
+      const again = pendingCreate(store)
+      expect(again.notebaseId).toBe(first.notebaseId)
+      expect(again.rows.map((row) => row.id)).toEqual(first.rows.map((row) => row.id))
+
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(madeSchema(first))
+      notebaseRowCreateMock.mockRejectedValueOnce(exists())
+      createAndSave()
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(notebaseRowCreateMock).toHaveBeenCalledExactlyOnceWith(
+        { notebaseId: first.notebaseId, data: expect.objectContaining({ id: first.rows[0]!.id }) },
+        expect.anything(),
+      )
+    })
+
+    it("gives a note that says something else an id of its own", async () => {
+      const { store, press } = openDialog()
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+      press("Save plain")
+      const first = pendingCreate(store)
+      await loseAnswerAndClose(store)
+
+      press("Save another")
+      const other = pendingCreate(store)
+      expect(other.notebaseId).toBe(first.notebaseId)
+      expect(other.rows[0]!.id).not.toBe(first.rows[0]!.id)
+    })
+
+    // Kept for good, it would fail every later create of the action on this page.
+    it("forgets the Notebase it asked for once the server knows none of this account, or one with other fields", async () => {
+      const { store, press, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockRejectedValueOnce(
+        new ORPCError("NOT_FOUND", { status: 404 }),
+      )
+      createAndSave()
+      await waitFor(() => expect(toastManagerMock.add).toHaveBeenCalled())
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+
+      press("Save two")
+      const second = pendingCreate(store)
+      expect(second.notebaseId).not.toBe(pending.notebaseId)
+
+      // There, and changed since: a field was renamed on the website.
+      toastManagerMock.add.mockClear()
+      const renamed = madeSchema(second)
+      renamed.notebaseColumns[0]!.name = "Renamed"
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(renamed)
+      createAndSave()
+      await waitFor(() => expect(toastManagerMock.add).toHaveBeenCalled())
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+
+      press("Save two")
+      expect(pendingCreate(store).notebaseId).not.toBe(second.notebaseId)
+    })
+
+    it("keeps what one account asked for out of the next account's dialog", async () => {
+      const { store, press, redraw, pending } = openDialog()
+      await loseAnswerAndClose(store)
+
+      mockAuthState.session = {
+        user: { id: "user-2", name: "Other", email: "other@example.com", image: null },
+      }
+      redraw()
+      press("Save two")
+      expect(pendingCreate(store).notebaseId).not.toBe(pending.notebaseId)
+
+      // Back on the first account, its Notebase is asked for again.
+      act(() => store.set(saveToNotebaseDialogAtom, { open: false }))
+      mockAuthState.session.user.id = "user-1"
+      redraw()
+      press("Save two")
+      expect(pendingCreate(store).notebaseId).toBe(pending.notebaseId)
+    })
+
+    // The background has no time limit for a request, and the dialog cannot
+    // be closed while it saves.
+    it("stops waiting after half a minute: says so, can be closed, and still finds the Notebase on the next try", async () => {
+      const wait = globalThis.setTimeout
+      const waits: number[] = []
+      vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+        handler: () => void,
+        delay?: number,
+        ...rest: unknown[]
+      ) => {
+        if (delay === 30_000) waits.push(delay)
+        return wait(handler, delay === 30_000 ? 0 : delay, ...rest)
+      }) as typeof setTimeout)
+      const { store, press, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockReturnValueOnce(new Promise(() => {}) as never)
+
+      createAndSave()
+      await waitFor(() =>
+        expect(toastManagerMock.add).toHaveBeenCalledWith({
+          type: "error",
+          title: i18n.t("action.saveToNotebaseFailed"),
+          description: i18n.t("action.saveToNotebaseNoAnswer"),
+        }),
+      )
+      expect(waits).toEqual([30_000])
+      vi.mocked(globalThis.setTimeout).mockRestore()
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+
+      // The server had made it all the same: the next press asks for the same
+      // Notebase and the same notes, and finds them there.
+      press("Save two")
+      const again = pendingCreate(store)
+      expect(again.notebaseId).toBe(pending.notebaseId)
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(madeSchema(pending))
+      notebaseRowCreateManyMock.mockRejectedValueOnce(exists())
+      notebaseRowCreateMock.mockRejectedValue(exists())
+      createAndSave()
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(getStoredDictionaryConnection(store)?.notebaseId).toBe(pending.notebaseId)
+      expect(notebaseRowCreateMock.mock.calls.map(([input]) => input.data.id)).toEqual(ids)
+    })
+
+    /**
+     * The dialog's waits, on a clock the test moves: `pass(ms)` lets that long
+     * go by, and `slowly(answer)` is a request that takes 0.7 s to answer.
+     * Every other timer stays real.
+     */
+    function ownTheWaits() {
+      const startTimer = globalThis.setTimeout
+      const stopTimer = globalThis.clearTimeout
+      let now = 0
+      const waits = new Map<unknown, { due: number; handler: () => void }>()
+      const spies = [
+        vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+          handler: () => void,
+          delay?: number,
+          ...rest: unknown[]
+        ) => {
+          if (delay !== 30_000) return startTimer(handler, delay, ...rest)
+          const id = {}
+          waits.set(id, { due: now + delay, handler })
+          return id
+        }) as typeof setTimeout),
+        vi.spyOn(globalThis, "clearTimeout").mockImplementation((id?: unknown) => {
+          if (!waits.delete(id)) stopTimer(id as never)
+        }),
+      ]
+      onTestFinished(() => {
+        for (const spy of spies) spy.mockRestore()
+      })
+      const pass = (ms: number) => {
+        now += ms
+        for (const [id, { due, handler }] of waits) {
+          if (due > now) continue
+          waits.delete(id)
+          handler()
+        }
+      }
+      const slowly =
+        <Answer,>(answer: () => Answer) =>
+        async () => {
+          pass(700)
+          return answer()
+        }
+      return { pass, slowly }
+    }
+    const refused = (): never => {
+      throw exists()
+    }
+    const failedWithNoAnswer = {
+      type: "error",
+      title: i18n.t("action.saveToNotebaseFailed"),
+      description: i18n.t("action.saveToNotebaseNoAnswer"),
+    }
+
+    // After an answer got lost, the next try asks for every note in turn
+    // (createNotesOnce): fifty of them at 0.7 s each take longer than one wait.
+    it("gives each request its own half minute, so a try that asks for many notes in turn can finish", async () => {
+      const { slowly } = ownTheWaits()
+      const manyIds = Array.from({ length: 50 }, () => crypto.randomUUID())
+      const { store, press } = renderSaves({
+        "Save fifty": {
+          action: createDictionaryAction(),
+          results: manyIds.map(() => ({})),
+          rowIds: manyIds,
+        },
+      })
+      press("Save fifty")
+      const pending = pendingCreate(store)
+      // The Notebase and all its notes are there, from the try whose answer got lost.
+      vi.mocked(orpcClient.notebase.create).mockImplementationOnce(slowly(refused))
+      vi.mocked(orpcClient.notebase.getSchema).mockImplementationOnce(
+        slowly(() => madeSchema(pending)),
+      )
+      notebaseRowCreateManyMock.mockImplementationOnce(slowly(refused))
+      notebaseRowCreateMock.mockImplementation(slowly(refused))
+
+      createAndSave()
+
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      expect(notebaseRowCreateMock.mock.calls.map(([input]) => input.data.id)).toEqual(manyIds)
+      expect(getStoredDictionaryConnection(store)?.notebaseId).toBe(pending.notebaseId)
+      expect(manyIds.every((id) => layoutQueries.isSaved(id))).toBe(true)
+      expect(toastManagerMock.add).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error" }),
+      )
+    })
+
+    it("stops waiting half a minute after the last answer when a request of such a try never answers", async () => {
+      const { pass, slowly } = ownTheWaits()
+      const { store, press, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockImplementationOnce(slowly(refused))
+      vi.mocked(orpcClient.notebase.getSchema).mockImplementationOnce(
+        slowly(() => madeSchema(pending)),
+      )
+      notebaseRowCreateManyMock.mockImplementationOnce(slowly(refused))
+      // The first note is there; nothing comes back for the second.
+      notebaseRowCreateMock
+        .mockImplementationOnce(slowly(refused))
+        .mockReturnValueOnce(new Promise(() => {}))
+      const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+      createAndSave()
+      await waitFor(() => expect(notebaseRowCreateMock).toHaveBeenCalledTimes(2))
+      await settle()
+
+      // 2.8 s of answers, then silence: the wait is the last request's own.
+      pass(29_999)
+      await settle()
+      expect(toastManagerMock.add).not.toHaveBeenCalled()
+      pass(1)
+      await waitFor(() => expect(toastManagerMock.add).toHaveBeenCalledWith(failedWithNoAnswer))
+
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+      // What the server holds is found by the next press, which asks for the same Notebase.
+      press("Save two")
+      expect(pendingCreate(store).notebaseId).toBe(pending.notebaseId)
+    })
+
+    it("leaves a refusal that is not about its Notebase a failure", async () => {
+      const { store, pending } = openDialog()
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(exists())
+      vi.mocked(orpcClient.notebase.getSchema).mockRejectedValueOnce(
+        new ORPCError("NOT_FOUND", { status: 404 }),
+      )
+
+      createAndSave()
+
+      await waitFor(() =>
+        expect(toastManagerMock.add).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "error", title: i18n.t("action.saveToNotebaseFailed") }),
+        ),
+      )
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+      expect(getStoredDictionaryConnection(store)).toBeUndefined()
+      expect(layoutQueries.isSaved(ids[0])).toBe(false)
+      expect(pending.rows).toHaveLength(2)
+    })
+
+    it("does not look for a Notebase the server said it would not make", async () => {
+      openDialog()
+      vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(
+        new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }),
+      )
+
+      createAndSave()
+
+      await waitFor(() =>
+        expect(toastManagerMock.add).toHaveBeenCalledWith(
+          expect.objectContaining({ title: i18n.t("action.saveToNotebaseLimitExceeded") }),
+        ),
+      )
+      expect(orpcClient.notebase.getSchema).not.toHaveBeenCalled()
+    })
+
+    it("stays open while the save is on its way", async () => {
+      const { store } = openDialog()
+      let finish!: (value: unknown) => void
+      vi.mocked(orpcClient.notebase.create).mockReturnValueOnce(
+        new Promise((resolve) => (finish = resolve)) as never,
+      )
+      createAndSave()
+      await screen.findByRole("button", { name: i18n.t("action.saveToNotebaseSaving") })
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+      expect(store.get(saveToNotebaseDialogAtom).open).toBe(true)
+
+      finish({ txid: 1 })
+      await waitFor(() => expect(store.get(saveToNotebaseDialogAtom).open).toBe(false))
+    })
+  })
+
+  // One card's layout may save for two actions, each with its own link.
+  it("reminds of the fields one action left undecided though another saved meanwhile", async () => {
+    const termOnly = createConnectedDictionaryAction()
+    termOnly.notebaseConnection!.mappings = termOnly.notebaseConnection!.mappings.slice(0, 1)
+    const undecidedNames = termOnly.outputSchema.slice(1).map((field) => field.name)
+    vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(createSchemaForAction(termOnly))
+    let finishFirst!: (value: unknown) => void
+    notebaseRowCreateMock.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)))
+    const { outcomes, press } = renderSaves({
+      "Save the term": { action: termOnly, results: [{}] },
+      "Save the summary": { action: createConnectedAction(), results: [{ summary: "Short" }] },
+    })
+
+    press("Save the term")
+    await waitFor(() => expect(notebaseRowCreateMock).toHaveBeenCalledTimes(1))
+    press("Save the summary")
+    await waitFor(() => expect(outcomes).toEqual(["saved"]))
+    expect(toastManagerMock.add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "success", description: "Summarize Notes" }),
+    )
+
+    finishFirst({ txid: 1 })
+    await waitFor(() => expect(outcomes).toEqual(["saved", "saved"]))
+    expect(toastManagerMock.add).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "warning" }),
+    )
+    expect(vi.mocked(formatUiList)).toHaveBeenLastCalledWith(undecidedNames)
   })
 })
 

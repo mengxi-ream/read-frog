@@ -6,11 +6,11 @@ import { expect, it, vi } from "vitest"
 vi.unmock("@/utils/i18n")
 
 /**
- * What the three built-in actions send Built-in AI in every interface
- * language, with placeholders for the page's text and the target language.
+ * What the built-in actions send Built-in AI in every interface language,
+ * with placeholders for the page's text and the target language.
  */
 const BUILT_IN_ACTIONS_FINGERPRINT =
-  "e0690964c292077db3ec86feffc062e44ac3f3289bcbc1bb6c6d738a9b87c9fb"
+  "9eec178f8d418a5d3feba4ade7778b8d1e35bda786e8f7bb6ed0c16f6469f4c3"
 
 const PLACEHOLDERS = {
   selection: "<selection>",

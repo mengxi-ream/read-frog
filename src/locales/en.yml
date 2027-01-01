@@ -1282,6 +1282,62 @@ options:
           confirm: Delete
           cancel: Cancel
         layout:
+          calls:
+            menu: "Functions"
+            menuSave: "Save to"
+            menuRead: "Read"
+            fnFollowAction: "As another action saves"
+            fnLevel: "Language level"
+            fnSavedBefore: "Saved before"
+            maimemoHint: "Put the notepad's id after notepad. Pick a notepad for any action under Save to first, and it is filled in here."
+            levelLabel: "Your level:"
+            dialogAddTitle: "Insert a save button"
+            dialogFindTitle: "Insert what was saved before"
+            repickTitle: "Pick a Notebase again"
+            repickDescription: "This layout uses a Notebase that isn't in your account. Pick one of yours, then match each column."
+            saveWhat: "What to save"
+            findWhat: "What to look up"
+            eachOf: "Each item of “$1”"
+            wholeResult: "The whole result"
+            toNotebase: "Save to Notebase"
+            inNotebase: "Look in Notebase"
+            mapping: "Field mapping"
+            mappingSummary: "Saves $1 · Doesn't save $2"
+            findSummary: "Uses $1 · Doesn't use $2"
+            notUsed: "Don't use"
+            itemContent: "In each item"
+            resultContent: "In the result"
+            layoutContent: "What the layout saves"
+            notebaseField: "Notebase field"
+            selection: "Source text"
+            selectionExample: "the selected text"
+            markSaved: "Mark what was saved before"
+            markSavedDescription: "Shows the “$1” it was saved with underneath; it can still be saved again"
+            markSavedPlain: "Says so underneath; it can still be saved again"
+            saveAll: "Add a “Save all” button"
+            saveAllDescription: "After the list: saves everything not saved yet at once"
+            insert: "Insert"
+            apply: "Apply"
+            findColumn: "Column to look in"
+            showColumn: "Column to show"
+            savedBeforeLabel: "Saved before:"
+            signInFirst: "Sign in to pick a Notebase"
+            loadFailed: "Your Notebases or their fields couldn't be loaded"
+            retry: "Try again"
+            uses: "This layout uses:"
+            useLevel: "Reads your level in $1"
+            useFind: "Reads the “$2” of these words in “$1”"
+            useFindPlain: "Reads whether “$1” has these words"
+            useAdd: "Saves to “$1” on a press"
+            useFollow: "Saves as “$1” does on a press"
+            useAnki: "Saves to the Anki deck “$1” on a press"
+            useMaimemo: "Saves to a Maimemo notepad on a press"
+            useComputedRead: "Reads something else, which can't be listed: the layout builds the function's name"
+            useComputedSave: "Saves somewhere else on a press, which can't be listed: the layout builds the function's name"
+            notebaseMissing: "Reads and saves · this Notebase can't be found"
+            notebaseMissingRead: "Reads · this Notebase can't be found"
+            notebaseMissingSave: "Saves · this Notebase can't be found"
+            pickAgain: "Pick again"
           title: Layout
           description: How the result shows in the popup. HTML with Liquid; fields fill in as the answer streams.
           reset: Restore default
@@ -1352,6 +1408,10 @@ options:
             tooLong: This layout is longer than $1 characters and can't be saved.
             fieldNotShown: “$1” isn't shown in this layout.
             reservedFieldName: The field name “$1” is reserved in layouts. Rename the field.
+            unknownFunction: "No function is named “$1”."
+            functionWrongFilter: "“$1” runs with the $2 filter."
+            functionMissingParam: "“$1” needs $2; without it, it does nothing."
+            functionUnknownParam: "“$1” takes no “$2”; it is ignored."
           cssLimit:
             blockDepth: blocks are nested more than $1 levels deep
             parenDepth: brackets are nested more than $1 levels deep
@@ -1511,6 +1571,14 @@ options:
           fieldMemoryTipsDescription: "Ways to remember the term: up to 3 tips, one per line, each beginning with its technique and a colon (e.g. Word parts: …); an empty string when nothing really helps."
           fieldDifficulty: Difficulty
           fieldDifficultyDescription: Estimated CEFR difficulty level A1, A2, B1, B2, C1, or C2.
+        sentenceAnalysisWords:
+          name: "Sentence Analysis (with Vocabulary)"
+          description: "Lists the sentence's new words under the translation; save them one by one or together, wherever the Dictionary saves"
+          fieldWords: "Words"
+          fieldWordsDescription: 'A compact JSON array serialized as a string: the words and phrases of the Selection a learner may not know, at most 8, in the order they appear. Each item has "word" (its dictionary form), "pos" (its part of speech here, in {{targetLanguage}}) and "meaning" (what it means in this sentence, in {{targetLanguage}}, at most 10 words). [] when there is none.'
+          systemPromptWords: |-
+            ## $1
+            Also list the words and phrases of the Selection a learner may not know: the ones that carry the sentence's meaning, not names or the most common words. Give each in its dictionary form, with the meaning it has in this sentence.
         sentenceAnalysis:
           name: "Sentence Analysis"
           description: "Mark up a long sentence like a teacher: its core, every clause, and what makes it hard"
@@ -2594,6 +2662,7 @@ action:
   saveToNotebaseSaving: Saving...
   saveToNotebaseSuccess: Saved to Notebase
   saveToNotebaseFailed: Failed to save to Notebase
+  saveToNotebaseNoAnswer: "The server didn't answer. It may have saved all the same: try again."
   saveToNotebaseLoginRequired: Log in on readfrog.app to save to Notebase
   saveToNotebaseAccessDenied: This account cannot access the selected Notebase
   saveToNotebaseLimitExceeded: Upgrade is required to save more Notebase notes
@@ -2979,6 +3048,7 @@ connectedApps:
       emptyFieldDescription: "“$1” is empty."
       rejectedMessage: "Not saved. Maimemo said: $1"
       unknownWord: "Maimemo's dictionary has no “$1”"
+      partlySaved: "$1 didn't go into Maimemo; the rest did"
       notepadMissing: "Can't save to the notepad “$1”"
       notepadMissingDescription: "Not saved. It may have been deleted, or it isn't in the Maimemo account connected now. Pick another in settings."
   settings:
@@ -3162,3 +3232,24 @@ manga:
     resetsOn: "Resets on $1"
     expiresOn: "Expires on $1"
     loadError: "Unable to load your pages. Please try again later."
+layoutCalls:
+  save: "Save"
+  saved: "Saved"
+  saveAllTo: "Save all to $1"
+  savePickedTo: "Save selected to $1"
+  withCount: "$1 · $2"
+  namedPlace: "“$1”"
+  unknownWord: "Not in Maimemo's dictionary"
+  actionMissing: "The action this saves as can't be found"
+  noFields: "The layout's fields don't match this action's"
+  invalidContent: "The column can't take this content"
+  notSavedToNotebase: "$1 not saved to the Notebase"
+  previewSaved: "Sample: what was saved"
+  signIn:
+    title: "Sign in to save to the Notebase"
+    description: "Then press Save again."
+    action: "Sign in"
+  notebaseMissing:
+    title: "The Notebase this layout saves to can't be found"
+    description: "Nothing was saved. Pick a Notebase again."
+    action: "Pick again"
