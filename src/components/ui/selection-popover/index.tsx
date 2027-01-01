@@ -406,6 +406,8 @@ function SelectionPopoverRoot({
     }
   }, [disablePointerDismissal, open, pinned])
 
+  // A parent may pass a new handler with each render, as while an answer streams in.
+  const close = React.useEffectEvent(() => setOpen(false))
   React.useEffect(() => {
     if (!open || pinned || disablePointerDismissal) {
       return undefined
@@ -415,22 +417,26 @@ function SelectionPopoverRoot({
     // treat it as an outside press: on readfrog.app, whose ebook reader shows
     // the book in one, clicking elsewhere in the book left the popover open.
     // This window sees its own blur instead, with the frame as the active
-    // element, once the press moves focus into the frame.
+    // element, once the press moves focus into the frame. Firefox makes it that
+    // only after the event.
+    let blurTimer: ReturnType<typeof setTimeout> | undefined
     const handleWindowBlur = () => {
-      if (document.activeElement instanceof HTMLIFrameElement) {
-        setOpen(false)
-      }
+      clearTimeout(blurTimer)
+      blurTimer = setTimeout(() => {
+        if (document.activeElement instanceof HTMLIFrameElement) close()
+      })
     }
 
-    const handleDismiss = () => setOpen(false)
+    const handleDismiss = () => close()
 
     window.addEventListener("blur", handleWindowBlur)
     window.addEventListener(SELECTION_POPOVER_DISMISS_EVENT, handleDismiss)
     return () => {
+      clearTimeout(blurTimer)
       window.removeEventListener("blur", handleWindowBlur)
       window.removeEventListener(SELECTION_POPOVER_DISMISS_EVENT, handleDismiss)
     }
-  }, [disablePointerDismissal, open, pinned, setOpen])
+  }, [disablePointerDismissal, open, pinned])
 
   const contextValue = React.useMemo(
     () => ({

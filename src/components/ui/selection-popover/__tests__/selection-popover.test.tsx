@@ -217,13 +217,23 @@ function buildTriggerRect({
   } as DOMRect
 }
 
-// What the window sees when a press inside an iframe takes focus: its own
-// blur, with the frame as the active element.
-function blurWindowIntoIframe() {
-  vi.spyOn(document, "activeElement", "get").mockReturnValue(document.createElement("iframe"))
-  act(() => {
+async function blurWindow() {
+  await act(async () => {
     window.dispatchEvent(new FocusEvent("blur"))
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
+}
+
+// What the window sees when a press inside an iframe takes focus: its own
+// blur, with the frame as the active element. In Firefox only just after it.
+async function blurWindowIntoIframe() {
+  const activeElement = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body)
+  window.addEventListener(
+    "blur",
+    () => queueMicrotask(() => activeElement.mockReturnValue(document.createElement("iframe"))),
+    { once: true },
+  )
+  await blurWindow()
 }
 
 function expectLatestPosition(position: { x: number; y: number }) {
@@ -780,40 +790,54 @@ describe("selectionPopover", () => {
     pageButton.remove()
   })
 
-  it("closes the popover when a press moves focus into an iframe", () => {
+  it("closes the popover when a press moves focus into an iframe", async () => {
     renderPopover()
 
-    blurWindowIntoIframe()
+    await blurWindowIntoIframe()
 
     expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
     expect(screen.queryByTestId("mock-rnd")).not.toBeInTheDocument()
   })
 
-  it("keeps the popover open when the window loses focus to another window", () => {
+  it("closes on a press in an iframe also as its parent renders again", async () => {
+    const renderRoot = (onOpenChange: (open: boolean) => void) => (
+      <SelectionPopover.Root defaultOpen onOpenChange={(open) => onOpenChange(open)}>
+        <SelectionPopover.Content>
+          <SelectionPopover.Body>An answer</SelectionPopover.Body>
+        </SelectionPopover.Content>
+      </SelectionPopover.Root>
+    )
+    const { rerender } = render(renderRoot(vi.fn()))
+    window.addEventListener("blur", () => rerender(renderRoot(onOpenChangeSpy)), { once: true })
+
+    await blurWindowIntoIframe()
+
+    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
+  })
+
+  it("keeps the popover open when the window loses focus to another window", async () => {
     renderPopover()
 
-    act(() => {
-      window.dispatchEvent(new FocusEvent("blur"))
-    })
+    await blurWindow()
 
     expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
   })
 
-  it("keeps a pinned popover open when a press moves focus into an iframe", () => {
+  it("keeps a pinned popover open when a press moves focus into an iframe", async () => {
     renderPopover()
     fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
 
-    blurWindowIntoIframe()
+    await blurWindowIntoIframe()
 
     expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
   })
 
-  it("keeps the popover open on a press in an iframe when pointer dismissal is disabled", () => {
+  it("keeps the popover open on a press in an iframe when pointer dismissal is disabled", async () => {
     renderPopover({ rootProps: { disablePointerDismissal: true } })
 
-    blurWindowIntoIframe()
+    await blurWindowIntoIframe()
 
     expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
