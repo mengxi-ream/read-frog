@@ -880,6 +880,21 @@ describe("selectionPopover", () => {
     )
   })
 
+  // Firefox scrolls the page to a button that gets the focus under the keyboard.
+  it("takes the focus itself on a phone, not its first button", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+    renderPopover()
+    await act(async () => {})
+    flushRaf()
+    const popup = screen.getByRole("dialog")
+    expect(popup).toHaveFocus()
+    expect(focus.mock.contexts).toEqual([popup])
+    expect(focus).toHaveBeenCalledWith(expect.objectContaining({ preventScroll: true }))
+  })
+
   it("restores focus to the trigger by default when closing", async () => {
     const { trigger } = renderPopover()
     const closeButton = screen.getByRole("button", { name: "Close" })

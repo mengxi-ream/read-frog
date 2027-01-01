@@ -640,6 +640,7 @@ function SelectionPopoverContent({
   // while the popover stays open, e.g. a pinned popover reused for a new
   // selection session.
   const [bodyElement, setBodyElement] = React.useState<HTMLDivElement | null>(null)
+  const popupRef = React.useRef<HTMLDivElement>(null)
   const startPlace = usePinnedStartPlace(open)
 
   const {
@@ -751,10 +752,14 @@ function SelectionPopoverContent({
   return (
     <DialogPrimitive.Portal container={container}>
       <DialogPrimitive.Popup
+        ref={popupRef}
         className={cn(
           "pointer-events-none fixed inset-0 focus:outline-none",
           SELECTION_CONTENT_OVERLAY_LAYERS.popover,
         )}
+        // Base UI does this for a touch, but doesn't know of the one that opened it. It would focus
+        // the first button, and Firefox scroll the page to that, still under the keyboard.
+        initialFocus={isPhoneOrTabletBrowser() ? popupRef : undefined}
         finalFocus={resolvedFinalFocus}
         style={coveredBottom > 0 ? { bottom: coveredBottom / scale } : undefined}
       >
