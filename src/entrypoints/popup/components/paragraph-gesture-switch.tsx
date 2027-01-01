@@ -6,7 +6,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { keepLastParagraphGesture, readLastParagraphGesture } from "@/utils/last-paragraph-gesture"
 
-/** On a phone, in the place of the hover translation row: nothing hovers there. */
+/** On a phone, in the place of the hover translation row: a finger can't hover. */
 export function ParagraphGestureSwitch() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
   const { paragraph } = translateConfig.gestures

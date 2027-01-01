@@ -3,7 +3,7 @@ import { getDeepActiveElement } from "@/utils/dom/active-element"
 
 /** With less of the screen's height left to the page than this, a keyboard has the rest. */
 const PAGE_PART_WITHOUT_KEYBOARD = 0.6
-/** All of the window shows with no keyboard, and 0.6 of it with one in Firefox and Edge. */
+/** All of the window shows with no keyboard, and no more than 0.6 of it with one. */
 const WINDOW_PART_WITHOUT_KEYBOARD = 0.8
 
 const TYPED_INPUTS = new Set(["text", "search", "url", "tel", "email", "password", "number"])
@@ -50,7 +50,7 @@ function subscribe(listener: () => void): () => void {
 
 const never = () => () => {}
 
-/** Always false where `enabled` is: a computer has no keyboard on its screen. */
+/** Always false where `enabled` is, as on a computer, where nothing makes way for a keyboard. */
 export function useKeyboardUp(enabled: boolean): boolean {
   return useSyncExternalStore(
     enabled ? subscribe : never,

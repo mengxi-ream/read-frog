@@ -3,8 +3,8 @@ import { measureTextControlOffset } from "@/utils/text-control-caret"
 
 /**
  * Measures how far the text selected in a text box reaches, at each call: the box can have scrolled,
- * and the page with it. Its ranges can't say: Firefox has none, and Chromium's is around the whole
- * box. The text itself is laid out again only when the box has a new width.
+ * and the page with it. Its ranges can't say: Firefox has none or one without boxes, and Chromium's
+ * is around the whole box. The text itself is laid out again only when the box has a new width.
  */
 export function trackTextBoxSelection(
   textBox: HTMLInputElement | HTMLTextAreaElement,

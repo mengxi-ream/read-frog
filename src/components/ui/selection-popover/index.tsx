@@ -34,7 +34,8 @@ interface SelectionPopoverPosition {
   x: number
   y: number
   /**
-   * On a computer, opens with its bottom edge at `y` and grows upward, instead of opening at `y`.
+   * Opens with its bottom edge at `y` and grows upward, instead of opening at `y`. Neither counts
+   * where a window comes up from the bottom of a phone's screen (opensFromBottom).
    */
   above?: boolean
 }

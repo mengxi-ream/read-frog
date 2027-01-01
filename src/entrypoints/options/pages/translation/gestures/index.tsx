@@ -8,7 +8,7 @@ import { keepLastParagraphGesture } from "@/utils/last-paragraph-gesture"
 import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
 
-/** What hover translation is on a phone, where nothing hovers. */
+/** On a phone, in the place of hover translation: a finger can't hover. */
 export function GesturesSection() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
   const { gestures } = translateConfig

@@ -99,7 +99,7 @@ export function SelectionToolbarMoreMenu() {
 
   const runItem = (item: SelectionToolbarItem) => {
     changeOpen(false)
-    // On a computer, opened where the item's own toolbar button would be.
+    // Opened where the item's own toolbar button would be, if not from the bottom of the screen.
     const anchor = triggerRef.current
     if (item.kind === "action") {
       openToolbarCustomAction(item.id, anchor)

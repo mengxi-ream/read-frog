@@ -2,7 +2,7 @@ import type { StyleRoot } from "@/utils/dom/constructable-stylesheets"
 import { RootStyles } from "@/utils/dom/root-styles"
 
 /**
- * Paints a range of the page's text without a change to its DOM. Nothing is painted where the
+ * Paints a range of the page's text with no element of ours around it. Nothing is painted where the
  * browser has no highlight API.
  */
 export class PageHighlight {

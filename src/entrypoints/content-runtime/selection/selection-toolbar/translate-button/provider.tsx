@@ -112,8 +112,8 @@ function TranslateProviderSelect({
 
 interface SelectionTranslationContextValue {
   prepareToolbarOpen: () => void
-  // Opens the translation from the toolbar without its button (from the
-  // toolbar's "more" menu), anchored on a computer where that button would be.
+  // Opens the translation from the toolbar without its button (from the toolbar's "more" menu),
+  // anchored where that button would be if it doesn't come up from the bottom of the screen.
   openToolbarTranslation: (anchorElement: HTMLElement | null) => void
 }
 

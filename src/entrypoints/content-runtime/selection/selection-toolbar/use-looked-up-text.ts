@@ -17,8 +17,8 @@ function measureRange(range: Range): ReturnType<LookedUpText["measure"]> {
 
 /**
  * The selection a window is open for, on a phone. The page's own selection has to go, or the
- * system would draw its handles and menu over the window: its text is painted instead, for as long
- * as the window is open, and `lookedUpText` is where it is.
+ * system would draw its handles and menu over the window. Its text is painted instead for as long as
+ * the window is open, unless it is in a text box, and `lookedUpText` is where it is.
  *
  * `kind` keeps the two kinds of window apart: as one takes over from the other, the new text is
  * painted before the old window closes and takes its own away.

@@ -18,9 +18,10 @@ import { useHoldPlayback } from "./use-hold-playback"
 import { useTopLayerPortalContainer } from "./use-top-layer-portal-container"
 
 /**
- * Where the card opens on a computer, at the word's right edge and on the side of
- * the subtitles away from the edge of the video they sit at, so it never covers
- * them: above the subtitles at the bottom of the video, below the word at the top.
+ * Where the card opens if it doesn't come up from the bottom of a phone's screen: at
+ * the word's right edge, and on the side of the subtitles away from the edge of the
+ * video they sit at, so it never covers them: above the subtitles at the bottom of the
+ * video, below the word at the top.
  */
 function getWordAnchor(
   root: ParentNode,

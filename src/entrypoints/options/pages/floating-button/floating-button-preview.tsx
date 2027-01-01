@@ -28,8 +28,8 @@ const CONTROL_CLASS_NAME =
   "absolute flex size-6 items-center justify-center text-neutral-300 dark:text-neutral-700"
 
 /**
- * A web page with the floating button on it, on the side the settings put it. A phone has no
- * pointer to bring out the rest: there it is the Toolkit and the frog.
+ * A web page with the floating button on it, on the side the settings put it. On a phone it is at
+ * rest: the Toolkit and the frog.
  */
 export function FloatingButtonPreview() {
   const { side, locked } = useAtomValue(configFieldsAtomMap.floatingButton)
