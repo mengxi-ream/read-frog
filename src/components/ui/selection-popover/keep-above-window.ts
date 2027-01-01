@@ -5,25 +5,51 @@ const TEXT_CLEARANCE_PX = 16
 /** The top of a long text stays on the screen, though its end doesn't come out then. */
 const TOP_CLEARANCE_PX = 8
 
-function getScrollers(node: Node): Element[] {
-  const scrollers: Element[] = []
+interface Scroller {
+  element: Element
+  /** The text is in something fixed or sticky, which this one can scroll behind. */
+  isMaybeBehind: boolean
+}
+
+function getParent(node: Node): Element | null {
+  const slot = node instanceof Element || node instanceof Text ? node.assignedSlot : null
+  const tree = node.getRootNode()
+  return slot ?? node.parentElement ?? (tree instanceof ShadowRoot ? tree.host : null)
+}
+
+function getScrollers(node: Node): Scroller[] {
+  const scrollers: Scroller[] = []
   const root = document.documentElement
   // What <body> says of its overflow is for the whole page, unless <html> has one of its own.
   const isBodyForPage = getComputedStyle(root).overflow === "visible"
-  let element = node instanceof Element ? node : node.parentElement
+  let isMaybeBehind = false
+  let element = node instanceof Element ? node : getParent(node)
   while (element && element !== root) {
+    const { overflowY, position } = getComputedStyle(element)
     if (
       !(element === document.body && isBodyForPage) &&
       element.scrollHeight > element.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(element).overflowY)
+      /auto|scroll/.test(overflowY)
     ) {
-      scrollers.push(element)
+      scrollers.push({ element, isMaybeBehind })
     }
-    const tree: Node = element.getRootNode()
-    element = element.parentElement ?? (tree instanceof ShadowRoot ? tree.host : null)
+    isMaybeBehind ||= position === "fixed" || position === "sticky"
+    element = getParent(element)
   }
-  if (document.scrollingElement) scrollers.push(document.scrollingElement)
+  if (document.scrollingElement) {
+    scrollers.push({ element: document.scrollingElement, isMaybeBehind })
+  }
   return scrollers
+}
+
+/** Tried out, and taken back before anything is drawn. */
+function movesText(scroller: Element, range: Range, step: number): boolean {
+  const { scrollTop } = scroller
+  const before = range.getBoundingClientRect().top
+  scroller.scrollBy({ top: step, behavior: "instant" })
+  const after = range.getBoundingClientRect().top
+  scroller.scrollTo({ top: scrollTop, behavior: "instant" })
+  return Math.abs(after - before) >= 1
 }
 
 /**
@@ -39,6 +65,15 @@ export function keepAboveWindow(
   const controller = new AbortController()
   const { signal } = controller
   let frame: number | null = null
+  // Tried once for a text: in Edge another trial stops the scroll that is under way.
+  let tried: { range: Range; moves: Map<Element, boolean> } | null = null
+
+  const canMoveText = (scroller: Element, range: Range, step: number): boolean => {
+    if (tried?.range !== range) tried = { range, moves: new Map() }
+    const moves = tried.moves.get(scroller) ?? movesText(scroller, range, step)
+    tried.moves.set(scroller, moves)
+    return moves
+  }
 
   const scroll = () => {
     frame = null
@@ -57,13 +92,13 @@ export function keepAboveWindow(
       last.bottom + TEXT_CLEARANCE_PX - windowTop,
       first.top - TOP_CLEARANCE_PX,
     )
-    for (const scroller of getScrollers(range.startContainer)) {
+    for (const { element: scroller, isMaybeBehind } of getScrollers(range.startContainer)) {
       if (missing < 1) return
       // Under CSS `zoom` an element scrolls by its own pixels, and the page by the screen's.
       const zoom = scroller === document.scrollingElement ? 1 : (scroller.currentCSSZoom ?? 1)
       const left = (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) * zoom
       const step = Math.min(missing, left)
-      if (step < 1) continue
+      if (step < 1 || (isMaybeBehind && !canMoveText(scroller, range, step / zoom))) continue
       scroller.scrollBy({ top: step / zoom, behavior: "smooth" })
       missing -= step
     }

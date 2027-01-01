@@ -22,7 +22,11 @@ function box(height: number, zoom = 1): HTMLElement {
 describe("keepAboveWindow", () => {
   let onResize: () => void
   let stop: () => void
-  let page: { scrollBy: ReturnType<typeof vi.fn> }
+  let page: {
+    scrollTop: number
+    scrollBy: ReturnType<typeof vi.fn>
+    scrollTo: ReturnType<typeof vi.fn>
+  }
 
   beforeEach(() => {
     keyboard.isUp = false
@@ -42,11 +46,18 @@ describe("keepAboveWindow", () => {
     )
     vi.stubGlobal("visualViewport", new EventTarget())
     vi.stubGlobal("innerHeight", SCREEN_HEIGHT)
-    page = { scrollBy: vi.fn<(options: ScrollToOptions) => void>() }
-    Object.defineProperty(document, "scrollingElement", {
-      configurable: true,
-      value: { ...page, scrollHeight: 5000, clientHeight: SCREEN_HEIGHT, scrollTop: 0 },
-    })
+    page = Object.assign(
+      { scrollTop: 0, scrollHeight: 5000, clientHeight: SCREEN_HEIGHT },
+      {
+        scrollBy: vi.fn<(options: ScrollToOptions) => void>(({ top = 0, behavior }) => {
+          if (behavior === "instant") page.scrollTop += top
+        }),
+        scrollTo: vi.fn<(options: ScrollToOptions) => void>(({ top = 0 }) => {
+          page.scrollTop = top
+        }),
+      },
+    )
+    Object.defineProperty(document, "scrollingElement", { configurable: true, value: page })
   })
 
   afterEach(() => {
@@ -73,6 +84,7 @@ describe("keepAboveWindow", () => {
     range.getClientRects = () =>
       [new DOMRect(20, TEXT_BOTTOM - 20, 60, 20)] as unknown as DOMRectList
     stop = keepAboveWindow(shell, () => range, holdsBottomEdge)
+    return range
   }
 
   async function grow() {
@@ -109,6 +121,23 @@ describe("keepAboveWindow", () => {
       behavior: "smooth",
     })
     expect(page.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["leaves the page behind something fixed to the screen", "fixed", false],
+    ["scrolls the page for something sticky that still moves with it", "sticky", true],
+  ])("%s", async (_, position, isMoving) => {
+    const holder = document.body.appendChild(box(300))
+    holder.style.position = position
+    const range = open({ into: holder })
+    range.getBoundingClientRect = () =>
+      new DOMRect(20, TEXT_BOTTOM - 20 - (isMoving ? page.scrollTop : 0), 60, 20)
+    await grow()
+    await grow()
+    expect(page.scrollTop).toBe(0)
+    const behaviors = page.scrollBy.mock.calls.map(([options]) => options.behavior)
+    // In Edge a second trial would stop the first scroll.
+    expect(behaviors).toEqual(isMoving ? ["instant", "smooth", "smooth"] : ["instant"])
   })
 
   it.each([
