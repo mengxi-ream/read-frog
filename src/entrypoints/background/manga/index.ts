@@ -65,9 +65,11 @@ const queue = new MangaUploadQueue(
 
 const MAX_ANSWERED = 500
 /**
- * What the server has answered in full, by `answerKey`. It keeps that answer and takes no tokens to
- * give it again, so the page needn't wait in the line. Where each page has a document of its own, the
- * page the reader turns to is asked for again, and the tokens may all have gone on it just before.
+ * What the server has answered in full, by `answerKey`. It keeps most of these answers, and takes no
+ * tokens to give one again, so the page is asked for without waiting in the line. One it didn't keep,
+ * such as a translation that was cut short, may cost tokens again, or has the page go in the line
+ * after all. Where each page has a document of its own, the page the reader turns to is asked for
+ * again, and the tokens may all have gone on it just before.
  * In memory, as the bucket is: a background that starts anew counts a full one.
  */
 const answered = new Set<string>()
@@ -243,7 +245,7 @@ async function translatePage(
       }
       const failure = classifyMangaError(error)
       if (cost === 0 && (failure.code === "imageRequired" || failure.code === "rateLimited")) {
-        // The server no longer has the answer: the page needs tokens, as any other.
+        // The server doesn't have the answer: the page needs tokens, as any other.
         held = null
         continue
       }

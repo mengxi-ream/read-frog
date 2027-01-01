@@ -50,7 +50,7 @@ interface Waiter {
  * its tokens were there, all of its picture only to be refused.
  *
  * A request for a page costs `min(pages, burst)` tokens; the first probe for one in `answered`
- * (index.ts) costs none, and doesn't wait for its turn. Waiting requests go in priority order,
+ * (index.ts) holds none, and doesn't wait for its turn. Waiting requests go in priority order,
  * lowest number first. The head of the line waits for its tokens even when a cheaper page behind
  * it could go now: the page nearer the reader comes first, as the design asks. So a page is in
  * the line before its picture is here (`expect`), and those further away whose pictures come
