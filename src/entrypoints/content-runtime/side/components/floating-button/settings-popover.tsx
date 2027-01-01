@@ -162,7 +162,7 @@ export function SettingsPopover({
         container={shadowWrapper ?? document.body}
         anchor={phoneAnchor}
         side={side === "right" ? "left" : "right"}
-        // Its bottom by the gear's, growing up as a drawer in it holds it taller.
+        // Its bottom by the anchor's, growing up as a drawer in it holds it taller.
         align="end"
         collisionAvoidance={phoneAnchor ? PHONE_COLLISION_AVOIDANCE : { align: "shift" }}
         // Not a function: Base UI would then take the focus back from what the reader clicked too.
@@ -180,8 +180,8 @@ export function SettingsPopover({
           open={open}
           height={frameHeight}
           onHeight={setFrameHeight}
-          onClose={(focusGear = true) => {
-            setReturnFocus(focusGear)
+          onClose={(returnsFocus = true) => {
+            setReturnFocus(returnsFocus)
             onOpenChange(false)
           }}
         />
@@ -200,7 +200,7 @@ function PopupFrame({
   open: boolean
   height: number | null
   onHeight: (height: number) => void
-  onClose: (focusGear?: boolean) => void
+  onClose: (returnsFocus?: boolean) => void
 }) {
   const slotRef = useRef<HTMLDivElement | null>(null)
   const handleMessage = useEffectEvent((message: InPagePopupMessage | undefined) => {

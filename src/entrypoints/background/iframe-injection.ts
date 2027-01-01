@@ -346,7 +346,7 @@ export function setupIframeInjection() {
       if (!config.selectionToolbar.enabled) return false
       const { hiddenSites } = await readControlVisibility("selectionToolbar", config)
       if (hiddenSites.some((pattern) => urlMatchesPattern(frameUrl, pattern))) return false
-      // Hidden from a toolbar's × until the page reloads: like a site opt-out,
+      // Hidden from a toolbar's menu until the page reloads: like a site opt-out,
       // the frame gets no toolbar runtime.
       if (await isSelectionToolbarHiddenInTab(tabId)) return false
       if (

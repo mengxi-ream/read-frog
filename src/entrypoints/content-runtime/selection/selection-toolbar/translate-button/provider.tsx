@@ -113,7 +113,7 @@ function TranslateProviderSelect({
 interface SelectionTranslationContextValue {
   prepareToolbarOpen: () => void
   // Opens the translation from the toolbar without its button (from the
-  // toolbar's "more" menu), anchored where that button would be.
+  // toolbar's "more" menu), anchored on a computer where that button would be.
   openToolbarTranslation: (anchorElement: HTMLElement | null) => void
 }
 
@@ -626,7 +626,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   )
 
   // Turned off, the button and its key go together, as Speak's and the actions' do, also with
-  // the whole toolbar switched off in simple mode. Hidden (from its × menu until the page
+  // the whole toolbar switched off in simple mode. Hidden (from one of its menus until the page
   // reloads, on one site or on all of them, or from its options page), the toolbar only stops
   // showing, and the key stays.
   useSelectionShortcuts(
