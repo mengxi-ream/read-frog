@@ -60,6 +60,26 @@ describe("watchFingerSelection", () => {
     expect(onSettled).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ["Firefox", "contextmenu", ON_TEXT],
+    ["Edge", "dragend", { clientX: 0, clientY: 0 }],
+  ])("settles again for a hold on what is still selected, in %s", (_, endOfHold, endsAt) => {
+    longPress(3, 7)
+    vi.advanceTimersByTime(SELECTION_SETTLE_MS)
+    onSettled.mockReset()
+
+    const beside = { clientX: 120, clientY: 600 }
+    point("pointerdown", beside)
+    point(endOfHold, beside)
+    vi.advanceTimersByTime(SELECTION_SETTLE_MS)
+    expect(onSettled).not.toHaveBeenCalled()
+
+    point("pointerdown", ON_TEXT)
+    point(endOfHold, endsAt)
+    vi.advanceTimersByTime(SELECTION_SETTLE_MS)
+    expect(onSettled).toHaveBeenCalledOnce()
+  })
+
   it("leaves out what a page selects itself as its button is tapped", () => {
     byId("copy").addEventListener("click", () => select(0, 10))
     byId("copy").click()

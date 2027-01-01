@@ -127,6 +127,15 @@ export function watchFingerSelection(onSettled: (selection: SettledSelection) =>
   let readers: Selected | null = null
   let lastPressOnControl = Number.NEGATIVE_INFINITY
 
+  const settle = (selected: Selected) => {
+    readers = selected
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      const settled = readSelected()
+      if (settled) onSettled(getPlace(settled, finger))
+    }, SELECTION_SETTLE_MS)
+  }
+
   const controller = new AbortController()
   const { signal } = controller
   const capture = { capture: true, passive: true, signal }
@@ -140,15 +149,25 @@ export function watchFingerSelection(onSettled: (selection: SettledSelection) =>
         selected !== null &&
         performance.now() - lastPressOnControl >= PAGE_SELECTS_WITHIN_MS &&
         (continues(selected, readers) || isFingerOn(finger, selected))
-      readers = isReaders ? selected : null
-      if (!isReaders) return
-      timer = setTimeout(() => {
-        const settled = readSelected()
-        if (settled) onSettled(getPlace(settled, finger))
-      }, SELECTION_SETTLE_MS)
+      if (isReaders) settle(selected)
+      else readers = null
     },
     { signal },
   )
+  // A hold on what is selected already changes no selection. Edge takes it for the start of a drag,
+  // and shows its menu as that ends where it began.
+  for (const type of ["contextmenu", "dragend"] as const) {
+    document.addEventListener(
+      type,
+      ({ clientX, clientY }) => {
+        const selected = readSelected()
+        // A drag that went nowhere ends at 0, 0.
+        const { x, y } = (clientX === 0 && clientY === 0 && finger) || { x: clientX, y: clientY }
+        if (selected && isFingerOn({ x, y, liftedAt: null }, selected)) settle(selected)
+      },
+      capture,
+    )
+  }
   document.addEventListener(
     "pointerdown",
     (event) => {
