@@ -1,15 +1,20 @@
 import type { VideoTranscriptStatus } from "@read-frog/api-contract"
+import type { AiSubtitles } from "./load-ai-subtitles"
 import type { SubtitlesError } from "@/utils/subtitles/errors"
-import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { safe } from "@orpc/client"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { billingAction, upgradeAction } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
+import { createLogger } from "@/utils/logging/logger"
 import { isORPCPublicAppError } from "@/utils/notebase/errors"
 import { orpcClient } from "@/utils/orpc/client"
 import { sleep } from "@/utils/sleep"
 import { OverlaySubtitlesError, ToastSubtitlesError } from "@/utils/subtitles/errors"
+import { loadAiSubtitles } from "./load-ai-subtitles"
+import { rememberMadeAiSubtitles } from "./made-ai-subtitles"
 import { getAiSubtitlesQuotaAction } from "./quota-action"
+
+const log = createLogger("request-ai-subtitles")
 
 export interface AiSubtitlesContext {
   videoId: string
@@ -33,7 +38,6 @@ interface VideoTranscriptJob {
 const POLL_INTERVAL_MS = 1_000
 const POLL_BASE_TIMEOUT_MS = 8 * 60 * 1_000
 const POLL_MAX_TIMEOUT_MS = 20 * 60 * 1_000
-const MS_PER_SECOND = 1_000
 
 /**
  * Transcription wall time barely tracks video length (chunks run on Azure in
@@ -140,7 +144,7 @@ async function pollUntilCompleted(
 export async function requestAiSubtitles(
   ctx: AiSubtitlesContext,
   opts?: { signal?: AbortSignal },
-): Promise<{ segments: SubtitlesFragment[]; detectedLanguage: string }> {
+): Promise<AiSubtitles> {
   const { url, durationSec, mediaId } = ctx
   const signal = opts?.signal
 
@@ -162,24 +166,18 @@ export async function requestAiSubtitles(
   throwIfAborted(signal)
 
   const { error: subtitlesError, data: subtitles } = await safe(
-    orpcClient.videoTranscript.getSubtitles({ id: completed.id, durationSec }),
+    loadAiSubtitles({ transcriptId: completed.id, durationSec }),
   )
   if (subtitlesError) {
     throw await mapTranscriptError(subtitlesError)
   }
 
-  const segments: SubtitlesFragment[] = subtitles.segments.map(
-    (segment: { start: number; end: number; text: string }) => ({
-      text: segment.text,
-      // Whole milliseconds, as recut lines have: a line that ended a fraction after the next cue
-      // starts would overlap it, and be dropped when that cue's chunk is segmented.
-      start: Math.round(segment.start * MS_PER_SECOND),
-      end: Math.round(segment.end * MS_PER_SECOND),
-    }),
-  )
+  void rememberMadeAiSubtitles(ctx, completed.id).catch((rememberError: unknown) => {
+    log.warn("Could not remember the AI subtitles", { error: rememberError })
+  })
 
   return {
-    segments,
-    detectedLanguage: subtitles.detectedLanguage ?? completed.detectedLanguage ?? "",
+    segments: subtitles.segments,
+    detectedLanguage: subtitles.detectedLanguage || (completed.detectedLanguage ?? ""),
   }
 }

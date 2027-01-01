@@ -5,6 +5,7 @@ import { useAiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { upgradeAction } from "@/utils/error-action"
 import { getAiSubtitlesQuotaAction } from "@/utils/subtitles/ai/quota-action"
+import { canMakeAiSubtitles } from "../platforms/can-make-ai-subtitles"
 import { useSubtitlesUI } from "./subtitles-ui-context"
 
 export type NoSubtitlesOffer =
@@ -13,21 +14,18 @@ export type NoSubtitlesOffer =
   | { kind: "transcribe" }
   | { kind: "quotaUsedUp"; action: ErrorAction | null }
 
-/** False until the platform answers, and for a live stream or a private video, which AI can't take. */
+/** False until the platform answers, and for a video AI can't take. */
 function useCanOfferAi(): boolean {
   const { isLiveContent, isPrivateVideo, canOfferAiSubtitles } = useSubtitlesUI()
   const [canOffer, setCanOffer] = useState(false)
 
   useEffect(() => {
     let current = true
-    // A failed check hides no offer. For a live or private video, the click asks again and says why.
-    void Promise.all([
-      isLiveContent().catch(() => false),
-      isPrivateVideo().catch(() => false),
-      canOfferAiSubtitles().catch(() => true),
-    ]).then(([live, privateVideo, offerable]) => {
-      if (current) setCanOffer(!live && !privateVideo && offerable)
-    })
+    void canMakeAiSubtitles({ isLiveContent, isPrivateVideo, canOfferAiSubtitles }).then(
+      (canMake) => {
+        if (current) setCanOffer(canMake)
+      },
+    )
     return () => {
       current = false
     }

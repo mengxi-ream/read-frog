@@ -29,9 +29,9 @@ async function createBilibiliAiSubtitlesContext(): Promise<AiSubtitlesContext | 
     : null
 }
 
-async function canOfferBilibiliAiSubtitles(): Promise<boolean> {
+async function playingSubtitlesNeedLogin(): Promise<boolean> {
   const partId = getBilibiliPartId()
-  return !partId || !(await bilibiliSubtitlesNeedLogin(partId))
+  return partId !== null && (await bilibiliSubtitlesNeedLogin(partId))
 }
 
 export function getBilibiliConfig(): PlatformConfig {
@@ -56,6 +56,7 @@ export function getBilibiliConfig(): PlatformConfig {
     translateButtonHeight: BILIBILI_CONTROL_BUTTON_HEIGHT,
     getVideoId: getBilibiliPartId,
     createAiSubtitlesContext: createBilibiliAiSubtitlesContext,
-    canOfferAiSubtitles: canOfferBilibiliAiSubtitles,
+    canOfferAiSubtitles: async () => !(await playingSubtitlesNeedLogin()),
+    subtitlesNeedLogin: playingSubtitlesNeedLogin,
   }
 }

@@ -21,7 +21,7 @@ vi.mock("@/utils/subtitles/fetchers/bilibili", () => ({
 }))
 
 describe("bilibili AI subtitles", () => {
-  const { createAiSubtitlesContext, canOfferAiSubtitles } = getBilibiliConfig()
+  const { createAiSubtitlesContext, canOfferAiSubtitles, subtitlesNeedLogin } = getBilibiliConfig()
 
   beforeEach(() => {
     mocks.partId = `${BVID}:4`
@@ -42,9 +42,11 @@ describe("bilibili AI subtitles", () => {
   it("offers no AI subtitles on a video whose own only need a login", async () => {
     mocks.needsLogin = true
     await expect(canOfferAiSubtitles?.()).resolves.toBe(false)
+    await expect(subtitlesNeedLogin?.()).resolves.toBe(true)
 
     mocks.needsLogin = false
     await expect(canOfferAiSubtitles?.()).resolves.toBe(true)
+    await expect(subtitlesNeedLogin?.()).resolves.toBe(false)
   })
 
   it("sends an av page's part under its BV page", async () => {
