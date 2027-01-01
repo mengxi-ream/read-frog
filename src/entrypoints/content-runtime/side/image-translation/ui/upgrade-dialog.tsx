@@ -14,8 +14,8 @@ import { logInUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
-import { shadowWrapper } from "../../main"
 import { FREE_BENEFITS, formatPages, OFFERED_PAGES } from "../../manga/ui/manga-dialog"
+import { useSurface } from "./use-surface"
 
 type UpgradeState = Extract<PictureDialog, { kind: "upgrade" }>
 
@@ -54,6 +54,7 @@ export function UpgradeDialog({
   if (dialog !== null && dialog !== last) setLast(dialog)
   const shown = dialog ?? last
   const popupRef = useRef<HTMLDivElement>(null)
+  const surface = useSurface()
   const openWebsite = (url: string) => {
     onClose()
     void sendMessage("openPage", { url, active: true })
@@ -69,9 +70,10 @@ export function UpgradeDialog({
       }}
     >
       <DialogContent
-        container={shadowWrapper ?? document.body}
-        className="pointer-events-auto"
-        overlayClassName="pointer-events-auto"
+        container={surface}
+        // Above a site's lightbox, whatever that has for a z-index.
+        className="pointer-events-auto z-2147483647"
+        overlayClassName="pointer-events-auto z-2147483647"
         // Clear of the side panel in the page while it is open.
         style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
         forceRenderOverlay

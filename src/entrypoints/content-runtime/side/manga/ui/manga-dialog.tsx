@@ -185,8 +185,10 @@ export function TranslationDialog({
   dialog,
   onClose,
   feature,
+  container = shadowWrapper ?? document.body,
 }: {
   dialog: MangaDialogState | null
+  container?: HTMLElement
 } & Omit<DialogActions, "openWebsite">) {
   // Keep drawing the last dialog while it fades out.
   const [last, setLast] = useState<MangaDialogState | null>(dialog)
@@ -207,9 +209,10 @@ export function TranslationDialog({
       }}
     >
       <DialogContent
-        container={shadowWrapper ?? document.body}
-        className="pointer-events-auto"
-        overlayClassName="pointer-events-auto"
+        container={container}
+        // Above a site's lightbox, whatever that has for a z-index.
+        className="pointer-events-auto z-2147483647"
+        overlayClassName="pointer-events-auto z-2147483647"
         // Clear of the side panel in the page while it is open.
         style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
         forceRenderOverlay

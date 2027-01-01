@@ -76,11 +76,11 @@ function matchesCustomShortcut(event: KeyboardEvent, config: Config | null): boo
  *
  * A hotkey, a single key or the combination recorded for `custom`, runs when it
  * is released after being pressed alone. Held past the hold delay, it first
- * rings the block under the pointer and follows the pointer, so the release
- * translates what the ring shows. Another key, a click or a lost focus in
- * between cancels it. Keys and clicks are heard on the window before the page
- * gets them, since a page can keep one to itself. The custom combination is
- * kept from the page, as Read Frog's other shortcuts are.
+ * rings the target under the pointer, a block or a picture, and follows the
+ * pointer, so the release goes to what the ring shows. Another key, a click or
+ * a lost focus in between cancels it. Keys and clicks are heard on the window
+ * before the page gets them, since a page can keep one to itself. The custom
+ * combination is kept from the page, as Read Frog's other shortcuts are.
  */
 export function registerNodeTranslationTriggerListeners({
   getConfig,
@@ -177,6 +177,12 @@ export function registerNodeTranslationTriggerListeners({
     (event) => {
       if (shouldIgnoreEvent()) return
 
+      // The moves the checks below leave out are the last ones before the pointer rests: off by
+      // those, it can be beside the text it is on, where the key means the picture behind it.
+      mousePosition.x = event.clientX
+      mousePosition.y = event.clientY
+      hasMousePosition = true
+
       // Distance threshold: ignore tiny movements (trackpad tremor, mouse jitter)
       if (
         Math.abs(event.clientX - lastMoveX) + Math.abs(event.clientY - lastMoveY) <=
@@ -249,7 +255,7 @@ export function registerNodeTranslationTriggerListeners({
     }
   }
 
-  /** Hides the ring, and returns the block it framed. */
+  /** Hides the ring, and returns what it framed. */
   const hidePreview = (): Element | null => {
     if (!previewConfig) return null
     previewConfig = null
@@ -286,7 +292,7 @@ export function registerNodeTranslationTriggerListeners({
     hidePreview()
   }
 
-  // The hotkey is down: its release translates, and held for the hold delay it rings the block first.
+  // The hotkey is down: its release translates, and held for the hold delay it rings the target first.
   const startHotkeySession = () => {
     isHotkeyPressed = true
     if (!isHotkeySessionPure) return

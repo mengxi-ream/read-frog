@@ -14,6 +14,7 @@ import {
   paneBox,
   sharedBox,
   stackingIndex,
+  topLayerAround,
 } from "./page-geometry"
 import { drawMangaPageBand } from "./render"
 
@@ -33,7 +34,7 @@ const PIXEL_BUDGET = 24_000_000
 const BAR_SIZE = { width: 160, height: 32 }
 
 /** Events that would reach the site's own handlers (turning the page on a click) past the bar. */
-const CONTAINED_EVENTS = [
+export const CONTAINED_EVENTS = [
   "click",
   "dblclick",
   "pointerdown",
@@ -116,9 +117,15 @@ const HOST_CSS = `
 .rf-bar-slot[data-followed] {
   position: absolute;
 }
-/* Lower than its bar, a picture has that over its lower edge. */
-.rf-frame[data-low] {
+/* A bar wider than its picture is beside it in part. To what opens at a button there, a box that
+   clips along one axis clips along both, and the button is out of sight. */
+.rf-frame.rf-wide-bar {
   overflow: visible;
+  clip-path: inset(0 -100vw);
+}
+/* Lower than its bar, a picture has that over its lower edge. */
+.rf-frame.rf-wide-bar[data-low] {
+  clip-path: none;
 }
 .rf-passage {
   position: absolute;
@@ -136,7 +143,7 @@ const HOST_CSS = `
 
 let sharedSheet: CSSStyleSheet | null | undefined
 
-function styleShadowRoot(root: ShadowRoot) {
+export function styleShadowRoot(root: ShadowRoot) {
   const css = `${MANGA_PAGE_UI_CSS}\n${HOST_CSS}`
   if (sharedSheet === undefined) {
     try {
@@ -239,11 +246,9 @@ export function setBox({ style }: HTMLElement, { left, top, width, height }: Box
   style.height = `${height}px`
 }
 
-/** The end of <body>, or of the element in full screen, outside of which nothing is drawn. */
+/** What the bar goes to the end of: <body>, or what the browser shows above that with the page. */
 function outerContainer(element: MangaPageElement): Element {
-  const fullscreen = document.fullscreenElement
-  const holds = fullscreen && fullscreen !== element && fullscreen.contains(element)
-  return holds ? fullscreen : (document.body ?? document.documentElement)
+  return topLayerAround(element) ?? document.body ?? document.documentElement
 }
 
 /** What of `box` is left of our side panel, which lies over the page where it is open in it. */
@@ -265,6 +270,12 @@ type DrawBand<Prepared> = (
   height: number,
 ) => void
 
+/** A place for the drawing: before `next` in `parent`, or at its end. */
+export interface Spot {
+  parent: Element
+  next: Node | null
+}
+
 /** What doesn't change as the page scrolls. */
 interface Surroundings {
   container: Element
@@ -279,14 +290,15 @@ interface Surroundings {
 /**
  * What is laid over one picture, a manga page or any other: its translation, and its bar.
  *
- * The lettering goes beside the picture, at the end of what holds it. There it moves, fades and
+ * The lettering goes beside the picture, in what holds it (`spots`). There it moves, fades and
  * is clipped with the page, and lies under the site's menus as the page does, without our doing;
  * it takes no room, so nothing of the site's moves. Where the site's own rules go by a picture's
  * neighbours all the same, it goes to the end of <body> instead; where its scripts do, the site
  * rule says what it goes in (`holder`).
  *
  * The bar always goes to the end of <body>: it has to be above the layers a reader lays over its
- * pages to catch clicks, and clear of its menus (./bar-place.ts).
+ * pages to catch clicks, and clear of its menus (./bar-place.ts). For both, a site's open dialog
+ * with the picture in it is the <body>.
  */
 export class PictureOverlay<Prepared extends Size> {
   /** Takes the picture's bar (ui/page-bars.tsx, ../image-translation/ui/picture-bars.tsx). */
@@ -304,13 +316,15 @@ export class PictureOverlay<Prepared extends Size> {
   private covered = false
   private peeking = false
   private framed = false
-  private visible = false
+  protected visible = false
   private barState: "none" | "waiting" | "out" = "none"
   /**
    * Whether the drawing goes beside the picture, or in what `holder` finds; once false, it goes to
    * the end of <body> for good.
    */
   protected beside = true
+  /** Where the drawing went beside the picture, and what held that then. */
+  private spot: (Spot & { holder: Element }) | null = null
   /** Where the picture was when the overlay was put over it: see `whereabouts`. */
   private placedFor = ""
   protected surroundings: Surroundings | null = null
@@ -480,6 +494,12 @@ export class PictureOverlay<Prepared extends Size> {
     const places = [this.drawing, this.bar]
       .filter((layer) => layer.host.isConnected)
       .flatMap((layer) => Object.values(layer.ruler()(rect)))
+    // A pane that the bar is in too scrolls that along, and cuts off another part of the picture.
+    const { container, panes } = this.surroundings ?? {}
+    if (container && panes?.includes(container)) {
+      const { left, top } = container.getBoundingClientRect()
+      places.push(rect.left - left, rect.top - top)
+    }
     return [
       ...places.map((value) => value.toFixed(2)),
       getComputedStyle(this.element).opacity,
@@ -527,6 +547,16 @@ export class PictureOverlay<Prepared extends Size> {
     if (seen) setBox(bar.frame, toBar(seen))
   }
 
+  /** The places for the drawing in `holder`, which holds the picture, the best one first. */
+  protected spots(holder: Element): Spot[] {
+    return [{ parent: holder, next: null }]
+  }
+
+  /** Where layout has what the drawing must not move by being in `_parent`. */
+  protected layoutIn(_parent: Element): string {
+    return layoutPlace(this.element)
+  }
+
   /** Whether the drawing went somewhere else in the page. */
   private joinDrawing(container: Element): boolean {
     if (!this.prepared || !this.near) return false
@@ -534,17 +564,33 @@ export class PictureOverlay<Prepared extends Size> {
     const holder = this.holder
       ? this.element.closest(this.holder)
       : (this.element.closest("picture")?.parentElement ?? this.element.parentElement)
-    const parent = this.beside && holder ? holder : container
-    if (host.parentNode === parent) return false
-    const before = layoutPlace(this.element)
-    // Where the bar is in there too, as in <body>, it stays above the drawing.
-    parent.insertBefore(host, this.bar.host.parentNode === parent ? this.bar.host : null)
-    if (parent === container) return true
-    if (layoutPlace(this.element) !== before || !this.drawing.isUpright) {
-      this.beside = false
-      this.joinDrawing(container)
+    if (!this.beside || !holder) {
+      if (host.parentNode === container) return false
+      this.putDrawing({ parent: container, next: null })
+      return true
     }
+    if (this.spot?.holder === holder && host.parentNode === this.spot.parent) return false
+    for (const spot of this.spots(holder)) {
+      // What it moved in the place before it is no measure for this one.
+      host.remove()
+      const before = this.layoutIn(spot.parent)
+      this.putDrawing(spot)
+      const isLast = spot.parent === container && !spot.next
+      if (isLast || (this.layoutIn(spot.parent) === before && this.drawing.isUpright)) {
+        this.spot = { ...spot, holder }
+        return true
+      }
+    }
+    this.beside = false
+    this.joinDrawing(container)
     return true
+  }
+
+  private putDrawing({ parent, next }: Spot) {
+    const { drawing, bar } = this
+    // Where the bar is in there too, as in <body>, it stays above the drawing.
+    const end = bar.host.parentNode === parent ? bar.host : null
+    parent.insertBefore(drawing.host, next ?? end)
   }
 
   private joinBar(container: Element): boolean {
@@ -558,7 +604,9 @@ export class PictureOverlay<Prepared extends Size> {
     const { element, drawing, bar } = this
     const fixed = isFixedIn(element, container)
     const zIndex = stackingIndex(element, container)
-    const panes = clippingAncestors(element, container)
+    // A dialog or popover may be a pane itself; what is in full screen is as large as the window.
+    const isPane = container !== document.body && container !== document.fullscreenElement
+    const panes = clippingAncestors(element, isPane ? container.parentElement : container)
     bar.host.toggleAttribute("data-fixed", fixed)
     const parent = drawing.host.parentElement
     if (parent) {

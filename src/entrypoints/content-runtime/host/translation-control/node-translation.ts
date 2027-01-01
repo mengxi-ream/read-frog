@@ -5,10 +5,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { getPictureActions } from "@/utils/content-runtime/pictures"
-import {
-  findNearestAncestorBlockNodeAt,
-  findNearestAncestorBlockNodeFor,
-} from "@/utils/host/dom/find"
+import { findNearestAncestorBlockNodeAt } from "@/utils/host/dom/find"
 import { removeOrShowNodeTranslation } from "@/utils/host/translate/node-manipulation"
 import {
   isPageTranslationRequestFailureClaimed,
@@ -97,18 +94,25 @@ export function registerNodeTranslationTriggers(): () => void {
     await translateNode(block, config)
   }
 
-  // Over a picture the key means that, for an account that can have it translated.
+  // Over a picture the key means that, for an account that can have it translated. Whether it can
+  // may only be known once the key is released: for any other, it means the block found there.
+  const blocksBehind = new WeakMap<Element, Element | null>()
   const findTarget = (point: Point, config: Config): Element | null => {
     const block = findNearestAncestorBlockNodeAt(point, config)
-    return getPictureActions()?.hotkeyPictureAt(point, block) ?? block
+    const picture = getPictureActions()?.hotkeyPictureAt(point, block)
+    if (picture) blocksBehind.set(picture, block)
+    // The block may be a picture too, one the key doesn't translate.
+    else if (block) blocksBehind.delete(block)
+    return picture ?? block
   }
   const translateTarget = async (target: Element, config: Config) => {
-    let block = target
-    if (target instanceof HTMLImageElement) {
-      if ((await getPictureActions()?.toggleByHotkey(target)) || signal.aborted) return
-      block = findNearestAncestorBlockNodeFor(target, config)
+    const behind = blocksBehind.get(target)
+    if (behind === undefined) {
+      await translateNode(target, config)
+      return
     }
-    await translateNode(block, config)
+    const isTaken = await getPictureActions()?.toggleByHotkey(target as HTMLImageElement)
+    if (!isTaken && behind && !signal.aborted) await translateNode(behind, config)
   }
   const preview = createNodeTranslationPreview(findTarget)
   const teardownTriggerListeners = registerNodeTranslationTriggerListeners({

@@ -13,8 +13,8 @@ const SPACER_PX = 100
 /** The site's things are looked for this far apart: a button is hardly smaller. */
 const SAMPLE_PX = 26
 
-/** Whether a picture over a page is known to be no page itself, such as a see-through one. */
-export type LayerCheck = (picture: HTMLImageElement) => boolean
+/** Whether something over a page is known not to hide it, such as a see-through picture. */
+export type LayerCheck = (over: Element) => boolean
 
 export interface BarPlace {
   /** The bar stays this far from the window's top, `BAR_GAP` more to its edge. */
@@ -42,10 +42,8 @@ function elementsOver(element: MangaPageElement, xs: number[], ys: number[]): El
 
 /** Whether the page can't be seen, or only dimly, under `layer`. */
 function hides(layer: Element, isLayer: LayerCheck): boolean {
-  if (!isShown(layer)) return false
-  if (layer instanceof HTMLImageElement) {
-    return layer.naturalWidth >= SPACER_PX && !isLayer(layer)
-  }
+  if (!isShown(layer) || isLayer(layer)) return false
+  if (layer instanceof HTMLImageElement) return layer.naturalWidth >= SPACER_PX
   const color = getComputedStyle(layer).backgroundColor
   const alpha = color.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)
   return Number(alpha?.[1] ?? alpha?.[2] ?? 1) >= DIM_ALPHA

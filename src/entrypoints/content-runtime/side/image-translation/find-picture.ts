@@ -40,7 +40,7 @@ function hitsAt(root: DocumentOrShadowRoot & Node, { x, y }: Point): Element[] {
 }
 
 /** Whether nothing under an element shows through it. */
-function isOpaque(element: Element): boolean {
+export function isOpaque(element: Element): boolean {
   if (OPAQUE_TAGS.has(element.tagName)) return true
   const { backgroundColor, backgroundImage, opacity } = getComputedStyle(element)
   if (Number(opacity || 1) < OPAQUE_ALPHA) return false

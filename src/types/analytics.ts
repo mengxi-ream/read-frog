@@ -25,7 +25,10 @@ export const ANALYTICS_FEATURE = {
    * day's first success and its first failure of each kind are recorded.
    */
   CHAT: "chat",
-  /** Text in a web page's pictures. Each try that ends sends one event, and never the site. */
+  /**
+   * Text in a web page's pictures. Each try that ends sends one event, and never the site. A
+   * translation the page still has is shown again without one.
+   */
   IMAGE_TRANSLATION: "image_translation",
 } as const
 

@@ -4,6 +4,7 @@ import type { MangaDialog } from "../manga/controller"
 import type { PictureGate } from "./gate"
 import type { PreparedPicture } from "./render"
 import type { PictureAnswer } from "./run"
+import type { Surface } from "./surface"
 import type { AnalyticsFailureReason, SurfaceByFeature } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type { Point } from "@/types/dom"
@@ -29,11 +30,12 @@ import { createLogger } from "@/utils/logging/logger"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { store } from "../atoms"
 import { pageKey } from "../manga/capture"
-import { ownSize } from "../manga/page-geometry"
+import { isInTopLayer, ownSize, topLayerAround } from "../manga/page-geometry"
 import { isClickOn, pictureAt, POINTED_MIN_SIZE } from "./find-picture"
 import { ImageOverlay } from "./overlay"
 import { isTooDense, passageAt, passageBox, preparePicture, releasePicture } from "./render"
 import { translateImage } from "./run"
+import { createSurface } from "./surface"
 
 const log = createLogger("image-translation")
 
@@ -56,6 +58,8 @@ const NOTE_MS = 6000
 const PLAN_TRUSTED_MS = 60_000
 /** A click on the list's own button comes this soon after what its press did. */
 const JUST_CLOSED_MS = 400
+/** A mouse that went this far while its button was down dragged something. */
+const DRAG_PX = 5
 const TICK_MS = 1000
 const STILL_MS = 300
 const STIRRING_EVENTS = ["transitionrun", "transitionend", "animationstart", "animationend"]
@@ -114,6 +118,8 @@ export type PictureDialog =
 export interface PicturePassages {
   /** The picture's id. */
   id: string
+  /** Where its bar is. */
+  slot: HTMLElement
   texts: readonly ImageText[]
   /** The one with a frame around it in the picture, and that frame. */
   picked: ImageText | null
@@ -122,6 +128,10 @@ export interface PicturePassages {
 
 export interface PictureSnapshot {
   pictures: readonly PictureView[]
+  /** The two buttons come out by themselves on this page. */
+  hasButtons: boolean
+  /** Null while the side UI will do, for the picture last asked for. */
+  surface: Surface | null
   /** Undefined until it is known; null for someone who isn't signed in. */
   plan: Plan | null | undefined
   dialog: PictureDialog | null
@@ -215,6 +225,7 @@ export class PictureController {
   private menu: PictureSnapshot["menu"] = null
   private picking: { wayIn: WayIn; stop: AbortController } | null = null
   private listClosed: { id: string; at: number } | null = null
+  private surface: Surface | null = null
 
   private watching: AbortController | null = null
   private nearObserver: IntersectionObserver | null = null
@@ -225,6 +236,8 @@ export class PictureController {
   private trailFrame: number | null = null
   private stirredAt = 0
   private pointer: Point | null = null
+  /** Where the button went down. */
+  private pressed: Point | null = null
   /** Where the finger or button came up: Firefox on phones moves a click to a link nearby. */
   private released: Point | null = null
 
@@ -246,6 +259,7 @@ export class PictureController {
   private takeSnapshot(): PictureSnapshot {
     const passagesOf = (picture: Picture, picked: ImageText | null) => ({
       id: picture.id,
+      slot: picture.overlay.barSlot,
       texts: picture.shown?.result.type === "translated" ? picture.shown.result.texts : [],
       picked,
       mark: picture.overlay.passageMark,
@@ -258,6 +272,8 @@ export class PictureController {
         const narrow = image.getBoundingClientRect().width < NARROW_PX
         return { id, slot: overlay.barSlot, bar, barOut: this.isBarOut(picture), peeking, narrow }
       }),
+      hasButtons: this.hasButtons,
+      surface: this.surface,
       plan: this.plan,
       dialog: this.dialog,
       card: this.card && passagesOf(this.card.picture, this.card.text),
@@ -280,8 +296,42 @@ export class PictureController {
       const isMarked = text && prepared?.kind === "standard"
       picture.overlay.markPassage(isMarked ? passageBox(prepared, text) : null)
     }
+    if (this.closeTop) window.addEventListener("keydown", this.onKeyDown, { capture: true })
+    else window.removeEventListener("keydown", this.onKeyDown, { capture: true })
     this.snapshot = this.takeSnapshot()
     for (const listener of this.listeners) listener()
+  }
+
+  /** What is opened next goes where this picture is seen. */
+  private follow(image: HTMLImageElement) {
+    if (image.isConnected) this.moveInto(topLayerAround(image))
+  }
+
+  private moveInto(holder: Element | null) {
+    if (holder === (this.surface?.holder ?? null)) return
+    this.surface?.remove()
+    // The site may close its dialog with something of ours open in it, which then goes on the page.
+    this.surface = holder && createSurface(holder, () => this.moveInto(null))
+    this.emit()
+  }
+
+  /** Closes what is open; null for nothing. */
+  private get closeTop(): (() => void) | null {
+    if (this.dialog) return this.closeDialog
+    if (this.menu) return this.closeMenu
+    if (this.card) return this.closeCard
+    return this.list ? this.closeList : null
+  }
+
+  /**
+   * Escape is for what is open of ours first. A bar keeps its keys from the page, where the rest
+   * would hear of them, and a site's dialog would close along with it.
+   */
+  private onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.isComposing || !this.closeTop) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    this.closeTop()
   }
 
   /** A bar was drawn: it may be wider than the last one. */
@@ -331,6 +381,7 @@ export class PictureController {
     this.stopPicking()
     this.dialog = null
     this.menu = null
+    this.moveInto(null)
     for (const picture of [...this.pictures.values()]) this.remove(picture)
     this.results.clear()
     this.emit()
@@ -339,6 +390,7 @@ export class PictureController {
   // ---------------------------------------------------------------- the pictures
 
   private attach(image: HTMLImageElement, wayIn: WayIn): Picture | null {
+    this.follow(image)
     const existing = this.pictures.get(image)
     if (existing) {
       existing.wayIn = wayIn
@@ -423,12 +475,13 @@ export class PictureController {
   }
 
   openMenu(image: HTMLImageElement, point: Point, wayIn: WayIn) {
+    this.follow(image)
     this.menu = { image, point, wayIn }
     this.emit()
     void this.askPlan(false).then(() => this.emit())
   }
 
-  closeMenu() {
+  closeMenu = () => {
     this.menu = null
     this.emit()
   }
@@ -480,6 +533,8 @@ export class PictureController {
       toastManager.add({ type: "warning", title: i18n.t("imageTranslation.note.unsupported") })
       return
     }
+    // They have their picture, by another way than a click on it.
+    if (this.picking) this.endPicking()
     if (picture.run?.kind === kind) return
     if (picture.shown?.kind === kind && !picture.run) {
       this.setNote(picture, null)
@@ -575,7 +630,10 @@ export class PictureController {
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
     // Nothing is written on it: the list is all there is to see.
-    if (isTooDense(prepared)) this.list = { picture, picked: null }
+    if (isTooDense(prepared)) {
+      this.follow(picture.image)
+      this.list = { picture, picked: null }
+    }
     setTimeout(() => this.emit(), JUST_DONE_MS + 50)
     this.emit()
     return true
@@ -615,9 +673,9 @@ export class PictureController {
         this.refuse(picture, run, run.kind, null)
         return
       case "plan":
-        // Of the paid plans only Pro lacks a kind, and only the one that takes Ultra.
         this.planAskedAt = 0
-        this.refuse(picture, run, run.kind, failure.requiredPlan === "ultra" ? this.plan : "free")
+        if (failure.requiredPlan === "ultra") void this.refuseForUltra(picture, run)
+        else this.refuse(picture, run, run.kind, "free")
         return
       case "quota": {
         const { remainingPages: left, pages: needed, plan, pools } = failure.data
@@ -625,11 +683,13 @@ export class PictureController {
         const { limitPages, resetAt } =
           pools?.find((pool) => pool.source === "plan") ?? failure.data
         const short = left > 0 ? { left, needed } : null
+        this.follow(picture.image)
         this.openDialog({ kind: "quota", plan, limitPages, resetAt, short })
         this.end(picture, run, null, reason)
         return
       }
       case "credit":
+        this.follow(picture.image)
         void this.openCreditDialog(failure.resetAt)
         this.end(picture, run, null, reason)
         return
@@ -692,6 +752,8 @@ export class PictureController {
   }
 
   private async showNoticeOnce() {
+    // Toasts are on the page: over a site's dialog, it is for the next picture.
+    if (this.surface) return
     if (await storage.getItem<boolean>(NOTICE_SHOWN_KEY)) return
     await storage.setItem(NOTICE_SHOWN_KEY, true)
     toastManager.add({
@@ -723,6 +785,13 @@ export class PictureController {
     return this.askPlan(true)
   }
 
+  /** What was known of the plan was wrong, or nothing: a reader with Pro has the other kind. */
+  private async refuseForUltra(picture: Picture, run: Run) {
+    const plan = await this.askPlan(true)
+    if (picture.run !== run) return
+    this.refuse(picture, run, run.kind, plan === undefined || plan === "ultra" ? "pro" : plan)
+  }
+
   private refuse(
     picture: Picture,
     run: Run,
@@ -731,14 +800,15 @@ export class PictureController {
   ) {
     const { image, wayIn } = picture
     this.refused = { image, wayIn }
+    this.follow(image)
     this.openDialog({ kind: "upgrade", translation, plan: plan === undefined ? "free" : plan })
     this.end(picture, run, null, plan === null ? "auth_required" : "tier_restricted")
     document.addEventListener("visibilitychange", () => (this.hasReturned = true), { once: true })
   }
 
   private openDialog(dialog: PictureDialog) {
-    // The side UI isn't drawn over an element in full screen.
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    // Nothing is drawn over a picture that is in full screen by itself.
+    if (document.fullscreenElement && !this.surface) void document.exitFullscreen().catch(() => {})
     this.dialog = dialog
     this.emit()
   }
@@ -791,6 +861,7 @@ export class PictureController {
       this.closeList()
       return
     }
+    this.follow(picture.image)
     this.card = null
     this.list = { picture, picked: null }
     this.emit()
@@ -810,6 +881,7 @@ export class PictureController {
   }
 
   private pickPassage(picture: Picture, text: ImageText) {
+    this.follow(picture.image)
     if (isPhoneOrTabletBrowser()) {
       this.list = { picture, picked: text }
     } else {
@@ -835,11 +907,16 @@ export class PictureController {
   }
 
   private onClick = (event: MouseEvent) => {
+    // A pick of the picture, whatever is on it.
+    if (this.picking) return
     const isPlain = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
     // Without `detail` it comes from the keyboard or a script, for the site's own element.
     if (event.button !== 0 || !isPlain || event.detail === 0) return
-    const touched = (event as PointerEvent).pointerType === "touch" ? this.released : null
-    const found = this.passageUnder(touched ?? { x: event.clientX, y: event.clientY })
+    const clicked = { x: event.clientX, y: event.clientY }
+    const isTouch = (event as PointerEvent).pointerType === "touch"
+    // A slider that was dragged, or text selected up to here.
+    if (!isTouch && this.pressed && distance(this.pressed, clicked) > DRAG_PX) return
+    const found = this.passageUnder((isTouch && this.released) || clicked)
     if (!found) return
     event.preventDefault()
     event.stopImmediatePropagation()
@@ -856,6 +933,9 @@ export class PictureController {
     }
     const stop = new AbortController()
     this.picking = { wayIn, stop }
+    // Only what is in a site's modal dialog can be clicked while it is open.
+    const dialogs = [...document.querySelectorAll("dialog[open]")]
+    this.moveInto(dialogs.findLast(isInTopLayer) ?? null)
     const options = { capture: true, signal: stop.signal }
     let released: Point | null = null
     window.addEventListener(
@@ -925,6 +1005,13 @@ export class PictureController {
     const passive = { capture: true, passive: true, signal }
     window.addEventListener("click", this.onClick, { capture: true, signal })
     window.addEventListener("pointermove", this.onPointerMove, passive)
+    window.addEventListener(
+      "pointerdown",
+      ({ clientX, clientY }) => {
+        this.pressed = { x: clientX, y: clientY }
+      },
+      passive,
+    )
     window.addEventListener(
       "pointerup",
       ({ clientX, clientY }) => {
@@ -1063,6 +1150,10 @@ function barOf({ run, note, shown, offered }: Picture): PictureBar | null {
   if (note) return { type: "note", note, action: NOTE_ACTIONS[note] ?? null }
   if (shown) return { type: "done", kind: shown.kind }
   return offered ? { type: "offer" } : null
+}
+
+function distance(a: Point, b: Point): number {
+  return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
 function resultKey(kind: ImageTranslationKind, targetLanguage: LanguageTag, key: string): string {

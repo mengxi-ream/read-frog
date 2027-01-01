@@ -1,7 +1,10 @@
+import type { Spot } from "../manga/overlay"
 import type { PassageBox, PreparedPicture } from "./render"
 import type { Point } from "@/types/dom"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { PictureOverlay, setBox } from "../manga/overlay"
-import { drawnRect } from "../manga/page-geometry"
+import { drawnRect, isFixedIn, isolates, layoutPlace, sharedBox } from "../manga/page-geometry"
+import { isOpaque } from "./find-picture"
 import { drawPictureBand, fitPicture } from "./render"
 
 /** A picture lower than this has no room for its bar. */
@@ -36,6 +39,25 @@ const inset = (style: CSSStyleDeclaration, side: "left" | "top" | "right" | "bot
   (Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0) +
   (Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || 0)
 
+const area = ({ width, height }: { width: number; height: number }) => width * height
+
+/**
+ * Whether the picture shows through something the site has over that picture, such as a card's
+ * shade. What dims the page around it too is a dialog's backdrop.
+ */
+function isShade(over: Element, image: HTMLImageElement): boolean {
+  if (isOpaque(over)) return false
+  const box = over.getBoundingClientRect()
+  const shared = sharedBox([box, image.getBoundingClientRect()])
+  if (!shared || area(shared) < area(box) / 2) return false
+  return isFixedIn(image, document.body) || !isFixedIn(over, document.body)
+}
+
+/** Whether an element is painted after all that has no position, and what is in it along with it. */
+function isLayered(style: CSSStyleDeclaration): boolean {
+  return style.position !== "static" || isolates(style)
+}
+
 /** What lies over a picture that isn't a manga page: also one that is turned, or has round corners. */
 export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   /** The frame around the passage the reader picked. */
@@ -58,7 +80,8 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     /** Its passages were set anew, for the size the picture is shown at now. */
     private readonly onFit: () => void,
   ) {
-    super(image, () => false, null, drawPictureBand)
+    super(image, (over) => isShade(over, image), null, drawPictureBand)
+    this.bar.frame.classList.add("rf-wide-bar")
     this.passageMark.className = "rf-passage"
     this.bands.append(...this.corners)
   }
@@ -119,8 +142,54 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     super.paint()
   }
 
+  /**
+   * The site may have a headline, a badge or a button over the picture, which the drawing leaves
+   * in sight by coming before it in the page.
+   */
+  protected override spots(holder: Element): Spot[] {
+    const picture = this.image.closest("picture") ?? this.image
+    const first = this.firstThingOver()
+    const spots = [picture.nextSibling, null].map((next) => ({ parent: holder, next }))
+    // Painted over the picture all the same, where the site's rules go by what comes after that.
+    if (!isLayered(getComputedStyle(this.image)))
+      spots.splice(1, 0, { parent: holder, next: picture })
+    return first ? [{ parent: first.parentElement!, next: first }, ...spots] : spots
+  }
+
+  /** What the site has over the picture although it comes before that in the page. */
+  private firstThingOver(): Element | null {
+    const picture = this.image.getBoundingClientRect()
+    const isOver = (element: Element) => {
+      if (element.hasAttribute(OVERLAY_HOST_ATTRIBUTE)) return false
+      const style = getComputedStyle(element)
+      // A header that the page scrolls under isn't the picture's own.
+      if (!isLayered(style) || /fixed|sticky/.test(style.position)) return false
+      return (
+        !(Number(style.zIndex) || 0) &&
+        sharedBox([picture, element.getBoundingClientRect()]) !== null
+      )
+    }
+    let first: Element | null = null
+    for (let node: Element = this.image; node.parentElement; node = node.parentElement) {
+      // What is in a layer is over or under what comes before that as a whole.
+      if (isLayered(getComputedStyle(node))) break
+      const siblings = [...node.parentElement.children]
+      first = siblings.slice(0, siblings.indexOf(node)).find(isOver) ?? first
+    }
+    return first
+  }
+
+  /** The site's rules may go by what comes right after the picture (`img + .caption`). */
+  protected override layoutIn(parent: Element): string {
+    return [this.image, parent, ...parent.children]
+      .filter((element) => !element.hasAttribute(OVERLAY_HOST_ATTRIBUTE))
+      .map((element) => (element instanceof HTMLElement ? layoutPlace(element) : ""))
+      .join()
+  }
+
   protected override place(full = false) {
     super.place(full)
+    if (!this.visible) return
     this.bar.frame.toggleAttribute("data-low", this.bar.frame.offsetHeight < LOW_PX)
     if (!this.surroundings || !this.drawing.host.isConnected) return
     if (full) this.isInTurned = this.findTurned()

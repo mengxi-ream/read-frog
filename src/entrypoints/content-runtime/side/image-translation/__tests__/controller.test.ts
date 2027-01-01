@@ -39,7 +39,12 @@ vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: async () => true }))
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: async () => ({ plan: "pro" }),
 }))
-vi.mock("../find-picture", () => ({ isClickOn: clickOnMock, pictureAt: () => null }))
+vi.mock("../find-picture", () => ({
+  isClickOn: clickOnMock,
+  isOpaque: () => false,
+  pictureAt: () => document.querySelector("img"),
+  POINTED_MIN_SIZE: {},
+}))
 // jsdom has no layout and no canvas: what is over the picture is taken at its word.
 vi.mock("../overlay", () => ({
   ImageOverlay: class {
@@ -309,8 +314,29 @@ describe("what is known before anything is sent", () => {
           plan,
         }),
       )
+      controller.gateChanged(null, false)
     }
     expect(translateMock).not.toHaveBeenCalled()
+  })
+
+  it("offers Pro's own kind to whoever the server says lacks Ultra, whatever was known", async () => {
+    for (const [known, now, plan] of [
+      ["ultra", "pro", "pro"],
+      ["ultra", "free", "free"],
+      // The plan can't be told, before or after.
+      [undefined, undefined, "pro"],
+    ] as const) {
+      const answer = (is: string | undefined) =>
+        is === undefined ? null : { plan: is, askedAt: Date.now() }
+      planMock.mockReset().mockImplementation(async (fresh) => answer(fresh ? now : known))
+      controller = newController()
+      translateMock.mockResolvedValueOnce({ failure: { kind: "plan", requiredPlan: "ultra" } })
+      controller.start(addPicture(), "advanced", "context_menu")
+      await vi.waitFor(() =>
+        expect(controller.getSnapshot().dialog).toMatchObject({ kind: "upgrade", plan }),
+      )
+      controller.gateChanged(null, false)
+    }
   })
 
   it("asks again for a plan that wasn't enough a while ago", async () => {
@@ -373,9 +399,80 @@ describe("a click on a translated picture", () => {
     expect(controller.getSnapshot().card).toBeNull()
   })
 
+  it.each([
+    ["mouse", 30, false],
+    ["mouse", 3, true],
+    // A finger that moves scrolls; a click there is a tap, which Firefox moves to a link nearby.
+    ["touch", 30, true],
+  ])("with a %s that moved by %i while down", (pointerType, moved, isOurs) => {
+    const at = { bubbles: true, clientY: 100, pointerType }
+    window.dispatchEvent(new PointerEvent("pointerdown", { ...at, clientX: 100 - moved }))
+    window.dispatchEvent(new PointerEvent("pointerup", { ...at, clientX: 100 }))
+    const event = new PointerEvent("click", { ...at, clientX: 100, detail: 1, cancelable: true })
+    document.querySelector("img")!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(isOurs)
+    expect(controller.getSnapshot().card !== null).toBe(isOurs)
+  })
+
+  it("picks the picture while the reader picks one", () => {
+    controller.togglePicking("popup")
+    click(100, 100)
+    expect(controller.getSnapshot()).toMatchObject({ picking: false, card: null })
+  })
+
+  it("leaves Escape to what it opened, before the site hears of it", () => {
+    const siteKey = vi.fn<() => void>()
+    document.addEventListener("keydown", siteKey)
+    const press = () => {
+      const init = { key: "Escape", bubbles: true, cancelable: true }
+      document.body.dispatchEvent(new KeyboardEvent("keydown", init))
+    }
+    click(100, 100)
+    press()
+    expect(controller.getSnapshot().card).toBeNull()
+    expect(siteKey).not.toHaveBeenCalled()
+    press()
+    expect(siteKey).toHaveBeenCalledOnce()
+    document.removeEventListener("keydown", siteKey)
+  })
+
   it("stays the site's on something it has over the picture", () => {
     clickOnMock.mockReturnValue(false)
     expect(click(100, 100).defaultPrevented).toBe(false)
     expect(siteClick).toHaveBeenCalledOnce()
   })
+})
+
+it("gives the page back once a translation starts while the reader picks a picture", async () => {
+  const siteClick = vi.fn<() => void>()
+  document.body.addEventListener("click", siteClick)
+  controller.togglePicking("popup")
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.start(addPicture(), "standard", "picture_buttons")
+  expect(controller.getSnapshot().picking).toBe(false)
+  document.body.click()
+  expect(siteClick).toHaveBeenCalledOnce()
+  document.body.removeEventListener("click", siteClick)
+  await settle()
+})
+
+// jsdom knows no modal dialogs; an element in full screen is above the page too.
+it("draws in what the browser shows above the page, for as long as it does", async () => {
+  const holder = document.createElement("div")
+  const fullscreen = vi.fn<() => Element | null>(() => holder)
+  Object.defineProperty(document, "fullscreenElement", { get: fullscreen, configurable: true })
+  planMock.mockResolvedValue({ plan: "free", askedAt: Date.now() })
+  const image = addPicture()
+  document.body.append(holder)
+  holder.append(image)
+  controller.start(image, "standard", "context_menu")
+  await vi.waitFor(() => expect(controller.getSnapshot().dialog?.kind).toBe("upgrade"))
+  expect(controller.getSnapshot().surface?.holder).toBe(holder)
+  expect(holder.querySelector("read-frog-picture-ui")).not.toBeNull()
+
+  fullscreen.mockReturnValue(null)
+  await vi.waitFor(() => expect(controller.getSnapshot().surface).toBeNull())
+  expect(holder.querySelector("read-frog-picture-ui")).toBeNull()
+  expect(controller.getSnapshot().dialog?.kind).toBe("upgrade")
+  Reflect.deleteProperty(document, "fullscreenElement")
 })

@@ -204,8 +204,11 @@ async function updatePictureItems() {
   // It stays on for that site as the tab goes on to another.
   const visible = !mangaHost || !tab?.url || new URL(tab.url).hostname !== mangaHost
   for (const { id } of PICTURE_CONTEXT_MENU_ITEMS) {
-    // Not there while its feature is off.
-    await browser.contextMenus.update(id, { visible }).catch(() => {})
+    try {
+      await browser.contextMenus.update(id, { visible })
+    } catch {
+      // Not there while its feature is off.
+    }
   }
 }
 

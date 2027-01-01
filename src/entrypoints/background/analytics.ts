@@ -136,9 +136,9 @@ export interface FeatureUsedEventTab {
 }
 
 /**
- * Features whose events are multi-step funnels (every step must be recorded)
- * and whose volume is bounded by deliberate user actions, so they bypass the
- * once-per-day-per-feature adoption throttle instead of losing their second
+ * Features of which every event counts, as the steps of a funnel or as single
+ * tries, and whose volume is bounded by deliberate user actions, so they bypass
+ * the once-per-day-per-feature adoption throttle instead of losing their second
  * same-day event to it: a suggestion is shown once per popover session and
  * accepted at most once, note saves follow an explicit Save click, and a
  * picture is translated only when the reader asks for it.

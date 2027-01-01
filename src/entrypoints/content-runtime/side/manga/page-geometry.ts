@@ -205,7 +205,7 @@ function holdsFixed(style: CSSStyleDeclaration): boolean {
 }
 
 /** Whether an element without a z-index keeps the ones inside it to itself all the same. */
-function isolates(style: CSSStyleDeclaration): boolean {
+export function isolates(style: CSSStyleDeclaration): boolean {
   return (
     holdsFixed(style) ||
     /fixed|sticky/.test(style.position) ||
@@ -235,6 +235,30 @@ export function stackingIndex(element: Element, container: Element): string {
   return index
 }
 
+// A browser without one of these would refuse both in one selector.
+const TOP_LAYER = [":modal", ":popover-open"]
+  .filter((selector) => globalThis.CSS?.supports?.(`selector(${selector})`))
+  .join()
+
+/** Whether the browser shows `element` above the page: in full screen, as a modal dialog or a popover. */
+export function isInTopLayer(element: Element): boolean {
+  if (!element.isConnected) return false
+  return element === document.fullscreenElement || (!!TOP_LAYER && element.matches(TOP_LAYER))
+}
+
+/**
+ * What the browser shows above the page with `element` in it. Only what is in there too is seen
+ * over it, and, in a modal dialog, clicked. Null where that is the page as a whole.
+ */
+export function topLayerAround(element: Element): Element | null {
+  for (let node: Node | null = element.parentNode; node; node = node.parentNode) {
+    if (node instanceof ShadowRoot) node = node.host
+    if (node === document.body) return null
+    if (node instanceof Element && isInTopLayer(node)) return node
+  }
+  return null
+}
+
 /** Whether `element` stays where it is as `container` scrolls. */
 export function isFixedIn(element: Element, container: Element): boolean {
   for (let node: Element | null = element; node && node !== container; node = node.parentElement) {
@@ -247,7 +271,7 @@ export function isFixedIn(element: Element, container: Element): boolean {
  * The boxes in `container` that clip `element`: scroll panes, `overflow: hidden`. One it is laid
  * out past doesn't, such as the wrapper around a reader that is fixed over the window.
  */
-export function clippingAncestors(element: Element, container: Element): Element[] {
+export function clippingAncestors(element: Element, container: Element | null): Element[] {
   const panes: Element[] = []
   let { position } = getComputedStyle(element)
   for (let node = element.parentElement; node && node !== container; node = node.parentElement) {

@@ -7,7 +7,10 @@ import { classifyMangaError } from "./translate"
 
 const log = createLogger("background/manga/access")
 
-/** Every page of a manga site asks, so the server's answer is kept a while; a new session asks again. */
+/**
+ * Every page of a manga site asks, and every page that gets translated, so the server's answer is
+ * kept a while; a new session asks again.
+ */
 const ALLOWED_TTL_MS = 60 * 60_000
 /** A refusal, for less: someone let in since would find no button, whatever they reload. */
 const REFUSED_TTL_MS = 5 * 60_000

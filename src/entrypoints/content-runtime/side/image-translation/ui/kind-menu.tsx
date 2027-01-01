@@ -5,8 +5,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/base-ui/dropdown-menu"
-import { shadowWrapper } from "../../main"
 import { KindExplanation, KindIcon, kindName, KindPlanMark, KINDS } from "./kind"
+import { useSurface } from "./use-surface"
 
 /** The two kinds, where a finger asked for them: a phone has no pointer to bring buttons out. */
 export function KindMenu({
@@ -18,6 +18,7 @@ export function KindMenu({
 }) {
   const { menu, plan } = snapshot
   const [last, setLast] = useState(menu)
+  const surface = useSurface()
   if (menu !== null && menu !== last) setLast(menu)
   const shown = menu ?? last
   if (!shown) return null
@@ -32,7 +33,7 @@ export function KindMenu({
     >
       <DropdownMenuContent
         anchor={{ getBoundingClientRect: () => new DOMRect(point.x, point.y, 0, 0) }}
-        container={shadowWrapper ?? document.body}
+        container={surface}
         positionerClassName="z-2147483647"
         align="center"
         sideOffset={8}

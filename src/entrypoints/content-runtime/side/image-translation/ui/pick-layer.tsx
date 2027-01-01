@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
+import { topLayerAround } from "../../manga/page-geometry"
 import { BarSurface, TOOLBAR_BUTTON, ToolbarDivider } from "../../manga/ui/page-bars"
 import { pictureAt, POINTED_MIN_SIZE, translatablePictures } from "../find-picture"
 
@@ -17,13 +18,18 @@ interface Outline {
   isPointedAt: boolean
 }
 
-/** Frames around what can be translated, while the reader picks a picture. */
-export function PickLayer({ onClose }: { onClose: () => void }) {
+/**
+ * Frames around what can be translated, while the reader picks a picture. `holder`: the site's open
+ * dialog, which has the pictures that can be clicked.
+ */
+export function PickLayer({ holder, onClose }: { holder: Element | null; onClose: () => void }) {
   const [outlines, setOutlines] = useState<readonly Outline[]>([])
 
   useEffect(() => {
     const stop = new AbortController()
-    let pictures = translatablePictures()
+    const findPictures = () =>
+      translatablePictures().filter((picture) => !holder || topLayerAround(picture) === holder)
+    let pictures = findPictures()
     let pointedAt: HTMLImageElement | null = null
     let frame: number | null = null
     const draw = () => {
@@ -58,7 +64,7 @@ export function PickLayer({ onClose }: { onClose: () => void }) {
       options,
     )
     const timer = setInterval(() => {
-      pictures = translatablePictures()
+      pictures = findPictures()
       schedule()
     }, LOOK_AGAIN_MS)
     schedule()
@@ -67,7 +73,7 @@ export function PickLayer({ onClose }: { onClose: () => void }) {
       clearInterval(timer)
       if (frame !== null) cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [holder])
 
   return (
     <>

@@ -9,18 +9,17 @@ import {
   IconRefresh,
   IconX,
 } from "@tabler/icons-react"
-import { Fragment, useLayoutEffect, useRef } from "react"
+import { Fragment, useLayoutEffect } from "react"
 import { createPortal } from "react-dom"
 import { useTheme } from "@/components/providers/theme-provider"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/base-ui/hover-card"
 import { i18n } from "@/utils/i18n"
-import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { applyTheme } from "@/utils/theme"
-import { shadowWrapper } from "../../main"
 import { BarSurface, PeekButton, TOOLBAR_BUTTON, ToolbarDivider } from "../../manga/ui/page-bars"
 import { KindExplanation, KindIcon, kindName, KindPlanMark, KINDS } from "./kind"
-import { PassageList } from "./passages"
+import { LIST_BUTTON_ATTRIBUTE } from "./passages"
+import { useSurface } from "./use-surface"
 
 interface BarProps {
   controller: PictureController
@@ -120,11 +119,12 @@ function Explained({
   named: boolean
   children: ReactElement
 }) {
+  const surface = useSurface()
   return (
     <HoverCard>
       <HoverCardTrigger delay={200} closeDelay={0} render={children} />
       <HoverCardContent
-        container={shadowWrapper ?? document.body}
+        container={surface}
         align="start"
         alignOffset={0}
         sideOffset={6}
@@ -162,12 +162,19 @@ function OfferBar({ controller, picture, snapshot }: BarProps) {
           </Explained>
         </Fragment>
       ))}
-      {/* Empty for a local file: there is no site to hide them on. */}
-      {window.location.hostname && (
+      {!snapshot.hasButtons ? (
         <CloseButton
-          label={i18n.t("imageTranslation.hideButtons")}
-          onClick={() => controller.hideButtons()}
+          label={i18n.t("imageTranslation.close")}
+          onClick={() => controller.restore(id)}
         />
+      ) : (
+        // Empty for a local file: there is no site to hide them on.
+        window.location.hostname && (
+          <CloseButton
+            label={i18n.t("imageTranslation.hideButtons")}
+            onClick={() => controller.hideButtons()}
+          />
+        )
       )}
     </>
   )
@@ -229,8 +236,7 @@ function DoneBar({
   kind,
 }: BarProps & { kind: ImageTranslationKind }) {
   const { id, peeking } = picture
-  const listButton = useRef<HTMLButtonElement>(null)
-  const list = snapshot.list?.id === id ? snapshot.list : null
+  const hasList = snapshot.list?.id === id
   return (
     <>
       <PeekButton peeking={peeking} onPeek={(on) => controller.peek(id, on)} />
@@ -258,18 +264,15 @@ function DoneBar({
         <>
           <ToolbarDivider />
           <button
-            ref={listButton}
+            {...{ [LIST_BUTTON_ATTRIBUTE]: "" }}
             type="button"
-            aria-expanded={list !== null}
-            className={cn(TOOLBAR_BUTTON, "whitespace-nowrap", list && "bg-muted")}
+            aria-expanded={hasList}
+            className={cn(TOOLBAR_BUTTON, "whitespace-nowrap", hasList && "bg-muted")}
             onClick={() => controller.toggleList(id)}
           >
             <IconList className="size-4" />
             {i18n.t("imageTranslation.list")}
           </button>
-          {!isPhoneOrTabletBrowser() && (
-            <PassageList list={list} anchor={listButton} onClose={controller.closeList} />
-          )}
         </>
       )}
       <CloseButton

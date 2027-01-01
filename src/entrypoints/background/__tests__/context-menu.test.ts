@@ -577,6 +577,13 @@ describe("background context menu", () => {
     expect(isShown()).toBe(false)
     await heard(browser.tabs.onUpdated)(news.id, { status: "complete" }, news)
     expect(isShown()).toBe(false)
+
+    // Before Chrome 123 the browser gives no promise back.
+    vi.mocked(browser.contextMenus.update).mockClear().mockReturnValue(undefined)
+    await heard(browser.windows.onFocusChanged)(2)
+    expect(vi.mocked(browser.contextMenus.update).mock.calls.map(([id]) => id)).toEqual(
+      PICTURE_CONTEXT_MENU_ITEMS.map(({ id }) => id),
+    )
   })
 
   function getSessionStorageListener() {

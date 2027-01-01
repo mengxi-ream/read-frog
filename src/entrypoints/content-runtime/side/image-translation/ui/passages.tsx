@@ -1,14 +1,16 @@
-import type { RefObject } from "react"
 import type { PictureController, PicturePassages } from "../controller"
 import type { ImageText } from "@/utils/image-translation/contract"
 import { useEffect, useRef, useState } from "react"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
-import { shadowWrapper } from "../../main"
+import { useSurface } from "./use-surface"
 
 /** Hidden while what they are beside is: it has no place then, and they would go to the corner. */
 const POSITIONER_CLASS = "z-2147483647 data-anchor-hidden:invisible"
+
+/** On the button that opens the list. */
+export const LIST_BUTTON_ATTRIBUTE = "data-list-button"
 
 /** What is shown, or was last: it is still drawn while it fades out. */
 function useLast<T>(value: T | null): T | null {
@@ -26,6 +28,7 @@ export function PassageCard({
   onClose: () => void
 }) {
   const shown = useLast(card)
+  const surface = useSurface()
   const text = shown?.picked
   return (
     <Popover
@@ -36,7 +39,7 @@ export function PassageCard({
     >
       <PopoverContent
         anchor={shown?.mark}
-        container={shadowWrapper ?? document.body}
+        container={surface}
         positionerClassName={POSITIONER_CLASS}
         align="start"
         sideOffset={8}
@@ -54,17 +57,19 @@ export function PassageCard({
   )
 }
 
-/** Every passage of a picture, on a computer. */
+/**
+ * Every passage of a picture, on a computer, at the button in the picture's bar. It isn't drawn from
+ * there: the bar cancels presses in it, and takes the focus as its own.
+ */
 export function PassageList({
   list,
-  anchor,
   onClose,
 }: {
   list: PicturePassages | null
-  anchor: RefObject<HTMLElement | null>
   onClose: () => void
 }) {
   const shown = useLast(list)
+  const surface = useSurface()
   return (
     <Popover
       open={list !== null}
@@ -73,8 +78,8 @@ export function PassageList({
       }}
     >
       <PopoverContent
-        anchor={anchor}
-        container={shadowWrapper ?? document.body}
+        anchor={() => shown?.slot.querySelector(`[${LIST_BUTTON_ATTRIBUTE}]`) ?? null}
+        container={surface}
         positionerClassName={POSITIONER_CLASS}
         align="start"
         sideOffset={6}

@@ -25,7 +25,7 @@ function holds(element: Element, x: number, y: number) {
   return x >= left && x < right && y >= top && y < bottom
 }
 
-const place = (seen = WINDOW, zIndex = "auto", isLayer = (_picture: HTMLImageElement) => false) =>
+const place = (seen = WINDOW, zIndex = "auto", isLayer = (_over: Element) => false) =>
   placeForBar(page, seen, SIZE, zIndex, document.body, isLayer)
 
 beforeEach(() => {
@@ -89,6 +89,12 @@ it.each([
   const width = name.startsWith("another") ? 800 : 1
   if (tag === "img") Object.defineProperty(layer, "naturalWidth", { value: width })
   expect(place().covered).toBe(covered)
+})
+
+it("goes above a shade known to let the picture through", () => {
+  const shade = lay([0, 0, 1024, 768], "position: absolute; background-color: rgba(0, 0, 0, 0.4)")
+  expect(place().covered).toBe(true)
+  expect(place(WINDOW, "auto", (layer) => layer === shade).covered).toBe(false)
 })
 
 // Some readers lay one over each page, of its size, against copying.
