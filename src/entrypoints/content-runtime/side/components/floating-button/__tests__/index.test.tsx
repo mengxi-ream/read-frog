@@ -590,6 +590,24 @@ describe("on a phone", () => {
     expect(actionMessages()).toEqual([])
   })
 
+  it("comes out for a tablet's mouse as it does on a computer, and stays under it", async () => {
+    vi.useFakeTimers()
+    const { frog } = await renderOnPhone({ clickAction: "translate" })
+    const mouse = { pointerId: 1, pointerType: "mouse", button: 0, clientX: 990, clientY: 500 }
+
+    fireEvent.pointerEnter(screen.getByTestId("floating-button-stack"), mouse)
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    fireEvent.pointerDown(frog, mouse)
+    fireEvent.pointerUp(frog, mouse)
+    expect(actionMessages()).toHaveLength(1)
+
+    fireEvent.mouseLeave(screen.getByTestId("floating-button-container"))
+    tap(frog)
+    expect(actionMessages()).toHaveLength(1)
+  })
+
   it("stays where it was when the system takes the finger over in a drag", async () => {
     const { frog, store } = await renderOnPhone({ position: 0.6, locked: true })
 

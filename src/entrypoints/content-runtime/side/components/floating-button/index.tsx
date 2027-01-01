@@ -159,6 +159,8 @@ export default function FloatingButton() {
   const [isToolkitOpen, setIsToolkitOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isHitAreaExpanded, setIsHitAreaExpanded] = useState(false)
+  /** No pointer rests on it then, as a mouse does, which a tablet can have. */
+  const [isPulledOutByTap, setIsPulledOutByTap] = useState(false)
   const [dragPreviewPosition, setDragPreviewPosition] = useState<DragPoint | null>(null)
   const isFullscreen = useIsFullscreen()
   const isHiddenUntilReload = useAtomValue(isFloatingButtonHiddenUntilReloadAtom)
@@ -218,10 +220,9 @@ export default function FloatingButton() {
     [isPanelOpen],
   )
 
-  // Pulled out by a tap, as no pointer rests on it, the column goes back by itself or with a tap
-  // somewhere else.
+  // Pulled out by a tap, the column goes back by itself or with a tap somewhere else.
   useEffect(() => {
-    if (!isPhone || !isHitAreaExpanded) return undefined
+    if (!isPulledOutByTap || !isHitAreaExpanded) return undefined
     const fold = () => setIsHitAreaExpanded(false)
     let timer = window.setTimeout(fold, PULLED_OUT_MS)
     const handlePointerDown = (event: PointerEvent) => {
@@ -236,7 +237,7 @@ export default function FloatingButton() {
       window.clearTimeout(timer)
       window.removeEventListener("pointerdown", handlePointerDown, { capture: true })
     }
-  }, [isPhone, isHitAreaExpanded])
+  }, [isPulledOutByTap, isHitAreaExpanded])
 
   // Going fullscreen, and making way on a phone, remove the button from the DOM,
   // so an in-flight drag can never receive its pointerup: cancel it here, or the
@@ -468,6 +469,7 @@ export default function FloatingButton() {
     if (shouldTriggerClick) {
       // By the tools, not the tab, which is out by itself to offer manga translation.
       if (isPhone && !areToolsOut) {
+        setIsPulledOutByTap(true)
         setIsHitAreaExpanded(true)
         return
       }
@@ -488,6 +490,12 @@ export default function FloatingButton() {
     if (!isDraggingButton && !isPhone) {
       setIsHitAreaExpanded(true)
     }
+  }
+
+  const handlePointerEnter = (e: React.PointerEvent) => {
+    if (!isPhone || isDraggingButton || e.pointerType !== "mouse") return
+    setIsPulledOutByTap(false)
+    setIsHitAreaExpanded(true)
   }
 
   const handleMouseLeave = () => {
@@ -549,8 +557,8 @@ export default function FloatingButton() {
   // A menu or panel closed from inside itself, which is outside the column, or
   // gone with its button: no mouseleave will come to fold the column back.
   const foldUnlessHovered = () => {
-    // A phone keeps `:hover` on what was last tapped.
-    if (isPhone || !containerRef.current?.matches(":hover")) {
+    // A tap leaves `:hover` behind.
+    if (isPulledOutByTap || !containerRef.current?.matches(":hover")) {
       setIsHitAreaExpanded(false)
     }
   }
@@ -608,6 +616,7 @@ export default function FloatingButton() {
             "pointer-events-auto",
         )}
         onMouseEnter={handleMouseEnter}
+        onPointerEnter={handlePointerEnter}
       >
         {!isDraggingButton &&
           tools
