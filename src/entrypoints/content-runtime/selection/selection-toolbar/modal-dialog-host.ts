@@ -109,7 +109,7 @@ function collectMutationObserverTargets(dialog: HTMLElement) {
   return targets
 }
 
-/** `textBox`: the one the text is selected in, for which Firefox on a phone can give no ranges. */
+/** `textBox`: the one the text is selected in, for which Firefox can give no ranges. */
 export function findSelectionModalDialog(
   ranges: SelectionRangeSnapshot[],
   textBox: Element | null = null,

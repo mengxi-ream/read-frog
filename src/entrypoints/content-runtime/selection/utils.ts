@@ -437,7 +437,7 @@ function readSelection(selection: Selection | null): SelectionSnapshot | null {
         ? readRangesText(ranges) || browserText
         : browserText)
 
-  // Firefox on a phone can have no range for text selected in a text box.
+  // Firefox can have no range for text selected in a text box, as on a page just loaded.
   if (text === "" || (ranges.length === 0 && !textControl)) {
     return null
   }

@@ -85,7 +85,8 @@ export function wordAtPoint(
     offset += node.length
   }
   const text = getBlockText(block)
-  // The caret is in something the block's text leaves out: furigana, or our own translation.
+  // Furigana and our own translation inside a line had no block above. What the block's text can
+  // still lack is a CDATA section of an XHTML page, which is a `Text` too.
   if (!isInBlockText || text === "") return null
 
   // Edge on Android has no dictionary of Japanese. It takes every letter for a word, unless it is
