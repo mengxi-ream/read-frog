@@ -17,6 +17,7 @@ import { createFeatureUsageContext } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { APP_NAME } from "@/utils/constants/app"
+import { isUnderFinger } from "@/utils/dom/under-finger"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
@@ -371,6 +372,8 @@ export default function FloatingButton() {
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return
+    // Held beside it, the page's text is to be selected.
+    if (isPhone && !isUnderFinger(e.currentTarget, e.clientX, e.clientY)) return
 
     const mainButton = mainButtonRef.current ?? e.currentTarget
     const mainButtonRect = mainButton.getBoundingClientRect()
@@ -674,7 +677,13 @@ export default function FloatingButton() {
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerCancel}
               // A long press is for dragging it, not for the browser's menu for pictures.
-              onContextMenu={isPhone ? (event) => event.preventDefault() : undefined}
+              onContextMenu={
+                isPhone
+                  ? (event) => {
+                      if (pendingDragRef.current) event.preventDefault()
+                    }
+                  : undefined
+              }
             >
               <img
                 src={readFrogLogoUrl}

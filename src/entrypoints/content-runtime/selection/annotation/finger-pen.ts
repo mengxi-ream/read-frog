@@ -1,7 +1,8 @@
 import type { BlockSpan } from "./word-at-point"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { offsetsToRange } from "@/utils/annotate/text-offsets"
-import { isInOverlayHost } from "@/utils/dom/overlay-host"
+import { findOverlayHost, isInOverlayHost } from "@/utils/dom/overlay-host"
+import { isUnderFinger } from "@/utils/dom/under-finger"
 import { PageHighlight } from "@/utils/page-highlight"
 import { wordAtPoint, wordOfLinkNear } from "./word-at-point"
 
@@ -56,11 +57,11 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     drawn = null
   }
 
-  const isOnControl = (event: Event) => {
+  const findControl = (event: Event) => {
     const [target] = event.composedPath()
     // `selectstart` comes from the text itself.
     const element = target instanceof Text ? target.parentElement : target
-    return element instanceof Element && element.closest(CONTROLS) !== null
+    return element instanceof Element ? element.closest(CONTROLS) : null
   }
 
   const controller = new AbortController()
@@ -68,7 +69,7 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   const active = { capture: true, passive: false, signal }
 
   const preventSelection = (event: Event) => {
-    if (!isMouse && !isInOverlayHost(event) && !isOnControl(event)) event.preventDefault()
+    if (!isMouse && !isInOverlayHost(event) && !findControl(event)) event.preventDefault()
   }
 
   document.addEventListener("selectstart", preventSelection, active)
@@ -77,13 +78,17 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     (event) => {
       drop()
       const touch = event.touches[0]
-      if (event.touches.length !== 1 || !touch || isInOverlayHost(event) || isOnControl(event))
-        return
+      if (event.touches.length !== 1 || !touch) return
+      const { clientX: x, clientY: y } = touch
+      // Beside a button, ours or the page's, a hold is for the word.
+      const button = findOverlayHost(event) ?? findControl(event)
+      if (button && isUnderFinger(button, x, y)) return
+      first = wordAtPoint(x, y)
       // `selectstart` doesn't leave a shadow root, and Edge takes the finger away as it selects.
       const [target] = event.composedPath()
-      const root = target instanceof Node ? target.getRootNode() : document
+      const touched = first?.block ?? target
+      const root = touched instanceof Node ? touched.getRootNode() : document
       if (root !== document) root.addEventListener("selectstart", preventSelection, active)
-      first = wordAtPoint(touch.clientX, touch.clientY)
     },
     { capture: true, passive: true, signal },
   )

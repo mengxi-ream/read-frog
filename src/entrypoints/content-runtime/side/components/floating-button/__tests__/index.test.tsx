@@ -514,10 +514,13 @@ describe("floatingButton controls", () => {
 })
 
 describe("on a phone", () => {
+  let underFinger: Element | null = null
+
   beforeEach(() => {
     vi.stubGlobal("navigator", {
       userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
     })
+    document.elementFromPoint = () => underFinger
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -528,7 +531,9 @@ describe("on a phone", () => {
     const rendered = renderFloatingButton(overrides)
     // Not there until the phone has said what it hides (utils/control-visibility.ts).
     await act(async () => {})
-    return { ...rendered, frog: getMainButton() }
+    const frog = getMainButton()
+    underFinger = frog
+    return { ...rendered, frog }
   }
 
   function touch(
@@ -594,6 +599,26 @@ describe("on a phone", () => {
 
     expect(getFloatingButtonConfig(store)).toMatchObject({ position: 0.6, side: "right" })
     expect(actionMessages()).toEqual([])
+  })
+
+  it("leaves a finger beside it, which Firefox gives it, to the page's text", async () => {
+    const { frog, store } = await renderOnPhone({ position: 0.6 })
+    underFinger = document.body
+
+    tap(frog)
+    tap(frog)
+    expect(actionMessages()).toEqual([])
+
+    touch(frog, "pointerDown")
+    // Prevented, no text is selected.
+    expect(fireEvent.contextMenu(frog)).toBe(true)
+    touch(frog, "pointerMove", 100, 300)
+    touch(frog, "pointerUp", 100, 300)
+    expect(getFloatingButtonConfig(store)).toMatchObject({ position: 0.6, side: "right" })
+
+    underFinger = frog
+    touch(frog, "pointerDown")
+    expect(fireEvent.contextMenu(frog)).toBe(false)
   })
 
   it("makes way for the keyboard, but not for a focused text box without one", async () => {

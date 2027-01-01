@@ -86,10 +86,10 @@ function touch(type: string, x: number, target: Element = document.querySelector
   return event
 }
 
-function hold(x: number) {
-  touch("touchstart", x)
-  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
-  document.querySelector("p")!.dispatchEvent(event)
+function hold(x: number, target: Element = document.querySelector("p")!) {
+  touch("touchstart", x, target)
+  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true })
+  target.dispatchEvent(event)
   return event
 }
 
@@ -250,8 +250,31 @@ describe("startFingerPen", () => {
     host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
     host.attachShadow({ mode: "open" }).innerHTML = "<label>Keep on screen</label>"
     document.body.append(host)
+    const label = host.shadowRoot!.querySelector("label")!
 
-    expect(tap(at("the"), host.shadowRoot!.querySelector("label")!).defaultPrevented).toBe(false)
+    expect(tap(at("the"), label).defaultPrevented).toBe(false)
+    document.elementFromPoint = () => host
+    expect(hold(at("the"), label).defaultPrevented).toBe(false)
+    touch("touchend", at("the"), label)
     expect(marked).toEqual([])
+  })
+
+  it("marks the word held where the browser gave the finger to a button beside it", () => {
+    const host = document.createElement("read-frog")
+    host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+    host.attachShadow({ mode: "open" }).innerHTML = "<button>Toolkit</button>"
+    document.body.append(host)
+    document.elementFromPoint = () => document.querySelector("p")
+
+    const ours = host.shadowRoot!.querySelector("button")!
+    expect(hold(at("the"), ours).defaultPrevented).toBe(true)
+    touch("touchmove", at("mind"), ours)
+    // No click comes after it, which would open the button.
+    expect(touch("touchend", at("mind"), ours).defaultPrevented).toBe(true)
+
+    const theirs = document.querySelector("button")!
+    hold(at("work"), theirs)
+    touch("touchend", at("work"), theirs)
+    expect(marked).toEqual(["the mind", "work"])
   })
 })
