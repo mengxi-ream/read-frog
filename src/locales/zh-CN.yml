@@ -2637,6 +2637,7 @@ hostedAi:
     tooltip: "额度消耗速度是 $2 的 $1 倍。"
   availability:
     authenticationRequired: 登录后可使用
+    ownActionsLogInRequired: "登录后才能用内置 AI 运行你自己的 AI 指令。未登录时，内置 AI 只运行内置指令。"
     ultraRequired: 需要 Ultra 套餐
     proRequired: 需要 Pro 或 Ultra 套餐
     quotaExhausted: 额度已用完
