@@ -521,10 +521,7 @@ type SelectionPopoverShellProps = Omit<
   React.ComponentProps<"div">,
   "onDrag" | "onDragStart" | "ref"
 > &
-  Omit<
-    ReturnType<typeof useSelectionPopoverLayout>,
-    "readPlace" | "coveredBottom" | "holdsBottomEdge"
-  > & {
+  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace" | "holdsBottomEdge"> & {
     ref?: React.Ref<HTMLDivElement>
   }
 
@@ -546,6 +543,7 @@ function SelectionPopoverShell({
   position,
   rndRef,
   scale,
+  unseen,
   ref: forwardedRef,
   style,
   ...props
@@ -568,7 +566,10 @@ function SelectionPopoverShell({
   )
   // On a phone the text it is about stays in sight above it, where there is height for both. In px:
   // a rem here is the page's own.
-  const maxHeight = opensFromBottom() ? "max(65%, min(100%, 320px))" : "100%"
+  const seenHeight = `(100% - ${unseen.top / scale}px)`
+  const maxHeight = opensFromBottom()
+    ? `max(0.65 * ${seenHeight}, min(${seenHeight}, 320px))`
+    : "100%"
 
   return (
     <Rnd
@@ -678,7 +679,7 @@ function SelectionPopoverContent({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
-    coveredBottom,
+    unseen,
     readPlace,
     holdsBottomEdge,
   } = useSelectionPopoverLayout({
@@ -783,11 +784,12 @@ function SelectionPopoverContent({
         // the first button, and Firefox scroll the page to that, still under the keyboard.
         initialFocus={isPhoneOrTabletBrowser() ? popupRef : undefined}
         finalFocus={resolvedFinalFocus}
-        style={coveredBottom > 0 ? { bottom: coveredBottom / scale } : undefined}
+        style={unseen.bottom > 0 ? { bottom: unseen.bottom / scale } : undefined}
       >
         <SelectionPopoverShell
           rndRef={rndRef}
           scale={scale}
+          unseen={unseen}
           isDragging={isDragging}
           position={position}
           defaultLayout={defaultLayout}

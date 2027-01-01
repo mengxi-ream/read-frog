@@ -1,5 +1,5 @@
 import { isInOverlayHost } from "@/utils/dom/overlay-host"
-import { isKeyboardOverPage } from "./use-selection-popover-layout"
+import { getSeenRect, isKeyboardOverPage } from "./use-selection-popover-layout"
 
 /** Between the text and the window under it. */
 const TEXT_CLEARANCE_PX = 16
@@ -95,9 +95,13 @@ export function keepAboveWindow(
     if (!place) return
 
     // Where the window ends up: it is still on its way there as it grows, or as the keyboard goes.
-    const windowTop = window.innerHeight - shell.getBoundingClientRect().height
+    const seen = getSeenRect()
+    const windowTop = seen.bottom - shell.getBoundingClientRect().height
     let { top } = place
-    let missing = Math.min(place.bottom + TEXT_CLEARANCE_PX - windowTop, top - TOP_CLEARANCE_PX)
+    let missing = Math.min(
+      place.bottom + TEXT_CLEARANCE_PX - windowTop,
+      top - TOP_CLEARANCE_PX - seen.top,
+    )
     for (const { element: scroller, isMaybeBehind } of getScrollers(text.node)) {
       if (missing < 1) return
       const isPage = scroller === document.scrollingElement

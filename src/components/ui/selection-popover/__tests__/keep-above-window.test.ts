@@ -4,7 +4,11 @@ import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { keepAboveWindow } from "../keep-above-window"
 
 const keyboard = vi.hoisted(() => ({ isUp: false }))
-vi.mock("../use-selection-popover-layout", () => ({ isKeyboardOverPage: () => keyboard.isUp }))
+const seen = vi.hoisted(() => ({ left: 0, top: 0, right: 412, bottom: 780 }))
+vi.mock("../use-selection-popover-layout", () => ({
+  isKeyboardOverPage: () => keyboard.isUp,
+  getSeenRect: () => seen,
+}))
 
 const SCREEN_HEIGHT = 780
 const TEXT_BOTTOM = 700
@@ -31,6 +35,7 @@ describe("keepAboveWindow", () => {
 
   beforeEach(() => {
     keyboard.isUp = false
+    Object.assign(seen, { top: 0, bottom: SCREEN_HEIGHT })
     vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
       queueMicrotask(run)
       return 1
@@ -105,6 +110,16 @@ describe("keepAboveWindow", () => {
       expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
     },
   )
+
+  it.each([
+    ["over the window", { top: 300, bottom: 760 }, 356],
+    ["no further than the top of the screen", { top: 500, bottom: 760 }, 172],
+  ])("brings the text %s where the reader has zoomed in", async (_, part, by) => {
+    Object.assign(seen, part)
+    open()
+    await grow()
+    expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
+  })
 
   it("scrolls a zoomed part of the page by that part's own pixels", async () => {
     const scroller = document.body.appendChild(box(300, 1.25))

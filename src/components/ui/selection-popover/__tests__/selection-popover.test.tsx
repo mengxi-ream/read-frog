@@ -3,7 +3,7 @@ import type { MockInstance } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { SelectionPopover } from ".."
 
@@ -511,7 +511,32 @@ describe("selectionPopover", () => {
       "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
     )
     renderPopover()
-    expect(latestRndProps?.maxHeight).toContain("65%")
+    expect(latestRndProps?.maxHeight).toContain("0.65 * (100% - 0px)")
+  })
+
+  it("opens where a phone zoomed in shows the page, and stays there as that moves", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    const shown = { scale: 1.6, offsetLeft: 300, offsetTop: 200, width: 600, height: 450 }
+    const viewport = Object.assign(new EventTarget(), shown)
+    vi.stubGlobal("visualViewport", viewport)
+    onTestFinished(() => void vi.unstubAllGlobals())
+    updateMockRect({ left: 350, top: 430, width: 500, height: 220 })
+    const { element } = renderPopover()
+    flushRaf()
+    const overlay = element.parentElement!
+    expect(latestRndProps?.position).toEqual({ x: 350, y: 430 })
+    expect(overlay.style.bottom).toBe("250px")
+    expect(latestRndProps?.maxHeight).toContain("(100% - 200px)")
+
+    act(() => {
+      Object.assign(viewport, { offsetLeft: 0, offsetTop: 100 })
+      viewport.dispatchEvent(new Event("scroll"))
+      flushRaf()
+    })
+    expect(latestRndProps?.position).toEqual({ x: 100, y: 330 })
+    expect(overlay.style.bottom).toBe("350px")
   })
 
   it("configures react-rnd with drag handle and eight resize directions", () => {

@@ -57,8 +57,11 @@ interface UseSelectionPopoverLayoutResult {
   handleResizeStop: (element: HTMLElement, position: Position) => void
   handleWheel: (event: React.WheelEvent<HTMLElement>) => void
   handlePointerDown: (event: React.PointerEvent<HTMLElement>) => void
-  /** Of a window at the bottom of a phone's screen: how much of the page is under the keyboard. */
-  coveredBottom: number
+  /**
+   * On a phone: how much of the page's window is off its screen at the top and the bottom, under
+   * the keyboard or because the reader zoomed in.
+   */
+  unseen: { top: number; bottom: number }
   /** The window's place now, or null while it is not on screen. */
   readPlace: () => SelectionPopoverPlace | null
   /** Whether it stays at the bottom of the screen as it grows: not once it is dragged away. */
@@ -140,10 +143,27 @@ export function isKeyboardOverPage() {
   return viewport !== null && viewport.height < window.innerHeight - 1
 }
 
-/** How much of the page's bottom the keyboard is over. */
-function getCoveredBottom() {
-  const viewport = getViewportOverKeyboard()
-  return viewport ? Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height) : 0
+/**
+ * What the screen shows of the page's window: on a phone not all of it with the keyboard up, or
+ * zoomed in.
+ */
+export function getSeenRect() {
+  const { innerWidth, innerHeight, visualViewport } = window
+  if (!opensFromBottom() || !visualViewport) {
+    return { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
+  }
+  const { offsetLeft, offsetTop, width, height } = visualViewport
+  return {
+    left: Math.max(0, offsetLeft),
+    top: Math.max(0, offsetTop),
+    right: Math.min(innerWidth, offsetLeft + width),
+    bottom: Math.min(innerHeight, offsetTop + height),
+  }
+}
+
+function getUnseen() {
+  const { top, bottom } = getSeenRect()
+  return { top, bottom: window.innerHeight - bottom }
 }
 
 /** Up to the side panel in the page while it is open, which would cover the rest. */
@@ -152,7 +172,7 @@ function getViewportWidth() {
 }
 
 function getViewportHeight() {
-  return (window.innerHeight - getCoveredBottom()) / getPageScale()
+  return getSeenRect().bottom / getPageScale()
 }
 
 function getViewportMaxWidth() {
@@ -172,7 +192,10 @@ function getEffectiveMinHeight(maxHeight: number) {
 }
 
 function getInitialWidth(maxWidth: number) {
-  return maxWidth > 0 ? Math.min(DEFAULT_WIDTH, maxWidth) : DEFAULT_WIDTH
+  if (maxWidth <= 0) return DEFAULT_WIDTH
+  if (!opensFromBottom()) return Math.min(DEFAULT_WIDTH, maxWidth)
+  const { left, right } = getSeenRect()
+  return Math.min(DEFAULT_WIDTH, maxWidth, Math.max((right - left) / getPageScale(), MIN_WIDTH))
 }
 
 function getInitialPosition(anchor: Position | null) {
@@ -182,11 +205,30 @@ function getInitialPosition(anchor: Position | null) {
   const maxY = Math.max(0, getViewportHeight())
   const scale = getPageScale()
 
-  if (opensFromBottom()) return { x: maxX / 2, y: maxY }
+  if (opensFromBottom()) {
+    const { left, right } = getSeenRect()
+    const beside = Math.max(0, (right - left) / scale - initialWidth) / 2
+    return { x: keepSeen(left / scale + beside, initialWidth), y: maxY }
+  }
   return {
     x: clamp((anchor?.x ?? 0) / scale, 0, maxX),
     y: clamp((anchor?.y ?? 0) / scale, 0, maxY),
   }
+}
+
+/**
+ * On a phone zoomed in, a window wider than what the screen shows can stand anywhere that leaves no
+ * part of the screen's width without it: the reader moves the page under the screen to see its ends.
+ */
+function keepSeen(x: number, width: number) {
+  const { left, right } = getSeenRect()
+  const scale = getPageScale()
+  const ends = [left / scale, right / scale - width]
+  return clamp(
+    clamp(x, Math.min(...ends), Math.max(...ends)),
+    0,
+    Math.max(getViewportWidth() - width, 0),
+  )
 }
 
 function getBoundedPosition(x: number, y: number, width: number, height: number) {
@@ -194,8 +236,8 @@ function getBoundedPosition(x: number, y: number, width: number, height: number)
   const maxY = Math.max(getViewportHeight() - height, 0)
 
   return {
-    x: clamp(x, 0, maxX),
-    y: clamp(y, 0, maxY),
+    x: opensFromBottom() ? keepSeen(x, width) : clamp(x, 0, maxX),
+    y: clamp(y, Math.min(getSeenRect().top / getPageScale(), maxY), maxY),
   }
 }
 
@@ -313,7 +355,7 @@ export function useSelectionPopoverLayout({
   /** The page's zoom when the popover last rendered, which is what Rnd has. */
   const renderedScaleRef = useRef(scale)
   const [, renderAgain] = useReducer((count: number) => count + 1, 0)
-  const [coveredBottom, setCoveredBottom] = useState(getCoveredBottom)
+  const [unseen, setUnseen] = useState(getUnseen)
 
   const cancelScheduledViewportLayout = useCallback(() => {
     if (resizeFrameRef.current === null) {
@@ -516,7 +558,10 @@ export function useSelectionPopoverLayout({
 
     resizeFrameRef.current = requestAnimationFrame(() => {
       resizeFrameRef.current = null
-      setCoveredBottom(getCoveredBottom())
+      setUnseen((current) => {
+        const next = getUnseen()
+        return next.top === current.top && next.bottom === current.bottom ? current : next
+      })
 
       if (isDraggingRef.current) {
         clampCurrentPositionToViewport()
@@ -793,7 +838,7 @@ export function useSelectionPopoverLayout({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
-    coveredBottom,
+    unseen,
     readPlace,
     holdsBottomEdge,
   }

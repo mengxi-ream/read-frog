@@ -420,6 +420,9 @@ export function SelectionToolbar() {
         return
       }
 
+      // Not `100vw`, which stays the same as the reader zooms in.
+      tooltip.style.setProperty("--rf-shown-width", `${viewport.width}px`)
+
       const tooltipRect = tooltip.getBoundingClientRect()
       const toolbarSize = {
         width: tooltipRect.width || tooltip.offsetWidth,
@@ -950,7 +953,7 @@ export function SelectionToolbar() {
                   )}
                 </>
               )}
-              <div className="no-scrollbar flex max-w-105 items-center overflow-x-auto overflow-y-hidden touch:max-w-[calc((100vw-16px)/var(--touch-scale)-64px)] scroll-driven:scroll-fade-x">
+              <div className="no-scrollbar flex max-w-105 items-center overflow-x-auto overflow-y-hidden touch:max-w-[calc((var(--rf-shown-width,100vw)-16px)/var(--touch-scale)-64px)] scroll-driven:scroll-fade-x">
                 <SelectionToolbarPinnedItems />
               </div>
               {hasAnyPinnedItem && hasMoreMenu && (
