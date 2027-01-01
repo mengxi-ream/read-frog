@@ -89,6 +89,7 @@ sidePanel:
     stop: "Dừng"
     retry: "Thử lại"
     stopped: "Bạn đã dừng câu trả lời này"
+    scrollLeft: "Cuộn sang trái"
     scrollRight: "Cuộn sang phải"
     plusMenu: "Hình ảnh và truy cập web"
     model: "Mô hình"

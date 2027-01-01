@@ -89,6 +89,7 @@ sidePanel:
     stop: "Dayandır"
     retry: "Yenidən cəhd et"
     stopped: "Bu cavabı dayandırdınız"
+    scrollLeft: "Sola sürüşdür"
     scrollRight: "Sağa sürüşdür"
     plusMenu: "Şəkillər və veb girişi"
     model: "Model"

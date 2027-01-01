@@ -89,6 +89,7 @@ sidePanel:
     stop: "停止"
     retry: "重試"
     stopped: "你停止了這個回答"
+    scrollLeft: "向左捲動"
     scrollRight: "向右捲動"
     plusMenu: "圖片和連網"
     model: "模型"

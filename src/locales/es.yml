@@ -89,6 +89,7 @@ sidePanel:
     stop: "Detener"
     retry: "Reintentar"
     stopped: "Detuviste esta respuesta"
+    scrollLeft: "Desplazar a la izquierda"
     scrollRight: "Desplazar a la derecha"
     plusMenu: "Imágenes y acceso a la web"
     model: "Modelo"

@@ -89,6 +89,7 @@ sidePanel:
     stop: "Stop"
     retry: "Try again"
     stopped: "You stopped this answer"
+    scrollLeft: "Scroll left"
     scrollRight: "Scroll right"
     plusMenu: "Images and web access"
     model: "Model"

@@ -12,6 +12,7 @@ import {
   actionVersionState,
   toActionDefinition,
 } from "../action-version"
+import savedCards from "./saved-cards.json"
 
 const explain: SelectionToolbarCustomAction = {
   id: "explain",
@@ -130,6 +131,23 @@ describe("how a version of an AI action stands", () => {
     expect(actionVersionState(settings(), copy, [copy])).toBe("unchanged")
     // Saved all the same, it has: there is that to undo.
     expect(actionVersionState(settings(asSaved(copy)), copy, [copy])).toBe("saved")
+  })
+})
+
+describe("a version of an action with a card an earlier Read Frog built", () => {
+  const { outputSchema, layout } = dictionary
+  const saved = { ...explain, outputSchema, layout: savedCards.dictionary }
+
+  it("has nothing to save when only the card's directions are new", () => {
+    const asBefore = version({ layout }, { from: saved })
+    expect(actionVersionState(settings(saved), asBefore, [asBefore])).toBe("unchanged")
+  })
+
+  it("would undo what the user changed by hand, if only a direction", () => {
+    const mine = { ...saved, layout: '<p>{{ ["Term"] }}</p>' }
+    const shorter = version({ systemPrompt: "Explain briefly." }, { from: mine })
+    const turned = { ...mine, layout: '<p dir="rtl">{{ ["Term"] }}</p>' }
+    expect(actionVersionState(settings(turned), shorter, [shorter])).toBe("outdated")
   })
 })
 

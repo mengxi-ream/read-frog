@@ -6,6 +6,8 @@ import { formatTimestamp } from "@/utils/subtitles/transcript"
 
 interface TranscriptRowProps {
   line: TranscriptLine
+  textDirection: "ltr" | "rtl" | "auto"
+  translationDirection: "ltr" | "rtl"
   isActive: boolean
   onSeek: (seconds: number) => void
   activeRowRef?: Ref<HTMLButtonElement>
@@ -13,6 +15,8 @@ interface TranscriptRowProps {
 
 export const TranscriptRow = memo(function TranscriptRow({
   line,
+  textDirection,
+  translationDirection,
   isActive,
   onSeek,
   activeRowRef,
@@ -24,7 +28,7 @@ export const TranscriptRow = memo(function TranscriptRow({
       aria-current={isActive || undefined}
       onClick={() => onSeek(line.start / 1000)}
       className={cn(
-        "block w-full rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "block w-full rounded-xl px-3 py-2.5 text-start transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
         isActive ? "bg-accent/20" : "hover:bg-muted/40",
       )}
     >
@@ -32,6 +36,7 @@ export const TranscriptRow = memo(function TranscriptRow({
         {formatTimestamp(line.start)}
       </span>
       <span
+        dir={textDirection}
         className={cn(
           "mt-0.5 block text-[14px] leading-relaxed transition-colors",
           isActive ? "text-foreground" : "text-foreground/85",
@@ -41,6 +46,7 @@ export const TranscriptRow = memo(function TranscriptRow({
       </span>
       {line.translation && (
         <span
+          dir={translationDirection}
           className={cn(
             "mt-1 block text-[14px] leading-relaxed transition-colors",
             isActive ? "text-foreground" : "text-foreground/70",

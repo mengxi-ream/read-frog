@@ -12,6 +12,7 @@ import { isAnnotationField } from "@/utils/layout-host/slots"
 import { applyActionDraft, describeAction } from "../action-draft"
 import { describeCard, isNamedIn, isSameLook, partsNotShown, readCardSlots } from "../action-look"
 import { toActionDefinition } from "../action-version"
+import savedCards from "./saved-cards.json"
 
 /** One of Read Frog's own actions, its parts named by the end of their texts' keys: "Term". */
 function builtIn(action: SelectionToolbarCustomAction): ActionDefinition {
@@ -310,6 +311,26 @@ describe("an action's card after a change of its parts", () => {
     // The same card, as far as the user can tell.
     expect(isSameLook(dictionary, changed)).toBe(true)
   })
+
+  // As people have them saved: layout-engine 0.5 to 0.13 built them.
+  it.each([
+    ["dictionary", dictionary],
+    ["sentenceAnalysis", sentenceAnalysis],
+    ["improveWriting", improveWriting],
+  ] as const)(
+    "is known as Read Frog's own when an earlier version built it: %s",
+    (card, action) => {
+      const layout = savedCards[card]
+      const withNewPart = { parts: [{ name: "In plain words", description: "What it says." }] }
+      expect(isSameLook({ ...action, layout }, action)).toBe(true)
+      const changed = draft({ ...action, layout }, withNewPart)
+      expect(changed.layout).not.toBe(DEFAULT_LAYOUT)
+      expect(partsNotShown(changed)).toEqual([])
+
+      const byHand = layout.replace("font-weight:", "font-style:italic;font-weight:")
+      expect(draft({ ...action, layout: byHand }, withNewPart).layout).toBe(byHand)
+    },
+  )
 
   it("is a list once the marks it was made for are gone", () => {
     const { layout } = draft(sentenceAnalysis, {

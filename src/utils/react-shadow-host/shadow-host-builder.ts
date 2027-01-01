@@ -1,3 +1,4 @@
+import { getUiDirection } from "@/utils/i18n/direction"
 import { cssRegistry } from "./css-registry"
 
 const PROPERTY_AND_FONT_FACE_RULES_PATTERN =
@@ -58,6 +59,7 @@ export class ShadowHostBuilder {
 
     // add wrapper
     const wrapper = document.createElement("div")
+    wrapper.dir = getUiDirection()
     wrapper.style.display = position
     if (style) {
       Object.assign(wrapper.style, style)

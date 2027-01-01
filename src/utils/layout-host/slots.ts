@@ -1,5 +1,6 @@
 import type {
   DictionarySlot,
+  DictionarySlotIds,
   ImproveWritingSlot,
   SentenceAnalysisSlot,
 } from "@read-frog/layout-engine/presets"
@@ -108,10 +109,19 @@ function slotIds<S extends string>(slots: Partial<Record<S, Field>>): Partial<Re
   return ids
 }
 
+// The ctx key that says which way the target language runs, as a `dir` value.
+export const TARGET_DIR_CTX_KEY = "targetDir"
+
+// The dictionary card with these fields in its slots, or null when it has no
+// term or no definition.
+export function buildDictionaryCard(slots: DictionarySlotIds): string | null {
+  return buildDictionaryLayout({ slots })
+}
+
 // The dictionary card for this action's fields, or null when it has no term
 // or no definition field.
 export function buildDictionaryActionLayout(outputSchema: readonly Field[]): string | null {
-  return buildDictionaryLayout({ slots: slotIds(getDictionarySlots(outputSchema)) })
+  return buildDictionaryCard(slotIds(getDictionarySlots(outputSchema)))
 }
 
 // The ctx key the sentence analysis card reads its words from: the host puts

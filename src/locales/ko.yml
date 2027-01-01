@@ -89,6 +89,7 @@ sidePanel:
     stop: "중지"
     retry: "다시 시도"
     stopped: "이 답변을 중지했습니다"
+    scrollLeft: "왼쪽으로 스크롤"
     scrollRight: "오른쪽으로 스크롤"
     plusMenu: "이미지 및 웹 액세스"
     model: "모델"

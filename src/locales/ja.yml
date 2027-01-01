@@ -89,6 +89,7 @@ sidePanel:
     stop: "停止"
     retry: "再試行"
     stopped: "この回答を停止しました"
+    scrollLeft: "左へスクロール"
     scrollRight: "右へスクロール"
     plusMenu: "画像とウェブアクセス"
     model: "モデル"

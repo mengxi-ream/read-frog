@@ -26,6 +26,11 @@
   display: block !important;
 }
 
+/* Runs the other way than the page's text, and starts on the other side: see `readDirectionAround`. */
+[data-read-frog-align-start] {
+  text-align: start !important;
+}
+
 .read-frog-translated-inline-content {
   display: inline;
   color: inherit;

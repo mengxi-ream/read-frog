@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { ChatMarkdown } from "../chat-markdown"
 
@@ -66,6 +66,30 @@ describe("ChatMarkdown tables", () => {
     render(<ChatMarkdown text={TABLE} />)
     expect(layoutOf()).toEqual({ column: "4.5em", first: "4.5em", edge: "12px" })
     expect(screen.getByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeInTheDocument()
+  })
+
+  it("scroll from the right, when they are in Arabic", () => {
+    restore = layOut((column) => (column === "4.5em" ? 400 : 300))
+    const scrollBy = vi.fn<typeof HTMLElement.prototype.scrollBy>()
+    let scrolled = 0
+    Object.defineProperties(HTMLElement.prototype, {
+      scrollBy: { configurable: true, value: scrollBy },
+      scrollLeft: { configurable: true, get: () => scrolled, set: () => {} },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollBy")
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollLeft")
+    })
+
+    render(<ChatMarkdown text={"| الميزة | القيمة |\n| --- | --- |\n| أنواع ثابتة | نعم |"} />)
+    const more = screen.getByRole("button", { name: "sidePanel.chat.scrollLeft" })
+    fireEvent.click(more)
+    expect(scrollBy).toHaveBeenCalledWith({ left: -200, behavior: "smooth" })
+
+    // At its end: the browser counts down from 0.
+    scrolled = -150
+    fireEvent.scroll(screen.getByRole("table").parentElement!)
+    expect(more).not.toBeInTheDocument()
   })
 
   // A refit while the answer streams would otherwise stop a scroll the › button started.

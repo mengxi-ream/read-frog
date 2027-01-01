@@ -1,13 +1,10 @@
 import type { DictionarySlot } from "@read-frog/layout-engine/presets"
 import type { ActionDefinition } from "./action-version"
 import { formatFieldRef } from "@read-frog/layout-engine/contract"
-import {
-  buildDictionaryLayout,
-  DEFAULT_LAYOUT,
-  DICTIONARY_SLOTS,
-} from "@read-frog/layout-engine/presets"
+import { DEFAULT_LAYOUT, DICTIONARY_SLOTS } from "@read-frog/layout-engine/presets"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import {
+  buildDictionaryCard,
   buildImproveWritingActionLayout,
   buildSentenceAnalysisActionLayout,
 } from "@/utils/layout-host/slots"
@@ -37,15 +34,37 @@ const SLOT_ASSIGNMENT = /\bwhen "([^"]+)" -%\}\{%- assign (\w+) =/g
 /** The variable the dictionary card reads each slot into, as this version of it is written. */
 function slotVariables(): Map<string, DictionarySlot> {
   const layout =
-    buildDictionaryLayout({
-      slots: Object.fromEntries(DICTIONARY_SLOTS.map((slot) => [slot, `slot:${slot}`])),
-    }) ?? ""
+    buildDictionaryCard(
+      Object.fromEntries(DICTIONARY_SLOTS.map((slot) => [slot, `slot:${slot}`])),
+    ) ?? ""
   return new Map(
     [...layout.matchAll(SLOT_ASSIGNMENT)].map(([, id, variable]) => [
       variable!,
       id!.slice("slot:".length) as DictionarySlot,
     ]),
   )
+}
+
+/**
+ * A card's text but for what it says of the ways its texts run. The cards that
+ * layout-engine 0.13 and older built, which people have saved, say little of
+ * that, and are the same cards otherwise.
+ */
+function withoutDirections(layout: string): string {
+  return (
+    layout
+      .replace(/<span dir="[^"]*">(.*?)<\/span>/g, "$1")
+      .replace(/ dir="[^"]*"/g, "")
+      // The style sheet: rules about direction, one to a line, then what is left in others.
+      .replace(/^.*:dir\(.*\n/gm, "")
+      .replace(/unicode-bidi:[a-z]+;|inset-inline-start:0;/g, "")
+      .replaceAll("-inline-start:", "-left:")
+  )
+}
+
+/** Whether a layout is the card Read Frog builds, whatever version of it: not one changed by hand. */
+function isOwnCard(layout: string, built: string | null): boolean {
+  return built !== null && withoutDirections(built) === withoutDirections(layout)
 }
 
 /**
@@ -61,7 +80,7 @@ export function readCardSlots(layout: string | undefined): CardSlots | null {
     const slot = variables.get(variable!)
     if (slot) slots[slot] = id!
   }
-  return buildDictionaryLayout({ slots }) === layout ? slots : null
+  return isOwnCard(layout, buildDictionaryCard(slots)) ? slots : null
 }
 
 /**
@@ -117,6 +136,23 @@ export function describeCard({ layout, outputSchema }: Look): string {
 /** The cards of Sentence Analysis and Improve Writing, which mark up the text. */
 export const MARKED_CARDS = [buildSentenceAnalysisActionLayout, buildImproveWritingActionLayout]
 
+/** Which of `MARKED_CARDS` an action has; -1 for none of them. */
+export function findMarkedCard({ layout, outputSchema }: Look): number {
+  const source = resolveActionLayout({ layout })
+  return MARKED_CARDS.findIndex((build) => isOwnCard(source, build(outputSchema)))
+}
+
+/**
+ * A card of Read Frog's own as this version builds it, so that one saved from an
+ * earlier version is equal to it. Any other layout is the user's, and stays as it is.
+ */
+export function currentLayout({ layout, outputSchema }: Look): string {
+  const source = resolveActionLayout({ layout })
+  const slots = readCardSlots(source)
+  const marked = MARKED_CARDS[findMarkedCard({ layout, outputSchema })]
+  return (slots ? buildDictionaryCard(slots) : marked?.(outputSchema)) ?? source
+}
+
 /**
  * Whether a card draws the marks an annotation field holds (`isAnnotationField`),
  * where another would show the user their JSON. One the user wrote may.
@@ -145,7 +181,7 @@ export function isSameLook(a: Look, b: Look): boolean {
         return id !== undefined && inBoth(id) ? id : ""
       }).join("|")
     }
-    const marked = MARKED_CARDS.findIndex((build) => build(outputSchema) === source)
+    const marked = findMarkedCard({ layout, outputSchema })
     return marked === -1 ? source : `marked-${marked}`
   }
   return lookOf(a) === lookOf(b)

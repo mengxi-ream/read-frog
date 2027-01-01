@@ -4,6 +4,7 @@ import type { TranslationMode } from "@/types/config/translate"
 import type { TransNode } from "@/types/dom"
 import { createLogger } from "@/utils/logging/logger"
 import {
+  ALIGN_START_ATTRIBUTE,
   CONTENT_WRAPPER_CLASS,
   NOTRANSLATE_CLASS,
   PARAGRAPH_ATTRIBUTE,
@@ -61,7 +62,7 @@ import {
 } from "../dom/virtual-paragraph-insertion"
 import { diagnoseParagraph, settleDisplayedTranslation } from "../paragraph-diagnosis"
 import { translateTextForPage } from "../translate-variants"
-import { setTranslationDirAndLang } from "../translation-attributes"
+import { readDirectionAround, setTranslationDirAndLang } from "../translation-attributes"
 import { createSpinnerInside, getTranslatedTextAndRemoveSpinner } from "../ui/spinner"
 import {
   createPageTranslationRequest,
@@ -831,6 +832,7 @@ async function maybeTranslateVirtualUnitRuns(
       layoutSource,
       config,
       getTranslationOnlyAnchorState,
+      readDirectionAround(layoutSource, config).alignStart,
     )
     state.splitRecords ??= []
     virtualTranslationOnlyGenerationSequence += 1
@@ -1065,6 +1067,9 @@ async function translateTranslationOnlyRun(
       return
     }
 
+    const directionAround = readDirectionAround(parentNode, config)
+    const { display } = window.getComputedStyle(parentNode)
+
     // Taken before the provider request; the response handler compares against
     // it to detect host mutations that happened while the request was in
     // flight (never swap over content the host has since rewritten).
@@ -1142,6 +1147,7 @@ async function translateTranslationOnlyRun(
           walkId,
           config,
           getTranslationOnlyAnchorState,
+          directionAround.alignStart,
         )
         diagnosis.translated()
       })
@@ -1169,6 +1175,19 @@ async function translateTranslationOnlyRun(
       // retranslation) would reference displaced nodes and read as
       // permanently stale — drop them.
       if (swapAnchor) dropTranslationOnlySwapRecordsForNodes(swapAnchor, transNodes)
+      // That may have taken the swap's `dir` off the parent, so what was read above is old.
+      const { opposed, alignStart } = swapAnchor
+        ? readDirectionAround(parentNode, config)
+        : directionAround
+      // Without a box (`display: contents`) the wrapper's `dir` says nothing about the lines its
+      // text is in. Text that runs the other way gets one: a block where it is alone, so that its
+      // lines start on their own side, or an inline box among what it shares its lines with. The
+      // items of a flex or grid row are the site's layout, and stay as they are.
+      if (opposed && !/flex|grid/.test(display)) {
+        const isAlone = parentNode.childElementCount === 1
+        translatedWrapperNode.style.display = isAlone ? "block" : "inline"
+        if (alignStart) translatedWrapperNode.setAttribute(ALIGN_START_ATTRIBUTE, "")
+      }
       diagnosis.translated()
     })
   } finally {

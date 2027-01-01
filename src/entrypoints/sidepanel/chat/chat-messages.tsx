@@ -91,7 +91,10 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
         <MessageImages images={images} />
         {text && (
           <Bubble variant="muted" align="end" className="max-w-[85%]">
-            <BubbleContent className="rounded-lg px-3 py-2 text-base leading-relaxed whitespace-pre-wrap">
+            <BubbleContent
+              dir="auto"
+              className="rounded-lg px-3 py-2 text-base leading-relaxed whitespace-pre-wrap"
+            >
               {text}
             </BubbleContent>
           </Bubble>
