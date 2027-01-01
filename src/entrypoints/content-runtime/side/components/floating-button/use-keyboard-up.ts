@@ -4,10 +4,15 @@ import { getDeepActiveElement } from "@/utils/dom/active-element"
 /** With less of the screen's height left to the page than this, a keyboard has the rest. */
 const PAGE_PART_WITHOUT_KEYBOARD = 0.6
 
+const TYPED_INPUTS = new Set(["text", "search", "url", "tel", "email", "password", "number"])
+
 function takesText(element: Element | null): boolean {
-  if (element instanceof HTMLElement && element.isContentEditable) return true
+  if (element instanceof HTMLInputElement)
+    return TYPED_INPUTS.has(element.type) && !element.readOnly
+  if (element instanceof HTMLTextAreaElement) return !element.readOnly
   // A frame's own text box can't be seen from here.
-  return element?.matches("input, textarea, iframe") ?? false
+  if (element instanceof HTMLIFrameElement) return true
+  return element instanceof HTMLElement && element.isContentEditable
 }
 
 /**
