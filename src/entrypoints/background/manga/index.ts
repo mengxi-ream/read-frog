@@ -187,10 +187,10 @@ async function translatePage(
 
   const { fingerprint, page, pages } = prepared
   // A probe first, without the picture: a page the server knows needs no upload. A probe goes
-  // holding its tokens, and its answer says what the server did with them: took them when it
-  // translated the page (its text cached, not this language), not when it answered from its
-  // cache or refused first. A page it doesn't know passes them on to the upload, which the
-  // server takes them from once it has all of it.
+  // holding its tokens, but for a page in `answered`, and its answer says what the server did
+  // with them: took them when it translated the page (its text cached, not this language), not
+  // when it answered from its cache or refused first. A page it doesn't know passes them on to
+  // the upload, which the server takes them from once it has all of it.
   let deadline = Number.POSITIVE_INFINITY
   let withPage = false
   const key = answerKey(fingerprint, targetLanguage)
