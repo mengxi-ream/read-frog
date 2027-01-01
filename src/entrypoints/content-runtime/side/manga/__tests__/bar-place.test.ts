@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { placeForBar } from "../bar-place"
 
@@ -25,7 +25,7 @@ function holds(element: Element, x: number, y: number) {
   return x >= left && x < right && y >= top && y < bottom
 }
 
-const place = (seen = WINDOW, zIndex = "auto", isLayer = (_picture: HTMLImageElement) => false) =>
+const place = (seen = WINDOW, zIndex = "auto", isLayer = (_over: Element) => false) =>
   placeForBar(page, seen, SIZE, zIndex, document.body, isLayer)
 
 beforeEach(() => {
@@ -40,6 +40,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  document.head.replaceChildren()
   document.body.replaceChildren()
   Reflect.deleteProperty(document, "elementsFromPoint")
 })
@@ -89,6 +90,101 @@ it.each([
   const width = name.startsWith("another") ? 800 : 1
   if (tag === "img") Object.defineProperty(layer, "naturalWidth", { value: width })
   expect(place().covered).toBe(covered)
+})
+
+// The browser gives the link for every point of the layer, and its box is a line of text.
+it.each([
+  ["a link stretched over the card", false],
+  ["the card itself", true],
+])("goes above a layer drawn by %s", (_name, isHolder) => {
+  const drawing = document.createElement(isHolder ? "div" : "a")
+  drawing.className = "drawing"
+  drawing.getBoundingClientRect = () =>
+    isHolder ? new DOMRect(0, 0, 1024, 900) : new DOMRect(10, 780, 200, 20)
+  if (isHolder) drawing.append(page)
+  document.body.append(drawing)
+  document.elementsFromPoint = () => [drawing, page, document.body]
+  const layer = `content: ""; position: absolute; z-index: 1`
+  document.head.innerHTML = `<style>.drawing::after { ${layer} }</style>`
+  expect(place()).toEqual({ top: 8, zIndex: "1", covered: false })
+})
+
+/** Puts the page into an open shadow tree, `html` being all of that with an `<img>` for the page. */
+function pageInShadow(html: string) {
+  const host = document.createElement("div")
+  document.body.append(host)
+  const root = host.attachShadow({ mode: "open" })
+  root.innerHTML = html
+  page = root.querySelector("img")!
+  const parts = [...root.querySelectorAll<HTMLElement>("*")].reverse()
+  for (const element of [host, ...parts]) {
+    element.getBoundingClientRect = () => new DOMRect(0, 0, 1024, 768)
+  }
+  // Each tree tells only of its own.
+  document.elementsFromPoint = () => [host, document.body]
+  root.elementsFromPoint = () => [...parts, host, document.body]
+  return host
+}
+
+describe("a page in a shadow tree", () => {
+  it("isn't under what holds that", () => {
+    const wrapper = `<div style="background-color: rgb(255, 255, 255)"><img></div>`
+    const host = pageInShadow(wrapper)
+    host.style.backgroundColor = "rgb(240, 240, 240)"
+    document.body.style.backgroundColor = "rgb(255, 255, 255)"
+    expect(place()).toEqual({ top: 8, zIndex: "auto", covered: false })
+    document.body.removeAttribute("style")
+  })
+
+  it("isn't under what its slot is in either, where it lets the pointer through", () => {
+    const host = pageInShadow("<img>")
+    const root = host.shadowRoot!
+    host.append(page)
+    root.innerHTML = `<div style="background-color: rgb(255, 255, 255)"><slot></slot></div>`
+    const card = root.querySelector("div")!
+    card.getBoundingClientRect = () => new DOMRect(0, 0, 1024, 768)
+    root.elementsFromPoint = () => [card, host, document.body]
+    expect(place().covered).toBe(false)
+  })
+
+  it("is under what lies over it in there", () => {
+    const menu = `<div style="background-color: rgb(255, 255, 255)"></div>`
+    pageInShadow(`<div><img>${menu}</div>`)
+    expect(place().covered).toBe(true)
+  })
+})
+
+it("isn't hidden by what is behind a page that lets the pointer through", () => {
+  const frame = document.createElement("div")
+  frame.className = "frame"
+  frame.append(page)
+  const blurred = document.createElement("img")
+  Object.defineProperty(blurred, "naturalWidth", { value: 800 })
+  document.body.append(blurred, frame)
+  for (const element of [frame, blurred]) {
+    element.getBoundingClientRect = () => new DOMRect(0, 0, 1024, 768)
+  }
+  document.head.innerHTML = `<style>.frame::before { content: ""; position: absolute }</style>`
+  document.elementsFromPoint = () => [frame, blurred, document.body]
+  expect(place().covered).toBe(false)
+})
+
+it.each([
+  ["isn't hidden by a button below it that reaches further than it looks", "absolute", false],
+  ["is hidden by the backdrop of a menu that is elsewhere", "fixed", true],
+])("%s", (_name, position, covered) => {
+  const button = lay([800, 300, 40, 40], "background-color: rgb(255, 255, 255)")
+  button.className = "button"
+  document.head.innerHTML = `<style>.button::after { content: ""; position: ${position};
+    background-color: ${covered ? "rgba(0, 0, 0, 0.5)" : "transparent"} }</style>`
+  document.elementsFromPoint = () => [button, page, document.body]
+  expect(place().covered).toBe(covered)
+})
+
+it("goes above a shade known to let the picture through", () => {
+  const shade = lay([0, 0, 1024, 768], "position: absolute; background-color: rgba(0, 0, 0, 0.4)")
+  expect(place().covered).toBe(true)
+  expect(place(WINDOW, "auto", (layer) => layer === shade).covered).toBe(false)
 })
 
 // Some readers lay one over each page, of its size, against copying.

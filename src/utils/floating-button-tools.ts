@@ -10,7 +10,7 @@ export interface FloatingButtonTool {
   pinned: boolean
 }
 
-/** What a page gives the tools to work on: its text, or the pictures of a manga reader. */
+/** What a page gives the tools to work on: its text and pictures, or a manga reader's pages. */
 export type PageContent = "text" | "manga"
 
 /** Where each tool has something to do. Elsewhere it stays in the Toolkit panel, pinned or not. */
@@ -18,6 +18,7 @@ const USEFUL_ON: Record<FloatingButtonToolId, readonly PageContent[]> = {
   sidePanel: ["text", "manga"],
   difficultWords: ["text"],
   translate: ["text"],
+  imageTranslation: ["text"],
 }
 
 export function isToolUsefulOn(id: FloatingButtonToolId, content: PageContent): boolean {
@@ -53,7 +54,7 @@ function getToolOrder(floatingButton: FloatingButtonConfig): FloatingButtonToolI
  * order and with the pins it set. A tool that does what a click on the frog
  * does is left out.
  *
- * Difficult words also depends on the account; the caller asks about that.
+ * Difficult words and picture translation also depend on the account; the caller asks about that.
  */
 export function getFloatingButtonTools(config: Config): FloatingButtonTool[] {
   const frogAction = getFrogClickAction(config)
@@ -61,6 +62,7 @@ export function getFloatingButtonTools(config: Config): FloatingButtonTool[] {
     sidePanel: isSidePanelEnabled(config) && frogAction !== "panel",
     difficultWords: config.difficultWords.enabled,
     translate: isFeatureOn(config, "pageTranslation") && frogAction !== "translate",
+    imageTranslation: isFeatureOn(config, "imageTranslation"),
   }
   return getToolOrder(config.floatingButton)
     .filter((id) => available[id])

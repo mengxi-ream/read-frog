@@ -39,6 +39,12 @@ function isCenteredOnScreen(element: HTMLElement): boolean {
   return center >= 0 && center <= window.innerWidth
 }
 
+function isMiddleOnScreen(element: HTMLElement): boolean {
+  const { top, height } = element.getBoundingClientRect()
+  const middle = top + height / 2
+  return middle >= 0 && middle <= window.innerHeight
+}
+
 // The URL names the media view's post, though not always which of its media is shown.
 function getMediaViewStatusId(video: HTMLVideoElement): string | null {
   return video.closest(XCOM_MEDIA_VIEW_SELECTOR) ? getXcomMediaViewStatusId() : null
@@ -69,17 +75,31 @@ function isInHoveredPlayer(video: HTMLVideoElement): boolean {
   return !!container && getXcomPlayer(container).matches(":hover")
 }
 
+// X pauses one video and plays the next as the page scrolls. It plays the next after the reader's
+// own pause too, with that video still in full view, so being paused is not enough.
+function isLeftBehind(video: HTMLVideoElement): boolean {
+  return video.paused && !isMiddleOnScreen(video)
+}
+
 // `preferred` is the video the URL names, which only wins while the reader has not
-// singled another one out: replies and quotes carry videos of their own.
+// singled another one out: replies and quotes carry videos of their own. X playing one of
+// those by itself, as the reader scrolls the replies, does not single it out.
 function pickActiveCandidate(
   candidates: HTMLVideoElement[],
   preferred: HTMLVideoElement[],
+  followAutoplay: boolean,
 ): HTMLVideoElement | null {
   const rendered = candidates.filter(hasRenderedSize)
+  const followed = rendered.find((video) => video.closest(XCOM_PLAYER_CONTAINER_SELECTOR))
+  const autoplayedNext =
+    followAutoplay && followed && !preferred.includes(followed) && isLeftBehind(followed)
+      ? rendered.find((video) => !video.paused && isMiddleOnScreen(video))
+      : undefined
 
   return (
     rendered.find(isInHoveredPlayer) ??
-    rendered.find((video) => video.closest(XCOM_PLAYER_CONTAINER_SELECTOR)) ??
+    autoplayedNext ??
+    followed ??
     pickSingleCandidate(preferred) ??
     rendered.find((video) => !video.paused) ??
     pickSingleCandidate(candidates)
@@ -139,14 +159,16 @@ export function findXcomControlsGroup(videoContainer: HTMLElement): HTMLElement 
   return null
 }
 
-export function getCurrentPrimaryXcomStatusVideo(): HTMLVideoElement | null {
+export function getCurrentPrimaryXcomStatusVideo({
+  followAutoplay = true,
+} = {}): HTMLVideoElement | null {
   const candidates = Array.from(
     document.querySelectorAll<HTMLVideoElement>(`article video, ${XCOM_MEDIA_VIEW_SELECTOR} video`),
   ).filter(isCandidateStatusVideo)
   const statusId = getXcomStatusId()
   const current = statusId ? candidates.filter((video) => belongsToStatus(video, statusId)) : []
 
-  return pickActiveCandidate(candidates, current)
+  return pickActiveCandidate(candidates, current, followAutoplay)
 }
 
 // A quoted post's card links to no post of its own, so its video resolves to the post quoting

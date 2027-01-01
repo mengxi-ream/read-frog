@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     initialize: vi.fn<() => Promise<void>>(async () => {}),
     notifyNavigation: vi.fn<() => void>(),
     isAwaitingAiSubtitles: vi.fn<() => boolean>(() => false),
+    isUsingAiSubtitles: () => false,
   },
 }))
 

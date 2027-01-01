@@ -131,6 +131,20 @@ describe("registerNodeTranslationTriggerListeners", () => {
     })
   })
 
+  it("goes by where the pointer came to rest, right after its last move", async () => {
+    const onTrigger = vi.fn<(...args: any[]) => any>()
+    const getConfig = vi.fn<(...args: any[]) => any>(async () => createConfig("backtick"))
+    teardown = registerNodeTranslationTriggerListeners({ getConfig, onTrigger })
+
+    for (const clientX of [50, 90, 110, 112]) {
+      dispatchMouseEvent("mousemove", { clientX, clientY: 60 })
+    }
+    dispatchKeyboardEvent("keydown", "`")
+    await vi.waitFor(() => expect(getConfig).toHaveBeenCalledOnce())
+    dispatchKeyboardEvent("keyup", "`")
+    await vi.waitFor(() => expect(onTrigger.mock.calls[0]?.[0]).toEqual(blockAt({ x: 112, y: 60 })))
+  })
+
   it("triggers node translation at the latest mouseover position", async () => {
     const onTrigger = vi.fn<(...args: any[]) => any>()
 

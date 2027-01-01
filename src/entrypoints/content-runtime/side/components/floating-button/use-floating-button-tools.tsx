@@ -1,7 +1,8 @@
 import type { ComponentType } from "react"
 import type { FloatingButtonToolId } from "@/types/config/floating-button"
-import { IconHighlight, IconLayoutSidebarRight } from "@tabler/icons-react"
+import { IconHighlight, IconLayoutSidebarRight, IconPhoto } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
+import { useSyncExternalStore } from "react"
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
@@ -17,6 +18,7 @@ import { sendMessage } from "@/utils/message"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
 import { enablePageTranslationAtom } from "../../atoms"
+import { getPictureGate } from "../../image-translation/gate"
 import { useMangaSwitch } from "../../manga/ui/use-manga"
 
 interface ToolView {
@@ -58,6 +60,8 @@ function useToolViews({ toggleSidePanel }: { toggleSidePanel: () => void }): Too
   // a button above the frog, which must not move under the pointer.
   const signedIn = useDifficultWordsSignedIn(config.difficultWords.enabled)
   const difficultWords = useDifficultWordsTabState()
+  const pictures = getPictureGate()
+  const picturesOn = useSyncExternalStore(pictures.subscribe, pictures.getIsOn, pictures.getIsOn)
 
   return getFloatingButtonTools(config).flatMap((tool): ToolView[] => {
     if (tool.id === "sidePanel") {
@@ -90,6 +94,20 @@ function useToolViews({ toggleSidePanel }: { toggleSidePanel: () => void }): Too
           run: () => {
             difficultWordsTab.setEnabled(!difficultWords.enabled, ANALYTICS_SURFACE.FLOATING_BUTTON)
           },
+        },
+      ]
+    }
+    if (tool.id === "imageTranslation") {
+      if (!picturesOn) return []
+      const name = i18n.t("options.floatingButton.toolkit.tools.imageTranslation")
+      return [
+        {
+          ...tool,
+          name,
+          label: name,
+          Icon: IconPhoto,
+          on: false,
+          run: () => void pictures.startPicking(ANALYTICS_SURFACE.FLOATING_BUTTON),
         },
       ]
     }

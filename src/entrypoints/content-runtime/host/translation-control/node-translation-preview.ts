@@ -81,23 +81,26 @@ function isSameBox(a: OutlineBox | null, b: OutlineBox): boolean {
 }
 
 export interface NodeTranslationPreview {
-  /** Rings the block at `point`, or moves the ring there. */
+  /** Rings the target at `point`, or moves the ring there. */
   show: (point: Point, config: Config) => void
-  /** Hides the ring, and returns the block it framed. */
+  /** Hides the ring, and returns what it framed. */
   hide: () => Element | null
   /** Hides the ring and takes it out of the page. */
   destroy: () => void
 }
 
 /**
- * The ring a held hover-translation hotkey draws around the block it is about to translate.
+ * The ring a held hover-translation hotkey draws around what it is about to translate.
  *
- * It finds the block exactly as translation does — a paragraph, or the whole article when the
- * pointer rests in the article's margin — and a release translates the block it frames. It
+ * `findTarget` is the translation's own: it finds a paragraph, the whole article when the pointer
+ * rests in the article's margin, or a picture. A release goes to what the ring frames; for a
+ * picture the account can't have translated, that is the block the pointer is in there. The ring
  * lives in a closed shadow root under `<html>`: the page's styles cannot reach it, and page
  * translation's observer never sees it move.
  */
-export function createNodeTranslationPreview(): NodeTranslationPreview {
+export function createNodeTranslationPreview(
+  findTarget: (point: Point, config: Config) => Element | null = findNearestAncestorBlockNodeAt,
+): NodeTranslationPreview {
   let host: HTMLElement | null = null
   let outline: HTMLElement | null = null
 
@@ -187,7 +190,7 @@ export function createNodeTranslationPreview(): NodeTranslationPreview {
     frameId = null
     if (!target) return
 
-    const found = findNearestAncestorBlockNodeAt(target.point, target.config)
+    const found = findTarget(target.point, target.config)
     const block = found && isWaitingToGrow(found) ? framedBlock : found
     const rect = block?.getBoundingClientRect()
     if (!block || !rect || (rect.width === 0 && rect.height === 0)) {
