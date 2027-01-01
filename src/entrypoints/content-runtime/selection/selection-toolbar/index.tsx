@@ -28,6 +28,7 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
+import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { watchFingerSelection } from "@/utils/finger-selection"
 import { getEbookNoteOrigin } from "@/utils/note-origin"
 import { usePagePanelOpen } from "@/utils/page-panels"
@@ -48,7 +49,12 @@ import {
 } from "../annotation/toolbar-slot"
 import { clearPageSelection } from "../clear-page-selection"
 import { useSelectionSurface } from "../selection-surface"
-import { buildContextSnapshot, normalizeSelectedText, readSelectionSnapshot } from "../utils"
+import {
+  buildContextSnapshot,
+  isInReadFrogUi,
+  normalizeSelectedText,
+  readSelectionSnapshot,
+} from "../utils"
 import {
   clearSelectionStateAtom,
   createSelectionSession,
@@ -605,17 +611,16 @@ export function SelectionToolbar() {
     // After a finger's selection: with a handle dragged, the toolbar is open already, and takes
     // the new selection.
     const openForFinger = ({ isInTextBox, x, y }: SettledSelection) => {
-      const selection = window.getSelection()
-      const overlayShadowRoot = getSelectionOverlayShadowRoot(tooltipContainerRef.current)
-      if (
-        isSelectionInsideSelectionOverlay(selection, tooltipContainerRef.current, overlayShadowRoot)
-      ) {
+      const selectionSnapshot = readSelectionSnapshot(window.getSelection())
+      if (!selectionSnapshot) return
+      // By the ranges: Edge's own selection is in <body> for text in a shadow root.
+      const isInOurUi = isInTextBox
+        ? isInReadFrogUi(getDeepActiveElement())
+        : selectionSnapshot.ranges.some(({ startContainer }) => isInReadFrogUi(startContainer))
+      if (isInOurUi) {
         preserveSelectionStateRef.current = true
         return
       }
-
-      const selectionSnapshot = readSelectionSnapshot(selection)
-      if (!selectionSnapshot) return
       openToolbar(selectionSnapshot, { x, y })
       // Text in a text box has no boxes of its own to measure.
       if (isInTextBox) {
@@ -720,6 +725,7 @@ export function SelectionToolbar() {
         return
       if (window.getSelection()?.toString() !== detail.text) return
       if (isPhone) {
+        fingerWatcher?.adopt()
         openForFinger({ isInTextBox: false, x: detail.x, y: detail.y })
         return
       }
@@ -728,7 +734,7 @@ export function SelectionToolbar() {
 
     // A selection made with a finger ends with no mouseup, and the ones a phone's browser adds
     // after a tap end none: a tap on the toolbar's own button would open it again.
-    const stopWatchingFinger = isPhone ? watchFingerSelection(openForFinger) : undefined
+    const fingerWatcher = isPhone ? watchFingerSelection(openForFinger) : undefined
     if (!isPhone) document.addEventListener("mouseup", handleMouseUp)
     document.addEventListener("mousedown", handleMouseDown)
     document.addEventListener("mousedown", handleMouseDownCapture, { capture: true })
@@ -740,7 +746,7 @@ export function SelectionToolbar() {
     return () => {
       window.__READ_FROG_SELECTION_TOOLBAR_READY__ = false
       window.removeEventListener(DEFERRED_SELECTION_OPEN_EVENT, handleDeferredSelection)
-      stopWatchingFinger?.()
+      fingerWatcher?.stop()
       document.removeEventListener("mouseup", handleMouseUp)
       document.removeEventListener("mousedown", handleMouseDown)
       document.removeEventListener("mousedown", handleMouseDownCapture, { capture: true })

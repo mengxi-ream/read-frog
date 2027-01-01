@@ -8,6 +8,7 @@ import {
   EXTERNAL_SELECTION_OPEN_EVENT,
 } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE } from "@/utils/constants/selection-overlay-layers"
+import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import { createShadowSelection } from "../../__tests__/composed-selection"
 import { PAGE_SELECTION_SURFACE, SelectionSurfaceContext } from "../../selection-surface"
 import { selectionSessionAtom } from "../atoms"
@@ -15,6 +16,8 @@ import { SelectionToolbar } from "../index"
 import { MODAL_DIALOG_HOST_SLOT_ATTRIBUTE } from "../modal-dialog-host"
 
 const MOCK_SELECTED_TEXT = "Selected Text"
+/** Before the tests put their own in its place. */
+const browserGetSelection = window.getSelection.bind(window)
 
 function SelectionSessionProbe() {
   const session = useAtomValue(selectionSessionAtom)
@@ -1674,5 +1677,96 @@ describe("selectionToolbar - positioning logic", () => {
 
     expect(toolbar.style.left).toBe("875px")
     expect(toolbar.style.top).toBe("675px")
+  })
+})
+
+describe("selectionToolbar - on a phone", () => {
+  const mockedGetSelection = window.getSelection
+
+  beforeEach(async () => {
+    await store.set(
+      configFieldsAtomMap.selectionToolbar,
+      structuredClone(DEFAULT_SELECTION_TOOLBAR_CONFIG),
+    )
+    vi.useFakeTimers()
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    window.getSelection = browserGetSelection
+    // jsdom lays nothing out.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  })
+
+  afterEach(() => {
+    cleanup()
+    browserGetSelection()?.removeAllRanges()
+    window.getSelection = mockedGetSelection
+    Reflect.deleteProperty(Range.prototype, "getClientRects")
+    document.body.replaceChildren()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  const isToolbarOpen = () =>
+    document.querySelector(".absolute.z-2147483647")!.classList.contains("opacity-100")
+
+  async function renderToolbar() {
+    render(
+      <>
+        <SelectionToolbar />
+        <SelectionSessionProbe />
+      </>,
+    )
+    // Not there until the phone has said what it hides (utils/control-visibility.ts).
+    await act(async () => {})
+  }
+
+  const openDeferred = (text: string) =>
+    act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(DEFERRED_SELECTION_OPEN_EVENT, { detail: { text, x: 100, y: 100 } }),
+      )
+    })
+
+  it("follows a handle of the selection it was loaded for, as the first one in a frame", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    const select = (end: number) =>
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, end)
+    select(6)
+    await openDeferred("Berlin")
+    expect(screen.getByTestId("selection-session")).toHaveTextContent("Berlin")
+
+    await act(async () => {
+      select(28)
+      document.dispatchEvent(new Event("selectionchange"))
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.getByTestId("selection-session")).toHaveTextContent(
+      "Berlin is long and the lakes",
+    )
+  })
+
+  it("stays closed for text of our own window, whose selection Edge has in <body>", async () => {
+    await renderToolbar()
+    const host = document.body.appendChild(document.createElement("div"))
+    const root = host.attachShadow({ mode: "open" })
+    root.innerHTML = "<p>Travellers</p>"
+    const text = root.querySelector("p")!.firstChild!
+    const { selection } = createShadowSelection(
+      { startContainer: text, startOffset: 0, endContainer: text, endOffset: 10 },
+      "Travellers",
+    )
+    window.getSelection = () => selection
+    await openDeferred("Travellers")
+    expect(isToolbarOpen()).toBe(true)
+
+    await act(async () => {
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+    })
+    host.setAttribute(PROTECTED_HOST_ATTRIBUTE, "")
+    await openDeferred("Travellers")
+    expect(isToolbarOpen()).toBe(false)
   })
 })

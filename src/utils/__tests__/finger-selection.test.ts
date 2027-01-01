@@ -6,7 +6,7 @@ import { SELECTION_SETTLE_MS, watchFingerSelection } from "../finger-selection"
 const RECT = { left: 100, right: 160, top: 200, bottom: 220, width: 60, height: 20 } as DOMRect
 const ON_TEXT = { clientX: 120, clientY: 210 }
 
-let stop: () => void
+let watcher: ReturnType<typeof watchFingerSelection>
 const onSettled = vi.fn<Parameters<typeof watchFingerSelection>[0]>()
 
 beforeEach(() => {
@@ -15,11 +15,11 @@ beforeEach(() => {
   Range.prototype.getClientRects = () => [RECT] as unknown as DOMRectList
   document.body.innerHTML = `<p id="text">if past events could not be remembered</p>
     <button id="copy">Copy</button><textarea id="reply">I have take this train</textarea>`
-  stop = watchFingerSelection(onSettled)
+  watcher = watchFingerSelection(onSettled)
 })
 
 afterEach(() => {
-  stop()
+  watcher.stop()
   window.getSelection()?.removeAllRanges()
   onSettled.mockReset()
   vi.useRealTimers()
@@ -121,6 +121,22 @@ describe("watchFingerSelection", () => {
     vi.advanceTimersByTime(SELECTION_SETTLE_MS)
 
     expect(onSettled).toHaveBeenCalledExactlyOnceWith({ isInTextBox: true, x: 90, y: 430 })
+  })
+
+  it("finds the page's selection while a text box keeps the focus, as in Edge", () => {
+    textBox().focus()
+    textBox().setSelectionRange(3, 3)
+    longPress(3, 7)
+    vi.advanceTimersByTime(SELECTION_SETTLE_MS)
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith({ isInTextBox: false, x: 130, y: 210 })
+  })
+
+  it("follows a handle of a selection made before the watch, once it is given that", () => {
+    select(0, 2)
+    watcher.adopt()
+    select(0, 10)
+    vi.advanceTimersByTime(SELECTION_SETTLE_MS)
+    expect(onSettled).toHaveBeenCalledOnce()
   })
 
   it("has nothing for a caret in a text box", () => {

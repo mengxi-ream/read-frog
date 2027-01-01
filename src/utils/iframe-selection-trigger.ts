@@ -39,7 +39,7 @@ export function registerIframeSelectionTrigger({
     document.removeEventListener("mouseup", handleGesture)
     document.removeEventListener("keyup", handleGesture)
     window.removeEventListener(SELECTION_TOOLBAR_READY_EVENT, replaySelection)
-    stopWatchingFinger?.()
+    fingerWatcher?.stop()
   }
 
   const replaySelection = () => {
@@ -68,6 +68,11 @@ export function registerIframeSelectionTrigger({
   const handleGesture = (event: MouseEvent | KeyboardEvent) => {
     // Only a real user gesture should activate heavy runtime, not page-script events.
     if (!event.isTrusted) return
+    if (
+      document.activeElement instanceof HTMLInputElement ||
+      document.activeElement instanceof HTMLTextAreaElement
+    )
+      return
     const point =
       event instanceof MouseEvent || event.type === "mouseup"
         ? { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY }
@@ -78,11 +83,6 @@ export function registerIframeSelectionTrigger({
   /** `at` is where to open from: undefined takes the end of the selected text. */
   const takeSelection = (at: { x: number; y: number } | undefined) => {
     if (disposed || (isRuntimeInjected() && !pending)) return
-    if (
-      document.activeElement instanceof HTMLInputElement ||
-      document.activeElement instanceof HTMLTextAreaElement
-    )
-      return
     const selection = window.getSelection()
     const text = selection?.toString()
     if (!selection || selection.isCollapsed || !selection.rangeCount || !text?.trim()) {
@@ -123,8 +123,10 @@ export function registerIframeSelectionTrigger({
   }
 
   // A finger's selection ends with no event of its own.
-  const stopWatchingFinger = isPhoneOrTabletBrowser()
-    ? watchFingerSelection(({ x, y }) => takeSelection({ x, y }))
+  const fingerWatcher = isPhoneOrTabletBrowser()
+    ? watchFingerSelection(({ isInTextBox, x, y }) => {
+        if (!isInTextBox) takeSelection({ x, y })
+      })
     : undefined
 
   document.addEventListener("mouseup", handleGesture)

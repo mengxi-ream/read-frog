@@ -37,10 +37,10 @@ function readSelected(): Selected | null {
   const focused = getDeepActiveElement(document)
   if (isTextBox(focused)) {
     const { selectionStart, selectionEnd } = focused
-    if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) {
-      return null
+    if (selectionStart !== null && selectionEnd !== null && selectionStart !== selectionEnd) {
+      return { textBox: focused, start: selectionStart, end: selectionEnd }
     }
-    return { textBox: focused, start: selectionStart, end: selectionEnd }
+    // Edge leaves the focus in it as text of the page is selected.
   }
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0) return null
@@ -115,12 +115,20 @@ function getPlace(selected: Selected, finger: Finger | null): SettledSelection {
   }
 }
 
+export interface FingerSelectionWatcher {
+  /** Takes the selection there is now for the reader's, as one made before the watch began is. */
+  adopt: () => void
+  stop: () => void
+}
+
 /**
  * Calls `onSettled` once a finger's selection has stopped changing: after the long press that made
  * it, and again after a handle was dragged. Not for what the page selects itself, as a dialog does
  * with the link it offers to copy.
  */
-export function watchFingerSelection(onSettled: (selection: SettledSelection) => void): () => void {
+export function watchFingerSelection(
+  onSettled: (selection: SettledSelection) => void,
+): FingerSelectionWatcher {
   let timer: ReturnType<typeof setTimeout> | undefined
   let finger: Finger | null = null
   /** The last selection, where it was the reader's. */
@@ -197,5 +205,10 @@ export function watchFingerSelection(onSettled: (selection: SettledSelection) =>
   )
   signal.addEventListener("abort", () => clearTimeout(timer))
 
-  return () => controller.abort()
+  return {
+    adopt: () => {
+      readers = readSelected()
+    },
+    stop: () => controller.abort(),
+  }
 }
