@@ -54,8 +54,8 @@ function getUILang(): string {
 }
 
 /**
- * The survey in Ribbit that asks why the extension was removed. Its questions
- * can't change once it is live: new ones take a new survey, and its key here.
+ * The address of the survey in Ribbit that asks why the extension was removed.
+ * Its questions are edited there, live, so changing them needs no release.
  */
 const UNINSTALL_SURVEY_KEY = "uninstall"
 
