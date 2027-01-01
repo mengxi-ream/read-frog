@@ -164,6 +164,17 @@ describe("registerParagraphGestures", () => {
     expect(onTrigger).toHaveBeenCalledOnce()
   })
 
+  it("takes a double tap only where there is a paragraph", async () => {
+    const { paragraph, onTrigger } = setUp("doubleTap")
+    await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(true))
+
+    mocks.blockAt.mockReturnValue(null)
+    expect(mocks.taps.onDoubleTap!(ON_PARAGRAPH)).toBe(false)
+    mocks.blockAt.mockReturnValue(paragraph)
+    expect(mocks.taps.onDoubleTap!(ON_PARAGRAPH)).toBe(true)
+    await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
+  })
+
   it.each([
     ["the gesture changes", "change"],
     ["page translation is turned off", "turnPageTranslationOff"],

@@ -420,6 +420,8 @@ export class DocumentLayer implements DifficultWordsLayer {
   }
 
   private onPointerDown = (event: PointerEvent) => {
+    // The second tap of a double tap. No click comes of it where it translates the paragraph.
+    if (event.pointerType === "touch") this.clearTimer("openTimer")
     this.down = event.button === 0 ? { x: event.clientX, y: event.clientY } : null
   }
 

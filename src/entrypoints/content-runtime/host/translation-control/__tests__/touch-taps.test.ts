@@ -36,11 +36,12 @@ const RIGHT = { id: 1, x: 180, y: 210 }
 
 describe("watchTaps", () => {
   const onTap = vi.fn<(fingers: { x: number; y: number }[]) => void>()
-  const onDoubleTap = vi.fn<(point: { x: number; y: number }) => void>()
+  const onDoubleTap = vi.fn<(point: { x: number; y: number }) => boolean>()
   let stop: () => void
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["performance"] })
+    onDoubleTap.mockReturnValue(true)
     stop = watchTaps({ onTap, takesDoubleTap: () => true, onDoubleTap })
   })
 
@@ -132,10 +133,19 @@ describe("watchTaps", () => {
   it("leaves alone a tap with a finger on one of our own buttons", () => {
     const host = document.body.appendChild(document.createElement("div"))
     host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
-    send("touchstart", [LEFT], [], host)
-    send("touchstart", [RIGHT], [LEFT])
-    send("touchend", [LEFT, RIGHT])
+    const tapWithOneFingerGivenToHost = () => {
+      send("touchstart", [LEFT], [], host)
+      send("touchstart", [RIGHT], [LEFT])
+      send("touchend", [LEFT, RIGHT])
+    }
+    document.elementFromPoint = () => host
+    tapWithOneFingerGivenToHost()
     expect(onTap).not.toHaveBeenCalled()
+
+    // Firefox gives it a finger beside it too.
+    document.elementFromPoint = () => document.body
+    tapWithOneFingerGivenToHost()
+    expect(onTap).toHaveBeenCalledOnce()
   })
 
   it("keeps the second tap from the browser, which would select the word or zoom in", () => {
@@ -145,6 +155,14 @@ describe("watchTaps", () => {
     expect(first.defaultPrevented).toBe(false)
     expect(second.defaultPrevented).toBe(true)
     expect(onDoubleTap).toHaveBeenCalledExactlyOnceWith({ x: 108, y: 200 })
+  })
+
+  it("leaves the second tap to the page where nothing comes of it", () => {
+    onDoubleTap.mockReturnValue(false)
+    tapOnce(LEFT)
+    vi.advanceTimersByTime(120)
+    expect(tapOnce(LEFT).defaultPrevented).toBe(false)
+    expect(onDoubleTap).toHaveBeenCalledOnce()
   })
 
   it("wants the second tap soon, close by, and off links", () => {

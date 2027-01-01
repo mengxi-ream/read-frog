@@ -124,9 +124,9 @@ export function registerParagraphGestures({
 
   // Whether a second tap is ours has to be known as it ends, before the browser acts on it: too
   // early to read the config then. A page in the background can miss a change of it.
-  let latest: ParagraphGesture = "none"
+  let latest: Config | null = null
   const refresh = async () => {
-    latest = readGesture(await getConfig())
+    latest = await getConfig()
   }
   const refreshOnReturn = () => {
     if (document.visibilityState === "visible") void refresh()
@@ -135,19 +135,28 @@ export function registerParagraphGestures({
   const unwatchConfig = storage.watch(`local:${CONFIG_STORAGE_KEY}`, () => void refresh())
   document.addEventListener("visibilitychange", refreshOnReturn)
 
-  const trigger = async (points: readonly Point[], gesture: ParagraphGesture) => {
+  const trigger = async (
+    gesture: ParagraphGesture,
+    findBlock: (config: Config) => Element | null,
+  ) => {
     const config = await getConfig()
     if (!config || readGesture(config) !== gesture) return
-    const block = findTappedParagraph(points, config)
+    const block = findBlock(config)
     if (block) onTrigger(block, config)
   }
 
   const stopWatching = watchTaps({
     onTap: (fingers) => {
-      if (fingers.length === 2) void trigger(fingers, "twoFingerTap")
+      if (fingers.length === 2) {
+        void trigger("twoFingerTap", (config) => findTappedParagraph(fingers, config))
+      }
     },
-    takesDoubleTap: () => latest === "doubleTap",
-    onDoubleTap: (point) => void trigger([point], "doubleTap"),
+    takesDoubleTap: () => readGesture(latest) === "doubleTap",
+    onDoubleTap: (point) => {
+      const block = latest && findTappedParagraph([point], latest)
+      if (block) void trigger("doubleTap", () => block)
+      return block !== null
+    },
   })
 
   return () => {

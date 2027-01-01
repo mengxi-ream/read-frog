@@ -1,5 +1,6 @@
 import type { Point } from "@/types/dom"
-import { isInOverlayHost } from "@/utils/dom/overlay-host"
+import { findOverlayHost } from "@/utils/dom/overlay-host"
+import { isUnderFinger } from "@/utils/dom/under-finger"
 
 const MAX_TAP_MS = 500
 /** Two fingers stray less than this in a tap, and more in the shortest scroll or pinch. */
@@ -17,7 +18,8 @@ export interface TapListeners {
   onTap?: (fingers: Point[]) => void
   /** Whether a second tap at the same place counts as one gesture with the first. */
   takesDoubleTap?: () => boolean
-  onDoubleTap?: (point: Point) => void
+  /** Says whether it did something with them. If not, the page gets its second tap. */
+  onDoubleTap?: (point: Point) => boolean
 }
 
 interface Finger {
@@ -66,14 +68,15 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
         farthest = 0
         isSpoiled = false
       }
+      const ours = findOverlayHost(event)
       for (const touch of event.changedTouches) {
         fingers.set(touch.identifier, {
           client: { x: touch.clientX, y: touch.clientY },
           screen: { x: touch.screenX, y: touch.screenY },
         })
+        if (ours && isUnderFinger(ours, touch.clientX, touch.clientY)) isSpoiled = true
       }
       mostAtOnce = Math.max(mostAtOnce, event.touches.length)
-      if (isInOverlayHost(event)) isSpoiled = true
     },
     passive,
   )
@@ -120,8 +123,7 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
         return
       }
       // Firefox would select the word, and any browser zoom in on a page made for computers.
-      event.preventDefault()
-      onDoubleTap?.(point)
+      if (onDoubleTap?.(point)) event.preventDefault()
     },
     { capture: true, passive: !takesDoubleTap, signal: controller.signal },
   )

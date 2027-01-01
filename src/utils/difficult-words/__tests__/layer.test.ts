@@ -228,4 +228,21 @@ describe("DocumentLayer", () => {
     expect(pageClick).toHaveBeenCalledOnce()
     expect(pageClick.mock.calls[0]![0].defaultPrevented).toBe(false)
   })
+
+  it("opens no card for a double tap whose second click the paragraph gesture took", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const at = { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }
+    const press = () =>
+      block.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch" }))
+
+    press()
+    block.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }))
+    await vi.advanceTimersByTimeAsync(90)
+    press()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onOpen).not.toHaveBeenCalled()
+  })
 })
