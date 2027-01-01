@@ -6032,7 +6032,8 @@
     "id": "manga-page-kakao",
     "matches": "page.kakao.com",
     "manga": {
-      "images": [".image-container img[loading='lazy']"]
+      "images": [".image-container canvas"],
+      "canvas": true
     },
     "minExtensionVersion": "1.71.3"
   },
