@@ -349,6 +349,15 @@ describe("built-in site rules", () => {
     )
   })
 
+  // The card clamps its title to 3 lines and its description to 2, which hides
+  // a translation added below the original.
+  it("unclamps X web app Article card text once it has a translation", () => {
+    const x = resolveSiteRule("https://x.com/thedankoe", BUILT_IN_SITE_RULES, [], [])
+    expect(x.injectedCss).toContain(
+      "[class~='group/article-card'] [dir=auto]:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
+    )
+  })
+
   // A quoted post that links an X Article keeps its own text in a column that
   // the full-width card squeezes to zero width. Unclamped, that text stacks one
   // word per line, and the row stretches the card to thousands of pixels with
