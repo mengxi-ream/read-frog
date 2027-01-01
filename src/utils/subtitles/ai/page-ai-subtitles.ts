@@ -12,10 +12,9 @@ export interface PageAiSubtitles {
 declare global {
   interface Window {
     /**
-     * Set while the subtitles feature runs in this frame, with its button in
-     * the player. On the content-script window, as the feature and Chat's
-     * video reader are separate bundles that share only the extension's
-     * isolated world.
+     * Set while the subtitles feature runs in this frame. On the
+     * content-script window, as the feature and Chat's video reader are
+     * separate bundles that share only the extension's isolated world.
      */
     __READ_FROG_AI_SUBTITLES__?: () => PageAiSubtitles
   }

@@ -65,8 +65,8 @@ export type AiSubtitlesState =
 export type VideoRead =
   | { status: "no-video" }
   | { status: "no-captions"; video: VideoInfo; aiSubtitles: AiSubtitlesState }
-  // The player is not showing the video yet, as when an ad plays in its place: `message` says
-  // what the user can do about it.
+  // The captions can't be read for now, as while an ad plays in the video's place or until the
+  // user signs in to the site: `message` says what the user can do about it.
   | { status: "not-ready"; video: VideoInfo; message: string }
   | { status: "failed"; video: VideoInfo; message: string }
   | { status: "read"; transcript: VideoTranscript }

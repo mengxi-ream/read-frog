@@ -54,7 +54,7 @@ export interface NativeSubtitlesSource {
   selectPlayer?: () => void
   /** The video the player is on, or null where the page has none. */
   getVideoId: () => string | null
-  /** The platform as the subtitles feature sets it up for this page; null on a page with no player of it. */
+  /** The platform as the subtitles feature sets it up. Only YouTube's can be null: on a page with no player layout. */
   getConfig: () => PlatformConfig | null
   /**
    * The player's `<video>`, which the subtitles feature times its subtitles
