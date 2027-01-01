@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { keepAboveWindow } from "../keep-above-window"
 
 const keyboard = vi.hoisted(() => ({ isUp: false }))
@@ -41,7 +42,9 @@ describe("keepAboveWindow", () => {
           onResize = callback
         }
         observe() {}
-        disconnect() {}
+        disconnect() {
+          onResize = () => {}
+        }
       },
     )
     vi.stubGlobal("visualViewport", new EventTarget())
@@ -181,6 +184,24 @@ describe("keepAboveWindow", () => {
     await grow()
     expect(page.scrollBy).not.toHaveBeenCalled()
   })
+
+  it.each(["touchmove", "wheel"])(
+    "goes on through a %s in a list of the window's own, and stops at one in the page",
+    async (type) => {
+      // The list of languages is beside the window in the DOM, not in it.
+      const list = document.body.appendChild(box(300))
+      list.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+      const paragraph = document.body.appendChild(box(300))
+      open()
+      list.dispatchEvent(new Event(type, { bubbles: true }))
+      await grow()
+      expect(page.scrollBy).toHaveBeenCalledOnce()
+
+      paragraph.dispatchEvent(new Event(type, { bubbles: true }))
+      await grow()
+      expect(page.scrollBy).toHaveBeenCalledOnce()
+    },
+  )
 
   it("waits for the keyboard to go", async () => {
     open()

@@ -1,3 +1,4 @@
+import { isInOverlayHost } from "@/utils/dom/overlay-host"
 import { isKeyboardOverPage } from "./use-selection-popover-layout"
 
 /** Between the text and the window under it. */
@@ -124,13 +125,13 @@ export function keepAboveWindow(
     observer.disconnect()
     if (frame !== null) cancelAnimationFrame(frame)
   })
-  document.addEventListener(
-    "touchmove",
-    (event) => {
-      if (!event.composedPath().includes(shell)) controller.abort()
-    },
-    { capture: true, passive: true, signal },
-  )
+  // Not in the window, or in a list of its own, which lies beside it in the DOM.
+  const stopForReader = (event: Event) => {
+    if (!isInOverlayHost(event)) controller.abort()
+  }
+  for (const type of ["touchmove", "wheel"]) {
+    document.addEventListener(type, stopForReader, { capture: true, passive: true, signal })
+  }
 
   return () => controller.abort()
 }
