@@ -18,8 +18,8 @@ import { useHoldPlayback } from "./use-hold-playback"
 import { useTopLayerPortalContainer } from "./use-top-layer-portal-container"
 
 /**
- * Where the card opens, at the word's right edge and on the side of the
- * subtitles away from the edge of the video they sit at, so it never covers
+ * Where the card opens on a computer, at the word's right edge and on the side of
+ * the subtitles away from the edge of the video they sit at, so it never covers
  * them: above the subtitles at the bottom of the video, below the word at the top.
  */
 function getWordAnchor(
@@ -60,7 +60,7 @@ export function WordLookupCard() {
   if (!lookup && pinned) {
     setPinned(false)
   }
-  // Each new lookup places the card at its word and remounts it, unless the
+  // Each new lookup places the card anew and remounts it, unless the
   // card is pinned when the lookup arrives: then only its content changes, and
   // unpinning later leaves it where it is. A card opened while another window
   // is pinned opens in that window's place instead, and takes its pin.

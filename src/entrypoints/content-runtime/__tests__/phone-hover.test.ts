@@ -29,7 +29,7 @@ const CLASS_EXCEPTIONS: Record<string, string> = {
   "entrypoints/content-runtime/side/components/pdf-viewer-button/index.tsx":
     "the × on a button for the computer's own PDF viewer; the options page turns it off too",
   "entrypoints/subtitles.content/ui/subtitles-view.tsx":
-    "the grip; the subtitles are dragged by their text as well",
+    "the grip, which a phone doesn't show: the subtitles can't be moved there yet",
   "components/ui/base-ui/slider.tsx":
     "a preview of the value under the pointer; the value itself always shows",
 }
