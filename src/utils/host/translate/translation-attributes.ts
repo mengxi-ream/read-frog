@@ -43,10 +43,12 @@ export function readDirectionAround(
 }
 
 /**
- * `readDirectionAround`, for a translation that takes the place of `nodes` in `place`, and gives
- * `place` its `dir`. Only text too long for one line leaves the side the page says, as it does in
- * a translation under its paragraph: a short one would leave behind the icon or the bullet beside
- * it, whatever draws that. A list item's own marker goes where the `dir` says, and its text with it.
+ * `readDirectionAround`, for a translation that takes the place of `nodes` in `place`. `place` gets
+ * its `dir`, or, where the text can't be swapped into the site's own nodes, a wrapper in `place`
+ * does. Only text too long for one line leaves the side the page says, as it does in a translation
+ * under its paragraph: a short one would leave behind the icon or the bullet beside it, whatever
+ * draws that. Where `place` gets the `dir`, a list item's own marker goes where that says, and its
+ * text with it. With a wrapper the marker stays: see `readOpposedWrapperDisplay`.
  */
 export function readDirectionInPlace(
   place: Element,
