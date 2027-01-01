@@ -730,7 +730,6 @@ options:
         jalapenocloud: GLM、DeepSeek、Kimi、Qwen、MiniMaxなどのモデルにOpenAI互換でアクセスできるプラットフォーム
         ifapi: GPT・Claude・Gemini など主要モデルを公式価格の最大 90% オフで
         siliconflow: 中国および国際モデル向けの高性能推論プラットフォーム
-        tensdaq: 革命的入札型AI MaaSプラットフォーム、市場の需給で価格が決まり高コスト固定料金を排除
         openaiCompatible: OpenAI Chat Completions API 互換のカスタムエンドポイントに接続
         openResponses: Open Responses API 互換のカスタムエンドポイントに接続
         deeplx: 非公式 DeepL API

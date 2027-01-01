@@ -730,7 +730,6 @@ options:
         jalapenocloud: Nền tảng tương thích OpenAI cho các mô hình như GLM, DeepSeek, Kimi, Qwen và MiniMax
         ifapi: GPT, Claude, Gemini và nhiều mô hình khác, chỉ từ 10% giá chính thức
         siliconflow: Nền tảng suy luận hiệu suất cao cho các mô hình Trung Quốc và quốc tế
-        tensdaq: Nền tảng MaaS đấu giá AI cách mạng với giá thị trường, loại bỏ giá cố định cao
         openaiCompatible: Kết nối với endpoint tùy chỉnh tương thích với OpenAI Chat Completions API
         openResponses: Kết nối với endpoint tùy chỉnh tương thích với Open Responses API
         deeplx: API DeepL không chính thức

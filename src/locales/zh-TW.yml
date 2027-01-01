@@ -730,7 +730,6 @@ options:
         jalapenocloud: OpenAI 相容的模型平台，提供 GLM、DeepSeek、Kimi、Qwen、MiniMax 等模型
         ifapi: GPT、Claude、Gemini 等主流模型，最低官方價 1 折
         siliconflow: 針對中國和國際模型的高效能推理平台
-        tensdaq: 革命性競價 AI MaaS 平台，價格由市場供需決定，告別高成本固定定價
         openaiCompatible: 連線到與 OpenAI Chat Completions API 相容的自訂端點
         openResponses: 連線到與 Open Responses API 相容的自訂端點
         deeplx: 非官方 DeepL API

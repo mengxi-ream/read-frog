@@ -730,7 +730,6 @@ options:
         jalapenocloud: GLM, DeepSeek, Kimi, Qwen, MiniMax və digər modellərə OpenAI ilə uyğun çıxış
         ifapi: GPT, Claude, Gemini və digərləri, rəsmi qiymətin 10%-indən başlayaraq
         siliconflow: Çin və beynəlxalq modellər üçün yüksək məhsuldarlıqlı model icrası platforması
-        tensdaq: Bazar əsasında qiymət qoyan, baha sabit tarifləri aradan qaldıran yenilikçi hərrac əsaslı süni intellekt MaaS platforması
         openaiCompatible: OpenAI Chat Completions API ilə uyğun fərdi xidmət ünvanına qoşulun
         openResponses: Open Responses API ilə uyğun fərdi xidmət ünvanına qoşulun
         deeplx: Qeyri-rəsmi DeepL API

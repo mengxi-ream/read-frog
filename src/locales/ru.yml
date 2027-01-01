@@ -730,7 +730,6 @@ options:
         jalapenocloud: OpenAI-совместимая платформа для моделей GLM, DeepSeek, Kimi, Qwen, MiniMax и других
         ifapi: GPT, Claude, Gemini и другие модели от 10% официальной цены
         siliconflow: Высокопроизводительная платформа вывода для китайских и международных моделей
-        tensdaq: Революционная MaaS-платформа с рыночным ценообразованием, устраняющая высокие фиксированные цены
         openaiCompatible: Подключение к пользовательской конечной точке, совместимой с OpenAI Chat Completions API
         openResponses: Подключение к пользовательской конечной точке, совместимой с Open Responses API
         deeplx: Неофициальный DeepL API
