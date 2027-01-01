@@ -168,7 +168,10 @@ describe("aiSubtitlesFetcher", () => {
 
     const fetching = fetcher.fetch()
     await vi.waitFor(() => expect(requestAiSubtitles).toHaveBeenCalled())
-    expect(onWaitChange).toHaveBeenLastCalledWith({ startedAt: expect.any(Number) })
+    expect(onWaitChange).toHaveBeenLastCalledWith({
+      videoId: "abc",
+      startedAt: expect.any(Number),
+    })
 
     resolveRequest({ segments: [{ text: "hi", start: 0, end: 100 }], detectedLanguage: "en" })
     await fetching

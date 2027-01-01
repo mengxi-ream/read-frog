@@ -68,6 +68,9 @@ export interface PlatformConfig {
    */
   canOfferAiSubtitles?: () => Promise<boolean>
 
+  /** Whether the video has subtitles that the site keeps from this viewer until they sign in. */
+  subtitlesNeedLogin?: () => Promise<boolean>
+
   /**
    * When true, the host player is showing an ad. Overlay captions for the main
    * video should be suppressed until the ad ends.

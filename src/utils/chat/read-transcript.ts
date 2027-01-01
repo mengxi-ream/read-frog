@@ -26,11 +26,13 @@ export interface VideoPosition {
   playing: boolean
 }
 
-/** The captions of a video, as the reader in its frame found them. */
+/** What is said in a video, as the reader in its frame found it. */
 export interface VideoTranscript {
   title: string
   url: string
-  /** The captions' language as the site names it, often a BCP 47 code; "" when it does not say. */
+  /** The video's own captions, or the AI subtitles the user had Read Frog make. */
+  source: "captions" | "ai"
+  /** As the site or the transcription names it, often a BCP 47 code; "" when it does not say. */
   language: string
   lines: TranscriptLine[]
   /** Null where the reader found no player to ask. */
@@ -44,13 +46,25 @@ export interface VideoInfo {
 }
 
 /**
+ * Where a video without captions stands with AI subtitles, when there are none
+ * to read: being made now, made and empty, to be had with Read Frog's button
+ * in the player, or only once that button is there, or not to be had.
+ */
+export type AiSubtitlesState =
+  | "making"
+  | "no-speech"
+  | "in-player"
+  | "no-player-button"
+  | "unavailable"
+
+/**
  * What the transcript reader found in the frame it was run in
  * (`chat-video-reader`). It never says why it could not read in a way that
  * depends on the site: every site's player is read the same way.
  */
 export type VideoRead =
   | { status: "no-video" }
-  | { status: "no-captions"; video: VideoInfo }
+  | { status: "no-captions"; video: VideoInfo; aiSubtitles: AiSubtitlesState }
   // The player is not showing the video yet, as when an ad plays in its place: `message` says
   // what the user can do about it.
   | { status: "not-ready"; video: VideoInfo; message: string }
@@ -182,11 +196,19 @@ function describePosition({ at, playing }: VideoPosition): string {
   return `As of this call, the user is at ${formatTimestamp(at)} in the video, which is ${playing ? "playing" : "paused"}.`
 }
 
+function describeSource({ source, language }: VideoTranscript): string {
+  const named = language ? `, in ${JSON.stringify(language)}` : ""
+  if (source === "ai") {
+    return `AI subtitles the user had Read Frog make from the video's sound${named}`
+  }
+  return `the video's own${named || ", in a language they do not name"}`
+}
+
 function header({ transcript, cutAt }: ReadableTranscript): string {
   return [
     `Video: ${transcript.title}`,
     `URL: ${transcript.url}`,
-    `Captions: the video's own, in ${transcript.language ? JSON.stringify(transcript.language) : "a language they do not name"}`,
+    `Captions: ${describeSource(transcript)}`,
     ...(transcript.position ? [describePosition(transcript.position)] : []),
     ...(cutAt === null
       ? []

@@ -14,6 +14,7 @@ function transcript(
   return {
     title: "Goliath frogs - YouTube",
     url: "https://www.youtube.com/watch?v=frog",
+    source: "captions",
     language,
     lines: said,
     position,
@@ -91,6 +92,21 @@ describe("splitTranscriptIntoParts", () => {
 })
 
 describe("renderTranscriptRead", () => {
+  it.each([
+    ["captions", "en", `Captions: the video's own, in "en"`],
+    ["captions", "", "Captions: the video's own, in a language they do not name"],
+    [
+      "ai",
+      "en",
+      `Captions: AI subtitles the user had Read Frog make from the video's sound, in "en"`,
+    ],
+    // The transcription often names none, and a model told so doubts what it can read.
+    ["ai", "", "Captions: AI subtitles the user had Read Frog make from the video's sound"],
+  ] as const)("says where the lines come from (%s, %j)", (source, language, line) => {
+    const read = { ...transcript(lines(1, sentence), language), source }
+    expect(renderTranscriptRead(read, {}).text.split("\n")).toContain(line)
+  })
+
   it("returns a short transcript whole, with what video and which language it is", () => {
     const output = renderTranscriptRead(transcript(lines(3, sentence), "ja"), {})
     expect(output.isError).toBeUndefined()
