@@ -51,8 +51,10 @@ import { clearPageSelection } from "../clear-page-selection"
 import { useSelectionSurface } from "../selection-surface"
 import {
   buildContextSnapshot,
+  createRangeSnapshot,
   isInReadFrogUi,
   normalizeSelectedText,
+  readPageText,
   readSelectionSnapshot,
 } from "../utils"
 import {
@@ -324,18 +326,15 @@ export function SelectionToolbar() {
     return true
   })
   const annotateSpan = useEffectEvent(({ block, start, end }: BlockSpan) => {
-    const range = offsetsToRange(block, start, end)
-    if (!range) return
+    const liveRange = offsetsToRange(block, start, end)
+    if (!liveRange) return
+    const range = createRangeSnapshot(liveRange)
     const snapshot = {
-      text: normalizeSelectedText(getBlockText(block).slice(start, end)),
-      ranges: [
-        {
-          startContainer: range.startContainer,
-          startOffset: range.startOffset,
-          endContainer: range.endContainer,
-          endOffset: range.endOffset,
-        },
-      ],
+      text:
+        readPageText(range) ||
+        // A page that lets nothing be selected.
+        normalizeSelectedText(getBlockText(block).slice(start, end).replace(/\s+/g, " ")),
+      ranges: [range],
     }
     annotation.annotate(
       createSelectionSession(snapshot, buildContextSnapshot(snapshot)),

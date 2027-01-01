@@ -174,6 +174,16 @@ describe("startFingerPen", () => {
     expect(marked).toEqual(["很大"])
   })
 
+  it("keeps the last word of a line apart from the first of the next, after a <br>", () => {
+    document.body.innerHTML = "<p>Down by the river<br>Thinking<br><br>我爱<br>好人</p>"
+    const line = document.querySelector("p")!
+    for (const word of ["river", "Thinking", "好人"]) tap(at(word), line)
+    hold(at("river"), line)
+    touch("touchmove", at("Thinking"), line)
+    touch("touchend", 0, line)
+    expect(marked).toEqual(["river", "Thinking", "好人", "riverThinking"])
+  })
+
   it("marks a word in a shadow root of the page", () => {
     const host = document.createElement("article-text")
     host.attachShadow({ mode: "open" }).innerHTML = "<p>Told in a shadow.</p>"

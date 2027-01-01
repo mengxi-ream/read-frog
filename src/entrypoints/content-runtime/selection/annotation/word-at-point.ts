@@ -1,8 +1,7 @@
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import {
-  collectTextNodes,
+  collectTextAndBreaks,
   findAnnotationBlock,
-  getBlockText,
   offsetsToRange,
 } from "@/utils/annotate/text-offsets"
 
@@ -47,7 +46,7 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
   return range ? { node: range.startContainer, offset: range.startOffset } : null
 }
 
-function getDistanceToText(block: Element, start: number, end: number, x: number, y: number) {
+function getDistanceToText({ block, start, end }: BlockSpan, x: number, y: number) {
   const rects = offsetsToRange(block, start, end)?.getClientRects() ?? []
   return Math.min(
     ...[...rects].map((rect) =>
@@ -75,33 +74,38 @@ export function wordAtPoint(
   const block = findAnnotationBlock(caret.node)
   if (!block) return null
 
-  let offset = 0
-  let isInBlockText = false
-  for (const node of collectTextNodes(block)) {
-    if (node === caret.node) {
-      isInBlockText = true
-      break
+  // The offsets count nothing for a <br>, and the words on both sides of it would be one.
+  let text = ""
+  let index: number | null = null
+  const breaks: number[] = []
+  for (const node of collectTextAndBreaks(block)) {
+    if (!(node instanceof Text)) {
+      breaks.push(text.length)
+      text += "\n"
+      continue
     }
-    offset += node.length
+    if (node === caret.node) index = text.length + caret.offset
+    text += node.data
   }
-  const text = getBlockText(block)
   // Furigana and our own translation inside a line had no block above. What the block's text can
   // still lack is a CDATA section of an XHTML page, which is a `Text` too.
-  if (!isInBlockText || text === "") return null
+  if (index === null || text === "") return null
+  const toSpan = ({ index: from, segment }: Intl.SegmentData): BlockSpan => {
+    const start = from - breaks.filter((at) => at < from).length
+    return { block, start, end: start + segment.length }
+  }
 
   // Edge on Android has no dictionary of Japanese. It takes every letter for a word, unless it is
   // told the language: it has another way to find words then.
   const language = KANA.test(text) ? "ja" : undefined
   const segments = new Intl.Segmenter(language, { granularity: "word" }).segment(text)
-  const index = offset + caret.offset
   // The caret is between two letters, on whichever side of the one under the finger is nearer: past
   // the middle of a word's last letter it has the next word after it.
   let word: Intl.SegmentData | undefined
   let distance = Number.POSITIVE_INFINITY
   for (const segment of [segments.containing(index - 1), segments.containing(index)]) {
     if (!segment || !isWord(segment) || segment.index === word?.index) continue
-    const end = segment.index + segment.segment.length
-    const segmentDistance = getDistanceToText(block, segment.index, end, x, y)
+    const segmentDistance = getDistanceToText(toSpan(segment), x, y)
     if (segmentDistance < distance) {
       word = segment
       distance = segmentDistance
@@ -123,7 +127,7 @@ export function wordAtPoint(
   }
   // A caret is found for any point of the page: the end of a line for one right of it.
   if (!word || (!nearest && distance > FINGER_SLOP_PX)) return null
-  return { block, start: word.index, end: word.index + word.segment.length }
+  return toSpan(word)
 }
 
 /** The word of a link nearest to a point beside it. */
