@@ -6,9 +6,11 @@
  * name. Lazy-load it: @codemirror/lang-liquid pulls in the HTML, CSS and
  * JavaScript languages.
  *
- * `value` also changes from outside (a field rename, "restore default", the
- * expanded editor). @uiw/react-codemirror applies those as one minimal change,
- * so the cursor stays put and each is a single undo step.
+ * `value` also changes from outside, when the saved action changes in another
+ * tab, by a sync or from Chat. @uiw/react-codemirror applies that as one
+ * minimal change, so the cursor stays put and it is a single undo step. After
+ * a keystroke it waits 200 ticks of a 1 ms timer first, about 800 ms in Chrome,
+ * and typing again in that time drops the outside change.
  */
 
 import type { Extension } from "@codemirror/state"
