@@ -499,6 +499,8 @@ export default function FloatingButton() {
   }
 
   const handleMouseLeave = () => {
+    // A tap brings the mouse along, and lets it go back to where it was.
+    if (isPulledOutByTap) return
     if (!isDropdownOpen && !isToolkitOpen && !isSettingsOpen && !isDraggingButton) {
       setIsHitAreaExpanded(false)
     }

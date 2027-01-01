@@ -606,6 +606,11 @@ describe("on a phone", () => {
     fireEvent.mouseLeave(screen.getByTestId("floating-button-container"))
     tap(frog)
     expect(actionMessages()).toHaveLength(1)
+
+    // The mouse goes back to where it was as the finger lifts.
+    fireEvent.mouseLeave(screen.getByTestId("floating-button-container"))
+    tap(frog)
+    expect(actionMessages()).toHaveLength(2)
   })
 
   it("stays where it was when the system takes the finger over in a drag", async () => {
