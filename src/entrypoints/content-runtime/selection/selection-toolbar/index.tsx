@@ -312,19 +312,17 @@ export function SelectionToolbar() {
   const reveal = useAnnotateReveal(tooltipRef, isSelectionToolbarVisible)
   // In annotation mode a selection is annotated where it is made; the toolbar
   // never opens for it. Selections in text controls have nothing to annotate.
-  const annotateInMode = useEffectEvent(
-    (snapshot: NonNullable<ReturnType<typeof readSelectionSnapshot>>) => {
-      if (!annotation.mode) return false
-      // A finger has the pen instead (finger-pen.ts).
-      if (!snapshot.textControl && !isPhone) {
-        annotation.annotate(
-          createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
-          ANALYTICS_SURFACE.ANNOTATION_MODE,
-        )
-      }
-      return true
-    },
-  )
+  const annotateInMode = useEffectEvent((snapshot: SelectionSnapshot, isByFinger: boolean) => {
+    if (!annotation.mode) return false
+    // A finger has the pen instead (finger-pen.ts).
+    if (!snapshot.textControl && !isByFinger) {
+      annotation.annotate(
+        createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
+        ANALYTICS_SURFACE.ANNOTATION_MODE,
+      )
+    }
+    return true
+  })
   const annotateSpan = useEffectEvent(({ block, start, end }: BlockSpan) => {
     const range = offsetsToRange(block, start, end)
     if (!range) return
@@ -518,8 +516,9 @@ export function SelectionToolbar() {
     const openToolbar = (
       selectionSnapshot: SelectionSnapshot,
       selectionPosition: { x: number; y: number },
+      isByFinger = false,
     ) => {
-      if (annotateInMode(selectionSnapshot)) return
+      if (annotateInMode(selectionSnapshot, isByFinger)) return
       preserveSelectionStateRef.current = false
       // Enter a native modal's top layer (a modal dialog, or the element in
       // fullscreen) before React measures or shows the toolbar.
@@ -555,7 +554,16 @@ export function SelectionToolbar() {
       setIsSelectionToolbarOpen(true)
     }
 
+    // On a phone only a mouse's own mouseup counts. A finger's selection ends with none, and the
+    // ones its browser adds after a tap end none: a tap on the toolbar's own button would open it
+    // again.
+    let isMouse = !isPhone
+    const handlePointerDown = ({ pointerType }: PointerEvent) => {
+      isMouse = pointerType === "mouse"
+    }
+
     const handleMouseUp = (e: MouseEvent) => {
+      if (!isMouse) return
       if (isPointerDownInsideOverlayRef.current) {
         isPointerDownInsideOverlayRef.current = false
         preserveSelectionStateRef.current = true
@@ -621,7 +629,7 @@ export function SelectionToolbar() {
         preserveSelectionStateRef.current = true
         return
       }
-      openToolbar(selectionSnapshot, { x, y })
+      openToolbar(selectionSnapshot, { x, y }, true)
       // Text in a text box has no boxes of its own to measure.
       if (isInTextBox) {
         selectionBoundsRef.current = {
@@ -732,10 +740,9 @@ export function SelectionToolbar() {
       handleMouseUp(new MouseEvent("mouseup", { clientX: detail.x, clientY: detail.y }))
     }
 
-    // A selection made with a finger ends with no mouseup, and the ones a phone's browser adds
-    // after a tap end none: a tap on the toolbar's own button would open it again.
     const fingerWatcher = isPhone ? watchFingerSelection(openForFinger) : undefined
-    if (!isPhone) document.addEventListener("mouseup", handleMouseUp)
+    if (isPhone) document.addEventListener("pointerdown", handlePointerDown, { capture: true })
+    document.addEventListener("mouseup", handleMouseUp)
     document.addEventListener("mousedown", handleMouseDown)
     document.addEventListener("mousedown", handleMouseDownCapture, { capture: true })
     document.addEventListener("selectionchange", handleSelectionChange)
@@ -747,6 +754,7 @@ export function SelectionToolbar() {
       window.__READ_FROG_SELECTION_TOOLBAR_READY__ = false
       window.removeEventListener(DEFERRED_SELECTION_OPEN_EVENT, handleDeferredSelection)
       fingerWatcher?.stop()
+      document.removeEventListener("pointerdown", handlePointerDown, { capture: true })
       document.removeEventListener("mouseup", handleMouseUp)
       document.removeEventListener("mousedown", handleMouseDown)
       document.removeEventListener("mousedown", handleMouseDownCapture, { capture: true })

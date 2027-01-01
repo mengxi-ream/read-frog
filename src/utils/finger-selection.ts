@@ -132,6 +132,7 @@ export function watchFingerSelection(
   onSettled: (selection: SettledSelection) => void,
 ): FingerSelectionWatcher {
   let timer: ReturnType<typeof setTimeout> | undefined
+  /** The last one. Null after a mouse, whose selection ends with a mouseup. */
   let finger: Finger | null = null
   /** The last selection, where it was the reader's. */
   let readers: Selected | null = null
@@ -176,9 +177,10 @@ export function watchFingerSelection(
     document.addEventListener(
       type,
       ({ clientX, clientY }) => {
+        if (!finger) return
         const selected = readSelected()
         // A drag that went nowhere ends at 0, 0.
-        const { x, y } = (clientX === 0 && clientY === 0 && finger) || { x: clientX, y: clientY }
+        const { x, y } = clientX === 0 && clientY === 0 ? finger : { x: clientX, y: clientY }
         if (selected && isFingerOn({ x, y, liftedAt: null }, selected)) settle(selected)
       },
       capture,
@@ -186,8 +188,11 @@ export function watchFingerSelection(
   }
   document.addEventListener(
     "pointerdown",
-    (event) => {
-      finger = { x: event.clientX, y: event.clientY, liftedAt: null }
+    ({ pointerType, clientX, clientY }) => {
+      if (pointerType === "mouse") {
+        finger = null
+        readers = null
+      } else finger = { x: clientX, y: clientY, liftedAt: null }
     },
     capture,
   )

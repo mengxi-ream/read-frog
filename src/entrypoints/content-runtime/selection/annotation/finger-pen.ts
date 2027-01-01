@@ -31,6 +31,9 @@ function join(a: BlockSpan, b: BlockSpan): BlockSpan {
  * The hold is the phone's own long press, heard as `contextmenu`, at whatever delay the phone has
  * for it. The selection, handles and menu it would bring are kept away: a page can't tell when a
  * reader lets go of a handle, so with them the mark would come too early, or need one more button.
+ *
+ * Not for a mouse, as a tablet can have: that one selects, and its selection is annotated as on a
+ * computer.
  */
 export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () => void {
   const paint = new PageHighlight("read-frog-pen", "oklch(0.693 0.17 162.48 / 0.28)")
@@ -40,6 +43,7 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   let drawn: BlockSpan | null = null
   /** Where the finger lifted, until the click that comes of it. */
   let lifted: { x: number; y: number } | null = null
+  let isMouse = false
 
   const draw = (span: BlockSpan) => {
     drawn = span
@@ -64,7 +68,7 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   const active = { capture: true, passive: false, signal }
 
   const preventSelection = (event: Event) => {
-    if (!isInOverlayHost(event) && !isOnControl(event)) event.preventDefault()
+    if (!isMouse && !isInOverlayHost(event) && !isOnControl(event)) event.preventDefault()
   }
 
   document.addEventListener("selectstart", preventSelection, active)
@@ -120,8 +124,9 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   document.addEventListener("touchcancel", drop, { capture: true, passive: true, signal })
   document.addEventListener(
     "pointerdown",
-    () => {
+    (event) => {
       lifted = null
+      isMouse = event.pointerType === "mouse"
     },
     { capture: true, passive: true, signal },
   )
@@ -137,7 +142,7 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     "click",
     (event) => {
       // A script or a key made it, as Enter in a form does.
-      if (event.detail === 0) return
+      if (isMouse || event.detail === 0) return
       // The first click after a tap is the tap's own: a label sends its control another.
       const tap = lifted
       lifted = null

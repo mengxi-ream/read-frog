@@ -1748,6 +1748,36 @@ describe("selectionToolbar - on a phone", () => {
     )
   })
 
+  it("opens for a tablet's mouse as the button is let go, and for no mouseup a tap sends", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    const press = (pointerType: string) => {
+      text.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType }))
+      text.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 14)
+      document.dispatchEvent(new Event("selectionchange"))
+    }
+    const letGo = () =>
+      act(async () => {
+        text.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+        vi.advanceTimersByTime(50)
+      })
+
+    await act(async () => press("touch"))
+    await letGo()
+    expect(isToolbarOpen()).toBe(false)
+
+    await act(async () => {
+      press("mouse")
+      vi.advanceTimersByTime(1000)
+    })
+    expect(isToolbarOpen()).toBe(false)
+    await letGo()
+    expect(isToolbarOpen()).toBe(true)
+    expect(screen.getByTestId("selection-session")).toHaveTextContent("Berlin is long")
+  })
+
   it("stays closed for text of our own window, whose selection Edge has in <body>", async () => {
     await renderToolbar()
     const host = document.body.appendChild(document.createElement("div"))

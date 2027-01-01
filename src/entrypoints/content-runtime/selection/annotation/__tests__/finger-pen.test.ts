@@ -220,6 +220,31 @@ describe("startFingerPen", () => {
     expect(select(document.querySelector("b")!).defaultPrevented).toBe(true)
   })
 
+  it("leaves a tablet's mouse to select, and its click to the page", () => {
+    const paragraph = document.querySelector("p")!
+    const press = (pointerType: string) =>
+      paragraph.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, clientX: at("the"), pointerType }),
+      )
+    const select = () => {
+      const event = new Event("selectstart", { bubbles: true, cancelable: true })
+      paragraph.lastChild!.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    press("mouse")
+    expect(select()).toBe(false)
+    paragraph.dispatchEvent(
+      new PointerEvent("pointerup", { bubbles: true, clientX: at("work"), clientY: 110 }),
+    )
+    expect(click(paragraph).defaultPrevented).toBe(false)
+    expect(marked).toEqual([])
+
+    press("touch")
+    expect(select()).toBe(true)
+    tap(at("the"), paragraph)
+    expect(marked).toEqual(["the"])
+  })
+
   it("leaves our own buttons over the page alone", () => {
     const host = document.createElement("read-frog")
     host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
