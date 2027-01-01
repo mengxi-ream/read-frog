@@ -73,6 +73,8 @@ const HANDLES_PX = 32
 /** What the system puts above one: its menu, with the gap to the text. */
 const SYSTEM_MENU_PX = 64
 const DOCK_CLEARANCE = 16
+/** At each side of the docked toolbar: what the cap on its width leaves (`touch:max-w` in index.tsx). */
+const DOCK_SIDE_PX = 8
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
@@ -267,10 +269,7 @@ export function getPhoneToolbarPosition(
 ) {
   const minTop = viewport.top + margin
   const docked = Math.max(minTop, viewport.bottom - toolbarSize.height - DOCK_CLEARANCE)
-  const x = Math.max(
-    viewport.left + margin,
-    viewport.left + (viewport.width - toolbarSize.width) / 2,
-  )
+  const x = viewport.left + Math.max(DOCK_SIDE_PX, (viewport.width - toolbarSize.width) / 2)
   if (!selectionBounds) return { x, y: docked }
 
   const above = selectionBounds.top - SYSTEM_MENU_PX - toolbarSize.height - margin
