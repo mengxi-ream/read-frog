@@ -169,6 +169,7 @@ export class DocumentLayer implements DifficultWordsLayer {
   private clicked = { x: 0, y: 0 }
   private placementTimer: ReturnType<typeof setInterval> | null = null
   private down: { x: number; y: number } | null = null
+  private isMouse = false
   private disposed = false
 
   constructor(
@@ -434,6 +435,7 @@ export class DocumentLayer implements DifficultWordsLayer {
       this.clearTimer("openTimer")
     }
     this.down = event.button === 0 ? { x, y } : null
+    this.isMouse = event.pointerType === "mouse"
   }
 
   // A click on a marked word opens its card, once it is clear it was one
@@ -441,8 +443,9 @@ export class DocumentLayer implements DifficultWordsLayer {
   // The press itself always reaches the page, so selecting still works.
   private onClick = (event: MouseEvent) => {
     if (event.button !== 0) return
-    // A finger selects nothing in annotation mode: two quick taps are two words to annotate.
-    const isOnlyClick = isPagePanelOpen("annotationMode")
+    // A finger selects nothing in annotation mode: two quick taps are two words to annotate. A
+    // mouse does, and what its double click selects is annotated.
+    const isOnlyClick = isPagePanelOpen("annotationMode") && !this.isMouse
     if (event.detail >= 2 && !isOnlyClick) {
       this.clearTimer("openTimer")
       return

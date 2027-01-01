@@ -277,4 +277,20 @@ describe("DocumentLayer", () => {
     end()
     expect(created.host.onOpen.mock.calls.map(([opened]) => opened.mark)).toEqual(marks)
   })
+
+  it("leaves a mouse's double click in annotation mode to the selection it makes", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const end = markPagePanelOpen("annotationMode")
+    for (const detail of [1, 2]) {
+      const at = { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }
+      block.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "mouse" }))
+      block.dispatchEvent(new MouseEvent("click", { ...at, detail }))
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    end()
+    expect(created.host.onOpen).not.toHaveBeenCalled()
+  })
 })
