@@ -1,5 +1,6 @@
 import type { Point } from "@/types/dom"
 import { DOUBLE_TAP_DISTANCE_PX } from "@/utils/constants/gestures"
+import { closestInPath } from "@/utils/dom/closest-in-path"
 import { findOverlayHost } from "@/utils/dom/overlay-host"
 import { isUnderFinger } from "@/utils/dom/under-finger"
 
@@ -112,8 +113,7 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
       }
 
       if (!takesDoubleTap?.()) return
-      const [target] = event.composedPath()
-      if (target instanceof Element && target.closest(PRESSED_BY_ONE_FINGER)) return
+      if (closestInPath(event, PRESSED_BY_ONE_FINGER)) return
       const isSecond =
         previousTap !== null &&
         now - previousTap.at < DOUBLE_TAP_MS &&

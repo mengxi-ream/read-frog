@@ -243,6 +243,27 @@ describe("startFingerPen", () => {
     expect(marked).toEqual([])
   })
 
+  it("finds the link or button of a web component around the page's text", () => {
+    const wrap = (html: string, text: string) => {
+      const component = document.body.appendChild(document.createElement("page-control"))
+      const root = component.attachShadow({ mode: "open" })
+      root.innerHTML = html
+      root.firstElementChild!.getBoundingClientRect = () =>
+        ({ left: 0, right: 900, top: 0, bottom: 200 }) as DOMRect
+      component.innerHTML = `<span>${text}</span>`
+      return component.firstElementChild!
+    }
+    const label = wrap("<button><slot></slot></button>", "Subscribe")
+    document.elementFromPoint = () => label
+    expect(tap(at("Subscribe"), label).defaultPrevented).toBe(false)
+    expect(hold(at("Subscribe"), label).defaultPrevented).toBe(false)
+    expect(marked).toEqual([])
+
+    const linked = wrap('<a href="/wiki/Harbour"><slot></slot></a>', "Harbour")
+    isAnnotated.mockReturnValue(true)
+    expect(tap(at("Harbour"), linked).defaultPrevented).toBe(true)
+  })
+
   it("leaves alone every click but the tap's own", () => {
     document.body.insertAdjacentHTML(
       "beforeend",

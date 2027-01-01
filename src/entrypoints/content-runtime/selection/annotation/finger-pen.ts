@@ -1,6 +1,7 @@
 import type { BlockSpan } from "./word-at-point"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { offsetsToRange } from "@/utils/annotate/text-offsets"
+import { closestInPath } from "@/utils/dom/closest-in-path"
 import { findOverlayHost, isInOverlayHost } from "@/utils/dom/overlay-host"
 import { isUnderFinger } from "@/utils/dom/under-finger"
 import { PageHighlight } from "@/utils/page-highlight"
@@ -59,19 +60,13 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     drawn = null
   }
 
-  const findControl = (event: Event) => {
-    const [target] = event.composedPath()
-    // `selectstart` comes from the text itself.
-    const element = target instanceof Text ? target.parentElement : target
-    return element instanceof Element ? element.closest(CONTROLS) : null
-  }
-
   const controller = new AbortController()
   const { signal } = controller
   const active = { capture: true, passive: false, signal }
 
   const preventSelection = (event: Event) => {
-    if (!isMouse && !isInOverlayHost(event) && !findControl(event)) event.preventDefault()
+    if (!isMouse && !isInOverlayHost(event) && !closestInPath(event, CONTROLS))
+      event.preventDefault()
   }
 
   document.addEventListener("selectstart", preventSelection, active)
@@ -83,7 +78,7 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
       if (event.touches.length !== 1 || !touch) return
       const { clientX: x, clientY: y } = touch
       // Beside a button, ours or the page's, a hold is for the word.
-      const button = findOverlayHost(event) ?? findControl(event)
+      const button = findOverlayHost(event) ?? closestInPath(event, CONTROLS)
       if (button && isUnderFinger(button, x, y)) return
       first = wordAtPoint(x, y)
       // `selectstart` doesn't leave a shadow root, and Edge takes the finger away as it selects.
@@ -172,10 +167,10 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
         if (part && isPointIn(part, x, y)) return
       }
 
-      const control = target.closest(CONTROLS)
+      const control = closestInPath(event, CONTROLS)
       if (control && !isInLayer && isPointIn(control, x, y)) return
 
-      const link = isOnOurs ? null : target.closest("a[href]")
+      const link = isOnOurs ? null : closestInPath(event, "a[href]")
       const word = wordAtPoint(x, y) ?? (link && wordOfLinkNear(link, x, y))
       // No word is there: it was meant for our button.
       if (isOnOurs && !word) return

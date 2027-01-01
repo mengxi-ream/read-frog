@@ -1,4 +1,5 @@
 import { getDeepActiveElement } from "@/utils/dom/active-element"
+import { closestInPath } from "@/utils/dom/closest-in-path"
 
 /** A selection has to hold still for this long: one made with a finger ends with no event. */
 export const SELECTION_SETTLE_MS = 250
@@ -210,10 +211,7 @@ export function watchFingerSelection(
   document.addEventListener(
     "click",
     (event) => {
-      const [target] = event.composedPath()
-      if (target instanceof Element && target.closest(PRESSED_CONTROLS)) {
-        lastPressOnControl = performance.now()
-      }
+      if (closestInPath(event, PRESSED_CONTROLS)) lastPressOnControl = performance.now()
     },
     capture,
   )
