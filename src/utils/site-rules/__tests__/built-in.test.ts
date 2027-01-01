@@ -350,12 +350,35 @@ describe("built-in site rules", () => {
   })
 
   // The card clamps its title to 3 lines and its description to 2, which hides
-  // a translation added below the original.
-  it("unclamps X web app Article card text once it has a translation", () => {
+  // a translation added below the original. Translation-only mode puts only its
+  // spinner in that wrapper, then swaps the text in place and replaces dir=auto.
+  // A clamp that came back at that point would make the card shrink again.
+  it("unclamps X web app Article card text while it loads and once it is translated", () => {
     const x = resolveSiteRule("https://x.com/thedankoe", BUILT_IN_SITE_RULES, [], [])
-    expect(x.injectedCss).toContain(
-      "[class~='group/article-card'] [dir=auto]:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
-    )
+    const style = document.createElement("style")
+    style.textContent = `.line-clamp-3 { -webkit-line-clamp: 3; } ${x.injectedCss}`
+    const fixture = document.createElement("div")
+    fixture.className = "group/article-card"
+    fixture.innerHTML = `
+      <div dir="auto" class="line-clamp-3" id="original">Title</div>
+      <div dir="auto" class="line-clamp-3" id="wrapped">Title<span class="read-frog-translated-content-wrapper"></span></div>
+      <div dir="ltr" class="line-clamp-3" data-read-frog-translation-only id="swapped">标题</div>
+    `
+    document.head.append(style)
+    document.body.append(fixture)
+
+    try {
+      const clampOf = (id: string) =>
+        window
+          .getComputedStyle(fixture.querySelector(`#${id}`)!)
+          .getPropertyValue("-webkit-line-clamp")
+      expect(clampOf("original")).toBe("3")
+      expect(clampOf("wrapped")).toBe("none")
+      expect(clampOf("swapped")).toBe("none")
+    } finally {
+      fixture.remove()
+      style.remove()
+    }
   })
 
   // A quoted post that links an X Article keeps its own text in a column that
