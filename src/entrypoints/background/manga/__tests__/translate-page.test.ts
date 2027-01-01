@@ -452,6 +452,91 @@ describe("the account's token bucket", () => {
     expect(page.posted.some((message) => message.type === "failure")).toBe(false)
   })
 
+  // A site with a document for each page: the strip ahead took the whole bucket, and the document the
+  // reader turned to asks for that strip again.
+  describe("for a strip the server has answered before", () => {
+    async function readAhead() {
+      const { dispatchMangaPort } = await load()
+      prepareMock.mockImplementation(async (source) => ({
+        fingerprint: `sha-of-${source.url}`,
+        page: { kind: "image", data: "AAAA" },
+        pages: 6,
+      }))
+      translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+      const before = connect(dispatchMangaPort)
+      before.translate("p2")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(before.typesOf("p2").at(-1)).toBe("result")
+      before.disconnect()
+      translateMock.mockClear()
+      return connect(dispatchMangaPort)
+    }
+
+    it("asks for it at once, and for the next one when its tokens are there", async () => {
+      const page = await readAhead()
+      translateMock.mockImplementation(async ({ fingerprint }) =>
+        streamOf([ERASED, TRANSLATED, done(fingerprint.endsWith("p2.jpg"))]),
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      page.translate("p2", 0)
+      page.translate("p3")
+      await vi.advanceTimersByTimeAsync(0)
+      expect(page.typesOf("p2")).toEqual(["working", "result"])
+
+      await vi.advanceTimersByTimeAsync(4_999)
+      expect(page.typesOf("p3").at(-1)).toBe("queued")
+      await vi.advanceTimersByTimeAsync(1)
+      expect(page.typesOf("p3").at(-1)).toBe("result")
+    })
+
+    it("has it wait for its tokens when the server doesn't know it any more", async () => {
+      const page = await readAhead()
+      translateMock.mockImplementation(async (input) => {
+        if (!input.page) throw imageRequired()
+        return streamOf([ERASED, TRANSLATED, done(false)])
+      })
+      page.translate("p2", 0)
+      await vi.advanceTimersByTimeAsync(19_999)
+      expect(sentInputs()).toHaveLength(1)
+      expect(page.typesOf("p2").at(-1)).toBe("queued")
+      await vi.advanceTimersByTimeAsync(1)
+      expect(page.typesOf("p2").at(-1)).toBe("result")
+    })
+
+    it("has it wait for its tokens when the server has to translate it again", async () => {
+      const page = await readAhead()
+      translateMock.mockRejectedValueOnce(
+        new ORPCError("MANGA_RATE_LIMITED", { status: 429, data: { retryAfterMs: 20_000 } }),
+      )
+      page.translate("p2", 0)
+      await vi.advanceTimersByTimeAsync(19_999)
+      expect(sentInputs()).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(page.typesOf("p2").at(-1)).toBe("result")
+    })
+
+    it("has it wait for its tokens in another language", async () => {
+      const page = await readAhead()
+      page.send({
+        type: "translate",
+        id: "p2",
+        source: {
+          kind: "url",
+          url: "https://manga.example/p2.jpg",
+          page: "https://manga.example",
+          referrer: "",
+          shown: { width: 800, height: 7200 },
+        },
+        targetLanguage: "fr",
+        priority: 0,
+      })
+      await vi.advanceTimersByTimeAsync(19_999)
+      expect(sentInputs()).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(page.typesOf("p2").at(-1)).toBe("result")
+    })
+  })
+
   it("gives up on a page 30 s after the server first had no room for it", async () => {
     const { dispatchMangaPort } = await load()
     translateMock.mockImplementation(async () => {
