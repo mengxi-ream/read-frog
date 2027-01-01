@@ -77,6 +77,7 @@ import {
   SelectionDirection,
   viewportPointToHostPoint,
 } from "./positioning"
+import { trackTextBoxSelection } from "./text-box-bounds"
 
 const EXTERNAL_SELECTION_DIRECTION_MAP: Record<EbookBridgeSelectionDirection, SelectionDirection> =
   {
@@ -96,9 +97,6 @@ const SELECTION_GUARD_INTERACTIVE_SELECTOR = [
   "summary",
   "video",
 ].join(", ")
-
-/** About a line of text, where the line itself can't be measured. */
-const TEXT_BOX_LINE_PX = 28
 
 /** A pinned window stays at the bottom of a phone's screen as the next words are selected. */
 function aboveOpenWindow(viewport: ViewportRect): ViewportRect {
@@ -276,6 +274,8 @@ export function SelectionToolbar() {
   // below it clears. Remeasured with the anchor; kept while the selection has
   // no geometry, like the anchor.
   const selectionBoundsRef = useRef<SelectionVerticalBounds | null>(null)
+  // Measures them for a finger's selection in a text box, which the anchor's ranges can't.
+  const readTextBoxBoundsRef = useRef<(() => SelectionVerticalBounds) | null>(null)
   const selectionScrollTargetsRef = useRef<Array<Element | ShadowRoot>>([])
   const modalDialogHostControllerRef = useRef<ModalDialogHostController>(null)
   const isPointerDownInsideOverlayRef = useRef(false)
@@ -392,7 +392,9 @@ export function SelectionToolbar() {
       const viewport = getViewportRect()
       const tracker = selectionAnchorTrackerRef.current
 
-      if (remeasureSelection && tracker) {
+      if (remeasureSelection && readTextBoxBoundsRef.current) {
+        selectionBoundsRef.current = readTextBoxBoundsRef.current()
+      } else if (remeasureSelection && tracker) {
         const measurement = measureSelectionAnchor(tracker, viewport)
 
         if (measurement.status === "invalid") {
@@ -550,7 +552,20 @@ export function SelectionToolbar() {
         selectionPosition,
       )
       selectionBoundsRef.current = null
-      selectionScrollTargetsRef.current = collectSelectionScrollTargets(selectionSnapshot.ranges)
+      const focused = isByFinger && selectionSnapshot.textControl ? getDeepActiveElement() : null
+      const textBox =
+        focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement
+          ? focused
+          : null
+      readTextBoxBoundsRef.current =
+        textBox && tooltipContainerRef.current
+          ? trackTextBoxSelection(textBox, tooltipContainerRef.current)
+          : null
+      selectionScrollTargetsRef.current = collectSelectionScrollTargets(
+        textBox
+          ? [{ startContainer: textBox, startOffset: 0, endContainer: textBox, endOffset: 0 }]
+          : selectionSnapshot.ranges,
+      )
       setIsSelectionToolbarOpen(true)
     }
 
@@ -630,13 +645,6 @@ export function SelectionToolbar() {
         return
       }
       openToolbar(selectionSnapshot, { x, y }, true)
-      // Text in a text box has no boxes of its own to measure.
-      if (isInTextBox) {
-        selectionBoundsRef.current = {
-          top: y - TEXT_BOX_LINE_PX / 2,
-          bottom: y + TEXT_BOX_LINE_PX / 2,
-        }
-      }
       setSelectionTick((tick) => tick + 1)
     }
 
@@ -803,6 +811,7 @@ export function SelectionToolbar() {
       selectionDirectionRef.current = EXTERNAL_SELECTION_DIRECTION_MAP[detail.direction]
       selectionPositionRef.current = detail.anchor
       selectionAnchorTrackerRef.current = null
+      readTextBoxBoundsRef.current = null
       // The reader sends the selection's box in this frame's viewport.
       selectionBoundsRef.current = {
         top: detail.rect.top,
