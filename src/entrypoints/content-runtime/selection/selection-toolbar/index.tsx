@@ -291,8 +291,8 @@ export function SelectionToolbar() {
   const isHiddenUntilReload = useAtomValue(
     onPage ? isSelectionToolbarHiddenUntilReloadAtom : NOT_HIDDEN_UNTIL_RELOAD_ATOM,
   )
-  // Hidden from its × menu or its options page: the toolbar stops opening, and
-  // its keys and the context menu still work. Simple mode's switch is what turns
+  // Hidden from one of its menus or its options page: the toolbar stops opening,
+  // and its keys and the context menu still work. Simple mode's switch is what turns
   // all of them off. The side panel is no site: only hiding it on all sites does.
   const { visible, hiddenSites } = useAtomValue(controlVisibilityAtoms.selectionToolbar)
   const isHidden =
@@ -358,18 +358,18 @@ export function SelectionToolbar() {
   // doesn't flip then).
   const [selectionTick, setSelectionTick] = useState(0)
 
-  const placeHostForSelection = useCallback(
-    (ranges: Parameters<ModalDialogHostController["placeForRanges"]>[0]) => {
-      const root = tooltipContainerRef.current?.getRootNode()
-      if (!(root instanceof ShadowRoot) || !(root.host instanceof HTMLElement)) {
-        return
-      }
+  const placeHostForSelection = useCallback(({ ranges, textControl }: SelectionSnapshot) => {
+    const root = tooltipContainerRef.current?.getRootNode()
+    if (!(root instanceof ShadowRoot) || !(root.host instanceof HTMLElement)) {
+      return
+    }
 
-      modalDialogHostControllerRef.current ??= createModalDialogHostController(root.host)
-      modalDialogHostControllerRef.current.placeForRanges(ranges)
-    },
-    [],
-  )
+    modalDialogHostControllerRef.current ??= createModalDialogHostController(root.host)
+    modalDialogHostControllerRef.current.placeForRanges(
+      ranges,
+      textControl ? getDeepActiveElement() : null,
+    )
+  }, [])
 
   useEffect(
     () => () => {
@@ -522,7 +522,7 @@ export function SelectionToolbar() {
       preserveSelectionStateRef.current = false
       // Enter a native modal's top layer (a modal dialog, or the element in
       // fullscreen) before React measures or shows the toolbar.
-      placeHostForSelection(selectionSnapshot.ranges)
+      placeHostForSelection(selectionSnapshot)
       setSelectionState({
         selection: selectionSnapshot,
         context: buildContextSnapshot(selectionSnapshot),
