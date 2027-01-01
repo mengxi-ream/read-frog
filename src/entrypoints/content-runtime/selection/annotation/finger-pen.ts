@@ -54,7 +54,9 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
 
   const isOnControl = (event: Event) => {
     const [target] = event.composedPath()
-    return target instanceof Element && target.closest(CONTROLS) !== null
+    // `selectstart` comes from the text itself.
+    const element = target instanceof Text ? target.parentElement : target
+    return element instanceof Element && element.closest(CONTROLS) !== null
   }
 
   const controller = new AbortController()

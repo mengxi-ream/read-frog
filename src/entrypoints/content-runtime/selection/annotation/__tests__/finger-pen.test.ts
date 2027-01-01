@@ -209,6 +209,17 @@ describe("startFingerPen", () => {
     expect(marked).toEqual([])
   })
 
+  it("lets a hold select in the page's own editors, and nowhere else", () => {
+    document.body.insertAdjacentHTML("beforeend", `<div contenteditable="true">Draft</div>`)
+    const select = (element: Element) => {
+      const event = new Event("selectstart", { bubbles: true, cancelable: true })
+      element.firstChild!.dispatchEvent(event)
+      return event
+    }
+    expect(select(document.querySelector("[contenteditable]")!).defaultPrevented).toBe(false)
+    expect(select(document.querySelector("b")!).defaultPrevented).toBe(true)
+  })
+
   it("leaves our own buttons over the page alone", () => {
     const host = document.createElement("read-frog")
     host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
