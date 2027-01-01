@@ -16,6 +16,7 @@ export interface SelectionRangeSnapshot {
 }
 
 export interface TextControlSelectionSnapshot {
+  element: HTMLInputElement | HTMLTextAreaElement
   value: string
   /** Null for input types without a selection API (e.g. email). */
   selectionStart: number | null
@@ -346,7 +347,7 @@ function readTextControlSelection(): TextControlSelectionSnapshot | null {
     return null
   }
 
-  return { value, selectionStart, selectionEnd }
+  return { element: control, value, selectionStart, selectionEnd }
 }
 
 // Whether a range in one tree holds furigana, or sits inside it.

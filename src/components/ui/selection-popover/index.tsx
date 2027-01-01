@@ -1,5 +1,6 @@
 "use client"
 
+import type { LookedUpText } from "./keep-above-window"
 import type { SelectionPopoverPlace } from "./use-selection-popover-layout"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { mergeProps } from "@base-ui/react/merge-props"
@@ -620,7 +621,7 @@ function SelectionPopoverContent({
   children,
   container,
   finalFocus,
-  lookedUpRange,
+  lookedUpText,
   render,
   ...props
 }: useRender.ComponentProps<"div"> &
@@ -631,7 +632,7 @@ function SelectionPopoverContent({
      * new one for each selection it takes: once the reader has scrolled the page, only that
      * brings the text back in sight.
      */
-    lookedUpRange?: Range | null
+    lookedUpText?: LookedUpText | null
     finalFocus?: DialogPrimitive.Popup.Props["finalFocus"]
   }) {
   const { instanceId, open, setOpen, setPinned, anchor, triggerElement, placeReaderRef } =
@@ -696,12 +697,13 @@ function SelectionPopoverContent({
 
   React.useEffect(() => {
     const shell = bodyElement?.closest<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
-    if (!shell || !lookedUpRange || !opensFromBottom()) return undefined
-    return keepAboveWindow(shell, lookedUpRange, holdsBottomEdge)
-  }, [bodyElement, holdsBottomEdge, lookedUpRange])
+    if (!shell || !lookedUpText || !opensFromBottom()) return undefined
+    return keepAboveWindow(shell, lookedUpText, holdsBottomEdge)
+  }, [bodyElement, holdsBottomEdge, lookedUpText])
 
-  // On a phone nothing in the selection UI can be selected (see insertShadowRootUIWrapperInto). The
-  // text in here can once it is pressed: no press tells of a handle dragged in from the page.
+  // On a phone nothing in the selection UI can be selected (see insertShadowRootUIWrapperInto), but
+  // for an error's request id. The text in here can once it is pressed: no press tells of a handle
+  // dragged in from the page.
   React.useEffect(() => {
     if (!bodyElement || !isPhoneOrTabletBrowser()) return undefined
     const takeSelecting = (event: PointerEvent) => {

@@ -173,7 +173,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const runIdRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
-  const { takeSelection, lookedUpRange } = useLookedUpText("translation", isOpen)
+  const { takeSelection, lookedUpText } = useLookedUpText("translation", isOpen)
   const selectionText = sourceText ?? activeSession?.selectionSnapshot.text ?? null
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
   // A fixed text keeps the passage only while the passage still holds it.
@@ -298,7 +298,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     notifySelectionLookup(session)
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)
-    takeSelection(session?.selectionSnapshot.ranges ?? [])
+    takeSelection(session?.selectionSnapshot)
     pendingOpenRequestRef.current = null
   }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen, takeSelection])
 
@@ -670,7 +670,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           key={popoverSessionKey}
           container={shadowWrapper ?? document.body}
           finalFocus={false}
-          lookedUpRange={lookedUpRange}
+          lookedUpText={lookedUpText}
         >
           <SelectionPopover.Header className="border-b">
             <SelectionToolbarTitleContent

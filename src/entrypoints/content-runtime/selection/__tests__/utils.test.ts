@@ -574,6 +574,7 @@ describe("text control selections", () => {
     )
 
     expect(snapshot?.textControl).toEqual({
+      element: textarea,
       value: "I has wrote this sentence badly.",
       selectionStart: 0,
       selectionEnd: 32,

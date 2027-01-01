@@ -10,17 +10,32 @@ vi.mock("@/components/ui/selection-popover/keep-above-window", () => ({
 }))
 
 function PinnedWindow() {
-  const { takeSelection, lookedUpRange } = useLookedUpText("action", true)
+  const { takeSelection, lookedUpText } = useLookedUpText("action", true)
   const lookUp = () => {
     const text = screen.getByText("winter").firstChild!
-    takeSelection([{ startContainer: text, startOffset: 0, endContainer: text, endOffset: 6 }])
+    takeSelection({
+      text: "winter",
+      ranges: [{ startContainer: text, startOffset: 0, endContainer: text, endOffset: 6 }],
+    })
+  }
+  // As in Firefox, which has no range for it.
+  const lookUpInTextBox = () => {
+    const element = screen.getByRole<HTMLInputElement>("textbox")
+    const { value } = element
+    takeSelection({
+      text: value,
+      ranges: [],
+      textControl: { element, value, selectionStart: 0, selectionEnd: value.length },
+    })
   }
   return (
     <>
       <p>winter</p>
+      <input defaultValue="cabins" />
       <button type="button" data-testid="look-up" onClick={lookUp} />
+      <button type="button" data-testid="look-up-in-text-box" onClick={lookUpInTextBox} />
       <SelectionPopover.Root open anchor={{ x: 0, y: 0 }}>
-        <SelectionPopover.Content lookedUpRange={lookedUpRange}>
+        <SelectionPopover.Content lookedUpText={lookedUpText}>
           <SelectionPopover.Body>The answer</SelectionPopover.Body>
         </SelectionPopover.Content>
       </SelectionPopover.Root>
@@ -43,6 +58,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.mocked(keepAboveWindow).mockClear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -52,8 +68,18 @@ it("keeps the text in sight anew when a pinned window is run on the same text ag
   render(<PinnedWindow />)
   fireEvent.click(screen.getByTestId("look-up"))
   fireEvent.click(screen.getByTestId("look-up"))
-  expect(vi.mocked(keepAboveWindow).mock.calls.map(([, range]) => String(range))).toEqual([
+  expect(vi.mocked(keepAboveWindow).mock.calls.map(([, { node }]) => node.textContent)).toEqual([
     "winter",
     "winter",
   ])
+})
+
+it("keeps text in sight that a text box holds", () => {
+  render(<PinnedWindow />)
+  const input = screen.getByRole("textbox")
+  input.getBoundingClientRect = () => new DOMRect(12, 300, 388, 42)
+  fireEvent.click(screen.getByTestId("look-up-in-text-box"))
+  const [, text] = vi.mocked(keepAboveWindow).mock.lastCall!
+  expect(text.node).toBe(input)
+  expect(text.measure()).toEqual({ top: 300, bottom: 342 })
 })

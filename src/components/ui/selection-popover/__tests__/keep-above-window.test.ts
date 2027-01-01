@@ -77,14 +77,12 @@ describe("keepAboveWindow", () => {
     holdsBottomEdge = () => true,
     into = document.body,
   }: { zoom?: number; holdsBottomEdge?: () => boolean; into?: HTMLElement } = {}) {
-    const shell = box(400, zoom)
-    const text = into.appendChild(document.createTextNode("winter"))
-    const range = document.createRange()
-    range.selectNodeContents(text)
-    range.getClientRects = () =>
-      [new DOMRect(20, TEXT_BOTTOM - 20, 60, 20)] as unknown as DOMRectList
-    stop = keepAboveWindow(shell, range, holdsBottomEdge)
-    return range
+    const text = {
+      node: into.appendChild(document.createTextNode("winter")),
+      measure: () => ({ top: TEXT_BOTTOM - 20, bottom: TEXT_BOTTOM }),
+    }
+    stop = keepAboveWindow(box(400, zoom), text, holdsBottomEdge)
+    return text
   }
 
   async function grow() {
@@ -123,15 +121,33 @@ describe("keepAboveWindow", () => {
     expect(page.scrollBy).not.toHaveBeenCalled()
   })
 
+  it("scrolls a part of the page only until the text is at its top, and the page for the rest", async () => {
+    const scroller = document.body.appendChild(box(300))
+    scroller.getBoundingClientRect = () => new DOMRect(0, 600, 412, 300)
+    scroller.style.overflowY = "auto"
+    Object.defineProperties(scroller, {
+      scrollHeight: { value: 2000 },
+      clientHeight: { value: 300 },
+    })
+    const scrollBy = vi.fn<(options?: ScrollToOptions | number) => void>()
+    scroller.scrollBy = scrollBy
+    open({ into: scroller })
+    await grow()
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 72, behavior: "smooth" })
+    expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 336 - 72, behavior: "smooth" })
+  })
+
   it.each([
     ["leaves the page behind something fixed to the screen", "fixed", false],
     ["scrolls the page for something sticky that still moves with it", "sticky", true],
   ])("%s", async (_, position, isMoving) => {
     const holder = document.body.appendChild(box(300))
     holder.style.position = position
-    const range = open({ into: holder })
-    range.getBoundingClientRect = () =>
-      new DOMRect(20, TEXT_BOTTOM - 20 - (isMoving ? page.scrollTop : 0), 60, 20)
+    const text = open({ into: holder })
+    text.measure = () => {
+      const bottom = TEXT_BOTTOM - (isMoving ? page.scrollTop : 0)
+      return { top: bottom - 20, bottom }
+    }
     await grow()
     await grow()
     expect(page.scrollTop).toBe(0)

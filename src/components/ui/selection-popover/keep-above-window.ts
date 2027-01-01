@@ -2,8 +2,19 @@ import { isKeyboardOverPage } from "./use-selection-popover-layout"
 
 /** Between the text and the window under it. */
 const TEXT_CLEARANCE_PX = 16
-/** The top of a long text stays on the screen, though its end doesn't come out then. */
+/**
+ * The top of the text stays in sight, on the screen and in each part that scrolls by itself. The end
+ * of a long one doesn't come out then.
+ */
 const TOP_CLEARANCE_PX = 8
+
+/** The page's text a window is about. Not a range: none says where the text in a text box is. */
+export interface LookedUpText {
+  /** The text itself, or its text box: what scrolls it is looked for from here. */
+  node: Node
+  /** How far it reaches on the screen now. Null while none of it is drawn. */
+  measure: () => { top: number; bottom: number } | null
+}
 
 interface Scroller {
   element: Element
@@ -43,11 +54,11 @@ function getScrollers(node: Node): Scroller[] {
 }
 
 /** Tried out, and taken back before anything is drawn. */
-function movesText(scroller: Element, range: Range, step: number): boolean {
+function movesText(scroller: Element, text: LookedUpText, step: number): boolean {
   const { scrollTop } = scroller
-  const before = range.getBoundingClientRect().top
+  const before = text.measure()?.top ?? 0
   scroller.scrollBy({ top: step, behavior: "instant" })
-  const after = range.getBoundingClientRect().top
+  const after = text.measure()?.top ?? 0
   scroller.scrollTo({ top: scrollTop, behavior: "instant" })
   return Math.abs(after - before) >= 1
 }
@@ -59,7 +70,7 @@ function movesText(scroller: Element, range: Range, step: number): boolean {
  */
 export function keepAboveWindow(
   shell: HTMLElement,
-  range: Range,
+  text: LookedUpText,
   holdsBottomEdge: () => boolean,
 ): () => void {
   const controller = new AbortController()
@@ -69,7 +80,7 @@ export function keepAboveWindow(
   const tried = new Map<Element, boolean>()
 
   const canMoveText = (scroller: Element, step: number): boolean => {
-    const moves = tried.get(scroller) ?? movesText(scroller, range, step)
+    const moves = tried.get(scroller) ?? movesText(scroller, text, step)
     tried.set(scroller, moves)
     return moves
   }
@@ -79,26 +90,26 @@ export function keepAboveWindow(
     // With the keyboard up, Firefox draws what is fixed to the window off by as much as a script
     // scrolls the page.
     if (!holdsBottomEdge() || isKeyboardOverPage()) return
-    const rects = [...range.getClientRects()].filter((rect) => rect.height > 0)
-    const first = rects[0]
-    const last = rects.at(-1)
-    if (!first || !last) return
+    const place = text.measure()
+    if (!place) return
 
     // Where the window ends up: it is still on its way there as it grows, or as the keyboard goes.
     const windowTop = window.innerHeight - shell.getBoundingClientRect().height
-    let missing = Math.min(
-      last.bottom + TEXT_CLEARANCE_PX - windowTop,
-      first.top - TOP_CLEARANCE_PX,
-    )
-    for (const { element: scroller, isMaybeBehind } of getScrollers(range.startContainer)) {
+    let { top } = place
+    let missing = Math.min(place.bottom + TEXT_CLEARANCE_PX - windowTop, top - TOP_CLEARANCE_PX)
+    for (const { element: scroller, isMaybeBehind } of getScrollers(text.node)) {
       if (missing < 1) return
+      const isPage = scroller === document.scrollingElement
       // Under CSS `zoom` an element scrolls by its own pixels, and the page by the screen's.
-      const zoom = scroller === document.scrollingElement ? 1 : (scroller.currentCSSZoom ?? 1)
+      const zoom = isPage ? 1 : (scroller.currentCSSZoom ?? 1)
       const left = (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) * zoom
-      const step = Math.min(missing, left)
+      // Further, and the text would be out at the top of what scrolls.
+      const room = isPage ? missing : top - TOP_CLEARANCE_PX - scroller.getBoundingClientRect().top
+      const step = Math.min(missing, left, room)
       if (step < 1 || (isMaybeBehind && !canMoveText(scroller, step / zoom))) continue
       scroller.scrollBy({ top: step / zoom, behavior: "smooth" })
       missing -= step
+      top -= step
     }
   }
 

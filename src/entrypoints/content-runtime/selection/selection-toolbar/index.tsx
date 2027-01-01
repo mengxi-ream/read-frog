@@ -365,10 +365,7 @@ export function SelectionToolbar() {
     }
 
     modalDialogHostControllerRef.current ??= createModalDialogHostController(root.host)
-    modalDialogHostControllerRef.current.placeForRanges(
-      ranges,
-      textControl ? getDeepActiveElement() : null,
-    )
+    modalDialogHostControllerRef.current.placeForRanges(ranges, textControl?.element ?? null)
   }, [])
 
   useEffect(
@@ -552,11 +549,7 @@ export function SelectionToolbar() {
         selectionPosition,
       )
       selectionBoundsRef.current = null
-      const focused = isByFinger && selectionSnapshot.textControl ? getDeepActiveElement() : null
-      const textBox =
-        focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement
-          ? focused
-          : null
+      const textBox = isByFinger ? selectionSnapshot.textControl?.element : undefined
       readTextBoxBoundsRef.current =
         textBox && tooltipContainerRef.current
           ? trackTextBoxSelection(textBox, tooltipContainerRef.current)
