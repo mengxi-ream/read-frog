@@ -17,23 +17,38 @@ import { configAtom, configFieldsAtomMap } from "./config"
 
 /** Undefined until it is read, null where the background has not started it off. */
 const phoneVisibilityAtom = atom<PageControlsVisibility | null | undefined>(undefined)
+/** Goes up with each change, also this page's own: one made while the answer is read is newer. */
+let version = 0
 phoneVisibilityAtom.onMount = (set) => {
-  let heard = false
   const unwatch = watchPhoneVisibility((visibility) => {
-    heard = true
+    version++
     set(visibility)
   })
-  void readPhoneVisibility().then(
-    (visibility) => {
-      // What was written while this was read is the newer one.
-      if (!heard) set(visibility)
-    },
-    () => {
-      if (!heard) set(null)
-    },
-  )
-  return unwatch
+  const read = async () => {
+    const readVersion = version
+    try {
+      const visibility = await readPhoneVisibility()
+      if (readVersion === version) set(visibility)
+    } catch {
+      set((current) => current ?? null)
+    }
+  }
+  // Firefox keeps a page for Back, and tells it nothing of what changes in the meantime.
+  const readOnReturn = () => {
+    if (document.visibilityState === "visible") void read()
+  }
+  void read()
+  document.addEventListener("visibilitychange", readOnReturn)
+  return () => {
+    unwatch()
+    document.removeEventListener("visibilitychange", readOnReturn)
+  }
 }
+
+type VisibilityPatch =
+  | Partial<ControlVisibility>
+  /** From what is stored: a page kept for Back can have an old list. */
+  | ((current: ControlVisibility) => Partial<ControlVisibility>)
 
 // Not shown before the phone has said, or a control hidden on it would flash as every page loads.
 const NOT_READ: ControlVisibility = { visible: false, hiddenSites: [] }
@@ -51,13 +66,16 @@ function createControlVisibilityAtom(
       }
       return getConfigVisibility(get(configAtom), control)
     },
-    async (get, set, patch: Partial<ControlVisibility>) => {
+    async (get, set, patch: VisibilityPatch) => {
+      const patchOf = (current: ControlVisibility) =>
+        typeof patch === "function" ? patch(current) : patch
       if (!isPhoneOrTabletBrowser()) {
-        await writeToConfig(set, patch)
+        await writeToConfig(set, patchOf(getConfigVisibility(get(configAtom), control)))
         return
       }
       const stored = (await readPhoneVisibility()) ?? getPhoneStart(get(configAtom))
-      const next = { ...stored, [control]: { ...stored[control], ...patch } }
+      const next = { ...stored, [control]: { ...stored[control], ...patchOf(stored[control]) } }
+      version++
       set(phoneVisibilityAtom, next)
       await writePhoneVisibility(next)
     },

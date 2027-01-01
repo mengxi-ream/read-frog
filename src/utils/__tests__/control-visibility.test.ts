@@ -76,6 +76,40 @@ describe("what a phone hides", () => {
     })
   })
 
+  it("follows what changed while the page was kept for Back, and adds to that", async () => {
+    await startPhoneVisibility(DEFAULT_CONFIG)
+    // The browser tells a page it keeps of no change.
+    const watch = vi.spyOn(storage, "watch").mockReturnValue(() => {})
+    const store = await mountedStore()
+    watch.mockRestore()
+    const hideOn = async (site: string) =>
+      store.set(controlVisibilityAtoms.floatingButton, ({ hiddenSites }) => ({
+        hiddenSites: [...hiddenSites, site],
+      }))
+    const own = await readPhoneVisibility()
+
+    await writePhoneVisibility({
+      ...own!,
+      floatingButton: { visible: true, hiddenSites: ["*.example.com"] },
+    })
+    await hideOn("*.example.org")
+    expect(await readPhoneVisibility()).toMatchObject({
+      floatingButton: { hiddenSites: ["*.example.com", "*.example.org"] },
+    })
+
+    await writePhoneVisibility({
+      ...own!,
+      floatingButton: { visible: false, hiddenSites: [] },
+    })
+    document.dispatchEvent(new Event("visibilitychange"))
+    await vi.waitFor(() =>
+      expect(store.get(controlVisibilityAtoms.floatingButton)).toEqual({
+        visible: false,
+        hiddenSites: [],
+      }),
+    )
+  })
+
   it("shows nothing until it is read, so what is hidden doesn't flash", async () => {
     await writePhoneVisibility({
       floatingButton: { visible: false, hiddenSites: [] },

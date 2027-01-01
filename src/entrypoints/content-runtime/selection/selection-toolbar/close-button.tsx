@@ -1,5 +1,5 @@
 import { IconX } from "@tabler/icons-react"
-import { useAtom, useSetAtom } from "jotai"
+import { useSetAtom } from "jotai"
 import { use, useState } from "react"
 import { addSitePattern, HideMenuItems } from "@/components/hide-menu-items"
 import {
@@ -17,7 +17,7 @@ import { hideSelectionToolbarUntilReloadAtom } from "./atoms"
 export const DropEvent = "rf-dropdown-change"
 
 export function CloseButton() {
-  const [{ hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.selectionToolbar)
+  const setVisibility = useSetAtom(controlVisibilityAtoms.selectionToolbar)
   const hideUntilReload = useSetAtom(hideSelectionToolbarUntilReloadAtom)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const shadowWrapper = use(ShadowWrapperContext)
@@ -63,7 +63,9 @@ export function CloseButton() {
           onHideOnSite={
             onPage
               ? (hostname) => {
-                  void setVisibility({ hiddenSites: addSitePattern(hiddenSites, hostname) })
+                  void setVisibility((current) => ({
+                    hiddenSites: addSitePattern(current.hiddenSites, hostname),
+                  }))
                 }
               : undefined
           }
