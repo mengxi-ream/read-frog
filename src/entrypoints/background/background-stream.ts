@@ -1185,8 +1185,9 @@ async function createHostedStructuredObjectPartStream(
 ): Promise<AsyncIterable<unknown>> {
   const { providerId, outputSchema, prompt, instructions, temperature, requestId } =
     serializablePayload
-  // The server runs only the built-in actions for a guest. Without a session
-  // cookie the reader is one, so it is said here, with no request to wait for.
+  // Without a session cookie the reader is a guest, who may run only the
+  // built-in actions. The server's own check does not replace this one: see
+  // `builtInAction`.
   if (serializablePayload.builtInAction === false && !(await mayBeSignedIn())) {
     throw withRequestErrorMeta(
       new BackgroundStreamError(

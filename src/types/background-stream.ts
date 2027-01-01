@@ -111,10 +111,11 @@ export type BackgroundStreamStructuredObjectSerializablePayload =
   BaseBackgroundStreamSerializablePayload & {
     outputSchema: BackgroundStructuredObjectOutputField[]
     /**
-     * Built-in AI only: whether the action is one of the extension's built-in
-     * ones. Guests may run only those on Built-in AI, and the server refuses
-     * the others without a session, so the background refuses one that is
-     * `false` without a request when the reader has no session cookie.
+     * Built-in AI only: whether the action's id is a built-in action's. A
+     * guest may run only those on Built-in AI, so the background refuses one
+     * that is `false` when the reader has no session cookie. The server tells
+     * built-in actions by their text, not by id, so it takes an unedited copy
+     * for the built-in action: only the background refuses that one.
      */
     builtInAction?: boolean
   }
