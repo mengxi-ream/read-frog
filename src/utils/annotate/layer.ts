@@ -4,6 +4,7 @@ import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-la
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import {
   ANNOTATION_HOST_ATTRIBUTE,
+  FINGER_BUTTON_END_PX,
   GLOSS_GAP_PX,
   HIT_PROBE_PX,
   LAYER_CSS,
@@ -106,6 +107,10 @@ function isOnText({ hitLines }: LayerEntry, { x, y }: Point): boolean {
     (line) =>
       x >= line.left && x <= line.right && y >= line.top && y <= line.bottom + UNDERLINE_OFFSET_PX,
   )
+}
+
+function isRemoveOut({ group }: LayerEntry): boolean {
+  return group.classList.contains("hover")
 }
 
 const NEIGHBOUR_GAP_PX = 6
@@ -241,8 +246,8 @@ export class AnnotationLayer {
   private readonly entries = new Map<string, LayerEntry>()
   private frame: number | null = null
   private listeners: AbortController | null = null
-  /** Where a finger last left the screen; null for a mouse. */
-  private finger: Point | null = null
+  /** Whose button the last finger came down on, if that was out then. Undefined after a mouse. */
+  private pressedOf: LayerEntry | null | undefined
 
   constructor(private readonly options: AnnotationLayerOptions) {}
 
@@ -318,6 +323,8 @@ export class AnnotationLayer {
       }
       return drawnOver
     }
+    const pageRight = document.documentElement.getBoundingClientRect().right
+    const isForFinger = container.classList.contains("touch")
     const blockRects = new Map<Element, DOMRect>()
     const clipBoxes = new Map<Element, LineRect>()
     const isShownAt = (block: Element, x: number, y: number) => {
@@ -454,6 +461,11 @@ export class AnnotationLayer {
         removeX = toX(textLeft + textWidth) + 2
         removeY = glossY - 0.5
       }
+      // Laid out even while it is hidden, a finger's button would make the page wider.
+      if (isForFinger) {
+        const end = toX(Math.max(pageRight, anchor.right))
+        removeX = Math.min(removeX, end - FINGER_BUTTON_END_PX)
+      }
       entry.remove.style.display = ""
       entry.remove.style.transform = `translate(${removeX}px, ${removeY}px)`
     }
@@ -500,8 +512,8 @@ export class AnnotationLayer {
     remove.addEventListener("click", (event) => {
       event.preventDefault()
       event.stopPropagation()
-      // Firefox gives the click of a tap on the text to the button which that tap brought out.
-      if (this.finger && !isPointIn(remove, this.finger)) return
+      // Not for the tap that brought it out, whose click can come to it too. A key's has no detail.
+      if (event.detail !== 0 && this.pressedOf !== undefined && this.pressedOf !== entry) return
       this.options.onRemove(record.id)
     })
     group.append(remove)
@@ -527,8 +539,10 @@ export class AnnotationLayer {
   // for a moment after it leaves: CSS :hover alone drops the instant the
   // pointer is in the gap between the gloss and the button.
   private bindHover(entry: LayerEntry, element: HTMLElement) {
-    element.addEventListener("pointerenter", () => this.showRemove(entry))
-    // A finger leaves as it lifts: a tap somewhere else is what takes the button away (tapAt).
+    // A finger enters as it lands and leaves as it lifts: for one, the button follows taps (tapAt).
+    element.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") this.showRemove(entry)
+    })
     element.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "touch") this.hideRemoveSoon(entry)
     })
@@ -574,11 +588,10 @@ export class AnnotationLayer {
    * the nearest thing it takes for a button.
    */
   private tapAt(event: PointerEvent) {
+    if (event.pointerType !== "touch") return
     const point = { x: event.clientX, y: event.clientY }
-    this.finger = event.pointerType === "touch" ? point : null
-    if (!this.finger) return
     for (const entry of this.entries.values()) {
-      const isOut = entry.group.classList.contains("hover")
+      const isOut = isRemoveOut(entry)
       const isOnIt =
         (isOut && isPointIn(entry.remove, point)) ||
         (entry.gloss !== null && isPointIn(entry.gloss, point)) ||
@@ -586,6 +599,18 @@ export class AnnotationLayer {
       if (isOnIt) this.showRemove(entry)
       else if (isOut) this.hideRemoveSoon(entry)
     }
+  }
+
+  private pressAt(event: PointerEvent) {
+    if (event.pointerType !== "touch") {
+      this.pressedOf = undefined
+      return
+    }
+    const point = { x: event.clientX, y: event.clientY }
+    this.pressedOf =
+      [...this.entries.values()].find(
+        (entry) => isRemoveOut(entry) && isPointIn(entry.remove, point),
+      ) ?? null
   }
 
   /**
@@ -706,6 +731,11 @@ export class AnnotationLayer {
     window.addEventListener("resize", relayout, { signal })
     document.addEventListener("scroll", relayout, { capture: true, passive: true, signal })
     document.addEventListener("pointermove", (event) => this.hoverAt(event), {
+      capture: true,
+      passive: true,
+      signal,
+    })
+    document.addEventListener("pointerdown", (event) => this.pressAt(event), {
       capture: true,
       passive: true,
       signal,

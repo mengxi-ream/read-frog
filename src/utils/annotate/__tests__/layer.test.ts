@@ -13,7 +13,12 @@ import {
   mergeLineRects,
   toneForColor,
 } from "../layer"
-import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, UNDERLINE_OFFSET_PX } from "../styles"
+import {
+  ANNOTATION_HOST_ATTRIBUTE,
+  FINGER_BUTTON_END_PX,
+  GLOSS_GAP_PX,
+  UNDERLINE_OFFSET_PX,
+} from "../styles"
 
 function rect(left: number, top: number, width: number, height: number) {
   return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect
@@ -288,28 +293,71 @@ describe("AnnotationLayer", () => {
       const remove = root.querySelector<HTMLElement>(".x")!
       vi.spyOn(remove, "getBoundingClientRect").mockReturnValue(rect(90, 80, 30, 30))
       const isOut = () => root.querySelector(".a")!.classList.contains("hover")
-      const lift = (x: number, y: number) => {
-        document.dispatchEvent(
-          Object.assign(new MouseEvent("pointerup", { clientX: x, clientY: y }), {
+      const point = (type: string, x: number, y: number, target: EventTarget = document) =>
+        target.dispatchEvent(
+          Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), {
             pointerType: "touch",
           }),
         )
+      /** Its click goes to the button, as it does where that came out under the finger. */
+      const tap = (x: number, y: number) => {
+        point("pointerdown", x, y)
+        point("pointerenter", x, y, root.querySelector(".g")!)
+        point("pointerup", x, y)
+        remove.dispatchEvent(new MouseEvent("click", { detail: 1 }))
         vi.advanceTimersByTime(1000)
       }
 
-      lift(60, 60)
-      // Firefox gives this very tap's click to the button that just came out.
-      remove.click()
+      tap(60, 60)
       expect(isOut()).toBe(true)
       expect(onRemove).not.toHaveBeenCalled()
 
-      lift(400, 400)
+      tap(400, 400)
       expect(isOut()).toBe(false)
 
-      lift(60, 60)
-      lift(100, 90)
-      remove.click()
+      // Just under the word's end, where the button comes out.
+      tap(95, 81)
+      expect(isOut()).toBe(true)
+      expect(onRemove).not.toHaveBeenCalled()
+
+      tap(100, 90)
       expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
+    })
+
+    it("removes for a key too, after a finger was elsewhere on the page", () => {
+      const onRemove = vi.fn<(id: string) => void>()
+      const root = layOut(1, (block) => [block], onRemove)
+      document.dispatchEvent(
+        Object.assign(new MouseEvent("pointerdown", { clientX: 400, clientY: 400 }), {
+          pointerType: "touch",
+        }),
+      )
+      root.querySelector(".x")!.dispatchEvent(new MouseEvent("click", { detail: 0 }))
+      expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
+    })
+
+    it("keeps a finger's button within the page, which it would widen", () => {
+      vi.stubGlobal("navigator", {
+        userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+      })
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      // The word ends at 100, its meaning at 85.
+      const placeIn = (pageWidth: number) => {
+        vi.spyOn(document.documentElement, "getBoundingClientRect").mockReturnValue(
+          rect(0, 0, pageWidth, 800),
+        )
+        const button = layOut(1, (block) => [block]).querySelector<HTMLElement>(".x")!
+        const x = Number(/translate\(([\d.]+)px/.exec(button.style.transform)![1])
+        layer!.dispose()
+        document.body.innerHTML = ""
+        return 10 + x + FINGER_BUTTON_END_PX
+      }
+      expect(placeIn(392)).toBe(85 + 2 + FINGER_BUTTON_END_PX)
+      expect(placeIn(104)).toBe(104)
+      // Text off the page's edge has widened it already.
+      expect(placeIn(60)).toBe(100)
     })
 
     // A `zoom: 1.5` or `transform: scale(1.5)` on <html> magnifies the layer

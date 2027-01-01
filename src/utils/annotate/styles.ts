@@ -61,6 +61,10 @@ export function removeAnnotationDocumentStyles(root: Document | ShadowRoot = doc
   documentStyles.removeFrom(root)
 }
 
+const FINGER_BUTTON_PX = 30
+/** How far the finger's remove button reaches past where it is placed. */
+export const FINGER_BUTTON_END_PX = 26
+
 /**
  * The layer's own styles, in its shadow root. The gloss takes the block's
  * text colour (`--c`), a little faded, so it reads on the page's own
@@ -229,9 +233,9 @@ export const LAYER_CSS = `
 }
 /* For a finger, bigger than the lines leave room for: it is out for one annotation at a time. */
 .touch .x {
-  width: 30px;
-  height: 30px;
-  margin: -8px 0 0 -4px;
+  width: ${FINGER_BUTTON_PX}px;
+  height: ${FINGER_BUTTON_PX}px;
+  margin: -8px 0 0 ${FINGER_BUTTON_END_PX - FINGER_BUTTON_PX}px;
   border-radius: 15px;
 }
 .touch .x svg {
