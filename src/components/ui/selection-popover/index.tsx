@@ -572,7 +572,7 @@ function SelectionPopoverShell({
       // a drag starts no selection to clear.
       enableUserSelectHack={false}
       // On a phone the handles would lie over the window's own buttons.
-      enableResizing={opensFromBottom() ? false : SELECTION_POPOVER_RESIZE_HANDLES}
+      enableResizing={isPhoneOrTabletBrowser() ? false : SELECTION_POPOVER_RESIZE_HANDLES}
       resizeHandleStyles={SELECTION_POPOVER_RESIZE_HANDLE_STYLES}
       resizeHandleWrapperClass={SELECTION_POPOVER_RESIZE_HANDLES_CLASS}
       onMouseDown={
