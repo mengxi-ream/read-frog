@@ -1,3 +1,4 @@
+import type { DirectionAround } from "../translation-attributes"
 import type { Config } from "@/types/config/config"
 import type { TransNode } from "@/types/dom"
 import {
@@ -343,7 +344,7 @@ export function applyInPlaceTextSwap(
   walkId: string,
   config: Config,
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
-  alignStart: boolean = false,
+  directionAround?: DirectionAround,
 ): void {
   const items: TranslationOnlySwapItem[] = []
   for (const { node, translatedValue } of plan.pairs) {
@@ -372,7 +373,7 @@ export function applyInPlaceTextSwap(
   }
   refreshTranslationOnlySwapRecordExpectedText(record)
 
-  const state = ensureTranslationOnlyAnchorState(anchor, config, getAnchorState, alignStart)
+  const state = ensureTranslationOnlyAnchorState(anchor, config, getAnchorState, directionAround)
   // A retranslation pass replaces its run's previous record — appending would
   // leave a dead record whose stale references keep flagging the anchor as
   // host-changed.
@@ -395,8 +396,7 @@ export function ensureTranslationOnlyAnchorState(
   anchor: HTMLElement,
   config: Config,
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
-  /** From `readDirectionAround`. */
-  alignStart: boolean = false,
+  directionAround?: DirectionAround,
 ): TranslationOnlyAnchorState {
   const existingState = getAnchorState(anchor)
   if (existingState) return existingState
@@ -412,8 +412,13 @@ export function ensureTranslationOnlyAnchorState(
   ]
   anchor.setAttribute(TRANSLATION_ONLY_ATTRIBUTE, "")
   setTranslationDirAndLang(anchor, config)
-  if (alignStart) anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
-  const state: TranslationOnlyAnchorState = { anchor, attributeAdjustments, swaps: [] }
+  if (directionAround?.alignStart) anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
+  const state: TranslationOnlyAnchorState = {
+    anchor,
+    attributeAdjustments,
+    directionAround,
+    swaps: [],
+  }
   registerTranslationOnlyAnchorState(state)
   return state
 }

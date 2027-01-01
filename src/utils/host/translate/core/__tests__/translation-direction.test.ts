@@ -42,6 +42,8 @@ const PRESET_CSS = readFileSync(
 const TEXT =
   "The first public version was released in October 2012, after two years of work in private."
 
+const PLACED_BULLET = `<style>p::before { content: "•"; display: block; position: absolute; }</style>`
+
 const into = (targetCode: LanguageTag) => ({
   ...DEFAULT_CONFIG,
   language: { ...DEFAULT_CONFIG.language, targetCode },
@@ -90,6 +92,25 @@ describe("the side a translation under its paragraph starts on", () => {
     const translation = paragraph.querySelector(`.${BLOCK_CONTENT_CLASS}`)!
     expect(getComputedStyle(translation).textAlign).toBe(textAlign)
   })
+
+  it("is what the user's own CSS says", async () => {
+    const paragraph = openPage('style="text-align:left"', `<p id="text">${TEXT}</p>`)
+    mockTranslateTextForPage.mockResolvedValue(`${TEXT} translated`)
+    const config = into("ar")
+    config.pageTranslation = {
+      ...config.pageTranslation,
+      translationNodeStyle: {
+        ...config.pageTranslation.translationNodeStyle,
+        isCustom: true,
+        customCSS: `[data-read-frog-custom-translation-style="custom"] { text-align: center; }`,
+      },
+    }
+
+    await translateNodesBilingualMode([paragraph], "walk", config)
+
+    const translation = paragraph.querySelector(`.${BLOCK_CONTENT_CLASS}`)!
+    expect(getComputedStyle(translation).textAlign).toBe("center")
+  })
 })
 
 describe("a translation in place of the page's text", () => {
@@ -105,6 +126,24 @@ describe("a translation in place of the page's text", () => {
     removeAllTranslatedWrapperNodes(document)
     flushBatchedOperations()
     expect(paragraph.outerHTML).toBe(before)
+  })
+
+  it.each([
+    ["its own, as its list marker does", "start", `<ul><li id="text">${TEXT}</li></ul>`],
+    [
+      "its own, in a list in a list",
+      "start",
+      `<ul><li><ul><li id="text">${TEXT}</li></ul></li></ul>`,
+    ],
+    ["the marker's, in a list item", "left", `<ul><li><p id="text">${TEXT}</p></li></ul>`],
+    ["that of a bullet that CSS places", "left", `${PLACED_BULLET}<p id="text">${TEXT}</p>`],
+  ])("starts on a side that is %s", async (_, textAlign, html) => {
+    // jsdom leaves the `match-parent` that a list item has; browsers give the side.
+    const side = "<style>li { text-align: left; }</style>"
+    const text = openPage('style="text-align:left"', side + html)
+    await translationOnly([text], "ar")
+    const { direction, textAlign: after } = getComputedStyle(text)
+    expect([direction, after]).toEqual(["rtl", textAlign])
   })
 
   // The plain text the model answers with here can't be put into the site's
@@ -135,6 +174,33 @@ describe("a translation in place of the page's text", () => {
       expect(getComputedStyle(wrapper()!).display).toBe("inline")
     })
 
+    // A block there would part the text from what stands beside it.
+    it.each([
+      ["a checkbox", `<label><input type="checkbox"> <span id="text">${MARKED}</span></label>`],
+      ["a list's marker", `<ul><li id="text">${MARKED}</li></ul>`],
+      ["a list's marker, in a <p>", `<ul><li><p id="text">${MARKED}</p></li></ul>`],
+      ["a <summary>'s triangle", `<details><summary id="text">${MARKED}</summary></details>`],
+      [
+        "what CSS puts before it",
+        `<style>p::before { content: "✓ "; }</style><p id="text">${MARKED}</p>`,
+      ],
+      ["a bullet that CSS places", `${PLACED_BULLET}<p id="text">${MARKED}</p>`],
+    ])("stays in the line beside %s", async (_, html) => {
+      await translationOnly([openPage("", html)], "ar")
+      expect(getComputedStyle(wrapper()!)).toMatchObject({ display: "inline", direction: "rtl" })
+    })
+
+    it.each([
+      ["a list has no markers", `<ul style="list-style: none"><li id="text">${MARKED}</li></ul>`],
+      [
+        "CSS only clears floats",
+        `<style>p::after { content: ""; display: table; }</style><p id="text">${MARKED}</p>`,
+      ],
+    ])("gets lines of its own where %s", async (_, html) => {
+      await translationOnly([openPage("", html)], "ar")
+      expect(getComputedStyle(wrapper()!).display).toBe("block")
+    })
+
     it.each([
       ["runs the same way", "", "zh-Hans"],
       ["is a row of the site's own layout", "display:flex", "ar"],
@@ -159,20 +225,33 @@ describe("a translation in place of the page's text", () => {
   })
 
   // A read after a write restyles the page: see translation-modes-style-reads.test.ts.
-  it("reads no style while translations go in", async () => {
-    const paragraphs = [`<p id="text">${TEXT}</p>`, `<p>A <b>high-level</b> language.</p>`]
-    openPage('style="text-align:left"', paragraphs.join(""))
-    await Promise.all(
-      [...document.querySelectorAll("p")].map((paragraph) =>
-        translateNodeTranslationOnlyMode([paragraph], "walk", into("ar")),
-      ),
-    )
-    const read = vi.spyOn(window, "getComputedStyle")
+  it.each([
+    ["for the first time", [["ترجمة", 2]]],
+    [
+      "over ones that needed no wrapper",
+      [
+        ["لغة <b>عالية المستوى</b>.", 0],
+        ["ترجمة", 2],
+      ],
+    ],
+  ] as const)("reads no style while translations go in %s", async (_, passes) => {
+    const marked = "<p>A <b>high-level</b> language.</p>"
+    openPage('style="text-align:left"', `<p id="text">${TEXT}</p>${marked}${marked}`)
+    for (const [answer, wrappers] of passes) {
+      mockTranslateTextForPage.mockResolvedValue(answer)
+      await Promise.all(
+        [...document.querySelectorAll("p")].map((paragraph) =>
+          translateNodeTranslationOnlyMode([paragraph], answer, into("ar")),
+        ),
+      )
+      const read = vi.spyOn(window, "getComputedStyle")
 
-    flushBatchedOperations()
+      flushBatchedOperations()
 
-    expect(read).not.toHaveBeenCalled()
-    read.mockRestore()
+      expect(read).not.toHaveBeenCalled()
+      read.mockRestore()
+      expect(document.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)).toHaveLength(wrappers)
+    }
     expect(getComputedStyle(wrapper()!).display).toBe("block")
   })
 })

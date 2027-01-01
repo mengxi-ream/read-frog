@@ -28,6 +28,11 @@
 
 /* Runs the other way than the page's text, and starts on the other side: see `readDirectionAround`. */
 [data-read-frog-align-start] {
+  text-align: start;
+}
+
+/* On an element of the page's, over the rule it has from the page. */
+[data-read-frog-translation-only][data-read-frog-align-start] {
   text-align: start !important;
 }
 
