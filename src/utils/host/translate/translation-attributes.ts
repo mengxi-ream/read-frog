@@ -29,7 +29,7 @@ export interface DirectionAround {
 export function readDirectionAround(
   place: Element,
   config: Config,
-  /** Whether it did before an element around `place` got the `dir` that `place` has from it now. */
+  /** Whether it did before `place`, or an element around it, got the `dir` it has now. */
   wasOpposed = false,
 ): DirectionAround {
   const { direction, textAlign } = window.getComputedStyle(place)
@@ -107,14 +107,20 @@ function holdsMoreThan(parent: Element, nodes: readonly Node[]): boolean {
   })
 }
 
-/** Whether the text of `nodes` is too long for one line. */
+/**
+ * Whether the text of `nodes` is too long for one line. Its boxes are as high as its font, not as
+ * its lines: where those are set close together, as in headlines, a box begins above the end of the
+ * one before it. So the next line is where the middle of a box is below the first one.
+ */
 function wraps(nodes: readonly Node[]): boolean {
   const range = getOwnerDocument(nodes[0]!).createRange()
   let first: DOMRect | undefined
   const goesOn = (node: Node): boolean => {
     if (isTextNode(node)) {
       range.selectNodeContents(node)
-      return [...range.getClientRects()].some((box) => box.top >= (first ??= box).bottom)
+      return [...range.getClientRects()].some(
+        (box) => (box.top + box.bottom) / 2 >= (first ??= box).bottom,
+      )
     }
     // What only a screen reader gets is in a box of one pixel, a word on each line.
     return isHTMLElement(node) && node.offsetWidth !== 1 && [...node.childNodes].some(goesOn)

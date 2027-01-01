@@ -209,6 +209,27 @@ describe("a translation in place of the page's text", () => {
     expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", "left"])
   })
 
+  // As in headlines: a box is as high as its font, and its line may be lower.
+  it("is in two lines, though these are set close together", async () => {
+    layOut(() => [new DOMRect(0, 0, 300, 47), new DOMRect(0, 40, 200, 47)])
+    const text = openPage('style="text-align:left"', `<h2 id="text">${TEXT}</h2>`)
+    await translationOnly([text], "ar")
+    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", "start"])
+  })
+
+  it.each([
+    ["stays from left to right", "ltr", "<pre>ls</pre>", "ترجمة<pre>ls</pre>"],
+    ["does so in our wrapper", "ltr", "<pre>ls</pre>", "<i>ترجمة</i><pre>ls</pre>"],
+    ["is as its own `dir` says", "rtl", '<pre dir="rtl">ls</pre>', 'ترجمة<pre dir="rtl">ls</pre>'],
+    ["is as the page says", "rtl", "<pre>ls</pre>", "ترجمة<pre>ls</pre>", "pre{direction:rtl}"],
+  ])("runs its own way, and code in it %s", async (_, direction, code, answer, css = "") => {
+    mockTranslateTextForPage.mockResolvedValue(answer)
+    const text = openPage("", `<style>${css}</style><div id="text">${TEXT}${code}</div>`)
+    await translationOnly([...text.childNodes], "ar")
+    expect(getComputedStyle(wrapper() ?? text).direction).toBe("rtl")
+    expect(getComputedStyle(text.querySelector("pre")!).direction).toBe(direction)
+  })
+
   const LEFT = 'style="text-align:left"'
 
   // A run ends at a <br> or a block.
@@ -307,6 +328,17 @@ describe("a translation in place of the page's text", () => {
       removeAllTranslatedWrapperNodes(document)
       flushBatchedOperations()
       expect(paragraph.outerHTML).toBe(before)
+    })
+
+    // Wikipedia's site rule, and others: off screen, a block would have no height.
+    it("keeps its height where a site rule says `content-visibility: auto`", async () => {
+      const rule = `<style>.${CONTENT_WRAPPER_CLASS} { content-visibility: auto; }</style>`
+      await translationOnly([openPage("", `${rule}<p id="text">${MARKED}</p>`)], "ar")
+      const { display } = getComputedStyle(wrapper()!)
+      expect([display, wrapper()!.style.getPropertyValue("content-visibility")]).toEqual([
+        "block",
+        "visible",
+      ])
     })
 
     it("stays in the line where the block holds more", async () => {

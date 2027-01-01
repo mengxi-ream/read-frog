@@ -1187,8 +1187,13 @@ async function translateTranslationOnlyRun(
       // permanently stale — drop them.
       if (swapAnchor) dropTranslationOnlySwapRecordsForNodes(swapAnchor, transNodes)
       translatedWrapperNode.style.display = wrapperDisplay
-      if (wrapperDisplay === "block" && directionAround.alignStart) {
-        translatedWrapperNode.setAttribute(ALIGN_START_ATTRIBUTE, "")
+      if (wrapperDisplay === "block") {
+        // Some site rules say `auto` for the wrapper: a block off screen has no height then, and
+        // is cut at its edges.
+        translatedWrapperNode.style.setProperty("content-visibility", "visible")
+        if (directionAround.alignStart) {
+          translatedWrapperNode.setAttribute(ALIGN_START_ATTRIBUTE, "")
+        }
       }
       diagnosis.translated()
     })
