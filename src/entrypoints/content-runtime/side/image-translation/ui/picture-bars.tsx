@@ -59,6 +59,8 @@ function PictureBarPortal(props: BarProps) {
         !isOut &&
           "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100",
       )}
+      onPointerEnter={() => controller.barEntered(id)}
+      onFocus={() => controller.barEntered(id)}
       // The site keeps the focus.
       onMouseDown={(event) => event.preventDefault()}
     >

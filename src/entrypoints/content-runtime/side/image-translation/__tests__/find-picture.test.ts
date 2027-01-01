@@ -62,6 +62,22 @@ describe("the picture at a point", () => {
     expect(layOut(html, LETS_THROUGH)?.className).toBe("sharp")
   })
 
+  // A glow or a grain behind a section would bring the buttons out wherever the pointer rests.
+  const BEHIND = `<div><div class="through"><div><img class="pattern"></div></div></div>`
+  const SECTION = new DOMRect(0, 0, 1280, 900)
+  it.each([
+    ["behind a far larger section", `<main id="main">${BEHIND}</main>`, { main: SECTION }, false],
+    ["behind a text", `<main id="main">${BEHIND}<p id="text">Words</p></main>`, {}, false],
+    [
+      "under a text, where the site says what it shows",
+      `<main id="main">${BEHIND.replace("<img", `<img alt="A map"`)}<p id="text">Words</p></main>`,
+      {},
+      true,
+    ],
+  ])("is or isn't one that lets the pointer through %s", (_name, html, boxes, isFound) => {
+    expect(layOut(html, LETS_THROUGH, boxes)?.className).toBe(isFound ? "pattern" : undefined)
+  })
+
   const LAYER = `content: ""; position: absolute`
   const BELOW = new DOMRect(10, 320, 90, 30)
   it.each([

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PictureController, PictureSnapshot } from "../../controller"
-import { cleanup, render, waitFor } from "@testing-library/react"
+import { act, cleanup, render, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { createSurface } from "../../surface"
 import { PictureUi } from "../picture-ui"
@@ -49,7 +49,8 @@ it.each([
     menu: { image: document.createElement("img"), point: { x: 0, y: 0 }, wayIn: "popup" },
     picking: false,
   } as unknown as PictureSnapshot
-  const controller = { subscribe: () => () => {}, getSnapshot: () => snapshot }
+  const start = vi.fn<() => void>()
+  const controller = { subscribe: () => () => {}, getSnapshot: () => snapshot, start }
   render(<PictureUi controller={controller as unknown as PictureController} />)
   await waitFor(() => {
     const popovers = surface.root.querySelectorAll("[data-slot=popover-content]")
@@ -60,5 +61,44 @@ it.each([
   expect(surface.root.textContent).toContain(text.source)
   for (const word of [text.source, text.text]) expect(readAsPage()).not.toContain(word)
   expect(document.querySelector("[role=menuitem]")).toBeNull()
+
+  // A script may get hold of a node in there, and press or click it.
+  for (const element of surface.root.querySelectorAll<HTMLElement>("[data-selectable] *")) {
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+  }
+  expect(surface.root.querySelector("[data-selectable=on]")).toBeNull()
+  surface.root.querySelector<HTMLElement>("[role=menuitem]")!.click()
+  expect(start).not.toHaveBeenCalled()
+  surface.remove()
+})
+
+it.each([
+  ["upgrade", { kind: "upgrade", translation: "standard", plan: "free" }],
+  ["quota", { kind: "quota", plan: "ultra", limitPages: 10, resetAt: null, short: null }],
+])("gives the focus back to the page once the %s dialog closes", async (_name, dialog) => {
+  phoneMock.mockReturnValue(false)
+  const box = document.createElement("textarea")
+  document.body.append(box)
+  box.focus()
+  const surface = createSurface(null, () => {})
+  let snapshot = { pictures: [], surface, plan: "free", dialog, picking: false }
+  let changed = () => {}
+  const closeDialog = () => {
+    snapshot = { ...snapshot, dialog: null as never }
+    changed()
+  }
+  const controller = {
+    subscribe: (listener: () => void) => {
+      changed = listener
+      return () => {}
+    },
+    getSnapshot: () => snapshot,
+    closeDialog,
+  }
+  render(<PictureUi controller={controller as unknown as PictureController} />)
+  const host = (surface.root.getRootNode() as ShadowRoot).host
+  await waitFor(() => expect(document.activeElement).toBe(host))
+  act(closeDialog)
+  await waitFor(() => expect(document.activeElement).toBe(box))
   surface.remove()
 })

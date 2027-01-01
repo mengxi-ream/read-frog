@@ -132,11 +132,13 @@ export async function translatePicture(
   request: Extract<ImageTranslationPortRequest, { type: "translate" }>,
   signal: AbortSignal,
   tab?: Browser.tabs.Tab,
-): Promise<{ result: ImageTranslationResult } | { failure: ImageTranslationFailure }> {
-  const { kind, source, targetLanguage } = request
+): Promise<
+  { result: ImageTranslationResult; isSeeThrough: boolean } | { failure: ImageTranslationFailure }
+> {
+  const { kind, source, behind, targetLanguage } = request
   let prepared
   try {
-    prepared = await preparePicture(source, signal, tab)
+    prepared = await preparePicture(source, behind, signal, tab)
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof MangaSkippedPageError) return { failure: { kind: "unsupported" } }
@@ -144,14 +146,15 @@ export async function translatePicture(
   }
   signal.throwIfAborted()
 
-  const { fingerprint, page } = prepared
+  const { fingerprint, page, isSeeThrough } = prepared
   const asked = { kind, fingerprint, targetLanguage }
   // Base64 takes four characters for three bytes.
   let withImage = (page.data.length * 3) / 4 <= SEND_AT_ONCE_BYTES
   let deadline: number | null = null
   for (;;) {
     try {
-      return { result: await ask(withImage ? { ...asked, image: page.data } : asked, signal) }
+      const result = await ask(withImage ? { ...asked, image: page.data } : asked, signal)
+      return { result, isSeeThrough }
     } catch (error) {
       if (!(error instanceof ImageCallError)) throw error
       const { failure } = error

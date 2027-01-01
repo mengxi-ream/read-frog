@@ -276,7 +276,10 @@ function isFetchable(address: string): boolean {
 
 /** What the background needs to fetch a picture of the page's at `url`. */
 function pictureAddress(url: string, image?: HTMLImageElement): MangaPictureAddress {
-  return { url, page: window.location.origin, referrer: refererFor(url, image) }
+  const { origin, protocol } = window.location
+  // Firefox has no origin for a local page, only "null".
+  const page = protocol === "file:" ? "file://" : origin
+  return { url, page, referrer: refererFor(url, image) }
 }
 
 /** A file its reader drew a canvas from, as base64: the recorder's copy, or the background's. */

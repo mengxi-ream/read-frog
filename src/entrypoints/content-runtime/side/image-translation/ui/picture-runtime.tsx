@@ -25,10 +25,16 @@ export function PictureRuntime() {
     gate.update({ config, pageTranslated, mangaOn })
   }, [gate, config, pageTranslated, mangaOn])
 
+  // The background says it again until someone listens, also while this isn't known yet.
+  const isOn = useSyncExternalStore(gate.subscribe, gate.getIsOn, gate.getIsOn)
   useEffect(() => {
-    const removeMenuListener = onMessage("translatePictureFromContextMenu", ({ data }) =>
+    if (!isOn) return undefined
+    return onMessage("translatePictureFromContextMenu", ({ data }) =>
       gate.translateFromContextMenu(data.kind, data.address, data.inFrame),
     )
+  }, [gate, isOn])
+
+  useEffect(() => {
     const removePickListener = onMessage("startPicturePicking", () => gate.startPicking("popup"))
     setPictureActions({
       hotkeyPictureAt: gate.hotkeyPictureAt,
@@ -36,7 +42,6 @@ export function PictureRuntime() {
       openPictureMenuAt: gate.openMenuAt,
     })
     return () => {
-      removeMenuListener()
       removePickListener()
       setPictureActions(null)
       gate.dispose()

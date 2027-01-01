@@ -29,6 +29,7 @@ const {
         image: HTMLImageElement,
         kind: string,
         language: string,
+        behind: readonly string[],
         signal: AbortSignal,
       ) => Promise<PictureAnswer>
     >(),
@@ -143,6 +144,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(() => {
   document.body.replaceChildren()
+  document.elementsFromPoint = () => []
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -166,6 +168,8 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.gateChanged(null, false)
+  document.body.removeAttribute("style")
+  Reflect.deleteProperty(document, "elementsFromPoint")
   vi.unstubAllGlobals()
 })
 
@@ -174,7 +178,7 @@ describe("a translation on its way", () => {
     const run = underWay()
     controller.start(addPicture(), "standard", "context_menu")
     await started()
-    const signal = translateMock.mock.calls[0]![3]
+    const signal = translateMock.mock.calls[0]![4]
     controller.cancel(controller.getSnapshot().pictures[0]!.id)
     expect(signal.aborted).toBe(true)
 
@@ -191,7 +195,7 @@ describe("a translation on its way", () => {
     await started()
     controller.start(image, "advanced", "context_menu")
     await started(2)
-    expect(translateMock.mock.calls[0]![3].aborted).toBe(true)
+    expect(translateMock.mock.calls[0]![4].aborted).toBe(true)
 
     second.answer(REDRAWN)
     await settle()
@@ -237,6 +241,24 @@ describe("a kind the reader has seen", () => {
       await vi.waitFor(() => expect(bar()).toEqual({ type: "done", kind }))
     }
     expect(translateMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ["is asked for again on a page that went dark, where that shows through", true, 2],
+    ["is not where nothing shows through", false, 1],
+  ])("%s", async (_name, isSeeThrough, times) => {
+    translateMock.mockResolvedValue({ ...answered(STANDARD), isSeeThrough })
+    const image = addPicture()
+    for (const color of ["rgb(255, 255, 255)", "rgb(13, 17, 23)"]) {
+      document.body.style.backgroundColor = color
+      controller.start(image, "standard", "context_menu")
+      await vi.waitFor(() => expect(bar()?.type).toBe("done"))
+      controller.restore(controller.getSnapshot().pictures[0]!.id)
+    }
+    expect(translateMock).toHaveBeenCalledTimes(times)
+    expect(translateMock.mock.calls.map((call) => call[3])).toEqual(
+      [["rgb(255, 255, 255)"], ["rgb(13, 17, 23)"]].slice(0, times),
+    )
   })
 })
 
@@ -498,6 +520,19 @@ it("gives the page back once a translation starts while the reader picks a pictu
   await settle()
 })
 
+it("counts a picture the reader picked as that, though the buttons were on it already", async () => {
+  const image = addPicture()
+  controller.togglePicking("floating_button")
+  controller.offer(image, "picture_buttons")
+  image.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }))
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.startById(controller.getSnapshot().pictures[0]!.id, "standard")
+  await settle()
+  expect(trackMock).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ surface: "floating_button" }),
+  )
+})
+
 it("goes by where the pointer is now, not where it left the last picture", async () => {
   const [first, second] = [addPicture(), addPicture("https://site.example/b.png")]
   holdsMock.mockImplementation((image, { x }) => x === (image === first ? 1 : 2))
@@ -530,6 +565,32 @@ function addHolder() {
   document.body.append(holder)
   return { holder, fullscreen }
 }
+
+// Under it, the × of the hint is out of reach, and a phone has no Escape.
+it("has the way out of picking over what the site opens meanwhile", async () => {
+  controller.togglePicking("popup")
+  expect(controller.getSnapshot().surface?.holder).toBeNull()
+  const { holder } = addHolder()
+  const inside = document.createElement("div")
+  holder.attachShadow({ mode: "open" }).append(inside)
+  document.elementsFromPoint = () => [controller.getSnapshot().surface!.root, holder]
+  holder.shadowRoot!.elementsFromPoint = () => [inside, holder]
+  await vi.waitFor(() => expect(controller.getSnapshot().surface?.holder).toBe(holder))
+  Reflect.deleteProperty(document, "fullscreenElement")
+})
+
+it("has a button's hint where the site shows the picture again", async () => {
+  const { holder, fullscreen } = addHolder()
+  const image = addPicture()
+  holder.append(image)
+  controller.offer(image, "picture_buttons")
+  fullscreen.mockReturnValue(null)
+  await vi.waitFor(() => expect(controller.getSnapshot().surface?.holder).toBeNull())
+  fullscreen.mockReturnValue(holder)
+  controller.barEntered(controller.getSnapshot().pictures[0]!.id)
+  expect(controller.getSnapshot().surface?.holder).toBe(holder)
+  Reflect.deleteProperty(document, "fullscreenElement")
+})
 
 it("leaves no list or original behind as what is drawn goes somewhere else", async () => {
   const { holder } = addHolder()

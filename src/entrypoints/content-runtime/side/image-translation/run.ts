@@ -17,7 +17,7 @@ import { captureMangaPage } from "../manga/capture"
 const PING_MS = 20_000
 
 export type PictureAnswer =
-  | { result: ImageTranslationResult }
+  | { result: ImageTranslationResult; isSeeThrough: boolean }
   | { failure: ImageTranslationFailure }
 
 /** A port that answers one request at a time, and `failed` once it is gone. */
@@ -33,9 +33,7 @@ function openPort(signal: AbortSignal) {
     isGone = true
     answer({ failure: { kind: "failed" } })
   }
-  port.onMessage.addListener((message: ImageTranslationPortResponse) =>
-    answer(message.type === "result" ? { result: message.result } : { failure: message.failure }),
-  )
+  port.onMessage.addListener((message: ImageTranslationPortResponse) => answer(message))
   port.onDisconnect.addListener(lost)
   const post = (message: ImageTranslationPortRequest) => {
     try {
@@ -70,6 +68,7 @@ export async function translateImage(
   image: HTMLImageElement,
   kind: ImageTranslationKind,
   targetLanguage: LanguageTag,
+  behind: readonly string[],
   signal: AbortSignal,
 ): Promise<PictureAnswer> {
   // One the reader points at may still be on its way.
@@ -91,7 +90,7 @@ export async function translateImage(
         return { failure: { kind: "unreadable", reason, status } }
       }
       const { source } = capture
-      const answer = await port.ask({ type: "translate", kind, source, targetLanguage })
+      const answer = await port.ask({ type: "translate", kind, source, behind, targetLanguage })
       if ("result" in answer || answer.failure.kind !== "unreadable") return answer
       failure ??= answer.failure
       method = capture.method

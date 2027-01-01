@@ -43,8 +43,8 @@ export type SelectionMenuAction =
   | { kind: "customAction"; actionId: string; selectionText: string }
 
 /**
- * What the item picked asks for, or null for the page's item and for a menu with no text: the
- * browser's text for the selection, trimmed.
+ * What the item picked asks for, or null for an item of the page's or a picture's, and for a menu
+ * with no text: the browser's text for the selection, trimmed.
  */
 export function getSelectionMenuAction(
   menuItemId: string | number,

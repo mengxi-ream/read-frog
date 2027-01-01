@@ -14,6 +14,7 @@ import { logInUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
+import { isFocusOurs } from "@/utils/shadow-root"
 import { FREE_BENEFITS, formatPages, OFFERED_PAGES } from "../../manga/ui/manga-dialog"
 import { useSurface } from "./use-surface"
 
@@ -79,6 +80,7 @@ export function UpgradeDialog({
         forceRenderOverlay
         ref={popupRef}
         initialFocus={popupRef}
+        finalFocus={() => isFocusOurs(surface)}
       >
         <DialogHeader>
           <DialogTitle className="pr-4 leading-snug">

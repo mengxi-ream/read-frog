@@ -26,11 +26,13 @@ import { canBuyCreditPack } from "@/utils/credit-packs"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
 import { IMAGE_REDRAW_MAX_ASPECT } from "@/utils/image-translation/contract"
+import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { store } from "../atoms"
 import { pageKey } from "../manga/capture"
-import { isInTopLayer, ownSize, topLayerAround } from "../manga/page-geometry"
+import { elementsAt, isInTopLayer, ownSize, topLayerAround } from "../manga/page-geometry"
+import { colorsBehind } from "./colors-behind"
 import { isClickOn, pictureAt, POINTED_MIN_SIZE } from "./find-picture"
 import { ImageOverlay } from "./overlay"
 import { isTooDense, passageAt, passageBox, preparePicture, releasePicture } from "./render"
@@ -77,6 +79,10 @@ const PRESS_EVENTS = [
 ] as const
 
 const NARROW_PX = 290
+/** The hint shown while picking is this far down the window, at its middle (ui/pick-layer.tsx). */
+const PICK_HINT_Y = 32
+/** The site may open something over it meanwhile. */
+const LOOK_AGAIN_MS = 250
 
 /** One line in the bar, for what there is no translation for. */
 export type PictureNote =
@@ -131,7 +137,7 @@ export interface PictureSnapshot {
   pictures: readonly PictureView[]
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
-  /** What all but the bars is drawn in; null while there is nothing to draw. */
+  /** What all but the bars is drawn in; null until the first picture, and after a reset. */
   surface: Surface | null
   /** Undefined until it is known; null for someone who isn't signed in. */
   plan: Plan | null | undefined
@@ -196,6 +202,13 @@ const FAILURE_REASONS: Partial<Record<ImageTranslationFailure["kind"], Analytics
   failed: "provider_error",
 }
 
+/** A translation to show again without asking for it. */
+interface Kept {
+  result: ImageTranslationResult
+  /** The colours behind the picture that it is for; null where none showed through. */
+  behind: string | null
+}
+
 /** What the bar says of a picture that couldn't be read, and what analytics does. */
 const UNREADABLE: Record<
   MangaReadFailure["reason"],
@@ -210,7 +223,7 @@ export class PictureController {
   private config: Config | null = null
   private hasButtons = false
   private pictures = new Map<HTMLImageElement, Picture>()
-  private results = new Map<string, ImageTranslationResult>()
+  private results = new Map<string, Kept>()
   private nextId = 0
   private listeners = new Set<() => void>()
   private snapshot: PictureSnapshot
@@ -339,6 +352,15 @@ export class PictureController {
     event.preventDefault()
     event.stopImmediatePropagation()
     this.closeTop()
+  }
+
+  /**
+   * The pointer came to a picture's bar: a button's hint shows where the picture is seen. The site
+   * may have closed the dialog with the picture in it since, and opened it again.
+   */
+  barEntered(id: string) {
+    const picture = this.find(id)
+    if (picture && !this.closeTop && !this.picking) this.follow(picture.image)
   }
 
   /** A bar was drawn: it may be wider than the last one. */
@@ -472,7 +494,11 @@ export class PictureController {
   /** Brings the two buttons out on a picture, unless something of ours is on it already. */
   offer(image: HTMLImageElement, wayIn: WayIn) {
     const existing = this.pictures.get(image)
-    if (existing && barOf(existing)) return
+    if (existing && barOf(existing)) {
+      // The buttons came by themselves while the pointer was on its way to click.
+      if (wayIn !== "picture_buttons") existing.wayIn = wayIn
+      return
+    }
     const picture = this.attach(image, wayIn)
     if (!picture) return
     picture.offered = true
@@ -573,10 +599,12 @@ export class PictureController {
     picture.run = run
     const isCurrent = () => picture.run === run && this.pictures.get(picture.image) === picture
     const targetLanguage = this.targetLanguage
+    const colors = colorsBehind(picture.image)
 
     const kept = this.results.get(resultKey(kind, targetLanguage, picture.key))
-    if (kept) {
-      const isShown = await this.show(picture, run, kept, targetLanguage).catch(() => false)
+    // A site may have gone from light to dark since.
+    if (kept && (kept.behind === null || kept.behind === colors.join())) {
+      const isShown = await this.show(picture, run, kept.result, targetLanguage).catch(() => false)
       if (isShown || !isCurrent()) return
     }
     if (kind === "advanced" && isTooLong(picture.image)) {
@@ -595,6 +623,7 @@ export class PictureController {
       picture.image,
       kind,
       targetLanguage,
+      colors,
       run.abort.signal,
     ).catch((error: unknown) => {
       if (!run.abort.signal.aborted) log.error("Could not translate a picture", { error })
@@ -605,8 +634,11 @@ export class PictureController {
       this.onFailure(picture, run, answer.failure)
       return
     }
-    const { result } = answer
-    this.keepResult(resultKey(kind, targetLanguage, picture.key), result)
+    const { result, isSeeThrough } = answer
+    this.keepResult(resultKey(kind, targetLanguage, picture.key), {
+      result,
+      behind: isSeeThrough ? colors.join() : null,
+    })
     try {
       if (!(await this.show(picture, run, result, targetLanguage))) return
     } catch (error) {
@@ -653,9 +685,9 @@ export class PictureController {
     return true
   }
 
-  private keepResult(key: string, result: ImageTranslationResult) {
+  private keepResult(key: string, kept: Kept) {
     this.results.delete(key)
-    this.results.set(key, result)
+    this.results.set(key, kept)
     if (this.results.size > MAX_CACHED_RESULTS) {
       this.results.delete(this.results.keys().next().value!)
     }
@@ -948,9 +980,10 @@ export class PictureController {
     }
     const stop = new AbortController()
     this.picking = { wayIn, stop }
-    // Only what is in a site's modal dialog can be clicked while it is open.
-    const dialogs = [...document.querySelectorAll("dialog[open]")]
-    this.moveInto(dialogs.findLast(isInTopLayer) ?? null)
+    const follow = () => this.moveInto(topLayerAtHint())
+    follow()
+    const timer = setInterval(follow, LOOK_AGAIN_MS)
+    stop.signal.addEventListener("abort", () => clearInterval(timer))
     const options = { capture: true, signal: stop.signal }
     let released: Point | null = null
     window.addEventListener(
@@ -1174,6 +1207,19 @@ function barOf({ run, note, shown, offered }: Picture): PictureBar | null {
   if (note) return { type: "note", note, action: NOTE_ACTIONS[note] ?? null }
   if (shown) return { type: "done", kind: shown.kind }
   return offered ? { type: "offer" } : null
+}
+
+/**
+ * What the browser shows above the page where the hint of picking goes: under a dialog or a menu of
+ * the site's, its button couldn't be reached, and every other click is a pick.
+ */
+function topLayerAtHint(): Element | null {
+  const x = (readInPagePanelLeft() ?? window.innerWidth) / 2
+  const front = elementsAt({ x, y: PICK_HINT_Y }).find(
+    (element) => !element.hasAttribute(OVERLAY_HOST_ATTRIBUTE),
+  )
+  if (!front || front.contains(document.body)) return null
+  return isInTopLayer(front) ? front : topLayerAround(front)
 }
 
 function distance(a: Point, b: Point): number {

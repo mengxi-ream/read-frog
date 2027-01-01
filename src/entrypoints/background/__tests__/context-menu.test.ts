@@ -510,6 +510,40 @@ describe("background context menu", () => {
     )
   })
 
+  it("tells a page that still loads again of the picture picked in it, but not the next page", async () => {
+    vi.useFakeTimers()
+    try {
+      const tab = { id: 5, url: "https://site.example/" }
+      const nextUrl = vi.fn<() => string>(() => tab.url)
+      browser.tabs.get = vi.fn<(...args: any[]) => any>(async () => ({ ...tab, url: nextUrl() }))
+      sendMessageMock.mockRejectedValue(new Error("Receiving end does not exist."))
+      registerContextMenuListeners(async () => {}, inPagePanels)
+      const pick = () =>
+        contextMenuClickListeners[0]!(
+          { menuItemId: PICTURE_CONTEXT_MENU_ITEMS[0].id, srcUrl: "https://site.example/a.png" },
+          tab,
+        )
+      await pick()
+      await vi.advanceTimersByTimeAsync(600)
+      expect(sendMessageMock.mock.calls.length).toBeGreaterThan(1)
+      sendMessageMock.mockReset().mockResolvedValue(undefined)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith(
+        "translatePictureFromContextMenu",
+        { kind: "standard", address: "https://site.example/a.png", inFrame: false },
+        { tabId: 5, frameId: 0 },
+      )
+
+      sendMessageMock.mockReset().mockRejectedValue(new Error("Receiving end does not exist."))
+      await pick()
+      nextUrl.mockReturnValue("https://site.example/next")
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(sendMessageMock).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("logs a warning when the clicked tab has no content script to receive the action", async () => {
     const noReceiver = new Error("Could not establish connection. Receiving end does not exist.")
     sendMessageMock.mockRejectedValue(noReceiver)

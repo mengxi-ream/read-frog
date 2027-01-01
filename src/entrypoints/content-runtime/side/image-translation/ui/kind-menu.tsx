@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/base-ui/dropdown-menu"
+import { isFocusOurs } from "@/utils/shadow-root"
 import { KindExplanation, KindIcon, kindName, KindPlanMark, KINDS } from "./kind"
 import { useSurface } from "./use-surface"
 
@@ -38,6 +39,7 @@ export function KindMenu({
         align="center"
         sideOffset={8}
         className="notranslate w-66"
+        finalFocus={() => isFocusOurs(surface)}
       >
         {KINDS.map((kind) => (
           <DropdownMenuItem

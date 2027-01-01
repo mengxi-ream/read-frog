@@ -14,6 +14,8 @@ export type ImageTranslationPortRequest =
       type: "translate"
       kind: ImageTranslationKind
       source: Exclude<MangaSourceRequest, { kind: "canvas" }>
+      /** The colours behind the picture on its page, from the top down, the last one opaque. */
+      behind: readonly string[]
       targetLanguage: string
     }
   /** Keeps a Chrome service worker awake while it waits for the API. */
@@ -39,7 +41,8 @@ export type ImageTranslationFailure =
   | { kind: "failed" }
 
 export type ImageTranslationPortResponse =
-  | { type: "result"; result: ImageTranslationResult }
+  /** `isSeeThrough`: it is a translation of the picture on the colours behind it. */
+  | { type: "result"; result: ImageTranslationResult; isSeeThrough: boolean }
   | { type: "failure"; failure: ImageTranslationFailure }
 
 /** How long the background keeps a plan, before it asks the server again. */

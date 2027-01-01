@@ -34,6 +34,7 @@ class FakeTransition {
 }
 
 beforeEach(() => {
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280)
   places = new Map()
   fadeOf = () => null
   vi.stubGlobal("CSSTransition", FakeTransition)

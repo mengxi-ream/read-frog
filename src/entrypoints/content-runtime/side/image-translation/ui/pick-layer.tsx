@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
-import { topLayerAround } from "../../manga/page-geometry"
+import { holdersOf, sharedBox } from "../../manga/page-geometry"
 import { BarSurface, TOOLBAR_BUTTON, ToolbarDivider } from "../../manga/ui/page-bars"
 import { pictureAt, POINTED_MIN_SIZE, translatablePictures } from "../find-picture"
 
@@ -18,9 +18,17 @@ interface Outline {
   isPointedAt: boolean
 }
 
+/** Whether a picture can be clicked while the site shows `holder`, a dialog or popover, over the page. */
+function isReachable(picture: HTMLImageElement, holder: Element): boolean {
+  if (holdersOf(picture).has(holder)) return true
+  // The page beside a popover stays in use.
+  const isPopover = !!(holder as HTMLElement).popover
+  return isPopover && !sharedBox([picture.getBoundingClientRect(), holder.getBoundingClientRect()])
+}
+
 /**
- * Frames around what can be translated, while the reader picks a picture. `holder`: the site's open
- * dialog, which has the pictures that can be clicked.
+ * Frames around what can be translated, while the reader picks a picture. `holder`: what the site
+ * shows above the page where the hint goes.
  */
 export function PickLayer({ holder, onClose }: { holder: Element | null; onClose: () => void }) {
   const [outlines, setOutlines] = useState<readonly Outline[]>([])
@@ -28,7 +36,7 @@ export function PickLayer({ holder, onClose }: { holder: Element | null; onClose
   useEffect(() => {
     const stop = new AbortController()
     const findPictures = () =>
-      translatablePictures().filter((picture) => !holder || topLayerAround(picture) === holder)
+      translatablePictures().filter((picture) => !holder || isReachable(picture, holder))
     let pictures = findPictures()
     let pointedAt: HTMLImageElement | null = null
     let frame: number | null = null

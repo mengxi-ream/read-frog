@@ -23,7 +23,7 @@ export function dispatchImageTranslationPort(port: Browser.runtime.Port): boolea
     void translatePicture(message, closed.signal, port.sender?.tab)
       .then(async (answer) => {
         if ("result" in answer) {
-          post({ type: "result", result: answer.result })
+          post({ type: "result", ...answer })
           return
         }
         // The plan kept here let it through, or none was.

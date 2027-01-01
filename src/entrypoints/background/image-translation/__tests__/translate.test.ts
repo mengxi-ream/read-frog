@@ -39,17 +39,49 @@ function sized(file: Uint8Array, bytes: number): Uint8Array {
   return whole
 }
 
+/** The dark page of a picture that is on a veil of half a colour. */
+const BEHIND = ["rgba(255, 255, 255, 0.5)", "rgb(13, 17, 23)"]
+
 function ask(file: Uint8Array, signal = new AbortController().signal) {
   const request: Extract<ImageTranslationPortRequest, { type: "translate" }> = {
     type: "translate",
     kind: "standard",
     source: { kind: "bytes", base64: bytesToBase64(file) },
+    behind: BEHIND,
     targetLanguage: "zh-Hans",
   }
   return translatePicture(request, signal)
 }
 
+/** What `ask` resolves to for a picture that nothing shows through. */
+const ANSWER = { result: RESULT, isSeeThrough: false }
+
 const sent = () => translateMock.mock.calls.map(([input]) => input)
+
+/** A browser that decodes any file to a picture of one pixel, `alpha` opaque; what it draws then. */
+function stubDrawing(alpha: number) {
+  const drawn: string[] = []
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close: () => {} }))
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext = () => ({
+        fillStyle: "",
+        clearRect: () => {},
+        fillRect(this: { fillStyle: string }) {
+          drawn.push(this.fillStyle)
+        },
+        drawImage: () => drawn.push("picture"),
+        getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, alpha]) }),
+      })
+      convertToBlob = async ({ type }: { type: string }) => {
+        drawn.push(type)
+        return new Blob([pngFile(1, 1)])
+      }
+    },
+  )
+  return drawn
+}
 
 beforeEach(() => {
   translateMock.mockReset().mockImplementation(async () => answer(RESULT, DONE))
@@ -64,7 +96,7 @@ afterEach(() => {
 describe("what is sent of a picture", () => {
   it("sends a small file as it is, at once", async () => {
     const file = sized(pngFile(800, 500), 250_000)
-    expect(await ask(file)).toEqual({ result: RESULT })
+    expect(await ask(file)).toEqual(ANSWER)
     expect(sent()).toEqual([
       {
         kind: "standard",
@@ -77,13 +109,13 @@ describe("what is sent of a picture", () => {
 
   it("asks for a larger one without it, and sends it only when that is asked for", async () => {
     const file = sized(pngFile(800, 500), 300_000)
-    expect(await ask(file)).toEqual({ result: RESULT })
+    expect(await ask(file)).toEqual(ANSWER)
     expect(sent().map(({ image }) => image)).toEqual([undefined])
 
     translateMock.mockReset()
     translateMock.mockImplementationOnce(refuse("MANGA_IMAGE_REQUIRED"))
     translateMock.mockImplementationOnce(async () => answer(RESULT, DONE))
-    expect(await ask(file)).toEqual({ result: RESULT })
+    expect(await ask(file)).toEqual(ANSWER)
     expect(sent().map(({ image }) => image)).toEqual([undefined, bytesToBase64(file)])
   })
 
@@ -101,6 +133,7 @@ describe("what is sent of a picture", () => {
           readonly height: number,
         ) {}
         getContext = () => ({
+          clearRect: () => {},
           fillRect: () => {},
           drawImage: () => {},
           getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 255]) }),
@@ -113,6 +146,23 @@ describe("what is sent of a picture", () => {
     const bytes = base64ToBytes(image)
     expect([...bytes.subarray(0, 2)]).toEqual([0xff, 0xd8])
     expect(fingerprint).toBe(createHash("sha256").update(bytes).digest("hex"))
+  })
+
+  // Re-encoded, it would have another fingerprint than for other readers.
+  it("sends an opaque PNG byte for byte", async () => {
+    stubDrawing(255)
+    const file = pngFile(800, 500)
+    expect(await ask(file)).toEqual(ANSWER)
+    expect(sent()).toMatchObject([{ image: bytesToBase64(file) }])
+  })
+
+  it("lays one with see-through parts on what is behind it on its page", async () => {
+    const drawn = stubDrawing(254)
+    expect(await ask(pngFile(800, 500))).toEqual({ result: RESULT, isSeeThrough: true })
+    expect(drawn.slice(1)).toEqual(["#ffffff", BEHIND[1], BEHIND[0], "picture", "image/png"])
+    const laid = pngFile(1, 1)
+    const fingerprint = createHash("sha256").update(laid).digest("hex")
+    expect(sent()).toMatchObject([{ fingerprint, image: bytesToBase64(laid) }])
   })
 
   it("sends no animated picture", async () => {
@@ -144,7 +194,7 @@ describe("what comes of an error", () => {
 
   it("passes over a part it doesn't know", async () => {
     translateMock.mockImplementation(async () => answer({ type: "newer" }, RESULT, DONE))
-    expect(await ask(pngFile(800, 500))).toEqual({ result: RESULT })
+    expect(await ask(pngFile(800, 500))).toEqual(ANSWER)
   })
 
   it("asks again where the API had no room, for half a minute at most", async () => {
@@ -153,7 +203,7 @@ describe("what comes of an error", () => {
     const answered = ask(pngFile(800, 500))
     await vi.waitFor(() => expect(sent()).toHaveLength(1))
     await vi.advanceTimersByTimeAsync(4100)
-    expect(await answered).toEqual({ result: RESULT })
+    expect(await answered).toEqual(ANSWER)
 
     translateMock
       .mockReset()

@@ -35,6 +35,17 @@ export function isBodyRendered(): boolean {
   return !!body && getComputedStyle(body).display !== "none"
 }
 
+/**
+ * For the `finalFocus` of what opens in `container`: whether closing it gives the focus back. In a
+ * closed shadow tree the component finds the focus on the host, and takes that for the reader's own
+ * move to somewhere else.
+ */
+export function isFocusOurs(container: Element): boolean {
+  const { activeElement, body } = document
+  const root = container.getRootNode()
+  return activeElement === body || (root instanceof ShadowRoot && activeElement === root.host)
+}
+
 /** Whether `node` is inside `container`, following shadow roots up to their hosts. */
 function isWithin(node: Node, container: Node): boolean {
   for (let current: Node | null = node; current;) {

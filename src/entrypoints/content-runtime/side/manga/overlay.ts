@@ -23,6 +23,8 @@ import { drawMangaPageBand } from "./render"
 const DRAWING_TAG = "read-frog-manga-page"
 const BAR_TAG = "read-frog-manga-bar"
 const Z_INDEX_PROPERTY = "--rf-manga-z"
+/** On text in a closed tree that the reader may select: "on" once they begin to. */
+export const SELECTABLE_ATTRIBUTE = "data-selectable"
 /** The side of the square that tells where a layer is and how large the site shows it. */
 const PROBE_PX = 100
 /** A canvas taller than this many device pixels is drawn in several, which every browser takes. */
@@ -67,6 +69,12 @@ const HOST_CSS = `
   pointer-events: none !important;
   visibility: inherit !important;
   z-index: var(${Z_INDEX_PROPERTY}, auto) !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+[${SELECTABLE_ATTRIBUTE}="on"] {
+  -webkit-user-select: text;
+  user-select: text;
 }
 :host([data-fixed]) {
   position: fixed !important;
@@ -145,7 +153,7 @@ const HOST_CSS = `
 
 let sharedSheet: CSSStyleSheet | null | undefined
 
-export function styleShadowRoot(root: ShadowRoot) {
+function styleShadowRoot(root: ShadowRoot) {
   const css = `${MANGA_PAGE_UI_CSS}\n${HOST_CSS}`
   if (sharedSheet === undefined) {
     try {
@@ -168,6 +176,36 @@ export function styleShadowRoot(root: ShadowRoot) {
   root.append(style)
 }
 
+/**
+ * A closed shadow tree for what is ours in the page. The picture under a translation may be one
+ * the page itself can't read, when the background got it with the reader's cookies, and an open
+ * root would give the page's scripts its text, the canvases its lettering is drawn on, and our
+ * buttons.
+ *
+ * A script can move the selection into a closed tree all the same: Chrome then tells it the text,
+ * and Firefox hands it the nodes. So nothing in there can be selected (`HOST_CSS`) until the
+ * reader begins to, and a click a script made does nothing.
+ */
+export function attachClosedRoot(host: HTMLElement): ShadowRoot {
+  const root = host.attachShadow({ mode: "closed" })
+  let pressed: Event | null = null
+  for (const type of CONTAINED_EVENTS) {
+    root.addEventListener(
+      type,
+      (event) => {
+        if (event.isTrusted) pressed = event
+        // A menu makes the click that the reader's key on an item means, while it hears of that.
+        if (event.isTrusted || type !== "click" || pressed?.eventPhase) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      },
+      true,
+    )
+  }
+  styleShadowRoot(root)
+  return root
+}
+
 /** An element of ours among the site's, with a frame in it, over some part of the page. */
 class Layer {
   readonly host: HTMLElement
@@ -179,11 +217,7 @@ class Layer {
     this.host = document.createElement(tag)
     this.host.classList.add(NOTRANSLATE_CLASS)
     this.host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
-    // Closed: the picture under a translation may be one the page itself can't read, when the
-    // background got it with the reader's cookies, and an open root would give the page the
-    // canvases its lettering is drawn on.
-    const root = this.host.attachShadow({ mode: "closed" })
-    styleShadowRoot(root)
+    const root = attachClosedRoot(this.host)
     this.probe.className = "rf-probe"
     this.frame.className = "rf-frame"
     root.append(this.probe, this.frame)
@@ -253,10 +287,14 @@ function outerContainer(element: MangaPageElement): Element {
   return topLayerAround(element) ?? document.body ?? document.documentElement
 }
 
-/** What of `box` is left of our side panel, which lies over the page where it is open in it. */
-function besidePanel(box: Box | null): Box | null {
-  const panel = readInPagePanelLeft()
-  return box && panel !== null ? sharedBox([box, { ...box, width: panel - box.left }]) : box
+/** Where the page ends on the right: the window's edge, or our side panel, which lies over it. */
+function pageEnd(): number {
+  return readInPagePanelLeft() ?? document.documentElement.clientWidth
+}
+
+/** What of `box` is left of where the page ends. */
+function beforePageEnd(box: Box | null): Box | null {
+  return box && sharedBox([box, { ...box, width: pageEnd() - box.left }])
 }
 
 /**
@@ -507,6 +545,8 @@ export class PictureOverlay<Prepared extends Size> {
       const { left, top } = container.getBoundingClientRect()
       places.push(rect.left - left, rect.top - top)
     }
+    // Scrolled sideways, another part of a wide one is in the window.
+    places.push(Math.max(0, rect.left + rect.width - pageEnd()))
     return [...places.map((value) => value.toFixed(2)), this.look()].join(" ")
   }
 
@@ -537,7 +577,7 @@ export class PictureOverlay<Prepared extends Size> {
     const shownOf = (panes: Element[]) =>
       sharedBox([...crop, ...panes.map((pane) => paneBox(pane, drawn))])
     const clip = shownOf(this.surroundings.drawingPanes)
-    const seen = besidePanel(shownOf(this.surroundings.panes))
+    const seen = beforePageEnd(shownOf(this.surroundings.panes))
     const toBar = bar.ruler()
     this.placedFor = this.whereabouts()
     this.pageSize = drawn

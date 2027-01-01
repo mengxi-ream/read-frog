@@ -3,7 +3,9 @@ import type { ImageText } from "@/utils/image-translation/contract"
 import { useEffect, useRef, useState } from "react"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { i18n } from "@/utils/i18n"
+import { isFocusOurs } from "@/utils/shadow-root"
 import { cn } from "@/utils/styles/utils"
+import { SELECTABLE_ATTRIBUTE } from "../../manga/overlay"
 import { useSurface } from "./use-surface"
 
 /** Hidden while what they are beside is: it has no place then, and they would go to the corner. */
@@ -45,6 +47,8 @@ export function PassageCard({
         sideOffset={8}
         className="notranslate w-max max-w-72 gap-0.5 px-3 py-2 wrap-anywhere"
         initialFocus={false}
+        finalFocus={() => isFocusOurs(surface)}
+        {...{ [SELECTABLE_ATTRIBUTE]: "" }}
       >
         <span dir="auto" className="text-[13px] leading-5">
           {text?.source}
@@ -85,6 +89,8 @@ export function PassageList({
         sideOffset={6}
         className="notranslate max-h-90 w-64 gap-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere"
         initialFocus={false}
+        finalFocus={() => isFocusOurs(surface)}
+        {...{ [SELECTABLE_ATTRIBUTE]: "" }}
       >
         {shown?.texts.map((text) => (
           <div key={text.id} className="flex flex-col gap-0.5 rounded-md px-2 py-1.5">

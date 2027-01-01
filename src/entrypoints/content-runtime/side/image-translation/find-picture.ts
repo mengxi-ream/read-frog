@@ -8,6 +8,7 @@ import {
   holdersOf,
   isShown,
   pseudoLayers,
+  sharedBox,
 } from "../manga/page-geometry"
 
 export interface MinSize {
@@ -52,8 +53,30 @@ function isOpaqueAt(point: Point, element: Element): boolean {
   return isOver(point, element) ? isOpaque(element) : hasBackdrop(element)
 }
 
+interface LetThrough {
+  image: HTMLImageElement
+  holders: ReadonlySet<Element>
+}
+
+/** A picture that fills this much of what holds it is there to be seen. */
+const FILLS = 0.45
+
+/**
+ * Whether a picture that lets the pointer through is what the reader points at on `holder`, which
+ * they see it in: not a pattern or a glow behind a whole section of the page.
+ */
+function isShownBy(holder: Element, { image, holders }: LetThrough, over: readonly Element[]) {
+  if ([...holders].indexOf(holder) < 2) return true
+  const isText = (element: Element) => !holders.has(element) && !!element.textContent?.trim()
+  // The site itself says that it means nothing, and writes over it.
+  if (!image.alt && over.some(isText)) return false
+  const box = holder.getBoundingClientRect()
+  const shared = sharedBox([box, image.getBoundingClientRect()])
+  return shared !== null && shared.width * shared.height >= box.width * box.height * FILLS
+}
+
 /** The pictures at a point that let the pointer through: the browser doesn't find those there. */
-function picturesLettingThrough(hits: readonly Element[], point: Point) {
+function picturesLettingThrough(hits: readonly Element[], point: Point): LetThrough[] {
   const roots = new Set(hits.map((hit) => hit.getRootNode() as Document | ShadowRoot))
   return [...roots]
     .flatMap((root) => [...root.querySelectorAll("img")])
@@ -68,7 +91,7 @@ function picturesLettingThrough(hits: readonly Element[], point: Point) {
 function findAt(point: Point, min: MinSize) {
   const isPicture = (image: HTMLImageElement) => isTranslatable(image, min) && !isSpacer(image)
   const hits = elementsAt(point)
-  let through: ReturnType<typeof picturesLettingThrough> | null = null
+  let through: LetThrough[] | null = null
   const over: Element[] = []
   for (const hit of hits) {
     if (hit.hasAttribute(OVERLAY_HOST_ATTRIBUTE)) return null
@@ -78,7 +101,7 @@ function findAt(point: Point, min: MinSize) {
     else {
       through ??= picturesLettingThrough(hits, point).filter((each) => isPicture(each.image))
       // The last one in the page is on top.
-      image = through.findLast(({ holders }) => holders.has(hit))?.image
+      image = through.findLast((each) => each.holders.has(hit) && isShownBy(hit, each, over))?.image
     }
     if (image) {
       const holders = holdersOf(image)

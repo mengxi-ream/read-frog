@@ -10,8 +10,8 @@ import { typesetTexts } from "./typeset"
 
 /** The outline of a text whose background isn't even, as a part of its size. */
 const OUTLINE = 0.12
-/** Under a passage that isn't written, in the window's pixels. */
-const UNDERLINE = { width: 1.5, dash: [4, 3], color: "#5b8def" }
+/** Under a passage that isn't written, and clear of its letters, in the window's pixels. */
+const UNDERLINE = { width: 1.5, gap: 2, dash: [4, 3], color: "#5b8def" }
 /** How far around a passage a click still counts as on it, in the window's pixels. */
 const REACH = 4
 
@@ -177,9 +177,10 @@ function drawTranslated(
       context.strokeStyle = UNDERLINE.color
       context.lineWidth = UNDERLINE.width / scale
       context.setLineDash(UNDERLINE.dash.map((length) => length / scale))
+      const y = text.height / 2 + UNDERLINE.gap / scale
       context.beginPath()
-      context.moveTo(-text.width / 2, text.height / 2)
-      context.lineTo(text.width / 2, text.height / 2)
+      context.moveTo(-text.width / 2, y)
+      context.lineTo(text.width / 2, y)
       context.stroke()
     }
     context.restore()

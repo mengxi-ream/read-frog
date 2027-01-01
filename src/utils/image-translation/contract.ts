@@ -19,7 +19,11 @@ export interface ImageTranslationInput {
   /** Lowercase hex SHA-256 of the file's bytes, those `image` carries. */
   fingerprint: string
   targetLanguage: string
-  /** The file, base64. Left out to ask whether the server has the answer already. */
+  /**
+   * The file, base64. Left out to ask whether the server has the answer already. The server takes
+   * a picture with see-through parts to lie on white: one shown on another colour is sent laid on
+   * that.
+   */
   image?: string
 }
 

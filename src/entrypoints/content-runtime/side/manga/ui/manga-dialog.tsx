@@ -17,6 +17,7 @@ import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
+import { isFocusOurs } from "@/utils/shadow-root"
 import { shadowWrapper } from "../../main"
 import { getMangaController } from "../controller"
 import { useMangaSnapshot } from "./use-manga"
@@ -220,6 +221,7 @@ export function TranslationDialog({
         // It opens by itself as the reader turns the pages, often with Space or Enter: with a
         // button focused, that key would open the pricing page.
         initialFocus={popupRef}
+        finalFocus={() => isFocusOurs(container)}
       >
         {shown?.kind === "login" && (
           <>

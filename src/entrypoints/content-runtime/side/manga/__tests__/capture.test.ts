@@ -1031,7 +1031,8 @@ describe("an <img> page", () => {
     vi.stubGlobal("location", new URL("file:///Users/ada/page.html"))
     expect(await captureMangaPage(image)).toMatchObject({
       method: "address",
-      source: { url: "file:///Users/ada/p1.jpg", referrer: "" },
+      // The origin is "null" here, as in Firefox.
+      source: { url: "file:///Users/ada/p1.jpg", page: "file://", referrer: "" },
     })
   })
 

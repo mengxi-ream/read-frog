@@ -1,7 +1,7 @@
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { isBodyRendered } from "@/utils/shadow-root"
-import { CONTAINED_EVENTS, styleShadowRoot } from "../manga/overlay"
+import { attachClosedRoot, CONTAINED_EVENTS, SELECTABLE_ATTRIBUTE } from "../manga/overlay"
 import { isInTopLayer } from "../manga/page-geometry"
 
 const HOST_TAG = "read-frog-picture-ui"
@@ -12,7 +12,7 @@ const LOOK_AGAIN_MS = 250
 
 /**
  * What dialogs, menus, cards, lists and hints are drawn in. Not in the side UI, whose root is open:
- * the page's scripts could read there what a picture says that they have no right to, and click.
+ * see `attachClosedRoot`.
  */
 export interface Surface {
   /** What the browser shows above the page, such as a site's modal dialog; null for the page. */
@@ -29,11 +29,33 @@ export function createSurface(holder: Element | null, onHolderGone: () => void):
   for (const type of [...CONTAINED_EVENTS, ...SCROLLING_EVENTS]) {
     host.addEventListener(type, (event) => event.stopPropagation())
   }
-  const shadow = host.attachShadow({ mode: "closed" })
-  styleShadowRoot(shadow)
+  const shadow = attachClosedRoot(host)
   const root = document.createElement("div")
   root.className = `${NOTRANSLATE_CLASS} pointer-events-auto text-base antialiased font-sans text-foreground`
   shadow.append(root)
+  const gone = new AbortController()
+  const options = { capture: true, signal: gone.signal }
+  const letSelect = (elements: Iterable<Element>) => {
+    for (const element of elements) element.setAttribute(SELECTABLE_ATTRIBUTE, "on")
+  }
+  shadow.addEventListener(
+    "pointerdown",
+    ({ isTrusted, target }) => {
+      const text = (target as Element).closest(`[${SELECTABLE_ATTRIBUTE}]`)
+      if (isTrusted && text) letSelect([text])
+    },
+    options,
+  )
+  // Select all is for what the pointer is on (`protectSelectAllShadowRoot`), clicked or not.
+  window.addEventListener(
+    "keydown",
+    ({ isTrusted, ctrlKey, metaKey, key }) => {
+      const isSelectAll = (ctrlKey || metaKey) && key.toLowerCase() === "a"
+      if (!isTrusted || !isSelectAll || !host.matches(":hover")) return
+      letSelect(root.querySelectorAll(`[${SELECTABLE_ATTRIBUTE}]`))
+    },
+    options,
+  )
   const findParent = () => holder ?? (isBodyRendered() ? document.body : document.documentElement)
   const show = () => {
     findParent().append(host)
@@ -53,6 +75,7 @@ export function createSurface(holder: Element | null, onHolderGone: () => void):
     root,
     remove: () => {
       clearInterval(timer)
+      gone.abort()
       host.remove()
     },
   }

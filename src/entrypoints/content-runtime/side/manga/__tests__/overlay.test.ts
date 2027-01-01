@@ -56,6 +56,7 @@ function openLayers() {
 }
 
 beforeEach(() => {
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280)
   slideBy = 0
   slid = 0
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -255,7 +256,6 @@ describe("how much of the page they take", () => {
   // over no page.
   it("is no more than our side panel leaves of it, for the bar", () => {
     openLayers()
-    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280)
     const { overlay } = pageIn([""])
     overlay.setResult(PREPARED)
     overlay.setBar("out")
@@ -272,6 +272,21 @@ describe("how much of the page they take", () => {
     document.documentElement.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
     overlay.align()
     expect(boxOf(frameOf(bar()))).toEqual([100, 50, 800, 1200])
+  })
+
+  // The × of a bar past the window's edge would be out of reach where the site hides its overflow.
+  it("is no more than the window shows of it, for the bar, however far the site is scrolled", () => {
+    openLayers()
+    const { overlay, picture } = pageIn([""])
+    places.set(picture, { rect: new DOMRect(900, 50, 800, 1200) })
+    overlay.setBar("out")
+    overlay.align()
+    expect(boxOf(frameOf(bar()))).toEqual([900, 50, 380, 1200])
+
+    places.set(picture, { rect: new DOMRect(700, 50, 800, 1200) })
+    places.set(document.body, { rect: new DOMRect(-200, 0, 2000, 3000) })
+    expect(overlay.trail()).toBe(true)
+    expect(boxOf(frameOf(bar()))).toEqual([900, 50, 580, 1200])
   })
 
   // Nothing puts a bar over its page there. Left where that was before the window got narrower,
@@ -385,20 +400,34 @@ describe("an overlay whose picture moves", () => {
   })
 })
 
-// Readers turn the page on a click anywhere. The × takes the bar out of the page as it is clicked.
-it("keeps a click that closes the bar from the site", () => {
+// Readers turn the page on a press anywhere. The bar may be taken out of the page by it.
+it("keeps a press that closes the bar from the site", () => {
   const { overlay } = pageIn([])
   overlay.setBar("out")
   const close = document.createElement("button")
-  close.addEventListener("click", () => overlay.setBar("none"))
+  close.addEventListener("mouseup", () => overlay.setBar("none"))
   overlay.barSlot.append(close)
   const heard = vi.fn<() => void>()
-  document.addEventListener("click", heard)
+  document.addEventListener("mouseup", heard)
   try {
-    close.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }))
+    close.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, composed: true }))
   } finally {
-    document.removeEventListener("click", heard)
+    document.removeEventListener("mouseup", heard)
   }
   expect(bar()).toBeNull()
   expect(heard).not.toHaveBeenCalled()
+})
+
+// Firefox hands a page the nodes of a closed tree, and a click may start what the reader pays for.
+it("does nothing on a click that a script makes", () => {
+  const { overlay } = pageIn([])
+  overlay.setBar("out")
+  const start = document.createElement("button")
+  const clicked = vi.fn<() => void>()
+  start.addEventListener("click", clicked)
+  overlay.barSlot.append(start)
+  start.click()
+  start.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+  start.click()
+  expect(clicked).not.toHaveBeenCalled()
 })

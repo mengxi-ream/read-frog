@@ -2,6 +2,7 @@ import type { Browser } from "#imports"
 import type { InPagePanels } from "./in-page-panel"
 import type { Config } from "@/types/config/config"
 import type { SelectionMenuAction } from "@/utils/context-menu"
+import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -30,6 +31,7 @@ import {
   getPageTranslationEnabled,
   setPageTranslationEnabled,
 } from "@/utils/page-translation-state"
+import { sleep } from "@/utils/sleep"
 import { ensureInitializedConfig } from "./config"
 import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
@@ -44,6 +46,9 @@ const MANGA_PAGE_KEY_PREFIX = "mangaPage."
 
 /** Not our own pages, where nothing could translate a picture: one in Chat is on such a page. */
 const PICTURE_ITEM_PAGES = ["http://*/*", "https://*/*", "file:///*"]
+
+/** A page shows its pictures before our script in it listens: it is told again for this long. */
+const PICTURE_RESEND = { everyMs: 250, times: 40 }
 
 /**
  * Register all context menu event listeners synchronously
@@ -299,15 +304,30 @@ async function handleContextMenuClick(
 
   const pictureItem = PICTURE_CONTEXT_MENU_ITEMS.find(({ id }) => id === info.menuItemId)
   if (pictureItem) {
-    void sendMessage(
-      "translatePictureFromContextMenu",
-      {
-        kind: pictureItem.kind,
-        address: info.srcUrl ?? "",
-        inFrame: (info.frameId ?? 0) !== 0,
-      },
-      { tabId: tab.id, frameId: 0 },
-    ).catch(warnMenuActionNotDelivered)
+    const picture = {
+      kind: pictureItem.kind,
+      address: info.srcUrl ?? "",
+      inFrame: (info.frameId ?? 0) !== 0,
+    }
+    void sendPicture(picture, tab.id, tab.url).catch(warnMenuActionNotDelivered)
+  }
+}
+
+/** Sends the picture an item was picked on to its page, at `url`, once that listens. */
+async function sendPicture(
+  picture: { kind: ImageTranslationKind; address: string; inFrame: boolean },
+  tabId: number,
+  url: string | undefined,
+) {
+  for (let left = PICTURE_RESEND.times; ; left--) {
+    try {
+      await sendMessage("translatePictureFromContextMenu", picture, { tabId, frameId: 0 })
+      return
+    } catch (error) {
+      await sleep(PICTURE_RESEND.everyMs)
+      const isStillThere = left > 0 && (await browser.tabs.get(tabId)).url === url
+      if (!isStillThere) throw error
+    }
   }
 }
 
