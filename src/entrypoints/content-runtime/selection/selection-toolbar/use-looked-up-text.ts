@@ -1,7 +1,7 @@
 import type { SelectionRangeSnapshot } from "../utils"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { opensFromBottom } from "@/components/ui/selection-popover/use-selection-popover-layout"
 import { PageHighlight } from "@/utils/page-highlight"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { clearPageSelection } from "../clear-page-selection"
 import { toLiveRange } from "../utils"
 
@@ -26,7 +26,7 @@ export function useLookedUpText(kind: "action" | "translation", isOpen: boolean)
   /** As the window opens, or takes the next selection. */
   const takeSelection = useCallback(
     (ranges: SelectionRangeSnapshot[]) => {
-      if (!opensFromBottom()) return
+      if (!isPhoneOrTabletBrowser()) return
       try {
         rangeRef.current = ranges[0] ? toLiveRange(ranges[0]) : null
       } catch {
