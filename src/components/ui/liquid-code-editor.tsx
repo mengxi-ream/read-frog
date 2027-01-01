@@ -6,10 +6,9 @@
  * name. Lazy-load it: @codemirror/lang-liquid pulls in the HTML, CSS and
  * JavaScript languages.
  *
- * The document is owned by CodeMirror. `value` is only read to follow
- * external rewrites (a field rename, "restore default", the expanded editor):
- * those arrive as one minimal change, so the cursor stays put and the rewrite
- * is a single step in this editor's undo history.
+ * `value` also changes from outside (a field rename, "restore default", the
+ * expanded editor). @uiw/react-codemirror applies those as one minimal change,
+ * so the cursor stays put and each is a single undo step.
  */
 
 import type { Extension } from "@codemirror/state"
@@ -18,7 +17,7 @@ import type { LiquidEditorField } from "./liquid-code-editor-extensions"
 import { forceLinting, lintGutter } from "@codemirror/lint"
 import { EditorView } from "@codemirror/view"
 import { refreshFieldPills } from "@read-frog/layout-engine/codemirror"
-import CodeMirror, { ExternalChange } from "@uiw/react-codemirror"
+import CodeMirror from "@uiw/react-codemirror"
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react"
 import { useTheme } from "@/components/providers/theme-provider"
 import { cn } from "@/utils/styles/utils"
@@ -66,7 +65,6 @@ interface LiquidCodeEditorProps {
 }
 
 interface EditorBridge {
-  value: string
   fields: readonly LiquidEditorField[]
   onChange?: (value: string) => void
   onCompositionStart?: () => void
@@ -131,21 +129,6 @@ const READ_ONLY_SETUP = {
   highlightActiveLine: false,
 }
 
-// The smallest single replacement turning `from` into `to`.
-function diffTexts(from: string, to: string) {
-  let start = 0
-  const max = Math.min(from.length, to.length)
-  while (start < max && from.charCodeAt(start) === to.charCodeAt(start)) start++
-  let end = 0
-  while (
-    end < max - start &&
-    from.charCodeAt(from.length - 1 - end) === to.charCodeAt(to.length - 1 - end)
-  ) {
-    end++
-  }
-  return { from: start, to: from.length - end, insert: to.slice(start, to.length - end) }
-}
-
 export function LiquidCodeEditor({
   value,
   onChange,
@@ -166,13 +149,10 @@ export function LiquidCodeEditor({
 }: LiquidCodeEditorProps) {
   const { theme } = useTheme()
   const editorRef = useRef<ReactCodeMirrorRef>(null)
-  // CodeMirror takes the document once; later values sync through the effect below.
-  const [initialValue] = useState(value)
 
   // Extensions are built once per editor and read the latest props through this
   // ref, so a re-render never reconfigures (and re-lints) the editor.
   const latest = useRef<EditorBridge>({
-    value,
     fields,
     onChange,
     onCompositionStart,
@@ -182,7 +162,6 @@ export function LiquidCodeEditor({
   })
   useLayoutEffect(() => {
     Object.assign(latest.current, {
-      value,
       fields,
       onChange,
       onCompositionStart,
@@ -196,16 +175,6 @@ export function LiquidCodeEditor({
   // Stable, so @uiw/react-codemirror does not reconfigure on every render.
   // oxlint-disable-next-line react/refs -- read when CodeMirror reports a change, never during render
   const [handleChange] = useState(() => (next: string) => latest.current.onChange?.(next))
-
-  // Follow external rewrites. Typing never lands here: onChange updates the
-  // form synchronously, so by commit `value` already equals the document.
-  useLayoutEffect(() => {
-    const view = editorRef.current?.view
-    if (!view) return
-    const current = view.state.doc.toString()
-    if (value === current) return
-    view.dispatch({ changes: diffTexts(current, value), annotations: ExternalChange.of(true) })
-  }, [value])
 
   // New field names change the pills and what the linter reports without a
   // document change.
@@ -252,18 +221,8 @@ export function LiquidCodeEditor({
   return (
     <CodeMirror
       ref={editorRef}
-      value={initialValue}
+      value={value}
       onChange={handleChange}
-      onCreateEditor={(view) => {
-        // The value may have moved on between first render and editor creation.
-        const current = view.state.doc.toString()
-        if (latest.current.value !== current) {
-          view.dispatch({
-            changes: diffTexts(current, latest.current.value),
-            annotations: ExternalChange.of(true),
-          })
-        }
-      }}
       onBlur={onBlur}
       extensions={extensions}
       theme={theme}
