@@ -31,6 +31,7 @@ import { markActiveEdxVideo } from "./edx/dom"
 import { getNetflixConfig } from "./netflix/config"
 import { getPrimeVideoConfig } from "./primevideo/config"
 import { getUdemyConfig } from "./udemy/config"
+import { getXcomConfig } from "./xcom/config"
 import {
   getCurrentXcomSubtitlesVideo,
   getCurrentXcomVideoId,
@@ -53,6 +54,8 @@ export interface NativeSubtitlesSource {
   selectPlayer?: () => void
   /** The video the player is on, or null where the page has none. */
   getVideoId: () => string | null
+  /** The platform as the subtitles feature sets it up. Only YouTube's can be null: on a page with no player layout. */
+  getConfig: () => PlatformConfig | null
   /**
    * The player's `<video>`, which the subtitles feature times its subtitles
    * by: its `currentTime` is on the clock the captions' times are, except
@@ -80,13 +83,19 @@ function videoOf(config: PlatformConfig): HTMLVideoElement | null {
   return document.querySelector<HTMLVideoElement>(config.selectors.video)
 }
 
+// Each layout has a player of its own, and YouTube keeps the one it left in the page.
+function getShownYoutubeConfig(): PlatformConfig | null {
+  const mode = resolveYoutubeMode()
+  return mode ? getYoutubeConfig({ mode }) : null
+}
+
 export const NATIVE_SUBTITLES_SOURCES: Record<SubtitlesPlatform, NativeSubtitlesSource> = {
   youtube: {
     getVideoId: getYoutubeVideoId,
-    // Each layout has a player of its own, and YouTube keeps the one it left in the page.
+    getConfig: getShownYoutubeConfig,
     getVideo: () => {
-      const mode = resolveYoutubeMode()
-      return mode ? videoOf(getYoutubeConfig({ mode })) : null
+      const config = getShownYoutubeConfig()
+      return config && videoOf(config)
     },
     isAdPlaying: () =>
       [...document.querySelectorAll<HTMLElement>(".html5-video-player")].some(isYoutubeAdPlaying),
@@ -99,6 +108,7 @@ export const NATIVE_SUBTITLES_SOURCES: Record<SubtitlesPlatform, NativeSubtitles
   },
   xcom: {
     getVideoId: getCurrentXcomVideoId,
+    getConfig: getXcomConfig,
     getVideoPageUrl: getCurrentXcomVideoUrl,
     // The config's selector names a player the subtitles feature marked, and it may not run here.
     getVideo: getCurrentXcomSubtitlesVideo,
@@ -112,33 +122,39 @@ export const NATIVE_SUBTITLES_SOURCES: Record<SubtitlesPlatform, NativeSubtitles
   },
   netflix: {
     getVideoId: getNetflixMovieId,
+    getConfig: getNetflixConfig,
     getVideo: () => videoOf(getNetflixConfig()),
     createFetcher: () => new NetflixSubtitlesFetcher(),
   },
   bilibili: {
     getVideoId: getBilibiliPartId,
+    getConfig: getBilibiliConfig,
     getVideo: () => videoOf(getBilibiliConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(bilibiliTrackSource),
   },
   udemy: {
     getVideoId: getUdemyLectureId,
+    getConfig: getUdemyConfig,
     getVideo: () => videoOf(getUdemyConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(udemyTrackSource),
   },
   edx: {
     selectPlayer: markActiveEdxVideo,
     getVideoId: getEdxVideoId,
+    getConfig: getEdxConfig,
     getVideo: () => videoOf(getEdxConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(edxTrackSource),
   },
   primevideo: {
     getVideoId: getPrimeVideoTitleId,
+    getConfig: getPrimeVideoConfig,
     getVideo: () => videoOf(getPrimeVideoConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(primeVideoTrackSource),
   },
   coursera: {
     selectPlayer: markActiveCourseraPlayer,
     getVideoId: getCourseraVideoItemId,
+    getConfig: getCourseraConfig,
     getVideo: () => videoOf(getCourseraConfig()),
     createFetcher: () => new CourseraSubtitlesFetcher(),
   },

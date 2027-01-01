@@ -56,6 +56,16 @@ describe("NATIVE_SUBTITLES_SOURCES", () => {
     },
   )
 
+  it.each(subtitlesPlatformSchema.options)(
+    "knows which AI subtitles %s's video has as the subtitles feature does",
+    (platform) => {
+      window.history.replaceState(null, "", "/watch?v=frog")
+      const ai = NATIVE_SUBTITLES_SOURCES[platform].getConfig()?.createAiSubtitlesContext
+      expect(ai).toBe(CONFIGS[platform]().createAiSubtitlesContext)
+      expect(ai !== undefined).toBe(["youtube", "xcom", "bilibili"].includes(platform))
+    },
+  )
+
   it.each(subtitlesPlatformSchema.options.filter((platform) => platform !== "xcom"))(
     "finds %s's player video by the selector the subtitles feature times its subtitles by",
     (platform) => {

@@ -44,7 +44,7 @@ function renderWaitMessage(initiallyLoading = true) {
 function startWait(durationSec: number) {
   videoDurationSec = durationSec
   act(() => {
-    subtitlesStore.set(aiSubtitlesWaitAtom, { startedAt: Date.now() })
+    subtitlesStore.set(aiSubtitlesWaitAtom, { videoId: "frog", startedAt: Date.now() })
   })
 }
 
