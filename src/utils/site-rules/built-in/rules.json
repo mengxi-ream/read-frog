@@ -236,7 +236,7 @@
       ".r-h9hxbl{width:unset;}",
       "[aria-label=Grok] [data-testid=ScrollSnap-SwipeableList] [role=presentation] > div > div { max-height: unset !important; }",
       "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
-      "[class~='group/article-card'] [dir=auto]:has(.read-frog-translated-content-wrapper),[class~='group/article-card'] [data-read-frog-translation-only] {-webkit-line-clamp: unset!important;}",
+      "[class~='group/article-card'] [dir=auto]:has(.read-frog-translated-content-wrapper):not(:has(.read-frog-spinner)),[class~='group/article-card'] [data-read-frog-translation-only] {-webkit-line-clamp: unset!important;}",
       "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
       "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}"
     ]
