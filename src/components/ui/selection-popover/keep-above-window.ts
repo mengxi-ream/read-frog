@@ -59,19 +59,18 @@ function movesText(scroller: Element, range: Range, step: number): boolean {
  */
 export function keepAboveWindow(
   shell: HTMLElement,
-  readRange: () => Range | null,
+  range: Range,
   holdsBottomEdge: () => boolean,
 ): () => void {
   const controller = new AbortController()
   const { signal } = controller
   let frame: number | null = null
-  // Tried once for a text: in Edge another trial stops the scroll that is under way.
-  let tried: { range: Range; moves: Map<Element, boolean> } | null = null
+  // Tried once: in Edge another trial stops the scroll that is under way.
+  const tried = new Map<Element, boolean>()
 
-  const canMoveText = (scroller: Element, range: Range, step: number): boolean => {
-    if (tried?.range !== range) tried = { range, moves: new Map() }
-    const moves = tried.moves.get(scroller) ?? movesText(scroller, range, step)
-    tried.moves.set(scroller, moves)
+  const canMoveText = (scroller: Element, step: number): boolean => {
+    const moves = tried.get(scroller) ?? movesText(scroller, range, step)
+    tried.set(scroller, moves)
     return moves
   }
 
@@ -80,11 +79,10 @@ export function keepAboveWindow(
     // With the keyboard up, Firefox draws what is fixed to the window off by as much as a script
     // scrolls the page.
     if (!holdsBottomEdge() || isKeyboardOverPage()) return
-    const range = readRange()
-    const rects = range ? [...range.getClientRects()].filter((rect) => rect.height > 0) : []
+    const rects = [...range.getClientRects()].filter((rect) => rect.height > 0)
     const first = rects[0]
     const last = rects.at(-1)
-    if (!range || !first || !last) return
+    if (!first || !last) return
 
     // Where the window ends up: it is still on its way there as it grows, or as the keyboard goes.
     const windowTop = window.innerHeight - shell.getBoundingClientRect().height
@@ -98,7 +96,7 @@ export function keepAboveWindow(
       const zoom = scroller === document.scrollingElement ? 1 : (scroller.currentCSSZoom ?? 1)
       const left = (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) * zoom
       const step = Math.min(missing, left)
-      if (step < 1 || (isMaybeBehind && !canMoveText(scroller, range, step / zoom))) continue
+      if (step < 1 || (isMaybeBehind && !canMoveText(scroller, step / zoom))) continue
       scroller.scrollBy({ top: step / zoom, behavior: "smooth" })
       missing -= step
     }

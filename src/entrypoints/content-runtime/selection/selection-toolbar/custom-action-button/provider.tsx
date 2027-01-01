@@ -70,7 +70,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
   const sessionKeyRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
-  const { takeSelection, readRange } = useLookedUpText("action", customActionRequest !== null)
+  const { takeSelection, lookedUpRange } = useLookedUpText("action", customActionRequest !== null)
 
   // Anchor application is owned by SelectionPopover.Root (via requestOpen) so
   // a pinned popover reused in place never moves.
@@ -287,7 +287,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
         <SelectionPopover.Content
           key={customActionRequest?.sessionKey ?? 0}
           container={shadowWrapper ?? document.body}
-          readRange={readRange}
+          lookedUpRange={lookedUpRange}
         >
           <CustomActionPanel.Root>
             <CustomActionPanel.Header />

@@ -1,5 +1,5 @@
 import type { SelectionRangeSnapshot } from "../utils"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { PageHighlight } from "@/utils/page-highlight"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { clearPageSelection } from "../clear-page-selection"
@@ -8,7 +8,7 @@ import { toLiveRange } from "../utils"
 /**
  * The selection a window is open for, on a phone. The page's own selection has to go, or the
  * system would draw its handles and menu over the window: its text is painted instead, for as long
- * as the window is open, and `readRange` says where it is.
+ * as the window is open, and `lookedUpRange` is where it is.
  *
  * `kind` keeps the two kinds of window apart: as one takes over from the other, the new text is
  * painted before the old window closes and takes its own away.
@@ -21,20 +21,21 @@ export function useLookedUpText(kind: "action" | "translation", isOpen: boolean)
         "color-mix(in srgb, Highlight 40%, transparent)",
       ),
   )
-  const rangeRef = useRef<Range | null>(null)
+  const [lookedUpRange, setLookedUpRange] = useState<Range | null>(null)
 
   /** As the window opens, or takes the next selection. */
   const takeSelection = useCallback(
     (ranges: SelectionRangeSnapshot[]) => {
       if (!isPhoneOrTabletBrowser()) return
+      let range: Range | null = null
       try {
-        rangeRef.current = ranges[0] ? toLiveRange(ranges[0]) : null
+        if (ranges[0]) range = toLiveRange(ranges[0])
       } catch {
         // Its text has left the page since.
-        rangeRef.current = null
       }
+      setLookedUpRange(range)
       clearPageSelection()
-      if (rangeRef.current) highlight.paint(rangeRef.current)
+      if (range) highlight.paint(range)
       else highlight.clear()
     },
     [highlight],
@@ -44,10 +45,9 @@ export function useLookedUpText(kind: "action" | "translation", isOpen: boolean)
     if (!isOpen) return undefined
     return () => {
       highlight.clear()
-      rangeRef.current = null
+      setLookedUpRange(null)
     }
   }, [highlight, isOpen])
 
-  const readRange = useCallback(() => rangeRef.current, [])
-  return { takeSelection, readRange }
+  return { takeSelection, lookedUpRange }
 }

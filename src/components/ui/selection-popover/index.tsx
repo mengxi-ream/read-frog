@@ -619,14 +619,18 @@ function SelectionPopoverContent({
   children,
   container,
   finalFocus,
-  readRange,
+  lookedUpRange,
   render,
   ...props
 }: useRender.ComponentProps<"div"> &
   React.ComponentProps<"div"> & {
     container?: SelectionPopoverPortalContainer
-    /** The page's text it is about, to keep in sight on a phone, where it comes up from below. */
-    readRange?: () => Range | null
+    /**
+     * The page's text it is about, to keep in sight on a phone, where it comes up from below. A
+     * new one for each selection it takes: once the reader has scrolled the page, only that
+     * brings the text back in sight.
+     */
+    lookedUpRange?: Range | null
     finalFocus?: DialogPrimitive.Popup.Props["finalFocus"]
   }) {
   const { instanceId, open, setOpen, setPinned, anchor, triggerElement, placeReaderRef } =
@@ -690,9 +694,9 @@ function SelectionPopoverContent({
 
   React.useEffect(() => {
     const shell = bodyElement?.closest<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
-    if (!shell || !readRange || !opensFromBottom()) return undefined
-    return keepAboveWindow(shell, readRange, holdsBottomEdge)
-  }, [bodyElement, holdsBottomEdge, readRange])
+    if (!shell || !lookedUpRange || !opensFromBottom()) return undefined
+    return keepAboveWindow(shell, lookedUpRange, holdsBottomEdge)
+  }, [bodyElement, holdsBottomEdge, lookedUpRange])
 
   const contentContextValue = React.useMemo(
     () => ({

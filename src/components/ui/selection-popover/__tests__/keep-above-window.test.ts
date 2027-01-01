@@ -83,7 +83,7 @@ describe("keepAboveWindow", () => {
     range.selectNodeContents(text)
     range.getClientRects = () =>
       [new DOMRect(20, TEXT_BOTTOM - 20, 60, 20)] as unknown as DOMRectList
-    stop = keepAboveWindow(shell, () => range, holdsBottomEdge)
+    stop = keepAboveWindow(shell, range, holdsBottomEdge)
     return range
   }
 
