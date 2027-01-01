@@ -31,7 +31,9 @@ import {
 interface SelectionPopoverPosition {
   x: number
   y: number
-  /** Opens with its bottom edge at `y` and grows upward, instead of opening at `y`. */
+  /**
+   * On a computer, opens with its bottom edge at `y` and grows upward, instead of opening at `y`.
+   */
   above?: boolean
 }
 
@@ -542,8 +544,9 @@ function SelectionPopoverShell({
     },
     [forwardedRef, rndRef],
   )
-  // On a phone the text it is about stays in sight above it, where there is height for both.
-  const maxHeight = opensFromBottom() ? "max(65%, min(100%, 20rem))" : "100%"
+  // On a phone the text it is about stays in sight above it, where there is height for both. In px:
+  // a rem here is the page's own.
+  const maxHeight = opensFromBottom() ? "max(65%, min(100%, 320px))" : "100%"
 
   return (
     <Rnd
