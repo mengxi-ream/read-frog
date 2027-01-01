@@ -11,7 +11,8 @@ import { SubtitlesStarter } from "../adapter/subtitles-starter"
 import { initXcomSubtitles } from "../init-xcom-subtitles"
 import { UniversalVideoAdapter } from "../universal-adapter"
 
-// The real X watcher and adapter; only the UI, the shortcut and the config read are stubbed.
+// The real X watcher and adapter; only the UI, the shortcut, the config read and the AI access
+// check, which always grants access, are stubbed.
 vi.mock("../renderer/mount-subtitles-ui", () => ({
   mountSubtitlesUI: async () => {},
   unmountSubtitlesUI: () => {},
