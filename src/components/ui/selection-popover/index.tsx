@@ -14,6 +14,7 @@ import {
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
 import { markPagePanelOpen } from "@/utils/page-panels"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { keepAboveWindow } from "./keep-above-window"
 import { usePreventScrollThrough } from "./use-prevent-scroll-through"
@@ -698,6 +699,17 @@ function SelectionPopoverContent({
     return keepAboveWindow(shell, lookedUpRange, holdsBottomEdge)
   }, [bodyElement, holdsBottomEdge, lookedUpRange])
 
+  // On a phone no UI of ours on the page takes selecting (see insertShadowRootUIWrapperInto). The
+  // text in here does from a press in it on: no press tells of a handle dragged in from the page.
+  React.useEffect(() => {
+    if (!bodyElement || !isPhoneOrTabletBrowser()) return undefined
+    const takeSelecting = (event: PointerEvent) => {
+      bodyElement.style.userSelect = event.composedPath().includes(bodyElement) ? "text" : ""
+    }
+    document.addEventListener("pointerdown", takeSelecting, { capture: true, passive: true })
+    return () => document.removeEventListener("pointerdown", takeSelecting, { capture: true })
+  }, [bodyElement])
+
   const contentContextValue = React.useMemo(
     () => ({
       close: handleClose,
@@ -712,7 +724,8 @@ function SelectionPopoverContent({
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
-        className: cn("flex h-full min-h-0 flex-1 flex-col", className),
+        // Rnd around it has `user-select: auto`, which in Edge ends the root's `none`.
+        className: cn("flex h-full min-h-0 flex-1 flex-col touch:select-none", className),
         children: (
           <SelectionPopoverContentContext value={contentContextValue}>
             {children}

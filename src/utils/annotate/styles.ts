@@ -80,6 +80,11 @@ export const LAYER_CSS = `
   pointer-events: none;
   font: ${GLOSS_FONT_PX}px/${GLOSS_LINE_PX}px system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
 }
+/* The page's selection would end in a meaning its handle is dragged onto, and be lost. */
+.layer.touch {
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* A box of known size, never drawn: its client rect tells how much a zoom or
    a scale on an ancestor magnifies the layer (see layer.ts). Above the host,
    where it cannot make the page scroll further. */

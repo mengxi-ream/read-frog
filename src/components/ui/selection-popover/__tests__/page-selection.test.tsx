@@ -97,4 +97,22 @@ describe("selectionPopover and the page selection", () => {
 
     expect(window.getSelection()!.toString()).toBe("Selected text")
   })
+
+  // The handle of a selection in the page can be dragged onto a window on a phone, where no UI of
+  // ours takes selecting (see insertShadowRootUIWrapperInto).
+  it("takes selecting on a phone only once it was pressed", () => {
+    const userAgent = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0")
+    openPopover()
+    const text = screen.getByText("Popover content")
+    const body = text.parentElement!
+    expect(body.style.userSelect).toBe("")
+
+    fireEvent.pointerDown(text)
+    expect(body.style.userSelect).toBe("text")
+    fireEvent.pointerDown(document.body)
+    expect(body.style.userSelect).toBe("")
+    userAgent.mockRestore()
+  })
 })
