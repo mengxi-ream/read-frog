@@ -31,6 +31,8 @@ export const toolbarPopupHost: PopupHost = {
     sendMessage("setMangaEnabled", { enabled }, { tabId, ...TOP_FRAME }),
   undoMangaAdaptation: (tabId) =>
     sendMessage("undoMangaAdaptation", undefined, { tabId, ...TOP_FRAME }),
+  startPicturePicking: (tabId) =>
+    sendMessage("startPicturePicking", undefined, { tabId, ...TOP_FRAME }),
   canScriptTab: async (tabId) => {
     try {
       await browser.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: () => {} })

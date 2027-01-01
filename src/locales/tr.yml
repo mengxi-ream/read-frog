@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: '"%s" Çevir'
   readAloudSelection: '"%s" Sesli oku'
   showOriginal: Orijinali Göster
+  translatePictureStandard: "Resmi çevir (Standart)"
+  translatePictureAdvanced: "Resmi çevir (Gelişmiş)"
 sidePanel:
   tools:
     label: "Araçlar"
@@ -1137,6 +1139,7 @@ options:
         sidePanel: "Yan panel"
         difficultWords: "Zor kelimeler"
         translate: "Sayfayı çevir"
+        imageTranslation: "Resim çevir"
       pin: "Sayfaya sabitle"
       unpin: "Sayfadan kaldır"
       keepOnScreen:
@@ -1786,6 +1789,14 @@ options:
       forceRetranslation:
         title: Her zaman yeniden çevir
         description: Üzerine gelme çevirisi önbelleği atlar — metin önbellekte olsa bile yeniden çevirir ve önbellekteki sonucun yerini alır.
+    pictures:
+      title: "Resimler"
+      buttons:
+        title: "Resimlerdeki düğmeler"
+        description: "Çevrilmiş bir sayfada imleci bir resmin üzerinde tutun, onu çevirmek için iki düğme çıkar."
+      hiddenSites:
+        title: "Düğmelerin çıkmadığı siteler"
+        description: "Düğmelerin yanındaki × siteyi buraya ekler."
     translationStyle:
       title: Çeviri görüntüleme stili
       description: Çeviri sonuçlarını orijinal metinden ayırt etmek için istediğiniz herhangi bir stili ayarlayın
@@ -2205,6 +2216,9 @@ options:
       manga:
         title: "Manga Çevirisi"
         description: "Manga sitelerinde manga sayfalarındaki yazıları çevirir"
+      imageTranslation:
+        title: "Resim Çevirisi"
+        description: "Web sayfalarındaki resimlerin içindeki yazıları çevirir"
       inputTranslation:
         title: "Giriş Çevirisi"
         description: "Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez ya da belirlediğiniz kısayola basarak yazdıklarınızı çevirin"
@@ -2968,15 +2982,15 @@ manga:
       description: "Giriş yaptığınızda ücretsiz manga çeviri sayfalarınız olur."
     free:
       title: "Bu ayın ücretsiz manga çeviri sayfaları bitti"
-      description: "Pro'ya geçin, manga hemen çevrilmeye devam etsin."
-      benefit1: "Ayda $1 manga sayfası, ücretsiz planda $2"
+      description: "Pro'ya geçin, çeviri hemen devam etsin."
+      benefit1: "Ayda $1 resim ve manga sayfası, ücretsiz planda $2 manga sayfası"
       benefit2: "Ayda yaklaşık 3.000 web sayfası ve yaklaşık 200 saat video altyazısı"
       benefit3: "Sınırsız not ve kart tekrarı"
       note: "Her sayfa, yerleşik AI'ın haftalık kotasından da biraz kullanır. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
     paid:
-      title: "Bu ayın manga çeviri sayfaları bitti"
+      title: "Bu ayın resim ve manga çeviri sayfaları bitti"
     pro:
-      description: "Pro'da ayda $1 sayfa var, $2 tarihinde yenilenir. Ultra'da ayda $3: geçin, manga hemen çevrilmeye devam etsin."
+      description: "Pro'da ayda $1 sayfa var, $2 tarihinde yenilenir. Ultra'da ayda $3: geçin, çeviri hemen devam etsin."
     ultra:
       description: "Ultra'da ayda $1 sayfa var, $2 tarihinde yenilenir. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
       ok: "Anladım"
@@ -2984,7 +2998,7 @@ manga:
       title: "Kalan sayfalar bu görsele yetmiyor"
       description: "Kalan sayfa: $1. Bu uzun görsel $2 sayfa sayılır."
     credit:
-      description: "Manga çevirisi de bu kotadan kullanır. Kota sıfırlanınca devam edebilirsiniz."
+      description: "Resim ve manga çevirisi de bu kotadan kullanır. Kota sıfırlanınca devam edebilirsiniz."
   adapt:
     question: "Çerçevelenen resimler manga sayfaları mı?"
     cost: "Sayfalar siz okudukça çevrilir. Metin içeren her resim en az 1 sayfa sayılır."
@@ -3009,8 +3023,8 @@ manga:
       title: "Manga çevirisi şu anda kullanılamıyor"
       description: "Şimdilik kapatıldı. Biraz sonra yeniden açmayı deneyin."
   usage:
-    title: "Manga çeviri sayfaları"
-    description: "Manga sitelerindeki manga sayfalarını çevirir, sayfa başına sayılır"
+    title: "Resim ve manga çeviri sayfaları"
+    description: "Hem web sayfalarındaki resimler hem de manga sayfaları bunları kullanır, sayfa başına sayılır"
     pools:
       free: "Ücretsiz sayfalar"
       monthly: "Aylık sayfalar"
@@ -3020,3 +3034,52 @@ manga:
     resetsOn: "$1 tarihinde sıfırlanır"
     expiresOn: "$1 tarihinde sona erer"
     loadError: "Kotanız yüklenemedi. Lütfen daha sonra tekrar deneyin."
+imageTranslation:
+  kind:
+    standard:
+      name: "Standart"
+      short: "Standart"
+      does: "Çeviriyi metnin yerine yazar; tıklayınca aslını görürsünüz"
+      suits: "Grafikler, ekran görüntüleri ve belgeler için"
+    advanced:
+      name: "Gelişmiş"
+      short: "Gelişmiş"
+      does: "Tüm resmi kendi yazı tipi ve renkleriyle yeniden çizer"
+      suits: "Ambalajlar, afişler ve menüler için"
+  working:
+    standard: "Çevriliyor…"
+    advanced: "Gelişmiş çeviri, yaklaşık 10 sn"
+  hideButtons: "Bu düğmeleri gösterme"
+  cancel: "İptal"
+  restore: "Asıl resme dön"
+  close: "Kapat"
+  retry: "Yeniden dene"
+  list: "Karşılaştır"
+  closeList: "Listeyi kapat"
+  useStandard: "Standart'ı kullan"
+  note:
+    nothing: "Bu resimde çevrilecek metin yok"
+    unsupported: "Bu tür resimler çevrilemiyor"
+    refused: "Bu resmin içeriği çevrilemiyor"
+    unreadable: "Bu site, eklentilerin resimlerini okumasına izin vermiyor"
+    tooLong: "Bu resim gelişmiş çeviri için fazla uzun"
+    failed: "Çevrilemedi"
+  picking:
+    hint: "Çevirmek için bir resme tıklayın"
+    stop: "Resim seçmeyi bırak"
+  upgrade:
+    standard:
+      title: "Resim çevirmek için Pro gerekir"
+      description: "Pro'ya geçin, bu resim hemen çevrilebilsin."
+    advanced:
+      title: "Gelişmiş çeviri için Ultra gerekir"
+      description: "Gelişmiş çeviri tüm resmi kendi yazı tipi ve renkleriyle yeniden çizer; ambalajlar, afişler ve menüler daha doğal görünür. Standart çeviri Pro ile gelir."
+      descriptionForPro: "Gelişmiş çeviri tüm resmi kendi yazı tipi ve renkleriyle yeniden çizer; ambalajlar, afişler ve menüler daha doğal görünür. Standart çeviriyi şimdi kullanabilirsiniz."
+    pages: "Ayda $1 resim ve manga sayfası"
+    alreadySubscribed: "Zaten abone misiniz?"
+  toast:
+    notice: "Çevirdiğiniz resimler çeviri için Google'a gönderilir"
+    buttonsHidden:
+      title: "Bu sitedeki resimlerde artık düğme yok"
+      description: "Ayarlar'da Web Sayfaları bölümünden yeniden açabilirsiniz. Resme sağ tıklayarak yine çevirebilirsiniz."
+    inFrame: "Bu resim, sayfanın içindeki başka bir sayfada; henüz çevrilemiyor"

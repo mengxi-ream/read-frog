@@ -23,7 +23,10 @@ export function useMangaAccess() {
   return { allowed: data ?? last, isPending }
 }
 
-/** How many manga pages the account has left; asked for only where it is let in and logged in. */
+/**
+ * How many pages the account has left, which manga and pictures both take from; asked for only
+ * where it is let in and logged in.
+ */
 export function useMangaUsage() {
   const { data: session } = authClient.useSession()
   const { allowed } = useMangaAccess()

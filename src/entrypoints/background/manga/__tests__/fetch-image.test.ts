@@ -122,6 +122,22 @@ describe("the reader's cookies", () => {
   })
 })
 
+describe("the reader's own files", () => {
+  const FILE = "file:///Users/ada/picture.png"
+
+  it("are for a page that is one of them", async () => {
+    const address = { url: FILE, page: "file://", referrer: "" }
+    const bytes = await fetchMangaImage(address, undefined)
+    expect(new TextDecoder().decode(bytes)).toBe("the picture")
+    expect(credentialsSent()).toEqual(["omit"])
+  })
+
+  it("aren't for a website that names one", async () => {
+    await expect(fetchFor(FILE, PAGE)).rejects.toThrow("Not a picture's address")
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
 describe("the reader's own network", () => {
   it.each([
     "http://localhost:3000/1.jpg",

@@ -28,6 +28,7 @@ export function createPagePopupHost({
     getMangaTabState: () => sendMessage("getOwnTabMangaState"),
     setMangaEnabled: (_tabId, enabled) => sendMessage("setOwnTabMangaEnabled", { enabled }),
     undoMangaAdaptation: () => sendMessage("undoOwnTabMangaAdaptation"),
+    startPicturePicking: () => sendMessage("startOwnTabPicturePicking"),
     // The gear that opened it runs in the page.
     canScriptTab: async () => true,
     close: (options) => post({ type: "close", ...options }),
