@@ -426,6 +426,28 @@ describe("the pages in a reader", () => {
         html: `<div class="comicParticulars-left-img"><img class="lazyloaded" src="/cover.jpg"></div>`,
       },
     },
+    {
+      site: "page.kakao.com, an episode to scroll through",
+      chapter: "https://page.kakao.com/content/1/viewer/2/",
+      reader: `<div class="w-full"><div class="relative w-full"><div class="image-container"><canvas role="img" data-page></canvas></div></div>
+        <div class="relative w-full"><div class="image-container"><canvas role="img" class="invisible" data-page></canvas></div></div></div>
+        <a href="/content/3/"><div class="image-container"><img alt="작품 썸네일" src="/cover.jpg"></div></a>`,
+      elsewhere: {
+        url: "https://page.kakao.com/content/1/",
+        html: `<a href="/content/1/viewer/2/"><div class="image-container"><img alt="썸네일" src="/cover.jpg"></div></a>`,
+      },
+    },
+    {
+      site: "page.kakao.com, a volume to leaf through",
+      chapter: "https://page.kakao.com/content/1/viewer/2/",
+      reader: `<div class="swiper swiper-rtl" id="viewer-slide-swiper" dir="rtl"><div class="swiper-wrapper">
+        <div class="swiper-slide"><div class="image-container"><canvas role="img" data-page></canvas></div></div>
+        <div class="swiper-slide"><div class="image-container"><canvas role="img" data-page></canvas></div></div></div></div>`,
+      elsewhere: {
+        url: "https://page.kakao.com/menu/10010/",
+        html: `<a href="/content/1/"><div class="image-container"><img alt="" src="/cover.jpg"></div></a>`,
+      },
+    },
   ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
     const pagesAt = (url: string, html: string) => {
       const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
