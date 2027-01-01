@@ -53,6 +53,11 @@ describe("keepAboveWindow", () => {
     stop()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(document, "scrollingElement")
+    for (const name of ["scrollHeight", "clientHeight", "scrollBy"]) {
+      Reflect.deleteProperty(document.body, name)
+    }
+    document.documentElement.removeAttribute("style")
+    document.body.removeAttribute("style")
     document.body.replaceChildren()
   })
 
@@ -104,6 +109,24 @@ describe("keepAboveWindow", () => {
       behavior: "smooth",
     })
     expect(page.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["scrolls a <body> that scrolls by itself", "auto", true],
+    ["leaves to the page what <body> says for it", "", false],
+  ])("%s", async (_, overflowOfHtml, isBodyScrolled) => {
+    document.documentElement.style.overflow = overflowOfHtml
+    document.body.style.overflowY = "auto"
+    const scrollBy = vi.fn<(options?: ScrollToOptions | number) => void>()
+    Object.defineProperties(document.body, {
+      scrollHeight: { configurable: true, value: 2000 },
+      clientHeight: { configurable: true, value: SCREEN_HEIGHT },
+      scrollBy: { configurable: true, value: scrollBy },
+    })
+    open()
+    await grow()
+    expect(scrollBy).toHaveBeenCalledTimes(isBodyScrolled ? 1 : 0)
+    expect(page.scrollBy).toHaveBeenCalledTimes(isBodyScrolled ? 0 : 1)
   })
 
   it("leaves the page alone once the window is dragged off the bottom", async () => {

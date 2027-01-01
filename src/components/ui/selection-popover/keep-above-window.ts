@@ -7,16 +7,20 @@ const TOP_CLEARANCE_PX = 8
 
 function getScrollers(node: Node): Element[] {
   const scrollers: Element[] = []
+  const root = document.documentElement
+  // What <body> says of its overflow is for the whole page, unless <html> has one of its own.
+  const isBodyForPage = getComputedStyle(root).overflow === "visible"
   let element = node instanceof Element ? node : node.parentElement
-  while (element && element !== document.body && element !== document.documentElement) {
+  while (element && element !== root) {
     if (
+      !(element === document.body && isBodyForPage) &&
       element.scrollHeight > element.clientHeight &&
       /auto|scroll/.test(getComputedStyle(element).overflowY)
     ) {
       scrollers.push(element)
     }
-    const root: Node = element.getRootNode()
-    element = element.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+    const tree: Node = element.getRootNode()
+    element = element.parentElement ?? (tree instanceof ShadowRoot ? tree.host : null)
   }
   if (document.scrollingElement) scrollers.push(document.scrollingElement)
   return scrollers
