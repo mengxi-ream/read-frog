@@ -184,9 +184,10 @@ function styleShadowRoot(root: ShadowRoot) {
  *
  * A script can move the selection into a closed tree all the same: Chrome then tells it the text,
  * and Firefox hands it the nodes. So nothing in there can be selected (`HOST_CSS`) until the
- * reader begins to, and a click a script made does nothing, in the middle of the reader's own
- * press of something else too. What is under the reader's pointer, nothing keeps from a script in
- * Firefox: an event's `originalTarget` is the node in here, and leads to the rest of the tree.
+ * reader begins to, and a click a script made does nothing, but for one on what holds the node
+ * the reader is pressing. Once the pointer is on something of ours, nothing stops a script in
+ * Firefox: an event's `originalTarget` is the node in here. From there it can read all of the
+ * tree, and move what is pressed into another button to click that.
  */
 export function attachClosedRoot(host: HTMLElement): ShadowRoot {
   const root = host.attachShadow({ mode: "closed" })

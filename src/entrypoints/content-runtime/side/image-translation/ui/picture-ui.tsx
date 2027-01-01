@@ -48,7 +48,7 @@ export function PictureUi({ controller }: { controller: PictureController }) {
       />
     </>
   )
-  // The controller has one from the first picture or pick on.
+  // There is none until any of it is wanted, nor after a reset.
   if (!root) return null
   return (
     <SurfaceContext value={root}>

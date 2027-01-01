@@ -143,7 +143,7 @@ export function pictureAt(point: Point, min: MinSize): HTMLImageElement | null {
   return findAt(point, min)?.image ?? null
 }
 
-/** The picture a click at a point picks: any that has a frame then (`translatablePictures`). */
+/** The picture a click at a point picks: also one behind a whole section, which has a frame too. */
 export function pickableAt(point: Point): HTMLImageElement | null {
   const found = findAt(point, POINTED_MIN_SIZE) ?? findAt(point, POINTED_MIN_SIZE, () => true)
   return found?.image ?? null

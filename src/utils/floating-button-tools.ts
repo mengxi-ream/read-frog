@@ -10,7 +10,7 @@ export interface FloatingButtonTool {
   pinned: boolean
 }
 
-/** What a page gives the tools to work on: its text, or the pictures of a manga reader. */
+/** What a page gives the tools to work on: its text and pictures, or a manga reader's pages. */
 export type PageContent = "text" | "manga"
 
 /** Where each tool has something to do. Elsewhere it stays in the Toolkit panel, pinned or not. */
