@@ -1,6 +1,8 @@
 import type { AnnotationRecord } from "./types"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
+import { findOverlayHost } from "@/utils/dom/overlay-host"
+import { isUnderFinger } from "@/utils/dom/under-finger"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import {
   ANNOTATION_HOST_ATTRIBUTE,
@@ -584,18 +586,21 @@ export class AnnotationLayer {
 
   /**
    * A finger rests on nothing, so a tap on an annotation brings its button out, and it stays until
-   * a tap somewhere else. By the finger's place, not the event's target: Firefox gives a tap to
-   * the nearest thing it takes for a button.
+   * a tap somewhere else, as on our own toolbar or window over it. By the finger's place, not the
+   * event's target: Firefox gives a tap to the nearest thing it takes for a button.
    */
   private tapAt(event: PointerEvent) {
     if (event.pointerType !== "touch") return
     const point = { x: event.clientX, y: event.clientY }
+    const ours = findOverlayHost(event)
+    const isCovered = ours !== undefined && isUnderFinger(ours, point.x, point.y)
     for (const entry of this.entries.values()) {
       const isOut = isRemoveOut(entry)
       const isOnIt =
-        (isOut && isPointIn(entry.remove, point)) ||
-        (entry.gloss !== null && isPointIn(entry.gloss, point)) ||
-        isOnText(entry, point)
+        !isCovered &&
+        ((isOut && isPointIn(entry.remove, point)) ||
+          (entry.gloss !== null && isPointIn(entry.gloss, point)) ||
+          isOnText(entry, point))
       if (isOnIt) this.showRemove(entry)
       else if (isOut) this.hideRemoveSoon(entry)
     }

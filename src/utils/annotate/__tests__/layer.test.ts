@@ -324,6 +324,27 @@ describe("AnnotationLayer", () => {
       expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
     })
 
+    it("keeps the button in at a tap on a window of ours over the word", () => {
+      const root = layOut(1, (block) => [block])
+      const ours = document.body.appendChild(document.createElement("div"))
+      ours.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+      const tapIt = (on: Element) => {
+        document.elementFromPoint = () => on
+        ours.dispatchEvent(
+          Object.assign(new MouseEvent("pointerup", { clientX: 60, clientY: 60, bubbles: true }), {
+            pointerType: "touch",
+          }),
+        )
+        return root.querySelector(".a")!.classList.contains("hover")
+      }
+      onTestFinished(() => {
+        Reflect.deleteProperty(document, "elementFromPoint")
+      })
+      expect(tapIt(ours)).toBe(false)
+      // Firefox tells of a finger beside it as on it.
+      expect(tapIt(document.body)).toBe(true)
+    })
+
     it("removes for a key too, after a finger was elsewhere on the page", () => {
       const onRemove = vi.fn<(id: string) => void>()
       const root = layOut(1, (block) => [block], onRemove)
