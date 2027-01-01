@@ -5,7 +5,10 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { getPictureActions } from "@/utils/content-runtime/pictures"
-import { findNearestAncestorBlockNodeAt } from "@/utils/host/dom/find"
+import {
+  findNearestAncestorBlockNodeAt,
+  findNearestAncestorBlockNodeFor,
+} from "@/utils/host/dom/find"
 import { removeOrShowNodeTranslation } from "@/utils/host/translate/node-manipulation"
 import {
   isPageTranslationRequestFailureClaimed,
@@ -95,17 +98,23 @@ export function registerNodeTranslationTriggers(): () => void {
   }
 
   // Over a picture the key means that, for an account that can have it translated.
-  const findTarget = (point: Point, config: Config): Element | null =>
-    getPictureActions()?.hotkeyPictureAt(point) ?? findNearestAncestorBlockNodeAt(point, config)
+  const findTarget = (point: Point, config: Config): Element | null => {
+    const block = findNearestAncestorBlockNodeAt(point, config)
+    return getPictureActions()?.hotkeyPictureAt(point, block) ?? block
+  }
+  const translateTarget = async (target: Element, config: Config) => {
+    let block = target
+    if (target instanceof HTMLImageElement) {
+      if ((await getPictureActions()?.toggleByHotkey(target)) || signal.aborted) return
+      block = findNearestAncestorBlockNodeFor(target, config)
+    }
+    await translateNode(block, config)
+  }
   const preview = createNodeTranslationPreview(findTarget)
   const teardownTriggerListeners = registerNodeTranslationTriggerListeners({
     getConfig: getCurrentConfig,
-    onTrigger: (block, config) => {
-      if (block instanceof HTMLImageElement && getPictureActions()?.toggleByHotkey(block)) return
-      void translateNode(block, config)
-    },
+    onTrigger: translateTarget,
     findTarget,
-    prepare: (point) => getPictureActions()?.prepareHotkey(point),
     preview,
   })
 

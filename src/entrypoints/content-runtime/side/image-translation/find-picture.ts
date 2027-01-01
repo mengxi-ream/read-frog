@@ -87,6 +87,43 @@ export function pictureAt(point: Point, min: MinSize): HTMLImageElement | null {
   return findAt(point, min)?.image ?? null
 }
 
+/** The lines of text in `element`, without those of a block in it. */
+function textLines(element: Element): DOMRect[] {
+  return [...element.childNodes].flatMap((node) => {
+    if (node instanceof Element) {
+      return getComputedStyle(node).display.startsWith("inline") ? textLines(node) : []
+    }
+    if (!node.textContent?.trim()) return []
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return [...range.getClientRects()]
+  })
+}
+
+/** Whether a point is among the lines of a text: beside a short one too. */
+function isOnText({ x, y }: Point, element: Element): boolean {
+  const lines = textLines(element)
+  return (
+    lines.some(({ left }) => left <= x) &&
+    lines.some(({ right }) => right >= x) &&
+    lines.some(({ top }) => top <= y) &&
+    lines.some(({ bottom }) => bottom >= y)
+  )
+}
+
+/** The picture at a point, but null on text of `block` that lies on it, such as a headline. */
+export function pictureClearOfText(
+  point: Point,
+  min: MinSize,
+  block: Element | null,
+): HTMLImageElement | null {
+  const found = findAt(point, min)
+  const isText = found?.over.some(
+    (element) => block?.contains(element) && isShown(element) && isOnText(point, element),
+  )
+  return found && !isText ? found.image : null
+}
+
 /**
  * Whether a click at a point is on the picture itself: not on something the site has on it, such
  * as a button, which keeps its clicks. What lies over all of the picture is only a layer.

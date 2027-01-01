@@ -289,7 +289,7 @@ interface Surroundings {
  * pages to catch clicks, and clear of its menus (./bar-place.ts).
  */
 export class PictureOverlay<Prepared extends Size> {
-  /** Takes the page's bar (ui/page-bars.tsx). */
+  /** Takes the picture's bar (ui/page-bars.tsx, ../image-translation/ui/picture-bars.tsx). */
   readonly barSlot = document.createElement("div")
   protected readonly drawing = new Layer(DRAWING_TAG)
   protected readonly bar = new Layer(BAR_TAG)

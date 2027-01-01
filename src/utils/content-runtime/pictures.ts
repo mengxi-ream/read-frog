@@ -6,14 +6,16 @@ import type { Point } from "@/types/dom"
 
 export interface PictureActions {
   /**
-   * The picture the hover translation hotkey means at a point: null where it means the text, as
-   * for an account without picture translation. Tells only once `prepareHotkey` is done.
+   * The picture the hover translation hotkey means at a point. Null where it means `block`, what it
+   * would translate there otherwise: on text of that which lies on the picture, and for an account
+   * known to have no picture translation.
    */
-  hotkeyPictureAt: (point: Point) => HTMLImageElement | null
-  /** Finds out what `hotkeyPictureAt` needs to know of the account, if there is a picture. */
-  prepareHotkey: (point: Point) => Promise<void>
-  /** Translates the picture, or takes its translation off; false where the key doesn't mean it. */
-  toggleByHotkey: (image: HTMLImageElement) => boolean
+  hotkeyPictureAt: (point: Point, block: Element | null) => HTMLImageElement | null
+  /**
+   * Translates the picture, or takes its translation off; false for an account without picture
+   * translation, or one that couldn't be told in time.
+   */
+  toggleByHotkey: (image: HTMLImageElement) => Promise<boolean>
   /** Opens the menu with the two kinds for the picture at a point; false if there is none. */
   openPictureMenuAt: (point: Point) => boolean
 }

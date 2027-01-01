@@ -178,4 +178,21 @@ describe("what comes of an error", () => {
     await vi.advanceTimersByTimeAsync(100_000)
     expect(await answered).toEqual({ failure: { kind: "timeout" } })
   })
+
+  it("doesn't add the time a large file may take to go to the wait for its answer", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "Date"] })
+    translateMock.mockImplementationOnce(refuse("MANGA_IMAGE_REQUIRED"))
+    translateMock.mockImplementationOnce(async (_input, { signal }) =>
+      (async function* () {
+        await new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason))
+        })
+        yield RESULT
+      })(),
+    )
+    const answered = ask(sized(pngFile(800, 500), 2_000_000))
+    await vi.waitFor(() => expect(sent()).toHaveLength(2))
+    await vi.advanceTimersByTimeAsync(100_000)
+    expect(await answered).toEqual({ failure: { kind: "timeout" } })
+  })
 })

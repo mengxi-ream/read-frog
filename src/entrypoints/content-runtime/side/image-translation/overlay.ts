@@ -128,7 +128,8 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     this.drawing.frame.style.filter = style.filter.includes("drop-shadow") ? "" : style.filter
     if (this.beside && (this.isInTurned || isTurned(style))) this.placeTurned(style)
     else {
-      this.drawing.frame.style.transform = ""
+      const straight = { translate: "", rotate: "", scale: "", transform: "" }
+      Object.assign(this.drawing.frame.style, straight)
       this.roundCorners(style)
     }
   }

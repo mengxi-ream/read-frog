@@ -32,7 +32,6 @@ export function PictureRuntime() {
     const removePickListener = onMessage("startPicturePicking", () => gate.startPicking("popup"))
     setPictureActions({
       hotkeyPictureAt: gate.hotkeyPictureAt,
-      prepareHotkey: gate.prepareHotkey,
       toggleByHotkey: gate.toggleByHotkey,
       openPictureMenuAt: gate.openMenuAt,
     })

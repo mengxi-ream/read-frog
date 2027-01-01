@@ -227,10 +227,16 @@ describe("what comes of a failure", () => {
     [{ kind: "unsupported" }, note("unsupported"), "unsupported"],
     [{ kind: "refused" }, note("refused"), "refused"],
     [{ kind: "unreadable", reason: "refused", status: 403 }, note("unreadable"), "unreadable"],
+    [
+      { kind: "unreadable", reason: "unreachable", status: 503 },
+      note("failed", "retry"),
+      "network",
+    ],
+    [{ kind: "unreadable", reason: "unusable", status: null }, note("unsupported"), "unsupported"],
     [{ kind: "busy" }, note("failed", "retry"), "rate_limited"],
     [{ kind: "timeout" }, note("failed", "retry"), "timeout"],
     [{ kind: "failed" }, note("failed", "retry"), "provider_error"],
-  ] as const)("$0.kind", async (failure, expected, reason) => {
+  ] as const)("$0.kind $0.reason", async (failure, expected, reason) => {
     translateMock.mockResolvedValueOnce({ failure })
     controller.start(addPicture(), "standard", "context_menu")
     await settle()

@@ -13,6 +13,7 @@ import type {
   ImageTranslationResult,
 } from "@/utils/image-translation/contract"
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
+import type { MangaReadFailure } from "@/utils/manga/protocol"
 import { storage } from "#imports"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -179,10 +180,19 @@ const FAILURE_REASONS: Partial<Record<ImageTranslationFailure["kind"], Analytics
   credit: "quota_exceeded",
   unsupported: "unsupported",
   refused: "refused",
-  unreadable: "unreadable",
   busy: "rate_limited",
   timeout: "timeout",
   failed: "provider_error",
+}
+
+/** What the bar says of a picture that couldn't be read, and what analytics does. */
+const UNREADABLE: Record<
+  MangaReadFailure["reason"],
+  { note: PictureNote; reason: AnalyticsFailureReason }
+> = {
+  refused: { note: "unreadable", reason: "unreadable" },
+  unreachable: { note: "failed", reason: "network" },
+  unusable: { note: "unsupported", reason: "unsupported" },
 }
 
 export class PictureController {
@@ -623,9 +633,13 @@ export class PictureController {
         void this.openCreditDialog(failure.resetAt)
         this.end(picture, run, null, reason)
         return
+      case "unreadable": {
+        const { note, reason: why } = UNREADABLE[failure.reason]
+        this.end(picture, run, note, why)
+        return
+      }
       case "unsupported":
       case "refused":
-      case "unreadable":
         this.end(picture, run, failure.kind, reason)
         return
       default:

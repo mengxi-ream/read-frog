@@ -85,13 +85,16 @@ async function ask(
   signal: AbortSignal,
 ): Promise<ImageTranslationResult> {
   const tooLong = new AbortController()
+  const giveUpIn = (ms: number) => setTimeout(() => tooLong.abort(), ms)
   const uploadMs = ((input.image?.length ?? 0) / SLOWEST_UPLOAD_BYTES_PER_S) * 1000
-  const timer = setTimeout(() => tooLong.abort(), uploadMs + TIMEOUT_MS[input.kind])
+  let timer = giveUpIn(uploadMs + TIMEOUT_MS[input.kind])
   try {
     const client = backgroundOrpcClient as unknown as ImageTranslationClient
     const stream = await client.imageTranslation.translate(input, {
       signal: AbortSignal.any([signal, tooLong.signal]),
     })
+    clearTimeout(timer)
+    timer = giveUpIn(TIMEOUT_MS[input.kind])
     let result: ImageTranslationResult | undefined
     for await (const raw of stream) {
       const part = ImageTranslationPartSchema.safeParse(raw)

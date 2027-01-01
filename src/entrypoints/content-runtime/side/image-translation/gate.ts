@@ -6,13 +6,15 @@ import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
+import { IMAGE_TRANSLATION_PLAN_TTL_MS } from "@/utils/image-translation/protocol"
 import { createLogger } from "@/utils/logging/logger"
 import { watchMangaAccess } from "@/utils/manga/access"
 import { sendMessage } from "@/utils/message"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { urlMatchesPattern } from "@/utils/url-pattern"
+import { URL_CHANGE_EVENT } from "../../host/listen"
 import { imageAddress } from "../manga/capture"
-import { BUTTONS_MIN_SIZE, pictureAt, POINTED_MIN_SIZE } from "./find-picture"
+import { BUTTONS_MIN_SIZE, pictureAt, pictureClearOfText, POINTED_MIN_SIZE } from "./find-picture"
 
 // The part of picture translation that is on every page: whether it is on here, and the first
 // sign that the reader wants it. All the rest is loaded then (./controller.ts, ./ui).
@@ -21,6 +23,8 @@ const log = createLogger("image-translation")
 
 /** The pointer has to rest on a picture this long before the buttons come out. */
 const REST_MS = 400
+/** The hotkey waits this long at most to hear of the account's plan. */
+const HOTKEY_PLAN_WAIT_MS = 2000
 
 export const PICTURE_TOAST_IDS = {
   notAPicture: "picture-not-a-picture",
@@ -37,6 +41,9 @@ export interface PictureGateState {
 
 const ANY_SIZE = { width: 1, height: 1 }
 
+const hasPictures = (plan: ImageTranslationPlan | null) =>
+  plan?.plan === "pro" || plan?.plan === "ultra"
+
 export class PictureGate {
   private state: PictureGateState | null = null
   private allowed = false
@@ -46,7 +53,7 @@ export class PictureGate {
   private controller: PictureController | null = null
   private loading: Promise<PictureController | null> | null = null
   private listeners = new Set<() => void>()
-  /** The last picture menu the browser opened on the page. */
+  /** The last right-click on the page, on whatever it was. */
   private rightClicked: { point: Point; target: EventTarget | null } | null = null
   private pointer: (Point & { at: number }) | null = null
   private restTimer: ReturnType<typeof setTimeout> | undefined
@@ -70,7 +77,7 @@ export class PictureGate {
       this.apply()
     })
     if (state.pageTranslated && !wasTranslated && isFeatureOn(state.config, "imageTranslation")) {
-      // Kept for a day by the background: most of the times nothing is asked of the server.
+      // Kept for an hour by the background: most of the times nothing is asked of the server.
       void sendMessage("getMangaAccess", { anyPage: true }).catch(() => {})
     }
     this.apply()
@@ -113,6 +120,10 @@ export class PictureGate {
       window.addEventListener("contextmenu", this.onContextMenu, {
         capture: true,
         passive: true,
+        signal: this.hearing.signal,
+      })
+      // A site the buttons are hidden on may be a part of a website only.
+      window.addEventListener(URL_CHANGE_EVENT, () => this.apply(), {
         signal: this.hearing.signal,
       })
     } else if (!this.isOn) {
@@ -191,13 +202,17 @@ export class PictureGate {
     }
   }
 
-  /** The picture whose right-click menu an item was picked in. */
+  /**
+   * The picture whose right-click menu an item was picked in. The last right-click the page saw may
+   * be an older one: Firefox shows its menu on Shift+right-click without an event. Firefox has no
+   * address for a picture whose blob is revoked.
+   */
   private findRightClicked(address: string): HTMLImageElement | null {
     const clicked = this.rightClicked
-    if (clicked?.target instanceof HTMLImageElement) return clicked.target
+    const target = clicked?.target instanceof HTMLImageElement ? clicked.target : null
     const under = clicked && pictureAt(clicked.point, ANY_SIZE)
-    if (under && imageAddress(under) === address) return under
-    return [...document.images].find((image) => imageAddress(image) === address) ?? null
+    const isIt = (image: HTMLImageElement | null) => image && imageAddress(image) === address
+    return [target, under, ...document.images].find(isIt) ?? target
   }
 
   async translateFromContextMenu(kind: ImageTranslationKind, address: string, inFrame: boolean) {
@@ -237,20 +252,18 @@ export class PictureGate {
 
   // ---------------------------------------------------------------- the hover translation hotkey
 
-  /** The key goes on doing what it did for an account whose plan has no picture translation. */
-  private get hasHotkey(): boolean {
-    return this.isOn && (this.plan?.plan === "pro" || this.plan?.plan === "ultra")
+  hotkeyPictureAt = (point: Point, block: Element | null): HTMLImageElement | null => {
+    const { plan } = this
+    const isKnown = plan !== null && Date.now() - plan.askedAt < IMAGE_TRANSLATION_PLAN_TTL_MS
+    // The key goes on doing what it did for an account whose plan has no picture translation.
+    if (!this.isOn || (isKnown && !hasPictures(plan))) return null
+    return pictureClearOfText(point, POINTED_MIN_SIZE, block)
   }
 
-  hotkeyPictureAt = (point: Point): HTMLImageElement | null =>
-    this.hasHotkey ? pictureAt(point, POINTED_MIN_SIZE) : null
-
-  prepareHotkey = async (point: Point): Promise<void> => {
-    if (this.isOn && pictureAt(point, POINTED_MIN_SIZE)) await this.askPlan(false)
-  }
-
-  toggleByHotkey = (image: HTMLImageElement): boolean => {
-    if (!this.hasHotkey) return false
+  toggleByHotkey = async (image: HTMLImageElement): Promise<boolean> => {
+    if (!this.isOn) return false
+    const tooLate = new Promise<null>((resolve) => setTimeout(resolve, HOTKEY_PLAN_WAIT_MS, null))
+    if (!hasPictures(await Promise.race([this.askPlan(false), tooLate]))) return false
     void this.load().then((controller) => controller?.toggle(image, "shortcut"))
     return true
   }

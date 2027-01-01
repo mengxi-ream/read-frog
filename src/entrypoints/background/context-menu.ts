@@ -33,10 +33,7 @@ import {
   setPageTranslationEnabled,
 } from "@/utils/page-translation-state"
 import { ensureInitializedConfig } from "./config"
-import {
-  getTabWithoutAccessPrompt,
-  queryTabsWithoutAccessPrompt,
-} from "./tabs-without-access-prompt"
+import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/context-menu")
 
@@ -77,14 +74,15 @@ export function registerContextMenuListeners(
   // Listen for tab activation to update menu title
   browser.tabs.onActivated.addListener(async (activeInfo) => {
     await updateTranslateMenuTitle(activeInfo.tabId)
-    await updatePictureItems(activeInfo.tabId)
+    await updatePictureItems()
   })
+  browser.windows.onFocusChanged.addListener(() => updatePictureItems())
 
   // Listen for tab updates (e.g., navigation)
   browser.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
     if (changeInfo.status === "complete") {
       await updateTranslateMenuTitle(tabId)
-      await updatePictureItems(tabId)
+      await updatePictureItems()
     }
   })
 
@@ -93,10 +91,7 @@ export function registerContextMenuListeners(
   // (floating button, auto-translate, etc.) without interfering with
   // the translation logic in translation-signal.ts
   browser.storage.session.onChanged.addListener(async (changes) => {
-    if (TAB_MEMORIES_KEY.replace("session:", "") in changes) {
-      const [tab] = await queryTabsWithoutAccessPrompt({ active: true, currentWindow: true })
-      if (tab?.id) await updatePictureItems(tab.id)
-    }
+    if (TAB_MEMORIES_KEY.replace("session:", "") in changes) await updatePictureItems()
     for (const [key, change] of Object.entries(changes)) {
       // Check if this is a translation state change
       if (key.startsWith(TRANSLATION_STATE_KEY_PREFIX.replace("session:", ""))) {
@@ -193,18 +188,21 @@ async function createContextMenuItems(config: Config) {
   const [activeTab] = await queryTabsWithoutAccessPrompt({ active: true, currentWindow: true })
   if (activeTab?.id) {
     await updateTranslateMenuTitle(activeTab.id)
-    await updatePictureItems(activeTab.id)
   }
+  await updatePictureItems()
 }
 
-/** Takes the items for pictures out of the menu while manga translation is on in the tab. */
-async function updatePictureItems(tabId: number) {
+/**
+ * Takes the items for pictures out of the menu, which all tabs share, while manga translation is
+ * on in the tab in front.
+ */
+async function updatePictureItems() {
   if (!allowedInMenu) return
+  const [tab] = await queryTabsWithoutAccessPrompt({ active: true, currentWindow: true })
   const memories = await storage.getItem<Record<string, MangaTabMemory>>(TAB_MEMORIES_KEY)
-  const mangaHost = memories?.[String(tabId)]?.on
+  const mangaHost = memories?.[String(tab?.id)]?.on
   // It stays on for that site as the tab goes on to another.
-  const tab = mangaHost ? await getTabWithoutAccessPrompt(tabId).catch(() => undefined) : undefined
-  const visible = !tab?.url || new URL(tab.url).hostname !== mangaHost
+  const visible = !mangaHost || !tab?.url || new URL(tab.url).hostname !== mangaHost
   for (const { id } of PICTURE_CONTEXT_MENU_ITEMS) {
     // Not there while its feature is off.
     await browser.contextMenus.update(id, { visible }).catch(() => {})

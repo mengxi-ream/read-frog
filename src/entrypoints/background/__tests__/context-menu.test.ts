@@ -7,9 +7,11 @@ import {
   MENU_ID_SELECTION_READ_ALOUD,
   MENU_ID_SELECTION_TRANSLATE,
   MENU_ID_TRANSLATE,
+  PICTURE_CONTEXT_MENU_ITEMS,
 } from "@/utils/context-menu"
 import { i18n } from "@/utils/i18n"
 import { captureLogs, loggedError, logRecord } from "@/utils/logging/testing"
+import { TAB_MEMORIES_KEY } from "@/utils/manga/tab-memory"
 import { initializeContextMenu, registerContextMenuListeners } from "../context-menu"
 
 // vi.mock factories run during the static imports above, before this module's
@@ -540,6 +542,41 @@ describe("background context menu", () => {
         error: loggedError(noReceiver.message),
       }),
     )
+  })
+
+  it("has the items for pictures follow the tab in front, whichever tab an event is of", async () => {
+    vi.stubEnv("BROWSER", "chrome")
+    const config = createConfig(true)
+    Object.assign(config, { imageTranslation: { enabled: true } })
+    ensureInitializedConfigMock.mockResolvedValue(config)
+    const news = { id: 1, url: "https://news.example/" }
+    const reader = { id: 2, url: "https://manga.example/chapter" }
+    storage.getItem = vi.fn<(...args: any[]) => any>(async (key: string) => {
+      if (key === TAB_MEMORIES_KEY) return { 2: { on: "manga.example", ranOut: false, off: [] } }
+      return key === "local:mangaAccess" ? { allowed: true, session: null, askedAt: 1 } : null
+    })
+    browser.windows.onFocusChanged.addListener = vi.fn<(...args: any[]) => any>()
+    registerContextMenuListeners(async () => {}, inPagePanels)
+    const heard = (event: { addListener: unknown }) =>
+      (event.addListener as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (
+        ...args: unknown[]
+      ) => Promise<void>
+    const isShown = () =>
+      vi
+        .mocked(browser.contextMenus.update)
+        .mock.calls.findLast(([id]) => id === PICTURE_CONTEXT_MENU_ITEMS[0].id)?.[1].visible
+
+    browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([news])
+    await initializeContextMenu()
+    expect(isShown()).toBe(true)
+    await heard(browser.tabs.onUpdated)(reader.id, { status: "complete" }, reader)
+    expect(isShown()).toBe(true)
+
+    browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([reader])
+    await heard(browser.windows.onFocusChanged)(2)
+    expect(isShown()).toBe(false)
+    await heard(browser.tabs.onUpdated)(news.id, { status: "complete" }, news)
+    expect(isShown()).toBe(false)
   })
 
   function getSessionStorageListener() {

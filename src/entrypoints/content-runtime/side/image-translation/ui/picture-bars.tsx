@@ -162,10 +162,13 @@ function OfferBar({ controller, picture, snapshot }: BarProps) {
           </Explained>
         </Fragment>
       ))}
-      <CloseButton
-        label={i18n.t("imageTranslation.hideButtons")}
-        onClick={() => controller.hideButtons()}
-      />
+      {/* Empty for a local file: there is no site to hide them on. */}
+      {window.location.hostname && (
+        <CloseButton
+          label={i18n.t("imageTranslation.hideButtons")}
+          onClick={() => controller.hideButtons()}
+        />
+      )}
     </>
   )
 }

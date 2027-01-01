@@ -7,6 +7,9 @@ import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { shadowWrapper } from "../../main"
 
+/** Hidden while what they are beside is: it has no place then, and they would go to the corner. */
+const POSITIONER_CLASS = "z-2147483647 data-anchor-hidden:invisible"
+
 /** What is shown, or was last: it is still drawn while it fades out. */
 function useLast<T>(value: T | null): T | null {
   const [last, setLast] = useState(value)
@@ -34,7 +37,7 @@ export function PassageCard({
       <PopoverContent
         anchor={shown?.mark}
         container={shadowWrapper ?? document.body}
-        positionerClassName="z-2147483647"
+        positionerClassName={POSITIONER_CLASS}
         align="start"
         sideOffset={8}
         className="notranslate w-max max-w-72 gap-0.5 px-3 py-2 wrap-anywhere"
@@ -72,7 +75,7 @@ export function PassageList({
       <PopoverContent
         anchor={anchor}
         container={shadowWrapper ?? document.body}
-        positionerClassName="z-2147483647"
+        positionerClassName={POSITIONER_CLASS}
         align="start"
         sideOffset={6}
         className="notranslate max-h-90 w-64 gap-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere"
@@ -93,8 +96,11 @@ export function PassageList({
   )
 }
 
-/** How far up a finger may slip on the handle and still close the sheet. */
-const SLIP_PX = 12
+/**
+ * How far down a finger drags the handle to close the sheet. A shorter move ends in a click, which
+ * closes it: closed on that finger's `pointerup` already, the click would go to the page behind.
+ */
+const DRAG_PX = 24
 
 /**
  * Every passage of a picture, along the bottom of a phone. The picture above stays in use: a tap
@@ -125,7 +131,7 @@ export function PassageSheet({
           event.currentTarget.setPointerCapture(event.pointerId)
         }}
         onPointerUp={(event) => {
-          if (event.clientY > pressedAt.current - SLIP_PX) controller.closeList()
+          if (event.clientY > pressedAt.current + DRAG_PX) controller.closeList()
         }}
         onClick={controller.closeList}
       >

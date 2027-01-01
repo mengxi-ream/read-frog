@@ -42,6 +42,9 @@ export type ImageTranslationPortResponse =
   | { type: "result"; result: ImageTranslationResult }
   | { type: "failure"; failure: ImageTranslationFailure }
 
+/** How long the background keeps a plan, before it asks the server again. */
+export const IMAGE_TRANSLATION_PLAN_TTL_MS = 10 * 60_000
+
 /** The account's plan, and when the server said so; no plan for someone who isn't signed in. */
 export interface ImageTranslationPlan {
   plan: MangaUsage["plan"] | null

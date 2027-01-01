@@ -18,12 +18,10 @@ const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"])
 
 export interface NodeTranslationTriggerOptions {
   getConfig: () => Promise<Config | null>
-  /** Translates a block: the one under the pointer, or the one a held hotkey's ring framed. */
-  onTrigger: (block: Element, config: Config) => void | Promise<void>
+  /** Translates what `findTarget` found under the pointer, or what a held hotkey's ring framed. */
+  onTrigger: (target: Element, config: Config) => void | Promise<void>
   /** What there is to translate at a point: a block, or a picture. */
   findTarget?: (point: Point, config: Config) => Element | null
-  /** Waited for before `findTarget` is asked, as it may have to know the account first. */
-  prepare?: (point: Point) => Promise<void> | undefined
   /** Shows what a held hotkey will translate when it is released. */
   preview?: Pick<NodeTranslationPreview, "show" | "hide">
   shouldIgnoreEvent?: () => boolean
@@ -88,7 +86,6 @@ export function registerNodeTranslationTriggerListeners({
   getConfig,
   onTrigger,
   findTarget = findNearestAncestorBlockNodeAt,
-  prepare,
   preview,
   shouldIgnoreEvent = () => false,
 }: NodeTranslationTriggerOptions): () => void {
@@ -170,10 +167,7 @@ export function registerNodeTranslationTriggerListeners({
     return config
   }
 
-  const translateBlockAt = async (point: Point, config: Config) => {
-    const preparing = prepare?.(point)
-    if (preparing) await preparing
-    if (signal.aborted) return
+  const translateBlockAt = (point: Point, config: Config) => {
     const block = findTarget(point, config)
     if (block) void onTrigger(block, config)
   }
@@ -303,8 +297,6 @@ export function registerNodeTranslationTriggerListeners({
         if (shouldIgnoreEvent()) return
         if (!isHotkeySessionPure || !isHotkeyPressed) return
 
-        const preparing = prepare?.(resolveTriggerPoint())
-        if (preparing) await preparing
         const currentConfig = await getCurrentConfig()
         if (!currentConfig || !isActiveHotkey(currentConfig)) return
         // Released or cancelled while the config was read
@@ -372,7 +364,7 @@ export function registerNodeTranslationTriggerListeners({
             // Let go of or moved while the config was read
             if (!isMousePressed || !mousePressPosition) return
 
-            void translateBlockAt(mousePressPosition, currentConfig)
+            translateBlockAt(mousePressPosition, currentConfig)
             clickAndHoldTriggered = true
           })()
         }, NODE_TRANSLATION_HOLD_TRIGGER_MS)
@@ -504,7 +496,7 @@ export function registerNodeTranslationTriggerListeners({
 
         // A held key translates what its ring shows, which can trail the pointer for a moment.
         if (framedBlock?.isConnected) void onTrigger(framedBlock, config)
-        else void translateBlockAt(point, config)
+        else translateBlockAt(point, config)
       })()
     },
     { capture: true, signal },

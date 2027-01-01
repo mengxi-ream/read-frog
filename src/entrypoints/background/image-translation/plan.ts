@@ -2,10 +2,10 @@ import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { z } from "zod"
 import { storage } from "#imports"
 import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
+import { IMAGE_TRANSLATION_PLAN_TTL_MS } from "@/utils/image-translation/protocol"
 import { fetchMangaUsage } from "../manga"
 
 const PLAN_KEY = "session:imageTranslationPlan" as const
-const PLAN_TTL_MS = 10 * 60_000
 
 const keptPlanSchema = z.object({
   plan: z.enum(["free", "pro", "ultra"]).nullable(),
@@ -24,7 +24,7 @@ export async function getPlan(fresh = false): Promise<ImageTranslationPlan | nul
   const session = await readApiSession()
   if (!fresh) {
     const kept = keptPlanSchema.safeParse(await storage.getItem(PLAN_KEY)).data
-    if (kept?.session === session && Date.now() - kept.askedAt < PLAN_TTL_MS) {
+    if (kept?.session === session && Date.now() - kept.askedAt < IMAGE_TRANSLATION_PLAN_TTL_MS) {
       return { plan: kept.plan, askedAt: kept.askedAt }
     }
   }

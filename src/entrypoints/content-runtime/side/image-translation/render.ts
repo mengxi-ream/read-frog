@@ -110,10 +110,11 @@ export function fitPicture(prepared: PreparedPicture, scale: number) {
 
 /**
  * Whether fewer than half of the passages have room: then none is written, as what is left
- * between them would tell nothing.
+ * between them would tell nothing. Not known before `fitPicture`, which waits for a hidden picture
+ * to show.
  */
 export function isTooDense(prepared: PreparedPicture): boolean {
-  if (prepared.kind === "advanced") return false
+  if (prepared.kind === "advanced" || prepared.scale === 0) return false
   const written = [...prepared.layouts.values()].filter(Boolean).length
   return written * 2 < prepared.texts.length
 }
