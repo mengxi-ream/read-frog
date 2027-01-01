@@ -11,7 +11,7 @@ import type {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
+import { MANGA_CANVAS_DRAWN_EVENT, MANGA_CANVAS_HURRY_EVENT } from "@/utils/manga/canvas-protocol"
 import { changeMangaTabMemory, EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
 import { setupUrlChangeListener } from "../../../host/listen"
 
@@ -2219,6 +2219,25 @@ describe("a canvas page", () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(posted).toContainEqual({ type: "cancel", id: half, force: true })
     expect(sentKeys()).toEqual(["half of a", "a"])
+  })
+
+  it("is asked of its reader once it is one of the next four, and goes as it is drawn", async () => {
+    const asked = new Set<number>()
+    const onAsked = ({ target }: Event) => asked.add(pages().indexOf(target as HTMLElement) + 1)
+    document.addEventListener(MANGA_CANVAS_HURRY_EVENT, onAsked, true)
+    canvasChapter(["a", null, null, null, null, null, null])
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect([...asked]).toEqual([])
+
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect([...asked]).toEqual([2, 3, 4, 5])
+    drawOn(3, "c")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentKeys()).toEqual(["a", "c"])
+    document.removeEventListener(MANGA_CANVAS_HURRY_EVENT, onAsked, true)
   })
 
   // Off and on again is how a reader looks at the original.

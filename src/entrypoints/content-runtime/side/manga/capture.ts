@@ -12,6 +12,7 @@ import type {
 } from "@/utils/manga/protocol"
 import { Sha256Hex } from "@/utils/hash"
 import {
+  MANGA_CANVAS_HURRY_EVENT,
   MANGA_CANVAS_LOOK_EVENT,
   MANGA_CANVAS_READ_EVENT,
   MANGA_CANVAS_REPLY_EVENT,
@@ -241,8 +242,13 @@ export function wasHurried(element: MangaPageElement): boolean {
  * Has a page's `loading="lazy"` pictures load now. The browser waits with them until the reader
  * is a window or two away, and the pages translated ahead may be further. They aren't made lazy
  * again: Firefox would load each anew as the reader comes to it, also one still on its way.
+ * A canvas is drawn by the site's reader, which the recorder tells.
  */
 export function hurryPictures(element: MangaPageElement) {
+  if (element instanceof HTMLCanvasElement) {
+    element.dispatchEvent(new CustomEvent(MANGA_CANVAS_HURRY_EVENT, { detail: "", composed: true }))
+    return
+  }
   for (const image of picturesOf(element)) {
     if (image.loading !== "lazy") continue
     hurried.add(image)

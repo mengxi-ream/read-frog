@@ -1844,7 +1844,7 @@ export class MangaController {
   }
 
   /**
-   * Has the pictures load that the site leaves to the browser, as far ahead as pages are wanted.
+   * Has the pictures load that the site leaves for later, as far ahead as pages are wanted.
    * Until it has loaded, one may have no height, and isn't found as a page.
    */
   private hurryPages(wanted: ReadonlyMap<Picture, number>) {

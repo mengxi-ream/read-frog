@@ -8,7 +8,7 @@ import {
 } from "@/utils/manga/canvas-protocol"
 import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
-import { captureMangaPage, lookAtPage } from "../capture"
+import { captureMangaPage, hurryPictures, lookAtPage } from "../capture"
 
 const { sendMessageMock, whileLetReadMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
@@ -995,6 +995,79 @@ describe("a recorder that came late", () => {
     draw(canvas, work, 0, 0)
     await settle()
     expect(await captured(canvas)).toMatchObject({ method: "drawing", source: halvesOf(3) })
+  })
+})
+
+// Kakao Page: a strip is fetched and drawn 200 px from the window, and emptied three windows away.
+describe("a canvas its reader draws once the window is near it", () => {
+  /** The browser's, which never tells: no window comes near in here. */
+  class Observer {
+    readonly rootMargin: string
+    constructor(_callback: IntersectionObserverCallback, { rootMargin = "0px" } = {}) {
+      this.rootMargin = rootMargin.includes(" ") ? `${rootMargin} ${rootMargin}` : rootMargin
+    }
+    observe(_target: Element) {}
+    unobserve(_target: Element) {}
+    disconnect() {}
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", class extends Observer {})
+    installRecorder()
+  })
+
+  /** A strip in a box of its own, and what its reader was told of it. */
+  function strip(rootMargin: string) {
+    const box = document.createElement("div")
+    const canvas = canvasOf()
+    box.append(canvas)
+    document.body.append(box)
+    const told: boolean[] = []
+    const observer = new IntersectionObserver(
+      (entries) => told.push(...entries.map((entry) => entry.isIntersecting)),
+      { rootMargin },
+    )
+    observer.observe(box)
+    return { box, canvas, observer, told }
+  }
+
+  it("is drawn when it is wanted, and no other one is", () => {
+    const [wanted, other] = [strip("200px 0px"), strip("200px 0px")]
+    hurryPictures(wanted.canvas)
+    expect(wanted.told).toEqual([true])
+    expect(other.told).toEqual([])
+  })
+
+  it("is asked for once until it is drawn, and again after its reader emptied it", () => {
+    const { canvas, told } = strip("200px 0px")
+    hurryPictures(canvas)
+    hurryPictures(canvas)
+    expect(told).toHaveLength(1)
+
+    draw(canvas, picture("p1.jpg"), 0, 0)
+    hurryPictures(canvas)
+    expect(told).toHaveLength(1)
+
+    canvas.width = 0
+    hurryPictures(canvas)
+    expect(told).toHaveLength(2)
+  })
+
+  it.each(["0px", "-10% 0px"])(
+    "doesn't count as seen where a site looks for that: %s",
+    (margin) => {
+      const { canvas, told } = strip(margin)
+      hurryPictures(canvas)
+      expect(told).toEqual([])
+    },
+  )
+
+  it("is left alone once its reader watches it no more", () => {
+    const [one, other] = [strip("200px 0px"), strip("200px 0px")]
+    one.observer.unobserve(one.box)
+    other.observer.disconnect()
+    for (const { canvas } of [one, other]) hurryPictures(canvas)
+    expect([...one.told, ...other.told]).toEqual([])
   })
 })
 
