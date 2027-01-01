@@ -98,6 +98,16 @@ describe("ChatMarkdown tables", () => {
     expect(more).not.toBeInTheDocument()
   })
 
+  it("scroll the other way once they turn out to be in Arabic", () => {
+    restore = layOut((column) => (column === "4.5em" ? 400 : 300))
+    const head = "| Name | Type | Year |\n| --- | --- | --- |\n"
+    const { rerender } = render(<ChatMarkdown text={head} writing />)
+    expect(screen.getByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeInTheDocument()
+
+    rerender(<ChatMarkdown text={`${head}| لغة برمجة | أنواع ثابتة | قديمة |`} />)
+    expect(screen.getByRole("button", { name: "sidePanel.chat.scrollLeft" })).toBeInTheDocument()
+  })
+
   // A refit while the answer streams would otherwise stop a scroll the › button started.
   it("leave the scroll alone when trying the layouts did not move it", () => {
     restore = layOut((column) => (column === "4.5em" ? 400 : 300))
@@ -149,15 +159,56 @@ describe("ChatMarkdown in Arabic", () => {
     expect(screen.getByText("npm install").closest("pre")).toHaveAttribute("dir", "ltr")
   })
 
-  it("keeps a block on its side as the next one starts, and as the answer ends", () => {
-    const first = "Python هي لغة برمجة عالية المستوى."
-    const side = () => screen.getByText(/Python/).closest("p")?.dir
-    const { rerender } = render(<ChatMarkdown text={first} writing />)
-    expect(side()).toBe("rtl")
-    rerender(<ChatMarkdown text={`${first}\n\nخلاصة.`} writing />)
-    expect(side()).toBe("rtl")
-    rerender(<ChatMarkdown text={`${first}\n\nخلاصة.`} />)
-    expect(side()).toBe("rtl")
+  it.each([
+    ["rtl", "opens with an English word", "Python هي لغة برمجة عالية المستوى."],
+    ["rtl", "has more English letters", "يدعم TypeScript و JavaScript و CoffeeScript."],
+    ["ltr", "explains an Arabic word in English", "كتاب means book in Arabic."],
+    ["ltr", "explains an Arabic word in Chinese", "كتاب 的意思是“书”。"],
+    ["rtl", "has code in it", "شغّل `npm install --save-dev typescript vitest` أولًا."],
+    ["rtl", "has an address in it", "المصدر: https://en.wikipedia.org/wiki/TypeScript"],
+  ])("runs %s where a text %s", (dir, _, text) => {
+    const { container } = render(<ChatMarkdown text={text} />)
+    expect(container.querySelector("p")).toHaveAttribute("dir", dir)
+  })
+
+  /** Each side the first block was on from its first word, written a character at a time. */
+  function sidesWhileWritten(answer: string): string[] {
+    const { container, rerender } = render(<ChatMarkdown text="" writing />)
+    const sides: string[] = []
+    const look = () => {
+      const block = container.querySelector<HTMLElement>("[dir]")
+      if (!block || !/\p{L}/u.test(block.textContent)) return
+      if (block.dir !== sides.at(-1)) sides.push(block.dir)
+    }
+    for (let end = 1; end <= answer.length; end += 1) {
+      rerender(<ChatMarkdown text={answer.slice(0, end)} writing />)
+      look()
+    }
+    rerender(<ChatMarkdown text={answer} />)
+    look()
+    return sides
+  }
+
+  it.each([
+    [
+      "a command is written in it",
+      "1. ثبّت الحزمة:\n\n   ```sh\n   npm install --save-dev typescript @types/node vitest\n   ```\n\n2. ثم شغّلها.",
+      ["rtl"],
+    ],
+    [
+      "an address is written in it",
+      "- افتح الموقع https://www.typescriptlang.org/docs/handbook/intro.html\n- ثم اقرأ.",
+      ["rtl"],
+    ],
+    [
+      "it is a list of words and their meanings",
+      "- كتاب: book\n- قلم: pen\n- باب: door\n- مدرسة: school",
+      ["rtl"],
+    ],
+    // Nobody can tell before the second Arabic word.
+    ["it goes on in Arabic", "Python هي لغة برمجة.\n\nخلاصة.", ["ltr", "rtl"]],
+  ])("changes sides no more than it has to while %s", (_, answer, sides) => {
+    expect(sidesWhileWritten(answer)).toEqual(sides)
   })
 })
 

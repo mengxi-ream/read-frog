@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react"
 import { defaultRehypePlugins, Streamdown } from "streamdown/core"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { rehypeDirection } from "./answer-direction"
 
 /** How a table is laid out: its columns' least widths and its outer cells' padding. */
 interface TableLayout {
@@ -42,7 +43,7 @@ function ScrollTable({ dir, children }: { dir?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ before: false, after: false })
-  const [isRtl, setIsRtl] = useState(false)
+  const isRtl = dir === "rtl"
 
   // Before the table is painted, so it never shows in a layout it then leaves.
   useLayoutEffect(() => {
@@ -56,8 +57,6 @@ function ScrollTable({ dir, children }: { dir?: string; children: ReactNode }) {
         before: scrolled > 1,
         after: scrolled + el.clientWidth < el.scrollWidth - 1,
       })
-      // Not from `dir`: a table in a list or a quote has the direction of that.
-      setIsRtl(window.getComputedStyle(el).direction === "rtl")
     }
     const apply = (layout: TableLayout) => {
       outer.style.setProperty("--table-column-min", layout.column)
@@ -156,9 +155,7 @@ const COMPONENTS: Components = {
   sup: "sup",
   sub: "sub",
   section: "section",
-  // Streamdown gives a direction to the outermost elements only. Code in an Arabic list would
-  // take the list's, and its indents would be on the far side.
-  pre: ({ node: _node, ...props }) => <pre {...props} dir="ltr" />,
+  pre: "pre",
   code: "code",
   thead: "thead",
   tbody: "tbody",
@@ -380,7 +377,7 @@ function rehypeWritingDot() {
  * added after sanitizing.
  */
 const { harden: _harden, ...SAFE_REHYPE_PLUGINS } = defaultRehypePlugins
-const REHYPE_PLUGINS = Object.values(SAFE_REHYPE_PLUGINS)
+const REHYPE_PLUGINS = [...Object.values(SAFE_REHYPE_PLUGINS), rehypeDirection]
 const WRITING_REHYPE_PLUGINS = [...REHYPE_PLUGINS, rehypeWritingDot]
 
 /**
@@ -405,7 +402,7 @@ const ANSWER_CLASS_NAME = cn(
   "[&_li]:my-1 [&_li_ol]:my-1 [&_li_ul]:my-1 [&_li::marker]:text-muted-foreground",
   "[&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-2 [&_a:hover]:decoration-foreground [&_strong]:font-semibold",
   "[&_blockquote]:my-3 [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground",
-  "[&_[dir=rtl]_code]:[direction:ltr] [&_[dir=rtl]_code]:[unicode-bidi:isolate] [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
+  "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
   "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-normal [&_pre_code]:bg-transparent [&_pre_code]:p-0",
   "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-normal",
   // Code in a cell at 0.9em, as before: at 12px it widened tables that showed whole.
@@ -422,16 +419,10 @@ const ANSWER_CLASS_NAME = cn(
  * read back later, nothing is completed: what looks unfinished in it, such as
  * `*hundaz` in an etymology, is as the model wrote it. It is drawn by blocks
  * all the same, so nothing is drawn anew as it ends.
- *
- * Streamdown is not told that the answer is still being written (`isAnimating`).
- * It would then lay out the last block by its first letter and the others by
- * most of their letters, and a paragraph in Arabic that opens with an English
- * word would change sides once the next one starts.
  */
 export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
   return (
     <Streamdown
-      dir="auto"
       className={ANSWER_CLASS_NAME}
       components={COMPONENTS}
       plugins={PLUGINS}
@@ -439,6 +430,7 @@ export function ChatMarkdown({ text, writing = false }: { text: string; writing?
       parseIncompleteMarkdown={writing}
       rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS}
       controls={false}
+      isAnimating={writing}
     >
       {writing ? writtenSoFar(text) : text}
     </Streamdown>
