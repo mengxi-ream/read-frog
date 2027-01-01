@@ -24,8 +24,8 @@ const BLOCKS = new Set(
   "p h1 h2 h3 h4 h5 h6 ul ol li table thead tbody tr th td blockquote pre hr input".split(" "),
 )
 
-/** What parts a word from its meaning in a heading or an item. */
-const BETWEEN_SIDES = /\s[-–—]+\s|[:：=→()（）]/
+/** What parts a word from its meaning; a bracket, unless the sentence goes on after it. */
+const BETWEEN_SIDES = /\s[-–—]+\s|[:：=→]|[(（](?![^()（）]*[)）][\s,.،]*\p{L})/u
 
 /**
  * Which way the user reads: as the language they translate into, or from right to left if that is
@@ -55,16 +55,21 @@ function elementsIn(parent: HastParent): HastElement[] {
   return parent.children.filter((child) => child.type === "element")
 }
 
-/** The rows of a table and the items of a list, as each of them is like the next; else the block. */
-function partsOf(block: HastElement): HastElement[] {
-  if (block.tagName === "table") return elementsIn(block).flatMap(elementsIn)
-  return block.tagName === "ul" || block.tagName === "ol" ? elementsIn(block) : [block]
-}
-
-/** What a part puts side by side: the cells of a row, a word and its meaning. A paragraph is one. */
-function sidesOf(part: HastElement): string[] {
-  if (part.tagName === "tr") return elementsIn(part).map(saidIn)
-  return /^(?:li|h\d)$/.test(part.tagName) ? saidIn(part).split(BETWEEN_SIDES) : [saidIn(part)]
+/**
+ * The rows of a table and the lines of a list or a heading, each as what stands side by side in it:
+ * its cells, or a word and its meaning. An item's own list and its next paragraph are on lines of
+ * their own. Any other block is one line with one side: what it has in brackets or after a colon is
+ * a part of what it says.
+ */
+function linesOf(block: HastElement): string[][] {
+  if (block.tagName === "table") {
+    return elementsIn(block)
+      .flatMap(elementsIn)
+      .map((row) => elementsIn(row).map(saidIn))
+  }
+  const said = saidIn(block)
+  if (!/^(?:[uo]l|h\d)$/.test(block.tagName)) return [[said]]
+  return said.split("\n").map((line) => line.split(BETWEEN_SIDES))
 }
 
 /** How many words of a text run each way, for someone who reads `reader`. */
@@ -82,24 +87,21 @@ function countWords(text: string, reader: Direction): Record<Direction, number> 
 }
 
 /**
- * Which way a block runs: as the user reads, unless twice as much of it runs the other way. Chat
- * often puts two languages side by side, and then the one with more words changes all the time. So
- * each side has one say, however long it is, and the first row or item with a word that runs as
- * the user reads decides for all of them: they stay where they are while the next ones are written.
+ * Which way a block runs: as the user reads, unless twice as many of its words run the other way.
+ * Chat often puts two languages side by side, a word and its meaning, and then the words say little:
+ * one side that is all in the user's language is enough, however long the others are. The first line
+ * with a word that runs as the user reads decides for all of them, so that they stay where they are
+ * while the next ones are written.
  */
 function directionOf(block: HastElement, reader: Direction): Direction {
   if (!RTL_LETTER.test(textOf(block))) return "ltr"
   const other = reader === "rtl" ? "ltr" : "rtl"
-  const weigh = (count: Record<Direction, number>) =>
-    count[other] >= 2 * count[reader] ? other : reader
-  for (const part of partsOf(block)) {
-    const sides = sidesOf(part)
-      .map((side) => countWords(side, reader))
-      .filter(({ ltr, rtl }) => ltr + rtl > 0)
-    if (sides.every((count) => count[reader] === 0)) continue
-    const say = { ltr: 0, rtl: 0 }
-    for (const count of sides) say[weigh(count)] += 1
-    return weigh(say)
+  for (const line of linesOf(block)) {
+    const sides = line.map((side) => countWords(side, reader))
+    const inLine = (dir: Direction) => sides.reduce((sum, count) => sum + count[dir], 0)
+    if (inLine(reader) === 0) continue
+    const hasOwnSide = sides.some((count) => count[reader] > 0 && count[other] === 0)
+    return hasOwnSide || inLine(other) < 2 * inLine(reader) ? reader : other
   }
   return other
 }

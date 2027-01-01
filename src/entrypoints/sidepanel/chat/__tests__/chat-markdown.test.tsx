@@ -186,20 +186,50 @@ describe("ChatMarkdown in Arabic", () => {
     expect(container.querySelector("p")).toHaveAttribute("dir", dir)
   })
 
-  // However long each side is: `مع السلامة` is two words, and `Goodbye` one.
+  // However many words the other sides have, and however many sides there are.
   it.each([
-    ["ltr", "ltr", "- مع السلامة – Goodbye\n- مرحبا – Hello"],
-    ["ltr", "ltr", "1. **يوم الأحد**: Sunday"],
-    ["ltr", "ltr", "- مع السلامة (Goodbye)"],
-    ["ltr", "ltr", "## مع السلامة – Goodbye"],
-    ["ltr", "ltr", "| العبارة العربية | English |\n| --- | --- |\n| مع السلامة | Goodbye |"],
-    ["rtl", "rtl", "- could you please help me – ساعدني"],
-    ["rtl", "rtl", "| could you please help me | ساعدني |\n| --- | --- |"],
-    // A name in a cell of its own, in a table that is in Arabic.
-    ["ltr", "rtl", "| اليوم | النشاط | المكان |\n| --- | --- | --- |\n| الأحد | اجتماع | Zoom |"],
-    // A sentence isn't two sides: it says something about a word.
-    ["rtl", "ltr", "Fairuz (فيروز) is a singer from Lebanon."],
-  ] as const)("gives a word and its meaning one say each, for %s: %s %s", (reader, dir, text) => {
+    ["ltr", "- مع السلامة – Goodbye\n- مرحبا – Hello"],
+    ["ltr", "1. **يوم الأحد**: Sunday"],
+    ["ltr", "- مع السلامة (Goodbye)"],
+    ["ltr", "- **كتاب** (كُتُب) – a book"],
+    ["ltr", "- אב → אבות (father)"],
+    ["ltr", "- مع السلامة → goodbye"],
+    ["ltr", "- مع السلامة = goodbye"],
+    ["ltr", "- Father – אב (אבות, שם עצם)"],
+    ["ltr", "## مع السلامة (تحية) – Goodbye"],
+    ["ltr", "| العبارة العربية | English |\n| --- | --- |\n| مع السلامة | Goodbye |"],
+    ["ltr", "| كتاب | book | قرأت كتابًا جديدًا |\n| --- | --- | --- |"],
+    // What is under the word, or on its next line, is no part of the word's own line.
+    ["ltr", "- **كتاب**\n  - Meaning: book\n  - Example: قرأت كتابًا جديدًا أمس في المكتبة العامة"],
+    ["ltr", "- **كتاب** – book\n  - قرأت كتابًا جديدًا أمس في المكتبة العامة"],
+    ["ltr", "- **مع السلامة**\n  Goodbye"],
+    ["ltr", "1. كتاب – book\n\n   قرأت كتابًا جديدًا أمس في المكتبة العامة"],
+    ["rtl", "- **abandon**\n  - المعنى: يتخلى عن\n  - مثال: They had to abandon the car"],
+    ["rtl", "1. go: يذهب. Example: I go to school every day."],
+    ["rtl", "- could you please help me – ساعدني"],
+    ["rtl", "- **abandon** (verb): يتخلى عن شيء"],
+    ["rtl", "- متردد: reluctant (an adjective)"],
+    ["rtl", "| could you please help me | ساعدني |\n| --- | --- |"],
+    ["rtl", "| Word | Type | Meaning |\n| --- | --- | --- |\n| passport | noun | جواز سفر |"],
+    [
+      "rtl",
+      "| Word | Meaning | Example |\n| --- | --- | --- |\n| adapt | يتكيّف | We had to adapt. |",
+    ],
+  ] as const)("runs as the reader does, %s, where a side is all theirs: %s", (reader, text) => {
+    const { container } = render(<ChatMarkdown text={text} reader={reader} />)
+    expect(container.querySelector("[dir]")).toHaveAttribute("dir", reader)
+  })
+
+  it.each([
+    ["ltr", "rtl", "a name in an Arabic item", "- تأسست شركة Google: عام 1998 في كاليفورنيا"],
+    ["ltr", "rtl", "a name in brackets", "- أستخدم لغة برمجة (Python) كل يوم"],
+    ["rtl", "ltr", "a word in an English item", "- I have a cup of coffee (قهوة) before work."],
+    ["rtl", "ltr", "a word an English item begins with", "- قهوة (coffee) is what people drink."],
+    ["rtl", "ltr", "one before a comma", "- قهوة (coffee), tea and milk are drinks."],
+    ["ltr", "rtl", "nothing after a colon", "- أدوات مثل TypeScript:"],
+    ["ltr", "rtl", "a name in a sentence", "قال لي المدير (Ahmed): نلتقي غدًا في المكتب."],
+    ["rtl", "ltr", "a word in a sentence", "Fairuz (فيروز) is a singer from Lebanon."],
+  ] as const)("doesn't, for %s but %s, for %s", (reader, dir, _, text) => {
     const { container } = render(<ChatMarkdown text={text} reader={reader} />)
     expect(container.querySelector("[dir]")).toHaveAttribute("dir", dir)
   })
@@ -289,6 +319,12 @@ describe("ChatMarkdown in Arabic", () => {
     ["it goes on in Arabic", "rtl", "Python هي لغة برمجة.\n\nخلاصة.", ["ltr", "rtl"]],
     ["an Arabic reader gets words", "rtl", WORD_LIST, ["rtl"]],
     ["someone who learns Arabic gets words", "ltr", WORD_LIST, ["rtl", "ltr"]],
+    [
+      "each word gets an example under it",
+      "ltr",
+      "- كتاب – book\n  - قرأت كتابًا جديدًا أمس في المكتبة\n- قلم – pen\n  - كتبت بالقلم الأزرق رسالة طويلة",
+      ["rtl", "ltr"],
+    ],
     ["their meanings have slashes in them", "ltr", SLASHED, ["rtl", "ltr"]],
     [
       "an Arabic reader gets phrases",
