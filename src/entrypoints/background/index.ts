@@ -258,8 +258,8 @@ export default defineBackground({
 
     // i18n bootstrap for the non-React background context. Runs after the synchronous
     // listener registration above (MV3 requires listeners before the first await). The
-    // context menu and the uninstall-survey URL both resolve i18n.t at registration time,
-    // so they must be created AFTER initI18n or they freeze in the wrong language.
+    // context menu and the uninstall-survey URL both read the UI language at registration
+    // time, so they must be created AFTER initI18n or they freeze in the wrong language.
     void (async () => {
       await backgroundReady
       void initializeContextMenu()
