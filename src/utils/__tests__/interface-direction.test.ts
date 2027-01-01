@@ -62,7 +62,9 @@ describe("the direction of our interface in a page", () => {
       "entrypoints/content-runtime/host/translation-control/node-translation-preview.ts",
       // A page of ours in a frame.
       "entrypoints/content-runtime/side/extension-frame.ts",
-      // Lettering drawn on a canvas, in the direction of its language.
+      // Its host keeps both of its roots left to right. One holds lettering drawn on a canvas. The
+      // other holds the page's bar, which is interface text: it needs a direction once one of our
+      // languages runs from right to left.
       "entrypoints/content-runtime/side/manga/overlay.ts",
     ]
     const found = sourceFiles(SRC).filter((file) => {

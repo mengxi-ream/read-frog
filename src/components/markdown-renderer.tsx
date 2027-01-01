@@ -58,6 +58,11 @@ const MARKDOWN_COMPONENTS: Components = {
       {children}
     </blockquote>
   ),
+  // Code runs from left to right, whatever the language around it.
+  pre: ({ children }) => <pre dir="ltr">{children}</pre>,
+  code: ({ children }) => (
+    <code className="rtl:[direction:ltr] rtl:[unicode-bidi:isolate]">{children}</code>
+  ),
 }
 
 export function MarkdownRenderer({ content, className = "" }: MarkdownRendererProps) {
