@@ -1,6 +1,7 @@
 import type { Config } from "@/types/config/config"
 import { getLanguageDirection } from "@read-frog/definitions"
-import { isTextNode } from "../dom/filter"
+import { isBlockTransNode, isHTMLElement, isTextNode } from "../dom/filter"
+import { getOwnerDocument } from "../dom/node"
 
 export function setTranslationDirAndLang(element: HTMLElement, config: Config): void {
   const { targetCode } = config.language
@@ -19,7 +20,8 @@ export interface DirectionAround {
 /**
  * `text-align: left` (Bootstrap 4 has it on <body>) is a page saying where its own language
  * starts, so a translation that runs the other way starts on the wrong side there. One that says
- * the far side, as a column of prices does, means that side.
+ * the far side, as a column of prices does, means that side. So does `end`, which would turn to
+ * the other side with the text.
  *
  * Reads styles, so it goes beside the caller's other reads: translation-modes-style-reads.test.ts
  * says what a read after each insertion costs.
@@ -33,15 +35,18 @@ export function readDirectionAround(
   const { direction, textAlign } = window.getComputedStyle(place)
   const target = getLanguageDirection(config.language.targetCode)
   const opposed = wasOpposed || direction !== target
+  const ownSide = target === "rtl" ? "left" : "right"
   return {
     opposed,
-    alignStart: opposed && textAlign.endsWith(target === "rtl" ? "left" : "right"),
+    alignStart: opposed && (textAlign === "end" || textAlign.endsWith(ownSide)),
   }
 }
 
 /**
  * `readDirectionAround`, for a translation that takes the place of the text of `place`, and gives
- * `place` its `dir`. That moves the text only: beside a mark, it stays on the side it is on.
+ * `place` its `dir`. Only text too long for one line leaves the side the page says, as it does in
+ * a translation under its paragraph: a short one would leave behind the icon or the bullet beside
+ * it, whatever draws that. A list item's own marker goes where the `dir` says, and its text with it.
  */
 export function readDirectionInPlace(
   place: Element,
@@ -49,15 +54,18 @@ export function readDirectionInPlace(
   wasOpposed?: boolean,
 ): DirectionAround {
   const around = readDirectionAround(place, config, wasOpposed)
-  return { ...around, alignStart: around.alignStart && !isBesideMark(place) }
+  if (!around.alignStart) return around
+  const style = window.getComputedStyle(place)
+  return { ...around, alignStart: style.textAlign === "end" || hasMarker(style) || wraps(place) }
 }
 
 /**
  * The `display` of a wrapper whose text runs the other way than that of `parent`, where it takes
  * the place of `nodes`. Without a box (`contents`) its `dir` would say nothing about the lines its
  * text is in. In a block the lines start on their own side, but a block takes a line of its own:
- * beside an icon, a checkbox or a mark, the wrapper is inline. The items of a flex or grid row are
- * the site's layout, and stay as they are.
+ * where something else is on its lines, the wrapper is inline. So it is for a text of one line,
+ * which stays where it is: see `readDirectionInPlace`. The items of a flex or grid row are the
+ * site's layout, and stay as they are.
  *
  * Reads styles: see `readDirectionAround`.
  */
@@ -71,13 +79,17 @@ export function readOpposedWrapperDisplay(
     // The lines are those of the block the parent is in.
     style.display === "inline" ||
     style.display === "contents" ||
-    holdsMoreThan(parent, nodes) ||
     hasMarker(style) ||
-    isBesideMark(parent)
-  return sharesItsLines ? "inline" : "block"
+    holdsMoreThan(parent, nodes)
+  return !sharesItsLines && wraps(parent) ? "block" : "inline"
 }
 
-/** Whether `parent` holds an element, or text, that is none of `nodes`. */
+/** A list item's own marker, or the triangle of a `<summary>`. */
+function hasMarker({ display, listStyleType, listStyleImage }: CSSStyleDeclaration): boolean {
+  return display === "list-item" && (listStyleType !== "none" || listStyleImage !== "none")
+}
+
+/** Whether `parent` holds an element, or text, that is none of `nodes`, or CSS adds something. */
 function holdsMoreThan(parent: Element, nodes: readonly Node[]): boolean {
   const known = new Set(nodes)
   // Not copied into an array: a page can have thousands of lines in one element, and each of them
@@ -87,24 +99,30 @@ function holdsMoreThan(parent: Element, nodes: readonly Node[]): boolean {
     if (node.nodeType === Node.ELEMENT_NODE) return true
     if (isTextNode(node) && node.data.trim() !== "") return true
   }
-  return false
+  return ["::before", "::after"].some((pseudo) => {
+    const added = window.getComputedStyle(parent, pseudo)
+    const isClearfix = added.display === "table" || added.clear === "both"
+    return added.content !== "none" && !isClearfix
+  })
 }
 
-/** A list item's own marker, or the triangle of a `<summary>`. */
-function hasMarker({ display, listStyleType }: CSSStyleDeclaration): boolean {
-  return display === "list-item" && listStyleType !== "none"
-}
-
-/** Whether `place` is in a list item with a marker, or CSS adds something to it. */
-function isBesideMark(place: Element): boolean {
-  const item = place.closest("li, summary")
-  return (
-    // The marker of `place` itself goes where its `dir` says.
-    (item !== null && item !== place && hasMarker(window.getComputedStyle(item))) ||
-    ["::before", "::after"].some((pseudo) => {
-      const added = window.getComputedStyle(place, pseudo)
-      const isClearfix = added.display === "table" || added.clear === "both"
-      return added.content !== "none" && !isClearfix
-    })
-  )
+/** Whether `parent` has text too long for one line, but for the blocks in it. */
+function wraps(parent: Element): boolean {
+  const range = getOwnerDocument(parent).createRange()
+  let first: DOMRect | undefined
+  const goesOn = (node: Node): boolean => {
+    if (isTextNode(node)) {
+      range.selectNodeContents(node)
+      return [...range.getClientRects()].some((box) => box.top >= (first ??= box).bottom)
+    }
+    if (!isHTMLElement(node)) return false
+    if (node.tagName === "BR" || isBlockTransNode(node)) {
+      // What comes after it starts a line anyway.
+      first = undefined
+      return false
+    }
+    // What only a screen reader gets is in a box of one pixel, a word on each line.
+    return node.offsetWidth !== 1 && [...node.childNodes].some(goesOn)
+  }
+  return [...parent.childNodes].some(goesOn)
 }

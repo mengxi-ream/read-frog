@@ -17,12 +17,13 @@ import { flushBatchedOperations } from "../../../dom/batch-dom"
 import { removeAllTranslatedWrapperNodes } from "../../dom/translation-cleanup"
 import { translateNodesBilingualMode, translateNodeTranslationOnlyMode } from "../translation-modes"
 
-const { mockTranslateTextForPage } = vi.hoisted(() => ({
+const { mockShouldFilterSmallParagraph, mockTranslateTextForPage } = vi.hoisted(() => ({
+  mockShouldFilterSmallParagraph: vi.fn<() => Promise<boolean>>(async () => false),
   mockTranslateTextForPage: vi.fn<(...args: any[]) => any>(),
 }))
 
 vi.mock("@/utils/host/translate/filter-small-paragraph", () => ({
-  shouldFilterSmallParagraph: async () => false,
+  shouldFilterSmallParagraph: mockShouldFilterSmallParagraph,
 }))
 
 vi.mock("@/utils/host/translate/translate-variants", () => ({
@@ -39,12 +40,18 @@ const PRESET_CSS = readFileSync(
   "utf8",
 )
 
+/** More than one line. */
 const TEXT =
   "The first public version was released in October 2012, after two years of work in private."
 
-const MARKED = "A <b>high-level</b> language."
+const MARKED = `The <b>first</b>${TEXT.slice("The first".length)}`
 
-const PLACED_BULLET = `<style>p::before { content: "•"; display: block; position: absolute; }</style>`
+/** One line. */
+const LINE = "A high-level language."
+
+const MARKED_LINE = "A <b>high-level</b> language."
+
+const NO_MARKER = '<ul style="list-style: none">'
 
 const into = (targetCode: LanguageTag) => ({
   ...DEFAULT_CONFIG,
@@ -65,13 +72,41 @@ async function translationOnly(nodes: ChildNode[], targetCode: LanguageTag, walk
   flushBatchedOperations()
 }
 
+/** Where the boxes of a text are on the page: jsdom lays nothing out. */
+function layOut(getBoxes: (text: Node) => DOMRect[]) {
+  Object.defineProperty(Range.prototype, "getClientRects", {
+    configurable: true,
+    value(this: Range) {
+      return getBoxes(this.startContainer)
+    },
+  })
+}
+
+/** 40 letters to a line, and a new line at a block or a <br>. */
+function boxesOf(text: Node): DOMRect[] {
+  const nodes = document.createTreeWalker(document.body)
+  let letters = 0
+  while (nodes.nextNode() && nodes.currentNode !== text) {
+    const node = nodes.currentNode
+    if (node instanceof Text) letters += node.length
+    else if (node instanceof Element && node.matches("br, div, p, li")) {
+      letters = Math.ceil(letters / 40) * 40
+    }
+  }
+  const line = Math.floor(letters / 40)
+  const lines = Math.ceil((letters + text.textContent!.length) / 40) - line
+  return Array.from({ length: lines }, (_, index) => new DOMRect(0, (line + index) * 24, 300, 18))
+}
+
 const wrapper = () => document.querySelector<HTMLElement>(`.${CONTENT_WRAPPER_CLASS}`)
 
 beforeEach(() => {
   mockTranslateTextForPage.mockReset().mockResolvedValue("ترجمة")
+  layOut(boxesOf)
 })
 
 afterEach(() => {
+  Reflect.deleteProperty(Range.prototype, "getClientRects")
   removeAllTranslatedWrapperNodes(document)
   flushBatchedOperations()
   document.documentElement.innerHTML = ""
@@ -131,19 +166,32 @@ describe("a translation in place of the page's text", () => {
   })
 
   it.each([
+    ["its own, over what the page says", "start", `<p id="text">${TEXT}</p>`],
+    ["its own, beside a bullet too", "start", `<ul><li><p id="text">${TEXT}</p></li></ul>`],
+    // One line would leave behind what stands beside it.
+    ["the page's, in one line", "left", `<p id="text">${LINE}</p>`],
     [
-      "its own, over what the page says of it",
-      "start",
-      `<p id="text" style="text-align:left">${TEXT}</p>`,
+      "the page's, in one line of a list item",
+      "left",
+      `${NO_MARKER}<li id="text">${LINE}</li></ul>`,
     ],
-    ["its own, as its list marker does", "start", `<ul><li id="text">${TEXT}</li></ul>`],
+    ["its marker's", "start", `<ul><li id="text">${LINE}</li></ul>`],
     [
-      "its own, in a list in a list",
+      "its marker's, in a list in a list",
       "start",
-      `<ul><li><ul><li id="text">${TEXT}</li></ul></li></ul>`,
+      `<ul><li><ul><li id="text">${LINE}</li></ul></li></ul>`,
     ],
-    ["the marker's, in a list item", "left", `<ul><li><p id="text">${TEXT}</p></li></ul>`],
-    ["that of a bullet that CSS places", "left", `${PLACED_BULLET}<p id="text">${TEXT}</p>`],
+    [
+      "its marker's, where that is an image",
+      "start",
+      `<ul style="list-style: none url(a.png)"><li id="text">${LINE}</li></ul>`,
+    ],
+    // `end` would turn with the text.
+    [
+      "the page's, where it says the end",
+      "start",
+      `<p id="text" style="text-align:end">${LINE}</p>`,
+    ],
   ])("starts on a side that is %s", async (_, textAlign, html) => {
     // jsdom leaves the `match-parent` that a list item has; browsers give the side.
     const side = "<style>li { text-align: left; }</style>"
@@ -153,7 +201,36 @@ describe("a translation in place of the page's text", () => {
     expect([direction, after]).toEqual(["rtl", textAlign])
   })
 
+  // As browsers give it where its words run both ways.
+  it("is in one line, though that is in two boxes", async () => {
+    layOut(() => [new DOMRect(0, 3, 60, 18), new DOMRect(60, 1, 90, 22)])
+    const text = openPage('style="text-align:left"', `<p id="text">${LINE}</p>`)
+    await translationOnly([text], "ar")
+    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", "left"])
+  })
+
   const LEFT = 'style="text-align:left"'
+
+  // A run ends at a <br> or a block. All the runs of an element are on one side.
+  it.each([
+    ["its own, when one of its texts is long", "start", `${LINE}<br>${TEXT}`],
+    [
+      "its own, when the line ends with a tag",
+      "start",
+      `The first public version<b> was released in</b><i> October 2012.</i>`,
+    ],
+    ["the page's, when all of them are short", "left", `${LINE}<br>${LINE}`],
+    [
+      "the page's, when only a block in it is long",
+      "left",
+      `${LINE}<p ${BLOCK_ATTRIBUTE}>${TEXT}</p>${LINE}`,
+    ],
+  ])("starts on a side that is %s", async (_, textAlign, html) => {
+    const text = openPage(LEFT, `<div id="text">${html}</div>`)
+    await translationOnly([text.firstChild!], "ar")
+    expect([text.dir, getComputedStyle(text).textAlign]).toEqual(["rtl", textAlign])
+  })
+
   it.each([
     ["in the middle, in a centred block", "center", LEFT, 'style="text-align:center"', TEXT],
     ["in the middle, with markup in it", "center", LEFT, 'style="text-align:center"', MARKED],
@@ -180,6 +257,16 @@ describe("a translation in place of the page's text", () => {
       expect([text.direction, text.textAlign]).toEqual(["rtl", textAlign])
     },
   )
+
+  it("doesn't go in where the site has changed the text since", async () => {
+    const paragraph = openPage('style="text-align:left"', `<p id="text">${MARKED}</p>`)
+    mockShouldFilterSmallParagraph.mockImplementationOnce(async () => {
+      paragraph.replaceChildren("Something else.")
+      return false
+    })
+    await translationOnly([paragraph], "ar")
+    expect(paragraph.textContent).toBe("Something else.")
+  })
 
   // The plain text the model answers with here can't be put into the site's
   // own text nodes, so a wrapper stands in for them.
@@ -209,22 +296,36 @@ describe("a translation in place of the page's text", () => {
 
     // A block there would part the text from what stands beside it.
     it.each([
-      ["a checkbox", `<label><input type="checkbox"> <span id="text">${MARKED}</span></label>`],
-      ["a list's marker", `<ul><li id="text">${MARKED}</li></ul>`],
-      ["a list's marker, in a <p>", `<ul><li><p id="text">${MARKED}</p></li></ul>`],
-      ["a <summary>'s triangle", `<details><summary id="text">${MARKED}</summary></details>`],
       [
-        "what CSS puts before it",
+        "beside a checkbox",
+        `<label><input type="checkbox"> <span id="text">${MARKED}</span></label>`,
+      ],
+      ["beside a list's marker", `<ul><li id="text">${MARKED}</li></ul>`],
+      [
+        "beside a <summary>'s triangle",
+        `<details><summary id="text">${MARKED}</summary></details>`,
+      ],
+      [
+        "beside what CSS puts before it",
         `<style>p::before { content: "✓ "; }</style><p id="text">${MARKED}</p>`,
       ],
-      ["a bullet that CSS places", `${PLACED_BULLET}<p id="text">${MARKED}</p>`],
-    ])("stays in the line beside %s", async (_, html) => {
+      ["when it is the only one", `<p id="text">${MARKED_LINE}</p>`],
+    ])("stays in the line %s", async (_, html) => {
       await translationOnly([openPage("", html)], "ar")
       expect(getComputedStyle(wrapper()!)).toMatchObject({ display: "inline", direction: "rtl" })
     })
 
+    it("stays in the line when only what a screen reader gets is long", async () => {
+      const link = openPage("", `<p id="text">Read more <span>${TEXT}</span></p>`)
+      // jsdom has no boxes.
+      Object.defineProperty(link.querySelector("span"), "offsetWidth", { value: 1 })
+      await translationOnly([link], "ar")
+      expect(getComputedStyle(wrapper()!).display).toBe("inline")
+    })
+
     it.each([
-      ["a list has no markers", `<ul style="list-style: none"><li id="text">${MARKED}</li></ul>`],
+      ["a list has no markers", `${NO_MARKER}<li id="text">${MARKED}</li></ul>`],
+      ["the marker is not its own", `<ul><li><p id="text">${MARKED}</p></li></ul>`],
       [
         "CSS only clears floats",
         `<style>p::after { content: ""; display: table; }</style><p id="text">${MARKED}</p>`,
@@ -261,7 +362,7 @@ describe("a translation in place of the page's text", () => {
     })
   })
 
-  // A read after a write restyles the page: see translation-modes-style-reads.test.ts.
+  // A read after a write lays the page out again: see translation-modes-style-reads.test.ts.
   it.each([
     ["for the first time", [["ترجمة", 2]]],
     [
@@ -271,8 +372,8 @@ describe("a translation in place of the page's text", () => {
         ["ترجمة", 2],
       ],
     ],
-  ] as const)("reads no style while translations go in %s", async (_, passes) => {
-    const marked = "<p>A <b>high-level</b> language.</p>"
+  ] as const)("measures nothing while translations go in %s", async (_, passes) => {
+    const marked = `<p>${MARKED}</p>`
     openPage('style="text-align:left"', `<p id="text">${TEXT}</p>${marked}${marked}`)
     for (const [answer, wrappers] of passes) {
       mockTranslateTextForPage.mockResolvedValue(answer)
@@ -281,12 +382,15 @@ describe("a translation in place of the page's text", () => {
           translateNodeTranslationOnlyMode([paragraph], answer, into("ar")),
         ),
       )
-      const read = vi.spyOn(window, "getComputedStyle")
+      const readStyle = vi.spyOn(window, "getComputedStyle")
+      const readLines = vi.spyOn(Range.prototype, "getClientRects")
 
       flushBatchedOperations()
 
-      expect(read).not.toHaveBeenCalled()
-      read.mockRestore()
+      expect(readStyle).not.toHaveBeenCalled()
+      expect(readLines).not.toHaveBeenCalled()
+      readStyle.mockRestore()
+      readLines.mockRestore()
       expect(document.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)).toHaveLength(wrappers)
     }
     expect(getComputedStyle(wrapper()!).display).toBe("block")
