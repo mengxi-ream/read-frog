@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 
 const create = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const get = vi.fn<(...args: unknown[]) => Promise<unknown>>()
@@ -25,9 +26,15 @@ vi.mock("@/utils/credit-packs", () => ({
 }))
 
 const { requestAiSubtitles } = await import("../request-ai-subtitles")
+const { loadMadeAiSubtitles } = await import("../made-ai-subtitles")
 
 const ctx = { videoId: "abc", url: "https://youtube.com/watch?v=abc", durationSec: 600 }
 const MEDIA_ID = "2119833138889158657"
+const REAL_VIDEO = {
+  videoId: "Xa_LoLWjprQ",
+  url: "https://www.youtube.com/watch?v=Xa_LoLWjprQ",
+  durationSec: 600,
+}
 
 /** Resolves with the rejection value so its shape (action included) can be asserted. */
 function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -39,6 +46,7 @@ function rejection(promise: Promise<unknown>): Promise<unknown> {
 
 describe("requestAiSubtitles", () => {
   beforeEach(() => {
+    fakeBrowser.reset()
     create.mockReset()
     get.mockReset()
     getSubtitles.mockReset()
@@ -75,6 +83,25 @@ describe("requestAiSubtitles", () => {
         { text: "world", start: 2000, end: 4000 },
       ],
     })
+  })
+
+  it("keeps which transcription holds the video's once it is done, and not before", async () => {
+    vi.useFakeTimers()
+    create.mockResolvedValue({ id: "job-1", status: "pending", detectedLanguage: null })
+    get.mockResolvedValue({ id: "job-1", status: "processing", detectedLanguage: null })
+    getSubtitles.mockResolvedValue({
+      id: "job-1",
+      detectedLanguage: "en",
+      segments: [{ start: 1, end: 2, text: "hello" }],
+    })
+    const pending = requestAiSubtitles(REAL_VIDEO)
+    await vi.advanceTimersByTimeAsync(5_000)
+    await expect(loadMadeAiSubtitles(REAL_VIDEO)).resolves.toBeNull()
+
+    get.mockResolvedValue({ id: "job-1", status: "completed", detectedLanguage: "en" })
+    await vi.advanceTimersByTimeAsync(1_000)
+    const made = await pending
+    await expect(loadMadeAiSubtitles(REAL_VIDEO)).resolves.toEqual(made)
   })
 
   it("gives whole milliseconds, so recut lines do not overlap the cue after them", async () => {

@@ -12,12 +12,24 @@ const abortError = () => new DOMException("Aborted", "AbortError")
  * claimed: on YouTube that can be an ad's, so the countdown reads the player's own length.
  */
 export interface AiSubtitlesWaitStart {
+  /** As `AiSubtitlesContext` names it. */
+  videoId: string
   startedAt: number
+}
+
+/** The AI subtitles a fetcher holds. */
+export interface LoadedAiSubtitles {
+  /** As `AiSubtitlesContext` names it. */
+  videoId: string
+  language: string
+  lines: SubtitlesFragment[]
 }
 
 interface AiSubtitlesFetcherOptions {
   /** Told when a transcription starts and, with null, when nobody waits on it any more. */
   onWaitChange?: (wait: AiSubtitlesWaitStart | null) => void
+  /** Told when subtitles are loaded and, with null, when they are let go of. */
+  onLoadedChange?: (loaded: LoadedAiSubtitles | null) => void
 }
 
 export class AiSubtitlesFetcher implements SubtitlesFetcher {
@@ -64,7 +76,7 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     ctx: AiSubtitlesContext
     signal: AbortSignal
   }): Promise<SubtitlesFragment[]> {
-    const wait = { startedAt: Date.now() }
+    const wait = { videoId: ctx.videoId, startedAt: Date.now() }
     this.setWait(wait)
     try {
       const { segments, detectedLanguage } = await requestAiSubtitles(ctx, { signal })
@@ -76,6 +88,11 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
       this.subtitles = segments
       this.sourceLanguage = detectedLanguage
       this.cachedVideoId = ctx.videoId
+      this.options.onLoadedChange?.({
+        videoId: ctx.videoId,
+        language: detectedLanguage,
+        lines: segments,
+      })
 
       return this.subtitles
     } finally {
@@ -128,6 +145,7 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     this.subtitles = []
     this.sourceLanguage = ""
     this.cachedVideoId = null
+    this.options.onLoadedChange?.(null)
     this.session.abort()
     this.session = new AbortController()
     this.inFlight = null
