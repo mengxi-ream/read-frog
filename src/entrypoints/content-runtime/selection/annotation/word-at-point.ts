@@ -50,8 +50,9 @@ function getDistanceToText(block: Element, start: number, end: number, x: number
 
 /**
  * The word at a point of the screen, read from its block's text: a word can be in several
- * elements, as one with a bold letter is. With `nearest`, a point beside the words has the last
- * one before it in the text, or the first of all.
+ * elements, as one with a bold letter is. With `nearest`, a point beside the words has one too,
+ * however far off: the nearer of those at the caret, or else the last before it in the text, or
+ * the first of all.
  */
 export function wordAtPoint(
   x: number,
