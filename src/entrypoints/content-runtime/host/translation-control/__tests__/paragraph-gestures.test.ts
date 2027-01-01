@@ -5,6 +5,7 @@ import type { Point } from "@/types/dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { markPagePanelOpen } from "@/utils/page-panels"
 import { registerParagraphGestures } from "../paragraph-gestures"
 
 const mocks = vi.hoisted(() => ({
@@ -173,6 +174,15 @@ describe("registerParagraphGestures", () => {
     mocks.blockAt.mockReturnValue(paragraph)
     expect(mocks.taps.onDoubleTap!(ON_PARAGRAPH)).toBe(true)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
+  })
+
+  it("takes no double tap in annotation mode, where it marks two words", async () => {
+    setUp("doubleTap")
+    await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(true))
+    const end = markPagePanelOpen("annotationMode")
+    expect(mocks.taps.takesDoubleTap!()).toBe(false)
+    end()
+    expect(mocks.taps.takesDoubleTap!()).toBe(true)
   })
 
   it("takes no double tap on a key with a digit or a sign, where nothing is translated", async () => {

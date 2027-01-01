@@ -3,16 +3,20 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 /**
- * What is open over the page. The floating button and the selection toolbar are separate React
- * trees with stores of their own, and on a phone one has to make way for the other: there is no
- * room beside it.
+ * What is open over the page. The floating button, the selection toolbar and the gestures have no
+ * store in common, and on a phone one has to make way for the other: there is no room beside it,
+ * and a finger does one thing.
  */
-export type PagePanel = "floatingButtonPanel" | "selectionWindow"
+export type PagePanel = "annotationMode" | "floatingButtonPanel" | "selectionWindow"
 
 /** What a frame posts to the top page, which has the floating button, about its own window. */
 const FRAME_MESSAGE = { source: "read-frog-ext", type: "selectionWindowInFrame" } as const
 
-const openCounts: Record<PagePanel, number> = { floatingButtonPanel: 0, selectionWindow: 0 }
+const openCounts: Record<PagePanel, number> = {
+  annotationMode: 0,
+  floatingButtonPanel: 0,
+  selectionWindow: 0,
+}
 /**
  * The frames that have a selection window open, by the name each gives itself: the last message of
  * a frame that goes to another page has no `source` to tell it by.
@@ -91,8 +95,13 @@ export function markPagePanelOpen(panel: PagePanel): () => void {
   return () => addOpen(panel, -1)
 }
 
+/** In this document: a frame's own windows count only in `usePagePanelOpen`. */
+export function isPagePanelOpen(panel: PagePanel): boolean {
+  return openCounts[panel] > 0
+}
+
 export function usePagePanelOpen(panel: PagePanel): boolean {
   const isOpen = () =>
-    openCounts[panel] > 0 || (panel === "selectionWindow" && framesWithWindow.size > 0)
+    isPagePanelOpen(panel) || (panel === "selectionWindow" && framesWithWindow.size > 0)
   return useSyncExternalStore(subscribe, isOpen, isOpen)
 }

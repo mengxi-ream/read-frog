@@ -31,7 +31,7 @@ import {
 import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { watchFingerSelection } from "@/utils/finger-selection"
 import { getEbookNoteOrigin } from "@/utils/note-origin"
-import { usePagePanelOpen } from "@/utils/page-panels"
+import { markPagePanelOpen, usePagePanelOpen } from "@/utils/page-panels"
 import {
   getSelectionToolbarItems,
   hasSelectionToolbarMoreMenu,
@@ -346,11 +346,16 @@ export function SelectionToolbar() {
     if (!isPhone || !annotation.mode) return undefined
     // The word the toolbar was opened for, which the pen has nothing to do with.
     clearPageSelection()
-    return startFingerPen({
+    const stopPen = startFingerPen({
       isAnnotated: ({ block, start, end }) =>
         (peekAnnotationController()?.registry.overlapping(block, start, end).length ?? 0) > 0,
       onMark: (span) => annotateSpan(span),
     })
+    const markEnded = markPagePanelOpen("annotationMode")
+    return () => {
+      stopPen()
+      markEnded()
+    }
   }, [annotation.mode, isPhone])
   const dropdownOpenRef = useRef(false)
   // Bumped per external (ebook bridge) selection and per finger's selection, so the

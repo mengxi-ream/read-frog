@@ -12,6 +12,7 @@ import {
   isTranslatedWrapperNode,
 } from "@/utils/host/dom/filter"
 import { findNearestAncestorBlockNodeAt } from "@/utils/host/dom/find"
+import { isPagePanelOpen } from "@/utils/page-panels"
 import { watchTaps } from "./touch-taps"
 
 const EDITORS = '[contenteditable]:not([contenteditable="false"])'
@@ -165,7 +166,8 @@ export function registerParagraphGestures({
         void trigger("twoFingerTap", (config) => findTappedParagraph(fingers, config))
       }
     },
-    takesDoubleTap: () => readGesture(latest) === "doubleTap",
+    // In annotation mode they are two words to mark.
+    takesDoubleTap: () => readGesture(latest) === "doubleTap" && !isPagePanelOpen("annotationMode"),
     onDoubleTap: (point) => {
       const block = latest && findTappedParagraph([point], latest)
       if (block) void trigger("doubleTap", () => block)
