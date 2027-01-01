@@ -47,15 +47,13 @@ function slotVariables(): Map<string, DictionarySlot> {
 
 /** A card this version builds, but for what it says of the ways its texts run. */
 function withoutDirections(built: string): string {
-  return (
-    built
-      .replace(/<span dir="[^"]*">(.*?)<\/span>/g, "$1")
-      .replace(/ dir="[^"]*"/g, "")
-      // The style sheet: rules about direction, one to a line, then what is left in others.
-      .replace(/^.*:dir\(.*\n/gm, "")
-      .replace(/unicode-bidi:[a-z]+;|inset-inline-start:0;/g, "")
-      .replaceAll("-inline-start:", "-left:")
-  )
+  return built
+    .replace(/<span dir="[^"]*">(.*?)<\/span>/g, "$1")
+    .replace(/ dir="[^"]*"/g, "")
+    // The style sheet: rules about direction, one to a line, then what is left in others.
+    .replace(/^.*:dir\(.*\n/gm, "")
+    .replace(/unicode-bidi:[a-z]+;|inset-inline-start:0;/g, "")
+    .replaceAll("-inline-start:", "-left:")
 }
 
 /** What the style sheets of the cards below say of it, each of them once. */
