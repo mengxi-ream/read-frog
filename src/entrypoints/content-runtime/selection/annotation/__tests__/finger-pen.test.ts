@@ -2,6 +2,7 @@
 
 import type { BlockSpan } from "../word-at-point"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { getBlockText } from "@/utils/annotate/text-offsets"
 import {
   CONTENT_WRAPPER_CLASS,
@@ -44,8 +45,12 @@ let stop: () => void
 
 beforeEach(() => {
   document.body.innerHTML = `<p><b>M</b>emory is the <a href="/wiki/Mind">mind</a> at work.</p><p class="${CONTENT_WRAPPER_CLASS}">Translated</p><button>Buy</button>`
-  // A browser's caret goes to whichever side of a letter is nearer.
-  document.caretPositionFromPoint = ((x: number, _y: number, options?: CaretOptions) => {
+  // A browser's caret goes to whichever side of a letter is nearer, and into no shadow root but
+  // those it is given.
+  document.caretPositionFromPoint = ((x: number, y: number, options?: CaretOptions) => {
+    const top = document.elementFromPoint(x, y)
+    if (top?.shadowRoot && !options?.shadowRoots?.includes(top.shadowRoot))
+      return { offsetNode: top.parentNode, offset: 0 }
     let characters = Math.round(x / CHARACTER_PX)
     for (const node of getTextNodes(options?.shadowRoots?.[0])) {
       if (characters < node.length) return { offsetNode: node, offset: characters }
@@ -184,6 +189,19 @@ describe("startFingerPen", () => {
     Object.assign(second, { touches: [{}, {}] })
     document.body.dispatchEvent(second)
     touch("touchend", at("the"))
+    expect(marked).toEqual([])
+  })
+
+  it("draws nothing for a hold on the meaning of an annotation, which is no word of the page", () => {
+    const layer = document.body.appendChild(document.createElement("div"))
+    layer.setAttribute(ANNOTATION_HOST_ATTRIBUTE, "")
+    const root = layer.attachShadow({ mode: "open" })
+    root.innerHTML = '<div class="g">bakery in French</div>'
+    document.elementFromPoint = () => layer
+    root.elementFromPoint = () => root.firstElementChild
+
+    expect(hold(CHARACTER_PX, layer).defaultPrevented).toBe(false)
+    touch("touchend", CHARACTER_PX, layer)
     expect(marked).toEqual([])
   })
 

@@ -1,3 +1,4 @@
+import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import {
   collectTextNodes,
   findAnnotationBlock,
@@ -17,13 +18,18 @@ const FINGER_SLOP_PX = 8
 
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u
 
-/** The open shadow roots at a point, outermost first: a caret stops at them unless it is given them. */
+/**
+ * The open shadow roots at a point, outermost first: a caret stops at them unless it is given them.
+ * Not the layer's of annotations: a meaning is no word of the page.
+ */
 function getShadowRootsAt(x: number, y: number): ShadowRoot[] {
   const roots: ShadowRoot[] = []
-  let root: ShadowRoot | null | undefined = document.elementFromPoint(x, y)?.shadowRoot
-  while (root && !roots.includes(root)) {
+  let element = document.elementFromPoint(x, y)
+  while (element?.shadowRoot && !element.hasAttribute(ANNOTATION_HOST_ATTRIBUTE)) {
+    const root = element.shadowRoot
+    if (roots.includes(root)) break
     roots.push(root)
-    root = root.elementFromPoint(x, y)?.shadowRoot
+    element = root.elementFromPoint(x, y)
   }
   return roots
 }
