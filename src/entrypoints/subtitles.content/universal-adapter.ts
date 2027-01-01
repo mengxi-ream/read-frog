@@ -284,4 +284,8 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
 
   isAwaitingAiSubtitles = () =>
     this.startRequests.isCheckingAiRequest() || this.subtitlesSwitch.isAwaitingAiSubtitles()
+
+  /** From the request until they are turned off or fail: waited for, then showing. */
+  isUsingAiSubtitles = () =>
+    this.startRequests.isCheckingAiRequest() || this.subtitlesSwitch.isUsingAiSubtitles()
 }

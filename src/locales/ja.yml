@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: 「%s」を翻訳
   readAloudSelection: 「%s」を読み上げ
   showOriginal: 原文を表示
+  translatePictureStandard: "画像を標準翻訳"
+  translatePictureAdvanced: "画像を高度な翻訳"
 sidePanel:
   tools:
     label: "ツール"
@@ -1138,6 +1140,7 @@ options:
         sidePanel: "サイドパネル"
         difficultWords: "難しい単語"
         translate: "ページを翻訳"
+        imageTranslation: "画像を翻訳"
       pin: "ページに固定"
       unpin: "ページから外す"
       keepOnScreen:
@@ -1787,6 +1790,14 @@ options:
       forceRetranslation:
         title: 常に新しく翻訳
         description: ホバー翻訳はキャッシュをスキップします。すでにキャッシュがあるテキストでも翻訳し直し、その結果でキャッシュを上書きします。
+    pictures:
+      title: "画像翻訳"
+      buttons:
+        title: "画像に翻訳ボタンを表示"
+        description: "翻訳中のページで画像にポインターを置くと、翻訳ボタンが 2 つ出ます。"
+      hiddenSites:
+        title: "ボタンを表示しないサイト"
+        description: "ボタンの横の × を押すと、そのサイトがここに追加されます。"
     translationStyle:
       title: 翻訳表示スタイル
       description: 翻訳結果と原文を区別するために好みのスタイルを設定
@@ -2206,6 +2217,9 @@ options:
       manga:
         title: "漫画翻訳"
         description: "漫画サイトで、漫画の中の文字をあなたの言語に翻訳します"
+      imageTranslation:
+        title: "画像翻訳"
+        description: "ウェブページの画像の中の文字を翻訳します"
       inputTranslation:
         title: "入力翻訳"
         description: "任意の入力欄でスペースキーを素早く3回押す（または設定したショートカットを押す）と、入力した内容を翻訳します"
@@ -2969,15 +2983,15 @@ manga:
       description: "ログインすると、無料の漫画翻訳枠を使えます。"
     free:
       title: "無料の漫画翻訳ページの今月分を使い切りました"
-      description: "Pro にアップグレードすると、漫画の翻訳をすぐに続けられます。"
-      benefit1: "漫画翻訳は毎月 $1 ページ、無料プランでは毎月 $2 ページ"
+      description: "Pro にアップグレードすると、すぐに翻訳を続けられます。"
+      benefit1: "画像と漫画の翻訳は毎月 $1 ページ、無料プランは漫画のみ毎月 $2 ページ"
       benefit2: "ウェブページは毎月約 3,000 件、動画字幕は約 200 時間"
       benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
       note: "1 ページごとに、組み込み AI の週ごとの枠も少し使います。まだ翻訳していないページは元のままです。"
     paid:
-      title: "今月の漫画翻訳ページを使い切りました"
+      title: "今月の画像と漫画の翻訳ページを使い切りました"
     pro:
-      description: "Pro は毎月 $1 ページで、$2に戻ります。Ultra は毎月 $3 ページ。アップグレードすると漫画の翻訳をすぐに続けられます。"
+      description: "Pro は毎月 $1 ページで、$2に戻ります。Ultra は毎月 $3 ページ。アップグレードするとすぐに翻訳を続けられます。"
     ultra:
       description: "Ultra は毎月 $1 ページで、$2に戻ります。まだ翻訳していないページは元のままです。"
       ok: "OK"
@@ -2985,7 +2999,7 @@ manga:
       title: "残りのページ数が足りません"
       description: "残りは $1 ページですが、この縦長の画像は $2 ページ分です。"
     credit:
-      description: "漫画の翻訳にもこの枠を使います。リセット後に続けられます。"
+      description: "画像と漫画の翻訳にもこの枠を使います。リセット後に続けられます。"
   adapt:
     question: "枠で囲んだ画像は漫画のページですか？"
     cost: "読み進めたところまで翻訳します。文字のある画像は1枚につき1ページ以上として数えます。"
@@ -3010,8 +3024,8 @@ manga:
       title: "漫画翻訳は今は使えません"
       description: "いったんオフにしました。しばらくしてからもう一度オンにしてください。"
   usage:
-    title: "漫画翻訳の枠"
-    description: "漫画サイトの漫画ページをあなたの言語に翻訳します。ページ単位で数えます"
+    title: "画像と漫画の翻訳枠"
+    description: "ウェブページの画像と漫画ページの両方に使い、ページ単位で数えます"
     pools:
       free: "無料ページ"
       monthly: "毎月のページ"
@@ -3021,3 +3035,52 @@ manga:
     resetsOn: "$1 にリセット"
     expiresOn: "$1 に失効"
     loadError: "利用枠を読み込めませんでした。しばらくしてから再試行してください。"
+imageTranslation:
+  kind:
+    standard:
+      name: "標準翻訳"
+      short: "標準"
+      does: "訳文を元の位置に表示。文字をクリックすると原文が見られます"
+      suits: "グラフ、スクリーンショット、文書向き"
+    advanced:
+      name: "高度な翻訳"
+      short: "高度"
+      does: "画像全体を描き直し、フォントと色は元の画像に合わせます"
+      suits: "パッケージ、ポスター、メニュー向き"
+  working:
+    standard: "翻訳中…"
+    advanced: "高度な翻訳中、約 10 秒"
+  hideButtons: "今後表示しない"
+  cancel: "キャンセル"
+  restore: "元の画像に戻す"
+  close: "閉じる"
+  retry: "再試行"
+  list: "対訳"
+  closeList: "一覧を閉じる"
+  useStandard: "標準翻訳を使う"
+  note:
+    nothing: "この画像に翻訳する文字はありません"
+    unsupported: "この種類の画像は翻訳できません"
+    refused: "この画像の内容は翻訳できません"
+    unreadable: "このサイトは拡張機能に画像の読み取りを許可していません"
+    tooLong: "この画像は長すぎて、高度な翻訳ではきれいに描けません"
+    failed: "翻訳できませんでした"
+  picking:
+    hint: "翻訳する画像をクリックしてください"
+    stop: "画像の選択をやめる"
+  upgrade:
+    standard:
+      title: "画像の翻訳には Pro が必要です"
+      description: "Pro にアップグレードすると、この画像をすぐに翻訳できます。"
+    advanced:
+      title: "高度な翻訳には Ultra が必要です"
+      description: "高度な翻訳は、フォントと色を元の画像に合わせて画像全体を描き直すので、パッケージ、ポスター、メニューがより自然に見えます。標準翻訳は Pro で使えます。"
+      descriptionForPro: "高度な翻訳は、フォントと色を元の画像に合わせて画像全体を描き直すので、パッケージ、ポスター、メニューがより自然に見えます。標準翻訳は今すぐ使えます。"
+    pages: "画像と漫画の翻訳が毎月 $1 ページ"
+    alreadySubscribed: "すでに購読中ですか？"
+  toast:
+    notice: "翻訳する画像は Google に送信されます"
+    buttonsHidden:
+      title: "このサイトの画像にはボタンを表示しません"
+      description: "設定の「ウェブページ」にある「画像翻訳」で元に戻せます。画像の右クリックからは引き続き翻訳できます。"
+    inFrame: "この画像はページに埋め込まれた別のページの中にあり、まだ翻訳できません"

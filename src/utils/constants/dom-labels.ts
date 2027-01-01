@@ -34,9 +34,9 @@ export const INLINE_ATOM_CLASS = "read-frog-inline-atom"
 export const REACT_SHADOW_HOST_CLASS = "read-frog-react-shadow-host"
 
 // On the shadow hosts of the extension's overlay UIs: the selection toolbar
-// with its popovers, the floating button, and what manga translation lays over
-// a page. Hit tests return these hosts, but for those that let the pointer
-// through, such as a manga page's lettering.
+// with its popovers, the floating button, and what manga and picture translation
+// lay over a picture. Hit tests return these hosts, but for those that let the
+// pointer through, such as the lettering on a picture.
 export const OVERLAY_HOST_ATTRIBUTE = "data-read-frog-overlay-host"
 
 export const SPINNER_CLASS = "read-frog-spinner"

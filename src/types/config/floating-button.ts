@@ -11,7 +11,12 @@ export const floatingButtonClickActionSchema = z.enum(floatingButtonClickActions
 // The tools the floating button can show above the frog, in the order a new
 // install shows them. Stored lists hold plain strings: a tool a newer build
 // adds must not make this build's parse fail (see floating-button-tools.ts).
-export const FLOATING_BUTTON_TOOL_IDS = ["sidePanel", "difficultWords", "translate"] as const
+export const FLOATING_BUTTON_TOOL_IDS = [
+  "sidePanel",
+  "difficultWords",
+  "translate",
+  "imageTranslation",
+] as const
 export type FloatingButtonToolId = (typeof FLOATING_BUTTON_TOOL_IDS)[number]
 
 export const floatingButtonSchema = z.object({

@@ -75,7 +75,7 @@ export interface MangaPictureSize {
 /** A picture the background fetches for a page, and what it needs to ask as the page would. */
 export interface MangaPictureAddress {
   url: string
-  /** The page's origin. */
+  /** The page's origin, or `file://` for a local page. */
   page: string
   /** The Referer the page's own request goes with; "" for none. */
   referrer: string
