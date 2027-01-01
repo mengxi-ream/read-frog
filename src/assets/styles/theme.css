@@ -12,8 +12,8 @@
    emulator doesn't match it. */
 @custom-variant touch (&:is(.touch *));
 /* `touch` where there is room for bigger controls: the popup as wide as a phone's screen, not the
-   320px one the floating button's gear opens in a page. Edge's is 16px narrower than the screen:
-   344px on a 360px phone. */
+   320px one that opens in a page from the Toolkit's settings. Edge's is 16px narrower than the
+   screen: 344px on a 360px phone. */
 @custom-variant touch-wide {
   &:is(.touch *) {
     @media (width >= 340px) {
@@ -565,6 +565,10 @@
      shrink. */
   .touch button {
     position: relative;
+  }
+  /* Firefox sends no click for the first tap on an <svg> after a selection handle was dragged. */
+  .touch button svg {
+    pointer-events: none;
   }
   .touch button:not([class*="touch-scale-"] *)::after {
     content: "";
