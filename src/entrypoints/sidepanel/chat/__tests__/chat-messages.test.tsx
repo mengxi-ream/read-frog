@@ -2,8 +2,11 @@
 
 import type { ChatUIMessage } from "@/utils/chat/types"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { createStore, Provider } from "jotai"
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 import { browser } from "#imports"
+import { configAtom } from "@/utils/atoms/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { PANEL_TEXT_ATTRIBUTE } from "../../selection/panel-text"
 import { ChatMessages } from "../chat-messages"
 
@@ -159,6 +162,43 @@ describe("ChatMessages", () => {
     expect(screen.getByText("Dictionary · DeepSeek")).toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: "action.copy" })).toHaveLength(1)
   })
+
+  // Arabic phrases and their English meanings: which side they are on depends on who reads them.
+  it.each([
+    ["en", ["rtl", "ltr"]],
+    ["ar", ["rtl", "rtl"]],
+  ] as const)(
+    "lays an answer out for who asked, in Arabic and then in English, with %s as target",
+    (targetCode, sides) => {
+      const store = createStore()
+      store.set(configAtom, {
+        ...DEFAULT_CONFIG,
+        language: { ...DEFAULT_CONFIG.language, targetCode },
+      })
+      const messages = ["ما معنى take off؟", "And take in?"].flatMap((text, turn) => [
+        { id: `u${turn}`, role: "user" as const, parts: [{ type: "text" as const, text }] },
+        {
+          id: `a${turn}`,
+          role: "assistant" as const,
+          parts: [{ type: "text" as const, text: "take off: يقلع أو يخلع" }],
+        },
+      ])
+
+      render(
+        <Provider store={store}>
+          <ChatMessages
+            messages={messages}
+            status="ready"
+            failure={null}
+            onRegenerate={() => {}}
+            onAnswer={() => {}}
+          />
+        </Provider>,
+      )
+      const answers = screen.getAllByText("take off: يقلع أو يخلع")
+      expect(answers.map(({ dir }) => dir)).toEqual(sides)
+    },
+  )
 
   it("names a translation card in the interface's language", () => {
     const run = {

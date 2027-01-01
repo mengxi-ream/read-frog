@@ -1,5 +1,6 @@
 import type { ChatStatus } from "ai"
 import type { ReactNode } from "react"
+import type { Direction } from "./answer-direction"
 import type { AnswerSegment } from "./answer-steps"
 import type { ToolCallPart } from "./call-title"
 import type { ApprovalAnswer } from "./tool-approval"
@@ -29,6 +30,7 @@ import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { PANEL_TEXT_ATTRIBUTE } from "../selection/panel-text"
 import { ActionVersionCard } from "./action-version-card"
+import { readerDirection } from "./answer-direction"
 import { actionVersionsOf, answerSegments, stoppedByUser } from "./answer-steps"
 import { CardAnswer, CardRunBubble } from "./card-message"
 import { MessageImages } from "./chat-images"
@@ -107,6 +109,7 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
 
 function AssistantMessage({
   message,
+  reader,
   live,
   versionsInChat,
   savedVersions,
@@ -114,6 +117,8 @@ function AssistantMessage({
   onAnswer,
 }: {
   message: ChatUIMessage
+  /** Which way the user reads. */
+  reader: Direction
   /** Whether this answer is the one being written. */
   live: boolean
   /** The versions of AI actions the whole conversation has, in order. */
@@ -137,6 +142,7 @@ function AssistantMessage({
         return (
           <ChatMarkdown
             text={segment.part.text}
+            reader={reader}
             writing={live && segment.part.state === "streaming"}
           />
         )
@@ -282,6 +288,12 @@ function isBlank(message: ChatUIMessage): boolean {
   )
 }
 
+/** What the user said last before a message. */
+function questionBefore(messages: readonly ChatUIMessage[], index: number): string {
+  const question = messages.slice(0, index).findLast(({ role }) => role === "user")
+  return question ? getMessageText(question) : ""
+}
+
 export function ChatMessages({
   messages,
   status,
@@ -306,6 +318,7 @@ export function ChatMessages({
   // Between the user's message and the answer's first word.
   const waiting = busy && !hasVisibleParts(last)
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
+  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
   const versionsInChat = messages.flatMap(actionVersionsOf)
   // By action: of two versions that are the same, the last is the one that is saved.
   const savedByAction = new Map(
@@ -341,6 +354,7 @@ export function ChatMessages({
                   ) : (
                     <AssistantMessage
                       message={message}
+                      reader={readerDirection(targetCode, questionBefore(messages, index))}
                       live={live}
                       versionsInChat={versionsInChat}
                       savedVersions={savedVersions}

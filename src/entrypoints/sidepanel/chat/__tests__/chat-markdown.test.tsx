@@ -101,10 +101,10 @@ describe("ChatMarkdown tables", () => {
   it("scroll the other way once they turn out to be in Arabic", () => {
     restore = layOut((column) => (column === "4.5em" ? 400 : 300))
     const head = "| Name | Type | Year |\n| --- | --- | --- |\n"
-    const { rerender } = render(<ChatMarkdown text={head} writing />)
+    const { rerender } = render(<ChatMarkdown text={head} reader="rtl" writing />)
     expect(screen.getByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeInTheDocument()
 
-    rerender(<ChatMarkdown text={`${head}| لغة برمجة | أنواع ثابتة | قديمة |`} />)
+    rerender(<ChatMarkdown text={`${head}| لغة برمجة | أنواع ثابتة | قديمة |`} reader="rtl" />)
     expect(screen.getByRole("button", { name: "sidePanel.chat.scrollLeft" })).toBeInTheDocument()
   })
 
@@ -161,19 +161,34 @@ describe("ChatMarkdown in Arabic", () => {
 
   it.each([
     ["rtl", "opens with an English word", "Python هي لغة برمجة عالية المستوى."],
-    ["rtl", "has more English letters", "يدعم TypeScript و JavaScript و CoffeeScript."],
-    ["ltr", "explains an Arabic word in English", "كتاب means book in Arabic."],
-    ["ltr", "explains an Arabic word in Chinese", "كتاب 的意思是“书”。"],
+    ["rtl", "has many names in it", "لغات مثل TypeScript, JavaScript, CoffeeScript, Dart."],
+    ["rtl", "gives a phrase and its meaning", "take off: يقلع أو يخلع"],
     ["rtl", "has code in it", "شغّل `npm install --save-dev typescript vitest` أولًا."],
     ["rtl", "has an address in it", "المصدر: https://en.wikipedia.org/wiki/TypeScript"],
-  ])("runs %s where a text %s", (dir, _, text) => {
+    [
+      "ltr",
+      "is in English, about an Arabic word",
+      "A كتاب is what you read, a مكتبة where you get it.",
+    ],
+  ])("runs %s for an Arabic reader where it %s", (dir, _, text) => {
+    const { container } = render(<ChatMarkdown text={text} reader="rtl" />)
+    expect(container.querySelector("p")).toHaveAttribute("dir", dir)
+  })
+
+  it.each([
+    ["ltr", "explains a word in English", "كتاب means book in Arabic."],
+    ["ltr", "explains a word in Chinese", "كتاب 的意思是“书”。"],
+    ["ltr", "gives a phrase and its meaning", "صباح الخير: Good morning"],
+    ["ltr", "has no words", "7 × 8 = 56"],
+    ["rtl", "is an example in Arabic", "تضيف TypeScript الأنواع إلى JavaScript منذ عام 2012."],
+  ])("runs %s for someone who learns Arabic where it %s", (dir, _, text) => {
     const { container } = render(<ChatMarkdown text={text} />)
     expect(container.querySelector("p")).toHaveAttribute("dir", dir)
   })
 
   /** Each side the first block was on from its first word, written a character at a time. */
-  function sidesWhileWritten(answer: string): string[] {
-    const { container, rerender } = render(<ChatMarkdown text="" writing />)
+  function sidesWhileWritten(answer: string, reader: "ltr" | "rtl"): string[] {
+    const { container, rerender } = render(<ChatMarkdown text="" reader={reader} writing />)
     const sides: string[] = []
     const look = () => {
       const block = container.querySelector<HTMLElement>("[dir]")
@@ -181,34 +196,63 @@ describe("ChatMarkdown in Arabic", () => {
       if (block.dir !== sides.at(-1)) sides.push(block.dir)
     }
     for (let end = 1; end <= answer.length; end += 1) {
-      rerender(<ChatMarkdown text={answer.slice(0, end)} writing />)
+      rerender(<ChatMarkdown text={answer.slice(0, end)} reader={reader} writing />)
       look()
     }
-    rerender(<ChatMarkdown text={answer} />)
+    rerender(<ChatMarkdown text={answer} reader={reader} />)
     look()
     return sides
   }
 
+  const PHRASES =
+    "| take off | يقلع أو يخلع |\n| look forward to | يتطلع إلى |\n| as far as | على حد |"
+  const GREETINGS =
+    "| صباح الخير | Good morning |\n| إلى اللقاء | See you |\n| كيف حالك اليوم؟ | How are you? |"
+  const WORD_LIST = "- كتاب: book\n- قلم: pen\n- باب: door, gate\n- مدرسة: school"
+
   it.each([
     [
       "a command is written in it",
+      "rtl",
       "1. ثبّت الحزمة:\n\n   ```sh\n   npm install --save-dev typescript @types/node vitest\n   ```\n\n2. ثم شغّلها.",
       ["rtl"],
     ],
     [
       "an address is written in it",
+      "rtl",
       "- افتح الموقع https://www.typescriptlang.org/docs/handbook/intro.html\n- ثم اقرأ.",
       ["rtl"],
     ],
+    // Nobody can tell before the first Arabic word.
+    ["it goes on in Arabic", "rtl", "Python هي لغة برمجة.\n\nخلاصة.", ["ltr", "rtl"]],
+    ["an Arabic reader gets words", "rtl", WORD_LIST, ["rtl"]],
+    ["someone who learns Arabic gets words", "ltr", WORD_LIST, ["rtl", "ltr"]],
     [
-      "it is a list of words and their meanings",
-      "- كتاب: book\n- قلم: pen\n- باب: door\n- مدرسة: school",
+      "an Arabic reader gets phrases",
+      "rtl",
+      `| العبارة | المعنى |\n| --- | --- |\n${PHRASES}`,
       ["rtl"],
     ],
-    // Nobody can tell before the second Arabic word.
-    ["it goes on in Arabic", "Python هي لغة برمجة.\n\nخلاصة.", ["ltr", "rtl"]],
-  ])("changes sides no more than it has to while %s", (_, answer, sides) => {
-    expect(sidesWhileWritten(answer)).toEqual(sides)
+    [
+      "an Arabic reader gets phrases under an English head",
+      "rtl",
+      `| Phrase | Meaning |\n| --- | --- |\n${PHRASES}`,
+      ["ltr", "rtl"],
+    ],
+    [
+      "someone who learns Arabic gets phrases",
+      "ltr",
+      `| Arabic | English |\n| --- | --- |\n${GREETINGS}`,
+      ["ltr"],
+    ],
+    [
+      "someone who learns Arabic gets phrases under an Arabic head",
+      "ltr",
+      `| العبارة | المعنى |\n| --- | --- |\n${GREETINGS}`,
+      ["rtl", "ltr"],
+    ],
+  ] as const)("changes sides no more than it has to while %s", (_, reader, answer, sides) => {
+    expect(sidesWhileWritten(answer, reader)).toEqual(sides)
   })
 })
 

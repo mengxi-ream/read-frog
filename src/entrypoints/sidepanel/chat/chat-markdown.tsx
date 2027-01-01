@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import type { Components, ExtraProps, StreamdownProps } from "streamdown/core"
+import type { Direction } from "./answer-direction"
 import { createCjkPlugin } from "@streamdown/cjk"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useLayoutEffect, useRef, useState } from "react"
@@ -377,8 +378,16 @@ function rehypeWritingDot() {
  * added after sanitizing.
  */
 const { harden: _harden, ...SAFE_REHYPE_PLUGINS } = defaultRehypePlugins
-const REHYPE_PLUGINS = [...Object.values(SAFE_REHYPE_PLUGINS), rehypeDirection]
-const WRITING_REHYPE_PLUGINS = [...REHYPE_PLUGINS, rehypeWritingDot]
+type RehypePlugins = NonNullable<StreamdownProps["rehypePlugins"]>
+/** By the way the user reads. Made once: given another list, Streamdown draws every block again. */
+const REHYPE_PLUGINS: Record<Direction, RehypePlugins> = {
+  ltr: [...Object.values(SAFE_REHYPE_PLUGINS), [rehypeDirection, "ltr"]],
+  rtl: [...Object.values(SAFE_REHYPE_PLUGINS), [rehypeDirection, "rtl"]],
+}
+const WRITING_REHYPE_PLUGINS: Record<Direction, RehypePlugins> = {
+  ltr: [...REHYPE_PLUGINS.ltr, rehypeWritingDot],
+  rtl: [...REHYPE_PLUGINS.rtl, rehypeWritingDot],
+}
 
 /**
  * An answer's Markdown, set for a narrow column. Body 14px on a 22.75px line;
@@ -420,7 +429,16 @@ const ANSWER_CLASS_NAME = cn(
  * `*hundaz` in an etymology, is as the model wrote it. It is drawn by blocks
  * all the same, so nothing is drawn anew as it ends.
  */
-export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
+export function ChatMarkdown({
+  text,
+  reader = "ltr",
+  writing = false,
+}: {
+  text: string
+  /** Which way the user reads. */
+  reader?: Direction
+  writing?: boolean
+}) {
   return (
     <Streamdown
       className={ANSWER_CLASS_NAME}
@@ -428,7 +446,7 @@ export function ChatMarkdown({ text, writing = false }: { text: string; writing?
       plugins={PLUGINS}
       remend={REMEND}
       parseIncompleteMarkdown={writing}
-      rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS}
+      rehypePlugins={(writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS)[reader]}
       controls={false}
       isAnimating={writing}
     >
