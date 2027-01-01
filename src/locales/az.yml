@@ -1793,7 +1793,7 @@ options:
       title: "Şəkillər"
       buttons:
         title: "Şəkillərdəki düymələr"
-        description: "Tərcümə olunmuş səhifədə göstəricini şəklin üzərində saxlayın, onu tərcümə etmək üçün iki düymə çıxır."
+        description: "Tərcümə olunmuş və ya xarici dildə olan səhifədə göstəricini şəklin üzərində saxlayın, onu tərcümə etmək üçün iki düymə çıxır."
       hiddenSites:
         title: "Düymələrin çıxmadığı saytlar"
         description: "Düymələrin yanındakı × saytı bura əlavə edir."
@@ -3071,7 +3071,6 @@ imageTranslation:
     pages: "Ayda $1 şəkil və manqa səhifəsi"
     alreadySubscribed: "Artıq abunəsiniz?"
   toast:
-    notice: "Tərcümə etdiyiniz şəkillər tərcümə üçün Google-a göndərilir"
     buttonsHidden:
       title: "Bu saytın şəkillərində daha düymə olmayacaq"
       description: "Ayarların Veb səhifələr bölməsində yenidən aça bilərsiniz. Şəklə sağ klikləməklə yenə tərcümə edə bilərsiniz."

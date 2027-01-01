@@ -1798,7 +1798,7 @@ options:
       title: "图片翻译"
       buttons:
         title: "在图片上显示翻译按钮"
-        description: "网页翻译打开时，鼠标停在图片上，会出来两个翻译按钮。"
+        description: "看外语网页或打开网页翻译时，鼠标停在图片上，会出来两个翻译按钮。"
       hiddenSites:
         title: "不显示按钮的网站"
         description: "点按钮旁边的 ×，那个网站就会加到这里。"
@@ -3083,7 +3083,6 @@ imageTranslation:
     pages: "每月 $1 张图片和漫画翻译"
     alreadySubscribed: "已经订阅了？"
   toast:
-    notice: "翻译图片时，图片会发给 Google 处理"
     buttonsHidden:
       title: "这个网站的图片上不再显示按钮"
       description: "想再打开，去设置的「网页」里找「图片翻译」。右键图片仍然可以翻译。"

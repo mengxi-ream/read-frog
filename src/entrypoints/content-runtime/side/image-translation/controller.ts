@@ -15,7 +15,6 @@ import type {
 } from "@/utils/image-translation/contract"
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
-import { storage } from "#imports"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackFeatureUsed } from "@/utils/analytics"
@@ -44,10 +43,7 @@ const log = createLogger("image-translation")
 
 export type WayIn = SurfaceByFeature["image_translation"]
 
-const NOTICE_SHOWN_KEY = "local:imageTranslationNoticeShown" as const
-
 export const PICTURE_CONTROLLER_TOAST_IDS = {
-  notice: "picture-notice",
   buttonsHidden: "picture-buttons-hidden",
 } as const
 
@@ -221,7 +217,6 @@ const UNREADABLE: Record<
 
 export class PictureController {
   private config: Config | null = null
-  private hasButtons = false
   private pictures = new Map<HTMLImageElement, Picture>()
   private results = new Map<string, Kept>()
   private nextId = 0
@@ -288,7 +283,7 @@ export class PictureController {
         const narrow = image.getBoundingClientRect().width < NARROW_PX
         return { id, slot: overlay.barSlot, bar, barOut: this.isBarOut(picture), peeking, narrow }
       }),
-      hasButtons: this.hasButtons,
+      hasButtons: this.gate.hasButtons,
       surface: this.surface,
       plan: this.plan,
       dialog: this.dialog,
@@ -386,15 +381,14 @@ export class PictureController {
   // ---------------------------------------------------------------- what the gate says
 
   /** `config`: null once picture translation is off in the tab. */
-  gateChanged(config: Config | null, hasButtons: boolean) {
+  gateChanged(config: Config | null) {
     const previous = this.config
     this.config = config
-    this.hasButtons = hasButtons
     if (!config || (previous && previous.language.targetCode !== config.language.targetCode)) {
       this.reset()
       return
     }
-    if (hasButtons) return
+    if (this.gate.hasButtons) return
     for (const picture of [...this.pictures.values()]) {
       if (picture.offered && picture.wayIn === "picture_buttons") this.withdraw(picture)
     }
@@ -617,7 +611,6 @@ export class PictureController {
       this.refuse(picture, run, kind, plan)
       return
     }
-    void this.showNoticeOnce()
 
     const answer: PictureAnswer = await translateImage(
       picture.image,
@@ -771,7 +764,7 @@ export class PictureController {
     picture.run.abort.abort()
     picture.run = null
     // Back to the two buttons, which go once the pointer leaves.
-    picture.offered = !picture.shown && this.hasButtons && picture.hovered
+    picture.offered = !picture.shown && this.gate.hasButtons && picture.hovered
     if (!picture.offered) this.withdraw(picture)
     this.emit()
   }
@@ -795,18 +788,6 @@ export class PictureController {
     picture.peeking = on
     picture.overlay.setPeeking(on)
     this.emit()
-  }
-
-  private async showNoticeOnce() {
-    // Toasts are on the page: over a site's dialog, it is for the next picture.
-    if (this.surface?.holder) return
-    if (await storage.getItem<boolean>(NOTICE_SHOWN_KEY)) return
-    await storage.setItem(NOTICE_SHOWN_KEY, true)
-    toastManager.add({
-      id: PICTURE_CONTROLLER_TOAST_IDS.notice,
-      type: "info",
-      title: i18n.t("imageTranslation.toast.notice"),
-    })
   }
 
   // ---------------------------------------------------------------- the plan and the dialogs

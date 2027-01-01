@@ -128,9 +128,9 @@ function underWay() {
 let controller: PictureController
 
 function newController(): PictureController {
-  const gate = { askPlan: planMock, getPointer: pointerMock }
+  const gate = { askPlan: planMock, getPointer: pointerMock, hasButtons: true }
   const made = new PictureController(gate as unknown as PictureGate)
-  made.gateChanged(DEFAULT_CONFIG, true)
+  made.gateChanged(DEFAULT_CONFIG)
   return made
 }
 
@@ -178,7 +178,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  controller.gateChanged(null, false)
+  controller.gateChanged(null)
   document.body.removeAttribute("style")
   Reflect.deleteProperty(document, "elementsFromPoint")
   vi.unstubAllGlobals()
@@ -342,7 +342,7 @@ describe("what comes of a failure", () => {
       translateMock.mockResolvedValueOnce({ failure })
       controller.start(addPicture(), "standard", "context_menu")
       await vi.waitFor(() => expect(controller.getSnapshot().dialog).toMatchObject(dialog))
-      controller.gateChanged(null, false)
+      controller.gateChanged(null)
     }
   })
 
@@ -373,7 +373,7 @@ describe("what is known before anything is sent", () => {
           plan,
         }),
       )
-      controller.gateChanged(null, false)
+      controller.gateChanged(null)
     }
     expect(translateMock).not.toHaveBeenCalled()
   })
@@ -394,7 +394,7 @@ describe("what is known before anything is sent", () => {
       await vi.waitFor(() =>
         expect(controller.getSnapshot().dialog).toMatchObject({ kind: "upgrade", plan }),
       )
-      controller.gateChanged(null, false)
+      controller.gateChanged(null)
     }
   })
 
@@ -635,7 +635,7 @@ it("has a place for a dialog that comes after everything was taken off the page"
   controller.start(addPicture(), "standard", "context_menu")
   await vi.waitFor(() => expect(buyableMock).toHaveBeenCalled())
   const language = { ...DEFAULT_CONFIG.language, targetCode: "fr" } as const
-  controller.gateChanged({ ...DEFAULT_CONFIG, language }, true)
+  controller.gateChanged({ ...DEFAULT_CONFIG, language })
   expect(controller.getSnapshot().surface).toBeNull()
   resolve(true)
   await vi.waitFor(() => expect(controller.getSnapshot().dialog?.kind).toBe("credit"))

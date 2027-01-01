@@ -1,33 +1,48 @@
+import type { LanguageTag } from "@read-frog/definitions"
 // @vitest-environment jsdom
 import type { PictureController } from "../controller"
 import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { setDetectedPageLanguage } from "@/utils/content/detected-page-language"
 import { URL_CHANGE_EVENT } from "../../../host/listen"
 import { PictureGate } from "../gate"
 
-const { planMock, mangaMock, takenMock, startMock, toggleMock, offerMock, underMock } = vi.hoisted(
-  () => ({
-    planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
-    /** What the background is told of manga translation in the page. */
-    mangaMock: vi.fn<(on: boolean) => void>(),
-    takenMock: vi.fn<PictureController["isTaken"]>(),
-    startMock: vi.fn<PictureController["start"]>(),
-    toggleMock: vi.fn<PictureController["toggle"]>(),
-    offerMock: vi.fn<PictureController["offer"]>(),
-    underMock: vi.fn<() => HTMLImageElement | null>(),
-  }),
-)
+const {
+  planMock,
+  mangaMock,
+  askAccessMock,
+  access,
+  takenMock,
+  startMock,
+  toggleMock,
+  offerMock,
+  underMock,
+} = vi.hoisted(() => ({
+  planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
+  /** What the background is told of manga translation in the page. */
+  mangaMock: vi.fn<(on: boolean) => void>(),
+  /** The background is asked whether the account is let in. */
+  askAccessMock: vi.fn<() => void>(),
+  access: { allowed: true, hear: (_allowed: boolean) => {} },
+  takenMock: vi.fn<PictureController["isTaken"]>(),
+  startMock: vi.fn<PictureController["start"]>(),
+  toggleMock: vi.fn<PictureController["toggle"]>(),
+  offerMock: vi.fn<PictureController["offer"]>(),
+  underMock: vi.fn<() => HTMLImageElement | null>(),
+}))
 
 vi.mock("@/utils/message", () => ({
   sendMessage: async (type: string, data: { fresh: boolean; on: boolean }) => {
     if (type === "mangaPageChanged") mangaMock(data.on)
+    if (type === "getMangaAccess") askAccessMock()
     return type === "getImageTranslationPlan" ? planMock(data.fresh) : true
   },
 }))
 vi.mock("@/utils/manga/access", () => ({
   watchMangaAccess: (hear: (allowed: boolean) => void) => {
-    hear(true)
+    access.hear = hear
+    hear(access.allowed)
     return () => {}
   },
 }))
@@ -59,14 +74,24 @@ function addPicture(src: string): HTMLImageElement {
 const rightClick = (image: Element) =>
   image.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }))
 
-function turnOn(config = DEFAULT_CONFIG) {
-  gate.update({ config, pageTranslated: true, mangaOn: false })
+function turnOn(config = DEFAULT_CONFIG, pageTranslated = true) {
+  gate.update({ config, pageTranslated, mangaOn: false })
 }
+
+/** The pointer comes to rest; for fake timers. */
+async function rest() {
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }))
+  await vi.advanceTimersByTimeAsync(500)
+}
+
+const detect = (code: LanguageTag | "und") =>
+  setDetectedPageLanguage({ url: window.location.href, code })
 
 beforeEach(() => {
   document.body.replaceChildren()
   vi.resetAllMocks()
   underMock.mockReturnValue(null)
+  access.allowed = true
   gate = new PictureGate()
 })
 
@@ -74,6 +99,7 @@ afterEach(() => {
   gate.dispose()
   vi.useRealTimers()
   window.history.replaceState(null, "", "/")
+  setDetectedPageLanguage(undefined)
 })
 
 describe("the picture an item of the right-click menu means", () => {
@@ -187,10 +213,6 @@ it("brings the buttons out again once a site has moved on from the part they are
     },
   })
   underMock.mockReturnValue(addPicture("https://site.example/a.png"))
-  const rest = async () => {
-    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }))
-    await vi.advanceTimersByTimeAsync(500)
-  }
   await rest()
   expect(offerMock).not.toHaveBeenCalled()
 
@@ -198,4 +220,70 @@ it("brings the buttons out again once a site has moved on from the part they are
   window.dispatchEvent(new CustomEvent(URL_CHANGE_EVENT))
   await rest()
   expect(offerMock).toHaveBeenCalledOnce()
+})
+
+describe("the pointer at rest on a picture", () => {
+  // A reader of Simplified Chinese who has pages in English left alone.
+  const { page } = DEFAULT_CONFIG.pageTranslation
+  const CONFIG = {
+    ...DEFAULT_CONFIG,
+    language: { ...DEFAULT_CONFIG.language, targetCode: "zh-Hans" as const },
+    pageTranslation: {
+      ...DEFAULT_CONFIG.pageTranslation,
+      page: { ...page, skipLanguages: ["en" as const] },
+    },
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    underMock.mockReturnValue(addPicture("https://site.example/a.png"))
+  })
+
+  it.each([
+    ["in a language they don't read", "ja", false, true],
+    ["in their own language", "zh-Hans", false, false],
+    ["in one they have left alone", "en", false, false],
+    ["in no language that could be told", "und", false, true],
+    ["whose language isn't found out yet", null, false, true],
+    ["in their own language, but translated", "zh-Hans", true, true],
+  ] as const)("on a page %s", async (_name, language, translated, out) => {
+    if (language) detect(language)
+    turnOn(CONFIG, translated)
+    await rest()
+    expect(offerMock).toHaveBeenCalledTimes(out ? 1 : 0)
+  })
+
+  it("goes by the page on screen where a site moves on without loading one", async () => {
+    detect("zh-Hans")
+    turnOn(CONFIG, false)
+    await rest()
+    expect(offerMock).not.toHaveBeenCalled()
+    window.history.replaceState(null, "", "/ja")
+    detect("ja")
+    await rest()
+    expect(offerMock).toHaveBeenCalledOnce()
+    window.history.replaceState(null, "", "/zh")
+    detect("zh-Hans")
+    await rest()
+    expect(offerMock).toHaveBeenCalledOnce()
+  })
+
+  it("has the access asked for once a page, and brings the buttons out with the answer", async () => {
+    access.allowed = false
+    detect("zh-Hans")
+    turnOn(CONFIG, false)
+    await rest()
+    expect(askAccessMock).not.toHaveBeenCalled()
+
+    window.history.replaceState(null, "", "/ja")
+    detect("ja")
+    await rest()
+    await rest()
+    expect(askAccessMock).toHaveBeenCalledOnce()
+    expect(offerMock).not.toHaveBeenCalled()
+
+    access.hear(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offerMock).toHaveBeenCalledOnce()
+  })
 })

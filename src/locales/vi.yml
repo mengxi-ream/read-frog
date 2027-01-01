@@ -1793,7 +1793,7 @@ options:
       title: "Ảnh"
       buttons:
         title: "Nút trên ảnh"
-        description: "Trên trang đã dịch, để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
+        description: "Trên trang đã dịch hoặc trang tiếng nước ngoài, để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
       hiddenSites:
         title: "Trang web không hiện nút"
         description: "Dấu × cạnh các nút sẽ thêm trang web vào đây."
@@ -3078,7 +3078,6 @@ imageTranslation:
     pages: "$1 ảnh và trang manga mỗi tháng"
     alreadySubscribed: "Bạn đã đăng ký rồi?"
   toast:
-    notice: "Ảnh bạn dịch được gửi đến Google để dịch"
     buttonsHidden:
       title: "Ảnh trên trang web này sẽ không còn hiện nút"
       description: "Bật lại trong Cài đặt, mục Trang web. Bạn vẫn dịch được ảnh bằng cách nhấp chuột phải."

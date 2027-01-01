@@ -1793,7 +1793,7 @@ options:
       title: "Imágenes"
       buttons:
         title: "Botones en las imágenes"
-        description: "En una página traducida, deja el puntero sobre una imagen y aparecerán dos botones para traducirla."
+        description: "En una página traducida o en otro idioma, deja el puntero sobre una imagen y aparecerán dos botones para traducirla."
       hiddenSites:
         title: "Sitios sin los botones"
         description: "La × junto a los botones añade aquí el sitio."
@@ -3078,7 +3078,6 @@ imageTranslation:
     pages: "$1 imágenes y páginas de manga al mes"
     alreadySubscribed: "¿Ya tienes una suscripción?"
   toast:
-    notice: "Las imágenes que traduces se envían a Google para traducirlas"
     buttonsHidden:
       title: "Ya no habrá botones en las imágenes de este sitio"
       description: "Actívalos de nuevo en Ajustes, en Páginas web. Con clic derecho en una imagen la puedes seguir traduciendo."

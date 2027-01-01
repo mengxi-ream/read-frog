@@ -1935,7 +1935,7 @@ options:
       title: "Pictures"
       buttons:
         title: "Buttons on pictures"
-        description: "On a translated page, rest the pointer on a picture and two buttons to translate it come out."
+        description: "On a page that is translated or in a foreign language, rest the pointer on a picture and two buttons to translate it come out."
       hiddenSites:
         title: "Sites without the buttons"
         description: "The × beside the buttons adds a site here."
@@ -3220,7 +3220,6 @@ imageTranslation:
     pages: "$1 pictures and manga pages a month"
     alreadySubscribed: "Already subscribed?"
   toast:
-    notice: "Pictures you translate are sent to Google to be translated"
     buttonsHidden:
       title: "No more buttons on pictures on this site"
       description: "Turn them on again in Settings, under Web Pages. Right-clicking a picture still translates it."

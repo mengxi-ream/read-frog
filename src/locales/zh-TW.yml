@@ -1798,7 +1798,7 @@ options:
       title: "圖片翻譯"
       buttons:
         title: "在圖片上顯示翻譯按鈕"
-        description: "網頁翻譯打開時，滑鼠停在圖片上，會出來兩個翻譯按鈕。"
+        description: "看外語網頁或打開網頁翻譯時，滑鼠停在圖片上，會出來兩個翻譯按鈕。"
       hiddenSites:
         title: "不顯示按鈕的網站"
         description: "點按鈕旁邊的 ×，那個網站就會加到這裡。"
@@ -3083,7 +3083,6 @@ imageTranslation:
     pages: "每月 $1 張圖片和漫畫翻譯"
     alreadySubscribed: "已經訂閱了？"
   toast:
-    notice: "翻譯圖片時，圖片會傳給 Google 處理"
     buttonsHidden:
       title: "這個網站的圖片上不再顯示按鈕"
       description: "想再打開，去設定的「網頁」裡找「圖片翻譯」。在圖片上按右鍵仍然可以翻譯。"
