@@ -8,6 +8,7 @@ import {
   getCurrentXcomVideoId,
   getXcomStatusVideoContainer,
   isXcomCandidatePlayer,
+  isXcomPlayerHovered,
 } from "./platforms/xcom/dom"
 import {
   clearXcomOverlayEntryPoints,
@@ -48,14 +49,15 @@ export function initXcomSubtitles(ctx: ContentScriptContext) {
   let lastVideoId: string | null = null
   let lastVideoContainer: HTMLElement | null = null
 
-  // Passing over another video keeps the AI subtitles a reader waits for; playing it instead lets go.
+  // Passing over another video keeps the AI subtitles a reader waits for, as does X playing one by
+  // itself when the page scrolls; playing it instead, with the pointer on it, lets go.
   // So does a player the media view hides or slides away, whose video no longer resolves.
   const getActiveVideoContainer = () => {
     const current = getCurrentVideoContainer()
     const keepsPinned =
       adapter?.isAwaitingAiSubtitles() &&
       isXcomCandidatePlayer(lastVideoContainer) &&
-      (isPlayingIn(lastVideoContainer) || !isPlayingIn(current))
+      (isPlayingIn(lastVideoContainer) || !isPlayingIn(current) || !isXcomPlayerHovered(current))
     return keepsPinned ? lastVideoContainer : current
   }
 

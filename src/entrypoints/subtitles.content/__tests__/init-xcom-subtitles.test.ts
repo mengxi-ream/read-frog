@@ -5,6 +5,7 @@ import { initXcomSubtitles } from "../init-xcom-subtitles"
 
 const mocks = vi.hoisted(() => ({
   primaryVideo: null as HTMLVideoElement | null,
+  hoveredPlayer: null as HTMLElement | null,
   onPlayerChanged: () => {},
   ensureEntryPoint: vi.fn<(container: HTMLElement | null) => boolean>((container) => !!container),
   adapter: {
@@ -22,6 +23,8 @@ vi.mock("../platforms/xcom/dom", () => ({
   getXcomStatusVideoContainer: (video: HTMLVideoElement) => video.parentElement,
   isXcomCandidatePlayer: (container: HTMLElement | null) =>
     !!container?.isConnected && !container.closest("[aria-hidden='true']"),
+  isXcomPlayerHovered: (container: HTMLElement | null) =>
+    !!container && container === mocks.hoveredPlayer,
 }))
 vi.mock("../platforms/xcom/overlay-entry", () => ({
   clearXcomOverlayEntryPoints: vi.fn<() => void>(),
@@ -70,6 +73,7 @@ describe("initXcomSubtitles", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.adapter.isAwaitingAiSubtitles.mockReturnValue(false)
+    mocks.hoveredPlayer = null
   })
 
   afterEach(() => {
@@ -106,10 +110,25 @@ describe("initXcomSubtitles", () => {
     mocks.adapter.isAwaitingAiSubtitles.mockReturnValue(true)
     play(second.video)
     mocks.primaryVideo = second.video
+    mocks.hoveredPlayer = second.container
     mocks.onPlayerChanged()
 
     expect(mocks.ensureEntryPoint).toHaveBeenLastCalledWith(second.container)
     await vi.waitFor(() => expect(mocks.adapter.notifyNavigation).toHaveBeenCalledOnce())
+  })
+
+  it("keeps that player when X plays another video by itself as the page scrolls", async () => {
+    const first = addPlayer("1")
+    const second = addPlayer("2")
+    await startOn(first.video)
+
+    mocks.adapter.isAwaitingAiSubtitles.mockReturnValue(true)
+    play(second.video)
+    mocks.primaryVideo = second.video
+    mocks.onPlayerChanged()
+
+    expect(mocks.ensureEntryPoint).toHaveBeenLastCalledWith(first.container)
+    expect(mocks.adapter.notifyNavigation).not.toHaveBeenCalled()
   })
 
   it("keeps that player while it plays on, even when another video plays", async () => {
