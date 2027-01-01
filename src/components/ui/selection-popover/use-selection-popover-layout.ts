@@ -127,7 +127,12 @@ export function opensFromBottom() {
  */
 function getViewportOverKeyboard() {
   const viewport = window.visualViewport
-  return opensFromBottom() && viewport && Math.abs(viewport.scale - 1) < 0.01 ? viewport : null
+  if (!opensFromBottom() || !viewport || viewport.scale > 1.01) return null
+  if (viewport.scale > 0.99) return viewport
+  // A page made for computers rests below 1, and Firefox zooms in on the field from there. What
+  // shows keeps the shape of the window then, unless a keyboard has part of its height.
+  const heightZoomedOut = viewport.height * (window.innerWidth / viewport.width)
+  return heightZoomedOut < window.innerHeight * 0.98 ? viewport : null
 }
 
 export function isKeyboardOverPage() {
