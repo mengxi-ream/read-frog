@@ -314,6 +314,12 @@ try {
   const pressInToolbar = await measure("selection toolbar", "More actions", select)
   await measure("more menu", "Hide selection toolbar", () => pressInToolbar("More actions"))
   await close("More actions")
+  await measure("read aloud menu", "More languages", async () => {
+    await select()
+    await wait(1000)
+    await pressInToolbar("Read aloud in")
+  })
+  await close("More languages")
   await measure("translation window", "Close", async () => {
     await select()
     await wait(1000)

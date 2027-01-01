@@ -233,7 +233,7 @@ function ReadAloudLanguageButton() {
           side="bottom"
           align="start"
           positionerClassName={SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}
-          className="w-56 gap-0 p-1"
+          className="w-56 touch-scale-125 gap-0 p-1"
           aria-label={label}
           onMouseDown={keepFocusOnPress}
           // A menu hovering opened never took focus, so closing it (Escape, a
