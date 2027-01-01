@@ -4,6 +4,7 @@ import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v
 import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
 import { REPLACEMENTS as V160_REPLACEMENTS } from "@/utils/config/migration-scripts/v159-to-v160"
 import { moveProviderId, moveProviderIdList } from "@/utils/config/migration-scripts/v160-to-v161"
+import { REPLACEMENTS as V163_REPLACEMENTS } from "@/utils/config/migration-scripts/v162-to-v163"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -151,6 +152,16 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
   },
   { kind: "ai_action", field: "providerId", convert: moveProviderId },
   { kind: "builtin_action", field: "providerId", convert: moveProviderId },
+  // v162-to-v163: Anthropic's Claude Opus 4.5 and Alibaba's Qwen3.5 Plus, by the migration's own
+  // frozen table. Both work until late January 2027 and are still on the lists, so one picked
+  // again later is the user's own choice. The migration that goes with their leaving the lists
+  // needs a conversion without releasedAt.
+  {
+    kind: "provider",
+    field: "model",
+    releasedAt: Date.parse("2027-01-01T00:00:00.000Z"),
+    convert: (value, record) => moveOffRemovedModel(value, record, V163_REPLACEMENTS),
+  },
 ]
 
 // A provider's model read the way a migration that moves it off removed models rewrites it:

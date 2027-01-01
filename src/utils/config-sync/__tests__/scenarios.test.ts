@@ -9,6 +9,7 @@ import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
 import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
 import { migrate as migrateV159ToV160 } from "@/utils/config/migration-scripts/v159-to-v160"
+import { migrate as migrateV162ToV163 } from "@/utils/config/migration-scripts/v162-to-v163"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
@@ -2432,6 +2433,88 @@ describe("models dropped from the lists (v159-to-v160)", () => {
     for (const { id, now } of MOVES) {
       expect(providerModel(c.config, id).model).toBe(now)
     }
+  })
+})
+
+describe("models moved off while still on the lists (v162-to-v163)", () => {
+  // The build before: none of these models read another way.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "provider" && conversion.field === "model"),
+    ),
+  }
+
+  const MOVES = [
+    { type: "anthropic", id: "anthropic-mine", old: "claude-opus-4-5", now: "claude-opus-5-5" },
+    { type: "alibaba", id: "alibaba-mine", old: "qwen3.5-plus", now: "qwen3.7-plus" },
+  ] as const
+
+  function providerModel(device: Device, id: string): { model: string } {
+    return (findProvider(device.config, id) as unknown as { model: { model: string } }).model
+  }
+
+  async function onOldModels() {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      config.providersConfig.push(
+        ...MOVES.map(
+          ({ type, id, old }) =>
+            ({
+              ...structuredClone(DEFAULT_PROVIDER_CONFIG[type]),
+              id,
+              name: `My ${type}`,
+              model: { model: old, isCustomModel: false, customModel: null },
+            }) as Config["providersConfig"][number],
+        ),
+      )
+    })
+    await settle(a, b)
+    return { a, b }
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateV162ToV163(config))
+    device.restart()
+  }
+
+  it("moves every device onto the replacements, pushing nothing", async () => {
+    const { a, b } = await onOldModels()
+
+    for (const device of [b, a]) {
+      update(device)
+      const since = device.server().requests.length
+      await settle(a, b)
+      expect(pushedKeys(device, since)).toEqual([])
+    }
+
+    const c = new Device("C", cloud)
+    await c.sync()
+    for (const { id, old, now } of MOVES) {
+      expect(a.server().record("provider", id)!.data.model).toMatchObject({ model: old })
+      for (const device of [a, b, c]) expect(providerModel(device, id).model).toBe(now)
+    }
+  })
+
+  it("keeps an old model picked again after the update, on every device", async () => {
+    const { a, b } = await onOldModels()
+    update(a)
+    await a.sync()
+
+    clock.advance(Date.parse("2027-02-01T00:00:00.000Z") - clock.now())
+    const { id, old } = MOVES[0]
+    await a.edit((config) => {
+      ;(findProvider(config, id) as unknown as { model: { model: string } }).model.model = old
+    })
+    await a.sync()
+    update(b)
+    await settle(a, b)
+    const since = a.server().requests.length
+    await settle(a, b)
+
+    expect(pushedKeys(a, since)).toEqual([])
+    for (const device of [a, b]) expect(providerModel(device, id).model).toBe(old)
   })
 })
 

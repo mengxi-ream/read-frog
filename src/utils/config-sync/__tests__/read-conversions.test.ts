@@ -445,6 +445,46 @@ describe("the conversions v161 registers for Built-in AI's Claude Sonnet 5.5", (
   })
 })
 
+describe("the conversion v163 registers for models still on the lists", () => {
+  const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
+  const anthropic = (model: object, changedAt: string) => ({
+    kind: "provider",
+    id: "anthropic-default",
+    data: { model: { ...model } },
+    fieldTimes: { model: changedAt },
+    defaults: { provider: "anthropic", model: listed("claude-haiku-5-5") },
+  })
+
+  it("moves a model last changed before the migration, listed or typed", () => {
+    const typed = {
+      model: "claude-haiku-5-5",
+      isCustomModel: true,
+      customModel: "Claude-Opus-4-5 ",
+    }
+
+    for (const model of [listed("claude-opus-4-5"), typed]) {
+      expect(
+        readRecordData(anthropic(model, "2026-12-31T23:59:59.000Z"), READ_CONVERSIONS),
+      ).toEqual({ model: listed("claude-opus-5-5") })
+    }
+  })
+
+  it("keeps one picked again since", () => {
+    const record = anthropic(listed("claude-opus-4-5"), "2027-01-05T00:00:00.000Z")
+
+    expect(readRecordData(record, READ_CONVERSIONS)).toEqual({ model: listed("claude-opus-4-5") })
+  })
+
+  it("leaves the same model on a relay", () => {
+    const data = { provider: "atlascloud", model: listed("qwen/qwen3.5-plus") }
+    const fieldTimes = { model: "2026-12-24T00:00:00.000Z" }
+
+    expect(
+      readRecordData({ kind: "provider", id: "relay", data, fieldTimes }, READ_CONVERSIONS),
+    ).toEqual(data)
+  })
+})
+
 describe("device migrations", () => {
   it("have names of their own", () => {
     const names = deviceMigrationNames(READ_CONVERSIONS)
