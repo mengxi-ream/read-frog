@@ -4,6 +4,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/base-ui/tabs"
 import { PAGE_GESTURES, PARAGRAPH_GESTURES } from "@/types/config/translate"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { keepLastParagraphGesture } from "@/utils/last-paragraph-gesture"
 import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
 
@@ -20,6 +21,7 @@ export function GesturesSection() {
         choices={PARAGRAPH_GESTURES}
         value={gestures.paragraph}
         onChange={(paragraph) => {
+          if (paragraph === "none") void keepLastParagraphGesture(gestures.paragraph)
           void setTranslateConfig({ gestures: { ...gestures, paragraph } })
         }}
       />

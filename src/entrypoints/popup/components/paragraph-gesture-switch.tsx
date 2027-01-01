@@ -1,16 +1,19 @@
 import type { ParagraphGesture } from "@/types/config/translate"
 import { useAtom } from "jotai"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { keepLastParagraphGesture, readLastParagraphGesture } from "@/utils/last-paragraph-gesture"
 
 /** On a phone, in the place of the hover translation row: nothing hovers there. */
 export function ParagraphGestureSwitch() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
   const { paragraph } = translateConfig.gestures
-  // The gesture a switch turned off and on again comes back to.
   const [lastGesture, setLastGesture] = useState<ParagraphGesture>("twoFingerTap")
+  useEffect(() => {
+    void readLastParagraphGesture().then(setLastGesture, () => {})
+  }, [])
   const gesture = paragraph === "none" ? lastGesture : paragraph
   const label = `${i18n.t(`options.translation.gestures.choices.${gesture}`)} ${i18n.t("popup.translateParagraph")}`
 
@@ -22,6 +25,7 @@ export function ParagraphGestureSwitch() {
         checked={paragraph !== "none"}
         onCheckedChange={(on) => {
           setLastGesture(gesture)
+          if (!on) void keepLastParagraphGesture(gesture)
           void setTranslateConfig((current) => ({
             gestures: { ...current.gestures, paragraph: on ? gesture : "none" },
           }))
