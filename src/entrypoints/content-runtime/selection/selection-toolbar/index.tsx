@@ -305,7 +305,7 @@ export function SelectionToolbar() {
   const shownItems = getSelectionToolbarItems(config).filter((item) => item.shown)
   const hasAnyShownItem = shownItems.length > 0 || annotation.enabled
   const hasAnyPinnedItem = shownItems.some((item) => item.pinned)
-  // On a phone the menu also has the rows for annotation mode and for hiding the toolbar.
+  // On a phone the menu always has a row of its own, for hiding the toolbar.
   const hasMoreMenu = isPhone || hasSelectionToolbarMoreMenu(config)
   const isSelectionToolbarVisible =
     isSelectionToolbarOpen && selectionToolbar.enabled && !isHidden && hasAnyShownItem

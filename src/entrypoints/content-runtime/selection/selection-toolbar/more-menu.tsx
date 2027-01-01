@@ -201,12 +201,14 @@ export function SelectionToolbarMoreMenu() {
 /** What a computer has around the bar while the pointer is on it: annotation mode's switch, and the ×. */
 function PhoneRows({ onDone, onHide }: { onDone: () => void; onHide: () => void }) {
   const { enabled, mode, setMode } = useAnnotation()
+  // Not in a frame: the bar that ends the mode is at its bottom, which can be far off the screen.
+  const hasModeSwitch = enabled && window.top === window
   const setIsSelectionToolbarOpen = useSetAtom(isSelectionToolbarOpenAtom)
 
   return (
     <>
       <Separator className="-mx-1 my-1 data-[orientation=horizontal]:w-auto" />
-      {enabled && (
+      {hasModeSwitch && (
         <label className="flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-2 pl-7 hover:bg-secondary">
           <Icon icon={ANNOTATION_ICON} className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{i18n.t("annotation.modeLabel")}</span>

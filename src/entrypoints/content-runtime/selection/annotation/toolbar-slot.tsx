@@ -19,7 +19,7 @@ import { useAnnotation } from "./provider"
 
 // The toolbar's leftmost slot: the pen, and on a computer the switch into
 // annotation mode that slides out beside it (a phone has that in the "more"
-// menu). The slot sits outside the box the toolbar is measured and placed by,
+// menu, and a frame on it nowhere). The slot sits outside the box the toolbar is measured and placed by,
 // so opening it moves nothing: the bar's one chrome element (see the toolbar)
 // extends its left edge over the slot instead.
 
