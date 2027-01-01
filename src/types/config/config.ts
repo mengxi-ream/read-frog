@@ -169,6 +169,19 @@ const mangaSchema = z
   })
   .default({ enabled: true, autoTranslatePatterns: [] })
 
+// Picture translation. `.default()` lets a config stored before v163 parse in UI contexts that
+// load ahead of the background migration.
+const imageTranslationSchema = z
+  .object({
+    // Simple mode's switch: off, nothing of it shows anywhere.
+    enabled: z.boolean(),
+    // Whether the buttons show on the pictures of a translated page, and the sites they don't
+    // show on. The other ways in stay.
+    buttonsVisible: z.boolean(),
+    buttonsHiddenPatterns: z.array(z.string()),
+  })
+  .default({ enabled: true, buttonsVisible: true, buttonsHiddenPatterns: [] })
+
 // Cards on certain websites that say what Read Frog can do there. `.default()` lets a config
 // stored before v137 parse in UI contexts that load ahead of the background migration.
 const siteIntrosSchema = z
@@ -349,6 +362,7 @@ export const configSchema = z.object({
   pdf: pdfSchema,
   fileTranslation: fileTranslationSchema,
   manga: mangaSchema,
+  imageTranslation: imageTranslationSchema,
   siteIntros: siteIntrosSchema,
   sidePanel: sidePanelSchema,
   chat: chatSchema,

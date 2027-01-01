@@ -5,8 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v162 would
  * silently change what v163 asserts.
  *
- * Delta from v162: `pageTranslation.gestures`, what a phone or a tablet
- * translates a paragraph and the page with.
+ * Delta from v162: `imageTranslation`, picture translation's switch in simple
+ * mode and where its buttons show, and its tool in `floatingButton.unpinned`.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -141,10 +141,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -386,6 +382,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 700,
@@ -550,6 +547,11 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         autoTranslatePatterns: [],
       },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
+      },
       siteIntros: {
         enabled: true,
       },
@@ -656,10 +658,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -893,6 +891,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -1057,6 +1056,11 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         autoTranslatePatterns: [],
       },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
+      },
       siteIntros: {
         enabled: true,
       },
@@ -1163,10 +1167,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -1409,6 +1409,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -1667,6 +1668,11 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         autoTranslatePatterns: [],
       },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
+      },
       siteIntros: {
         enabled: true,
       },
@@ -1772,10 +1778,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -2009,6 +2011,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -2173,6 +2176,11 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         autoTranslatePatterns: [],
       },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
+      },
       siteIntros: {
         enabled: true,
       },
@@ -2279,10 +2287,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -2516,6 +2520,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -2734,6 +2739,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,

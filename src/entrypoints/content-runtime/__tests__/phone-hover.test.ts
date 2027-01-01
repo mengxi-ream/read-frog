@@ -45,6 +45,8 @@ const HANDLER_EXCEPTIONS: Record<string, string> = {
     "the ✓ over a word; a tap opens the word's card, which has the same button",
   "entrypoints/content-runtime/selection/difficult-words/known-check.tsx":
     "the same ✓ for a word in a frame",
+  "entrypoints/content-runtime/side/image-translation/ui/picture-bars.tsx":
+    "keeps a picture's bar out, as it always is on a phone",
   "entrypoints/subtitles.content/ui/no-subtitles-prompt.tsx": "tells a finger from a pointer",
   "entrypoints/subtitles.content/ui/subtitles-view.tsx": "pauses the video under the pointer",
   "components/layout-host/card-speak-language-menu.tsx":

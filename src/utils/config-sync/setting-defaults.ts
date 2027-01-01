@@ -85,8 +85,11 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   // translated to "translate".
   "floatingButton.clickAction": ["translate", "panel"],
   "floatingButton.locked": [false, true],
-  "floatingButton.order": [["sidePanel", "difficultWords", "translate"]],
-  "floatingButton.unpinned": [[], ["difficultWords"]],
+  "floatingButton.order": [
+    ["sidePanel", "difficultWords", "translate"],
+    ["sidePanel", "difficultWords", "translate", "imageTranslation"],
+  ],
+  "floatingButton.unpinned": [[], ["imageTranslation"], ["difficultWords", "imageTranslation"]],
 
   "selectionToolbar.enabled": [true],
   "selectionToolbar.visible": [true],
@@ -180,6 +183,9 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "fileTranslation.enabled": [true],
   "manga.enabled": [true],
   "manga.autoTranslatePatterns": [[]],
+  "imageTranslation.enabled": [true],
+  "imageTranslation.buttonsVisible": [true],
+  "imageTranslation.buttonsHiddenPatterns": [[]],
   "siteIntros.enabled": [true],
   "sidePanel.enabled": [true],
   "sidePanel.followSelection": [false],

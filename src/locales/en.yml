@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: Translate "%s"
   readAloudSelection: Read aloud "%s"
   showOriginal: Show Original
+  translatePictureStandard: "Translate picture (Standard)"
+  translatePictureAdvanced: "Translate picture (Advanced)"
 sidePanel:
   tools:
     label: "Tools"
@@ -1142,6 +1144,7 @@ options:
         sidePanel: "Side panel"
         difficultWords: "Difficult words"
         translate: "Translate page"
+        imageTranslation: "Translate a picture"
       pin: "Pin to the page"
       unpin: "Unpin from the page"
       keepOnScreen:
@@ -1946,6 +1949,14 @@ options:
       forceRetranslation:
         title: Always request a fresh translation
         description: Hover translation skips the cache — it re-translates even if the text is already cached, and overwrites the cached result.
+    pictures:
+      title: "Pictures"
+      buttons:
+        title: "Buttons on pictures"
+        description: "On a translated page, rest the pointer on a picture and two buttons to translate it come out."
+      hiddenSites:
+        title: "Sites without the buttons"
+        description: "The × beside the buttons adds a site here."
     translationStyle:
       title: Translation display style
       description: Set any style you want to distinguish translation results from original text
@@ -2365,6 +2376,9 @@ options:
       manga:
         title: "Manga Translation"
         description: "Translate the text in manga pages on manga sites"
+      imageTranslation:
+        title: "Picture Translation"
+        description: "Translate the text in the pictures of web pages"
       inputTranslation:
         title: "Input Translation"
         description: "Press the space bar three times quickly, or the shortcut you set, in any input box to translate what you typed there"
@@ -3132,15 +3146,15 @@ manga:
       description: "Logging in gives you free manga translation pages."
     free:
       title: "This month's free manga translation pages are used up"
-      description: "Upgrade to Pro and the manga keeps translating right away."
-      benefit1: "$1 manga pages a month, $2 on Free"
+      description: "Upgrade to Pro and translation goes on right away."
+      benefit1: "$1 pictures and manga pages a month; Free has $2 manga pages"
       benefit2: "About 3,000 web pages and about 200 hours of video subtitles a month"
       benefit3: "Unlimited notes and flashcard reviews"
       note: "Each page also uses a little of Built-in AI's weekly quota. Pages not yet translated stay as they are."
     paid:
-      title: "This month's manga translation pages are used up"
+      title: "This month's picture and manga translation pages are used up"
     pro:
-      description: "Pro has $1 pages a month, back on $2. Ultra has $3 a month: upgrade and the manga keeps translating right away."
+      description: "Pro has $1 pages a month, back on $2. Ultra has $3 a month: upgrade and translation goes on right away."
     ultra:
       description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
       ok: "Got it"
@@ -3148,7 +3162,7 @@ manga:
       title: "Not enough pages left for this one"
       description: "Pages left: $1. This long page counts as $2."
     credit:
-      description: "Translating manga uses some of it too. It can go on once the quota resets."
+      description: "Translating pictures and manga uses some of it too. It can go on once the quota resets."
   adapt:
     question: "Are the framed pictures the manga pages?"
     cost: "Pages are translated as you read. Each one with text counts as at least 1 page."
@@ -3173,8 +3187,8 @@ manga:
       title: "Manga translation isn't available right now"
       description: "It's off for now. Try turning it on again in a little while."
   usage:
-    title: "Manga translation pages"
-    description: "Translate manga pages on manga sites, counted by page"
+    title: "Picture and manga translation pages"
+    description: "Pictures on web pages and manga pages both use these, counted by page"
     pools:
       free: "Free pages"
       monthly: "Monthly pages"
@@ -3184,3 +3198,52 @@ manga:
     resetsOn: "Resets on $1"
     expiresOn: "Expires on $1"
     loadError: "Unable to load your pages. Please try again later."
+imageTranslation:
+  kind:
+    standard:
+      name: "Standard"
+      short: "Standard"
+      does: "Puts the translation where the text was; click it to see the original"
+      suits: "Good for charts, screenshots and documents"
+    advanced:
+      name: "Advanced"
+      short: "Advanced"
+      does: "Redraws the whole picture, with its own fonts and colors"
+      suits: "Good for packaging, posters and menus"
+  working:
+    standard: "Translating…"
+    advanced: "Advanced translation, about 10 s"
+  hideButtons: "Don't show these buttons"
+  cancel: "Cancel"
+  restore: "Back to the original picture"
+  close: "Close"
+  retry: "Retry"
+  list: "Compare"
+  closeList: "Close the list"
+  useStandard: "Use Standard"
+  note:
+    nothing: "No text to translate in this picture"
+    unsupported: "This kind of picture can't be translated"
+    refused: "The content of this picture can't be translated"
+    unreadable: "This site doesn't let extensions read its pictures"
+    tooLong: "This picture is too long for Advanced"
+    failed: "Not translated"
+  picking:
+    hint: "Click a picture to translate it"
+    stop: "Stop picking a picture"
+  upgrade:
+    standard:
+      title: "Translating pictures needs Pro"
+      description: "Upgrade to Pro and this picture can be translated right away."
+    advanced:
+      title: "Advanced needs Ultra"
+      description: "Advanced redraws the whole picture with its own fonts and colors, so packaging, posters and menus look more natural. Standard comes with Pro."
+      descriptionForPro: "Advanced redraws the whole picture with its own fonts and colors, so packaging, posters and menus look more natural. Standard is yours to use now."
+    pages: "$1 pictures and manga pages a month"
+    alreadySubscribed: "Already subscribed?"
+  toast:
+    notice: "Pictures you translate are sent to Google to be translated"
+    buttonsHidden:
+      title: "No more buttons on pictures on this site"
+      description: "Turn them on again in Settings, under Web Pages. Right-clicking a picture still translates it."
+    inFrame: "This picture is in a page inside the page, where it can't be translated yet"

@@ -44,12 +44,18 @@ function openMediaView(html: string): HTMLVideoElement[] {
 // the only candidate.
 function renderVideos() {
   for (const video of document.querySelectorAll("video")) {
-    video.getBoundingClientRect = () => ({ left: 0, width: 600, height: 338 }) as DOMRect
+    video.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 338 }) as DOMRect
   }
+}
+
+function placeVideo(video: HTMLVideoElement, { top, playing }: { top: number; playing: boolean }) {
+  video.getBoundingClientRect = () => ({ left: 0, top, width: 517, height: 291 }) as DOMRect
+  Object.defineProperty(video, "paused", { value: !playing, configurable: true })
 }
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   document.body.replaceChildren()
   window.history.pushState({}, "", "/home")
 })
@@ -84,6 +90,56 @@ function pointAt(target: Element) {
     return selector === ":hover" ? this.contains(target) : this.closest(selector) === this
   })
 }
+
+// As read on x.com in an 863 px tall window, where X had played the next video since the first
+// one's top was 9 px above the screen.
+const NEXT_IN_VIEW_TOP = 294
+const SCROLLED_AWAY_TOP = -249
+const HALF_IN_VIEW_TOP = -129
+
+describe.each(XCOM_PAGES)("the video picked on X's %s page once X plays the next one", (page) => {
+  function followFirstPost({ top, playing = false }: { top: number; playing?: boolean }) {
+    document.body.innerHTML = postHTML(page, "1001") + postHTML(page, "2001")
+    vi.stubGlobal("innerHeight", 863)
+    const [followed, next] = document.querySelectorAll("video")
+    followed!.closest(".player")!.setAttribute(XCOM_PLAYER_CONTAINER_ATTRIBUTE, "true")
+    placeVideo(followed!, { top, playing })
+    placeVideo(next!, { top: NEXT_IN_VIEW_TOP, playing: true })
+    return { followed: followed!, next: next! }
+  }
+
+  it("is the playing one when the paused one has scrolled away", () => {
+    const { next } = followFirstPost({ top: SCROLLED_AWAY_TOP })
+
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(next)
+  })
+
+  it("stays the one the reader paused while it is still on screen", () => {
+    const { followed } = followFirstPost({ top: HALF_IN_VIEW_TOP })
+
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(followed)
+  })
+
+  it("stays the one scrolled away while it plays on, as in picture-in-picture", () => {
+    const { followed } = followFirstPost({ top: SCROLLED_AWAY_TOP, playing: true })
+
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(followed)
+  })
+
+  it("stays the one scrolled away while no other plays on screen", () => {
+    const { followed, next } = followFirstPost({ top: SCROLLED_AWAY_TOP })
+    placeVideo(next, { top: 1374, playing: true })
+
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(followed)
+  })
+
+  it("stays the opened post's when X plays a reply's", () => {
+    window.history.pushState({}, "", "/NASA/status/1001")
+    const { followed } = followFirstPost({ top: SCROLLED_AWAY_TOP })
+
+    expect(getCurrentPrimaryXcomStatusVideo()).toBe(followed)
+  })
+})
 
 describe.each(XCOM_PAGES)("the video picked on X's %s page", (page) => {
   it("is the one under the pointer, controls included, over the one followed so far", () => {

@@ -5,6 +5,7 @@ import { CacheSection } from "./cache"
 import { GesturesSection } from "./gestures"
 import { HoverTranslationSection } from "./hover-translation"
 import { PersonalizedPromptsSection } from "./personalized-prompts"
+import { PicturesSection } from "./pictures"
 import { PreferenceSection } from "./preference"
 import { TranslationControlSection } from "./translation-control"
 import { TranslationQueueSection } from "./translation-queue"
@@ -19,6 +20,7 @@ export function TranslationPage() {
     >
       <PreferenceSection />
       {isPhoneOrTabletBrowser() ? <GesturesSection /> : <HoverTranslationSection />}
+      <PicturesSection />
       <TranslationStyleSection />
       <PersonalizedPromptsSection />
       <TranslationControlSection />

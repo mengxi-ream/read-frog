@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: Dịch "%s"
   readAloudSelection: Đọc to "%s"
   showOriginal: Hiển thị bản gốc
+  translatePictureStandard: "Dịch ảnh (tiêu chuẩn)"
+  translatePictureAdvanced: "Dịch ảnh (nâng cao)"
 sidePanel:
   tools:
     label: "Công cụ"
@@ -1142,6 +1144,7 @@ options:
         sidePanel: "Bảng điều khiển bên"
         difficultWords: "Từ khó"
         translate: "Dịch trang"
+        imageTranslation: "Dịch một ảnh"
       pin: "Ghim lên trang"
       unpin: "Bỏ ghim khỏi trang"
       keepOnScreen:
@@ -1804,6 +1807,14 @@ options:
       forceRetranslation:
         title: Luôn yêu cầu bản dịch mới
         description: Bản dịch khi di chuột bỏ qua bộ nhớ đệm — văn bản đã có trong bộ nhớ đệm vẫn được dịch lại và kết quả mới sẽ ghi đè.
+    pictures:
+      title: "Ảnh"
+      buttons:
+        title: "Nút trên ảnh"
+        description: "Trên trang đã dịch, để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
+      hiddenSites:
+        title: "Trang web không hiện nút"
+        description: "Dấu × cạnh các nút sẽ thêm trang web vào đây."
     translationStyle:
       title: Kiểu hiển thị bản dịch
       description: Đặt bất kỳ kiểu nào bạn muốn để phân biệt kết quả dịch với văn bản gốc
@@ -2223,6 +2234,9 @@ options:
       manga:
         title: "Dịch manga"
         description: "Dịch chữ trong trang manga trên các trang web manga"
+      imageTranslation:
+        title: "Dịch ảnh"
+        description: "Dịch chữ trong ảnh trên trang web"
       inputTranslation:
         title: "Dịch đầu vào"
         description: "Nhấn phím cách nhanh ba lần, hoặc phím tắt bạn đã đặt, trong bất kỳ ô nhập nào để dịch nội dung bạn vừa gõ"
@@ -2990,15 +3004,15 @@ manga:
       description: "Đăng nhập để có số trang dịch manga miễn phí."
     free:
       title: "Đã dùng hết số trang dịch manga miễn phí của tháng này"
-      description: "Nâng cấp lên Pro để manga được dịch tiếp ngay."
-      benefit1: "$1 trang manga mỗi tháng, gói miễn phí có $2 trang"
+      description: "Nâng cấp lên Pro để được dịch tiếp ngay."
+      benefit1: "$1 ảnh và trang manga mỗi tháng, gói miễn phí có $2 trang manga"
       benefit2: "Khoảng 3.000 trang web và khoảng 200 giờ phụ đề video mỗi tháng"
       benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
       note: "Mỗi trang cũng dùng một chút hạn mức hằng tuần của AI tích hợp. Những trang chưa dịch vẫn giữ nguyên."
     paid:
-      title: "Đã dùng hết số trang dịch manga của tháng này"
+      title: "Đã dùng hết số trang dịch ảnh và manga của tháng này"
     pro:
-      description: "Pro có $1 trang mỗi tháng, được cấp lại vào $2. Ultra có $3 trang mỗi tháng: nâng cấp để manga được dịch tiếp ngay."
+      description: "Pro có $1 trang mỗi tháng, được cấp lại vào $2. Ultra có $3 trang mỗi tháng: nâng cấp để được dịch tiếp ngay."
     ultra:
       description: "Ultra có $1 trang mỗi tháng, được cấp lại vào $2. Những trang chưa dịch vẫn giữ nguyên."
       ok: "Đã hiểu"
@@ -3006,7 +3020,7 @@ manga:
       title: "Không đủ số trang cho hình này"
       description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
     credit:
-      description: "Dịch manga cũng dùng hạn mức này. Bạn có thể dịch tiếp khi hạn mức được đặt lại."
+      description: "Dịch ảnh và manga cũng dùng hạn mức này. Bạn có thể dịch tiếp khi hạn mức được đặt lại."
   adapt:
     question: "Các ảnh được đóng khung có phải là trang truyện không?"
     cost: "Bạn đọc đến đâu, dịch đến đó. Mỗi ảnh có chữ tính ít nhất là 1 trang."
@@ -3031,8 +3045,8 @@ manga:
       title: "Hiện không dùng được tính năng dịch manga"
       description: "Đã tạm tắt. Hãy thử bật lại sau ít phút."
   usage:
-    title: "Số trang dịch manga"
-    description: "Dịch các trang manga trên trang web manga, tính theo trang"
+    title: "Số trang dịch ảnh và manga"
+    description: "Dùng chung cho ảnh trên trang web và trang manga, tính theo trang"
     pools:
       free: "Trang miễn phí"
       monthly: "Trang hằng tháng"
@@ -3042,3 +3056,52 @@ manga:
     resetsOn: "Đặt lại vào $1"
     expiresOn: "Hết hạn vào $1"
     loadError: "Không thể tải hạn mức. Vui lòng thử lại sau."
+imageTranslation:
+  kind:
+    standard:
+      name: "Tiêu chuẩn"
+      short: "Tiêu chuẩn"
+      does: "Đặt bản dịch vào đúng chỗ của chữ; nhấp vào để xem bản gốc"
+      suits: "Hợp với biểu đồ, ảnh chụp màn hình, tài liệu"
+    advanced:
+      name: "Nâng cao"
+      short: "Nâng cao"
+      does: "Vẽ lại cả bức ảnh, giữ phông chữ và màu sắc của ảnh gốc"
+      suits: "Hợp với bao bì, áp phích, thực đơn"
+  working:
+    standard: "Đang dịch…"
+    advanced: "Đang dịch nâng cao, khoảng 10 giây"
+  hideButtons: "Không hiện các nút này nữa"
+  cancel: "Hủy"
+  restore: "Trở lại ảnh gốc"
+  close: "Đóng"
+  retry: "Thử lại"
+  list: "Đối chiếu"
+  closeList: "Đóng danh sách"
+  useStandard: "Dùng bản tiêu chuẩn"
+  note:
+    nothing: "Ảnh này không có chữ cần dịch"
+    unsupported: "Loại ảnh này không dịch được"
+    refused: "Nội dung của ảnh này không dịch được"
+    unreadable: "Trang web này không cho tiện ích đọc ảnh"
+    tooLong: "Ảnh này quá dài để dịch nâng cao"
+    failed: "Chưa dịch được"
+  picking:
+    hint: "Nhấp vào một ảnh để dịch"
+    stop: "Thôi chọn ảnh"
+  upgrade:
+    standard:
+      title: "Cần có Pro để dịch ảnh"
+      description: "Nâng cấp lên Pro là dịch được ảnh này ngay."
+    advanced:
+      title: "Cần có Ultra để dịch nâng cao"
+      description: "Dịch nâng cao vẽ lại cả bức ảnh, giữ phông chữ và màu sắc của ảnh gốc, nên bao bì, áp phích và thực đơn trông tự nhiên hơn. Bản tiêu chuẩn có trong Pro."
+      descriptionForPro: "Dịch nâng cao vẽ lại cả bức ảnh, giữ phông chữ và màu sắc của ảnh gốc, nên bao bì, áp phích và thực đơn trông tự nhiên hơn. Bạn dùng được bản tiêu chuẩn ngay bây giờ."
+    pages: "$1 ảnh và trang manga mỗi tháng"
+    alreadySubscribed: "Bạn đã đăng ký rồi?"
+  toast:
+    notice: "Ảnh bạn dịch được gửi đến Google để dịch"
+    buttonsHidden:
+      title: "Ảnh trên trang web này sẽ không còn hiện nút"
+      description: "Bật lại trong Cài đặt, mục Trang web. Bạn vẫn dịch được ảnh bằng cách nhấp chuột phải."
+    inFrame: "Ảnh này nằm trong một trang được nhúng vào trang web nên chưa dịch được"

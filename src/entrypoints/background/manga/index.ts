@@ -22,7 +22,11 @@ import { browser, storage } from "#imports"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
-import { changeMangaTabMemory, EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
+import {
+  changeMangaTabMemory,
+  EMPTY_MANGA_TAB_MEMORY,
+  TAB_MEMORIES_KEY,
+} from "@/utils/manga/tab-memory"
 import { onMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { captureMangaEventInBackground } from "../analytics"
@@ -37,9 +41,6 @@ import { classifyMangaError, requestMangaPage } from "./translate"
 import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from "./upload-queue"
 
 const log = createLogger("background/manga")
-
-/** What each tab remembers of manga translation: on stays on for the next chapter, in that tab. */
-const TAB_MEMORIES_KEY = "session:mangaTabMemories" as const
 
 interface Job {
   id: string
@@ -124,7 +125,7 @@ function toPageFailure(failure: MangaCallFailure): MangaFailure {
   }
 }
 
-function toReadFailure(error: unknown): MangaReadFailure {
+export function toReadFailure(error: unknown): MangaReadFailure {
   if (error instanceof MangaImageFetchError) {
     return { reason: error.refused ? "refused" : "unreachable", status: error.status }
   }
@@ -355,7 +356,7 @@ export function dispatchMangaPort(port: Browser.runtime.Port): boolean {
 }
 
 /** May this account use manga translation, and how much is left. */
-async function fetchMangaUsage(): Promise<MangaPrepareResult> {
+export async function fetchMangaUsage(): Promise<MangaPrepareResult> {
   try {
     const signal = AbortSignal.timeout(ACCOUNT_TIMEOUT_MS)
     const usage = MangaUsageSchema.parse(await backgroundOrpcClient.manga.usage({}, { signal }))
@@ -398,7 +399,7 @@ function changeTabMemories(change: (memories: Record<string, MangaTabMemory>) =>
 export function setupMangaHandlers(): void {
   setupMangaCanvasRecorder()
   void dropLeftoverRules()
-  onMessage("getMangaAccess", ({ data }) => getMangaAccess(data?.fresh ?? false))
+  onMessage("getMangaAccess", ({ data }) => getMangaAccess(data?.fresh ?? false, data?.anyPage))
   onMessage("fetchMangaUsage", () => fetchMangaUsage())
   onMessage("getMangaTabMemory", async ({ sender }) => {
     return (await readTabMemories())[String(sender.tab?.id)] ?? EMPTY_MANGA_TAB_MEMORY

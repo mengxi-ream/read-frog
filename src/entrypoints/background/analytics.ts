@@ -51,6 +51,7 @@ import {
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { isVocabLang } from "@/utils/difficult-words/types"
+import { ImageTranslationKindSchema } from "@/utils/image-translation/contract"
 import { createLogger, type Logger } from "@/utils/logging/logger"
 import { getAnalyticsSiteDomain } from "@/utils/url"
 import {
@@ -126,6 +127,7 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
   word_annotation: ["selection_toolbar", "shortcut", "annotation_mode", "website"],
   difficult_words: ["popup", "floating_button", "shortcut", "website"],
   chat: ["side_panel"],
+  image_translation: ["picture_buttons", "context_menu", "floating_button", "popup", "shortcut"],
 })
 
 /** The tab a feature was used in, as reported by the message sender. */
@@ -135,15 +137,17 @@ export interface FeatureUsedEventTab {
 }
 
 /**
- * Features whose events are multi-step funnels (every step must be recorded)
- * and whose volume is bounded by deliberate user actions, so they bypass the
- * once-per-day-per-feature adoption throttle instead of losing their second
+ * Features of which every event counts, as the steps of a funnel or as single
+ * tries, and whose volume is bounded by deliberate user actions, so they bypass
+ * the once-per-day-per-feature adoption throttle instead of losing their second
  * same-day event to it: a suggestion is shown once per popover session and
- * accepted at most once, and note saves follow an explicit Save click.
+ * accepted at most once, note saves follow an explicit Save click, and a
+ * picture is translated only when the reader asks for it.
  */
 const FEATURES_BYPASSING_DAILY_FEATURE_CACHE = new Set<AnalyticsFeature>([
   ANALYTICS_FEATURE.NOTE_SAVE,
   ANALYTICS_FEATURE.NOTE_SUGGESTION,
+  ANALYTICS_FEATURE.IMAGE_TRANSLATION,
 ])
 
 /**
@@ -660,6 +664,19 @@ function normalizeFeatureUsedEvent(
         tool_call_count: event.tool_call_count,
       }
     })
+    .with({ feature: "image_translation" }, (event) => {
+      const { translation_kind, target_language } = event
+      if (!isOneOf(ImageTranslationKindSchema.options, translation_kind)) return null
+      if (!isLanguageCode(target_language)) return null
+      // Without the site: which pictures someone has translated is nobody else's to know.
+      return {
+        ...common,
+        feature: event.feature,
+        surface: event.surface,
+        translation_kind,
+        target_language,
+      }
+    })
     .with({ feature: "text_to_speech" }, (event) => ({
       ...common,
       ...siteProperties,
@@ -957,7 +974,8 @@ export function createBackgroundAnalytics(
 
   /**
    * Single entry point for `feature_used`. Callers report values they observed;
-   * the background validates them and adds the sender tab's hostname.
+   * the background validates them and adds the sender tab's hostname, except to
+   * a picture's translation, which must go without (`normalizeFeatureUsedEvent`).
    */
   async function captureFeatureUsedEventInBackground(
     properties: FeatureUsedEventProperties,
@@ -973,10 +991,7 @@ export function createBackgroundAnalytics(
       return
     }
 
-    // Funnel features must record every step (e.g. note-suggestion shown vs
-    // accepted), so they skip the once-per-day adoption throttle, which would
-    // drop the second same-day event. Their volume follows deliberate user
-    // actions; see FEATURES_BYPASSING_DAILY_FEATURE_CACHE.
+    // The once-per-day adoption throttle would drop their second same-day event.
     if (FEATURES_BYPASSING_DAILY_FEATURE_CACHE.has(normalizedProperties.feature)) {
       await captureFeatureUsedEvent(normalizedProperties)
       return

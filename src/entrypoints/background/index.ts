@@ -41,6 +41,7 @@ import { setupFeatureUsedEventHandlers } from "./feature-used-event"
 import { setupGlossaryMessageHandlers } from "./glossary"
 import { setupHostedAiStatusHandler } from "./hosted-ai-status"
 import { setupIframeInjection } from "./iframe-injection"
+import { dispatchImageTranslationPort, setupImageTranslationHandlers } from "./image-translation"
 import { createInPagePanels, setupInPagePanelMessageHandler } from "./in-page-panel"
 import { setupInPagePopupMessageHandler } from "./in-page-popup"
 import { setupLLMGenerateTextMessageHandlers } from "./llm-generate-text"
@@ -178,7 +179,11 @@ export default defineBackground({
     })
 
     browser.runtime.onConnect.addListener((port) => {
-      if (!dispatchBackgroundStreamPort(port) && !dispatchMangaPort(port)) dispatchChatPort(port)
+      const taken =
+        dispatchBackgroundStreamPort(port) ||
+        dispatchMangaPort(port) ||
+        dispatchImageTranslationPort(port)
+      if (!taken) dispatchChatPort(port)
     })
     setupChatMessageHandlers(() => backgroundReady)
 
@@ -255,6 +260,7 @@ export default defineBackground({
     setupPdfReaderHandoff()
     setupSiteIntroHandlers()
     setupMangaHandlers()
+    setupImageTranslationHandlers()
 
     // i18n bootstrap for the non-React background context. Runs after the synchronous
     // listener registration above (MV3 requires listeners before the first await). The

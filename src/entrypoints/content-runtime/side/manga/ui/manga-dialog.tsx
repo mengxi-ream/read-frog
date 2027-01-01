@@ -1,4 +1,5 @@
 import type { MangaDialog as MangaDialogState } from "../controller"
+import type { PricingLinkFeature } from "@/utils/error-action"
 import { IconCheck } from "@tabler/icons-react"
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -16,17 +17,18 @@ import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
+import { isFocusOurs } from "@/utils/shadow-root"
 import { shadowWrapper } from "../../main"
 import { getMangaController } from "../controller"
 import { useMangaSnapshot } from "./use-manga"
 
-const FREE_BENEFITS = ["benefit1", "benefit2", "benefit3"] as const
+export const FREE_BENEFITS = ["benefit1", "benefit2", "benefit3"] as const
 
 /**
  * The pages a month of the plans offered: the server sends the reader's own plan's only. The API
  * contract's `MANGA_PAGE_LIMIT_BY_PLAN` can take over from 0.62.0; before, it has older numbers.
  */
-const OFFERED_PAGES = { pro: 1200, ultra: 3500 } as const
+export const OFFERED_PAGES = { pro: 1200, ultra: 3500 } as const
 
 /** "January 1", in the interface's language: the day the allowance comes back. */
 function formatResetDate(resetAt: string | null): string {
@@ -41,7 +43,7 @@ function formatResetDate(resetAt: string | null): string {
   ).format(date)
 }
 
-function formatPages(pages: number): string {
+export function formatPages(pages: number): string {
   const locale = getUiLocale()
   // Chrome has no Azerbaijani number format and would write "1,200", which reads as 1.2 there.
   // Russian's is "1 200", as the Azerbaijani text writes its numbers.
@@ -82,9 +84,12 @@ function QuotaHeader({
   )
 }
 
-function openWebsite(url: string) {
-  getMangaController().closeDialog()
-  void sendMessage("openPage", { url, active: true })
+interface DialogActions {
+  /** Opens a page of the website, and closes the dialog. */
+  openWebsite: (url: string) => void
+  onClose: () => void
+  /** The feature that ran out, for the website to know what sent the reader there. */
+  feature: PricingLinkFeature
 }
 
 type CreditDialogState = Extract<MangaDialogState, { kind: "credit" }>
@@ -105,7 +110,12 @@ function creditOffer({ plan, creditPack }: CreditDialogState): string | null {
     : i18n.t("hostedAi.builtInAiPrompt.upgradeDescriptionPro")
 }
 
-function CreditDialog({ state }: { state: CreditDialogState }) {
+function CreditDialog({
+  state,
+  openWebsite,
+  onClose,
+  feature,
+}: { state: CreditDialogState } & DialogActions) {
   const { plan, creditPack, resetAt } = state
   const offer = creditOffer(state)
   const resets = resetAt && formatHostedAiResetAtLocal(resetAt)
@@ -129,7 +139,7 @@ function CreditDialog({ state }: { state: CreditDialogState }) {
             type="button"
             variant="accent"
             className="w-full"
-            onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", "manga"))}
+            onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", feature))}
           >
             {plan === "free"
               ? i18n.t("hostedAi.builtInAiPrompt.upgradeToPro")
@@ -142,19 +152,14 @@ function CreditDialog({ state }: { state: CreditDialogState }) {
             variant={plan === "ultra" ? "accent" : "outline"}
             className="w-full"
             onClick={() =>
-              openWebsite(creditPackUrl("aiCredit", "extension_quota_exhausted", "manga"))
+              openWebsite(creditPackUrl("aiCredit", "extension_quota_exhausted", feature))
             }
           >
             {i18n.t("action.buyAiCreditPack")}
           </Button>
         )}
         {plan === "ultra" && !creditPack && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => getMangaController().closeDialog()}
-          >
+          <Button type="button" variant="outline" className="w-full" onClick={onClose}>
             {i18n.t("manga.dialog.ultra.ok")}
           </Button>
         )}
@@ -163,33 +168,52 @@ function CreditDialog({ state }: { state: CreditDialogState }) {
   )
 }
 
+export function MangaDialog() {
+  const { dialog } = useMangaSnapshot()
+  const controller = getMangaController()
+  return (
+    <TranslationDialog dialog={dialog} onClose={() => controller.closeDialog()} feature="manga" />
+  )
+}
+
 /**
- * The dialogs manga translation opens: log in, the allowance spent, and the Built-in AI credit
+ * The dialogs manga and picture translation open: log in, the allowance spent, and the Built-in AI credit
  * spent, which a page takes some of too. Laid out as video subtitles' upgrade prompt: Free is
  * offered Pro, Pro Ultra, and each plan told when its pages come back. The page counts of the
  * reader's own plan come from the server, those of the plan offered from `OFFERED_PAGES`.
  */
-export function MangaDialog() {
-  const { dialog } = useMangaSnapshot()
+export function TranslationDialog({
+  dialog,
+  onClose,
+  feature,
+  container = shadowWrapper ?? document.body,
+}: {
+  dialog: MangaDialogState | null
+  container?: HTMLElement
+} & Omit<DialogActions, "openWebsite">) {
   // Keep drawing the last dialog while it fades out.
   const [last, setLast] = useState<MangaDialogState | null>(dialog)
   if (dialog !== null && dialog !== last) setLast(dialog)
   const shown = dialog ?? last
   const resetsOn = shown?.kind === "quota" ? formatResetDate(shown.resetAt) : ""
-  const controller = getMangaController()
   const popupRef = useRef<HTMLDivElement>(null)
+  const openWebsite = (url: string) => {
+    onClose()
+    void sendMessage("openPage", { url, active: true })
+  }
 
   return (
     <Dialog
       open={dialog !== null}
       onOpenChange={(open) => {
-        if (!open) controller.closeDialog()
+        if (!open) onClose()
       }}
     >
       <DialogContent
-        container={shadowWrapper ?? document.body}
-        className="pointer-events-auto"
-        overlayClassName="pointer-events-auto"
+        container={container}
+        // Above a site's lightbox, whatever that has for a z-index.
+        className="pointer-events-auto z-2147483647"
+        overlayClassName="pointer-events-auto z-2147483647"
         // Clear of the side panel in the page while it is open.
         style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
         forceRenderOverlay
@@ -197,6 +221,7 @@ export function MangaDialog() {
         // It opens by itself as the reader turns the pages, often with Space or Enter: with a
         // button focused, that key would open the pricing page.
         initialFocus={popupRef}
+        finalFocus={() => isFocusOurs(container)}
       >
         {shown?.kind === "login" && (
           <>
@@ -211,7 +236,14 @@ export function MangaDialog() {
             </DialogFooter>
           </>
         )}
-        {shown?.kind === "credit" && <CreditDialog state={shown} />}
+        {shown?.kind === "credit" && (
+          <CreditDialog
+            state={shown}
+            openWebsite={openWebsite}
+            onClose={onClose}
+            feature={feature}
+          />
+        )}
         {shown?.kind === "quota" && shown.plan === "free" && (
           <>
             <QuotaHeader
@@ -250,7 +282,7 @@ export function MangaDialog() {
                 type="button"
                 variant="accent"
                 className="w-full"
-                onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", "manga"))}
+                onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", feature))}
               >
                 {i18n.t("hostedAi.builtInAiPrompt.upgradeToPro")}
               </Button>
@@ -273,7 +305,7 @@ export function MangaDialog() {
                 type="button"
                 variant="accent"
                 className="w-full"
-                onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", "manga"))}
+                onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", feature))}
               >
                 {i18n.t("action.upgradeToUltra")}
               </Button>
@@ -291,7 +323,7 @@ export function MangaDialog() {
               ])}
             />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => controller.closeDialog()}>
+              <Button type="button" variant="outline" onClick={onClose}>
                 {i18n.t("manga.dialog.ultra.ok")}
               </Button>
             </DialogFooter>

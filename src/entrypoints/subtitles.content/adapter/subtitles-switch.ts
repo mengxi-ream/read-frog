@@ -73,11 +73,11 @@ export class SubtitlesSwitch {
 
   // From the switch until its start settles, translation included; a refusal or turning off ends it.
   isAwaitingAiSubtitles(): boolean {
-    return (
-      this.source === SUBTITLES_SOURCE.AI &&
-      !!this.pendingStart &&
-      !!this.getScheduler()?.isActive()
-    )
+    return this.isUsingAiSubtitles() && !!this.pendingStart
+  }
+
+  isUsingAiSubtitles(): boolean {
+    return this.source === SUBTITLES_SOURCE.AI && !!this.getScheduler()?.isActive()
   }
 
   async handleSourceTrackChanged(): Promise<void> {

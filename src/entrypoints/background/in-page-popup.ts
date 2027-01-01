@@ -106,6 +106,9 @@ export function setupInPagePopupMessageHandler({
   registerMessageHandler("undoOwnTabMangaAdaptation", ({ sender }) =>
     sendMessage("undoMangaAdaptation", undefined, { tabId: senderTabId(sender), ...TOP_FRAME }),
   )
+  registerMessageHandler("startOwnTabPicturePicking", ({ sender }) =>
+    sendMessage("startPicturePicking", undefined, { tabId: senderTabId(sender), ...TOP_FRAME }),
+  )
   registerMessageHandler("toggleOwnTabPageTranslationDiagnostics", ({ sender }) =>
     sendMessage("togglePageTranslationDiagnostics", undefined, {
       tabId: senderTabId(sender),
