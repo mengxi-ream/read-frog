@@ -98,8 +98,8 @@ describe("selectionPopover and the page selection", () => {
     expect(window.getSelection()!.toString()).toBe("Selected text")
   })
 
-  // The handle of a selection in the page can be dragged onto a window on a phone, where no UI of
-  // ours takes selecting (see insertShadowRootUIWrapperInto).
+  // The handle of a selection in the page can be dragged onto a window on a phone, so nothing in
+  // the selection UI can be selected there (see insertShadowRootUIWrapperInto).
   it("takes selecting on a phone only once it was pressed", () => {
     const userAgent = vi
       .spyOn(navigator, "userAgent", "get")

@@ -699,8 +699,8 @@ function SelectionPopoverContent({
     return keepAboveWindow(shell, lookedUpRange, holdsBottomEdge)
   }, [bodyElement, holdsBottomEdge, lookedUpRange])
 
-  // On a phone no UI of ours on the page takes selecting (see insertShadowRootUIWrapperInto). The
-  // text in here does from a press in it on: no press tells of a handle dragged in from the page.
+  // On a phone nothing in the selection UI can be selected (see insertShadowRootUIWrapperInto). The
+  // text in here can once it is pressed: no press tells of a handle dragged in from the page.
   React.useEffect(() => {
     if (!bodyElement || !isPhoneOrTabletBrowser()) return undefined
     const takeSelecting = (event: PointerEvent) => {
