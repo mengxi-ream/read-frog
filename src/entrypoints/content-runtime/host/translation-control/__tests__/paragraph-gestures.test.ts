@@ -175,6 +175,37 @@ describe("registerParagraphGestures", () => {
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
   })
 
+  it("takes no double tap on a key with a digit or a sign, where nothing is translated", async () => {
+    setUp("doubleTap")
+    await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(true))
+    for (const key of ["5", "+", "›"]) {
+      document.body.innerHTML = `<div>${key}</div>`
+      mocks.blockAt.mockReturnValue(document.querySelector("div"))
+      expect(mocks.taps.onDoubleTap!(ON_PARAGRAPH)).toBe(false)
+    }
+  })
+
+  it.each([
+    ["in an editor", `<div contenteditable="true"><p id="tapped">Dear team,</p></div>`],
+    [
+      "in a quote an editor keeps from changes",
+      `<div contenteditable="true"><blockquote contenteditable="false" id="tapped">On Monday</blockquote></div>`,
+    ],
+    [
+      "around an editor",
+      `<p id="tapped">Reply: <span contenteditable="true">Dear team,</span></p>`,
+    ],
+  ])("leaves alone text %s, which goes out with what the reader writes", async (_, html) => {
+    const { paragraph, onTrigger } = setUp("twoFingerTap")
+    document.body.innerHTML = html
+    const tapped = document.querySelector("#tapped")
+    mocks.blockAt.mockImplementation((point) => (point === ON_PARAGRAPH ? paragraph : tapped))
+    mocks.taps.onTap!([IN_MARGIN, IN_MARGIN])
+    mocks.taps.onTap!([ON_PARAGRAPH, ON_PARAGRAPH])
+    await vi.waitFor(() => expect(onTrigger).toHaveBeenCalled())
+    expect(onTrigger.mock.calls.map(([block]) => block)).toEqual([paragraph])
+  })
+
   it.each([
     ["the gesture changes", "change"],
     ["page translation is turned off", "turnPageTranslationOff"],

@@ -5,6 +5,7 @@ import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import { isFeatureOn } from "@/utils/features"
 import {
+  isEditable,
   isHTMLElement,
   isShallowInlineHTMLElement,
   isTextNode,
@@ -13,6 +14,7 @@ import {
 import { findNearestAncestorBlockNodeAt } from "@/utils/host/dom/find"
 import { watchTaps } from "./touch-taps"
 
+const EDITORS = '[contenteditable]:not([contenteditable="false"])'
 /** Reaches from the middle of a gap between two paragraphs, or from the page's margin. */
 const PARAGRAPH_REACH_PX = 32
 
@@ -39,10 +41,22 @@ function isShownNear({ x, y }: Point, box: DOMRect, block: Element): boolean {
   return block.contains(hit)
 }
 
-/** A block's own text, also what its inline elements have, and the blocks in it. */
+/** Whether a translation of it could land in what the reader writes, and go out with that. */
+function isPartOfEditor(block: Element): boolean {
+  return (
+    (isHTMLElement(block) && isEditable(block)) ||
+    block.closest(EDITORS) !== null ||
+    block.querySelector(EDITORS) !== null
+  )
+}
+
+/**
+ * A block's own text, also what its inline elements have, and the blocks in it. Not those without a
+ * letter, as the keys of a number pad: nothing there is translated.
+ */
 function readBlock(element: Element, config: Config, own: Node[] = [], blocks: Element[] = []) {
   for (const child of element.childNodes) {
-    if (!child.textContent?.trim()) continue
+    if (!/\p{L}/u.test(child.textContent ?? "")) continue
     if (isTextNode(child) || isTranslatedWrapperNode(child)) own.push(child)
     else if (!isHTMLElement(child)) continue
     else if (isShallowInlineHTMLElement(child, undefined, config)) {
@@ -66,8 +80,8 @@ function findParagraphNear(
 ): NearParagraph | null {
   const { own, blocks } = readBlock(block, config)
   const box = block.getBoundingClientRect()
-  const places =
-    blocks.length > 0 ? own.flatMap((node) => getLines(node, box)) : own.length > 0 ? [box] : []
+  const lines = blocks.length > 0 ? own.flatMap((node) => getLines(node, box)) : [box]
+  const places = own.length > 0 && !isPartOfEditor(block) ? lines : []
   let nearest: NearParagraph | null = null
   for (const place of places) {
     const distance = getDistance(point, place)
@@ -98,7 +112,7 @@ function findTappedParagraph(points: readonly Point[], config: Config): Element 
     if (!block) return []
     const { own, blocks } = readBlock(block, config)
     if (blocks.length > 0) return findParagraphNear(block, point, config) ?? []
-    return own.length > 0 ? { block, distance: 0 } : []
+    return own.length > 0 && !isPartOfEditor(block) ? { block, distance: 0 } : []
   })
   const nearest = Math.min(...found.map(({ distance }) => distance))
   const [first, ...rest] = found.filter(({ distance }) => distance === nearest)
