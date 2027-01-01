@@ -6,6 +6,7 @@ import type {
 } from "./scanner"
 import type { DifficultWordAsk, DifficultWordsFailure } from "./types"
 import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
+import { DOUBLE_TAP_DISTANCE_PX } from "@/utils/constants/gestures"
 import { DifficultWordsScanner } from "./scanner"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "./styles"
 import { framePlacement, toTopViewport } from "./viewport"
@@ -163,6 +164,8 @@ export class DocumentLayer implements DifficultWordsLayer {
   private showCheckTimer: ReturnType<typeof setTimeout> | null = null
   private hideCheckTimer: ReturnType<typeof setTimeout> | null = null
   private openTimer: ReturnType<typeof setTimeout> | null = null
+  /** Where the click was that `openTimer` opens a card for. */
+  private clicked = { x: 0, y: 0 }
   private placementTimer: ReturnType<typeof setInterval> | null = null
   private down: { x: number; y: number } | null = null
   private disposed = false
@@ -420,9 +423,16 @@ export class DocumentLayer implements DifficultWordsLayer {
   }
 
   private onPointerDown = (event: PointerEvent) => {
-    // The second tap of a double tap. No click comes of it where it translates the paragraph.
-    if (event.pointerType === "touch") this.clearTimer("openTimer")
-    this.down = event.button === 0 ? { x: event.clientX, y: event.clientY } : null
+    const { clientX: x, clientY: y } = event
+    // The second tap of a double tap. No click comes of it where it translates the paragraph. A
+    // finger further off, as to scroll on, leaves the word its card.
+    if (
+      event.pointerType === "touch" &&
+      Math.hypot(x - this.clicked.x, y - this.clicked.y) < DOUBLE_TAP_DISTANCE_PX
+    ) {
+      this.clearTimer("openTimer")
+    }
+    this.down = event.button === 0 ? { x, y } : null
   }
 
   // A click on a marked word opens its card, once it is clear it was one
@@ -454,6 +464,7 @@ export class DocumentLayer implements DifficultWordsLayer {
     event.preventDefault()
     event.stopImmediatePropagation()
     this.clearTimer("openTimer")
+    this.clicked = { x: event.clientX, y: event.clientY }
     this.openTimer = setTimeout(() => {
       this.openTimer = null
       // An answer may have painted the word again meanwhile.

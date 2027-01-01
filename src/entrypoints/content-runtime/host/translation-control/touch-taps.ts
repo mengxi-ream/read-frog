@@ -1,4 +1,5 @@
 import type { Point } from "@/types/dom"
+import { DOUBLE_TAP_DISTANCE_PX } from "@/utils/constants/gestures"
 import { findOverlayHost } from "@/utils/dom/overlay-host"
 import { isUnderFinger } from "@/utils/dom/under-finger"
 
@@ -8,7 +9,6 @@ const TAP_STRAY_PX = 10
 /** Four fingers coming down together are less steady, and scroll or pinch nothing. */
 const MANY_FINGERS_STRAY_PX = 30
 const DOUBLE_TAP_MS = 300
-const DOUBLE_TAP_DISTANCE_PX = 25
 
 const PRESSED_BY_ONE_FINGER =
   'a[href], button, [role="button"], input, textarea, select, summary, label, video, audio, [contenteditable]:not([contenteditable="false"])'

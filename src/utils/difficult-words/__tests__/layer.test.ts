@@ -244,5 +244,20 @@ describe("DocumentLayer", () => {
     press()
     await vi.advanceTimersByTimeAsync(1_000)
     expect(created.host.onOpen).not.toHaveBeenCalled()
+
+    // A finger that scrolls on is no second tap.
+    press()
+    block.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }))
+    await vi.advanceTimersByTimeAsync(90)
+    block.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        clientX: 20,
+        clientY: 60,
+        pointerType: "touch",
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onOpen).toHaveBeenCalledOnce()
   })
 })
