@@ -3,6 +3,8 @@ import { getDeepActiveElement } from "@/utils/dom/active-element"
 
 /** With less of the screen's height left to the page than this, a keyboard has the rest. */
 const PAGE_PART_WITHOUT_KEYBOARD = 0.6
+/** All of the window shows with no keyboard, and 0.6 of it with one in Firefox and Edge. */
+const WINDOW_PART_WITHOUT_KEYBOARD = 0.8
 
 const TYPED_INPUTS = new Set(["text", "search", "url", "tel", "email", "password", "number"])
 
@@ -10,9 +12,13 @@ function takesText(element: Element | null): boolean {
   if (element instanceof HTMLInputElement)
     return TYPED_INPUTS.has(element.type) && !element.readOnly
   if (element instanceof HTMLTextAreaElement) return !element.readOnly
-  // A frame's own text box can't be seen from here.
-  if (element instanceof HTMLIFrameElement) return true
   return element instanceof HTMLElement && element.isContentEditable
+}
+
+function isWindowCovered(viewport: VisualViewport): boolean {
+  // By the shape of what shows, which zooming in leaves as it is.
+  const shape = viewport.height / viewport.width
+  return shape < (window.innerHeight / window.innerWidth) * WINDOW_PART_WITHOUT_KEYBOARD
 }
 
 /**
@@ -25,10 +31,10 @@ function isKeyboardUp(): boolean {
   if (!viewport) return false
   // Zoomed in, the visual viewport is small with no keyboard: its height counts in page pixels.
   const height = viewport.height * viewport.scale
-  return (
-    height < window.screen.height * PAGE_PART_WITHOUT_KEYBOARD &&
-    takesText(getDeepActiveElement(document))
-  )
+  if (height >= window.screen.height * PAGE_PART_WITHOUT_KEYBOARD) return false
+  const focused = getDeepActiveElement(document)
+  // What has the focus in a frame can't be seen from here: a text box, or a map that was tapped.
+  return focused instanceof HTMLIFrameElement ? isWindowCovered(viewport) : takesText(focused)
 }
 
 function subscribe(listener: () => void): () => void {
