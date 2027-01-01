@@ -71,7 +71,8 @@ function belongsToStatus(video: HTMLVideoElement, statusId: string): boolean {
 }
 
 function isInHoveredPlayer(video: HTMLVideoElement): boolean {
-  return isXcomPlayerHovered(getXcomStatusVideoContainer(video))
+  const container = getXcomStatusVideoContainer(video)
+  return !!container && getXcomPlayer(container).matches(":hover")
 }
 
 // X pauses one video and plays the next as the page scrolls. It plays the next after the reader's
@@ -86,11 +87,12 @@ function isLeftBehind(video: HTMLVideoElement): boolean {
 function pickActiveCandidate(
   candidates: HTMLVideoElement[],
   preferred: HTMLVideoElement[],
+  followAutoplay: boolean,
 ): HTMLVideoElement | null {
   const rendered = candidates.filter(hasRenderedSize)
   const followed = rendered.find((video) => video.closest(XCOM_PLAYER_CONTAINER_SELECTOR))
   const autoplayedNext =
-    followed && !preferred.includes(followed) && isLeftBehind(followed)
+    followAutoplay && followed && !preferred.includes(followed) && isLeftBehind(followed)
       ? rendered.find((video) => !video.paused && isMiddleOnScreen(video))
       : undefined
 
@@ -129,10 +131,6 @@ export function getXcomPlayer(container: HTMLElement): HTMLElement {
   return container.closest<HTMLElement>("[data-testid='videoComponent']") ?? container
 }
 
-export function isXcomPlayerHovered(container: HTMLElement | null): boolean {
-  return !!container && getXcomPlayer(container).matches(":hover")
-}
-
 /** Both pages stack the seek slider's line on the row of buttons. */
 export function findXcomControlsGroup(videoContainer: HTMLElement): HTMLElement | null {
   // The new page keeps the row while its controls are hidden, but no slider.
@@ -161,14 +159,16 @@ export function findXcomControlsGroup(videoContainer: HTMLElement): HTMLElement 
   return null
 }
 
-export function getCurrentPrimaryXcomStatusVideo(): HTMLVideoElement | null {
+export function getCurrentPrimaryXcomStatusVideo({
+  followAutoplay = true,
+} = {}): HTMLVideoElement | null {
   const candidates = Array.from(
     document.querySelectorAll<HTMLVideoElement>(`article video, ${XCOM_MEDIA_VIEW_SELECTOR} video`),
   ).filter(isCandidateStatusVideo)
   const statusId = getXcomStatusId()
   const current = statusId ? candidates.filter((video) => belongsToStatus(video, statusId)) : []
 
-  return pickActiveCandidate(candidates, current)
+  return pickActiveCandidate(candidates, current, followAutoplay)
 }
 
 // A quoted post's card links to no post of its own, so its video resolves to the post quoting
