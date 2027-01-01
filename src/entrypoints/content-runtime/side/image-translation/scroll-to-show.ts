@@ -1,12 +1,5 @@
 import type { Box } from "../manga/page-geometry"
-import { holdsFixed, isInTopLayer } from "../manga/page-geometry"
-
-/** The box around an element as the browser lays it out, in open shadow trees too. */
-function around(element: Element): Element | null {
-  const root = element.getRootNode()
-  const host = root instanceof ShadowRoot ? root.host : null
-  return element.assignedSlot ?? element.parentElement ?? host
-}
+import { holdsFixed, isInTopLayer, layoutParent } from "../manga/page-geometry"
 
 /** Whether <body> leaves its scrolling to the window, and says how that goes. */
 function isBodyWindow(): boolean {
@@ -32,7 +25,7 @@ function scrollersOf(element: Element): { panes: Element[]; inWindow: boolean } 
   let node = element
   let { position } = getComputedStyle(element)
   while (position !== "fixed" && !isInTopLayer(node)) {
-    const next = around(node)
+    const next = layoutParent(node)
     if (!next || isWindow(next)) return { panes, inWindow: !isWindowHeld() }
     node = next
     const style = getComputedStyle(node)
@@ -44,6 +37,17 @@ function scrollersOf(element: Element): { panes: Element[]; inWindow: boolean } 
     }
   }
   return { panes, inWindow: false }
+}
+
+/** How far `pane` can be scrolled up and down from where it is. */
+function roomIn(pane: Element): [up: number, down: number] {
+  const room = pane.scrollHeight - pane.clientHeight
+  const { display, flexDirection } = getComputedStyle(pane)
+  // A chat laid out from its end is at 0 there, and less than that further up.
+  const isReversed =
+    pane.scrollTop < 0 || (display.includes("flex") && flexDirection === "column-reverse")
+  const top = isReversed ? -room : 0
+  return [top - pane.scrollTop, top + room - pane.scrollTop]
 }
 
 /**
@@ -61,8 +65,8 @@ export function scrollToShow(element: Element, part: Element, bottom: number) {
   }
   const { panes, inWindow } = scrollersOf(element)
   for (const pane of panes) {
-    const left = pane.scrollHeight - pane.clientHeight - pane.scrollTop
-    const by = Math.max(-pane.scrollTop, Math.min(missing(pane.getBoundingClientRect()), left))
+    const [up, down] = roomIn(pane)
+    const by = Math.max(up, Math.min(missing(pane.getBoundingClientRect()), down))
     if (by !== 0) pane.scrollBy({ top: by, behavior: "smooth" })
     top -= by
   }

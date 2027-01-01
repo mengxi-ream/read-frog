@@ -167,6 +167,15 @@ it("says of each page whether manga translation is on in it, also of one that ca
   expect(told()).toEqual([false, true, true])
 })
 
+it("says nothing for a page the browser loads ahead until the reader goes there", () => {
+  Object.defineProperty(document, "prerendering", { value: true, configurable: true })
+  turnOn()
+  expect(mangaMock).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, "prerendering")
+  document.dispatchEvent(new Event("prerenderingchange"))
+  expect(mangaMock).toHaveBeenCalledExactlyOnceWith(false)
+})
+
 it("brings the buttons out again once a site has moved on from the part they are hidden on", async () => {
   vi.useFakeTimers()
   window.history.replaceState(null, "", "/cart")

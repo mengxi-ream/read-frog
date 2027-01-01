@@ -2,20 +2,20 @@ import type { Spot } from "../manga/overlay"
 import type { PassageBox, PreparedPicture } from "./render"
 import type { Point } from "@/types/dom"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { BAR_GAP } from "../manga/bar-place"
 import { PictureOverlay, setBox } from "../manga/overlay"
 import {
   drawnRect,
   isFixedIn,
   isolates,
   isShown,
+  layoutParent,
   layoutPlace,
   sharedBox,
 } from "../manga/page-geometry"
 import { isOpaque } from "./find-picture"
 import { drawPictureBand, fitPicture } from "./render"
 
-/** A picture lower than this has no room for its bar. */
-const LOW_PX = 48
 const EDGE_PX = 4
 /** A bar that goes in fades for this long (ui/picture-bars.tsx), and comes back for the pointer. */
 const FADE_MS = 300
@@ -47,6 +47,27 @@ const CORNERS = [
 const inset = (style: CSSStyleDeclaration, side: "left" | "top" | "right" | "bottom") =>
   (Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0) +
   (Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || 0)
+
+/**
+ * What the transitions of an element's look end at: as one begins, its computed style still is the
+ * one from before that.
+ */
+function transitionEnds(element: Element): Keyframe[] {
+  return element
+    .getAnimations()
+    .filter((animation) => animation instanceof CSSTransition)
+    .map(({ effect }) => (effect as KeyframeEffect).getKeyframes().at(-1)!)
+}
+
+/** Whether an element is hidden, or on its way to that. */
+function isHidden(element: Element): boolean {
+  return (
+    !isShown(element) ||
+    transitionEnds(element).some(
+      ({ opacity, visibility }) => opacity === "0" || visibility === "hidden",
+    )
+  )
+}
 
 const area = ({ width, height }: { width: number; height: number }) => width * height
 
@@ -183,7 +204,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
 
   private isHiddenOver(element: Element): boolean {
     const boxes = [this.image, element].map((each) => each.getBoundingClientRect())
-    return !isShown(element) && sharedBox(boxes) !== null
+    return isHidden(element) && sharedBox(boxes) !== null
   }
 
   /** Whether the picture is in a layer of `parent`, or is one: it is over what comes before that. */
@@ -198,7 +219,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     return false
   }
 
-  /** How many elements are between the picture and the first layer it is in; none for one itself. */
+  /** How many steps up from the picture the first layer around it is; none where it is one. */
   private layerDepth(): number {
     let depth = 0
     let node: Element | null = this.image
@@ -255,7 +276,8 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
       .map((element) => {
         const { opacity, visibility, color, backgroundColor } = getComputedStyle(element)
         const place = element instanceof HTMLElement ? layoutPlace(element) : ""
-        return [place, opacity, visibility, color, backgroundColor].join()
+        const ends = JSON.stringify(transitionEnds(element))
+        return [place, opacity, visibility, color, backgroundColor, ends].join()
       })
       .join()
   }
@@ -265,8 +287,10 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     super.place(full || layering !== this.layering)
     this.layering = this.readLayering()
     if (!this.visible) return
-    // Its own height: one that is scrolled out of its pane has as little to show, and its bar goes.
-    this.bar.frame.toggleAttribute("data-low", this.image.getBoundingClientRect().height < LOW_PX)
+    // By its own height: of one scrolled out of its pane as little shows, and the bar goes with it.
+    const room = this.image.getBoundingClientRect().height - 2 * BAR_GAP
+    const bar = this.barSlot.firstElementChild?.clientHeight ?? 0
+    this.bar.frame.toggleAttribute("data-low", room < bar)
     if (!this.surroundings || !this.drawing.host.isConnected) return
     if (full) this.isInTurned = this.findTurned()
     const style = getComputedStyle(this.image)
@@ -281,8 +305,8 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
 
   private findTurned(): boolean {
     const { container } = this.surroundings!
-    let node = this.image.parentElement
-    for (; node && node !== container; node = node.parentElement) {
+    let node = layoutParent(this.image)
+    for (; node && node !== container; node = layoutParent(node)) {
       if (isTurned(getComputedStyle(node))) return true
     }
     return false

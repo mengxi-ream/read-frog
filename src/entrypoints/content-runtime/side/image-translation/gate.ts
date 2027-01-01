@@ -36,7 +36,7 @@ export interface PictureGateState {
   config: Config
   /** The page is translated in this tab. */
   pageTranslated: boolean
-  /** Manga translation is on in this tab: its pages are pictures, and it has their corners. */
+  /** Manga translation is on in this page: its own are pictures, and it has their corners. */
   mangaOn: boolean
 }
 
@@ -176,9 +176,14 @@ export class PictureGate {
    * pictures out while the page in front has manga translation on. Each page says so itself, also
    * that it hasn't, as the last one in the tab may have had it.
    */
-  private tellMenu() {
+  private tellMenu = () => {
     const mangaOn = this.state?.mangaOn ?? false
     if (!this.allowed || mangaOn === this.toldMangaOn || isPhoneOrTabletBrowser()) return
+    // Loaded ahead, it isn't the one in front yet, and may never be.
+    if ((document as Document & { prerendering?: boolean }).prerendering) {
+      document.addEventListener("prerenderingchange", this.tellMenu, { once: true })
+      return
+    }
     this.toldMangaOn = mangaOn
     void sendMessage("mangaPageChanged", { on: mangaOn }).catch(() => {})
   }

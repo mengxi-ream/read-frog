@@ -8,7 +8,10 @@ const scrolled = vi.fn<(what: string, by: number) => void>()
 function makeScroll(element: HTMLElement) {
   element.style.overflowY = "auto"
   element.getBoundingClientRect = () => new DOMRect(0, 100, 390, 600)
-  Object.defineProperties(element, { clientHeight: { value: 600 }, scrollHeight: { value: 2000 } })
+  Object.defineProperties(element, {
+    clientHeight: { value: 600 },
+    scrollHeight: { value: 2000, configurable: true },
+  })
   element.scrollBy = ((to: ScrollToOptions) => scrolled(element.id, to.top!)) as Element["scrollBy"]
 }
 
@@ -52,6 +55,23 @@ it.each([
   passage.getBoundingClientRect = () => new DOMRect(20, 600, 100, 40)
   scrollToShow(document.querySelector("img")!, passage, 390)
   expect(scrolled.mock.calls).toEqual(expected ? [expected] : [])
+})
+
+// Its newest is at 0, and what is older at less than that.
+it.each([
+  ["up, as far as it goes", 0, -900, -500],
+  ["down, but no further than its end", -100, 900, 100],
+])("scrolls a chat that is laid out from its end %s", (_name, scrolledTo, top, by) => {
+  const style = "display: flex; flex-direction: column-reverse"
+  document.body.innerHTML = `<div style="position: fixed"><div id="pane" style="${style}"><img></div></div>`
+  const pane = document.querySelector<HTMLElement>("#pane")!
+  makeScroll(pane)
+  Object.defineProperty(pane, "scrollHeight", { value: 1100 })
+  pane.scrollTop = scrolledTo
+  const passage = document.createElement("div")
+  passage.getBoundingClientRect = () => new DOMRect(20, top, 100, 40)
+  scrollToShow(document.querySelector("img")!, passage, 390)
+  expect(scrolled.mock.calls).toEqual([["pane", by]])
 })
 
 it("scrolls a body that doesn't leave that to the window", () => {

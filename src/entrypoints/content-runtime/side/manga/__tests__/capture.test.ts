@@ -1022,6 +1022,19 @@ describe("a page without a recorder", () => {
 })
 
 describe("an <img> page", () => {
+  it("is fetched by the background from the reader's disk only for a page that is there too", async () => {
+    const image = picture("p1.jpg")
+    image.src = "file:///Users/ada/p1.jpg"
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"))
+    expect(await captureMangaPage(image)).toMatchObject({ kind: "unreadable" })
+
+    vi.stubGlobal("location", new URL("file:///Users/ada/page.html"))
+    expect(await captureMangaPage(image)).toMatchObject({
+      method: "address",
+      source: { url: "file:///Users/ada/p1.jpg", referrer: "" },
+    })
+  })
+
   it("isn't there while it loads, nor while the site shows an SVG in its place", () => {
     const image = picture("p1.jpg")
     expect(lookAtPage(image)?.key).toBe("img:https://img.manga.example/p1.jpg")

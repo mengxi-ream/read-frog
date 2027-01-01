@@ -26,8 +26,22 @@ function translateIn(html: string) {
 const drawing = () => document.querySelector("read-frog-manga-page")!
 const before = (selector: string) => drawing().nextElementSibling?.matches(selector)
 
+/** jsdom has no transitions: what one of an element's ends at, if it has one. */
+let fadeOf: (element: Element) => Keyframe | null
+
+class FakeTransition {
+  constructor(readonly effect: { getKeyframes: () => Keyframe[] }) {}
+}
+
 beforeEach(() => {
   places = new Map()
+  fadeOf = () => null
+  vi.stubGlobal("CSSTransition", FakeTransition)
+  Element.prototype.getAnimations = function (this: Element) {
+    const end = fadeOf(this)
+    const transition = end && new FakeTransition({ getKeyframes: () => [{}, end] })
+    return transition ? [transition as unknown as Animation] : []
+  }
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null)
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     // The square that tells whether a layer is the right way round.
@@ -38,6 +52,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(Element.prototype, "getAnimations")
   document.head.replaceChildren()
   document.body.replaceChildren()
   Reflect.deleteProperty(document, "elementsFromPoint")
@@ -83,6 +99,47 @@ it("goes by a caption's look too, and lets what the pointer brings out come out"
   }
 })
 
+// As a fade begins, a computed style still is the one from before that.
+it.each([
+  ["with the pointer still on the picture", "1"],
+  ["as the pointer leaves", "0"],
+])("goes by what a caption the pointer brought out fades to, %s", (_name, opacity) => {
+  const isOut = (element: Element) => element.matches("img + .caption")
+  fadeOf = (element) =>
+    element.matches(".caption") ? { opacity: isOut(element) ? opacity : "0" } : null
+  translateIn(`<img><p class="over caption" style="position: absolute"></p>`)
+  expect(isOut(document.querySelector(".caption")!)).toBe(true)
+})
+
+it("stays out of an editor's text, which takes out what it didn't put there", () => {
+  // jsdom doesn't work it out; a browser does.
+  Object.defineProperty(HTMLElement.prototype, "isContentEditable", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.closest("[contenteditable]") !== null
+    },
+  })
+  const overlay = translateIn(`<div contenteditable>Words <img> and more</div>`)
+  expect(drawing().parentElement).toBe(document.body)
+  overlay.trail()
+  overlay.align(true)
+  expect(document.querySelector("[contenteditable]")!.childElementCount).toBe(1)
+  Reflect.deleteProperty(HTMLElement.prototype, "isContentEditable")
+})
+
+it("is drawn for a <picture> that is in nothing but a shadow root", () => {
+  const host = document.createElement("div")
+  document.body.append(host)
+  const root = host.attachShadow({ mode: "open" })
+  root.innerHTML = `<picture><img></picture> and more`
+  const image = root.querySelector("img")!
+  places.set(image, new DOMRect(...PICTURE))
+  const overlay = new ImageOverlay(image, () => {})
+  overlay.setResult(REDRAWN)
+  overlay.align(true)
+  expect(drawing().parentElement).toBe(document.body)
+})
+
 describe("a picture that is a layer under the pointer", () => {
   const isAfterPicture = ({ image }: ImageOverlay) =>
     !!(image.compareDocumentPosition(drawing()) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -118,6 +175,7 @@ describe("a picture that is a layer under the pointer", () => {
 
 describe("the bar", () => {
   const slotOf = (overlay: ImageOverlay) => overlay.barSlot.style
+  const frameOf = (overlay: ImageOverlay) => overlay.barSlot.parentElement!
   const layOver = (top: Element) => {
     document.elementsFromPoint = () => [top, document.querySelector("img")!, document.body]
   }
@@ -127,6 +185,7 @@ describe("the bar", () => {
     const top = document.querySelector(".top")!
     Object.defineProperty(top, "naturalWidth", { value: 800 })
     places.set(top, new DOMRect(...PICTURE))
+    places.set(frameOf(overlay), new DOMRect(...PICTURE))
     layOver(top)
     overlay.setBar("out")
     expect(slotOf(overlay).visibility).toBe("hidden")
@@ -139,8 +198,6 @@ describe("the bar", () => {
     overlay.align(true)
     expect(slotOf(overlay).visibility).toBe("")
   })
-
-  const frameOf = (overlay: ImageOverlay) => overlay.barSlot.parentElement!
 
   /** In a pane, both where they are once something scrolled, and `shown` of the picture in it. */
   function scrollTo(overlay: ImageOverlay, pane: DOMRect, picture: DOMRect, shown: DOMRect) {
@@ -167,6 +224,21 @@ describe("the bar", () => {
     scrollTo(overlay, new DOMRect(0, 0, 600, 200), new DOMRect(100, 180, 400, 300), shown)
     expect(frameOf(overlay).style.height).toBe("20px")
     expect(frameOf(overlay).hasAttribute("data-low")).toBe(false)
+  })
+
+  it("isn't cut off with a picture that is too low for all its lines", () => {
+    const overlay = translateIn("<img>")
+    places.set(overlay.image, new DOMRect(0, 0, 340, 84))
+    const bar = document.createElement("div")
+    overlay.barSlot.append(bar)
+    for (const [height, isLow] of [
+      [28, false],
+      [82, true],
+    ] as const) {
+      Object.defineProperty(bar, "clientHeight", { value: height, configurable: true })
+      overlay.align()
+      expect(frameOf(overlay).hasAttribute("data-low")).toBe(isLow)
+    }
   })
 
   it("has the pointer only while it can be seen", () => {

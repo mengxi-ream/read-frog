@@ -8,8 +8,10 @@ import { BAR_GAP, placeForBar } from "./bar-place"
 import {
   clippingAncestors,
   drawnRect,
+  holdersOf,
   isFixedIn,
   isShown,
+  layoutParent,
   layoutPlace,
   paneBox,
   sharedBox,
@@ -29,7 +31,7 @@ const BAND_HEIGHT = 4096
 const PIXEL_BUDGET = 24_000_000
 /**
  * The least room the bar looks for, whatever it says at the moment: it stays where it is as a
- * page goes from one state to the next. Only one that says more takes its own width.
+ * page goes from one state to the next. Only one that says more takes its own size.
  */
 const BAR_SIZE = { width: 160, height: 32 }
 
@@ -470,8 +472,11 @@ export class PictureOverlay<Prepared extends Size> {
     const seen = this.barState === "none" ? null : this.screenRect
     if (!seen || !this.surroundings) return
     const { fixed, panes, zIndex, container } = this.surroundings
-    const width = Math.max(BAR_SIZE.width, this.barSlot.firstElementChild?.clientWidth ?? 0)
-    const size = { ...BAR_SIZE, width }
+    const { clientWidth = 0, clientHeight = 0 } = this.barSlot.firstElementChild ?? {}
+    const size = {
+      width: Math.max(BAR_SIZE.width, clientWidth),
+      height: Math.max(BAR_SIZE.height, clientHeight),
+    }
     const place = placeForBar(this.element, seen, size, zIndex, container, this.isLayer)
     this.bar.setZIndex(place.zIndex)
     this.barSlot.style.visibility = place.covered ? "hidden" : ""
@@ -480,7 +485,7 @@ export class PictureOverlay<Prepared extends Size> {
     // window with the page: what opens at one of its buttons goes by where that is.
     const followed = fixed || panes.length > 0
     this.barSlot.toggleAttribute("data-followed", followed)
-    const lowest = seen.height - BAR_SIZE.height - BAR_GAP
+    const lowest = seen.height - size.height - BAR_GAP
     const top = followed ? Math.max(0, Math.min(place.top - seen.top, lowest)) : place.top
     const { height } = this.bar.ruler()({ left: 0, top: 0, width: 0, height: top })
     this.barSlot.style.top = `${height}px`
@@ -571,8 +576,10 @@ export class PictureOverlay<Prepared extends Size> {
     if (!this.prepared || !this.near) return false
     const { host } = this.drawing
     const holder = this.holder
-      ? this.element.closest(this.holder)
-      : (this.element.closest("picture")?.parentElement ?? this.element.parentElement)
+      ? this.element.closest<HTMLElement>(this.holder)
+      : (this.element.closest("picture") ?? this.element).parentElement
+    // An editor takes out of its text what it didn't put there, as often as that comes back.
+    if (holder?.isContentEditable) this.beside = false
     if (!this.beside || !holder) {
       if (host.parentNode === container) return false
       this.putDrawing({ parent: container, next: null })
@@ -618,20 +625,21 @@ export class PictureOverlay<Prepared extends Size> {
     const zIndex = stackingIndex(element, container)
     // A dialog or popover may be a pane itself; what is in full screen is as large as the window.
     const isPane = container !== document.body && container !== document.fullscreenElement
-    const panes = clippingAncestors(element, isPane ? container.parentElement : container)
+    const panes = clippingAncestors(element, isPane ? layoutParent(container) : container)
     bar.host.toggleAttribute("data-fixed", fixed)
-    const parent = drawing.host.parentElement
+    const parent = layoutParent(drawing.host)
     if (parent) {
       drawing.host.toggleAttribute("data-fixed", isFixedIn(element, parent))
       drawing.setZIndex(stackingIndex(element, parent))
     }
     const holder = drawing.host.offsetParent
+    const isInHolder = (pane: Element) => !holder || holdersOf(pane).has(holder)
     return {
       container,
       fixed,
       zIndex,
       panes,
-      drawingPanes: panes.filter((pane) => !holder || (pane !== holder && holder.contains(pane))),
+      drawingPanes: panes.filter(isInHolder),
     }
   }
 

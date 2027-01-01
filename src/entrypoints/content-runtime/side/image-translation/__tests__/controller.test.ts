@@ -21,6 +21,7 @@ const {
   clickOnMock,
   holdsMock,
   pointerMock,
+  buyableMock,
 } = vi.hoisted(() => ({
   translateMock:
     vi.fn<
@@ -40,12 +41,14 @@ const {
   holdsMock: vi.fn<(image: HTMLImageElement, point: Point) => boolean>(),
   /** Where the gate last heard the pointer. */
   pointerMock: vi.fn<() => Point | null>(),
+  /** Whether the account can buy credit. */
+  buyableMock: vi.fn<() => Promise<boolean>>(),
 }))
 
 vi.mock("../run", () => ({ translateImage: translateMock }))
 vi.mock("@/utils/analytics", () => ({ trackFeatureUsed: trackMock }))
 vi.mock("@/components/ui/base-ui/toast", () => ({ toastManager: { add: toastMock } }))
-vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: async () => true }))
+vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: buyableMock }))
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: async () => ({ plan: "pro" }),
 }))
@@ -156,6 +159,7 @@ beforeEach(() => {
   placeMock.mockReset().mockImplementation((point) => point)
   holdsMock.mockReset().mockReturnValue(true)
   pointerMock.mockReset().mockReturnValue(null)
+  buyableMock.mockReset().mockResolvedValue(true)
   planMock.mockReset().mockImplementation(async () => ({ plan: "ultra", askedAt: Date.now() }))
   controller = newController()
 })
@@ -537,8 +541,26 @@ it("leaves no list or original behind as what is drawn goes somewhere else", asy
   controller.toggleList(controller.getSnapshot().pictures[0]!.id)
   expect(controller.getSnapshot()).toMatchObject({ surface: { holder }, list: { slot: {} } })
   controller.offer(onPage, "picture_buttons")
-  expect(controller.getSnapshot()).toMatchObject({ surface: null, list: null, card: null })
+  expect(controller.getSnapshot()).toMatchObject({
+    surface: { holder: null },
+    list: null,
+    card: null,
+  })
   Reflect.deleteProperty(document, "fullscreenElement")
+})
+
+it("has a place for a dialog that comes after everything was taken off the page", async () => {
+  const { promise, resolve } = Promise.withResolvers<boolean>()
+  buyableMock.mockReturnValueOnce(promise)
+  translateMock.mockResolvedValueOnce({ failure: { kind: "credit", resetAt: null } })
+  controller.start(addPicture(), "standard", "context_menu")
+  await vi.waitFor(() => expect(buyableMock).toHaveBeenCalled())
+  const language = { ...DEFAULT_CONFIG.language, targetCode: "fr" } as const
+  controller.gateChanged({ ...DEFAULT_CONFIG, language }, true)
+  expect(controller.getSnapshot().surface).toBeNull()
+  resolve(true)
+  await vi.waitFor(() => expect(controller.getSnapshot().dialog?.kind).toBe("credit"))
+  expect(controller.getSnapshot().surface).not.toBeNull()
 })
 
 it("draws in what the browser shows above the page, for as long as it does", async () => {
@@ -552,7 +574,7 @@ it("draws in what the browser shows above the page, for as long as it does", asy
   expect(holder.querySelector("read-frog-picture-ui")).not.toBeNull()
 
   fullscreen.mockReturnValue(null)
-  await vi.waitFor(() => expect(controller.getSnapshot().surface).toBeNull())
+  await vi.waitFor(() => expect(controller.getSnapshot().surface!.holder).toBeNull())
   expect(holder.querySelector("read-frog-picture-ui")).toBeNull()
   expect(controller.getSnapshot().dialog?.kind).toBe("upgrade")
   Reflect.deleteProperty(document, "fullscreenElement")

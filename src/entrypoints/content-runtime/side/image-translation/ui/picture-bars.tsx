@@ -54,7 +54,8 @@ function PictureBarPortal(props: BarProps) {
       data-testid="picture-bar"
       data-bar={bar.type}
       className={cn(
-        "pointer-events-auto w-max shrink-0 transition-opacity duration-300",
+        // A phone may have no room for all of a line, and what is at its end closes the bar.
+        "pointer-events-auto w-max max-w-[calc(100vw-8px)] shrink-0 transition-opacity duration-300",
         !isOut &&
           "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100",
       )}
@@ -191,7 +192,10 @@ function NoteBar({
     <>
       <span
         role="status"
-        className={cn(TOOLBAR_BUTTON, "cursor-default pr-2.5 hover:bg-transparent")}
+        className={cn(
+          TOOLBAR_BUTTON,
+          "h-auto min-h-7 shrink cursor-default py-[5px] pr-2.5 leading-[18px] hover:bg-transparent",
+        )}
       >
         {note === "failed" ? (
           <IconAlertTriangle className="size-4 shrink-0 text-destructive" />
@@ -242,20 +246,20 @@ function DoneBar({
     <>
       <PeekButton peeking={peeking} onPeek={(on) => controller.peek(id, on)} container={surface} />
       <ToolbarDivider />
-      <span className="flex h-7 items-center px-1">
-        <span className="flex items-center rounded-md bg-muted p-0.5">
+      <span className="flex h-7 min-w-0 items-center px-1">
+        <span className="flex min-w-0 items-center rounded-md bg-muted p-0.5">
           {KINDS.map((other) => (
             <button
               key={other}
               type="button"
               aria-pressed={other === kind}
               className={cn(
-                "flex h-5 cursor-pointer items-center gap-1 rounded-[5px] px-1.5 text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground",
+                "flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-[5px] px-1.5 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground",
                 other === kind && "bg-background text-foreground shadow-sm",
               )}
               onClick={() => controller.startById(id, other)}
             >
-              {i18n.t(`imageTranslation.kind.${other}.short`)}
+              <span className="truncate">{i18n.t(`imageTranslation.kind.${other}.short`)}</span>
               {other !== kind && <KindPlanMark kind={other} plan={snapshot.plan} />}
             </button>
           ))}
@@ -268,11 +272,17 @@ function DoneBar({
             {...{ [LIST_BUTTON_ATTRIBUTE]: "" }}
             type="button"
             aria-expanded={hasList}
-            className={cn(TOOLBAR_BUTTON, "whitespace-nowrap", hasList && "bg-muted")}
+            // Where a phone has no room for every word, this one goes first: it wraps below its icon,
+            // out of sight.
+            className={cn(
+              TOOLBAR_BUTTON,
+              "min-w-8 shrink-9999 flex-wrap gap-y-0 overflow-hidden",
+              hasList && "bg-muted",
+            )}
             onClick={() => controller.toggleList(id)}
           >
-            <IconList className="size-4" />
-            {i18n.t("imageTranslation.list")}
+            <IconList className="h-7 w-4" />
+            <span className="leading-7 whitespace-nowrap">{i18n.t("imageTranslation.list")}</span>
           </button>
         </>
       )}

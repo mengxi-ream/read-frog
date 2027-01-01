@@ -48,11 +48,13 @@ export function PictureUi({ controller }: { controller: PictureController }) {
       />
     </>
   )
+  // The controller has one from the first picture on.
+  if (!root) return null
   return (
     <SurfaceContext value={root}>
       <PictureBars controller={controller} snapshot={snapshot} />
       {/* All of it goes there, not the popups alone: what keeps the focus in them stays with them. */}
-      {root ? createPortal(overlays, root) : overlays}
+      {createPortal(overlays, root)}
     </SurfaceContext>
   )
 }

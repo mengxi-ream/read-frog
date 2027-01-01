@@ -99,11 +99,15 @@ function isPrivateHost(host: string): boolean {
  * outside the reader's network can't name a host that is plainly inside it. One that only turns
  * out to be there is asked all the same, but not with the cookies the reader has there: a public
  * name for an address in the network, which no name shows, and a redirect into it, whose answer
- * is then dropped.
+ * is then dropped. Only a local page can name a file of the reader's.
  */
 export function credentialsFor(url: string, page: string): RequestCredentials | null {
   const picture = new URL(url)
-  const { hostname } = new URL(page)
+  const { hostname, protocol } = new URL(page)
+  if (picture.protocol === "file:") {
+    // Firefox lets no extension fetch one.
+    return protocol === "file:" && import.meta.env.BROWSER !== "firefox" ? "omit" : null
+  }
   if (!/^https?:$/.test(picture.protocol)) return null
   if (isPrivateHost(picture.hostname) && !isPrivateHost(hostname)) return null
   return siteOf(picture.hostname) === siteOf(hostname) ? "include" : "omit"

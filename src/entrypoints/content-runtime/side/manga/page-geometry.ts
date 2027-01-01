@@ -1,3 +1,6 @@
+import type { Point } from "@/types/dom"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+
 // Where a manga page is on screen, and what of the site's is around and over it. In viewport
 // pixels, but for `ownSize`, in the picture's own, and `layoutOffset`, `layoutPlace` and
 // `pseudoLayers`, in the page's.
@@ -92,6 +95,32 @@ export function drawnRect(
     },
     content,
   }
+}
+
+/** What `element` is laid out in, past the edge of a shadow tree too: its slot there, or the host. */
+export function layoutParent(element: Element): Element | null {
+  const parent = element.assignedSlot ?? element.parentElement
+  if (parent) return parent
+  const root = element.getRootNode()
+  return root instanceof ShadowRoot ? root.host : null
+}
+
+/** All that `element` is laid out in, as `contains` tells within one tree. */
+export function holdersOf(element: Element): Set<Element> {
+  const holders = new Set<Element>()
+  for (let node = layoutParent(element); node; node = layoutParent(node)) holders.add(node)
+  return holders
+}
+
+/** Everything at a point from the top down, in the site's open shadow trees too. */
+export function elementsAt({ x, y }: Point, root: Document | ShadowRoot = document): Element[] {
+  return root
+    .elementsFromPoint(x, y)
+    .filter((hit) => hit.getRootNode() === root)
+    .flatMap((hit) => {
+      const inside = hit.hasAttribute(OVERLAY_HOST_ATTRIBUTE) ? null : hit.shadowRoot
+      return inside ? [...elementsAt({ x, y }, inside), hit] : [hit]
+    })
 }
 
 /** How far right and down layout puts `element`, whatever a transform makes of that. */
@@ -225,12 +254,14 @@ export function isolates(style: CSSStyleDeclaration): boolean {
  * `element`, to show right above that.
  */
 export function stackingIndex(element: Element, container: Element, index = "auto"): string {
-  for (let node: Element | null = element; node && node !== container; node = node.parentElement) {
+  for (let node: Element | null = element; node && node !== container;) {
     const style = getComputedStyle(node)
-    const parent = node.parentElement ? getComputedStyle(node.parentElement).display : ""
+    const holder = layoutParent(node)
+    const parent = holder ? getComputedStyle(holder).display : ""
     const takesIndex = style.position !== "static" || /flex|grid/.test(parent)
     if (takesIndex && style.zIndex !== "auto") index = style.zIndex
     else if (isolates(style)) index = "0"
+    node = holder
   }
   return index
 }
@@ -239,15 +270,35 @@ export function stackingIndex(element: Element, container: Element, index = "aut
  * What `element` draws before or after all it holds, out of their flow: a link may be stretched
  * over its whole card by one, and the browser says of a point there that it is on the link.
  */
-export function pseudoLayers(
-  element: Element,
-): { zIndex: string; width: number; height: number }[] {
+export function pseudoLayers(element: Element) {
   return ["::before", "::after"].flatMap((pseudo) => {
-    const { content, position, zIndex, width, height } = getComputedStyle(element, pseudo)
+    const style = getComputedStyle(element, pseudo)
+    const { content, position, zIndex, backgroundColor } = style
     if (!content || /^(?:none|normal)$/.test(content) || !/absolute|fixed/.test(position)) return []
     const px = (value: string) => Number.parseFloat(value) || 0
-    return [{ zIndex, width: px(width), height: px(height) }]
+    return [{ position, zIndex, backgroundColor, width: px(style.width), height: px(style.height) }]
   })
+}
+
+/** How much a computed colour covers of what is under it, from 0 to 1. */
+export function alphaOf(color: string): number {
+  if (!color || color === "transparent") return 0
+  const alpha = color.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)
+  return Number(alpha?.[1] ?? alpha?.[2] ?? 1)
+}
+
+/** From this on, what lies over a page dims it. */
+export const DIM_ALPHA = 0.2
+
+/** Whether `element` keeps the reader from the page around its own box, as an open dialog does. */
+export function hasBackdrop(element: Element): boolean {
+  return (
+    isInTopLayer(element) ||
+    pseudoLayers(element).some(
+      ({ position, backgroundColor }) =>
+        position === "fixed" && alphaOf(backgroundColor) >= DIM_ALPHA,
+    )
+  )
 }
 
 // A browser without one of these would refuse both in one selector.
@@ -266,17 +317,16 @@ export function isInTopLayer(element: Element): boolean {
  * over it, and, in a modal dialog, clicked. Null where that is the page as a whole.
  */
 export function topLayerAround(element: Element): Element | null {
-  for (let node: Node | null = element.parentNode; node; node = node.parentNode) {
-    if (node instanceof ShadowRoot) node = node.host
+  for (let node = layoutParent(element); node; node = layoutParent(node)) {
     if (node === document.body) return null
-    if (node instanceof Element && isInTopLayer(node)) return node
+    if (isInTopLayer(node)) return node
   }
   return null
 }
 
 /** Whether `element` stays where it is as `container` scrolls. */
 export function isFixedIn(element: Element, container: Element): boolean {
-  for (let node: Element | null = element; node && node !== container; node = node.parentElement) {
+  for (let node: Element | null = element; node && node !== container; node = layoutParent(node)) {
     if (getComputedStyle(node).position === "fixed") return true
   }
   return false
@@ -289,7 +339,7 @@ export function isFixedIn(element: Element, container: Element): boolean {
 export function clippingAncestors(element: Element, container: Element | null): Element[] {
   const panes: Element[] = []
   let { position } = getComputedStyle(element)
-  for (let node = element.parentElement; node && node !== container; node = node.parentElement) {
+  for (let node = layoutParent(element); node && node !== container; node = layoutParent(node)) {
     const style = getComputedStyle(node)
     // Without a box of its own it holds nothing, and clips nothing.
     if (style.display === "contents") continue

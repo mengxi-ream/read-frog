@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
-import { isClickOn } from "../find-picture"
+import { BUTTONS_MIN_SIZE, isClickOn, pictureAt } from "../find-picture"
 
 afterEach(() => {
   document.head.replaceChildren()
@@ -27,6 +27,94 @@ function layLink(box: [number, number, number, number], layer: [number, number])
   document.elementsFromPoint = () => [link, image, document.body]
   return image
 }
+
+const POINT = { x: 100, y: 100 }
+
+/**
+ * A page of `html` and `css`, whose every element is 400 × 300 but for those of `boxes`; what has an
+ * `id` is hit, the last one on top.
+ */
+function layOut(html: string, css = "", boxes: Record<string, DOMRect> = {}) {
+  document.head.innerHTML = `<style>${css}</style>`
+  document.body.innerHTML = html
+  for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
+    element.getBoundingClientRect = () => boxes[element.id] ?? new DOMRect(0, 0, 400, 300)
+    if (element instanceof HTMLImageElement) {
+      element.src ||= "https://site.example/a.png"
+      Object.defineProperty(element, "naturalWidth", { value: 800 })
+    }
+  }
+  const hits = [...document.body.querySelectorAll("[id]")].reverse()
+  document.elementsFromPoint = () => [...hits, document.body]
+  return pictureAt(POINT, BUTTONS_MIN_SIZE)
+}
+
+describe("the picture at a point", () => {
+  const LETS_THROUGH = ".through, .through * { pointer-events: none }"
+
+  it("is found however deep in what the pointer hits, where it lets that through", () => {
+    const html = `<div id="card"><div class="through"><div><picture><img></picture></div></div></div>`
+    expect(layOut(html, LETS_THROUGH)).toBe(document.querySelector("img"))
+  })
+
+  it("is the one on top of those that let the pointer through", () => {
+    const html = `<div id="card" class="through"><img class="blurred"><img class="sharp"></div>`
+    expect(layOut(html, LETS_THROUGH)?.className).toBe("sharp")
+  })
+
+  const LAYER = `content: ""; position: absolute`
+  const BELOW = new DOMRect(10, 320, 90, 30)
+  it.each([
+    [
+      "under the layer of a link that looks like a button",
+      `<div><img id="picture"><a id="link"></a></div>`,
+      `a { background-color: rgb(13, 110, 253) } a::after { ${LAYER} }`,
+      { link: BELOW },
+      true,
+    ],
+    [
+      "in a card that draws a shade over all it holds",
+      `<div><img id="picture"><div id="card"></div></div>`,
+      `#card { background-color: rgb(255, 255, 255) } #card::before { ${LAYER} }`,
+      {},
+      true,
+    ],
+    [
+      "in a white card whose layer over it the browser finds as that",
+      `<div><img id="picture"><div id="card"></div></div>`,
+      `#card { background-color: rgb(255, 255, 255) }`,
+      {},
+      true,
+    ],
+    [
+      "but not under another card that does",
+      `<div><img id="picture"></div><div id="card"></div>`,
+      `#card { background-color: rgb(255, 255, 255) } #card::before { ${LAYER} }`,
+      {},
+      false,
+    ],
+    [
+      "nor under the backdrop of a dialog",
+      `<div><img id="picture"></div><div id="dialog"></div>`,
+      `#dialog::before { ${LAYER}; position: fixed; background-color: rgba(0, 0, 0, 0.5) }`,
+      { dialog: BELOW },
+      false,
+    ],
+    [
+      "but under what only closes a menu",
+      `<div><img id="picture"></div><div id="menu"></div>`,
+      `#menu { background-color: rgb(255, 255, 255) } #menu::before { ${LAYER}; position: fixed }`,
+      { menu: BELOW },
+      true,
+    ],
+  ])("is found %s", (name, html, css, boxes, isFound) => {
+    layOut(html, css, boxes)
+    const image = document.querySelector("img")!
+    // The card is hit for the layer, and holds the picture.
+    if (/^in a .*card/.test(name)) document.querySelector("#card")!.append(image)
+    expect(pictureAt(POINT, BUTTONS_MIN_SIZE)).toBe(isFound ? image : null)
+  })
+})
 
 describe("a click where a link of the site's is over the picture", () => {
   it.each([

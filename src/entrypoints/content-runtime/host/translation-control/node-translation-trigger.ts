@@ -128,7 +128,7 @@ export function registerNodeTranslationTriggerListeners({
     return hoveredPoint ?? { ...mousePosition }
   }
 
-  // --- Mousemove: all but the position is throttled, and waits for a distance ---
+  // --- Mousemove throttle and distance state ---
   let lastMoveX = 0
   let lastMoveY = 0
   let moveThrottleTimer: ReturnType<typeof setTimeout> | null = null

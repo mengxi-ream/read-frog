@@ -1,7 +1,14 @@
 import type { Point } from "@/types/dom"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { pageKey } from "../manga/capture"
-import { isShown, pseudoLayers } from "../manga/page-geometry"
+import {
+  alphaOf,
+  elementsAt,
+  hasBackdrop,
+  holdersOf,
+  isShown,
+  pseudoLayers,
+} from "../manga/page-geometry"
 
 export interface MinSize {
   width: number
@@ -31,34 +38,27 @@ function isOver({ x, y }: Point, element: Element): boolean {
   return x >= left && x < right && y >= top && y < bottom
 }
 
-/** Everything at a point from the top down, in open shadow trees too. */
-function hitsAt(root: DocumentOrShadowRoot & Node, { x, y }: Point): Element[] {
-  return root
-    .elementsFromPoint(x, y)
-    .filter((hit) => hit.getRootNode() === root)
-    .flatMap((hit) => (hit.shadowRoot ? [...hitsAt(hit.shadowRoot, { x, y }), hit] : [hit]))
-}
-
 /** Whether nothing under an element shows through it. */
 export function isOpaque(element: Element): boolean {
   const { backgroundColor, backgroundImage, opacity } = getComputedStyle(element)
   if (Number(opacity || 1) < OPAQUE_ALPHA) return false
   if (OPAQUE_TAGS.has(element.tagName)) return true
   if (backgroundImage.includes("url(")) return true
-  if (!backgroundColor || backgroundColor === "transparent") return false
-  const alpha = backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)
-  return Number(alpha?.[1] ?? alpha?.[2] ?? 1) >= OPAQUE_ALPHA
+  return alphaOf(backgroundColor) >= OPAQUE_ALPHA
 }
 
-/** Pictures that let the pointer through aren't among the hits: they are looked for in those. */
-function pictureLettingThrough(holder: Element, point: Point): HTMLImageElement | null {
-  const images = holder.querySelectorAll<HTMLImageElement>(
-    ":scope > img, :scope > picture > img, :scope > * > img",
-  )
-  for (const image of images) {
-    if (getComputedStyle(image).pointerEvents === "none" && isOver(point, image)) return image
-  }
-  return null
+/** Whether nothing under an element shows at a point where the browser finds that. */
+function isOpaqueAt(point: Point, element: Element): boolean {
+  return isOver(point, element) ? isOpaque(element) : hasBackdrop(element)
+}
+
+/** The pictures at a point that let the pointer through: the browser doesn't find those there. */
+function picturesLettingThrough(hits: readonly Element[], point: Point) {
+  const roots = new Set(hits.map((hit) => hit.getRootNode() as Document | ShadowRoot))
+  return [...roots]
+    .flatMap((root) => [...root.querySelectorAll("img")])
+    .filter((image) => isOver(point, image) && getComputedStyle(image).pointerEvents === "none")
+    .map((image) => ({ image, holders: holdersOf(image) }))
 }
 
 /**
@@ -66,14 +66,30 @@ function pictureLettingThrough(holder: Element, point: Point): HTMLImageElement 
  * see-through element over their pictures.
  */
 function findAt(point: Point, min: MinSize) {
+  const isPicture = (image: HTMLImageElement) => isTranslatable(image, min) && !isSpacer(image)
+  const hits = elementsAt(point)
+  let through: ReturnType<typeof picturesLettingThrough> | null = null
   const over: Element[] = []
-  for (const hit of hitsAt(document, point)) {
+  for (const hit of hits) {
     if (hit.hasAttribute(OVERLAY_HOST_ATTRIBUTE)) return null
     if (hit === document.body || hit === document.documentElement) return null
-    const image = hit instanceof HTMLImageElement ? hit : pictureLettingThrough(hit, point)
-    // A see-through picture may lie over another one too.
-    if (image && isTranslatable(image, min) && !isSpacer(image)) return { image, over }
-    if (!image && isOpaque(hit)) return null
+    let image: HTMLImageElement | undefined
+    if (hit instanceof HTMLImageElement) image = isPicture(hit) ? hit : undefined
+    else {
+      through ??= picturesLettingThrough(hits, point).filter((each) => isPicture(each.image))
+      // The last one in the page is on top.
+      image = through.findLast(({ holders }) => holders.has(hit))?.image
+    }
+    if (image) {
+      const holders = holdersOf(image)
+      // What holds it may come before it, for a layer that is drawn over all in there. So may
+      // another picture that isn't one, and is see-through.
+      const isCovered = over.some(
+        (each) =>
+          !holders.has(each) && !(each instanceof HTMLImageElement) && isOpaqueAt(point, each),
+      )
+      return isCovered ? null : { image, over }
+    }
     over.push(hit)
   }
   return null
@@ -133,8 +149,9 @@ export function isClickOn(image: HTMLImageElement, point: Point): boolean {
   const found = findAt(point, { width: 1, height: 1 })
   if (found?.image !== image) return false
   const picture = image.getBoundingClientRect()
+  const holders = holdersOf(image)
   return found.over.every((element) => {
-    if (element.contains(image)) return true
+    if (holders.has(element)) return true
     const boxes = isOver(point, element) ? [element.getBoundingClientRect()] : pseudoLayers(element)
     return boxes.some(
       ({ width, height }) => width * height >= picture.width * picture.height * COVERS_MOST,

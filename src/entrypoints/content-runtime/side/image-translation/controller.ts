@@ -131,7 +131,7 @@ export interface PictureSnapshot {
   pictures: readonly PictureView[]
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
-  /** Null while the side UI will do, for the picture last asked for. */
+  /** What all but the bars is drawn in; null while there is nothing to draw. */
   surface: Surface | null
   /** Undefined until it is known; null for someone who isn't signed in. */
   plan: Plan | null | undefined
@@ -311,14 +311,14 @@ export class PictureController {
   }
 
   private moveInto(holder: Element | null) {
-    if (holder === (this.surface?.holder ?? null)) return
+    if (holder === this.surface?.holder) return
     this.surface?.remove()
     // These are at a picture that is seen where they were. A dialog is at none, and goes along, as
     // when the site closes its own with that in it.
     this.card = null
     this.list = null
     this.menu = null
-    this.surface = holder && createSurface(holder, () => this.moveInto(null))
+    this.surface = createSurface(holder, () => this.moveInto(null))
     this.emit()
   }
 
@@ -388,8 +388,9 @@ export class PictureController {
     this.stopPicking()
     this.dialog = null
     this.menu = null
-    this.moveInto(null)
     for (const picture of [...this.pictures.values()]) this.remove(picture)
+    this.surface?.remove()
+    this.surface = null
     this.results.clear()
     this.emit()
   }
@@ -766,7 +767,7 @@ export class PictureController {
 
   private async showNoticeOnce() {
     // Toasts are on the page: over a site's dialog, it is for the next picture.
-    if (this.surface) return
+    if (this.surface?.holder) return
     if (await storage.getItem<boolean>(NOTICE_SHOWN_KEY)) return
     await storage.setItem(NOTICE_SHOWN_KEY, true)
     toastManager.add({
@@ -821,7 +822,11 @@ export class PictureController {
 
   private openDialog(dialog: PictureDialog) {
     // Nothing is drawn over a picture that is in full screen by itself.
-    if (document.fullscreenElement && !this.surface) void document.exitFullscreen().catch(() => {})
+    if (document.fullscreenElement && !this.surface?.holder) {
+      void document.exitFullscreen().catch(() => {})
+    }
+    // Everything was taken off the page while the dialog's numbers were asked for.
+    if (!this.surface) this.moveInto(null)
     this.dialog = dialog
     this.emit()
   }
