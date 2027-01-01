@@ -2647,6 +2647,7 @@ hostedAi:
     tooltip: "Kvotanı $2 modelindən $1 dəfə daha sürətlə sərf edir."
   availability:
     authenticationRequired: Bu provayderdən istifadə etmək üçün daxil olun
+    ownActionsLogInRequired: "Öz süni intellekt əməliyyatlarınızı daxili süni intellektlə işlətmək üçün daxil olun. Daxil olmadan o, yalnız daxili əməliyyatları işlədir."
     ultraRequired: Ultra planı tələb olunur
     proRequired: Pro və ya Ultra planı tələb olunur
     quotaExhausted: Kvota bitib

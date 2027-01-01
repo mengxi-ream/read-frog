@@ -13,8 +13,8 @@ import App from "../../app"
 import { ROUTE_DEFS } from "../../app-sidebar/nav-items"
 import { SEARCH_ITEMS } from "../search-items"
 
-// The tests' i18n returns each key as its text, so a heading reads as the key it shows. A page
-// that imports the locale files directly would need a YAML loader the tests don't have.
+// The tests' i18n returns each key as its text, so a heading reads as the key it shows. Some
+// pages also import the locale files, whose text these tests don't need.
 vi.mock("@/utils/i18n/resources", () => ({
   resources: {},
   DEFAULT_UI_LOCALE: "en",

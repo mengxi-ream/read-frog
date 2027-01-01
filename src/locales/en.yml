@@ -2796,6 +2796,7 @@ hostedAi:
     tooltip: "Uses credit $1× as fast as $2."
   availability:
     authenticationRequired: Log in to use this provider
+    ownActionsLogInRequired: "Log in to run your own AI actions on Built-in AI. Without logging in, it runs only the built-in ones."
     ultraRequired: Ultra plan required
     proRequired: Pro or Ultra plan required
     quotaExhausted: Quota used up

@@ -112,15 +112,15 @@ vi.mock("@/utils/i18n", () => ({
   translateIn: (locale: string, key: string) => `${key}@${locale}`,
 }))
 
-// LocaleBoundary is a separate module from the mocked facade above and pulls in i18next +
-// the bundled YAML resources (which vitest has no plugin for). Stub it to a passthrough so
-// no test loads i18next or the .yml files; runtime language switching is not under test here.
+// LocaleBoundary is a separate module from the mocked facade above and follows i18next's own
+// language, which that facade never starts. Stub it to a passthrough; runtime language
+// switching is not under test here.
 vi.mock("@/utils/i18n/locale-boundary", () => ({
   LocaleBoundary: ({ children }: { children: unknown }) => children,
 }))
 
 // Cloud sync reads the default provider descriptions straight from the bundled YAML
-// resources, which no test loads (see above). No default description, then.
+// resources, not through the facade mocked above. In tests no description is a default one.
 vi.mock("@/utils/config-sync/default-descriptions", () => ({
   defaultProviderDescriptions: () => new Set<string>(),
 }))

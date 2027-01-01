@@ -2654,6 +2654,7 @@ hostedAi:
     tooltip: "Kotayı $2 modelinin $1× hızında tüketir."
   availability:
     authenticationRequired: Bu sağlayıcıyı kullanmak için giriş yapın
+    ownActionsLogInRequired: "Kendi AI eylemlerinizi yerleşik AI ile çalıştırmak için giriş yapın. Giriş yapmadan yalnızca yerleşik eylemleri çalıştırır."
     ultraRequired: Ultra plan gerekli
     proRequired: Pro veya Ultra plan gerekli
     quotaExhausted: Kota tükendi

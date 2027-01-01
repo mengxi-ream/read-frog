@@ -56,6 +56,12 @@ vi.mock("@/utils/providers/model", () => ({
   getModelById: getModelByIdMock,
 }))
 
+const mayBeSignedInMock = vi.fn<() => Promise<boolean>>(async () => true)
+vi.mock("@/utils/auth/api-session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/auth/api-session")>()),
+  mayBeSignedIn: mayBeSignedInMock,
+}))
+
 vi.mock("@read-frog/providers/ai-sdk", () => ({
   getLanguageModelForConfig: getLanguageModelForConfigMock,
 }))
@@ -358,6 +364,64 @@ describe("background-stream", () => {
       },
     })
     expect(chunkSnapshots.at(-1)).toEqual(result)
+  })
+
+  describe("an AI action on Built-in AI for a reader without a session", () => {
+    beforeEach(() => {
+      mayBeSignedInMock.mockReset()
+      mayBeSignedInMock.mockResolvedValue(false)
+    })
+
+    const ownAction = {
+      providerId: "read-frog-ai:gpt-6-luna",
+      instructions: "Return structured data",
+      prompt: "Analyze selection",
+      outputSchema: [{ name: "score", type: "number" as const }],
+    }
+
+    function answer() {
+      return (async function* () {
+        yield { type: "text-delta", id: "text-1", text: '{"score":97}' }
+        yield { type: "finish", finishReason: "stop" }
+      })()
+    }
+
+    it("asks to log in for one of the reader's own, without a request", async () => {
+      const { BackgroundStreamError, runStructuredObjectStreamInBackground } =
+        await import("../background-stream")
+
+      const caught = await runStructuredObjectStreamInBackground({
+        ...ownAction,
+        builtInAction: false,
+      }).catch((error: unknown) => error)
+
+      expect(caught).toBeInstanceOf(BackgroundStreamError)
+      expect(caught).toMatchObject({
+        code: "UNAUTHORIZED",
+        message: "hostedAi.availability.ownActionsLogInRequired",
+        action: { label: "account.login" },
+      })
+      expect(hostedStreamStructuredObjectMock).not.toHaveBeenCalled()
+    })
+
+    it("runs a built-in one", async () => {
+      hostedStreamStructuredObjectMock.mockResolvedValue(answer())
+      const { runStructuredObjectStreamInBackground } = await import("../background-stream")
+
+      await expect(
+        runStructuredObjectStreamInBackground({ ...ownAction, builtInAction: true }),
+      ).resolves.toMatchObject({ output: { score: 97 } })
+    })
+
+    it("leaves one of the reader's own to the server while a session cookie may be there", async () => {
+      mayBeSignedInMock.mockResolvedValue(true)
+      hostedStreamStructuredObjectMock.mockResolvedValue(answer())
+      const { runStructuredObjectStreamInBackground } = await import("../background-stream")
+
+      await expect(
+        runStructuredObjectStreamInBackground({ ...ownAction, builtInAction: false }),
+      ).resolves.toMatchObject({ output: { score: 97 } })
+    })
   })
 
   it("surfaces guest hosted rate limit errors with the sign-in message", async () => {
