@@ -312,7 +312,7 @@ function PhoneRow({
 }
 
 function HideFloatingButtonView({ onBack }: { onBack: () => void }) {
-  const [{ hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.floatingButton)
+  const setVisibility = useSetAtom(controlVisibilityAtoms.floatingButton)
   const setHiddenUntilReload = useSetAtom(isFloatingButtonHiddenUntilReloadAtom)
 
   return (
@@ -321,7 +321,9 @@ function HideFloatingButtonView({ onBack }: { onBack: () => void }) {
       settingsLocation={getThisPhoneLocation()}
       onHideUntilReload={() => setHiddenUntilReload(true)}
       onHideOnSite={(hostname) => {
-        void setVisibility({ hiddenSites: addSitePattern(hiddenSites, hostname) })
+        void setVisibility((current) => ({
+          hiddenSites: addSitePattern(current.hiddenSites, hostname),
+        }))
       }}
       onHideOnAllSites={() => {
         void setVisibility({ visible: false })
@@ -466,7 +468,7 @@ function ToolRows({
     >
       <RowDragReporter onDraggingChange={onDraggingChange} />
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="min-h-0 overflow-y-auto select-none">
+        <ul className="min-h-0 touch-unscale overflow-y-auto select-none">
           {tools.map((tool) => (
             <ToolRow key={tool.id} tool={tool} onRun={onRun} onPinChange={onPinChange} />
           ))}
@@ -520,7 +522,7 @@ function ToolRow({
       data-tool-id={tool.id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "group/row relative flex h-8 items-center rounded-md hover:bg-secondary",
+        "group/row relative flex h-[calc(--spacing(8)*var(--touch-scale,1))] items-center rounded-md *:touch-rescale hover:bg-secondary",
         isDragging && "z-10 bg-secondary shadow-sm",
       )}
     >

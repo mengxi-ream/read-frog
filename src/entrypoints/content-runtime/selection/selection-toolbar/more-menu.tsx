@@ -29,7 +29,7 @@ import {
   IconPlus,
   IconVolume,
 } from "@tabler/icons-react"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { use, useRef, useState } from "react"
 import { addSitePattern, getThisPhoneLocation, HideView } from "@/components/hide-menu-items"
 import { Icon } from "@/components/icon"
@@ -238,7 +238,7 @@ function PhoneRows({ onDone, onHide }: { onDone: () => void; onHide: () => void 
 }
 
 function HideToolbarView({ onBack, onHide }: { onBack: () => void; onHide: () => void }) {
-  const [{ hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.selectionToolbar)
+  const setVisibility = useSetAtom(controlVisibilityAtoms.selectionToolbar)
   const hideUntilReload = useSetAtom(hideSelectionToolbarUntilReloadAtom)
 
   return (
@@ -251,7 +251,9 @@ function HideToolbarView({ onBack, onHide }: { onBack: () => void; onHide: () =>
       }}
       onHideOnSite={(hostname) => {
         onHide()
-        void setVisibility({ hiddenSites: addSitePattern(hiddenSites, hostname) })
+        void setVisibility((current) => ({
+          hiddenSites: addSitePattern(current.hiddenSites, hostname),
+        }))
       }}
       onHideOnAllSites={() => {
         onHide()
@@ -301,7 +303,7 @@ function MoreMenuItems({
       onDragEnd={handleDragEnd}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="min-h-0 overflow-y-auto select-none">
+        <ul className="min-h-0 touch-unscale overflow-y-auto select-none">
           {items.map((item) => (
             <MoreMenuRow
               key={item.id}
@@ -345,7 +347,7 @@ function MoreMenuRow({
       data-item-id={item.id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "group/row relative flex h-8 items-center rounded-md hover:bg-secondary",
+        "group/row relative flex h-[calc(--spacing(8)*var(--touch-scale,1))] items-center rounded-md *:touch-rescale hover:bg-secondary",
         isDragging && "z-10 bg-secondary shadow-sm",
       )}
     >

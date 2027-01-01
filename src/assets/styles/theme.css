@@ -550,6 +550,19 @@
   }
 }
 
+/* A list with rows to drag is taken out of that, and what is in its rows put back in: dnd-kit counts
+   in the screen's pixels, for where it draws a row and for how far the list has scrolled. */
+@utility touch-unscale {
+  &:is(.touch *) {
+    zoom: calc(1 / var(--touch-scale));
+  }
+}
+@utility touch-rescale {
+  &:is(.touch *) {
+    zoom: var(--touch-scale);
+  }
+}
+
 /* For what isn't a <button>, the height every button takes a finger in below. */
 @utility touch-target {
   &:is(.touch *):not([class*="touch-scale-"] *)::after {
