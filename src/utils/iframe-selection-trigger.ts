@@ -46,14 +46,16 @@ export function registerIframeSelectionTrigger({
     if (disposed || !granted || !window.__READ_FROG_SELECTION_TOOLBAR_READY__) return
     const selection = window.getSelection()
     // Never reopen a selection the user cleared or replaced during loading.
-    if (
-      pending &&
+    const isPending =
+      pending !== null &&
       selection?.toString() === pending.text &&
       selection.anchorNode === pending.anchorNode &&
       selection.anchorOffset === pending.anchorOffset &&
       selection.focusNode === pending.focusNode &&
       selection.focusOffset === pending.focusOffset
-    ) {
+    // A finger is still on a handle: what it selects comes here again as it settles.
+    if (pending && !isPending && fingerWatcher?.isSettling()) return
+    if (pending && isPending) {
       const { text, x, y } = pending
       window.dispatchEvent(
         new CustomEvent<DeferredSelectionOpenDetail>(DEFERRED_SELECTION_OPEN_EVENT, {
@@ -102,7 +104,11 @@ export function registerIframeSelectionTrigger({
       focusNode: selection.focusNode,
       focusOffset: selection.focusOffset,
     }
-    if (requesting || granted) return
+    if (granted) {
+      replaySelection()
+      return
+    }
+    if (requesting) return
     requesting = true
     // A failed injection must not retain a Range/node indefinitely.
     timeout = setTimeout(clearPending, 10000)

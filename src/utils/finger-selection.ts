@@ -118,6 +118,8 @@ function getPlace(selected: Selected, finger: Finger | null): SettledSelection {
 export interface FingerSelectionWatcher {
   /** Takes the selection there is now for the reader's, as one made before the watch began is. */
   adopt: () => void
+  /** Whether a selection of the reader's has changed and not been told of yet. */
+  isSettling: () => boolean
   stop: () => void
 }
 
@@ -135,10 +137,16 @@ export function watchFingerSelection(
   let readers: Selected | null = null
   let lastPressOnControl = Number.NEGATIVE_INFINITY
 
+  const stopTimer = () => {
+    clearTimeout(timer)
+    timer = undefined
+  }
+
   const settle = (selected: Selected) => {
     readers = selected
-    clearTimeout(timer)
+    stopTimer()
     timer = setTimeout(() => {
+      timer = undefined
       const settled = readSelected()
       if (settled) onSettled(getPlace(settled, finger))
     }, SELECTION_SETTLE_MS)
@@ -151,7 +159,7 @@ export function watchFingerSelection(
   document.addEventListener(
     "selectionchange",
     () => {
-      clearTimeout(timer)
+      stopTimer()
       const selected = readSelected()
       const isReaders =
         selected !== null &&
@@ -203,12 +211,13 @@ export function watchFingerSelection(
     },
     capture,
   )
-  signal.addEventListener("abort", () => clearTimeout(timer))
+  signal.addEventListener("abort", stopTimer)
 
   return {
     adopt: () => {
       readers = readSelected()
     },
+    isSettling: () => timer !== undefined,
     stop: () => controller.abort(),
   }
 }
