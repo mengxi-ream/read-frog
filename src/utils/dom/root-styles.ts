@@ -7,8 +7,8 @@ import {
 
 /**
  * Styles of ours in the page's document, or in a shadow root there, where the document's stop.
- * As an adopted sheet, which the page doesn't see; as a <style> where a content script can't add
- * one, in Firefox before 153.
+ * As an adopted sheet, which adds nothing to the page's DOM, though the page can take it off; as a
+ * <style> where a content script can't add one, in Firefox before 153.
  */
 export class RootStyles {
   private sheet: CSSStyleSheet | null = null

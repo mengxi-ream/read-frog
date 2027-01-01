@@ -217,9 +217,9 @@ export const translateConfigSchema = z.object({
     // which its next write keeps in the backups.
     forceRetranslation: z.boolean().default(false),
   }),
-  // What a phone or a tablet translates with. Computers neither read nor show it, and it has
-  // nothing to do with `node`, which syncs too: a gesture picked there would take a computer's
-  // hotkey away. `.default()`: pre-v163 config must still parse before the migration.
+  // What a phone or a tablet translates with. Computers neither read nor show it. Not picked in
+  // `node`, which syncs too: a gesture there would take a computer's hotkey away. `.default()`:
+  // pre-v163 config must still parse before the migration.
   gestures: z
     .object({
       paragraph: z.enum(PARAGRAPH_GESTURES),
