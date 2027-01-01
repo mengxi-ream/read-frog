@@ -56,7 +56,7 @@ export function DisplaySection() {
           }}
         />
       </ConfigItem>
-      {/* On a phone the toolbar is always at the bottom of the screen. */}
+      {/* On a phone the toolbar finds its own place (getPhoneToolbarPosition). */}
       {!isPhoneOrTabletBrowser() && (
         <ConfigItem
           id="selection-toolbar-placement"
