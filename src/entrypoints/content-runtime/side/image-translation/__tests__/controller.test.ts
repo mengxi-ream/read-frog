@@ -56,8 +56,7 @@ vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
 vi.mock("../find-picture", () => ({
   isClickOn: clickOnMock,
   isOpaque: () => false,
-  pictureAt: () => document.querySelector("img"),
-  POINTED_MIN_SIZE: {},
+  pickableAt: () => document.querySelector("img"),
 }))
 // jsdom has no layout and no canvas: what is over the picture is taken at its word.
 vi.mock("../overlay", () => ({
@@ -104,6 +103,17 @@ const STANDARD = { type: "translated", width: 400, height: 300, texts: [TEXT], p
 const REDRAWN = { type: "redrawn", width: 400, height: 300 }
 /** Only what the controller reads of a result. */
 const answered = (result: object) => ({ result }) as PictureAnswer
+
+/** A canvas of one pixel, which takes opaque colours. */
+class Pixel {
+  fillStyle = ""
+  private data: number[] = []
+  getContext = () => this
+  fillRect = () => {
+    this.data = this.fillStyle.match(/\d+/g)!.map(Number)
+  }
+  getImageData = () => ({ data: Uint8ClampedArray.from(this.data) })
+}
 
 /** A translation on its way, for the test to end. */
 function underWay() {
@@ -154,6 +164,7 @@ beforeEach(() => {
     },
   )
   vi.stubGlobal("ResizeObserver", IntersectionObserver)
+  vi.stubGlobal("OffscreenCanvas", Pixel)
   translateMock.mockReset()
   trackMock.mockReset().mockResolvedValue()
   toastMock.mockReset()
@@ -244,12 +255,19 @@ describe("a kind the reader has seen", () => {
   })
 
   it.each([
-    ["is asked for again on a page that went dark, where that shows through", true, 2],
-    ["is not where nothing shows through", false, 1],
-  ])("%s", async (_name, isSeeThrough, times) => {
+    [
+      "is asked for again on a page that went dark, where that shows through",
+      true,
+      "rgb(13, 17, 23)",
+      2,
+    ],
+    ["is not where nothing shows through", false, "rgb(13, 17, 23)", 1],
+    // Each of them would be charged.
+    ["is not on a card whose colour is another under the pointer", true, "rgb(229, 231, 235)", 1],
+  ])("%s", async (_name, isSeeThrough, now, times) => {
     translateMock.mockResolvedValue({ ...answered(STANDARD), isSeeThrough })
     const image = addPicture()
-    for (const color of ["rgb(255, 255, 255)", "rgb(13, 17, 23)"]) {
+    for (const color of ["rgb(255, 255, 255)", now]) {
       document.body.style.backgroundColor = color
       controller.start(image, "standard", "context_menu")
       await vi.waitFor(() => expect(bar()?.type).toBe("done"))
@@ -257,7 +275,7 @@ describe("a kind the reader has seen", () => {
     }
     expect(translateMock).toHaveBeenCalledTimes(times)
     expect(translateMock.mock.calls.map((call) => call[3])).toEqual(
-      [["rgb(255, 255, 255)"], ["rgb(13, 17, 23)"]].slice(0, times),
+      [["rgb(255, 255, 255)"], [now]].slice(0, times),
     )
   })
 })

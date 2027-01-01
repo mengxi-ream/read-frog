@@ -5,7 +5,7 @@ import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
 import { holdersOf, sharedBox } from "../../manga/page-geometry"
 import { BarSurface, TOOLBAR_BUTTON, ToolbarDivider } from "../../manga/ui/page-bars"
-import { pictureAt, POINTED_MIN_SIZE, translatablePictures } from "../find-picture"
+import { pickableAt, translatablePictures } from "../find-picture"
 
 /** Pictures come and go as the page loads. */
 const LOOK_AGAIN_MS = 1000
@@ -64,7 +64,7 @@ export function PickLayer({ holder, onClose }: { holder: Element | null; onClose
       "pointermove",
       ({ clientX, clientY, pointerType }) => {
         if (pointerType === "touch") return
-        const picture = pictureAt({ x: clientX, y: clientY }, POINTED_MIN_SIZE)
+        const picture = pickableAt({ x: clientX, y: clientY })
         if (picture === pointedAt) return
         pointedAt = picture
         schedule()

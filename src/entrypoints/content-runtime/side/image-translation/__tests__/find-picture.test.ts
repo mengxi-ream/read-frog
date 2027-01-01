@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
-import { BUTTONS_MIN_SIZE, isClickOn, pictureAt } from "../find-picture"
+import { BUTTONS_MIN_SIZE, isClickOn, pickableAt, pictureAt } from "../find-picture"
 
 afterEach(() => {
   document.head.replaceChildren()
@@ -76,6 +76,20 @@ describe("the picture at a point", () => {
     ],
   ])("is or isn't one that lets the pointer through %s", (_name, html, boxes, isFound) => {
     expect(layOut(html, LETS_THROUGH, boxes)?.className).toBe(isFound ? "pattern" : undefined)
+    // It has a frame while the reader picks one, and its passages take their clicks from then on.
+    const image = document.querySelector("img")!
+    expect(pickableAt(POINT)).toBe(image)
+    expect(isClickOn(image, { x: 300, y: 250 })).toBe(true)
+  })
+
+  const LINE = new DOMRect(420, 20, 500, 40)
+  it.each([
+    ["that is seen by no one", `<a id="link" style="opacity: 0">Words</a>`, {}],
+    ["whose words are elsewhere", `<a id="link">Words</a>`, { link: LINE }],
+  ])("is a card's own photo, under a link over the card %s", (_name, link, boxes) => {
+    const html = `<article id="card">${BEHIND}${link}</article>`
+    const card = new DOMRect(0, 0, 1000, 400)
+    expect(layOut(html, LETS_THROUGH, { card, ...boxes })?.className).toBe("pattern")
   })
 
   const LAYER = `content: ""; position: absolute`

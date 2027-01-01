@@ -32,8 +32,8 @@ import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { store } from "../atoms"
 import { pageKey } from "../manga/capture"
 import { elementsAt, isInTopLayer, ownSize, topLayerAround } from "../manga/page-geometry"
-import { colorsBehind } from "./colors-behind"
-import { isClickOn, pictureAt, POINTED_MIN_SIZE } from "./find-picture"
+import { colorsBehind, isNear } from "./colors-behind"
+import { isClickOn, pickableAt } from "./find-picture"
 import { ImageOverlay } from "./overlay"
 import { isTooDense, passageAt, passageBox, preparePicture, releasePicture } from "./render"
 import { translateImage } from "./run"
@@ -137,7 +137,7 @@ export interface PictureSnapshot {
   pictures: readonly PictureView[]
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
-  /** What all but the bars is drawn in; null until the first picture, and after a reset. */
+  /** What all but the bars is drawn in; null until any of it is wanted, and after a reset. */
   surface: Surface | null
   /** Undefined until it is known; null for someone who isn't signed in. */
   plan: Plan | null | undefined
@@ -206,7 +206,7 @@ const FAILURE_REASONS: Partial<Record<ImageTranslationFailure["kind"], Analytics
 interface Kept {
   result: ImageTranslationResult
   /** The colours behind the picture that it is for; null where none showed through. */
-  behind: string | null
+  behind: readonly string[] | null
 }
 
 /** What the bar says of a picture that couldn't be read, and what analytics does. */
@@ -603,7 +603,7 @@ export class PictureController {
 
     const kept = this.results.get(resultKey(kind, targetLanguage, picture.key))
     // A site may have gone from light to dark since.
-    if (kept && (kept.behind === null || kept.behind === colors.join())) {
+    if (kept && (kept.behind === null || isNear(kept.behind, colors))) {
       const isShown = await this.show(picture, run, kept.result, targetLanguage).catch(() => false)
       if (isShown || !isCurrent()) return
     }
@@ -637,7 +637,7 @@ export class PictureController {
     const { result, isSeeThrough } = answer
     this.keepResult(resultKey(kind, targetLanguage, picture.key), {
       result,
-      behind: isSeeThrough ? colors.join() : null,
+      behind: isSeeThrough ? colors : null,
     })
     try {
       if (!(await this.show(picture, run, result, targetLanguage))) return
@@ -1010,7 +1010,7 @@ export class PictureController {
         event.stopImmediatePropagation()
         const isTouch = event.pointerType === "touch"
         const point = (isTouch && released) || { x: event.clientX, y: event.clientY }
-        const image = pictureAt(point, POINTED_MIN_SIZE)
+        const image = pickableAt(point)
         if (!image) return
         this.stopPicking()
         if (isTouch || isPhoneOrTabletBrowser()) this.openMenu(image, point, wayIn)

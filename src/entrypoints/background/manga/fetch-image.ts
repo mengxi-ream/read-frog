@@ -16,7 +16,7 @@ export class MangaImageFetchError extends Error {
 
   /**
    * The picture's server doesn't give it to us: a 4xx, but for those that pass by themselves, or
-   * a 200 with another picture (`prepareMangaPage`).
+   * a 200 with another picture (`checkImage`).
    */
   get refused(): boolean {
     const { status } = this

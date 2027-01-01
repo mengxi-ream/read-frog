@@ -289,6 +289,17 @@ describe("how much of the page they take", () => {
     expect(boxOf(frameOf(bar()))).toEqual([900, 50, 580, 1200])
   })
 
+  // The layout of a phone's page may be narrower than what it holds.
+  it("is all of it past the layout's width, where a phone's reader pans to", () => {
+    openLayers()
+    const { overlay, picture } = pageIn([""])
+    places.set(picture, { rect: new DOMRect(1300, 50, 800, 1200) })
+    overlay.setBar("out")
+    overlay.align()
+    expect(frameOf(bar()).style.display).toBe("")
+    expect(boxOf(frameOf(bar()))).toEqual([1300, 50, 800, 1200])
+  })
+
   // Nothing puts a bar over its page there. Left where that was before the window got narrower,
   // it would make the site scroll sideways, and past its end.
   it("is nothing far from the screen", () => {

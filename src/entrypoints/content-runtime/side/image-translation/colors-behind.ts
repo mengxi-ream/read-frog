@@ -24,3 +24,26 @@ export function colorsBehind(image: HTMLImageElement): string[] {
   }
   return [...colors, canvasColor()]
 }
+
+/** Two colours less than this apart in red, green and blue pass for the same behind a picture. */
+const NEAR = 32
+
+/** What colours come to, the first on top, in red, green and blue. */
+function blend(colors: readonly string[]): Uint8ClampedArray {
+  const context = new OffscreenCanvas(1, 1).getContext("2d")!
+  for (const color of colors.toReversed()) {
+    context.fillStyle = color
+    context.fillRect(0, 0, 1, 1)
+  }
+  return context.getImageData(0, 0, 1, 1).data
+}
+
+/**
+ * Whether a translation of a picture on `before` goes on `now` as well: a card's colour changes
+ * while the pointer is on it, and a picture sent on another colour is charged as another one.
+ */
+export function isNear(before: readonly string[], now: readonly string[]): boolean {
+  if (before.join() === now.join()) return true
+  const blended = blend(now)
+  return blend(before).every((value, at) => Math.abs(value - blended[at]!) < NEAR)
+}

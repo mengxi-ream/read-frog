@@ -62,6 +62,12 @@ it.each([
   for (const word of [text.source, text.text]) expect(readAsPage()).not.toContain(word)
   expect(document.querySelector("[role=menuitem]")).toBeNull()
 
+  // The reader can select it all the same, to copy it.
+  const spans = [...surface.root.querySelectorAll("span")]
+  const texts = spans.filter(({ textContent }) => textContent === text.source)
+  expect(texts).toHaveLength(2)
+  for (const each of texts) expect(each.closest("[data-selectable]")).not.toBeNull()
+
   // A script may get hold of a node in there, and press or click it.
   for (const element of surface.root.querySelectorAll<HTMLElement>("[data-selectable] *")) {
     element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))

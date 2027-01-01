@@ -151,6 +151,7 @@ export function PassageSheet({
       <div
         ref={rows}
         className="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2 wrap-anywhere"
+        {...{ [SELECTABLE_ATTRIBUTE]: "" }}
       >
         {list.texts.map((text) => (
           <PassageRow

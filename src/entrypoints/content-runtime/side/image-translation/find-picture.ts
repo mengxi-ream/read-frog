@@ -59,16 +59,26 @@ interface LetThrough {
 }
 
 /** A picture that fills this much of what holds it is there to be seen. */
-const FILLS = 0.45
+const FILLS = 0.2
 
 /**
  * Whether a picture that lets the pointer through is what the reader points at on `holder`, which
  * they see it in: not a pattern or a glow behind a whole section of the page.
  */
-function isShownBy(holder: Element, { image, holders }: LetThrough, over: readonly Element[]) {
+function isShownBy(
+  holder: Element,
+  { image, holders }: LetThrough,
+  over: readonly Element[],
+  point: Point,
+): boolean {
   if ([...holders].indexOf(holder) < 2) return true
-  const isText = (element: Element) => !holders.has(element) && !!element.textContent?.trim()
-  // The site itself says that it means nothing, and writes over it.
+  // A link over a whole card may have its words elsewhere, or for no eye.
+  const isText = (element: Element) =>
+    !holders.has(element) &&
+    isOver(point, element) &&
+    isShown(element) &&
+    !!element.textContent?.trim()
+  // With an empty `alt`, or none, the site doesn't say that it shows anything.
   if (!image.alt && over.some(isText)) return false
   const box = holder.getBoundingClientRect()
   const shared = sharedBox([box, image.getBoundingClientRect()])
@@ -86,9 +96,13 @@ function picturesLettingThrough(hits: readonly Element[], point: Point): LetThro
 
 /**
  * The picture that shows at a point, and what the site has over it there: many sites lay a
- * see-through element over their pictures.
+ * see-through element over their pictures. `isMeant` tells which are wanted even behind a section.
  */
-function findAt(point: Point, min: MinSize) {
+function findAt(
+  point: Point,
+  min: MinSize,
+  isMeant: (image: HTMLImageElement) => boolean = () => false,
+) {
   const isPicture = (image: HTMLImageElement) => isTranslatable(image, min) && !isSpacer(image)
   const hits = elementsAt(point)
   let through: LetThrough[] | null = null
@@ -101,7 +115,10 @@ function findAt(point: Point, min: MinSize) {
     else {
       through ??= picturesLettingThrough(hits, point).filter((each) => isPicture(each.image))
       // The last one in the page is on top.
-      image = through.findLast((each) => each.holders.has(hit) && isShownBy(hit, each, over))?.image
+      image = through.findLast(
+        (each) =>
+          each.holders.has(hit) && (isMeant(each.image) || isShownBy(hit, each, over, point)),
+      )?.image
     }
     if (image) {
       const holders = holdersOf(image)
@@ -124,6 +141,12 @@ function isSpacer({ naturalWidth, naturalHeight }: HTMLImageElement): boolean {
 
 export function pictureAt(point: Point, min: MinSize): HTMLImageElement | null {
   return findAt(point, min)?.image ?? null
+}
+
+/** The picture a click at a point picks: any that has a frame then (`translatablePictures`). */
+export function pickableAt(point: Point): HTMLImageElement | null {
+  const found = findAt(point, POINTED_MIN_SIZE) ?? findAt(point, POINTED_MIN_SIZE, () => true)
+  return found?.image ?? null
 }
 
 /** The lines of text in `element`, without those of a block in it. */
@@ -169,7 +192,7 @@ export function pictureClearOfText(
  * where it is drawn by something that is elsewhere.
  */
 export function isClickOn(image: HTMLImageElement, point: Point): boolean {
-  const found = findAt(point, { width: 1, height: 1 })
+  const found = findAt(point, { width: 1, height: 1 }, (each) => each === image)
   if (found?.image !== image) return false
   const picture = image.getBoundingClientRect()
   const holders = holdersOf(image)

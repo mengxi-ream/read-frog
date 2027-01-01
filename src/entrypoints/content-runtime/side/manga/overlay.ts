@@ -184,7 +184,9 @@ function styleShadowRoot(root: ShadowRoot) {
  *
  * A script can move the selection into a closed tree all the same: Chrome then tells it the text,
  * and Firefox hands it the nodes. So nothing in there can be selected (`HOST_CSS`) until the
- * reader begins to, and a click a script made does nothing.
+ * reader begins to, and a click a script made does nothing, in the middle of the reader's own
+ * press of something else too. What is under the reader's pointer, nothing keeps from a script in
+ * Firefox: an event's `originalTarget` is the node in here, and leads to the rest of the tree.
  */
 export function attachClosedRoot(host: HTMLElement): ShadowRoot {
   const root = host.attachShadow({ mode: "closed" })
@@ -194,8 +196,11 @@ export function attachClosedRoot(host: HTMLElement): ShadowRoot {
       type,
       (event) => {
         if (event.isTrusted) pressed = event
+        if (event.isTrusted || type !== "click") return
         // A menu makes the click that the reader's key on an item means, while it hears of that.
-        if (event.isTrusted || type !== "click" || pressed?.eventPhase) return
+        const isOfPress =
+          pressed?.eventPhase && (event.target as Node).contains(pressed.target as Node)
+        if (isOfPress) return
         event.preventDefault()
         event.stopImmediatePropagation()
       },
@@ -292,9 +297,13 @@ function pageEnd(): number {
   return readInPagePanelLeft() ?? document.documentElement.clientWidth
 }
 
-/** What of `box` is left of where the page ends. */
+/**
+ * What of `box` is left of where the page ends. All of it where nothing is, but for what our side
+ * panel lies over: on a phone, the reader gets to what is past the layout's width by panning.
+ */
 function beforePageEnd(box: Box | null): Box | null {
-  return box && sharedBox([box, { ...box, width: pageEnd() - box.left }])
+  const before = box && sharedBox([box, { ...box, width: pageEnd() - box.left }])
+  return before ?? (readInPagePanelLeft() === null ? box : null)
 }
 
 /**
