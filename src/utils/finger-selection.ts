@@ -79,7 +79,8 @@ function continues(next: Selected, previous: Selected | null): boolean {
       (next.start < previous.start && next.end > previous.end)
     )
   }
-  // Out of a caret, only a script makes one with no finger on it.
+  // Out of a caret with no finger on it, it is taken for a script's. Firefox's "Select all" from the
+  // caret's menu looks the same.
   if (previous.range.collapsed && !next.range.collapsed) return false
   if (next.range.startContainer.getRootNode() !== previous.range.startContainer.getRootNode()) {
     return false

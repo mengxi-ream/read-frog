@@ -95,8 +95,8 @@ const DESKTOP_ONLY_FEATURES: ReadonlySet<FeatureId> = new Set([
 ])
 
 /**
- * Whether this browser lists the feature's switch. On a phone or tablet, a switch for one it can't
- * show would do nothing but turn it off on the user's other browsers, as it syncs.
+ * Whether this browser lists the feature's switch. On a phone or tablet, one for a feature with
+ * little or no use there would mostly turn it off on the user's other browsers, as it syncs.
  */
 export function hasFeatureSwitch(id: FeatureId): boolean {
   return !DESKTOP_ONLY_FEATURES.has(id) || !isPhoneOrTabletBrowser()

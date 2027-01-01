@@ -345,7 +345,7 @@ export default function FloatingButton() {
   // Locked, the tools stay out with the frog. The gear still waits for the
   // pointer to come over them: until it fades in, its place is the page's.
   const areToolsOut = isFloatingButtonLocked || isFloatingButtonExpanded || isGuideHintShown
-  // A finger doesn't bring it out of its rest, and on a phone the page's text runs under it.
+  // A finger can't hover to bring it to full, and on a phone the page's text runs under it.
   const isOpaque = isFloatingButtonExpanded || isPhone
 
   const handleFloatingButtonClick = () => {
