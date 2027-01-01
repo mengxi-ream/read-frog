@@ -60,9 +60,16 @@ function GestureItem<T extends Gesture>({
   return (
     <ConfigItem orientation="vertical" title={title} description={description}>
       <Tabs value={value} onValueChange={(next: T) => onChange(next)}>
-        <TabsList aria-label={title} className="w-full">
+        <TabsList
+          aria-label={title}
+          className="w-full max-lg:group-data-horizontal/tabs:h-auto max-lg:group-data-horizontal/tabs:min-h-8"
+        >
           {choices.map((choice) => (
-            <TabsTrigger key={choice} value={choice}>
+            <TabsTrigger
+              key={choice}
+              value={choice}
+              className="max-lg:h-auto max-lg:flex-auto max-lg:self-stretch max-lg:whitespace-normal"
+            >
               {getGestureName(choice)}
             </TabsTrigger>
           ))}
