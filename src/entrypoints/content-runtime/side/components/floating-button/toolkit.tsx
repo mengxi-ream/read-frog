@@ -80,8 +80,9 @@ export const PHONE_COLLISION_AVOIDANCE = {
  * The button above the frog that opens the Toolkit panel: every tool but the one
  * a click on the frog already does, run from its row, with a pin (on the pages
  * its button may show on) that puts it above the frog or takes it off, a grip
- * that moves it up or down there. Below them, the lock by the frog, spelled out,
- * and what a click on the frog does.
+ * that moves it up or down there. Below them, the lock, spelled out, what a click
+ * on the frog does, and on a phone the settings and hiding the button: a computer
+ * has those and the lock by the frog.
  */
 export function ToolkitButton({
   side,
