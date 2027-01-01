@@ -1,6 +1,8 @@
 import { browser } from "#imports"
+import { env } from "@/env"
+import { resolveBlogLocale } from "@/utils/blog"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
-import { i18n } from "@/utils/i18n"
+import { getUiLocale } from "@/utils/i18n"
 
 const EDGE_VERSION_RE = /Edg(?:e|A|iOS)?\/([\d.]+)/i
 const EDGE_LEGACY_VERSION_RE = /Edge\/([\d.]+)/i
@@ -51,11 +53,20 @@ function getUILang(): string {
   return uiLang || globalThis.navigator?.language || "unknown"
 }
 
+/**
+ * The address of the survey in Ribbit that asks why the extension was removed.
+ * Its questions are edited there, live, so changing them needs no release.
+ */
+const UNINSTALL_SURVEY_KEY = "uninstall"
+
 export async function setupUninstallSurvey() {
-  const surveyUrl = i18n.t("uninstallSurveyUrl")
   const browserType = import.meta.env.BROWSER
 
-  const url = new URL(surveyUrl)
+  // Nothing about the account goes in the link: the website knows who is signed
+  // in from its own cookies.
+  const path = `/${resolveBlogLocale(getUiLocale())}/survey/${UNINSTALL_SURVEY_KEY}`
+  const url = new URL(path, env.WXT_WEBSITE_URL)
+  url.searchParams.set("from", "uninstall")
   url.searchParams.set("rf_version", EXTENSION_VERSION)
   url.searchParams.set("browser_type", browserType)
   url.searchParams.set("browser_version", getBrowserVersion(browserType))
