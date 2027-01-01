@@ -2,6 +2,7 @@ import { AnchoredToastProvider } from "@/components/ui/base-ui/toast"
 import FloatingButton from "./components/floating-button"
 import PdfViewerButton from "./components/pdf-viewer-button"
 import SiteIntro from "./components/site-intro"
+import { PictureRuntime } from "./image-translation/ui/picture-runtime"
 import { MangaRuntime } from "./manga/ui/manga-runtime"
 
 // Corner toasts render in the selection UI; see ../selection/app.tsx.
@@ -13,6 +14,7 @@ export default function App({ portalContainer }: { portalContainer: HTMLElement 
       <PdfViewerButton />
       <SiteIntro />
       <MangaRuntime />
+      <PictureRuntime />
     </AnchoredToastProvider>
   )
 }

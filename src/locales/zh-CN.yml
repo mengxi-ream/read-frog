@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: 翻译“%s”
   readAloudSelection: 朗读“%s”
   showOriginal: 显示原文
+  translatePictureStandard: "普通翻译图片"
+  translatePictureAdvanced: "高级翻译图片"
 sidePanel:
   tools:
     label: "工具"
@@ -1137,6 +1139,7 @@ options:
         sidePanel: "侧边栏"
         difficultWords: "难词扫描"
         translate: "翻译网页"
+        imageTranslation: "翻译图片"
       pin: "固定到页面上"
       unpin: "从页面上取下"
       keepOnScreen:
@@ -1791,6 +1794,14 @@ options:
       forceRetranslation:
         title: 始终重新翻译
         description: 悬停翻译跳过缓存：即使该文本已有缓存也会重新翻译，并覆盖缓存结果。
+    pictures:
+      title: "图片翻译"
+      buttons:
+        title: "在图片上显示翻译按钮"
+        description: "网页翻译打开时，鼠标停在图片上，会出来两个翻译按钮。"
+      hiddenSites:
+        title: "不显示按钮的网站"
+        description: "点按钮旁边的 ×，那个网站就会加到这里。"
     translationStyle:
       title: 翻译显示样式
       description: 设置任何你想要的样式以区分翻译结果和原文
@@ -2210,6 +2221,9 @@ options:
       manga:
         title: "漫画翻译"
         description: "在漫画网站上，把漫画里的字翻成你的语言"
+      imageTranslation:
+        title: "图片翻译"
+        description: "翻译网页图片里的文字"
       inputTranslation:
         title: "输入翻译"
         description: "在任意输入框中快速连按 3 次空格键（或按你设置的快捷键），即可翻译你输入的内容"
@@ -2973,13 +2987,13 @@ manga:
       description: "登录后有免费的漫画翻译额度。"
     free:
       title: "本月的免费漫画翻译页数用完了"
-      description: "升级 Pro，漫画马上接着翻。"
-      benefit1: "每月 $1 页漫画翻译，免费版每月 $2 页"
+      description: "升级 Pro，马上接着翻。"
+      benefit1: "每月 $1 页图片和漫画翻译，免费版每月 $2 页漫画"
       benefit2: "每月约 3,000 个网页、约 200 小时视频字幕"
       benefit3: "笔记不限量，闪卡复习不限次"
       note: "每翻一页也会用掉一点内置 AI 的每周额度。还没翻的页保持原图。"
     paid:
-      title: "本月的漫画翻译页数用完了"
+      title: "本月的图片和漫画翻译页数用完了"
     pro:
       description: "Pro 每月 $1 页，$2恢复。Ultra 每月 $3 页，升级后马上接着翻。"
     ultra:
@@ -2989,7 +3003,7 @@ manga:
       title: "剩下的页数不够翻这一张"
       description: "还剩 $1 页，这张长图算 $2 页。"
     credit:
-      description: "翻译漫画也会用到这份额度，重置后可以接着翻。"
+      description: "翻译图片和漫画也会用到这份额度，重置后可以接着翻。"
   adapt:
     question: "框出来的是漫画页吗？"
     cost: "读到哪翻到哪，有字的每张至少算 1 页。"
@@ -3014,8 +3028,8 @@ manga:
       title: "漫画翻译暂时不可用"
       description: "已经先关掉了，过一会儿再开试试。"
   usage:
-    title: "漫画翻译额度"
-    description: "在漫画网站上把漫画页翻成你的语言，按页计算"
+    title: "图片和漫画翻译额度"
+    description: "网页图片和漫画页都用这份额度，按页计算"
     pools:
       free: "免费页数"
       monthly: "每月页数"
@@ -3025,3 +3039,52 @@ manga:
     resetsOn: "$1 重置"
     expiresOn: "$1 过期"
     loadError: "无法加载额度，请稍后重试。"
+imageTranslation:
+  kind:
+    standard:
+      name: "普通翻译"
+      short: "普通"
+      does: "译文写回原位，点字能看原文"
+      suits: "适合图表、截图、文档"
+    advanced:
+      name: "高级翻译"
+      short: "高级"
+      does: "整张图重画，字体和颜色跟着原图"
+      suits: "适合包装、海报、菜单"
+  working:
+    standard: "翻译中…"
+    advanced: "高级翻译中，约 10 秒"
+  hideButtons: "不再显示"
+  cancel: "取消"
+  restore: "还原"
+  close: "关闭"
+  retry: "重试"
+  list: "对照"
+  closeList: "收起"
+  useStandard: "用普通翻译"
+  note:
+    nothing: "这张图里没有要翻译的文字"
+    unsupported: "这种图片翻不了"
+    refused: "这张图的内容翻不了"
+    unreadable: "这个网站不让扩展读取图片"
+    tooLong: "这张图太长，高级翻译画不清楚"
+    failed: "没翻成"
+  picking:
+    hint: "点一张图片来翻译"
+    stop: "退出选图"
+  upgrade:
+    standard:
+      title: "翻译图片需要 Pro"
+      description: "升级 Pro，这张图马上就能翻。"
+    advanced:
+      title: "高级翻译需要 Ultra"
+      description: "高级翻译会把整张图重新画一遍，字体和颜色跟着原图，包装、海报、菜单看起来更自然。普通翻译升级 Pro 就能用。"
+      descriptionForPro: "高级翻译会把整张图重新画一遍，字体和颜色跟着原图，包装、海报、菜单看起来更自然。普通翻译你现在就能用。"
+    pages: "每月 $1 张图片和漫画翻译"
+    alreadySubscribed: "已经订阅了？"
+  toast:
+    notice: "翻译图片时，图片会发给 Google 处理"
+    buttonsHidden:
+      title: "这个网站的图片上不再显示按钮"
+      description: "想再打开，去设置的「网页」里找「图片翻译」。右键图片仍然可以翻译。"
+    inFrame: "这张图在网页里嵌着的另一个页面中，还翻不了"

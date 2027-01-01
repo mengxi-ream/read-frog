@@ -26,6 +26,8 @@ function configWith({
     sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: sidePanel },
     floatingButton: { ...DEFAULT_CONFIG.floatingButton, clickAction, order, unpinned },
     difficultWords: { ...DEFAULT_CONFIG.difficultWords, enabled: true },
+    // Not of these tests: it is there for every config that has it on.
+    imageTranslation: { ...DEFAULT_CONFIG.imageTranslation, enabled: false },
   }
 }
 
@@ -125,6 +127,7 @@ describe("getFloatingButtonTools", () => {
       "translate",
       "difficultWords",
       "sidePanel",
+      "imageTranslation",
     ])
   })
 })
@@ -135,7 +138,7 @@ describe("reorderFloatingButtonTools", () => {
     // The panel lists only what shows; translate is hidden and keeps its place.
     expect(
       reorderFloatingButtonTools(floatingButton, ["difficultWords", "sidePanel"]).order,
-    ).toEqual(["difficultWords", "sidePanel", "translate"])
+    ).toEqual(["difficultWords", "sidePanel", "translate", "imageTranslation"])
   })
 })
 

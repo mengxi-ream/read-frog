@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v162 would
  * silently change what v163 asserts.
  *
- * Delta from v162: none. v162-to-v163 only moves Anthropic's Claude Opus 4.5
- * and Alibaba's Qwen3.5 Plus, and no series here uses them; its own test
- * covers the moves.
+ * Delta from v162: `imageTranslation`, picture translation's switch in simple
+ * mode and where its buttons show, and its tool in `floatingButton.unpinned`.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -383,6 +382,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 700,
@@ -546,6 +546,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -886,6 +891,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -1049,6 +1055,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -1398,6 +1409,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -1655,6 +1667,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -1994,6 +2011,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -2157,6 +2175,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -2497,6 +2520,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -2715,6 +2739,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,

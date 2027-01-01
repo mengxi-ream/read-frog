@@ -1,7 +1,7 @@
 /**
- * What runs hover translation on the paragraph under the pointer: a single key tapped or
- * held while hovering, a long press of the mouse, or `custom`, the key combination recorded in
- * `pageTranslation.node.shortcut`.
+ * What runs hover translation on the paragraph or the picture under the pointer: a single key
+ * tapped or held while hovering, a long press of the mouse, or `custom`, the key combination
+ * recorded in `pageTranslation.node.shortcut`.
  */
 export const HOTKEYS = ["control", "alt", "shift", "backtick", "clickAndHold", "custom"] as const
 export type NodeHotkey = (typeof HOTKEYS)[number]
