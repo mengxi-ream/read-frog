@@ -30,6 +30,10 @@ export const mangaSiteRuleSchema = z.object({
   holder: z.string().optional(),
   // What the reader lays over its pages to hide the ones beside those it shows.
   curtain: z.string().optional(),
+  // For a reader that has an address for each page, and loads none of the next ones ahead: finds the
+  // link to the next page. The site is then asked for the pages ahead, each once more than the reader
+  // asks for it.
+  nextPage: z.string().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),

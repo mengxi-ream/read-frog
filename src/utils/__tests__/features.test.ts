@@ -60,14 +60,17 @@ describe("feature tree", () => {
     ])
   })
 
-  it("lists every switch but the side panel's on a phone, which has no side panel", () => {
+  it("lists every switch but the side panel's and the context menu's on a phone, which has neither", () => {
     vi.stubEnv("BROWSER", "safari")
     expect(TOP_LEVEL_FEATURES.filter(hasFeatureSwitch)).toEqual(TOP_LEVEL_FEATURES)
     vi.stubGlobal("navigator", {
       userAgent:
         "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile Safari/605.1.15",
     })
-    expect(TOP_LEVEL_FEATURES.filter((id) => !hasFeatureSwitch(id))).toEqual(["sidePanel"])
+    expect(TOP_LEVEL_FEATURES.filter((id) => !hasFeatureSwitch(id))).toEqual([
+      "sidePanel",
+      "contextMenu",
+    ])
   })
 
   it("has a parent for every dotted id", () => {

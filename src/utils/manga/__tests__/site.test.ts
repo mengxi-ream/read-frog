@@ -18,6 +18,12 @@ function patternsOf(rule: Pick<SiteRule, "matches">): string[] {
   return Array.isArray(rule.matches) ? rule.matches : [rule.matches]
 }
 
+/** What a site shows in a page's place to a reader who has seen too much of it. */
+const LIMIT_SIGNS = [
+  ["e-hentai.org", "https://ehgt.org/g/509.gif"],
+  ["exhentai.org", "https://exhentai.org/img/509.gif"],
+] as const
+
 /** Where a wildcard inside a host leads: every site the rule means. */
 const WILDCARD_HOSTS: Record<string, string[]> = {
   "seiga.nicovideo.*": ["seiga.nicovideo.jp"],
@@ -79,8 +85,8 @@ describe("the manga site list", () => {
     const probe = document.createDocumentFragment()
     const invalid: string[] = []
     for (const siteRule of MANGA_SITE_RULES) {
-      const { images, rightToLeft, holder, curtain } = siteRule.manga!
-      for (const selector of [...images, rightToLeft, holder, curtain]) {
+      const { images, rightToLeft, holder, curtain, nextPage } = siteRule.manga!
+      for (const selector of [...images, rightToLeft, holder, curtain, nextPage]) {
         if (selector === undefined) continue
         try {
           probe.querySelector(selector)
@@ -170,6 +176,22 @@ it.each([
   ],
   ["https://takecomic.jp/episodes/some-episode", "https://takecomic.jp/series/some-series"],
   ["https://ac.qq.com/ComicView/index/id/1/cid/1", "https://ac.qq.com/Comic/comicInfo/id/1"],
+  [
+    "https://manhua.zaimanhua.com/view/some-work/1/2",
+    "https://manhua.zaimanhua.com/details/some-work",
+  ],
+  ["https://www.zaimanhua.com/view/some-work/1/2", "https://www.zaimanhua.com/info/some-work.html"],
+  [
+    "https://www.2026copy.com/comic/some-work/chapter/some-chapter",
+    "https://www.2026copy.com/comic/some-work",
+  ],
+  // These answer without the `www.` too, and don't send the reader on.
+  ["https://zaimanhua.com/view/some-work/1/2", "https://zaimanhua.com/info/some-work.html"],
+  [
+    "https://2026copy.com/comic/some-work/chapter/some-chapter",
+    "https://2026copy.com/comic/some-work",
+  ],
+  ["https://manhuaren.com/m1/", "https://manhuaren.com/"],
   [
     "https://bs.web-viewer.honto.jp/some-book/clipstudioreader_hybrid/index.php?cgi=some-cgi",
     "https://bs.web-viewer.honto.jp/some-book/",
@@ -281,6 +303,129 @@ describe("the pages in a reader", () => {
         html: `<a href="/Comic/comicInfo/id/1"><img src="/cover.jpg"></a>`,
       },
     },
+    ...["e-hentai.org", "exhentai.org"].map((site) => ({
+      site,
+      chapter: `https://${site}/s/0123456789/1-2`,
+      reader: `<div id="i1" class="sni"><div id="i2"><div class="sn">
+        <a id="prev" href="https://${site}/s/9876543210/1-1"><img src="https://ehgt.org/g/p.png"></a>
+        <a id="next" href="https://${site}/s/0a1b2c3d4e/1-3"><img src="https://ehgt.org/g/n.png"></a></div></div>
+        <div id="i3"><a href="https://${site}/s/0a1b2c3d4e/1-3"><img id="img" data-page src="/h/1/2.webp"></a></div></div>`,
+      elsewhere: {
+        url: `https://${site}/g/1/0123456789/`,
+        html: `<div id="gdt"><a href="https://${site}/s/9876543210/1-1"><img src="https://ehgt.org/1.webp"></a></div>`,
+      },
+    })),
+    ...LIMIT_SIGNS.map(([site, sign]) => ({
+      site: `${site}, once the reader has seen too much of it`,
+      chapter: `https://${site}/s/0123456789/1-2`,
+      reader: `<div id="i3"><img data-page id="img" src="/h/1/2.webp"></div>`,
+      elsewhere: {
+        url: `https://${site}/s/0123456789/1-2`,
+        html: `<div id="i3"><img id="img" src="${sign}"></div>`,
+      },
+    })),
+    {
+      site: "comickz.co.uk",
+      chapter: "https://comickz.co.uk/comic/some-work/abc-chapter-1-en",
+      reader: `<div class="overflow-auto select-none"><img class="chapter" data-page src="/1.webp"></div>
+        <div class="overflow-auto select-none"><img class="chapter" data-page src="/2.webp"></div>
+        <a href="/advert"><img src="/images/ads/advert.png"></a>`,
+      elsewhere: {
+        url: "https://comickz.co.uk/comic/some-work",
+        html: `<a href="/comic/some-work/cover"><img class="select-none" src="/cover.webp"></a>`,
+      },
+    },
+    {
+      site: "comickz.co.uk, with one page at a time",
+      chapter: "https://comickz.co.uk/comic/some-work/abc-chapter-1-en",
+      reader: `<div class="images-reader-container"><div class="min-h-screen" id="scrollTo">
+        <div class="!invisible absolute top-0 h-0"><div class="overflow-auto select-none">
+        <div class="m-auto flex justify-center relative"><img class="object-fill" src="/1.webp"></div></div></div>
+        <div class=""><div class="overflow-auto select-none">
+        <div class="m-auto flex justify-center relative"><img class="object-fill" data-page src="/2.webp"></div></div></div>
+        </div></div>`,
+      elsewhere: {
+        url: "https://comickz.co.uk/home",
+        html: `<div class="overflow-auto"><div class="relative"><img src="/cover.webp"></div></div>`,
+      },
+    },
+    {
+      site: "www.manhuaren.com",
+      chapter: "https://www.manhuaren.com/m1/",
+      reader: `<div class="view-main-1 readForm" id="cp_img"><img class="lazy" data-page src="/1_2437.jpg"></div>
+        <div class="guide"><img src="/images/mobile/guide-2.png"></div>
+        <div id="tc-cover-wrap"><div class="cover-img-con"><img class="mask-img" src="/dm5_win_1.jpg"></div></div>`,
+      elsewhere: {
+        url: "https://www.manhuaren.com/manhua-some-work/",
+        html: `<div class="detail-main"><img class="detail-main-cover" src="/cover.jpg"></div>`,
+      },
+    },
+    {
+      site: "www.manhuaren.com, between two pages",
+      chapter: "https://www.manhuaren.com/m1/",
+      reader: `<div class="readForm" id="cp_img"><img src="/images/m/mshowmanga/page_default_img.png">
+        <img class="lazy" data-page src="/2_8841.jpg"></div>`,
+      elsewhere: {
+        url: "https://www.manhuaren.com/m1-end/",
+        html: `<div class="view-end"><img src="/cover.jpg"></div>`,
+      },
+    },
+    {
+      site: "www.manhuagui.com",
+      chapter: "https://www.manhuagui.com/comic/1/2.html",
+      reader: `<div class="gg_N"><img src="/advert.jpg"></div>
+        <table><tbody><tr><td id="tbBox"><div id="mangaBox">
+        <img id="mangaFile" class="mangaFile" data-tag="mangaFile" data-page src="/0001.jpg.webp"></div>
+        <div id="imgLoading"><img src="/images/loading.gif"></div></td></tr></tbody></table>`,
+      elsewhere: {
+        url: "https://www.manhuagui.com/comic/1/",
+        html: `<p class="hcover"><img src="/cover.jpg"></p>`,
+      },
+    },
+    {
+      site: "www.manhuagui.com, a page under the other",
+      chapter: "https://www.manhuagui.com/comic/1/2.html",
+      reader: `<table><tbody><tr><td id="tbBox"><div id="mangaMoreBox">
+        <img data-tag="mangaFile" data-page src="/0001.jpg.webp"><p class="img_info">(1/17)</p>
+        <img data-tag="mangaFile" data-page src="/0002.jpg.webp"><p class="img_info">(2/17)</p></div>
+        <div class="loading-box" id="loading"><img src="/images/sloading.gif"></div></td></tr></tbody></table>`,
+      elsewhere: {
+        url: "https://www.manhuagui.com/list/japan/",
+        html: `<a class="bcover" href="/comic/1/"><img src="/cover.jpg"></a>`,
+      },
+    },
+    {
+      site: "m.manhuagui.com",
+      chapter: "https://m.manhuagui.com/comic/1/2.html",
+      reader: `<div class="manga-box" id="manga"><div class="manga-loading" id="loading"></div>
+        <img data-page src="/0001.jpg.webp"></div><div class="sitemaji_banner"><img src="/advert.jpg"></div>`,
+      elsewhere: {
+        url: "https://m.manhuagui.com/comic/1/",
+        html: `<div class="cont-list"><div class="thumb"><img src="/cover.jpg"></div></div>`,
+      },
+    },
+    {
+      site: "manhua.zaimanhua.com",
+      chapter: "https://manhua.zaimanhua.com/view/some-work/1/2",
+      reader: `<div class="user_bar"><img src="/avatar.png"></div>
+        <div class="comic_wraCon autoHeight"><div class="scrollbar-demo-item"><img data-page src="/01.jpg"></div></div>
+        <div class="hotrmbox"><a href="/details/3"><img src="/cover.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://manhua.zaimanhua.com/details/1",
+        html: `<div class="anim_intro_ptext"><a href="/view/some-work/1/2"><img src="/cover.jpg"></a></div>`,
+      },
+    },
+    {
+      site: "www.2026copy.com",
+      chapter: "https://www.2026copy.com/comic/some-work/chapter/some-chapter",
+      reader: `<ul class="comicContent-list comic-size-1"><li><img class="lazyloaded" data-page src="/1.jpg.c1500x.jpg"></li>
+        <li><img class="lazyload" src="https://s3.example/static/websitefree/jpg/loading.jpg"></li></ul>
+        <div class="comicContainerAds"><a href="/advert"><img src="/advert.jpg"></a></div>`,
+      elsewhere: {
+        url: "https://www.2026copy.com/comic/some-work",
+        html: `<div class="comicParticulars-left-img"><img class="lazyloaded" src="/cover.jpg"></div>`,
+      },
+    },
   ])("$site: finds its pages and nothing else", ({ chapter, reader, elsewhere }) => {
     const pagesAt = (url: string, html: string) => {
       const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
@@ -348,6 +493,25 @@ it.each([
   document.body.replaceChildren()
 })
 
+it.each(["https://e-hentai.org/s/0123456789/1-2", "https://exhentai.org/s/0123456789/1-2"])(
+  "knows where the reader links to the next page: %s",
+  (url) => {
+    const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
+    document.body.innerHTML = `<a id="prev" href="/s/9876543210/1-1"></a><a id="next" href="/s/0a1b2c3d4e/1-3"></a>`
+    expect(document.querySelector(site!.nextPage!)?.getAttribute("href")).toBe("/s/0a1b2c3d4e/1-3")
+    document.body.replaceChildren()
+  },
+)
+
+// 1.72.3 and older skip these sites' own rule, for the `nextPage` in it: they have the sites only by
+// the rule that covers many others.
+it.each(LIMIT_SIGNS)("%s: 1.72.3 doesn't take its limit sign for a page either", (host, sign) => {
+  const rules = RAW_RULES.flatMap((rule) => parseRemoteSiteRule(rule, "1.72.3") ?? [])
+  const site = resolveMangaSite(`https://${host}/s/0123456789/1-2`, rules, [], [])!
+  expect(site.nextPage).toBeNull()
+  expect(site.ignoreSources.filter((source) => sign.includes(source))).not.toEqual([])
+})
+
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
 it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovideo.jp/watch/mg1"])(
   "is a canvas site where Nico Nico Manga is now: %s",
@@ -405,6 +569,7 @@ describe("resolveMangaSite", () => {
       rightToLeft: ".horizontal",
       holder: "#reader",
       curtain: ".curtain",
+      nextPage: "a.next",
     },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
@@ -425,6 +590,7 @@ describe("resolveMangaSite", () => {
       rightToLeft: "body.rtl,.horizontal",
       holder: ".row,#reader",
       curtain: ".curtain",
+      nextPage: "a.next",
       ignoreSources: ["loading.gif"],
     })
   })

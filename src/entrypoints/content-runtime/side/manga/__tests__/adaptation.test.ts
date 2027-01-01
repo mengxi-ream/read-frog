@@ -147,6 +147,7 @@ const BROKEN_RULE: MangaSite = {
   rightToLeft: null,
   holder: null,
   curtain: null,
+  nextPage: null,
   ignoreSources: [],
 }
 
@@ -807,6 +808,162 @@ describe("in the other tabs that are open", () => {
     await storage.setItem(ADAPTED_SITES_KEY, ["other.example/*"])
     await vi.advanceTimersByTimeAsync(0)
     expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+  })
+})
+
+describe("a no, where another tab of the site says yes", () => {
+  const no = () => question()!.data!.secondaryActions[0]!.onClick()
+  const otherTabSaysYes = async () => {
+    await storage.setItem(ADAPTED_SITES_KEY, [SHAPE])
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const readOn = async () => {
+    for (let i = 0; i < 4; i++) {
+      look()
+      await vi.advanceTimersByTimeAsync(3000)
+    }
+  }
+  const show = (visibilityState: DocumentVisibilityState) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(visibilityState)
+    document.dispatchEvent(new Event("visibilitychange"))
+  }
+
+  describe.each([
+    [
+      "on a site of the reader's list",
+      () => (config = settings({ autoTranslatePatterns: [window.location.hostname] })),
+    ],
+    [
+      "where manga translation is on in the tab",
+      () => (tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }),
+    ],
+  ])("%s", (_, setUp) => {
+    beforeEach(() => {
+      setUp()
+      setupUrlChangeListener()
+    })
+
+    /**
+     * The reader is asked for a while, says no, and another tab says yes, before that or after.
+     * They are at that tab meanwhile, and come back.
+     */
+    async function sayNo(order: string) {
+      const controller = await ask()
+      await readOn()
+      if (order === "before") await otherTabSaysYes()
+      no()
+      await readOn()
+      show("hidden")
+      if (order === "after") await otherTabSaysYes()
+      await readOn()
+      expect(sent()).toEqual([])
+      show("visible")
+      await readOn()
+      return controller
+    }
+
+    it.each(["before", "after"])("sends nothing, with the yes %s the no", async (order) => {
+      const controller = await sayNo(order)
+      expect(sent()).toEqual([])
+      expect(controller.getSnapshot()).toMatchObject({ available: false, pages: [] })
+      expect(question()).toBeUndefined()
+    })
+
+    it.each(["before", "after"])(
+      "asks again at the reader's click, with the yes %s the no",
+      async (order) => {
+        const controller = await sayNo(order)
+        await controller.setEnabledFromPopup(true)
+        await readOn()
+        expect(question()!.title).toBe("manga.adapt.question")
+        expect(sent()).toEqual([])
+        question()!.actionProps!.onClick()
+        await readOn()
+        expect(sentNames()).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
+        // The site adds something, and the pages are looked for anew.
+        document.body.append(document.createElement("p"))
+        await readOn()
+        expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+      },
+    )
+
+    it.each(["before", "after"])(
+      "starts by itself on the next chapter, with the yes %s the no",
+      async (order) => {
+        await sayNo(order)
+        window.history.pushState(null, "", "/read/some-title/13")
+        chapter("131.jpg", "132.jpg")
+        await readOn()
+        expect(sentNames()).toEqual(["131.jpg", "132.jpg"])
+
+        const before = sent().length
+        window.history.back()
+        await vi.advanceTimersByTimeAsync(100)
+        chapter("1.jpg", "2.jpg")
+        await readOn()
+        expect(window.location.pathname).toBe(CHAPTER)
+        expect(sent()).toHaveLength(before)
+      },
+    )
+
+    it.each(["/read/some-title/12?page=2", "/read/some-title/12/2", "/read/some-title/12#3"])(
+      "sends nothing either once the reader has turned the page, to %s",
+      async (address) => {
+        await sayNo("neither")
+        window.history.pushState(null, "", address)
+        await otherTabSaysYes()
+        await readOn()
+        expect(sent()).toEqual([])
+      },
+    )
+  })
+
+  it("starts the next chapter of a listed site only as the reader looks at it", async () => {
+    config = settings({ autoTranslatePatterns: [window.location.hostname] })
+    setupUrlChangeListener()
+    await ask()
+    await readOn()
+    no()
+    show("hidden")
+    await otherTabSaysYes()
+    window.history.pushState(null, "", "/read/some-title/13")
+    chapter("131.jpg", "132.jpg")
+    await readOn()
+    expect(sent()).toEqual([])
+    show("visible")
+    await readOn()
+    expect(sentNames()).toEqual(["131.jpg", "132.jpg"])
+  })
+
+  it("holds at the address that a single-page app went on to unheard", async () => {
+    tabMemory = { ...EMPTY_MANGA_TAB_MEMORY, on: window.location.hostname }
+    window.history.replaceState(null, "", "/viewer?id=7")
+    await ask()
+    window.history.pushState(null, "", "/viewer?id=8")
+    no()
+    await storage.setItem(ADAPTED_SITES_KEY, [`${window.location.host}/viewer?id`])
+    await readOn()
+    expect(sent()).toEqual([])
+  })
+
+  it("sends nothing where it was on already as a single-page app came to the address", async () => {
+    setupUrlChangeListener()
+    const controller = await adapt()
+    const before = sent().length
+    window.history.pushState(null, "", "/viewer?id=7")
+    chapter("71.jpg", "72.jpg")
+    await controller.setEnabledFromPopup(true)
+    await readOn()
+    no()
+    await storage.setItem(ADAPTED_SITES_KEY, [`${window.location.host}/viewer?id`])
+    await readOn()
+    expect(sent()).toHaveLength(before)
+
+    // Only the parameters change, which no event tells of.
+    window.history.pushState(null, "", "/viewer?id=8")
+    chapter("81.jpg", "82.jpg")
+    await readOn()
+    expect(sentNames().slice(before)).toEqual(["81.jpg", "82.jpg"])
   })
 })
 

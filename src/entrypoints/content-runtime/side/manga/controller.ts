@@ -31,6 +31,7 @@ import {
   ADAPTED_SITES_KEY,
   addressShapes,
   areOfOneSite,
+  chapterAddress,
   readAdaptedSites,
   shapesToKeep,
 } from "@/utils/manga/adapted-sites"
@@ -50,6 +51,7 @@ import {
   PRINT_KEY,
   wasHurried,
 } from "./capture"
+import { NextPages } from "./next-pages"
 import { MangaPageOverlay } from "./overlay"
 import { coveredPages, isShown, ownSize } from "./page-geometry"
 import {
@@ -406,6 +408,14 @@ export class MangaController {
   private stopHearingKept: (() => void) | undefined
   /** The shapes of `url`. */
   private shapes: readonly string[] = []
+  /** The chapter of `url` (`chapterAddress`). */
+  private chapter = ""
+  /**
+   * The chapters where the reader said no since the document was loaded. A yes in another tab adds
+   * their shape to `adapted`, and must start nothing here: they have answered for these. A yes to a
+   * question asked here forgets them all (`adapt`).
+   */
+  private readonly declined = new Set<string>()
   /** The shape of the address the reader is being asked about. */
   private asking: string | null = null
   /** Those the reader said yes to, of an address none of whose pages is translated yet. */
@@ -430,11 +440,12 @@ export class MangaController {
    */
   private readonly ahead = new Map<string, Picture>()
   private readonly loaded = new LoadedPictures(() => this.onLoadedAhead())
-  /** The next pages are looked for among what the site has loaded: too few are in the document. */
+  private readonly nextPages = new NextPages(() => this.onLoadedAhead())
+  /** The next pages are looked for past those in the document: too few are there. */
   private looksPast = false
   /**
    * By `pictureId`, the key by which each picture that `picturesAhead` found, and each page it found
-   * them for, was first known.
+   * them for, was first known, also where the page shows it by another address (`recognize`).
    */
   private readonly firstKeys = new Map<string, string>()
   /**
@@ -579,6 +590,7 @@ export class MangaController {
     }
     this.url = href
     this.shapes = addressShapes(href)
+    this.chapter = chapterAddress(href)
     // What was said of the last address isn't true of this one. A question is about all addresses of
     // its shape: a chapter's next page, and other chapters too.
     if (this.asking === null) {
@@ -596,8 +608,12 @@ export class MangaController {
     if (!isPicked) this.forgetPick()
     // Before the server has let the account in: what the site clears from the browser's list till
     // then would never be heard of.
-    if (site) this.loaded.watch()
-    else this.loaded.stop()
+    if (site) {
+      this.loaded.watch()
+    } else {
+      this.loaded.stop()
+      this.nextPages.stop()
+    }
     if (!site || !this.allowed) {
       this.stopWatching()
       this.forgetAhead()
@@ -756,7 +772,7 @@ export class MangaController {
     else this.onLoadedAhead()
   }
 
-  /** The site loaded a picture that may be one of the next pages. */
+  /** A picture that may be one of the next pages has loaded, or another page may be asked for. */
   private onLoadedAhead() {
     if (!this.looksPast) return
     // Or it is on the page that comes in now. Until a scan finds that page, the picture counts as
@@ -795,7 +811,9 @@ export class MangaController {
       // The reader has to stay on a page they turned to as on one they scrolled to.
       if (turned) this.awaitStay()
     }
-    if (!look || !this.showing || !this.isUntried(page)) return
+    if (!look) return
+    this.recognize(page)
+    if (!this.showing || !this.isUntried(page)) return
     if (!this.showKept(page)) this.lookAgain()
   }
 
@@ -1000,6 +1018,7 @@ export class MangaController {
         page = this.addPage(element)
         // Translated before the reader turned to it, it needs no wait for them to stay.
         const isNamed = page.key !== null && isLoaded(element)
+        if (isNamed) this.recognize(page)
         if (this.showing && isNamed && this.isUntried(page)) this.showKept(page)
         changed = true
       } else if (!(element instanceof HTMLCanvasElement) && pageKey(element) !== page.key) {
@@ -1048,7 +1067,7 @@ export class MangaController {
     const pointedAt = this.ruledPictures(site).filter((element) => this.isCandidate(element, site))
     const ruled = withoutCovers(new Set(pointedAt), (picture) => this.isPageSize(picture))
     // The pages that a rule says are drawn or cut aren't pictures to pick, there yet or not.
-    const mayPick = !site.canvas && !site.strips && this.mayBePicked()
+    const mayPick = !site.canvas && !site.strips && this.mayBePicked() && !this.isDeclined()
     if (!mayPick || [...ruled].some((picture) => this.isPageSize(picture))) {
       this.forgetPick()
       return ruled
@@ -1056,15 +1075,32 @@ export class MangaController {
     return this.pickPages(site)
   }
 
-  /** Whether the address is one whose pages are picked where the site's rules find none. */
+  /**
+   * Whether the address is one whose pages are picked where the site's rules find none. It is true
+   * as well where the reader said no on a site that is kept: what picks has to ask `isDeclined` too.
+   */
   private mayBePicked(): boolean {
     if (!this.config || !isFeatureOn(this.config, "manga")) return false
-    return this.isAdapted() || this.asking !== null
+    return this.hasAdaptedShape() || this.asking !== null
+  }
+
+  /**
+   * The reader said no to what would be picked here. On a site that is kept the page is watched all
+   * the same: only the tick notices a single-page app that goes on to another chapter by nothing but
+   * the parameters of its address (host/listen.ts).
+   */
+  private isDeclined(): boolean {
+    return this.asking === null && this.declined.has(this.chapter)
   }
 
   /** The reader said of this address, or of one like it, that what was picked are its pages. */
-  private isAdapted(): boolean {
+  private hasAdaptedShape(): boolean {
     return this.shapes.some((shape) => this.adapted.has(shape))
+  }
+
+  /** `hasAdaptedShape`, and the reader didn't say no to this very chapter. */
+  private isAdapted(): boolean {
+    return this.hasAdaptedShape() && !this.declined.has(this.chapter)
   }
 
   private forgetPick() {
@@ -1250,6 +1286,8 @@ export class MangaController {
    */
   private async checkRestore() {
     if (this.restoreChecked || this.enabled) return
+    // The reader is only asked yet whether these are pages: turned on now, it would stay on after a no.
+    if (this.asking !== null) return
     this.restoreChecked = true
     this.listChecked ||= this.listedAs.length > 0
     const memory = await sendMessage("getMangaTabMemory").catch(() => null)
@@ -1600,6 +1638,8 @@ export class MangaController {
     const wanted = new Map<Picture, number>()
     const ordered = this.orderedPages().filter((page) => !page.skipped)
     const onScreen = ordered.filter((page) => page.onScreen)
+    // The browser may tell that a picture is there before its `load` does (`onPicture`).
+    for (const page of onScreen) this.recognize(page)
     let next: number
     if (onScreen.length > 0) {
       this.noneShownSince = null
@@ -1639,7 +1679,8 @@ export class MangaController {
 
   /**
    * The pictures of the pages after `known` that the site has loaded and doesn't show, the next one
-   * first. No page is asked of the site that it hasn't loaded by itself.
+   * first. The site is asked for none it hasn't loaded by itself, but where its rule says so
+   * (`nextPages`).
    */
   private picturesAhead(known: Page[]): Picture[] {
     const { site } = this
@@ -1691,10 +1732,15 @@ export class MangaController {
     )
     // One that is no step away is a copy of the page on screen, and tells nothing of the others.
     const hasNumbers = hidden.some((image) => (steps.get(image) ?? 0) !== 0)
-    const found =
+    const onPage =
       numbered.length > 0 || hasNumbers
         ? numbered
         : this.nextInOrder(hidden, shown, isPageSize).filter(isPageAfter)
+    // Safari counts what `nextPages` has loaded among what the site has: to go by that where the
+    // files are numbered would end at the last one asked for.
+    const found = site.nextPage
+      ? this.nextPages.after(shown, site, PAGES_AHEAD).filter(isPageAfter)
+      : onPage
     if (found.length === 0) return []
     for (const name of [...known.map((page) => page.key), ...found.map(pageKey)]) {
       if (name === null || this.firstKeys.has(pictureId(name))) continue
@@ -1741,6 +1787,17 @@ export class MangaController {
    */
   private keptAs(key: string): string {
     return this.firstKeys.get(pictureId(key)) ?? key
+  }
+
+  /**
+   * A page whose picture was found ahead of the reader may show it by another address by now: it goes
+   * by the one it was found by.
+   */
+  private recognize({ element, key }: Page) {
+    if (!this.site?.nextPage || !(element instanceof HTMLImageElement)) return
+    if (key === null || this.firstKeys.has(pictureId(key))) return
+    const found = this.nextPages.find(element, this.site)
+    if (found) this.firstKeys.set(pictureId(key), this.keptAs(pageKey(found)!))
   }
 
   private everyPicture(): Picture[] {
@@ -1856,8 +1913,10 @@ export class MangaController {
     const pages = [...this.pages.values()]
     for (const [key, picture] of rest) {
       // Of a chapter that the reader left. Out of the document alone doesn't tell: a site may take
-      // the address off a page as soon as the reader is some pages on.
+      // the address off a page as soon as the reader is some pages on. One that has an address for
+      // each page may have each of its files in a folder of its own.
       const isLeft =
+        !this.site.nextPage &&
         pages.length > 0 &&
         !inDocument.has(pictureId(key)) &&
         !pages.some((page) => areTogether(page.key, key))
@@ -2475,6 +2534,7 @@ export class MangaController {
 
   private adapt(shape: string) {
     if (this.asking !== shape) return
+    this.declined.clear()
     this.unproven = shapesToKeep(this.url)
     for (const other of this.unproven) this.adapted.add(other)
     this.isSettled = true
@@ -2494,6 +2554,8 @@ export class MangaController {
   private decline(shape: string) {
     if (this.asking !== shape) return
     this.reportAdaptation("declined")
+    // Not by `url`: a move within a single-page app may not have been noticed yet.
+    this.declined.add(chapterAddress(window.location.href))
     this.stopAsking()
     this.leavePicked()
   }
@@ -2589,6 +2651,7 @@ export class MangaController {
     this.stopAsking()
     this.stopWatching()
     this.loaded.stop()
+    this.nextPages.stop()
     this.forgetAhead()
     for (const page of [...this.pages.values()]) this.removePage(page)
     this.site = null

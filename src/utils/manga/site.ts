@@ -27,6 +27,8 @@ export interface MangaSite {
   holder: string | null
   /** Finds what the site hides the pages with that are beside those it shows. */
   curtain: string | null
+  /** Finds the link to the next page, where the site is to be asked for the pages ahead. */
+  nextPage: string | null
   /** A picture whose address contains one of these is a placeholder. */
   ignoreSources: string[]
 }
@@ -58,6 +60,7 @@ export function resolveMangaSite(
   const rightToLeft = new Set<string>()
   const holder = new Set<string>()
   const curtain = new Set<string>()
+  const nextPage = new Set<string>()
   const ignoreSources = new Set<string>()
   let canvas = false
   let strips = false
@@ -70,6 +73,7 @@ export function resolveMangaSite(
     add(rule.manga!.rightToLeft ?? "", rightToLeft)
     add(rule.manga!.holder ?? "", holder)
     add(rule.manga!.curtain ?? "", curtain)
+    add(rule.manga!.nextPage ?? "", nextPage)
     for (const source of rule.manga!.ignoreSources ?? []) {
       if (source) ignoreSources.add(source)
     }
@@ -85,6 +89,7 @@ export function resolveMangaSite(
     rightToLeft: [...rightToLeft].join(",") || null,
     holder: [...holder].join(",") || null,
     curtain: [...curtain].join(",") || null,
+    nextPage: [...nextPage].join(",") || null,
     ignoreSources: [...ignoreSources],
   }
 }
