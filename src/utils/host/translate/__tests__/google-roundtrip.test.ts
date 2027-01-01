@@ -22,12 +22,10 @@ const RUN_PLACEHOLDER_SPLIT_REGEX = /(<span data-read-frog-run="\d+"><\/span>)/
 
 function simulateTranslateText(text: string): string {
   const withoutBogusTag = text.replace(/<[a-z][\s\S]*$/i, "")
-  return (
-    escapeText(decodeHTML(withoutBogusTag))
-      // Newlines are HTML whitespace to the parser.
-      .replace(/[^\S\r\n]*[\r\n]\s*/g, " ")
-      .replace(/-{3,}/g, " -  - ")
-  )
+  return escapeText(decodeHTML(withoutBogusTag))
+    // Newlines are HTML whitespace to the parser.
+    .replace(/[^\S\r\n]*[\r\n]\s*/g, " ")
+    .replace(/-{3,}/g, " -  - ")
 }
 
 function simulateTranslateHtmlEndpoint(requestText: string): string {
@@ -35,24 +33,22 @@ function simulateTranslateHtmlEndpoint(requestText: string): string {
     .split(LINE_BREAK_MARKER)
     .map((segment) => {
       const parts = segment.split(RUN_PLACEHOLDER_SPLIT_REGEX)
-      return (
-        parts
-          .map((part, index) => {
-            // Odd parts are placeholders: kept, with a space the model adds.
-            if (index % 2 === 1) return `${part} `
-            const translated = simulateTranslateText(part)
-            // Text next to a placeholder loses its own spacing.
-            if (index === 0) return parts.length > 1 ? translated.trimEnd() : translated
-            return index === parts.length - 1 ? translated.trimStart() : translated.trim()
-          })
-          .join("")
-          // Leading indentation is HTML whitespace to the parser.
-          .replace(/^[ \t]+/, "")
-          // The model eats leading list dashes (live-observed on x.com bullets;
-          // a bullet-only segment "- " comes back as a bare "-").
-          .replace(/^[-–—•·▪◦‣⁃*][ \t]+(?=[^ \t])/, "")
-          .replace(/^[-–—•·▪◦‣⁃*][ \t]+$/, "-")
-      )
+      return parts
+        .map((part, index) => {
+          // Odd parts are placeholders: kept, with a space the model adds.
+          if (index % 2 === 1) return `${part} `
+          const translated = simulateTranslateText(part)
+          // Text next to a placeholder loses its own spacing.
+          if (index === 0) return parts.length > 1 ? translated.trimEnd() : translated
+          return index === parts.length - 1 ? translated.trimStart() : translated.trim()
+        })
+        .join("")
+        // Leading indentation is HTML whitespace to the parser.
+        .replace(/^[ \t]+/, "")
+        // The model eats leading list dashes (live-observed on x.com bullets;
+        // a bullet-only segment "- " comes back as a bare "-").
+        .replace(/^[-–—•·▪◦‣⁃*][ \t]+(?=[^ \t])/, "")
+        .replace(/^[-–—•·▪◦‣⁃*][ \t]+$/, "-")
     })
     .join(LINE_BREAK_MARKER)
 }
