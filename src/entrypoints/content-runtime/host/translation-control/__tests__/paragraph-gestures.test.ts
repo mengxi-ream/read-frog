@@ -2,7 +2,7 @@
 import type { Config } from "@/types/config/config"
 import type { ParagraphGesture } from "@/types/config/translate"
 import type { Point } from "@/types/dom"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { registerParagraphGestures } from "../paragraph-gestures"
@@ -69,6 +69,86 @@ describe("registerParagraphGestures", () => {
     mocks.taps.onTap!(taps)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
     expect(onTrigger.mock.calls[0]![0]).toBe(paragraph)
+  })
+
+  describe("with no finger on a paragraph", () => {
+    // jsdom lays nothing out.
+    const layOut = (
+      boxes: Record<string, [x: number, y: number, width: number, height: number]>,
+    ) => {
+      for (const [selector, box] of Object.entries(boxes)) {
+        const rect = new DOMRect(...box)
+        document.querySelector(selector)!.getBoundingClientRect = () => rect
+      }
+    }
+    async function tap(points: Point[]) {
+      const onTrigger = vi.fn<(block: Element, config: Config) => void>()
+      stop = registerParagraphGestures({
+        getConfig: async () => configWith("twoFingerTap"),
+        onTrigger,
+      })
+      mocks.taps.onTap!(points)
+      await new Promise((resolve) => setTimeout(resolve))
+      return onTrigger.mock.calls.map(([block]) => block.id)
+    }
+
+    beforeEach(() => {
+      document.body.innerHTML = `<nav id="menu"><p id="closed">Menu</p></nav>
+        <article><a><h1 id="title">Night trains</h1></a><section><p id="one">One.</p><p id="two">Two.</p></section></article>`
+      layOut({
+        article: [20, 0, 360, 700],
+        nav: [-300, 0, 300, 700],
+        "#closed": [-300, 0, 300, 700],
+        section: [20, 100, 360, 300],
+        "#title": [20, 20, 360, 40],
+        "#one": [20, 100, 360, 80],
+        "#two": [20, 200, 360, 200],
+      })
+      mocks.blockAt.mockReturnValue(document.body)
+      layOut({ body: [0, 0, 400, 800] })
+      document.elementFromPoint = (x, y) =>
+        [...document.querySelectorAll("p, h1")].find((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect()
+          return x >= 0 && x >= left && x <= right && y >= top && y <= bottom
+        }) ?? document.body
+    })
+
+    it.each([
+      [
+        "between two paragraphs",
+        [
+          { x: 100, y: 187 },
+          { x: 180, y: 192 },
+        ],
+        ["one"],
+      ],
+      [
+        "beside one, with a closed menu nearer",
+        [
+          { x: 9, y: 300 },
+          { x: 8, y: 340 },
+        ],
+        ["two"],
+      ],
+      [
+        "under a heading in a link",
+        [
+          { x: 100, y: 65 },
+          { x: 180, y: 70 },
+        ],
+        ["title"],
+      ],
+      [
+        "far from any",
+        [
+          { x: 100, y: 500 },
+          { x: 180, y: 520 },
+        ],
+        [],
+      ],
+    ])("translates the nearest or nothing, never all: %s", async (_, points, translated) => {
+      expect(await tap(points)).toEqual(translated)
+    })
   })
 
   it("follows a change made on the settings page while this page was behind it", async () => {

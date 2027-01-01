@@ -4,22 +4,108 @@ import type { Point } from "@/types/dom"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import { isFeatureOn } from "@/utils/features"
+import {
+  isHTMLElement,
+  isShallowInlineHTMLElement,
+  isTextNode,
+  isTranslatedWrapperNode,
+} from "@/utils/host/dom/filter"
 import { findNearestAncestorBlockNodeAt } from "@/utils/host/dom/find"
 import { watchTaps } from "./touch-taps"
 
+/** Reaches from the middle of a gap between two paragraphs, or from the page's margin. */
+const PARAGRAPH_REACH_PX = 32
+
+interface NearParagraph {
+  block: Element
+  distance: number
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max)
+}
+
+function getDistance({ x, y }: Point, box: DOMRect): number {
+  return Math.hypot(x - clamp(x, box.left, box.right), y - clamp(y, box.top, box.bottom))
+}
+
+/** Not in a menu that is closed beside the screen, or over the page where it isn't seen. */
+function isShownNear({ x, y }: Point, box: DOMRect, block: Element): boolean {
+  const root = block.getRootNode() as Document | ShadowRoot
+  const hit = root.elementFromPoint(
+    clamp(x, box.left + 1, box.right - 1),
+    clamp(y, box.top + 1, box.bottom - 1),
+  )
+  return block.contains(hit)
+}
+
+/** A block's own text, also what its inline elements have, and the blocks in it. */
+function readBlock(element: Element, config: Config, own: Node[] = [], blocks: Element[] = []) {
+  for (const child of element.childNodes) {
+    if (!child.textContent?.trim()) continue
+    if (isTextNode(child) || isTranslatedWrapperNode(child)) own.push(child)
+    else if (!isHTMLElement(child)) continue
+    else if (isShallowInlineHTMLElement(child, undefined, config)) {
+      readBlock(child, config, own, blocks)
+    } else blocks.push(child)
+  }
+  return { own, blocks }
+}
+
+function getLines(node: Node, { x, width }: DOMRect): DOMRect[] {
+  const range = document.createRange()
+  range.selectNodeContents(node)
+  return [...range.getClientRects()].map((line) => new DOMRect(x, line.y, width, line.height))
+}
+
+function findParagraphNear(
+  block: Element,
+  point: Point,
+  config: Config,
+  reach = PARAGRAPH_REACH_PX,
+): NearParagraph | null {
+  const { own, blocks } = readBlock(block, config)
+  const box = block.getBoundingClientRect()
+  const places =
+    blocks.length > 0 ? own.flatMap((node) => getLines(node, box)) : own.length > 0 ? [box] : []
+  let nearest: NearParagraph | null = null
+  for (const place of places) {
+    const distance = getDistance(point, place)
+    if (distance < (nearest?.distance ?? reach) && isShownNear(point, place, block)) {
+      nearest = { block, distance }
+    }
+  }
+  for (const inner of blocks) {
+    const limit: number = nearest?.distance ?? reach
+    if (
+      getDistance(point, inner.getBoundingClientRect()) < limit ||
+      // It has no box of its own.
+      getComputedStyle(inner).display === "contents"
+    ) {
+      nearest = findParagraphNear(inner, point, config, limit) ?? nearest
+    }
+  }
+  return nearest
+}
+
 /**
- * The paragraph a tap is on. A finger that comes down between two paragraphs is on what holds
- * them both: the innermost block of all the fingers is the one meant.
+ * The paragraph a tap is on, or the nearest to it. A finger between two paragraphs, or in the
+ * margin, is on what holds them, which can be the whole article.
  */
 function findTappedParagraph(points: readonly Point[], config: Config): Element | null {
-  const blocks = points
-    .map((point) => findNearestAncestorBlockNodeAt(point, config))
-    .filter((block): block is NonNullable<typeof block> => !!block?.textContent?.trim())
-  const [first, ...rest] = blocks
+  const found = points.flatMap((point): NearParagraph | [] => {
+    const block = findNearestAncestorBlockNodeAt(point, config)
+    if (!block) return []
+    const { own, blocks } = readBlock(block, config)
+    if (blocks.length > 0) return findParagraphNear(block, point, config) ?? []
+    return own.length > 0 ? { block, distance: 0 } : []
+  })
+  const nearest = Math.min(...found.map(({ distance }) => distance))
+  const [first, ...rest] = found.filter(({ distance }) => distance === nearest)
   if (!first) return null
-  return rest.reduce<Element>(
-    (innermost, block) => (innermost.contains(block) ? block : innermost),
-    first,
+  return rest.reduce(
+    (innermost, { block }) => (innermost.contains(block) ? block : innermost),
+    first.block,
   )
 }
 
