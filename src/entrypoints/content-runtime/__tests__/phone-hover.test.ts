@@ -68,15 +68,13 @@ function readPageUi(): Array<{ file: string; source: string }> {
 }
 
 function getHoverOnlyClassLists(source: string): string[] {
-  return (
-    (source.match(CLASS_LISTS) ?? [])
-      // A template can hold more strings, each a class list of its own.
-      .map((literal) => literal.replace(/["'`{}]/g, " ").trim())
-      .filter(
-        (classes) =>
-          HIDES.test(classes) && SHOWS_ON_HOVER.test(classes) && !SHOWS_ON_TOUCH.test(classes),
-      )
-  )
+  return (source.match(CLASS_LISTS) ?? [])
+    // A template can hold more strings, each a class list of its own.
+    .map((literal) => literal.replace(/["'`{}]/g, " ").trim())
+    .filter(
+      (classes) =>
+        HIDES.test(classes) && SHOWS_ON_HOVER.test(classes) && !SHOWS_ON_TOUCH.test(classes),
+    )
 }
 
 describe("web page UI without a pointer", () => {
