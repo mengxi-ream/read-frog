@@ -627,6 +627,7 @@ options:
         languageDetection: Dil algılama
         pdfTranslation: PDF çevirisi
         mangaTranslation: Manga çevirisi
+        imageTranslation: Resim çevirisi
         chat: Sohbet
     sponsorCta: Hızlı ve uygun maliyetli yapay zekâ al
     sponsorCtaIfapi: READFROG koduyla +%10 bakiye

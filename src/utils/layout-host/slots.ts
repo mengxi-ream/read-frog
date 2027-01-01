@@ -111,11 +111,12 @@ function slotIds<S extends string>(slots: Partial<Record<S, Field>>): Partial<Re
 
 // The ctx key that says which way the target language runs, as a `dir` value.
 export const TARGET_DIR_CTX_KEY = "targetDir"
+const targetDir = { ctxKey: TARGET_DIR_CTX_KEY }
 
 // The dictionary card with these fields in its slots, or null when it has no
 // term or no definition.
 export function buildDictionaryCard(slots: DictionarySlotIds): string | null {
-  return buildDictionaryLayout({ slots })
+  return buildDictionaryLayout({ slots, targetDir })
 }
 
 // The dictionary card for this action's fields, or null when it has no term
@@ -153,6 +154,7 @@ export function buildSentenceAnalysisActionLayout(outputSchema: readonly Field[]
     slots: slotIds(getSentenceAnalysisSlots(outputSchema)),
     labels: { ctxKey: SENTENCE_ANALYSIS_LABELS_CTX_KEY },
     source: cardSource(outputSchema, SENTENCE_ANALYSIS_SOURCE_ID_RE),
+    targetDir,
   })
 }
 
@@ -167,6 +169,7 @@ export function buildImproveWritingActionLayout(outputSchema: readonly Field[]):
     slots: slotIds(getImproveWritingSlots(outputSchema)),
     labels: { ctxKey: IMPROVE_WRITING_LABELS_CTX_KEY },
     source: cardSource(outputSchema, IMPROVE_WRITING_SOURCE_ID_RE),
+    targetDir,
   })
 }
 

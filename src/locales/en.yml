@@ -627,6 +627,7 @@ options:
         languageDetection: Language detection
         pdfTranslation: PDF translation
         mangaTranslation: Manga translation
+        imageTranslation: Picture translation
         chat: Chat
     sponsorCta: Get fast, cost-effective AI
     sponsorCtaIfapi: "+10% credit, use code READFROG"
