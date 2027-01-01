@@ -24,6 +24,10 @@ vi.mock("../offscreen-document", () => ({
   ensureOffscreenDocument: mocks.ensureOffscreenDocument,
 }))
 
+vi.mock("@/utils/config/storage", () => ({
+  getLocalConfig: async () => ({ language: { targetCode: "zh-Hans" } }),
+}))
+
 const getMediaStreamId = vi.fn<(options: { targetTabId: number }) => Promise<string>>()
 let committed: (details: { tabId: number; frameId: number }) => void
 let command: (command: string, tab: { id: number }) => void
@@ -88,9 +92,28 @@ describe("live captions in the background", () => {
     expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenStart", {
       tabId: 1,
       sessionTokens: ["signed.value"],
+      translateTo: "zh",
       streamId: "stream",
     })
     expect(await ask("liveCaptionsState")).toMatchObject({ tabId: 1, phase: "listening" })
+  })
+
+  it("connects ahead of a start on a tab that plays, and only with nothing running", async () => {
+    const warmed = () =>
+      mocks.send.mock.calls.filter(([type]) => type === "liveCaptionsOffscreenWarm")
+    const get = vi.fn<() => Promise<{ audible: boolean }>>(async () => ({ audible: false }))
+    Object.assign(browser.tabs, { get })
+    await ask("liveCaptionsWarm", { tabId: 1 })
+    expect(warmed()).toEqual([])
+
+    get.mockResolvedValue({ audible: true })
+    await ask("liveCaptionsWarm", { tabId: 1 })
+    const expected = { sessionTokens: ["signed.value"], translateTo: "zh" }
+    expect(warmed()).toEqual([["liveCaptionsOffscreenWarm", expected]])
+
+    await start(1)
+    await ask("liveCaptionsWarm", { tabId: 1 })
+    expect(warmed()).toHaveLength(1)
   })
 
   it("stops", async () => {

@@ -3,6 +3,7 @@ import type {
   LiveCaptionsCapture,
   LiveCaptionsEndReason,
   LiveCaptionsEvent,
+  LiveCaptionsStart,
   LiveCaptionsStartResponse,
   LiveCaptionsState,
 } from "./protocol"
@@ -17,16 +18,81 @@ const log = createLogger("live-captions/session-host")
 
 const LIVE_TRANSCRIPTION_PATH = "/live-transcription"
 const STATS_LOG_INTERVAL_MS = 10_000
+/** How long a connection made ahead of a start waits for it. */
+export const WARM_MS = 30_000
 
-function liveTranscriptionUrl(): URL {
+function liveTranscriptionUrl(translateTo: string | undefined): URL {
   const url = new URL(
     env.WXT_LIVE_TRANSCRIPTION_URL ?? `${env.WXT_API_URL}${LIVE_TRANSCRIPTION_PATH}`,
   )
   url.protocol = url.protocol.replace("http", "ws")
+  if (translateTo) url.searchParams.set("translateTo", translateTo)
   return url
 }
 
+function openSocket({ sessionTokens, translateTo }: LiveCaptionsStart): WebSocket {
+  const socket = new WebSocket(liveTranscriptionUrl(translateTo))
+  socket.addEventListener("open", () => socket.send(authFrame(sessionTokens)))
+  return socket
+}
+
+/** One connection made before it is needed, since connecting takes longer than a word. */
+function createWarmSocket() {
+  let warm: {
+    socket: WebSocket
+    purpose: string
+    received: unknown[]
+    release: () => void
+  } | null = null
+  const getPurpose = ({ sessionTokens, translateTo }: LiveCaptionsStart) =>
+    JSON.stringify([sessionTokens, translateTo])
+
+  const drop = () => {
+    const dropped = warm
+    dropped?.release()
+    dropped?.socket.close()
+  }
+
+  return {
+    drop,
+    open(start: LiveCaptionsStart) {
+      const purpose = getPurpose(start)
+      if (warm?.purpose === purpose) return
+      drop()
+      const socket = openSocket(start)
+      const received: unknown[] = []
+      const keep = ({ data }: MessageEvent<unknown>) => void received.push(data)
+      const timer = setTimeout(drop, WARM_MS)
+      const release = () => {
+        warm = null
+        clearTimeout(timer)
+        socket.removeEventListener("message", keep)
+        socket.removeEventListener("close", release)
+      }
+      socket.addEventListener("message", keep)
+      socket.addEventListener("close", release)
+      warm = { socket, purpose, received, release }
+    },
+    /** The connection, if there is one for this. What it has received comes again. */
+    take(start: LiveCaptionsStart): WebSocket | null {
+      if (warm?.purpose !== getPurpose(start)) {
+        drop()
+        return null
+      }
+      const { socket, received, release } = warm
+      release()
+      // Once the taker listens, and before anything newer.
+      queueMicrotask(() => {
+        for (const data of received) socket.dispatchEvent(new MessageEvent("message", { data }))
+      })
+      return socket
+    },
+  }
+}
+
 export interface LiveCaptionsHost {
+  /** Connects ahead of a start that is likely. Does nothing while a session runs. */
+  warm: (start: LiveCaptionsStart) => void
   /** Ends the running session, if any, once there is a new one for a stop to reach. */
   start: (capture: LiveCaptionsCapture, source: AudioSource) => Promise<LiveCaptionsStartResponse>
   stop: (reason: LiveCaptionsEndReason) => void
@@ -38,8 +104,9 @@ export function createLiveCaptionsHost(
   onEvent: (tabId: number, event: LiveCaptionsEvent) => void,
 ): LiveCaptionsHost {
   let running: { tabId: number; session: LiveCaptionsSession } | null = null
+  const warmSocket = createWarmSocket()
 
-  async function startSession({ tabId, sessionTokens }: LiveCaptionsCapture, source: AudioSource) {
+  async function startSession({ tabId, ...start }: LiveCaptionsCapture, source: AudioSource) {
     // Debug level: it stays in this page's console and wakes no service worker.
     const statsLog = setInterval(() => log.debug("stats", session.stats()), STATS_LOG_INTERVAL_MS)
     const release = () => {
@@ -48,11 +115,7 @@ export function createLiveCaptionsHost(
     }
     const session: LiveCaptionsSession = createLiveCaptionsSession({
       source,
-      connect: () => {
-        const socket = new WebSocket(liveTranscriptionUrl())
-        socket.addEventListener("open", () => socket.send(authFrame(sessionTokens)))
-        return socket
-      },
+      connect: () => warmSocket.take(start) ?? openSocket(start),
       onEvent: (event) => {
         if (event.kind === "ended") {
           log.debug("ended", { reason: event.reason, ...session.stats() })
@@ -73,6 +136,9 @@ export function createLiveCaptionsHost(
   }
 
   return {
+    warm(start) {
+      if (!running) warmSocket.open(start)
+    },
     async start(capture, source) {
       try {
         await startSession(capture, source)

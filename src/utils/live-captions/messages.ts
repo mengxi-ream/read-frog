@@ -3,6 +3,7 @@ import type {
   LiveCaptionsEndReason,
   LiveCaptionsEvent,
   LiveCaptionsNotice,
+  LiveCaptionsStart,
   LiveCaptionsStartResponse,
   LiveCaptionsState,
 } from "@/utils/live-captions/protocol"
@@ -12,6 +13,8 @@ interface LiveCaptionsProtocolMap {
   // live captions: the popup starts and stops a tab's capture
   liveCaptionsStart: (data: { tabId: number }) => LiveCaptionsStartResponse
   liveCaptionsStop: () => void
+  /** A start on this tab is likely: the popup shows the button for it. */
+  liveCaptionsWarm: (data: { tabId: number }) => void
   /** From the page, for its own tab, after captions stopped there. */
   liveCaptionsRestart: () => void
   /** Why captions last stopped on a tab, until they start again or its page changes. */
@@ -31,6 +34,7 @@ interface LiveCaptionsProtocolMap {
   liveCaptionsOffscreenStart: (
     data: LiveCaptionsCapture & { streamId: string },
   ) => LiveCaptionsStartResponse
+  liveCaptionsOffscreenWarm: (data: LiveCaptionsStart) => void
   liveCaptionsOffscreenStop: (data: { reason: LiveCaptionsEndReason }) => void
   liveCaptionsOffscreenState: () => LiveCaptionsState | null
 }

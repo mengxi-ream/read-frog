@@ -135,10 +135,15 @@ export function createLiveCaptionsSession({
         readyAt = Date.now()
         mark("ready")
         phase = "listening"
-        onEvent({ kind: "listening", resumed: wasReady })
+        onEvent({
+          kind: "listening",
+          resumed: wasReady,
+          ...(ready.translates && { translates: true }),
+        })
         wasReady = true
         sendHeld()
       })
+      .with({ type: "translation" }, ({ text }) => onEvent({ kind: "translation", text }))
       .with({ type: "usage" }, (usage) => {
         remainingSec = usage.remainingSec
       })

@@ -12,6 +12,7 @@ translates and shows them. Change an interface below here first, then in the cod
 | Transport and session | One session: silence, connection, reconnecting, minutes, stopping | `session.ts`, `silence-gate.ts`, `server-messages.ts`, `metrics.ts`                                                                             | protocol, the capture **interface**     |
 | Control               | Which tab runs, one at a time; start, stop, page changes, notices | `background/live-captions.ts`, `background/live-captions-backend.ts` (one per browser), `session-host.ts`, `messages.ts`                        | all of the above                        |
 | Translation           | Splits words into sentences and translates them                   | `caption-pipeline.ts`, `sentence-splitter.ts`, `translate-caption.ts`                                                                           | protocol                                |
+| Word by word          | Lets words out evenly where the server translates, and keeps them | `caption-words.ts`, `translation-target.ts`                                                                                                     | protocol                                |
 | Display               | The caption box, on any page                                      | `content-runtime/live-captions/`, `caption-display.ts`                                                                                          | protocol, the translation module's view |
 
 ```
@@ -35,7 +36,8 @@ Connecting and opening the audio run at the same time.
 
 ## 1. Extension and server
 
-`wss://<API>/live-transcription`. The types are
+`wss://<API>/live-transcription?translateTo=zh`. `translateTo` is the reader's target language as a plain code,
+left out where the server has none that is right, as for traditional Chinese. The types are
 `ServerMessage` and `ServerEndReason` in `protocol.ts`; `parseServerMessage` checks what arrives and ignores
 what this version does not know.
 
@@ -46,7 +48,8 @@ what this version does not know.
 
 | Server sends                                                 |                                                                |
 | ------------------------------------------------------------ | -------------------------------------------------------------- |
-| `ready {remainingSec}`                                       | audio is taken from now on                                     |
+| `ready {remainingSec, translates?}`                          | audio is taken from now on; whether `translation` will follow  |
+| `translation {text}`                                         | what the translation goes on with; never taken back            |
 | `partial`, `final` `{text, offsetMs, durationMs, language?}` | see 3                                                          |
 | `usage {audioMs, remainingSec}`                              | minutes as they are used                                       |
 | `ended {reason, remainingSec}`                               | the last message; `remainingSec` is null where it is not known |
@@ -57,6 +60,9 @@ what this version does not know.
   URL, which servers log.
 - Nobody picks the language: the server tells English, Japanese and Chinese apart, also when it changes within a
   connection, and names it in `language` (`en`, `ja` or `zh`) once it is sure.
+- Connecting takes a second or more, so the popup has it done while the reader looks for the button
+  (`liveCaptionsWarm`): only on a tab that plays, for an account that can start, and for 30 s. A start takes that
+  connection over, with what came on it. No audio is sent before, so it uses no minutes.
 - Silence is not sent, so it uses no minutes. Offsets count the audio sent on this connection.
 - `ended` with `server_shutdown`, or a close with no `ended`, makes the extension connect again. Every other
   reason ends the session and is shown to the reader.
@@ -90,14 +96,15 @@ players are mixed, and a muted one is read when nothing is heard. Safari has nei
 
 `LiveCaptionsEvent`, sent to the top frame of the captioned tab only.
 
-| Event                       |                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `connecting`                | A new run of captions: forget the earlier ones. Left out where the server is ready first |
-| `listening {resumed}`       | The server takes audio. A new run, unless `resumed` after `reconnecting`                 |
-| `reconnecting`              | The connection was lost and is tried again                                               |
-| `partial {text, language?}` | The current utterance from its start; the next event replaces it                         |
-| `final {text, language?}`   | The utterance as it stays. The next event begins another                                 |
-| `ended {reason}`            | Once, last                                                                               |
+| Event                              |                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| `connecting`                       | A new run of captions: forget the earlier ones. Left out where the server is ready first |
+| `listening {resumed, translates?}` | The server takes audio. A new run, unless `resumed` after `reconnecting`                 |
+| `translation {text}`               | More of the server's translation, to be added to the last                                |
+| `reconnecting`                     | The connection was lost and is tried again                                               |
+| `partial {text, language?}`        | The current utterance from its start; the next event replaces it                         |
+| `final {text, language?}`          | The utterance as it stays. The next event begins another                                 |
+| `ended {reason}`                   | Once, last                                                                               |
 
 A recognizer that tells settled words from unsettled ones can add that to `partial` as an optional field once the
 server sends it: older versions ignore fields they do not know.
@@ -111,6 +118,9 @@ turned off, gets no captions and costs no minutes; the same goes for a `listenin
 silent, and the seconds left. A run that has heard nothing yet is not called silent for its first 5 s.
 
 ## 4. Translation request
+
+Only where the server does not translate. Where it does, the provider set for subtitles is not asked, and
+`translateWhileSpeaking` has no say. A target language changed meanwhile counts from the next start.
 
 The pipeline's `translate(text, options)` gets, for provisional and finalized text alike:
 
@@ -141,6 +151,10 @@ interface TranslationContext {
 `LiveCaption` in `content-runtime/live-captions/atoms.ts`: `{lines, layer, status?, notice?, end?, language?}`, or null
 while captions are off. A line is `{key, text, translation}`.
 
+- `words` takes the place of `lines` where the server translates: two lines of the original and two of the
+  translation, which only grow. Words come out one at a time, and a full row moves up by a line.
+  A word of the original waits until the recognizer has left it alone for 500 ms. The first 2 s of an empty box do
+  not wait, so a word there can still change.
 - `key` is `f<n>` while sentence `n` is forming and `c<n>` once it is final, so the box keeps its place.
 - A `c` line's `text` never changes. `translation` is empty until there is one.
 - `status` is `connecting`, then `listening` until the first words, and `reconnecting` over the caption that was there.

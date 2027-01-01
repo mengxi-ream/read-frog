@@ -12,9 +12,14 @@ const transcript = {
 }
 
 const serverMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ready"), remainingSec }),
+  z.object({
+    type: z.literal("ready"),
+    remainingSec,
+    translates: z.literal(true).optional().catch(undefined),
+  }),
   z.object({ type: z.literal("partial"), ...transcript }),
   z.object({ type: z.literal("final"), ...transcript }),
+  z.object({ type: z.literal("translation"), text: z.string() }),
   z.object({ type: z.literal("usage"), audioMs: z.number(), remainingSec }),
   z.object({
     type: z.literal("ended"),

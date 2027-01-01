@@ -66,6 +66,18 @@ function renderControl(store = createStore()) {
 }
 
 describe("LiveCaptionsControl", () => {
+  it("has the connection made while the popup is open, for an account that can start", async () => {
+    renderControl()
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledWith("liveCaptionsWarm", { tabId: 1 }))
+  })
+
+  it.each(["guest", "free", undefined])("connects nothing for %s", async (audience) => {
+    mocks.audience.current = audience
+    renderControl()
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledWith("liveCaptionsState"))
+    expect(mocks.send).not.toHaveBeenCalledWith("liveCaptionsWarm", { tabId: 1 })
+  })
+
   it("shows that it is listening, the minutes left, and a stop button", async () => {
     session = running()
     renderControl()

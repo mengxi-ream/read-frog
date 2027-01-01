@@ -67,6 +67,27 @@
   animation: rf-lc-fade-in 0.12s ease-out backwards;
 }
 
+/*
+ * Where the server translates: both rows are always two lines high, and text that is
+ * full moves up by one line. Slower than above, as there is more of it to follow.
+ */
+.rf-live-caption-box[data-rolling] .rf-live-caption-row {
+  height: 2.6em;
+}
+
+.rf-live-caption-box[data-rolling] .rf-live-caption-line {
+  gap: 0.35em;
+}
+
+.rf-live-caption-box[data-rolling] .rf-live-caption-host {
+  overflow-wrap: break-word;
+  transition: transform 360ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.rf-lc-rolled.rf-lc-in {
+  animation: rf-lc-fade-in 0.26s ease-out backwards;
+}
+
 @keyframes rf-lc-fade-in {
   from {
     opacity: 0;
@@ -78,7 +99,11 @@
   .rf-live-caption-host {
     transition: none;
   }
-  .rf-lc-w.rf-lc-in {
+  .rf-live-caption-box[data-rolling] .rf-live-caption-host {
+    transition: none;
+  }
+  .rf-lc-w.rf-lc-in,
+  .rf-lc-rolled.rf-lc-in {
     animation: none;
   }
 }

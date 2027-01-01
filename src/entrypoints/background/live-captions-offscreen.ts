@@ -29,6 +29,10 @@ export function createOffscreenBackend(): LiveCaptionsBackend {
         },
       }
     },
+    async warm(start) {
+      await ensureOffscreenDocument()
+      await sendLiveCaptionsMessage("liveCaptionsOffscreenWarm", start)
+    },
     // No offscreen document, no session.
     stop: (reason) =>
       sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { reason }).catch(() => {}),

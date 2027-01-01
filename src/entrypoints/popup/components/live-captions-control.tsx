@@ -48,8 +48,9 @@ function describe(state: LiveCaptionsState, tabId: number): { text: string; dot:
 }
 
 /** What stands in the way before anything is started. Nothing is said while it isn't known. */
-function useAccountNotice(): LiveCaptionsNotice | null {
-  const audience = useAccountAudience()
+function getAccountNotice(
+  audience: ReturnType<typeof useAccountAudience>,
+): LiveCaptionsNotice | null {
   if (audience === "guest") return "signed_out"
   return audience === "free" ? "membership_required" : null
 }
@@ -63,7 +64,8 @@ export function LiveCaptionsControl() {
   const [tabId, setTabId] = useState<number | null>(null)
   const [captions, setCaptions] = useState<TabCaptions>({ state: null, lastNotice: null })
   const [refusal, setRefusal] = useState<LiveCaptionsNotice | null>(null)
-  const accountNotice = useAccountNotice()
+  const audience = useAccountAudience()
+  const accountNotice = getAccountNotice(audience)
 
   const isSiteBlocked = useAtomValue(isCurrentSiteBlockedAtom)
   const isIgnoreTab = useAtomValue(isIgnoreTabAtom)
@@ -88,6 +90,12 @@ export function LiveCaptionsControl() {
       clearInterval(poll)
     }
   }, [tabId])
+
+  const canStart = Boolean(audience) && !accountNotice && !isSiteBlocked && !isIgnoreTab
+  useEffect(() => {
+    if (tabId === null || !canStart) return
+    void sendLiveCaptionsMessage("liveCaptionsWarm", { tabId }).catch(() => {})
+  }, [tabId, canStart])
 
   const session = captions.state?.phase === "stopping" ? null : captions.state
   const captionsThisTab = session?.tabId === tabId

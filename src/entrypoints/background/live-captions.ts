@@ -1,13 +1,16 @@
 import type {
   LiveCaptionsEvent,
   LiveCaptionsNotice,
+  LiveCaptionsStart,
   LiveCaptionsStartError,
   LiveCaptionsStartResponse,
 } from "@/utils/live-captions/protocol"
 import { browser, storage } from "#imports"
 import { readApiSessionCookies } from "@/utils/auth/api-session"
+import { getLocalConfig } from "@/utils/config/storage"
 import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
 import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
+import { getServerTranslationTarget } from "@/utils/live-captions/translation-target"
 import { createLogger } from "@/utils/logging/logger"
 import { createOffscreenBackend } from "./live-captions-offscreen"
 import { createPlayersBackend } from "./live-captions-players"
@@ -70,6 +73,27 @@ function canShowCaptions(tabId: number) {
     .catch(() => false)
 }
 
+async function readStart(): Promise<LiveCaptionsStart> {
+  const [cookies, config] = await Promise.all([readApiSessionCookies(), getLocalConfig()])
+  const translateTo = config ? getServerTranslationTarget(config.language.targetCode) : undefined
+  return {
+    sessionTokens: (cookies ?? []).map((cookie) => cookie.value),
+    ...(translateTo && { translateTo }),
+  }
+}
+
+/** Only for a tab that plays: most of the time the popup is opened for something else. */
+async function warm(tabId: number) {
+  try {
+    const { audible } = await browser.tabs.get(tabId)
+    if (!audible || (await backend.state()) || !(await canShowCaptions(tabId))) return
+    const start = await readStart()
+    if (start.sessionTokens.length > 0) await backend.warm(start)
+  } catch (error) {
+    log.warn("could not connect ahead of a start", { error })
+  }
+}
+
 async function startSession(
   tabId: number,
   refusal: LiveCaptionsStartError,
@@ -91,10 +115,7 @@ async function startSession(
     }
     await Promise.all([pendingNotice.removeValue(), lastNotice.removeValue()])
     await capturedTab.setValue(tabId)
-    const cookies = await readApiSessionCookies()
-    return await capture.start({
-      sessionTokens: (cookies ?? []).map((cookie) => cookie.value),
-    })
+    return await capture.start(await readStart())
   } catch (error) {
     log.error("live captions failed to start", { error })
     return { ok: false, error: "failed" }
@@ -160,6 +181,8 @@ export function setupLiveCaptions() {
     // The popup it comes from was opened with the icon, so being told to click that is no help.
     inTurn(() => startSession(data.tabId, "failed")),
   )
+  // In turn, so that it never connects beside a start that came first.
+  onLiveCaptionsMessage("liveCaptionsWarm", ({ data }) => inTurn(() => warm(data.tabId)))
   onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => backend.stop("stopped")))
 
   onLiveCaptionsMessage("liveCaptionsRestart", ({ sender }) => {

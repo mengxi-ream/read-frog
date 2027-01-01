@@ -210,6 +210,32 @@ describe("live captions session", () => {
     expect(caption()?.lines).toEqual([])
   })
 
+  it("shows the server's translation word by word, and translates nothing itself", () => {
+    const words = () => {
+      const { original = [], translation = [] } = caption()?.words ?? {}
+      const join = (row: typeof original) => row.map(({ text }) => text).join("")
+      return [join(original), join(translation)]
+    }
+    send({ kind: "listening", resumed: false, translates: true })
+    send({ kind: "partial", text: "hello there" })
+    expect(words()).toEqual(["hello ", ""])
+    send({ kind: "translation", text: "你好" })
+    act(() => void vi.advanceTimersByTime(500))
+    expect(words()).toEqual(["hello there", "你好"])
+    const rows = pageBoxes()[0]!.querySelectorAll(".rf-live-caption-host")
+    expect([...rows].map((row) => row.textContent)).toEqual(["hello there", "你好"])
+    expect(translator.translate).not.toHaveBeenCalled()
+
+    act(() => void vi.advanceTimersByTime(6_000))
+    expect(words()).toEqual(["", ""])
+
+    // The next run may reach a server that does not translate.
+    send({ kind: "listening", resumed: false })
+    send({ kind: "partial", text: "hello" })
+    expect(caption()?.words).toBeUndefined()
+    expect(caption()?.lines).toHaveLength(1)
+  })
+
   it("says it connects and listens until the first words, and keeps the caption over a reconnect", () => {
     send({ kind: "connecting" })
     expect(caption()?.status).toBe("connecting")
