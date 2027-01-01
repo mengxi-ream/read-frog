@@ -12,6 +12,7 @@ import {
   getSelectionToolbarItems,
   hasSelectionToolbarMoreMenu,
 } from "@/utils/selection-toolbar-items"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import {
   PREVIEW_SELECTION_CLASS_NAME,
   PreviewBackdrop,
@@ -43,13 +44,15 @@ function PinnedItemIcon({ item }: { item: SelectionToolbarItem }) {
 /**
  * The toolbar as the settings make it — the annotation button, the pinned items in their order,
  * and the "more" menu when it has rows, at the chosen opacity — over a selection on a web page,
- * with the pointer on it so its close button shows.
+ * with the pointer on it so its close button shows. A phone has neither: its "more" menu, always
+ * there, hides the toolbar.
  */
 export function SelectionToolbarPreview() {
   const config = useAtomValue(configAtom)
   const { selectionToolbar } = config
   const pinnedItems = getSelectionToolbarItems(config).filter((item) => item.shown && item.pinned)
-  const hasMoreMenu = hasSelectionToolbarMoreMenu(config)
+  const isPhone = isPhoneOrTabletBrowser()
+  const hasMoreMenu = isPhone || hasSelectionToolbarMoreMenu(config)
   const pageRef = useRef<HTMLDivElement>(null)
   const toolbarRef = useRef<HTMLSpanElement>(null)
   const closeRef = useRef<HTMLSpanElement>(null)
@@ -65,9 +68,8 @@ export function SelectionToolbarPreview() {
   useLayoutEffect(() => {
     const page = pageRef.current
     const toolbar = toolbarRef.current
-    const close = closeRef.current
     const selection = toolbar?.parentElement
-    if (!page?.offsetWidth || !toolbar || !close || !selection) return undefined
+    if (!page?.offsetWidth || !toolbar || !selection) return undefined
 
     let active = true
     const fit = () => {
@@ -78,7 +80,8 @@ export function SelectionToolbarPreview() {
       const selectionBox = selection.getBoundingClientRect()
       const width = toolbarBox.width / scale
       // The close button sticks out past the toolbar's top right corner.
-      const overhang = Math.max(0, close.getBoundingClientRect().right - toolbarBox.right) / scale
+      const closeRight = closeRef.current?.getBoundingClientRect().right ?? 0
+      const overhang = Math.max(0, closeRight - toolbarBox.right) / scale
       const centredLeft =
         (selectionBox.left + selectionBox.width / 2 - pageBox.left) / scale - width / 2
       const maxLeft = Math.max(PAGE_MARGIN, page.offsetWidth - PAGE_MARGIN - width - overhang)
@@ -137,7 +140,9 @@ export function SelectionToolbarPreview() {
                           {pinnedItems.map((item, index) => (
                             <span key={item.id} className={BUTTON_CLASS_NAME}>
                               <PinnedItemIcon item={item} />
-                              {index === 0 && <PreviewPointer className="top-3.5 left-3" />}
+                              {index === 0 && !isPhone && (
+                                <PreviewPointer className="top-3.5 left-3" />
+                              )}
                             </span>
                           ))}
                         </span>
@@ -150,12 +155,14 @@ export function SelectionToolbarPreview() {
                           </span>
                         )}
                       </span>
-                      <span
-                        ref={closeRef}
-                        className="absolute -top-1 -right-1 rounded-full border border-border bg-neutral-100 dark:bg-neutral-900"
-                      >
-                        <IconX className="h-3 w-3 text-neutral-400 dark:text-neutral-600" />
-                      </span>
+                      {!isPhone && (
+                        <span
+                          ref={closeRef}
+                          className="absolute -top-1 -right-1 rounded-full border border-border bg-neutral-100 dark:bg-neutral-900"
+                        >
+                          <IconX className="h-3 w-3 text-neutral-400 dark:text-neutral-600" />
+                        </span>
+                      )}
                     </span>
                   </span>
                 </span>
