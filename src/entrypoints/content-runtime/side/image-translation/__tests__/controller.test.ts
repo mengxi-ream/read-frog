@@ -22,6 +22,7 @@ const {
   holdsMock,
   pointerMock,
   buyableMock,
+  showOriginalMock,
 } = vi.hoisted(() => ({
   translateMock:
     vi.fn<
@@ -44,6 +45,7 @@ const {
   pointerMock: vi.fn<() => Point | null>(),
   /** Whether the account can buy credit. */
   buyableMock: vi.fn<() => Promise<boolean>>(),
+  showOriginalMock: vi.fn<(original: boolean) => void>(),
 }))
 
 vi.mock("../run", () => ({ translateImage: translateMock }))
@@ -67,7 +69,7 @@ vi.mock("../overlay", () => ({
     setResult = () => {}
     align = () => {}
     setBar = () => {}
-    setPeeking = () => {}
+    showOriginal = showOriginalMock
     markPassage = () => {}
     destroy = () => {}
     trail = () => false
@@ -239,6 +241,62 @@ describe("a translation on its way", () => {
     await vi.waitFor(() => expect(bar()?.type).toBe("note"))
     controller.restore(controller.getSnapshot().pictures[0]!.id)
     expect(bar()).toEqual({ type: "done", kind: "standard" })
+  })
+})
+
+describe("the original of a translated picture", () => {
+  const original = () => controller.getSnapshot().pictures[0]!.original
+  const id = () => controller.getSnapshot().pictures[0]!.id
+
+  it.each([
+    ["the kind that was there", "standard", 1],
+    ["the other kind", "advanced", 2],
+  ] as const)("gives way to %s, picked in the bar", async (_, kind, times) => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    translateMock.mockResolvedValueOnce(answered(REDRAWN))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    controller.keepOriginal(id(), true)
+    expect(original()).toBe("kept")
+    expect(showOriginalMock).toHaveBeenLastCalledWith(true)
+
+    controller.startById(id(), kind)
+    await settle()
+    expect(bar()).toEqual({ type: "done", kind })
+    expect(original()).toBeNull()
+    expect(showOriginalMock).toHaveBeenLastCalledWith(false)
+    expect(translateMock).toHaveBeenCalledTimes(times)
+  })
+
+  it("stays while a translation comes in with the shortcut held", async () => {
+    const run = underWay()
+    controller.start(addPicture(), "standard", "context_menu")
+    await started()
+    controller.holdOriginals(true)
+    run.answer(STANDARD)
+    await settle()
+    expect(original()).toBe("held")
+    expect(showOriginalMock).toHaveBeenLastCalledWith(true)
+
+    controller.holdOriginals(false)
+    expect(original()).toBeNull()
+    expect(showOriginalMock).toHaveBeenLastCalledWith(false)
+  })
+
+  it("has no passages to click", async () => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    const click = () =>
+      document.body.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, clientX: 100, clientY: 100, detail: 1 }),
+      )
+    controller.keepOriginal(id(), true)
+    click()
+    expect(controller.getSnapshot().card).toBeNull()
+    controller.keepOriginal(id(), false)
+    click()
+    expect(controller.getSnapshot().card).not.toBeNull()
   })
 })
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import type { Original } from "../../original"
 import type { MangaPageView } from "../controller"
 import {
   IconAlertTriangle,
@@ -8,14 +9,22 @@ import {
   IconRefresh,
   IconX,
 } from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
 import { useEffect, useLayoutEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { useTheme } from "@/components/providers/theme-provider"
+import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { getOriginalShortcut } from "@/utils/constants/manga"
 import { i18n } from "@/utils/i18n"
+import { formatHotkeyParts } from "@/utils/os"
+import { isShortcutEmpty } from "@/utils/shortcut"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { applyTheme } from "@/utils/theme"
 import { shadowWrapper } from "../../main"
+import { useOriginalShortcut } from "../../original"
 import { getMangaController } from "../controller"
 import { useMangaSnapshot } from "./use-manga"
 
@@ -25,6 +34,10 @@ export const TOOLBAR_BUTTON =
 /** Each page's bar, in its overlay, over the page's top right corner. */
 export function MangaPageBars() {
   const { pages } = useMangaSnapshot()
+  useOriginalShortcut(
+    pages.some(({ status }) => status === "done"),
+    getMangaController().holdOriginals,
+  )
   return pages.map((page) => <PageBarPortal key={page.id} page={page} />)
 }
 
@@ -80,7 +93,7 @@ function QueuedLabel({ startsAt }: { startsAt: number }) {
 
 function PageBar({ page }: { page: MangaPageView }) {
   const controller = getMangaController()
-  const isResting = page.status === "done" && !page.justDone && !page.peeking
+  const isResting = page.status === "done" && !page.justDone && !page.original
   return (
     <div
       data-testid="manga-page-bar"
@@ -148,7 +161,10 @@ function PageBar({ page }: { page: MangaPageView }) {
         )}
         {page.status === "done" && (
           <>
-            <PeekButton peeking={page.peeking} onPeek={(on) => controller.peek(page.id, on)} />
+            <OriginalButton
+              original={page.original}
+              onKeep={(keep) => controller.keepOriginal(page.id, keep)}
+            />
             <CloseButton id={page.id} label={i18n.t("manga.bar.restore")} />
           </>
         )}
@@ -157,45 +173,56 @@ function PageBar({ page }: { page: MangaPageView }) {
   )
 }
 
-/** Held down, by pointer or by Space or Enter, the page shows the site's own picture. */
-export function PeekButton({
-  peeking,
-  onPeek: peek,
+// Stands in for the keys in the localized text, which draws them as key caps.
+const KEYS_MARK = "\uE000"
+
+/** That there is a shortcut too, where there is one: a phone has no keys. */
+function ShortcutNote({ original }: { original: Original }) {
+  const shortcut = getOriginalShortcut(useAtomValue(configFieldsAtomMap.manga))
+  if (isShortcutEmpty(shortcut) || isPhoneOrTabletBrowser()) return null
+  const [before, after] = i18n
+    .t(original === "kept" ? "manga.bar.holdNextTime" : "manga.bar.orHold", [KEYS_MARK])
+    .split(KEYS_MARK)
+  return (
+    <span>
+      {before}
+      <KbdGroup className="align-middle">
+        {formatHotkeyParts(shortcut).map((key) => (
+          <Kbd key={key}>{key}</Kbd>
+        ))}
+      </KbdGroup>
+      {after}
+    </span>
+  )
+}
+
+/** Turns a translated page or picture back to the site's own, and to its translation again. */
+export function OriginalButton({
+  original,
+  onKeep,
   container = shadowWrapper ?? document.body,
 }: {
-  peeking: boolean
-  onPeek: (on: boolean) => void
+  original: Original
+  onKeep: (keep: boolean) => void
   /** What its hint is drawn in. */
   container?: HTMLElement
 }) {
   return (
     <Tooltip>
       <TooltipTrigger
+        // The hint says how to do it by keyboard next time, to someone who has just clicked.
+        closeOnClick={false}
         render={
           <button
             type="button"
-            aria-label={i18n.t("manga.bar.holdToPeek")}
-            aria-pressed={peeking}
-            className={cn(TOOLBAR_BUTTON, peeking && "bg-muted")}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return
-              event.currentTarget.setPointerCapture(event.pointerId)
-              peek(true)
-            }}
-            onPointerUp={() => peek(false)}
-            onPointerCancel={() => peek(false)}
-            onLostPointerCapture={() => peek(false)}
-            onKeyDown={(event) => {
-              if ((event.key === " " || event.key === "Enter") && !event.repeat) {
-                event.preventDefault()
-                peek(true)
-              }
-            }}
-            onKeyUp={(event) => {
-              if (event.key === " " || event.key === "Enter") peek(false)
-            }}
-            onBlur={() => peek(false)}
-            onContextMenu={(event) => event.preventDefault()}
+            aria-label={i18n.t("manga.bar.original")}
+            aria-pressed={original !== null}
+            className={cn(
+              TOOLBAR_BUTTON,
+              original &&
+                "bg-accent text-accent-foreground hover:bg-(--rf-accent-hover) focus-visible:bg-(--rf-accent-hover)",
+            )}
+            onClick={() => onKeep(original !== "kept")}
           />
         }
       >
@@ -205,10 +232,11 @@ export function PeekButton({
         container={container}
         side="bottom"
         sideOffset={6}
-        className="notranslate pointer-events-none whitespace-nowrap"
+        className="notranslate pointer-events-none flex-col items-start gap-1 whitespace-nowrap has-data-[slot=kbd]:pr-3"
         positionerClassName="z-2147483647 pointer-events-none"
       >
-        {i18n.t("manga.bar.holdToPeek")}
+        <span>{i18n.t(original === "kept" ? "manga.bar.translation" : "manga.bar.original")}</span>
+        <ShortcutNote original={original} />
       </TooltipContent>
     </Tooltip>
   )

@@ -70,7 +70,7 @@ describe("shortcut bindings", () => {
       },
     ]
 
-    const bindings = getShortcutBindings(config)
+    const bindings = getShortcutBindings(config, false)
 
     expect(bindings.map((binding) => binding.id)).toEqual([
       "page-translation-shortcut",
@@ -100,14 +100,22 @@ describe("shortcut bindings", () => {
     const paragraphBinding = (bindings: ReturnType<typeof getShortcutBindings>) =>
       bindings.find((binding) => binding.id === "node-translation-shortcut")
 
-    expect(paragraphBinding(getShortcutBindings(config))).toBeUndefined()
+    expect(paragraphBinding(getShortcutBindings(config, false))).toBeUndefined()
 
     config.pageTranslation.node.hotkey = "custom"
-    expect(paragraphBinding(getShortcutBindings(config))).toEqual({
+    expect(paragraphBinding(getShortcutBindings(config, false))).toEqual({
       id: "node-translation-shortcut",
       title: "options.shortcuts.nodeTranslation.title",
       shortcut: "Alt+Shift+K",
     })
+  })
+
+  it("lists the originals' shortcut only for an account with manga translation", () => {
+    const ids = (mangaAllowed: boolean) =>
+      getShortcutBindings(DEFAULT_CONFIG, mangaAllowed).map((binding) => binding.id)
+
+    expect(ids(false)).not.toContain("original-shortcut")
+    expect(ids(true)).toContain("original-shortcut")
   })
 
   it("lists the input translation shortcut only while input translation uses it", () => {
@@ -116,10 +124,10 @@ describe("shortcut bindings", () => {
     const inputBinding = (bindings: ReturnType<typeof getShortcutBindings>) =>
       bindings.find((binding) => binding.id === "input-translation-shortcut")
 
-    expect(inputBinding(getShortcutBindings(config))).toBeUndefined()
+    expect(inputBinding(getShortcutBindings(config, false))).toBeUndefined()
 
     config.inputTranslation.hotkey = "custom"
-    expect(inputBinding(getShortcutBindings(config))).toEqual({
+    expect(inputBinding(getShortcutBindings(config, false))).toEqual({
       id: "input-translation-shortcut",
       title: "options.shortcuts.inputTranslation.title",
       shortcut: "Alt+Shift+K",
@@ -130,7 +138,7 @@ describe("shortcut bindings", () => {
     const config = structuredClone(DEFAULT_CONFIG)
     config.pageTranslation.node.hotkey = "custom"
     config.inputTranslation.hotkey = "custom"
-    const bindings = getShortcutBindings(config)
+    const bindings = getShortcutBindings(config, true)
     expect(bindings.map((binding) => binding.id)).toEqual(
       expect.arrayContaining(["side-panel-shortcut", "side-panel-translate-shortcut"]),
     )

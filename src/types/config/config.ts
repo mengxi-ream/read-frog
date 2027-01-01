@@ -165,6 +165,10 @@ const mangaSchema = z
     enabled: z.boolean(),
     // The sites whose manga is to be translated as it opens, without a click on the button.
     autoTranslatePatterns: z.array(z.string()),
+    // The key that shows the originals while it is held, of manga pages and of pictures (see
+    // getOriginalShortcut). Missing means the default key; empty means the user cleared it.
+    // Optional rather than defaulted, for the reason given on the speak feature's key.
+    originalShortcut: shortcutSchema.optional(),
   })
   .default({ enabled: true, autoTranslatePatterns: [] })
 

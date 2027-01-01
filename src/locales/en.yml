@@ -1035,6 +1035,9 @@ options:
     subtitlesToggle:
       title: Subtitle translation
       description: Turn translated video subtitles on or off.
+    original:
+      title: "Hold to see originals"
+      description: "While you hold it, translated manga pages and pictures show their originals."
     nodeTranslation:
       title: Hover translation
       description: Hover or long-press a paragraph to translate just that one.
@@ -3114,7 +3117,10 @@ manga:
     queued: "Queued · about $1 s"
     failed: "Not translated"
     retry: "Retry"
-    holdToPeek: "Hold to see the original"
+    original: "See the original"
+    translation: "Back to the translation"
+    orHold: "Or hold $1, and let go to come back"
+    holdNextTime: "Next time, hold $1 and let go to come back"
     cancel: "Don't translate this page"
     close: "Close"
     restore: "Show this page's original"

@@ -5,6 +5,7 @@ import { useAtomValue } from "jotai"
 import { ShortcutKeyRecorder } from "@/components/shortcut-key-recorder"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configAtom } from "@/utils/atoms/config"
+import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { i18n } from "@/utils/i18n"
 import { formatHotkey } from "@/utils/os"
 import { ConfigItem } from "../../components/config-item"
@@ -43,7 +44,7 @@ export function ShortcutConfigItem({
   turnOn?: To
 }) {
   const config = useAtomValue(configAtom)
-  const bindings = getShortcutBindings(config)
+  const bindings = getShortcutBindings(config, useAtomValue(lastMangaAccessAtom))
   const clash = findShortcutOwner(bindings, id, shortcut)
 
   return (

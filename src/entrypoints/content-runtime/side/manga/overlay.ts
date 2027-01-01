@@ -113,6 +113,9 @@ const HOST_CSS = `
   left: 0;
   width: 100%;
 }
+.rf-bands[data-original] > canvas {
+  visibility: hidden;
+}
 .rf-bar-slot {
   position: sticky;
   width: 100%;
@@ -364,7 +367,6 @@ export class PictureOverlay<Prepared extends Size> {
   protected pageSize = { width: 0, height: 0 }
   private near = true
   private covered = false
-  private peeking = false
   private framed = false
   protected visible = false
   protected barState: "none" | "waiting" | "out" = "none"
@@ -456,13 +458,9 @@ export class PictureOverlay<Prepared extends Size> {
     else if (this.barState === "none") this.bar.host.remove()
   }
 
-  setPeeking(peeking: boolean) {
-    this.peeking = peeking
-    this.bands.style.visibility = peeking ? "hidden" : ""
-  }
-
-  get isPeeking() {
-    return this.peeking
+  /** Whether the site's own picture shows instead of the drawing. */
+  showOriginal(original: boolean) {
+    this.bands.toggleAttribute("data-original", original)
   }
 
   /**

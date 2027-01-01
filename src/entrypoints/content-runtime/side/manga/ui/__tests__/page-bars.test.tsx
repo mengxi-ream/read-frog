@@ -14,7 +14,7 @@ vi.mock("@/components/providers/theme-provider", () => ({ useTheme: () => ({ the
 it.each<[string, Partial<MangaPageView>, boolean]>([
   ["see-through on a finished page", {}, true],
   ["solid on one that just finished", { justDone: true }, false],
-  ["solid while the original shows", { peeking: true }, false],
+  ["solid while the original shows", { original: "kept" }, false],
   ["solid on one being translated", { status: "working" }, false],
   ["solid on one in the line", { status: "queued", startsAt: 0 }, false],
   ["solid on one that failed", { status: "failed" }, false],
@@ -28,7 +28,7 @@ it.each<[string, Partial<MangaPageView>, boolean]>([
       slot,
       barOut: true,
       justDone: false,
-      peeking: false,
+      original: null,
       needsReload: false,
       ...page,
     },

@@ -92,7 +92,6 @@ vi.mock("../overlay", () => ({
   MangaPageOverlay: class {
     readonly barSlot = document.createElement("div")
     hasResult = false
-    isPeeking = false
     trail = trailMock
     constructor(readonly element: Element) {}
     get screenRect() {
@@ -112,8 +111,8 @@ vi.mock("../overlay", () => ({
     setResult(prepared: unknown) {
       this.hasResult = prepared !== null
     }
-    setPeeking(peeking: boolean) {
-      this.isPeeking = peeking
+    showOriginal(original: boolean) {
+      this.element.toggleAttribute("data-original", original)
     }
     destroy() {}
   },
@@ -2377,6 +2376,56 @@ describe.each([
     await vi.advanceTimersByTimeAsync(1_000)
     expect(statuses(controller)).toEqual(expected)
     expect(translations()).toHaveLength(1)
+  })
+
+  // By the click, and by what shows: the picture is a new element, or the one that was there.
+  const originals = (controller: Awaited<ReturnType<typeof translated>>) => [
+    controller.getSnapshot().pages.map(({ original }) => original),
+    pages().map((page) => page.hasAttribute("data-original")),
+  ]
+
+  it("shows the original of a page the reader turned back to it, also on a new element, until they want the translation", async () => {
+    const controller = await translated()
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
+    expect(originals(controller)).toEqual([["kept"], [true]])
+
+    pages()[0]!.remove()
+    await vi.advanceTimersByTimeAsync(300)
+    reader.open()
+    await vi.advanceTimersByTimeAsync(300)
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(originals(controller)).toEqual([["kept"], [true]])
+
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, false)
+    expect(originals(controller)).toEqual([[null], [false]])
+    expect(translations()).toHaveLength(1)
+  })
+
+  it("shows every original while the shortcut is held, and then what was there before", async () => {
+    const controller = await translated()
+    controller.holdOriginals(true)
+    expect(originals(controller)).toEqual([["held"], [true]])
+    controller.holdOriginals(false)
+    expect(originals(controller)).toEqual([[null], [false]])
+
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
+    controller.holdOriginals(true)
+    controller.holdOriginals(false)
+    expect(originals(controller)).toEqual([["kept"], [true]])
+  })
+
+  it("shows a translation that comes while the shortcut is held once that is let go", async () => {
+    const controller = await translated()
+    controller.holdOriginals(true)
+    reader.show(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    answer({ type: "result", id: reader.job(2), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(statuses(controller)).toEqual(["done"])
+    expect(originals(controller)).toEqual([["held"], [true]])
+    controller.holdOriginals(false)
+    expect(originals(controller)).toEqual([[null], [false]])
   })
 
   it("shows nothing over the pages the reader turns to with manga translation off", async () => {

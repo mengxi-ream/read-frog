@@ -1,6 +1,7 @@
 import type { Config } from "@/types/config/config"
 import type { SidePanelShortcutId } from "@/utils/constants/side-panel-shortcuts"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
+import { getOriginalShortcut } from "@/utils/constants/manga"
 import {
   getAnnotationModeShortcut,
   getAnnotationShortcut,
@@ -23,6 +24,8 @@ export function getActionShortcutId(actionId: string) {
   return `action-shortcut-${actionId}`
 }
 
+export const ORIGINAL_SHORTCUT_ID = "original-shortcut"
+
 export const SIDE_PANEL_SHORTCUT_IDS: Record<SidePanelShortcutId, string> = {
   panel: "side-panel-shortcut",
   translate: "side-panel-translate-shortcut",
@@ -34,9 +37,10 @@ export const SIDE_PANEL_SHORTCUT_IDS: Record<SidePanelShortcutId, string> = {
  * while they use a custom shortcut: their other hotkeys are a single key, a long press or three
  * spaces, not a combination. Difficult
  * words is in for a signed-out reader too: they can set its key, and the page listens for it
- * once they sign in. The side panel's keys are in wherever their rows show (`hasSidePanel`).
+ * once they sign in. The side panel's keys are in wherever their rows show (`hasSidePanel`), and
+ * the originals' key is for an account with manga translation (`mangaAllowed`).
  */
-export function getShortcutBindings(config: Config): ShortcutBinding[] {
+export function getShortcutBindings(config: Config, mangaAllowed: boolean): ShortcutBinding[] {
   const { features } = config.selectionToolbar
   const sidePanel = getSidePanelShortcuts(config.sidePanel)
   const { node } = config.pageTranslation
@@ -82,6 +86,15 @@ export function getShortcutBindings(config: Config): ShortcutBinding[] {
       title: i18n.t("options.shortcuts.subtitlesToggle.title"),
       shortcut: config.videoSubtitles.toggleShortcut,
     },
+    ...(mangaAllowed
+      ? [
+          {
+            id: ORIGINAL_SHORTCUT_ID,
+            title: i18n.t("options.shortcuts.original.title"),
+            shortcut: getOriginalShortcut(config.manga),
+          },
+        ]
+      : []),
     ...(node.hotkey === "custom"
       ? [
           {
