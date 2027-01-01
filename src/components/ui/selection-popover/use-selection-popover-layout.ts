@@ -114,8 +114,8 @@ export function getPageScale() {
 }
 
 /**
- * On a phone a window comes up from the bottom of the screen, as wide as it is, whatever its
- * anchor. Not in a frame, whose bottom can be far off the screen.
+ * On a phone a window comes up from the middle of the screen's bottom, whatever its anchor. Not in a
+ * frame, whose bottom can be far off the screen.
  */
 export function opensFromBottom() {
   return isPhoneOrTabletBrowser() && window.top === window

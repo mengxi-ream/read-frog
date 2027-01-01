@@ -51,7 +51,7 @@ interface BlockState {
   glossFits: boolean
   /** The elements carrying a line-height rung one of the block's annotations needed. */
   leadingOwners: Set<Element>
-  /** The shadow root the block sits in, which has the styles adopted for it. */
+  /** The shadow root the block sits in, which has been given the styles. */
   shadowRoot: ShadowRoot | null
 }
 

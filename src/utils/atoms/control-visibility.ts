@@ -47,7 +47,7 @@ phoneVisibilityAtom.onMount = (set) => {
 
 type VisibilityPatch =
   | Partial<ControlVisibility>
-  /** From what is stored: a page kept for Back can have an old list. */
+  /** On a phone, from what is stored: a page kept for Back can have an old list. */
   | ((current: ControlVisibility) => Partial<ControlVisibility>)
 
 // Not shown before the phone has said, or a control hidden on it would flash as every page loads.

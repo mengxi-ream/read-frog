@@ -55,7 +55,7 @@ export default function App({
     <ToastProvider
       portalProps={{ container: portalContainer }}
       viewportProps={{
-        // A phone's toast is as wide as the window: it stands above the toolbar and annotation bar.
+        // A phone's toast can be as wide as the window: it stands above the toolbar and annotation bar.
         className: `${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay} touch:data-[position*=bottom]:bottom-18`,
         // In the window's bottom right corner, left of the side panel in the page while it is open.
         style: {

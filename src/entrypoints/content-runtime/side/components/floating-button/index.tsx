@@ -183,8 +183,8 @@ export default function FloatingButton() {
   const isSelectionWindowOpen = usePagePanelOpen("selectionWindow")
   const isPanelOpen = isToolkitOpen || isSettingsOpen
   /**
-   * On a phone, a window is as wide as the screen, and the keyboard brings a send button here. Not
-   * from under its own panel, whose popup has text boxes that bring the keyboard up.
+   * On a phone, a window can be as wide as the screen, and the keyboard brings a send button here.
+   * Not from under its own panel, whose popup has text boxes that bring the keyboard up.
    */
   const makesWay = isPhone && !isPanelOpen && (isKeyboardUp || isSelectionWindowOpen)
   const isAtGuidePassage = useGuidePassage(isPhone)

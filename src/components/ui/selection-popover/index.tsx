@@ -566,7 +566,7 @@ function SelectionPopoverShell({
       // text then wiped that new selection. The drag handle is `select-none`, so
       // a drag starts no selection to clear.
       enableUserSelectHack={false}
-      // A phone's window is as wide as the screen, and the handles would lie over its buttons.
+      // On a phone the handles would lie over the window's own buttons.
       enableResizing={opensFromBottom() ? false : SELECTION_POPOVER_RESIZE_HANDLES}
       resizeHandleStyles={SELECTION_POPOVER_RESIZE_HANDLE_STYLES}
       resizeHandleWrapperClass={SELECTION_POPOVER_RESIZE_HANDLES_CLASS}

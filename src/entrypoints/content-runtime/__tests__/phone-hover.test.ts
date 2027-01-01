@@ -41,11 +41,14 @@ const HANDLER_EXCEPTIONS: Record<string, string> = {
     "the ⋮ menu has annotation mode",
   "entrypoints/content-runtime/selection/selection-toolbar/index.tsx":
     "keeps the annotation slot open, which a phone never opens",
-  "entrypoints/content-runtime/selection/difficult-words/index.tsx": "a tap opens the check",
-  "entrypoints/content-runtime/selection/difficult-words/known-check.tsx": "a tap opens the check",
+  "entrypoints/content-runtime/selection/difficult-words/index.tsx":
+    "the ✓ over a word; a tap opens the word's card, which has the same button",
+  "entrypoints/content-runtime/selection/difficult-words/known-check.tsx":
+    "the same ✓ for a word in a frame",
   "entrypoints/subtitles.content/ui/no-subtitles-prompt.tsx": "tells a finger from a pointer",
   "entrypoints/subtitles.content/ui/subtitles-view.tsx": "pauses the video under the pointer",
-  "components/layout-host/card-speak-language-menu.tsx": "a tap opens the menu",
+  "components/layout-host/card-speak-language-menu.tsx":
+    "a phone has no menu on a card's speaker: a tap reads, and the toolbar chooses the language",
   "components/ui/base-ui/slider.tsx": "a preview of the value under the pointer",
   "components/ui/base-ui/fluid-card.tsx": "only a highlight",
   "components/ui/base-ui/color-picker.tsx": "only a highlight",
