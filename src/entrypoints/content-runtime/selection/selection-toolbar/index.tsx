@@ -580,6 +580,25 @@ export function SelectionToolbar() {
       isMouse = pointerType === "mouse"
     }
 
+    // Edge drops the page's selection as a finger comes down where Android's home gesture starts,
+    // which the lower part of the toolbar's buttons is in: the tap still has to reach its button.
+    // By touch events: Edge sends no pointer events for a finger once a page that is zoomed in has
+    // been scrolled.
+    let isFingerOnOverlay = false
+    const handleTouchStart = (event: TouchEvent) => {
+      isFingerOnOverlay = isEventInsideSelectionOverlay(
+        event,
+        tooltipContainerRef.current,
+        getSelectionOverlayShadowRoot(tooltipContainerRef.current),
+      )
+    }
+    const handleTouchEnd = ({ type }: TouchEvent) => {
+      const wasOnOverlay = isFingerOnOverlay
+      isFingerOnOverlay = false
+      // The phone took it for the swipe home: no tap comes.
+      if (wasOnOverlay && type === "touchcancel") handleSelectionChange()
+    }
+
     const handleMouseUp = (e: MouseEvent) => {
       if (!isMouse) return
       if (isPointerDownInsideOverlayRef.current) {
@@ -724,7 +743,7 @@ export function SelectionToolbar() {
         !selection ||
         (normalizeSelectedText(selection.toString()) === "" && !readSelectionSnapshot(selection))
       ) {
-        if (preserveSelectionStateRef.current) {
+        if (preserveSelectionStateRef.current || isFingerOnOverlay) {
           return
         }
 
@@ -758,7 +777,12 @@ export function SelectionToolbar() {
     }
 
     const fingerWatcher = isPhone ? watchFingerSelection(openForFinger) : undefined
-    if (isPhone) document.addEventListener("pointerdown", handlePointerDown, { capture: true })
+    if (isPhone) {
+      document.addEventListener("pointerdown", handlePointerDown, { capture: true })
+      document.addEventListener("touchstart", handleTouchStart, { capture: true, passive: true })
+      document.addEventListener("touchend", handleTouchEnd, { capture: true, passive: true })
+      document.addEventListener("touchcancel", handleTouchEnd, { capture: true, passive: true })
+    }
     document.addEventListener("mouseup", handleMouseUp)
     document.addEventListener("mousedown", handleMouseDown)
     document.addEventListener("mousedown", handleMouseDownCapture, { capture: true })
@@ -772,6 +796,9 @@ export function SelectionToolbar() {
       window.removeEventListener(DEFERRED_SELECTION_OPEN_EVENT, handleDeferredSelection)
       fingerWatcher?.stop()
       document.removeEventListener("pointerdown", handlePointerDown, { capture: true })
+      document.removeEventListener("touchstart", handleTouchStart, { capture: true })
+      document.removeEventListener("touchend", handleTouchEnd, { capture: true })
+      document.removeEventListener("touchcancel", handleTouchEnd, { capture: true })
       document.removeEventListener("mouseup", handleMouseUp)
       document.removeEventListener("mousedown", handleMouseDown)
       document.removeEventListener("mousedown", handleMouseDownCapture, { capture: true })

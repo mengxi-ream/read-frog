@@ -676,8 +676,8 @@ export class PictureController {
     picture.overlay.setPeeking(false)
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
-    // Nothing is written on it: the list is all there is to see. On a phone it would close what the
-    // reader has opened meanwhile, and waits for its button.
+    // Nothing is written on it: the list is all there is to see. On a phone it would close or
+    // cover what the reader has opened meanwhile, so it waits for its button.
     const isPlaceTaken =
       isPhoneOrTabletBrowser() && PANELS_IN_PLACE_OF_PICTURE_LIST.some(isPagePanelOpen)
     if (isTooDense(prepared) && !isPlaceTaken) {

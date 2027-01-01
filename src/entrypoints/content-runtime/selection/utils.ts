@@ -1,6 +1,7 @@
 import { browser } from "#imports"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
-import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
+import { isInsideTranslatedContent } from "@/utils/annotate/text-offsets"
+import { OVERLAY_HOST_ATTRIBUTE, REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import {
   collectTextControlParagraphs,
@@ -91,10 +92,11 @@ const NON_CONTENT_ELEMENT_NAMES = new Set([
 const RUBY_ANNOTATION_ELEMENT_NAMES = new Set(["rp", "rt"])
 const RUBY_ANNOTATION_SELECTOR = "rp, rt"
 // Read Frog's own UI, by the marks Read Frog puts on its shadow hosts: the
-// selection toolbar and side panel, the annotation layer, and the React hosts
-// of page translation, subtitles and the diagnosis panel. Not by the
-// notranslate class, which pages put on their own text too.
-const READ_FROG_UI_HOST_SELECTOR = `[${PROTECTED_HOST_ATTRIBUTE}], [${ANNOTATION_HOST_ATTRIBUTE}], .${REACT_SHADOW_HOST_CLASS}`
+// selection toolbar and side panel, the annotation layer, manga and picture
+// translation, and the React hosts of page translation, subtitles and the
+// diagnosis panel. Not by the notranslate class, which pages put on their own
+// text too.
+const READ_FROG_UI_HOST_SELECTOR = `[${PROTECTED_HOST_ATTRIBUTE}], [${OVERLAY_HOST_ATTRIBUTE}], [${ANNOTATION_HOST_ATTRIBUTE}], .${REACT_SHADOW_HOST_CLASS}`
 const NON_NEWLINE_WHITESPACE_REGEX = /[^\S\n]+/g
 const LEADING_SPACES_REGEX = /^ +/
 const TRAILING_SPACES_REGEX = / +$/
@@ -876,7 +878,10 @@ function leavesParagraph(previousBox: Element | null, box: Element | null) {
 
 // Close to what Selection.toString() gives: whitespace as rendered, and a <br>
 // or text in another block starts a new line.
-function readRangesText(ranges: SelectionRangeSnapshot[]) {
+function readRangesText(
+  ranges: SelectionRangeSnapshot[],
+  isRead: (node: Node) => boolean = () => true,
+) {
   let text = ""
   const startNewLine = (blankLine: boolean) => {
     text = text.replace(TRAILING_SPACES_REGEX, "")
@@ -894,6 +899,7 @@ function readRangesText(ranges: SelectionRangeSnapshot[]) {
   for (const range of ranges) {
     let previousBox: Element | null | undefined
     for (const piece of collectRangeTextPieces(range)) {
+      if (!isRead(piece.node)) continue
       if (!(piece.node instanceof Text)) {
         text = `${text.replace(TRAILING_SPACES_REGEX, "")}\n`
         continue
@@ -917,6 +923,13 @@ function readRangesText(ranges: SelectionRangeSnapshot[]) {
   }
 
   return normalizeSelectedText(text)
+}
+
+/** The page's own text in a range, as the page shows it: our translation between its lines is not. */
+export function readPageText(range: SelectionRangeSnapshot) {
+  return rememberingClosedShadowRoots(() =>
+    readRangesText([range], (node) => !isInsideTranslatedContent(node)),
+  )
 }
 
 // Client rects of what a range covers. A live Range measures a range inside one

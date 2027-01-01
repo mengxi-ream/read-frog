@@ -3,11 +3,12 @@ import type { SelectionRangeSnapshot } from "../utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
-import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
+import { CONTENT_WRAPPER_CLASS, REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import {
   buildContextSnapshot,
   createRangeSnapshot,
+  readPageText,
   readRangeClientRects,
   readSelectionSnapshot,
   toLiveRange,
@@ -1482,6 +1483,17 @@ describe("readRangeClientRects", () => {
 })
 
 // https://github.com/mengxi-ream/read-frog/issues/2371
+describe("readPageText", () => {
+  it("has the line breaks the page shows, not its source's, and no translation of ours", () => {
+    document.body.innerHTML = `<p>who rather keep
+      the old<span class="${CONTENT_WRAPPER_CLASS}"><br>译文</span><br>
+      than the new</p>`
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector("p")!)
+    expect(readPageText(createRangeSnapshot(range))).toBe("who rather keep the old\nthan the new")
+  })
+})
+
 describe("ruby annotations", () => {
   // Like the browser's selection text, Range.toString() keeps the furigana.
   function createRangeSelection(range: Range, { composed = true } = {}): Selection {

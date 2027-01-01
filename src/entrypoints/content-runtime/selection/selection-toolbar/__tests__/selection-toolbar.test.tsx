@@ -4,6 +4,7 @@ import { atom, getDefaultStore, useAtomValue } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import {
   DEFERRED_SELECTION_OPEN_EVENT,
   EXTERNAL_SELECTION_OPEN_EVENT,
@@ -1797,7 +1798,45 @@ describe("selectionToolbar - on a phone", () => {
     expect(screen.getByTestId("selection-session")).toHaveTextContent("Berlin is long")
   })
 
-  it("stays closed for text of our own window, whose selection Edge has in <body>", async () => {
+  it("waits for the tap on it that the browser drops the selection for", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    const openFor = async () => {
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 6)
+      await openDeferred("Berlin")
+    }
+    const button = () => document.querySelector(".absolute.z-2147483647 button")!
+    const pressAndDrop = (target: Element) =>
+      act(async () => {
+        target.dispatchEvent(new Event("touchstart", { bubbles: true }))
+        browserGetSelection()!.removeAllRanges()
+        document.dispatchEvent(new Event("selectionchange"))
+      })
+
+    for (const [type, staysOpen] of [
+      ["touchend", true],
+      ["touchcancel", false],
+    ] as const) {
+      await openFor()
+      await pressAndDrop(button())
+      expect(isToolbarOpen()).toBe(true)
+      await act(async () => {
+        button().dispatchEvent(new Event(type, { bubbles: true }))
+      })
+      expect(isToolbarOpen()).toBe(staysOpen)
+    }
+
+    await openFor()
+    await pressAndDrop(text)
+    expect(isToolbarOpen()).toBe(false)
+  })
+
+  it.each([
+    PROTECTED_HOST_ATTRIBUTE,
+    // All that the list of a picture in a site's dialog has.
+    OVERLAY_HOST_ATTRIBUTE,
+  ])("stays closed for text of our own, whose selection Edge has in <body>: %s", async (mark) => {
     await renderToolbar()
     const host = document.body.appendChild(document.createElement("div"))
     const root = host.attachShadow({ mode: "open" })
@@ -1814,7 +1853,7 @@ describe("selectionToolbar - on a phone", () => {
     await act(async () => {
       document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
     })
-    host.setAttribute(PROTECTED_HOST_ATTRIBUTE, "")
+    host.setAttribute(mark, "")
     await openDeferred("Travellers")
     expect(isToolbarOpen()).toBe(false)
   })
