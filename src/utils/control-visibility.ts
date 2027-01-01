@@ -79,6 +79,11 @@ export async function startPhoneVisibility(config: Pick<Config, PageControl>): P
   await writePhoneVisibility(getPhoneStart(config))
 }
 
+/** With the config reset on it, a phone shows again what it had hidden. */
+export async function resetPhoneVisibility(defaults: Pick<Config, PageControl>): Promise<void> {
+  if (isPhoneOrTabletBrowser()) await writePhoneVisibility(getPhoneStart(defaults))
+}
+
 /** Whether and where a control is hidden on this device. */
 export async function readControlVisibility(
   control: PageControl,
