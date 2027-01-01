@@ -344,7 +344,7 @@ export function applyInPlaceTextSwap(
   walkId: string,
   config: Config,
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
-  directionAround?: DirectionAround,
+  directionAround: DirectionAround,
 ): void {
   const items: TranslationOnlySwapItem[] = []
   for (const { node, translatedValue } of plan.pairs) {
@@ -396,7 +396,7 @@ export function ensureTranslationOnlyAnchorState(
   anchor: HTMLElement,
   config: Config,
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
-  directionAround?: DirectionAround,
+  directionAround: DirectionAround,
 ): TranslationOnlyAnchorState {
   const existingState = getAnchorState(anchor)
   if (existingState) return existingState
@@ -412,7 +412,7 @@ export function ensureTranslationOnlyAnchorState(
   ]
   anchor.setAttribute(TRANSLATION_ONLY_ATTRIBUTE, "")
   setTranslationDirAndLang(anchor, config)
-  if (directionAround?.alignStart) anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
+  if (directionAround.alignStart) anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
   const state: TranslationOnlyAnchorState = {
     anchor,
     attributeAdjustments,
