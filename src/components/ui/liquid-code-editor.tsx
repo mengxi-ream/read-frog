@@ -9,8 +9,9 @@
  * `value` also changes from outside, when the saved action changes in another
  * tab, by a sync or from Chat. @uiw/react-codemirror applies that as one
  * minimal change, so the cursor stays put and it is a single undo step. After
- * a keystroke it waits 200 ticks of a 1 ms timer first, about 800 ms in Chrome,
- * and typing again in that time drops the outside change.
+ * a keystroke it waits 200 ticks of a 1 ms timer first: about 800 ms in Chrome,
+ * and far longer while the tab is hidden, because browsers slow timers there.
+ * Typing again in that time drops the outside change.
  */
 
 import type { Extension } from "@codemirror/state"
