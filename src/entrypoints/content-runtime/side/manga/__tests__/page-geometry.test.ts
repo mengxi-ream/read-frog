@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
-import { clippingAncestors, coveredPages, drawnRect, stackingIndex } from "../page-geometry"
+import {
+  clippingAncestors,
+  coveredPages,
+  drawnRect,
+  isFixedIn,
+  stackingIndex,
+} from "../page-geometry"
 
 /** A picture in `wrappers`, outermost first, each given its inline style. */
 function pictureIn(wrappers: string[], pictureStyle = "") {
@@ -50,6 +56,25 @@ describe("the z-index that has something in <body> right above a page", () => {
     const picture = pictureIn(["position: fixed; z-index: 1000", "position: relative; z-index: 2"])
     expect(stackingIndex(picture, document.body.firstElementChild!)).toBe("2")
   })
+})
+
+// A component of the site's shows the picture it is given in a slot, or one of its own.
+it.each([
+  ["in a slot", (host: HTMLElement) => host, "<slot></slot>"],
+  ["of its own", (host: HTMLElement) => host.shadowRoot!.querySelector("i")!, "<i></i>"],
+])("goes by what is around a picture in a shadow tree, one %s", (_name, parentIn, place) => {
+  const host = document.createElement("div")
+  host.style.cssText = "position: fixed; z-index: 7"
+  document.body.append(host)
+  const style = "position: relative; z-index: 3; overflow: hidden"
+  host.attachShadow({ mode: "open" }).innerHTML = `<div style="${style}">${place}</div>`
+  const pane = host.shadowRoot!.querySelector("div")!
+  const picture = document.createElement("img")
+  parentIn(host).append(picture)
+  expect(stackingIndex(picture, document.body)).toBe("7")
+  expect(stackingIndex(picture, host)).toBe("3")
+  expect(isFixedIn(picture, document.body)).toBe(true)
+  expect(clippingAncestors(picture, document.body)).toEqual([pane])
 })
 
 it("finds the panes that clip a page, not the container itself", () => {

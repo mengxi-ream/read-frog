@@ -43,7 +43,8 @@ export function UsageCard() {
   const account = useUserAccountMenu()
   // Simple mode: a feature's quota leaves along with its pages.
   const subtitlesOn = useFeatureOn("videoSubtitles")
-  const mangaOn = useFeatureOn("manga")
+  // Pictures and manga pages take from one allowance.
+  const areMangaPagesUsed = [useFeatureOn("manga"), useFeatureOn("imageTranslation")].includes(true)
   const sessionCheckFailed = account.state === ACCOUNT_STATE.CHECK_FAILED
 
   return (
@@ -57,7 +58,7 @@ export function UsageCard() {
             <AiSubtitlesUsage sessionCheckFailed={sessionCheckFailed} />
           </>
         )}
-        {mangaOn && <MangaUsageSection sessionCheckFailed={sessionCheckFailed} />}
+        {areMangaPagesUsed && <MangaUsageSection sessionCheckFailed={sessionCheckFailed} />}
       </CardContent>
       <UsageFooter
         state={account.state}

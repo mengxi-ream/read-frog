@@ -84,7 +84,7 @@ export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 162
+export const CONFIG_SCHEMA_VERSION = 163
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -238,7 +238,7 @@ export const DEFAULT_CONFIG: Config = {
     clickAction: "panel",
     locked: true,
     order: [...FLOATING_BUTTON_TOOL_IDS],
-    unpinned: [],
+    unpinned: ["imageTranslation"],
   },
   selectionToolbar: {
     enabled: true,
@@ -390,6 +390,7 @@ export const DEFAULT_CONFIG: Config = {
   pdf: { viewerButton: true },
   fileTranslation: { enabled: true },
   manga: { enabled: true, autoTranslatePatterns: [] },
+  imageTranslation: { enabled: true, buttonsVisible: true, buttonsHiddenPatterns: [] },
   siteIntros: { enabled: true },
   sidePanel: {
     enabled: true,

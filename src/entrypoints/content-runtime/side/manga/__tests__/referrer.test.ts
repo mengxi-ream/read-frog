@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { refererFor } from "../referrer"
 
 const ORIGIN = window.location.origin
@@ -36,6 +36,12 @@ describe("the Referer a page's picture is asked for with", () => {
 
     document.head.innerHTML = `<meta name="Referrer" content="${policy}">`
     expect([refererFor(OWN), refererFor(OTHER)]).toEqual([own, other])
+  })
+
+  it("is none from a local page", () => {
+    vi.stubGlobal("location", new URL("file:///Users/ada/page.html"))
+    expect(refererFor(OTHER)).toBe("")
+    vi.unstubAllGlobals()
   })
 
   it("goes by the picture's policy before the page's, and by the last of the page's", () => {

@@ -151,6 +151,19 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
   },
   { kind: "ai_action", field: "providerId", convert: moveProviderId },
   { kind: "builtin_action", field: "providerId", convert: moveProviderId },
+  // v162-to-v163: "Translate a picture" came to the Toolkit off the column above the frog. A list
+  // from before doesn't name it, which would read as pinned.
+  {
+    kind: "setting",
+    field: "value",
+    releasedAt: Date.parse("2026-12-31T00:00:00.000Z"),
+    convert: (value, record) =>
+      record.id === "floatingButton.unpinned" &&
+      Array.isArray(value) &&
+      !value.includes("imageTranslation")
+        ? [...value, "imageTranslation"]
+        : value,
+  },
 ]
 
 // A provider's model read the way a migration that moves it off removed models rewrites it:

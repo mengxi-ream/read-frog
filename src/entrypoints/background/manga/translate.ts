@@ -20,7 +20,7 @@ const MANGA_STREAM_TIMEOUT_MS = 90_000
  * What gets through of one picture in a second at the least, on a slow line that others share:
  * on its way to the API, a picture has that much longer. `fetch` doesn't tell how much of it went.
  */
-const SLOWEST_UPLOAD_BYTES_PER_S = 16_000
+export const SLOWEST_UPLOAD_BYTES_PER_S = 16_000
 
 export type MangaCallFailure =
   | { code: "imageRequired" }
