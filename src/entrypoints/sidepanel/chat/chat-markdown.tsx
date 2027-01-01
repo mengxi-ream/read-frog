@@ -308,19 +308,18 @@ function writtenSoFar(text: string): string {
 
 type HastParent = Pick<NonNullable<ExtraProps["node"]>, "children">
 
-/** Blocks an answer's last words end, when it ends with one. */
-const TEXT_BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6"])
 /**
- * Blocks to look inside: their last words are in the last block in them or, in
- * a tight list item, in the item itself.
+ * What to look inside: a block's last words are in the last block in it or, in
+ * a paragraph, a heading or a tight list item, in that itself or in the span
+ * `rehypeDirection` puts them in.
  */
-const WRAPPING_BLOCKS = new Set(["ul", "ol", "li", "blockquote", "section"])
+const HOLDS_WORDS = new Set("p h1 h2 h3 h4 h5 h6 ul ol li blockquote section span".split(" "))
 /** Blocks after which the answer has no words to end. */
 const WORDLESS_BLOCKS = new Set(["pre", "table", "hr"])
 
 /**
- * The paragraph, heading or list item an answer's last words end; none when it
- * ends with a table, a code block or a rule.
+ * The paragraph, heading, list item or span in one that an answer's last words
+ * end; none when it ends with a table, a code block or a rule.
  */
 function lastWordsBlock(tree: HastParent): HastParent | null {
   let block = tree
@@ -329,9 +328,8 @@ function lastWordsBlock(tree: HastParent): HastParent | null {
       (child) => child.type === "element" || (child.type === "text" && child.value.trim() !== ""),
     )
     if (last?.type === "element") {
-      if (TEXT_BLOCKS.has(last.tagName)) return last
       if (WORDLESS_BLOCKS.has(last.tagName)) return null
-      if (WRAPPING_BLOCKS.has(last.tagName)) {
+      if (HOLDS_WORDS.has(last.tagName)) {
         block = last
         continue
       }

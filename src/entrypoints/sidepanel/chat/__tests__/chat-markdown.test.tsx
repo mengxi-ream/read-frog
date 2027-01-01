@@ -186,6 +186,67 @@ describe("ChatMarkdown in Arabic", () => {
     expect(container.querySelector("p")).toHaveAttribute("dir", dir)
   })
 
+  // However long each side is: `مع السلامة` is two words, and `Goodbye` one.
+  it.each([
+    ["ltr", "ltr", "- مع السلامة – Goodbye\n- مرحبا – Hello"],
+    ["ltr", "ltr", "1. **يوم الأحد**: Sunday"],
+    ["ltr", "ltr", "- مع السلامة (Goodbye)"],
+    ["ltr", "ltr", "## مع السلامة – Goodbye"],
+    ["ltr", "ltr", "| العبارة العربية | English |\n| --- | --- |\n| مع السلامة | Goodbye |"],
+    ["rtl", "rtl", "- could you please help me – ساعدني"],
+    ["rtl", "rtl", "| could you please help me | ساعدني |\n| --- | --- |"],
+    // A name in a cell of its own, in a table that is in Arabic.
+    ["ltr", "rtl", "| اليوم | النشاط | المكان |\n| --- | --- | --- |\n| الأحد | اجتماع | Zoom |"],
+    // A sentence isn't two sides: it says something about a word.
+    ["rtl", "ltr", "Fairuz (فيروز) is a singer from Lebanon."],
+  ] as const)("gives a word and its meaning one say each, for %s: %s %s", (reader, dir, text) => {
+    const { container } = render(<ChatMarkdown text={text} reader={reader} />)
+    expect(container.querySelector("[dir]")).toHaveAttribute("dir", dir)
+  })
+
+  it.each([
+    [
+      "a cell",
+      "| العبارة | المعنى |\n| --- | --- |\n| How **are** you? | كيف حالك؟ |",
+      "How are you?",
+    ],
+    ["an item", "- أمثلة:\n- I like `tea`.", "I like tea."],
+    ["an item with a list in it", "- أمثلة\n- I like tea.\n  - أحب الشاي.", "I like tea."],
+    ["an item's words after code", "- شغّل:\n- ```\n  ls\n  ```\n  Done.", "Done."],
+    ["a paragraph of a quote", "> قال لي صديقي:\n>\n> See you later.", "See you later."],
+    ["an address", "- الموقع:\n- https://example.com/", "https://example.com/"],
+  ])("keeps the full stop of English that fills %s behind it", (_, text, words) => {
+    const { container } = render(<ChatMarkdown text={text} reader="rtl" />)
+    expect(container.querySelector("[dir]")).toHaveAttribute("dir", "rtl")
+    const said = [...container.querySelectorAll('span[dir="ltr"]')]
+    expect(said.map((span) => span.textContent.trim())).toEqual([words])
+    // It stays on the block's side.
+    expect(said[0]!.parentElement).not.toHaveAttribute("dir", "ltr")
+  })
+
+  it("does the same for Arabic in an answer from left to right", () => {
+    const greetings = "| Arabic | English |\n| --- | --- |\n| صباح الخير! | Good morning! |"
+    const { container } = render(<ChatMarkdown text={greetings} />)
+    const said = [...container.querySelectorAll("span[dir]")]
+    expect(said.map((span) => [span.getAttribute("dir"), span.textContent])).toEqual([
+      ["rtl", "صباح الخير!"],
+    ])
+  })
+
+  // Apart from the words around it, a bold word would change places with them.
+  it.each([
+    ["a part of the words", "- أمثلة\n- **Python** is nice (رائع)."],
+    ["the box of a task", "- [ ] مهمة\n- [ ] Buy milk."],
+  ])("leaves %s where it is", (_, text) => {
+    const { container } = render(<ChatMarkdown text={text} reader="rtl" />)
+    expect(container.querySelector("strong span, span strong, span input")).toBeNull()
+  })
+
+  it("gives English answers nothing but the direction of their blocks", () => {
+    render(<ChatMarkdown text={"- Run `ls`.\n\n| a | b |\n| --- | --- |\n| `c` | d |"} />)
+    expect(document.querySelector("span, code[dir], td [dir]")).toBeNull()
+  })
+
   /** Each side the first block was on from its first word, written a character at a time. */
   function sidesWhileWritten(answer: string, reader: "ltr" | "rtl"): string[] {
     const { container, rerender } = render(<ChatMarkdown text="" reader={reader} writing />)
@@ -208,6 +269,7 @@ describe("ChatMarkdown in Arabic", () => {
     "| take off | يقلع أو يخلع |\n| look forward to | يتطلع إلى |\n| as far as | على حد |"
   const GREETINGS =
     "| صباح الخير | Good morning |\n| إلى اللقاء | See you |\n| كيف حالك اليوم؟ | How are you? |"
+  const SLASHED = "- كتاب: book/novel\n- قلم: pen/pencil\n- هو: he/she/it"
   const WORD_LIST = "- كتاب: book\n- قلم: pen\n- باب: door, gate\n- مدرسة: school"
 
   it.each([
@@ -227,6 +289,7 @@ describe("ChatMarkdown in Arabic", () => {
     ["it goes on in Arabic", "rtl", "Python هي لغة برمجة.\n\nخلاصة.", ["ltr", "rtl"]],
     ["an Arabic reader gets words", "rtl", WORD_LIST, ["rtl"]],
     ["someone who learns Arabic gets words", "ltr", WORD_LIST, ["rtl", "ltr"]],
+    ["their meanings have slashes in them", "ltr", SLASHED, ["rtl", "ltr"]],
     [
       "an Arabic reader gets phrases",
       "rtl",
@@ -257,6 +320,20 @@ describe("ChatMarkdown in Arabic", () => {
 })
 
 describe("ChatMarkdown while the answer is written", () => {
+  it.each([
+    ["a paragraph", "I like tea.", "P"],
+    ["an item", "- أحب الشاي\n- أحب", "LI"],
+    // At the end of the words, which is not the end of the line.
+    ["an English item in an Arabic list", "- أحب الشاي\n- I like tea.", "SPAN"],
+    ["one with a blank line before it", "- أحب الشاي\n\n- I like tea.", "SPAN"],
+  ])("ends with a dot after the last words of %s", (_, text, tagName) => {
+    const { container } = render(<ChatMarkdown text={text} reader="rtl" writing />)
+    const [dot, ...more] = container.querySelectorAll('[data-slot="writing-dot"]')
+    expect(more).toEqual([])
+    expect(dot!.parentElement!.tagName).toBe(tagName)
+    expect(dot!.parentElement!.lastChild).toBe(dot)
+  })
+
   it("shows the unfinished end as it will read, not as Markdown", () => {
     const { container, rerender } = render(<ChatMarkdown text="Read **the" writing />)
     expect(screen.getByText("the").tagName).toBe("STRONG")

@@ -163,7 +163,7 @@ describe("ChatMessages", () => {
     expect(screen.getAllByRole("button", { name: "action.copy" })).toHaveLength(1)
   })
 
-  // Arabic phrases and their English meanings: which side they are on depends on who reads them.
+  // An English phrase and its Arabic meaning: which side it is on depends on who reads it.
   it.each([
     ["en", ["rtl", "ltr"]],
     ["ar", ["rtl", "rtl"]],
