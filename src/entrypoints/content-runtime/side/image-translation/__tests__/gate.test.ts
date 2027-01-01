@@ -1,10 +1,8 @@
-import type { LanguageTag } from "@read-frog/definitions"
 // @vitest-environment jsdom
 import type { PictureController } from "../controller"
 import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { setDetectedPageLanguage } from "@/utils/content/detected-page-language"
 import { URL_CHANGE_EVENT } from "../../../host/listen"
 import { PictureGate } from "../gate"
 
@@ -84,9 +82,6 @@ async function rest() {
   await vi.advanceTimersByTimeAsync(500)
 }
 
-const detect = (code: LanguageTag | "und") =>
-  setDetectedPageLanguage({ url: window.location.href, code })
-
 beforeEach(() => {
   document.body.replaceChildren()
   vi.resetAllMocks()
@@ -99,7 +94,6 @@ afterEach(() => {
   gate.dispose()
   vi.useRealTimers()
   window.history.replaceState(null, "", "/")
-  setDetectedPageLanguage(undefined)
 })
 
 describe("the picture an item of the right-click menu means", () => {
@@ -223,6 +217,9 @@ it("brings the buttons out again once a site has moved on from the part they are
 })
 
 describe("the pointer at rest on a picture", () => {
+  const JAPANESE = "寒い夜が続いています。この毛布は軽くて厚く、洗濯機で洗えます。"
+  const CHINESE = "独自开车上班的人，每周少睡三个半小时以上，坐火车的人情况要好一些。"
+  const ENGLISH = "People who drive to work alone lose hours of sleep every single week."
   // A reader of Simplified Chinese who has pages in English left alone.
   const { page } = DEFAULT_CONFIG.pageTranslation
   const CONFIG = {
@@ -233,50 +230,54 @@ describe("the pointer at rest on a picture", () => {
       page: { ...page, skipLanguages: ["en" as const] },
     },
   }
+  const text = document.createElement("p")
+  const write = (words: string) => {
+    text.textContent = words
+  }
 
   beforeEach(() => {
     vi.useFakeTimers()
+    document.body.append(text)
     underMock.mockReturnValue(addPicture("https://site.example/a.png"))
   })
 
   it.each([
-    ["in a language they don't read", "ja", false, true],
-    ["in their own language", "zh-Hans", false, false],
-    ["in one they have left alone", "en", false, false],
-    ["in no language that could be told", "und", false, true],
-    ["whose language isn't found out yet", null, false, true],
-    ["in their own language, but translated", "zh-Hans", true, true],
-  ] as const)("on a page %s", async (_name, language, translated, out) => {
-    if (language) detect(language)
+    ["in a language they don't read", JAPANESE, false, true],
+    ["in their own language", CHINESE, false, false],
+    ["in one they have left alone", ENGLISH, false, false],
+    ["without words", "", false, true],
+    ["in their own language, but translated", CHINESE, true, true],
+  ])("on a page %s", async (_name, words, translated, out) => {
+    write(words)
     turnOn(CONFIG, translated)
     await rest()
     expect(offerMock).toHaveBeenCalledTimes(out ? 1 : 0)
   })
 
-  it("goes by the page on screen where a site moves on without loading one", async () => {
-    detect("zh-Hans")
+  it("goes by what the page shows by then, where a site changes its address first", async () => {
+    write(CHINESE)
     turnOn(CONFIG, false)
-    await rest()
-    expect(offerMock).not.toHaveBeenCalled()
-    window.history.replaceState(null, "", "/ja")
-    detect("ja")
-    await rest()
+    const moveOn = async (address: string, words: string) => {
+      window.history.pushState(null, "", address)
+      window.dispatchEvent(new CustomEvent(URL_CHANGE_EVENT))
+      await vi.advanceTimersByTimeAsync(300)
+      write(words)
+      await rest()
+    }
+    await moveOn("/watch?v=ja", JAPANESE)
     expect(offerMock).toHaveBeenCalledOnce()
-    window.history.replaceState(null, "", "/zh")
-    detect("zh-Hans")
-    await rest()
+    await moveOn("/watch?v=zh", CHINESE)
     expect(offerMock).toHaveBeenCalledOnce()
   })
 
   it("has the access asked for once a page, and brings the buttons out with the answer", async () => {
     access.allowed = false
-    detect("zh-Hans")
+    write(CHINESE)
     turnOn(CONFIG, false)
     await rest()
     expect(askAccessMock).not.toHaveBeenCalled()
 
-    window.history.replaceState(null, "", "/ja")
-    detect("ja")
+    write(JAPANESE)
     await rest()
     await rest()
     expect(askAccessMock).toHaveBeenCalledOnce()

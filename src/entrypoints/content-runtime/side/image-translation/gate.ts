@@ -6,7 +6,6 @@ import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { isSameLanguage } from "@read-frog/definitions"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { getCurrentPageLanguage } from "@/utils/content/detected-page-language"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -17,6 +16,7 @@ import { urlMatchesPattern } from "@/utils/url-pattern"
 import { URL_CHANGE_EVENT } from "../../host/listen"
 import { imageAddress } from "../manga/capture"
 import { BUTTONS_MIN_SIZE, pictureAt, pictureClearOfText, POINTED_MIN_SIZE } from "./find-picture"
+import { findPageLanguage } from "./page-language"
 
 // The part of picture translation that is on every page: whether it is on here, and the first
 // sign that the reader wants it. All the rest is loaded then (./controller.ts, ./ui).
@@ -66,8 +66,10 @@ const isReadable = (pageLanguage: LanguageTag | null, { language, pageTranslatio
 export class PictureGate {
   private state: PictureGateState | null = null
   private allowed = false
-  /** The address of the page whose first rest of the pointer had the access asked for. */
+  /** The address of the last page whose pictures had the access asked for. */
   private askedFor: string | null = null
+  /** The page's language when the pointer last rested on a picture; undefined before it did. */
+  private pageLanguage: LanguageTag | null | undefined
   private stopWatching: (() => void) | null = null
   private hearing: AbortController | null = null
   private pointing: AbortController | null = null
@@ -150,20 +152,17 @@ export class PictureGate {
     )
   }
 
-  /**
-   * Whether the page on screen is one for the buttons. To be asked anew each time: nothing here
-   * hears of its language being found out.
-   */
+  private get isSiteHidden(): boolean {
+    const patterns = this.state?.config.imageTranslation.buttonsHiddenPatterns ?? []
+    return patterns.some((pattern) => urlMatchesPattern(window.location.href, pattern))
+  }
+
+  /** Whether the page needs translating, as far as it was looked at. */
   private get isPageForButtons(): boolean {
-    const { state } = this
-    if (!state || !this.mayHaveButtons) return false
-    const { config, pageTranslated } = state
-    return (
-      (pageTranslated || !isReadable(getCurrentPageLanguage(), config)) &&
-      !config.imageTranslation.buttonsHiddenPatterns.some((pattern) =>
-        urlMatchesPattern(window.location.href, pattern),
-      )
-    )
+    const { state, pageLanguage } = this
+    if (!state || !this.mayHaveButtons || this.isSiteHidden) return false
+    if (state.pageTranslated) return true
+    return pageLanguage !== undefined && !isReadable(pageLanguage, state.config)
   }
 
   /** Whether the buttons come out by themselves over a picture. */
@@ -261,24 +260,35 @@ export class PictureGate {
   private onRest = () => {
     this.restTimer = undefined
     const { pointer } = this
-    if (!pointer || !this.isPageForButtons) return
+    if (!pointer || !this.mayHaveButtons) return
     // One timer for a whole move, which may be hundreds of events.
     const left = pointer.at + REST_MS - performance.now()
     if (left > 4) {
       this.restTimer = setTimeout(this.onRest, left)
       return
     }
-    if (this.askedFor !== window.location.href) {
-      this.askedFor = window.location.href
+    // Nothing more to find out on this page for an account that isn't let in.
+    const isAsked = this.askedFor === window.location.href
+    if ((!this.allowed && isAsked) || this.isSiteHidden) return
+    const image = pictureAt(pointer, BUTTONS_MIN_SIZE)
+    if (image) void this.onRestOver(image)
+  }
+
+  private async onRestOver(image: HTMLImageElement) {
+    const { pointer } = this
+    const { href } = window.location
+    // Each time anew: many sites show another page without loading one, its words after its address.
+    if (!this.state?.pageTranslated) this.pageLanguage = await findPageLanguage()
+    if (!this.isPageForButtons) return
+    if (this.askedFor !== href) {
+      this.askedFor = href
       this.askAccess()
     }
-    const image = this.allowed ? pictureAt(pointer, BUTTONS_MIN_SIZE) : null
-    if (!image) return
-    void this.load().then((controller) => {
-      // Somewhere else by now, as the first time the code is loaded.
-      if (this.pointer !== pointer || !this.hasButtons) return
-      controller?.offer(image, "picture_buttons")
-    })
+    if (!this.allowed) return
+    const controller = await this.load()
+    // Somewhere else by now, as the first time the code is loaded.
+    if (this.pointer !== pointer || window.location.href !== href || !this.hasButtons) return
+    controller?.offer(image, "picture_buttons")
   }
 
   // ---------------------------------------------------------------- the other ways in
