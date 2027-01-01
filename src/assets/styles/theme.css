@@ -547,6 +547,11 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* In Firefox and Safari a list item turns `start` into left or right (`match-parent`), and text
+     in it that runs the other way than the list would take that side. */
+  li {
+    text-align: inherit;
+  }
 }
 
 /* Chromium injects `body { font-family: system-ui, … }` (extension_fonts.css)
