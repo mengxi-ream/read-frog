@@ -45,6 +45,8 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   /** Where the finger lifted, until the click that comes of it. */
   let lifted: { x: number; y: number } | null = null
   let isMouse = false
+  /** The finger came down near one of our own buttons, and the browser gave it to that. */
+  let isBesideOurs = false
 
   const draw = (span: BlockSpan) => {
     drawn = span
@@ -132,6 +134,9 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     (event) => {
       lifted = null
       isMouse = event.pointerType === "mouse"
+      // Now, as the button can move from under the finger once it lifts.
+      const host = findOverlayHost(event)
+      isBesideOurs = host !== undefined && !isUnderFinger(host, event.clientX, event.clientY)
     },
     { capture: true, passive: true, signal },
   )
@@ -152,9 +157,11 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
       const tap = lifted
       lifted = null
       const [target] = event.composedPath()
-      if (!tap || isInOverlayHost(event) || !(target instanceof Element)) return
+      const isOnOurs = isInOverlayHost(event)
+      if (!tap || (isOnOurs && !isBesideOurs) || !(target instanceof Element)) return
       // Firefox gives a tap to the nearest thing it takes for a button, coordinates and all: a
-      // link beside the word, or the × of an annotation that this very tap brought out.
+      // link beside the word, our own button there, or the × of an annotation that this very tap
+      // brought out.
       const { x, y } = tap
 
       const isInLayer = event
@@ -168,13 +175,15 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
       const control = target.closest(CONTROLS)
       if (control && !isInLayer && isPointIn(control, x, y)) return
 
+      const link = isOnOurs ? null : target.closest("a[href]")
+      const word = wordAtPoint(x, y) ?? (link && wordOfLinkNear(link, x, y))
+      // No word is there: it was meant for our button.
+      if (isOnOurs && !word) return
       // The mode is for marking: a tap on a link stays on the page.
-      const link = target.closest("a[href]")
-      if (link || control) {
+      if (isOnOurs || link || control) {
         event.preventDefault()
         event.stopPropagation()
       }
-      const word = wordAtPoint(x, y) ?? (link && wordOfLinkNear(link, x, y))
       if (!word || isAnnotated(word)) return
       event.preventDefault()
       event.stopPropagation()

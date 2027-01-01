@@ -3,7 +3,11 @@
 import type { BlockSpan } from "../word-at-point"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getBlockText } from "@/utils/annotate/text-offsets"
-import { CONTENT_WRAPPER_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import {
+  CONTENT_WRAPPER_CLASS,
+  OVERLAY_HOST_ATTRIBUTE,
+  REACT_SHADOW_HOST_CLASS,
+} from "@/utils/constants/dom-labels"
 import { startFingerPen } from "../finger-pen"
 
 // jsdom lays nothing out: here every character of the page is 10px wide, all on one line, and a
@@ -97,10 +101,22 @@ function hold(x: number, target: Element = document.querySelector("p")!) {
 function tap(x: number, target: Element) {
   const point = { bubbles: true, composed: true, clientX: x, clientY: 110 }
   target.dispatchEvent(new MouseEvent("pointerdown", point))
-  touch("touchstart", x)
+  touch("touchstart", x, target)
   target.dispatchEvent(new MouseEvent("pointerup", point))
-  touch("touchend", x)
+  touch("touchend", x, target)
   return click(target)
+}
+
+/** One of our own windows or buttons over the page. */
+function addOurs(mark: "attribute" | "class", html: string): Element {
+  const host = document.body.appendChild(document.createElement("read-frog"))
+  if (mark === "attribute") host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+  else host.className = REACT_SHADOW_HOST_CLASS
+  const root = host.attachShadow({ mode: "open" })
+  root.innerHTML = html
+  document.elementFromPoint = () => host
+  root.elementFromPoint = () => root.firstElementChild
+  return root.firstElementChild!
 }
 
 describe("startFingerPen", () => {
@@ -245,28 +261,40 @@ describe("startFingerPen", () => {
     expect(marked).toEqual(["the"])
   })
 
-  it("leaves our own buttons over the page alone", () => {
-    const host = document.createElement("read-frog")
-    host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
-    host.attachShadow({ mode: "open" }).innerHTML = "<label>Keep on screen</label>"
-    document.body.append(host)
-    const label = host.shadowRoot!.querySelector("label")!
+  it.each([
+    ["buttons over the page", "attribute", "<label>Keep on screen</label>"],
+    ["subtitles", "class", "<p>Department</p>"],
+  ] as const)("leaves our own %s alone", (_, mark, html) => {
+    const ours = addOurs(mark, html)
+    expect(tap(CHARACTER_PX, ours).defaultPrevented).toBe(false)
+    expect(hold(CHARACTER_PX, ours).defaultPrevented).toBe(false)
+    touch("touchend", CHARACTER_PX, ours)
+    expect(marked).toEqual([])
+  })
 
-    expect(tap(at("the"), label).defaultPrevented).toBe(false)
-    document.elementFromPoint = () => host
-    expect(hold(at("the"), label).defaultPrevented).toBe(false)
-    touch("touchend", at("the"), label)
+  it("marks the word tapped where the browser gave the tap to our button beside it", () => {
+    const ours = addOurs("attribute", "<button>Exit annotation mode</button>")
+    document.elementFromPoint = () => document.querySelector("p")
+    expect(tap(at("the"), ours).defaultPrevented).toBe(true)
+    expect(marked).toEqual(["the"])
+
+    // No word is there, so the button was meant.
+    expect(tap(CHARACTER_PX * 500, ours).defaultPrevented).toBe(false)
+    expect(marked).toEqual(["the"])
+  })
+
+  it("leaves a tap to our button that moves from under the finger as it lifts", () => {
+    const ours = addOurs("attribute", "<button>Frog</button>")
+    ours.addEventListener("pointerup", () => {
+      document.elementFromPoint = () => document.querySelector("p")
+    })
+    expect(tap(at("the"), ours).defaultPrevented).toBe(false)
     expect(marked).toEqual([])
   })
 
   it("marks the word held where the browser gave the finger to a button beside it", () => {
-    const host = document.createElement("read-frog")
-    host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
-    host.attachShadow({ mode: "open" }).innerHTML = "<button>Toolkit</button>"
-    document.body.append(host)
+    const ours = addOurs("attribute", "<button>Toolkit</button>")
     document.elementFromPoint = () => document.querySelector("p")
-
-    const ours = host.shadowRoot!.querySelector("button")!
     expect(hold(at("the"), ours).defaultPrevented).toBe(true)
     touch("touchmove", at("mind"), ours)
     // No click comes after it, which would open the button.
