@@ -7,6 +7,7 @@ import type {
 import type { DifficultWordAsk, DifficultWordsFailure } from "./types"
 import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
 import { DOUBLE_TAP_DISTANCE_PX } from "@/utils/constants/gestures"
+import { isPagePanelOpen } from "@/utils/page-panels"
 import { DifficultWordsScanner } from "./scanner"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "./styles"
 import { framePlacement, toTopViewport } from "./viewport"
@@ -440,13 +441,15 @@ export class DocumentLayer implements DifficultWordsLayer {
   // The press itself always reaches the page, so selecting still works.
   private onClick = (event: MouseEvent) => {
     if (event.button !== 0) return
-    if (event.detail >= 2) {
+    // A finger selects nothing in annotation mode: two quick taps are two words to annotate.
+    const isOnlyClick = isPagePanelOpen("annotationMode")
+    if (event.detail >= 2 && !isOnlyClick) {
       this.clearTimer("openTimer")
       return
     }
     const down = this.down
     this.down = null
-    if (event.detail !== 1 || !down) return
+    if (event.detail === 0 || !down) return
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP_PX) return
     if (window.getSelection()?.isCollapsed === false) return
@@ -464,16 +467,23 @@ export class DocumentLayer implements DifficultWordsLayer {
     event.preventDefault()
     event.stopImmediatePropagation()
     this.clearTimer("openTimer")
+    if (isOnlyClick) {
+      this.open(mark)
+      return
+    }
     this.clicked = { x: event.clientX, y: event.clientY }
     this.openTimer = setTimeout(() => {
       this.openTimer = null
       // An answer may have painted the word again meanwhile.
       const current = this.disposed ? null : this.scanner.currentMark(mark)
-      if (!current) return
-      this.clearTimer("showCheckTimer")
-      if (this.checked) this.setChecked(null)
-      this.host.onOpen(this.opened(current))
+      if (current) this.open(current)
     }, OPEN_DELAY_MS)
+  }
+
+  private open(mark: DifficultWordMark) {
+    this.clearTimer("showCheckTimer")
+    if (this.checked) this.setChecked(null)
+    this.host.onOpen(this.opened(mark))
   }
 
   private clearTimer(name: "showCheckTimer" | "hideCheckTimer" | "openTimer") {

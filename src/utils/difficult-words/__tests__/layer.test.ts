@@ -3,6 +3,7 @@ import type { DocumentLayerHost } from "../layer"
 import type { DifficultWordMark } from "../scanner"
 import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { markPagePanelOpen } from "@/utils/page-panels"
 import { DocumentLayer } from "../layer"
 
 const mocks = vi.hoisted(() => ({
@@ -259,5 +260,21 @@ describe("DocumentLayer", () => {
     )
     await vi.advanceTimersByTimeAsync(1_000)
     expect(created.host.onOpen).toHaveBeenCalledOnce()
+  })
+
+  it("opens both words of two quick taps in annotation mode, where each is annotated", () => {
+    const created = createLayer()
+    layer = created.layer
+    const block = document.querySelector("#a")!
+    const end = markPagePanelOpen("annotationMode")
+    const marks = [mark(), mark()]
+    marks.forEach((marked, index) => {
+      mocks.markAt = marked
+      const at = { bubbles: true, cancelable: true, clientX: 20 + 25 * index, clientY: 20 }
+      block.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch" }))
+      block.dispatchEvent(new MouseEvent("click", { ...at, detail: index + 1 }))
+    })
+    end()
+    expect(created.host.onOpen.mock.calls.map(([opened]) => opened.mark)).toEqual(marks)
   })
 })
