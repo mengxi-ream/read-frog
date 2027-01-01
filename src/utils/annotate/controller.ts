@@ -135,6 +135,13 @@ export class AnnotationController {
     return this.add(found.place, "page", gloss)
   }
 
+  isAnnotated(range: Range): boolean {
+    const found = this.findPlace(range)
+    if (!found.ok) return false
+    const { block, start, end } = found.place
+    return this.registry.overlapping(block, start, end).length > 0
+  }
+
   private findPlace(
     range: Range,
   ): { ok: true; place: Place } | { ok: false; reason: AnnotateFailure } {
