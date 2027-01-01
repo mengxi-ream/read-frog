@@ -18,6 +18,11 @@ const FINGER_SLOP_PX = 8
 
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u
 
+/** Firefox says that a Chinese or Japanese word right before punctuation is not like a word. */
+function isWord({ segment, isWordLike }: Intl.SegmentData): boolean {
+  return isWordLike === true || /\p{L}/u.test(segment)
+}
+
 /**
  * The open shadow roots at a point, outermost first: a caret stops at them unless it is given them.
  * Not the layer's of annotations: a meaning is no word of the page.
@@ -93,7 +98,7 @@ export function wordAtPoint(
   let word: Intl.SegmentData | undefined
   let distance = Number.POSITIVE_INFINITY
   for (const segment of [segments.containing(index - 1), segments.containing(index)]) {
-    if (!segment?.isWordLike || segment.index === word?.index) continue
+    if (!segment || !isWord(segment) || segment.index === word?.index) continue
     const end = segment.index + segment.segment.length
     const segmentDistance = getDistanceToText(block, segment.index, end, x, y)
     if (segmentDistance < distance) {
@@ -105,7 +110,7 @@ export function wordAtPoint(
   if (nearest && !word) {
     const wordFrom = (from: number, step: -1 | 1) => {
       let segment = segments.containing(from)
-      while (segment && !segment.isWordLike) {
+      while (segment && !isWord(segment)) {
         segment = segments.containing(
           step < 0 ? segment.index - 1 : segment.index + segment.segment.length,
         )

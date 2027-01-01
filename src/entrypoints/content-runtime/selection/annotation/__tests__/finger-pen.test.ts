@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { BlockSpan } from "../word-at-point"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { getBlockText } from "@/utils/annotate/text-offsets"
 import {
@@ -154,6 +154,24 @@ describe("startFingerPen", () => {
     paragraph.textContent = "日本語を勉強しています"
     tap(atEndOf("日本語"), paragraph)
     expect(marked).toEqual(["the", "is the", "日本語"])
+  })
+
+  it("marks the last word of a Chinese sentence, which Firefox says is none", () => {
+    const text = "这家公司很大。"
+    const segments = new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)
+    const asInFirefox = vi.spyOn(Intl.Segmenter.prototype, "segment").mockReturnValue({
+      containing: (index) => {
+        const data = segments.containing(index)
+        return data?.segment === "很大" ? { ...data, isWordLike: false } : data
+      },
+    } as Intl.Segments)
+    onTestFinished(() => asInFirefox.mockRestore())
+    const paragraph = document.createElement("p")
+    paragraph.textContent = text
+    document.body.prepend(paragraph)
+
+    tap(at("很大"), paragraph)
+    expect(marked).toEqual(["很大"])
   })
 
   it("marks a word in a shadow root of the page", () => {
