@@ -64,6 +64,27 @@ const queue = new MangaUploadQueue(
   tellQueuedPages,
 )
 
+const MAX_ANSWERED = 500
+/**
+ * What the server has answered in full, by `answerKey`. It keeps most of these answers, and takes no
+ * tokens to give one again, so the page is asked for without waiting in the line. One it didn't keep,
+ * such as a translation that was cut short, may cost tokens again, or has the page go in the line
+ * after all. Where each page has a document of its own, the page the reader turns to is asked for
+ * again, and the tokens may all have gone on it just before.
+ * In memory, as the bucket is: a background that starts anew counts a full one.
+ */
+const answered = new Set<string>()
+
+function answerKey(fingerprint: string, targetLanguage: string): string {
+  return `${targetLanguage} ${fingerprint}`
+}
+
+function rememberAnswer(key: string) {
+  answered.delete(key)
+  answered.add(key)
+  if (answered.size > MAX_ANSWERED) answered.delete(answered.values().next().value!)
+}
+
 function post(port: Browser.runtime.Port, message: MangaPortResponse) {
   try {
     port.postMessage(message)
@@ -169,13 +190,15 @@ async function translatePage(
 
   const { fingerprint, page, pages } = prepared
   // A probe first, without the picture: a page the server knows needs no upload. A probe goes
-  // holding its tokens, and its answer says what the server did with them: took them when it
-  // translated the page (its text cached, not this language), not when it answered from its
-  // cache or refused first. A page it doesn't know passes them on to the upload, which the
-  // server takes them from once it has all of it.
+  // holding its tokens, but for a page in `answered`, and its answer says what the server did
+  // with them: took them when it translated the page (its text cached, not this language), not
+  // when it answered from its cache or refused first. A page it doesn't know passes them on to
+  // the upload, which the server takes them from once it has all of it.
   let deadline = Number.POSITIVE_INFINITY
   let withPage = false
-  let held: number | null = null
+  const key = answerKey(fingerprint, targetLanguage)
+  let held: number | null = answered.has(key) ? 0 : null
+  if (held === 0) queue.cancel(job.id, null)
   for (;;) {
     if (held === null) {
       const cost = queue.costOf(pages)
@@ -212,6 +235,7 @@ async function translatePage(
       )
       if (answer.done.cached) queue.giveBack(cost)
       rememberUsage(answer.done.usage)
+      rememberAnswer(key)
       post(job.port, { type: "result", id: job.id, result: answer.result })
       return
     } catch (error) {
@@ -221,6 +245,11 @@ async function translatePage(
         return
       }
       const failure = classifyMangaError(error)
+      if (cost === 0 && (failure.code === "imageRequired" || failure.code === "rateLimited")) {
+        // The server doesn't have the answer: the page needs tokens, as any other.
+        held = null
+        continue
+      }
       if (failure.code === "imageRequired" && !withPage) {
         if (job.letGo) {
           queue.release(cost)
