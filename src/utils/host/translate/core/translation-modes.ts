@@ -1071,9 +1071,11 @@ async function translateTranslationOnlyRun(
       return
     }
 
+    const aroundSwap = swapAnchor && getTranslationOnlyAnchorState(swapAnchor)?.directionAround
     const directionAround =
-      (swapAnchor && getTranslationOnlyAnchorState(swapAnchor)?.directionAround) ??
-      readDirectionInPlace(parentNode, config)
+      aroundSwap && swapAnchor === parentNode
+        ? aroundSwap
+        : readDirectionInPlace(parentNode, config, aroundSwap?.opposed)
     const wrapperDisplay = directionAround.opposed
       ? readOpposedWrapperDisplay(parentNode, allChildNodes)
       : "contents"

@@ -42,6 +42,8 @@ const PRESET_CSS = readFileSync(
 const TEXT =
   "The first public version was released in October 2012, after two years of work in private."
 
+const MARKED = "A <b>high-level</b> language."
+
 const PLACED_BULLET = `<style>p::before { content: "•"; display: block; position: absolute; }</style>`
 
 const into = (targetCode: LanguageTag) => ({
@@ -129,6 +131,11 @@ describe("a translation in place of the page's text", () => {
   })
 
   it.each([
+    [
+      "its own, over what the page says of it",
+      "start",
+      `<p id="text" style="text-align:left">${TEXT}</p>`,
+    ],
     ["its own, as its list marker does", "start", `<ul><li id="text">${TEXT}</li></ul>`],
     [
       "its own, in a list in a list",
@@ -146,11 +153,37 @@ describe("a translation in place of the page's text", () => {
     expect([direction, after]).toEqual(["rtl", textAlign])
   })
 
+  const LEFT = 'style="text-align:left"'
+  it.each([
+    ["in the middle, in a centred block", "center", LEFT, 'style="text-align:center"', TEXT],
+    ["in the middle, with markup in it", "center", LEFT, 'style="text-align:center"', MARKED],
+    ["on its own side, in a block that says left", "start", LEFT, LEFT, TEXT],
+    [
+      "on its own side, in an English block of an Arabic page",
+      "start",
+      'dir="rtl"',
+      `dir="ltr" ${LEFT}`,
+      MARKED,
+    ],
+  ])(
+    "starts %s, when the site adds it to a translated one",
+    async (_, textAlign, body, block, html) => {
+      const around = openPage(body, `<div id="text">${TEXT}</div>`)
+      await translationOnly([around], "ar")
+      around.insertAdjacentHTML("beforeend", `<p ${block}>${html}</p>`)
+      const added = around.querySelector("p")!
+      added.setAttribute(BLOCK_ATTRIBUTE, "")
+      added.setAttribute(PARAGRAPH_ATTRIBUTE, "")
+
+      await translationOnly([added], "ar", "walk-2")
+      const text = getComputedStyle(wrapper() ?? added)
+      expect([text.direction, text.textAlign]).toEqual(["rtl", textAlign])
+    },
+  )
+
   // The plain text the model answers with here can't be put into the site's
   // own text nodes, so a wrapper stands in for them.
   describe("with markup in it", () => {
-    const MARKED = `A <b>high-level</b> language.`
-
     it("gets lines of its own where it is alone", async () => {
       const paragraph = openPage('style="text-align:left"', `<p id="text">${MARKED}</p>`)
       const before = paragraph.outerHTML
@@ -212,7 +245,7 @@ describe("a translation in place of the page's text", () => {
     })
 
     it("keeps its direction when it replaces a translation that needed no wrapper", async () => {
-      const paragraph = openPage("", `<p id="text">${MARKED}</p>`)
+      const paragraph = openPage('style="text-align:left"', `<p id="text">${MARKED}</p>`)
       mockTranslateTextForPage.mockResolvedValueOnce("لغة <b>عالية المستوى</b>.")
       await translationOnly([paragraph], "ar", "walk-1")
       expect(wrapper()).toBeNull()
@@ -220,7 +253,11 @@ describe("a translation in place of the page's text", () => {
 
       await translationOnly([paragraph], "ar", "walk-2")
       expect(paragraph.dir).toBe("")
-      expect(getComputedStyle(wrapper()!)).toMatchObject({ display: "block", direction: "rtl" })
+      expect(getComputedStyle(wrapper()!)).toMatchObject({
+        display: "block",
+        direction: "rtl",
+        textAlign: "start",
+      })
     })
   })
 

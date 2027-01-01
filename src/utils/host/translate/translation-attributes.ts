@@ -24,12 +24,18 @@ export interface DirectionAround {
  * Reads styles, so it goes beside the caller's other reads: translation-modes-style-reads.test.ts
  * says what a read after each insertion costs.
  */
-export function readDirectionAround(place: Element, config: Config): DirectionAround {
+export function readDirectionAround(
+  place: Element,
+  config: Config,
+  /** Whether it did before an element around `place` got the `dir` that `place` has from it now. */
+  wasOpposed = false,
+): DirectionAround {
   const { direction, textAlign } = window.getComputedStyle(place)
-  const opposed = direction !== getLanguageDirection(config.language.targetCode)
+  const target = getLanguageDirection(config.language.targetCode)
+  const opposed = wasOpposed || direction !== target
   return {
     opposed,
-    alignStart: opposed && textAlign.endsWith(direction === "rtl" ? "right" : "left"),
+    alignStart: opposed && textAlign.endsWith(target === "rtl" ? "left" : "right"),
   }
 }
 
@@ -37,8 +43,12 @@ export function readDirectionAround(place: Element, config: Config): DirectionAr
  * `readDirectionAround`, for a translation that takes the place of the text of `place`, and gives
  * `place` its `dir`. That moves the text only: beside a mark, it stays on the side it is on.
  */
-export function readDirectionInPlace(place: Element, config: Config): DirectionAround {
-  const around = readDirectionAround(place, config)
+export function readDirectionInPlace(
+  place: Element,
+  config: Config,
+  wasOpposed?: boolean,
+): DirectionAround {
+  const around = readDirectionAround(place, config, wasOpposed)
   return { ...around, alignStart: around.alignStart && !isBesideMark(place) }
 }
 
