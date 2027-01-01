@@ -3,11 +3,24 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 /**
- * What is open over the page. The floating button, the selection toolbar and the gestures have no
- * store in common, and on a phone one has to make way for the other: there is no room beside it,
- * and a finger does one thing.
+ * What is open over the page. The floating button, the selection toolbar, the gestures and picture
+ * translation have no store in common, and on a phone one has to make way for the other: there is
+ * no room beside it, and a finger does one thing.
  */
-export type PagePanel = "annotationMode" | "floatingButtonPanel" | "selectionWindow"
+export type PagePanel =
+  | "annotationMode"
+  | "floatingButtonPanel"
+  /** A phone's list of what is written in a picture. */
+  | "pictureList"
+  | "selectionToolbar"
+  | "selectionWindow"
+
+/** What lies where a phone's list of a picture does, so that the later of the two stays. */
+export const PANELS_IN_PLACE_OF_PICTURE_LIST: readonly PagePanel[] = [
+  "floatingButtonPanel",
+  "selectionToolbar",
+  "selectionWindow",
+]
 
 /** What a frame posts to the top page, which has the floating button, about its own window. */
 const FRAME_MESSAGE = { source: "read-frog-ext", type: "selectionWindowInFrame" } as const
@@ -15,6 +28,8 @@ const FRAME_MESSAGE = { source: "read-frog-ext", type: "selectionWindowInFrame" 
 const openCounts: Record<PagePanel, number> = {
   annotationMode: 0,
   floatingButtonPanel: 0,
+  pictureList: 0,
+  selectionToolbar: 0,
   selectionWindow: 0,
 }
 /**
@@ -23,6 +38,7 @@ const openCounts: Record<PagePanel, number> = {
  */
 const framesWithWindow = new Set<string>()
 const listeners = new Set<() => void>()
+const openingListeners = new Set<(panel: PagePanel) => void>()
 
 function notify() {
   for (const listener of listeners) listener()
@@ -81,6 +97,7 @@ const handlePageHide = () => tellTopPage(false)
 function addOpen(panel: PagePanel, by: 1 | -1) {
   openCounts[panel] += by
   notify()
+  if (by === 1) for (const listener of openingListeners) listener(panel)
   if (panel !== "selectionWindow") return
   const isOpen = openCounts[panel] > 0
   tellTopPage(isOpen)
@@ -93,6 +110,21 @@ function addOpen(panel: PagePanel, by: 1 | -1) {
 export function markPagePanelOpen(panel: PagePanel): () => void {
   addOpen(panel, 1)
   return () => addOpen(panel, -1)
+}
+
+/**
+ * Calls `onOpen` as one of these opens in this document: not for one that is open already, as a
+ * pinned window is, but for a second one beside it.
+ */
+export function watchPagePanelsOpening(
+  panels: readonly PagePanel[],
+  onOpen: () => void,
+): () => void {
+  const listener = (panel: PagePanel) => {
+    if (panels.includes(panel)) onOpen()
+  }
+  openingListeners.add(listener)
+  return () => openingListeners.delete(listener)
 }
 
 /** In this document: a frame's own windows count only in `usePagePanelOpen`. */

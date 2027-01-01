@@ -28,6 +28,7 @@ import { i18n } from "@/utils/i18n"
 import { IMAGE_REDRAW_MAX_ASPECT } from "@/utils/image-translation/contract"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
+import { isPagePanelOpen, PANELS_IN_PLACE_OF_PICTURE_LIST } from "@/utils/page-panels"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { store } from "../atoms"
 import { pageKey } from "../manga/capture"
@@ -675,8 +676,11 @@ export class PictureController {
     picture.overlay.setPeeking(false)
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
-    // Nothing is written on it: the list is all there is to see.
-    if (isTooDense(prepared)) {
+    // Nothing is written on it: the list is all there is to see. On a phone it would close what the
+    // reader has opened meanwhile, and waits for its button.
+    const isPlaceTaken =
+      isPhoneOrTabletBrowser() && PANELS_IN_PLACE_OF_PICTURE_LIST.some(isPagePanelOpen)
+    if (isTooDense(prepared) && !isPlaceTaken) {
       this.follow(picture.image)
       this.list = { picture, picked: null }
     }

@@ -5,12 +5,16 @@ import type { Point } from "@/types/dom"
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { markPagePanelOpen } from "@/utils/page-panels"
 import { PictureController } from "../controller"
 
 const LAYOUT = vi.hoisted(() => ({
   angle: 0,
   bounds: { left: -40, right: 40, top: -10, bottom: 10 },
 }))
+
+/** The id of a text that can't be written in its place. */
+const NO_ROOM = vi.hoisted(() => 99)
 
 const {
   translateMock,
@@ -85,7 +89,7 @@ vi.mock("../render", async (importOriginal) => ({
           scale: 1,
           texts: result.texts,
           patches: [],
-          layouts: new Map(result.texts!.map(({ id }) => [id, LAYOUT])),
+          layouts: new Map(result.texts!.map(({ id }) => [id, id === NO_ROOM ? null : LAYOUT])),
         },
 }))
 
@@ -180,6 +184,7 @@ beforeEach(() => {
 afterEach(() => {
   controller.gateChanged(null, false)
   document.body.removeAttribute("style")
+  vi.restoreAllMocks()
   Reflect.deleteProperty(document, "elementsFromPoint")
   vi.unstubAllGlobals()
 })
@@ -626,6 +631,36 @@ it("leaves no list or original behind as what is drawn goes somewhere else", asy
     card: null,
   })
   Reflect.deleteProperty(document, "fullscreenElement")
+})
+
+it.each([
+  { name: "opens the list by itself where nothing fits on the picture", isPhone: true, open: null },
+  {
+    name: "leaves closed what would cover a panel on a phone",
+    isPhone: true,
+    open: "selectionToolbar",
+  },
+  {
+    name: "opens it with the toolbar there on a computer",
+    isPhone: false,
+    open: "selectionToolbar",
+  },
+] as const)("$name", async ({ isPhone, open }) => {
+  if (isPhone) {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+  }
+  const close = open && markPagePanelOpen(open)
+  translateMock.mockResolvedValueOnce(answered({ ...STANDARD, texts: [{ ...TEXT, id: NO_ROOM }] }))
+  controller.start(addPicture(), "standard", "context_menu")
+  await settle()
+  const isTaken = isPhone && open !== null
+  expect(controller.getSnapshot().list === null).toBe(isTaken)
+  close?.()
+
+  if (isTaken) controller.toggleList(controller.getSnapshot().pictures[0]!.id)
+  expect(controller.getSnapshot().list).not.toBeNull()
 })
 
 it("has a place for a dialog that comes after everything was taken off the page", async () => {

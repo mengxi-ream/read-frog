@@ -510,11 +510,16 @@ export function SelectionToolbar() {
 
   // Two panels at once would lie on top of each other on a phone.
   const isFloatingButtonPanelOpen = usePagePanelOpen("floatingButtonPanel")
+  const isPictureListOpen = usePagePanelOpen("pictureList")
   useEffect(() => {
-    if (!isPhone || !isFloatingButtonPanelOpen) return
+    if (!isPhone || !(isFloatingButtonPanelOpen || isPictureListOpen)) return
     setIsSelectionToolbarOpen(false)
     clearPageSelection()
-  }, [isFloatingButtonPanelOpen, isPhone, setIsSelectionToolbarOpen])
+  }, [isFloatingButtonPanelOpen, isPhone, isPictureListOpen, setIsSelectionToolbarOpen])
+  useEffect(
+    () => (isSelectionToolbarVisible ? markPagePanelOpen("selectionToolbar") : undefined),
+    [isSelectionToolbarVisible],
+  )
 
   useEffect(() => {
     const openToolbar = (

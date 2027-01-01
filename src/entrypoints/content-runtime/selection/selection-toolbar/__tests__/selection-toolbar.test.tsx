@@ -9,6 +9,7 @@ import {
   EXTERNAL_SELECTION_OPEN_EVENT,
 } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE } from "@/utils/constants/selection-overlay-layers"
+import { isPagePanelOpen, markPagePanelOpen } from "@/utils/page-panels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import { createShadowSelection } from "../../__tests__/composed-selection"
 import { PAGE_SELECTION_SURFACE, SelectionSurfaceContext } from "../../selection-surface"
@@ -1747,6 +1748,23 @@ describe("selectionToolbar - on a phone", () => {
     expect(screen.getByTestId("selection-session")).toHaveTextContent(
       "Berlin is long and the lakes",
     )
+  })
+
+  it("says it is open, and closes with its selection as a picture's list opens", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 6)
+    await openDeferred("Berlin")
+    expect([isToolbarOpen(), isPagePanelOpen("selectionToolbar")]).toEqual([true, true])
+
+    let closeList = () => {}
+    await act(async () => {
+      closeList = markPagePanelOpen("pictureList")
+    })
+    expect([isToolbarOpen(), isPagePanelOpen("selectionToolbar")]).toEqual([false, false])
+    expect(browserGetSelection()!.toString()).toBe("")
+    await act(async () => closeList())
   })
 
   it("opens for a tablet's mouse as the button is let go, and for no mouseup a tap sends", async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { usePagePanelOpen } from "../page-panels"
+import { markPagePanelOpen, usePagePanelOpen, watchPagePanelsOpening } from "../page-panels"
 
 const postToTop = vi.fn<(message: unknown, origin: string) => void>()
 /** The frame's own copy of the code, as each document has one. */
@@ -13,8 +13,8 @@ beforeEach(async () => {
   )
   postToTop.mockClear()
   vi.resetModules()
-  const { markPagePanelOpen } = await import("../page-panels")
-  markOpenInFrame = () => markPagePanelOpen("selectionWindow")
+  const inFrame = await import("../page-panels")
+  markOpenInFrame = () => inFrame.markPagePanelOpen("selectionWindow")
 })
 
 afterEach(() => {
@@ -79,4 +79,19 @@ describe("a selection window in a frame", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh) Chrome/158.0")
     expect(asFrame(() => markOpenInFrame()())).toEqual([])
   })
+})
+
+it("tells of each of the panels that opens from then on, also beside one that is open", () => {
+  const closeFirst = markPagePanelOpen("selectionWindow")
+  const onOpen = vi.fn<() => void>()
+  const stop = watchPagePanelsOpening(["selectionToolbar", "selectionWindow"], onOpen)
+  const closePill = markPagePanelOpen("annotationMode")
+  expect(onOpen).not.toHaveBeenCalled()
+
+  const closeSecond = markPagePanelOpen("selectionWindow")
+  expect(onOpen).toHaveBeenCalledTimes(1)
+  for (const close of [closeFirst, closeSecond, closePill]) close()
+  stop()
+  markPagePanelOpen("selectionToolbar")()
+  expect(onOpen).toHaveBeenCalledTimes(1)
 })
