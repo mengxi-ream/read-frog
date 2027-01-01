@@ -64,6 +64,7 @@ export interface CustomActionExecutionRequest {
     instructions: string
     temperature?: number
     builtInAiDiagnostics?: BuiltInAiPromptDiagnostics
+    builtInAction?: boolean
   }
 }
 
@@ -174,7 +175,10 @@ export function buildCustomActionExecutionRequest({
       temperature,
       builtInAiDiagnostics,
       // The background runs the action at the level picked for it on the model.
-      ...(provider.kind === "system" && { builtInAiReasoningUse: action.id }),
+      ...(provider.kind === "system" && {
+        builtInAiReasoningUse: action.id,
+        builtInAction: isBuiltInActionId(action.id),
+      }),
     },
   }
 }
