@@ -68,7 +68,13 @@ describe("ChatMarkdown tables", () => {
     expect(screen.getByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeInTheDocument()
   })
 
-  it("scroll from the right, when they are in Arabic", () => {
+  it.each([
+    ["in Arabic", "| الميزة | القيمة |\n| --- | --- |\n| أنواع ثابتة | نعم |"],
+    [
+      "in a list in Arabic",
+      "- مقارنة:\n\n  | الميزة | القيمة |\n  | --- | --- |\n  | أنواع ثابتة | نعم |",
+    ],
+  ])("scroll from the right, when they are %s", (_, text) => {
     restore = layOut((column) => (column === "4.5em" ? 400 : 300))
     const scrollBy = vi.fn<typeof HTMLElement.prototype.scrollBy>()
     let scrolled = 0
@@ -81,7 +87,7 @@ describe("ChatMarkdown tables", () => {
       Reflect.deleteProperty(HTMLElement.prototype, "scrollLeft")
     })
 
-    render(<ChatMarkdown text={"| الميزة | القيمة |\n| --- | --- |\n| أنواع ثابتة | نعم |"} />)
+    render(<ChatMarkdown text={text} />)
     const more = screen.getByRole("button", { name: "sidePanel.chat.scrollLeft" })
     fireEvent.click(more)
     expect(scrollBy).toHaveBeenCalledWith({ left: -200, behavior: "smooth" })
@@ -133,6 +139,25 @@ describe("ChatMarkdown tables", () => {
   it("bold text next to CJK punctuation", () => {
     render(<ChatMarkdown text="**revival（复兴）**是一个词。" />)
     expect(screen.getByText("revival（复兴）").tagName).toBe("STRONG")
+  })
+})
+
+describe("ChatMarkdown in Arabic", () => {
+  it("keeps code left to right, in a list too", () => {
+    render(<ChatMarkdown text={"1. ثبّت الحزمة:\n\n   ```\n   npm install\n   ```"} />)
+    expect(screen.getByRole("list")).toHaveAttribute("dir", "rtl")
+    expect(screen.getByText("npm install").closest("pre")).toHaveAttribute("dir", "ltr")
+  })
+
+  it("keeps a block on its side as the next one starts, and as the answer ends", () => {
+    const first = "Python هي لغة برمجة عالية المستوى."
+    const side = () => screen.getByText(/Python/).closest("p")?.dir
+    const { rerender } = render(<ChatMarkdown text={first} writing />)
+    expect(side()).toBe("rtl")
+    rerender(<ChatMarkdown text={`${first}\n\nخلاصة.`} writing />)
+    expect(side()).toBe("rtl")
+    rerender(<ChatMarkdown text={`${first}\n\nخلاصة.`} />)
+    expect(side()).toBe("rtl")
   })
 })
 

@@ -42,7 +42,7 @@ function ScrollTable({ dir, children }: { dir?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ before: false, after: false })
-  const isRtl = dir === "rtl"
+  const [isRtl, setIsRtl] = useState(false)
 
   // Before the table is painted, so it never shows in a layout it then leaves.
   useLayoutEffect(() => {
@@ -56,6 +56,8 @@ function ScrollTable({ dir, children }: { dir?: string; children: ReactNode }) {
         before: scrolled > 1,
         after: scrolled + el.clientWidth < el.scrollWidth - 1,
       })
+      // Not from `dir`: a table in a list or a quote has the direction of that.
+      setIsRtl(window.getComputedStyle(el).direction === "rtl")
     }
     const apply = (layout: TableLayout) => {
       outer.style.setProperty("--table-column-min", layout.column)
@@ -154,7 +156,9 @@ const COMPONENTS: Components = {
   sup: "sup",
   sub: "sub",
   section: "section",
-  pre: "pre",
+  // Streamdown gives a direction to the outermost elements only. Code in an Arabic list would
+  // take the list's, and its indents would be on the far side.
+  pre: ({ node: _node, ...props }) => <pre {...props} dir="ltr" />,
   code: "code",
   thead: "thead",
   tbody: "tbody",
@@ -418,6 +422,11 @@ const ANSWER_CLASS_NAME = cn(
  * read back later, nothing is completed: what looks unfinished in it, such as
  * `*hundaz` in an etymology, is as the model wrote it. It is drawn by blocks
  * all the same, so nothing is drawn anew as it ends.
+ *
+ * Streamdown is not told that the answer is still being written (`isAnimating`).
+ * It would then lay out the last block by its first letter and the others by
+ * most of their letters, and a paragraph in Arabic that opens with an English
+ * word would change sides once the next one starts.
  */
 export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
   return (
@@ -430,7 +439,6 @@ export function ChatMarkdown({ text, writing = false }: { text: string; writing?
       parseIncompleteMarkdown={writing}
       rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS}
       controls={false}
-      isAnimating={writing}
     >
       {writing ? writtenSoFar(text) : text}
     </Streamdown>
