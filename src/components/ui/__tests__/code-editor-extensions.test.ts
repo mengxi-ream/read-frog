@@ -254,7 +254,8 @@ describe("liquid layout linter messages", () => {
     return messages
   }
 
-  // The codes layout-engine 0.10.0 added, each in a layout that reports it.
+  // The codes layout-engine 0.10.0 and 0.15.0 added, each in a layout that reports it. Three more
+  // of 0.15.0 are only for a host with functions.
   const cases = [
     {
       code: "cssTooComplex",
@@ -275,6 +276,11 @@ describe("liquid layout linter messages", () => {
       code: "typeAnswerUnsupported",
       doc: '{{ "word" | type_answer }}{{ Term }}',
       message: `${LINT_KEY}.typeAnswerUnsupported`,
+    },
+    {
+      code: "unknownFunction",
+      doc: '{{ "notebase.find" | call: word: Term }}{{ Term }}',
+      message: `${LINT_KEY}.unknownFunction(notebase.find)`,
     },
   ]
 

@@ -1359,6 +1359,10 @@ options:
             tooLong: Bu tərtibat $1 simvoldan uzundur və yadda saxlanıla bilməz.
             fieldNotShown: '"$1" bu tərtibatda göstərilmir.'
             reservedFieldName: '"$1" sahə adı tərtibatlarda ehtiyatda saxlanılır. Sahənin adını dəyişin.'
+            unknownFunction: "“$1” adlı funksiya yoxdur."
+            functionWrongFilter: "“$1” $2 filtri ilə çağırılır."
+            functionMissingParam: "“$1” üçün $2 lazımdır; onsuz heç nə etmir."
+            functionUnknownParam: "“$1” “$2” qəbul etmir; nəzərə alınmır."
           cssLimit:
             blockDepth: bloklar $1 səviyyədən dərin iç-içə yerləşib
             parenDepth: mötərizələr $1 səviyyədən dərin iç-içə yerləşib

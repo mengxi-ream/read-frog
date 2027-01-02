@@ -1,5 +1,109 @@
 # @read-frog/extension
 
+## 1.72.4
+
+### Patch Changes
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(mobile): annotate on a phone: tap a word, or hold it and slide; tap an annotation, then its × to remove it
+
+- [#2876](https://github.com/mengxi-ream/read-frog/pull/2876) [`193cab0`](https://github.com/mengxi-ream/read-frog/commit/193cab06c0c6a31408566279644d365b89567ad8) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(chat): change your AI actions, or make new ones, by saying what you want in Chat. Each version is tried on your text first, and nothing changes until you press Save to toolbar, which Undo takes back
+
+- [#2893](https://github.com/mengxi-ream/read-frog/pull/2893) [`fffae43`](https://github.com/mengxi-ream/read-frog/commit/fffae432a87c70762f0e922dcf08ffe956d35b78) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(chat): answer about a video from its AI subtitles once you have made them, and say how to get them for a video without captions
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(mobile): translate the page with a tap on the floating button in Edge on a phone when the tab asks for the desktop site
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(mobile): open a marked difficult word's card with a tap in Edge on a phone after the page was zoomed in and scrolled
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(floating-button): start with the difficult words button inside the Toolkit on new installs. Pin it there to put it above the frog
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(selection): keep an email address typed in a focused box out of what is sent along with a word selected elsewhere on the page
+
+- [#2921](https://github.com/mengxi-ream/read-frog/pull/2921) [`55fe02e`](https://github.com/mengxi-ream/read-frog/commit/55fe02eaa425885badd1a68ae03c988b95e9333e) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(translation): keep the retry button and error icon from opening the link they are in
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(firefox): annotate words and mark difficult words in Firefox before version 153
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(firefox): support Firefox for Android, from version 142
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(firefox): open the selection toolbar for a word selected in a text box before anything else on the page was clicked
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(firefox): close the translation or Dictionary window on a click in a book of the website's reader, or in another frame of the page
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(mobile): drag, open and hide the floating button with a finger, with its settings in the Toolkit
+
+- [#2894](https://github.com/mengxi-ream/read-frog/pull/2894) [`ad9bbd8`](https://github.com/mengxi-ream/read-frog/commit/ad9bbd8483665ba2a0d321bc21095fc9fe271af1) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(custom-actions): when you are not logged in, say at once that your own AI actions need a login to run on Built-in AI, with a button to log in; the built-in actions still run without one
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(selection): offer machine translation beside the log-in button when a selection can't be translated without an account
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(mobile): point at the floating button in the website's guide on a phone
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(mobile): hide the floating button or the selection toolbar on a phone without hiding it on your computer
+
+- [#2912](https://github.com/mengxi-ream/read-frog/pull/2912) [`443ed64`](https://github.com/mengxi-ream/read-frog/commit/443ed64be2257124ff712fb206287e1727304462) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(image-translation): show that the text of a translated picture can be clicked: a frame and a hand come under the pointer, and all of it lights up once as the translation is in
+
+- [#2891](https://github.com/mengxi-ream/read-frog/pull/2891) [`6f683ee`](https://github.com/mengxi-ream/read-frog/commit/6f683eef5919d1da5a20038e11b7f78f9a28305f) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(image-translation): translate the text in a web page's pictures. Standard writes the translation in place of the original, which a click shows; Advanced draws the whole picture again
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(options): open the file picker when Import is pressed with the keyboard
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(mobile): long-press a word on a phone to translate it or look it up
+
+- [#2871](https://github.com/mengxi-ream/read-frog/pull/2871) [`b36381f`](https://github.com/mengxi-ream/read-frog/commit/b36381f00459cd01cff7b53780b968a9cb36cebd) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): translate manga on sites that aren't on the list, once you confirm which pictures are the pages
+
+- [#2884](https://github.com/mengxi-ream/read-frog/pull/2884) [`4569340`](https://github.com/mengxi-ream/read-frog/commit/4569340f4607b599781c5d821e2ecd2cb4260c26) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): keep the tab from freezing when many small files are named like the next pages
+
+- [#2892](https://github.com/mengxi-ream/read-frog/pull/2892) [`fbdaa86`](https://github.com/mengxi-ream/read-frog/commit/fbdaa867656ad8886788edc1e779218e6ee5d628) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): stop a page that is already translated from waiting up to 20 seconds when you turn to it or go back, on sites with long strips
+
+- [#2907](https://github.com/mengxi-ream/read-frog/pull/2907) [`0640b86`](https://github.com/mengxi-ream/read-frog/commit/0640b8610feb50a4ba29ddabad3bed54c9d40c82) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): translate the next pages ahead where a site loads each only as the reader comes near it, as WEBTOON, Tapas and Kakao Page do
+
+- [#2888](https://github.com/mengxi-ream/read-frog/pull/2888) [`14d60cf`](https://github.com/mengxi-ream/read-frog/commit/14d60cf3ea2b4a713863665c017de8eda805cbf1) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): stop sending E-Hentai's "limit reached" picture for translation
+
+- [#2888](https://github.com/mengxi-ream/read-frog/pull/2888) [`14d60cf`](https://github.com/mengxi-ream/read-frog/commit/14d60cf3ea2b4a713863665c017de8eda805cbf1) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): translate the next pages ahead on E-Hentai, so they are ready as you turn to them, and add ExHentai to the manga sites
+
+- [#2886](https://github.com/mengxi-ream/read-frog/pull/2886) [`4a2af9c`](https://github.com/mengxi-ream/read-frog/commit/4a2af9c80301237484471d1ebe4fcb77d1784d51) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): translate manga on 漫画人, 漫画柜, 再漫画, 拷贝漫画 and comickz.co.uk
+
+- [#2895](https://github.com/mengxi-ream/read-frog/pull/2895) [`5aba450`](https://github.com/mengxi-ream/read-frog/commit/5aba4508edd6b7ec43aa21546d3d72cd2c2e3add) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): find the pages again on Kakao Page, whose new reader draws them on a canvas
+
+- [#2885](https://github.com/mengxi-ream/read-frog/pull/2885) [`2dd49ce`](https://github.com/mengxi-ream/read-frog/commit/2dd49cecac332fb8170fd8df1b5a13c87854b62f) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(manga): leave a page alone after you say its pictures aren't manga, even if you say yes in another tab of the site
+
+- [#2906](https://github.com/mengxi-ream/read-frog/pull/2906) [`fb65011`](https://github.com/mengxi-ream/read-frog/commit/fb6501145d0b3481f1a5422c637a0a5806804989) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): keep the original of a translated manga page or picture with a click on its eye, and hold Alt+W to see every original until you let go
+
+- [#2911](https://github.com/mengxi-ream/read-frog/pull/2911) [`68790fc`](https://github.com/mengxi-ream/read-frog/commit/68790fc5807a68a09883d3590dc6098b6b84605a) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(manga): find out which manga sites keep you waiting, and which to support next. While "Help improve user experience" is on, Read Frog tells its server the site's name, how long you waited for each page, and how translating a site that isn't on the list went. Never addresses, titles or pictures, and nothing from a private window
+
+- [#2903](https://github.com/mengxi-ream/read-frog/pull/2903) [`6436c9e`](https://github.com/mengxi-ream/read-frog/commit/6436c9e61bbbe5d6a4f6dd968e4e977222e92a11) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(providers): add Kimi K3.2 Flash for Moonshot AI, and move providers off two models that shut down in January: Anthropic's Claude Opus 4.5 goes to Claude Opus 5.5, and Alibaba Cloud's Qwen3.5 Plus to Qwen3.7 Plus
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(mobile): open the mail app from the popup in Firefox for Android, and leave hover translation out of the settings on a phone
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(subtitles): stop saying the controls bar is missing when a video opens on YouTube's phone site
+
+- [#2916](https://github.com/mengxi-ream/read-frog/pull/2916) [`dbe3595`](https://github.com/mengxi-ream/read-frog/commit/dbe35957be6e0d3121a4796a398145d14c1f32e9) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(image-translation): stop the timer of a finished picture once its translation is taken off or picture translation is turned off
+
+- [#2889](https://github.com/mengxi-ream/read-frog/pull/2889) [`e5dcd0e`](https://github.com/mengxi-ream/read-frog/commit/e5dcd0e0aeba7f5c7d741ca11abc3c854ed65525) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(popup): name the toolbar button after the extension, where Firefox on Android listed "Popup | Read Frog"
+
+- [#2889](https://github.com/mengxi-ream/read-frog/pull/2889) [`e5dcd0e`](https://github.com/mengxi-ream/read-frog/commit/e5dcd0e0aeba7f5c7d741ca11abc3c854ed65525) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(popup): fill the screen's width on phones, with bigger buttons and whole language names, and close once a page opens
+
+- [#2897](https://github.com/mengxi-ream/read-frog/pull/2897) [`6552de5`](https://github.com/mengxi-ream/read-frog/commit/6552de566d907698ee3241f00d5c9e87f3bbf212) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(rtl): show Arabic, Hebrew, Persian and Urdu the right way round in page translations, the translation popup and its cards, subtitles, Chat, word meanings and the text you type. On a website that aligns its text to the left, a translation too long for one line now starts at the right, and Read Frog's own interface no longer comes out mirrored on a page in one of these languages
+
+- [#2889](https://github.com/mengxi-ream/read-frog/pull/2889) [`e5dcd0e`](https://github.com/mengxi-ream/read-frog/commit/e5dcd0e0aeba7f5c7d741ca11abc3c854ed65525) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(options): line up every setting's switch, menu and buttons in narrow windows and on phones
+
+- [#2889](https://github.com/mengxi-ream/read-frog/pull/2889) [`e5dcd0e`](https://github.com/mengxi-ream/read-frog/commit/e5dcd0e0aeba7f5c7d741ca11abc3c854ed65525) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(options): leave out what a phone can't use: the context menu, keyboard shortcuts and Google Drive sync
+
+- [#2914](https://github.com/mengxi-ream/read-frog/pull/2914) [`091d468`](https://github.com/mengxi-ream/read-frog/commit/091d4682001114cd0c2c50f2fc0cc38e1f9d3923) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(providers): remove the Tensdaq provider, and keep saved Tensdaq providers as Custom Chat Complete providers with the same model, URL and API key
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(analytics): count page translations started from the floating button's translate button, and record what an Android browser calls itself
+
+- [#2890](https://github.com/mengxi-ream/read-frog/pull/2890) [`25f6901`](https://github.com/mengxi-ream/read-frog/commit/25f6901b58d702d7da622c24b4da6caac2b2a208) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(mobile): translate a paragraph on a phone with a two-finger tap, and choose the gestures in the settings; a four-finger tap no longer translates the page on a computer with a touchscreen
+
+- [#2887](https://github.com/mengxi-ream/read-frog/pull/2887) [`d31dd7d`](https://github.com/mengxi-ream/read-frog/commit/d31dd7de2d134221cf47e7930df78935d4e41416) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(uninstall): open the uninstall survey on readfrog.app, in your language. If you're signed in there, your answer is linked to your account so we can look into what went wrong
+
+- [#2918](https://github.com/mengxi-ream/read-frog/pull/2918) [`1dade45`](https://github.com/mengxi-ream/read-frog/commit/1dade45d6648f582905a435fa4afc4f33dd18cff) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(image-translation): show a picture before and after its translation in the upgrade dialogs of picture and manga translation, with a divider to drag, and say less in them
+
+- [#2900](https://github.com/mengxi-ream/read-frog/pull/2900) [`b0ecc5c`](https://github.com/mengxi-ream/read-frog/commit/b0ecc5ca9ef34566089872e43d0ee15d41d27227) Thanks [@wu858430049](https://github.com/wu858430049)! - fix(site-rules): translate Article preview cards in X's updated web app
+
+- [#2917](https://github.com/mengxi-ream/read-frog/pull/2917) [`862c0d1`](https://github.com/mengxi-ream/read-frog/commit/862c0d11f77e9d3eb27c86a6ca5a3a60c42a7f85) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(site-rules): translate headlines and descriptions on link cards in X's updated web app
+
+- [#2910](https://github.com/mengxi-ream/read-frog/pull/2910) [`83a2ea0`](https://github.com/mengxi-ream/read-frog/commit/83a2ea0dc930dd3c89b0e6509c7b1c45eb071f1b) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(site-rules): show the whole translation of quoted posts and link-card headlines on X in translation-only mode
+
+- [#2899](https://github.com/mengxi-ream/read-frog/pull/2899) [`42d0b99`](https://github.com/mengxi-ream/read-frog/commit/42d0b99ffa440dec43b62bc2fe44eface246f99e) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(subtitles): follow the video X plays next as the timeline scrolls
+
 ## 1.72.3
 
 ### Patch Changes

@@ -1364,6 +1364,10 @@ options:
             tooLong: This layout is longer than $1 characters and can't be saved.
             fieldNotShown: “$1” isn't shown in this layout.
             reservedFieldName: The field name “$1” is reserved in layouts. Rename the field.
+            unknownFunction: "No function is named “$1”."
+            functionWrongFilter: "“$1” runs with the $2 filter."
+            functionMissingParam: "“$1” needs $2; without it, it does nothing."
+            functionUnknownParam: "“$1” takes no “$2”; it is ignored."
           cssLimit:
             blockDepth: blocks are nested more than $1 levels deep
             parenDepth: brackets are nested more than $1 levels deep
