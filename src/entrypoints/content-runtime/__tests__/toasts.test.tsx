@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react"
-import { act, render } from "@testing-library/react"
+import { act, render, renderHook } from "@testing-library/react"
 import { atom } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { anchoredToastManager, toastManager } from "@/components/ui/base-ui/toast"
 import { mountSubtitlesToast } from "@/entrypoints/subtitles.content/renderer/mount-subtitles-toast"
+import { useCornerToastsInLayer } from "@/utils/content-runtime/corner-toasts"
 import { showAnchoredSubtitlesToast, subtitlesAnchoredToastManager } from "@/utils/subtitles/toast"
 import { applyTheme } from "@/utils/theme"
 import SelectionApp from "../selection/app"
@@ -204,8 +205,26 @@ describe("content runtime toasts", () => {
     expect(getSubtitlesCornerToastTitles()).toEqual(["Subtitles unavailable"])
   })
 
-  // The player renders its anchored toasts inside it, so they survive it going
-  // fullscreen; the page's, such as the floating button's, render in the side UI.
+  // A phone's subtitles menu, and a player in full screen, are over the page's corner.
+  it("moves a corner toast into a layer that covers the page, and back", () => {
+    const selection = createThemedWrapper()
+    const menu = createThemedWrapper()
+    renderSelectionApp(selection.wrapper)
+    act(() => {
+      toastManager.add({ title: "Too many requests", type: "error" })
+    })
+
+    const { unmount } = renderHook(() => useCornerToastsInLayer(menu.wrapper))
+    expect(getToastTitles(menu.shadowRoot)).toEqual(["Too many requests"])
+    expect(getToastTitles(selection.shadowRoot)).toEqual([])
+
+    unmount()
+    expect(getToastTitles(menu.shadowRoot)).toEqual([])
+    expect(getToastTitles(selection.shadowRoot)).toEqual(["Too many requests"])
+  })
+
+  // The player's anchored toasts render in a host that goes fullscreen with it;
+  // the page's, such as the floating button's, render in the side UI.
   it("keeps the player's anchored toasts out of the page's", () => {
     const side = createThemedWrapper()
     render(<SideApp portalContainer={side.wrapper} />)

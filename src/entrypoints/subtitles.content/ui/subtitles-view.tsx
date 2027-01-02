@@ -60,6 +60,8 @@ function SubtitlesContent() {
         style={containerStyle}
         onPointerEnter={(event) => setPointer(event.pointerType)}
         onPointerLeave={() => setPointer(null)}
+        // A tap on `select-none` leaves the page's selection, and with one no word is looked up.
+        onClickCapture={phonePlayer && (() => window.getSelection()?.removeAllRanges())}
         onClick={phonePlayer && passTapToPlayer}
       >
         <Activity mode={showMain ? "visible" : "hidden"}>

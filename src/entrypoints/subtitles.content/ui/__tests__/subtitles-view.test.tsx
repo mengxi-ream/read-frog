@@ -6,7 +6,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
 import { currentTimeMsAtom, sourceTrackAtom } from "../../atoms"
-import { subtitlesPointerAtom } from "../../learning/atoms"
+import { subtitlesPointerAtom, wordLookupAtom } from "../../learning/atoms"
 import { SubtitlesUIContext } from "../subtitles-ui-context"
 import { SubtitlesView } from "../subtitles-view"
 
@@ -115,7 +115,7 @@ describe("SubtitlesView", () => {
         </Provider>,
         { container: mount },
       )
-      return { mount, onPlayerTap }
+      return { mount, onPlayerTap, store }
     }
 
     it("hands a tap beside the words to the player, where it was made", () => {
@@ -134,6 +134,19 @@ describe("SubtitlesView", () => {
       fireEvent.click(mount.querySelector('[data-slot="subtitle-word"]')!)
 
       expect(onPlayerTap).not.toHaveBeenCalled()
+    })
+
+    it("looks a word up while text is selected on the page, and lets go of that text", () => {
+      const { mount, store } = renderOverPlayer()
+      const comment = document.createElement("p")
+      comment.textContent = "A comment"
+      document.body.append(comment)
+      window.getSelection()!.selectAllChildren(comment)
+
+      fireEvent.click(mount.querySelector('[data-slot="subtitle-word"]')!)
+
+      expect(store.get(wordLookupAtom)).toMatchObject({ index: 0 })
+      expect(window.getSelection()!.toString()).toBe("")
     })
 
     it.each([

@@ -6,10 +6,16 @@ import { useEffect, useSyncExternalStore } from "react"
 // them in a frame it doesn't run in, such as an embedded video player's.
 
 let surfaceCount = 0
+let layer: HTMLElement | null = null
 const listeners = new Set<() => void>()
 
 function setSurfaceCount(count: number) {
   surfaceCount = count
+  for (const listener of listeners) listener()
+}
+
+function setLayer(container: HTMLElement | null) {
+  layer = container
   for (const listener of listeners) listener()
 }
 
@@ -30,6 +36,23 @@ export function useCornerToastSurface() {
     setSurfaceCount(surfaceCount + 1)
     return () => setSurfaceCount(surfaceCount - 1)
   }, [])
+}
+
+/** Has the selection UI render them in `container` while there is one: it covers the page. */
+export function useCornerToastsInLayer(container: HTMLElement | null) {
+  useEffect(() => {
+    if (!container) return undefined
+    setLayer(container)
+    return () => setLayer(null)
+  }, [container])
+}
+
+export function useCornerToastLayer(): HTMLElement | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => layer,
+    () => layer,
+  )
 }
 
 /** Whether a UI in this frame renders the corner toasts already. */

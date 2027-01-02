@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "https://m.youtube.com/" }
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT } from "@/utils/constants/subtitles"
+import {
+  CAPTION_TRACK_PICKED_TYPE,
+  YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT,
+} from "@/utils/constants/subtitles"
 import { initYoutubeSubtitles } from "../init-youtube-subtitles"
 
 const mocks = vi.hoisted(() => ({
   createAdapter: vi.fn<(...args: any[]) => any>(),
   destroyAdapter: vi.fn<() => void>(),
+  checkSourceTrack: vi.fn<() => Promise<void>>(),
   mountUI: vi.fn<(...args: any[]) => any>(),
   unmountUI: vi.fn<() => void>(),
   mountSheet: vi.fn<(...args: any[]) => any>(),
@@ -66,6 +70,7 @@ describe("initYoutubeSubtitles on the phone site", () => {
     mocks.createAdapter.mockImplementation(() => ({
       initialize: async () => {},
       destroy: mocks.destroyAdapter,
+      handleSourceTrackChanged: mocks.checkSourceTrack,
     }))
     mocks.mountUI.mockResolvedValue(undefined)
     mocks.mountSheet.mockReturnValue(mocks.unmountSheet)
@@ -87,6 +92,24 @@ describe("initYoutubeSubtitles on the phone site", () => {
     expect(mocks.mountSheet).toHaveBeenCalledOnce()
     expect(mocks.keepButton).toHaveBeenCalledOnce()
     expect(mocks.destroyAdapter).not.toHaveBeenCalled()
+  })
+
+  it("follows the caption track picked in YouTube's own settings, while on a video", async () => {
+    const pick = () =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: CAPTION_TRACK_PICKED_TYPE },
+          origin: window.location.origin,
+        }),
+      )
+    await loadAt("/watch?v=first")
+
+    pick()
+    expect(mocks.checkSourceTrack).toHaveBeenCalledOnce()
+
+    await navigateTo("/")
+    pick()
+    expect(mocks.checkSourceTrack).toHaveBeenCalledOnce()
   })
 
   // The player stays in the page, and a Short plays in it.

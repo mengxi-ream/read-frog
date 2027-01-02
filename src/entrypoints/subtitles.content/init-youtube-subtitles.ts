@@ -10,6 +10,7 @@ import { createYoutubeSubtitlesAdapter } from "./platforms/youtube"
 import { createYoutubeCaptionTrackListener } from "./platforms/youtube/caption-track-listener"
 import { getYoutubeConfig } from "./platforms/youtube/config"
 import { isYoutubeEmbed, resolveYoutubeMode } from "./platforms/youtube/mode"
+import { onCaptionTrackPicked } from "./platforms/youtube/on-caption-track-picked"
 import { keepPhoneTranslateButton } from "./platforms/youtube/phone-translate-button"
 import { watchShortsActiveReel } from "./platforms/youtube/shorts-active-reel-watcher"
 import { createShortsTranslateButtonMount } from "./renderer/mount-shorts-translate-button"
@@ -76,14 +77,18 @@ export function initYoutubeSubtitles(ctx: ContentScriptContext) {
     }
     disposers.push(unbindToggleShortcut)
 
-    const trackListener = createYoutubeCaptionTrackListener({
-      playerContainerSelector: config.selectors.playerContainer,
-      onTrackChanged: () => {
-        void adapter.handleSourceTrackChanged()
-      },
-    })
-    trackListener.start()
-    disposers.push(() => trackListener.stop())
+    const onTrackChanged = () => void adapter.handleSourceTrackChanged()
+    if (mode === "phone") {
+      // The phone player has no menu to watch: its caption languages are in a sheet of the page.
+      disposers.push(onCaptionTrackPicked(onTrackChanged))
+    } else {
+      const trackListener = createYoutubeCaptionTrackListener({
+        playerContainerSelector: config.selectors.playerContainer,
+        onTrackChanged,
+      })
+      trackListener.start()
+      disposers.push(() => trackListener.stop())
+    }
     void adapter.initialize()
 
     if (mode === "phone") {

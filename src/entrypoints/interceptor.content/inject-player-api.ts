@@ -1,5 +1,6 @@
 import type { PlayerDataResponse } from "./utils"
 import {
+  CAPTION_TRACK_PICKED_TYPE,
   ENSURE_SUBTITLES_REQUEST_TYPE,
   ENSURE_SUBTITLES_RESPONSE_TYPE,
   PLAYER_DATA_REQUEST_TYPE,
@@ -37,6 +38,7 @@ interface YouTubePlayer extends HTMLElement {
   getWebPlayerContextConfig?: () => any
   getOption?: (module: string, option: string) => any
   toggleSubtitles?: () => void
+  loadModule?: (module: string) => void
 }
 
 declare global {
@@ -190,6 +192,7 @@ function getPlayerData(request: PlayerDataRequest): PlayerDataResponse {
     const player = findYoutubePlayer(expectedVideoId)
 
     if (!player) return errorResponse(requestId, "PLAYER_NOT_FOUND")
+    reportPickedTracks(player)
 
     const playerResponse = player.getPlayerResponse?.()
     const videoId = playerResponse?.videoDetails?.videoId
@@ -231,6 +234,19 @@ function getPlayerData(request: PlayerDataRequest): PlayerDataResponse {
   }
 }
 
+const reportingPlayers = new WeakSet<YouTubePlayer>()
+
+/** Tells the content script each time the player picks a caption track, from its first request on. */
+function reportPickedTracks(player: YouTubePlayer): void {
+  if (reportingPlayers.has(player)) return
+  reportingPlayers.add(player)
+  player.addEventListener("captionschanged", () => {
+    // It also comes as the captions go off, with no track.
+    if (!player.getOption?.("captions", "track")?.languageCode) return
+    window.postMessage({ type: CAPTION_TRACK_PICKED_TYPE }, window.location.origin)
+  })
+}
+
 /** Presses or releases the player's CC button, the way the player itself would. */
 function toggleSubtitles(player: YouTubePlayer | null, button: Element): void {
   if (player?.toggleSubtitles) {
@@ -252,7 +268,12 @@ function findSubtitlesButton(player: YouTubePlayer | null): Element | null {
 function ensureSubtitlesEnabled(videoId?: string): boolean {
   const player = findYoutubePlayer(videoId)
   const button = findSubtitlesButton(player)
-  if (!button) return false
+  if (!button) {
+    // The phone player. With the reader's captions off it leaves out the module that brings the
+    // token; loading that shows nothing and keeps their choice.
+    player?.loadModule?.("captions")
+    return false
+  }
 
   if (button.getAttribute("aria-pressed") === "true") return false
 
