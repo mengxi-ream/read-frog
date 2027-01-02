@@ -56,7 +56,7 @@ describe("buildNotebaseSnippet", () => {
 {% assign old = found | where: "value", item.word | first %}
 {% assign save = "notebase.add" | action: notebase: "nb-1", c-word: item.word, c-meaning: item.meaning, c-sentence: ctx.selection %}
 <div class="rf-save-row">
-  <b>{{ item.word }}</b><span>{{ item["part of speech"] }} {{ item.meaning }}</span>{% if old %}<small class="rf-save-old">Saved before:{% if old.show %} {{ old.show }}{% endif %}</small>{% endif %}
+  <b dir="auto">{{ item.word }}</b><span dir="auto">{{ item["part of speech"] }} {{ item.meaning }}</span>{% if old %}<small class="rf-save-old" dir="auto"><span dir="auto">Saved before:</span>{% if old.show %} {{ old.show }}{% endif %}</small>{% endif %}
   <button type="button" data-call="{{ save }}" data-call-group="saves"></button>
 </div>
 {% endfor %}
@@ -93,7 +93,7 @@ describe("buildNotebaseSnippet", () => {
       .toBe(`{% assign found = "notebase.find" | call: notebase: "nb-1", column: "c-word", values: ["Term"] %}
 {% assign old = found[0] %}
 {% assign save = "notebase.add" | action: notebase: "nb-1", c-word: ["Term"] %}
-<div class="rf-save-one"><button type="button" data-call="{{ save }}"></button>{% if old %}<small class="rf-save-old">Saved before:{% if old.show %} {{ old.show }}{% endif %}</small>{% endif %}</div>
+<div class="rf-save-one"><button type="button" data-call="{{ save }}"></button>{% if old %}<small class="rf-save-old" dir="auto"><span dir="auto">Saved before:</span>{% if old.show %} {{ old.show }}{% endif %}</small>{% endif %}</div>
 `)
     expectClean(source)
   })
@@ -118,10 +118,11 @@ describe("buildNotebaseSnippet", () => {
       })
     }
     const found = [{ value: "cite", show: "to summon" }]
-    const mark = '<small class="rf-save-old">Saved before: to summon</small>'
+    const mark =
+      '<small class="rf-save-old" dir="auto"><span dir="auto">Saved before:</span> to summon</small>'
 
     const list = buildNotebaseSnippet(LIST)
-    expect(render(list, found)).toContain(`<span> to quote</span>${mark}\n  <button`)
+    expect(render(list, found)).toContain(`<span dir="auto"> to quote</span>${mark}\n  <button`)
     expect(render(list, found).replace(mark, "")).toBe(render(list, undefined))
 
     const one = buildNotebaseSnippet({ ...LIST, listField: null, itemKeys: [] })
@@ -130,8 +131,10 @@ describe("buildNotebaseSnippet", () => {
 
     // With nothing to press, the line it is on is there from the start.
     const findOnly = buildNotebaseSnippet({ ...LIST, listField: null, itemKeys: [], save: false })
-    expect(render(findOnly, undefined)).toContain('<p class="rf-save-old">&nbsp;</p>')
-    expect(render(findOnly, found)).toContain('<p class="rf-save-old">Saved before: to summon</p>')
+    expect(render(findOnly, undefined)).toContain('<p class="rf-save-old" dir="auto">&nbsp;</p>')
+    expect(render(findOnly, found)).toContain(
+      '<p class="rf-save-old" dir="auto"><span dir="auto">Saved before:</span> to summon</p>',
+    )
 
     // Every part of a row is cut where it does not fit, the word too: a
     // phrase that wrapped when the mark came would make the row taller.
@@ -245,7 +248,7 @@ describe("the other snippets", () => {
         group: "saves",
         savedBeforeLabel: "以前存过：",
       }),
-    ).toContain("以前存过：{% if old.show %}{{ old.show }}{% endif %}")
+    ).toContain("以前存过：</span>{% if old.show %}{{ old.show }}{% endif %}")
     expect(sources.flatMap((source) => analyzeLayoutCallUsage(source).uses)).toEqual([
       { fn: "vocab.profile", lang: "en" },
       { fn: "action.save", action: "default-dictionary", to: null },

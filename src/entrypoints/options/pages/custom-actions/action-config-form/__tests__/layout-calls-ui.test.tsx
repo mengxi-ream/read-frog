@@ -369,9 +369,11 @@ describe("the layout toolbar's function menu", () => {
     await pick(await selectShowing(`${NOTEBASE}.tablePlaceholder`), "Vocabulary")
     expect(await rowSelect("word")).toHaveTextContent("Word")
     expect(await rowSelect("meaning")).toHaveTextContent("meaning")
-    expect(
-      within(await screen.findByRole("dialog")).getByText("ephemeral", { exact: true }),
-    ).toBeInTheDocument()
+    // The example is cut to one line, as the name is: from the end, whichever way it runs.
+    const dialog = within(await screen.findByRole("dialog"))
+    for (const text of ["ephemeral", "word"]) {
+      expect(dialog.getByText(text, { exact: true })).toHaveAttribute("dir", "auto")
+    }
 
     fireEvent.click(await screen.findByRole("button", { name: `${CALLS}.insert` }))
     const snippet = buildNotebaseSnippet({

@@ -65,7 +65,7 @@ describe("the layout Restore default puts back", () => {
     expect(restored).toBe(action.layout)
     // The words in their list, not as JSON in a row of the card's own.
     const html = render(restored, action)
-    expect(html).toContain("<b>plane</b>")
+    expect(html).toContain('<b dir="auto">plane</b>')
     expect(html).not.toContain(`<section class="rf-field" data-rf-key="${words.id}">`)
     expect(html).not.toContain("&#34;word&#34;")
     // The card alone, which this gave before, shows them so.

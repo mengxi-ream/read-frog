@@ -102,16 +102,20 @@ function gapAfter(label: string): string {
   return /[\u0021-\u007e]$/.test(label) ? " " : ""
 }
 
-/** The words for what was saved before, and what the note found holds. */
+/**
+ * The words for what was saved before, and what the note found holds. The line
+ * goes by the latter's direction: the words have a `dir` of their own, which the
+ * line's `dir="auto"` passes over.
+ */
 function savedBeforeText(input: NotebaseSnippetInput): string {
   const label = escapeLayoutLiteral(input.savedBeforeLabel)
-  return `${label}{% if old.show %}${gapAfter(input.savedBeforeLabel)}{{ old.show }}{% endif %}`
+  return `<span dir="auto">${label}</span>{% if old.show %}${gapAfter(input.savedBeforeLabel)}{{ old.show }}{% endif %}`
 }
 
 /** What was saved before, for a row that is there without it. */
 function savedBefore(input: NotebaseSnippetInput): string {
   if (!input.find) return ""
-  return `{% if old %}<small class="rf-save-old">${savedBeforeText(input)}</small>{% endif %}`
+  return `{% if old %}<small class="rf-save-old" dir="auto">${savedBeforeText(input)}</small>{% endif %}`
 }
 
 /** One trigger, or what was saved before alone, for the whole answer. */
@@ -120,7 +124,7 @@ function singleRow(input: NotebaseSnippetInput): string {
   if (!input.find) return input.save ? trigger : ""
   if (input.save) return `<div class="rf-save-one">${trigger}${savedBefore(input)}</div>`
   // Nothing else is on this line: it is kept for what may come.
-  return `<p class="rf-save-old">{% if old %}${savedBeforeText(input)}{% else %}&nbsp;{% endif %}</p>`
+  return `<p class="rf-save-old" dir="auto">{% if old %}${savedBeforeText(input)}{% else %}&nbsp;{% endif %}</p>`
 }
 
 /** The source for a Notebase's save trigger, with or without a look at what was saved before. */
@@ -141,7 +145,7 @@ export function buildNotebaseSnippet(input: NotebaseSnippetInput): string {
   const row = [
     `<div class="rf-save-row">`,
     // The span takes the room that is left, and gives it up to what was saved before.
-    `  <b>${headword ?? ""}</b><span>${others.join(" ")}</span>${savedBefore(input)}`,
+    `  <b dir="auto">${headword ?? ""}</b><span dir="auto">${others.join(" ")}</span>${savedBefore(input)}`,
     ...(input.save
       ? [
           `  <button type="button" data-call="{{ save }}" data-call-group="${input.group}"></button>`,

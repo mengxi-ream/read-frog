@@ -122,7 +122,7 @@ export const EXAMPLE_FUNCTIONS_LAYOUT = `<style>
 {%- for item in items %}
 {%- assign old = found | where: "value", item.word | first -%}
 {%- assign save = "notebase.add" | action: notebase: "NOTEBASE_ID", WORD_COLUMN_ID: item.word, MEANING_COLUMN_ID: item.meaning -%}
-<div class="row"><b>{{ item.word }}</b><span dir="{{ ctx.targetDir }}">{{ item.meaning }}</span>{% if old %}<small>saved before: {{ old.show }}</small>{% endif %}
+<div class="row"><b dir="auto">{{ item.word }}</b><span dir="{{ ctx.targetDir }}">{{ item.meaning }}</span>{% if old %}<small dir="{{ ctx.targetDir }}">saved before: {{ old.show }}</small>{% endif %}
   <button type="button" data-call="{{ save }}" data-call-group="words"></button></div>
 {%- endfor %}
 <button type="button" data-call-all="words"></button>`

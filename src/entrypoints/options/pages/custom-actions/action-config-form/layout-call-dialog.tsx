@@ -247,10 +247,12 @@ function MappingRows({
             )}
           >
             {/* As wide as its name, up to most of the cell: a long name must not run under the select. */}
-            <span className="max-w-[70%] shrink-0 truncate" title={row.label}>
+            <span dir="auto" className="max-w-[70%] shrink-0 truncate" title={row.label}>
               {row.label}
             </span>
-            <span className="truncate text-xs text-muted-foreground">{row.example}</span>
+            <span dir="auto" className="truncate text-xs text-muted-foreground">
+              {row.example}
+            </span>
           </span>
           <IconChevronsRight className="size-4 text-muted-foreground" />
           <ColumnSelect

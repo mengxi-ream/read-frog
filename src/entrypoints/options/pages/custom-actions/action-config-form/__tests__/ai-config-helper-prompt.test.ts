@@ -159,10 +159,10 @@ describe("the functions example in the AI config helper prompt", () => {
   // line, before the button: it adds no line and moves nothing I may press.
   it("marks the word that was saved before, in the row that is there without the mark", () => {
     const { html } = render([{ value: "plane", show: "an aircraft" }])
-    const mark = "<small>saved before: an aircraft</small>"
+    const mark = '<small dir="ltr">saved before: an aircraft</small>'
 
     expect(html.match(/saved before/g)).toHaveLength(1)
-    expect(html).toContain(`<b>plane</b><span dir="ltr"></span>${mark}\n  <button`)
+    expect(html).toContain(`<b dir="auto">plane</b><span dir="ltr"></span>${mark}\n  <button`)
     expect(html.replace(mark, "")).toBe(render(undefined).html)
     expect(EXAMPLE_FUNCTIONS_LAYOUT).toContain(
       ".row>b,.row>span,.row>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",

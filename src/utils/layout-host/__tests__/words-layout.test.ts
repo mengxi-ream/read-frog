@@ -80,7 +80,7 @@ describe("buildWordListLayout", () => {
       // The checkbox is named after its word, for a screen reader. It names the
       // group as the button does: a reader who takes the buttons out of the
       // rows keeps "save all".
-      '<input data-call-pick="w1" data-call-group="rf-words" aria-label="ephemeral"><b>ephemeral</b><small>adj.</small><span dir="ltr">short-lived</span><button type="button" data-call="w1" data-call-group="rf-words"></button>',
+      '<input data-call-pick="w1" data-call-group="rf-words" aria-label="ephemeral"><b dir="auto">ephemeral</b><small dir="auto">adj.</small><span dir="ltr">short-lived</span><button type="button" data-call="w1" data-call-group="rf-words"></button>',
     )
     expect(html).toContain('data-call="w2" data-call-group="rf-words"')
     expect(html.match(/data-call-all="rf-words"/g)).toHaveLength(1)
