@@ -431,7 +431,7 @@ gets the new one only when an updated device sends the record whole.
     them by itself.
   - Format 2 is for such a value: an AI action's `layout` that calls a
     function (`| call`, `| action`). It passes an older build's check (any
-    string does) but does not compile there. `layoutUsesCalls`
+    string does), but that build has no functions to run. `layoutUsesCalls`
     (`src/utils/layout-calls/detect.ts`) tells one by its Liquid, without the
     parser, which is too heavy for code that every page loads. Another new
     tag or filter needs the next format, with `minFormatOf` returning that

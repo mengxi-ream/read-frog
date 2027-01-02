@@ -6,7 +6,7 @@ import { customAction, Device, FakeClock, FakeCloud, findAction, settle } from "
 import { pushedChanges, pushedKeys } from "./settings-harness"
 
 // An AI action whose layout calls a function, on a build that knows functions
-// and on one from before them, which cannot compile such a layout.
+// and on one from before them, which cannot run what it calls.
 
 let cloud: FakeCloud
 

@@ -301,9 +301,9 @@ const aiActionKind: RecordKind = {
     const parsed = selectionToolbarCustomActionSchema.safeParse({ ...structuredClone(rest), id })
     return parsed.success ? toSyncFields(parsed.data, [field])[field] : undefined
   },
-  // A build of format 1 takes any text for a layout, but cannot compile one
-  // that calls a function: it shows the plain list of fields, and a reset made
-  // there would replace the layout here.
+  // A build of format 1 takes any text for a layout, but has no functions. One
+  // that calls them shows there as the plain list of fields, or without its
+  // buttons, and a change made there would replace the layout here.
   minFormatOf: (field, value) =>
     field === "layout" && typeof value === "string" && layoutUsesCalls(value) ? 2 : 1,
   isFixed: () => false,

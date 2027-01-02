@@ -1,7 +1,7 @@
 import { extractLayoutStyles, LAYOUT_CALL_FILTERS } from "@read-frog/layout-engine/contract"
 
 // Whether a layout calls a function (`| call`, `| action`), which a build from
-// before functions cannot compile. `analyzeLayout` (`usage.ts`) knows by parsing
+// before functions cannot run. `analyzeLayout` (`usage.ts`) knows by parsing
 // the layout, but cloud sync asks in code that every page loads, and the parser
 // is 100 KB. So this splits the Liquid as the engine's tokenizer does, and reads
 // no more than tells a call from the same words in text, a string, a comment or
