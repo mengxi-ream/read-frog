@@ -18,6 +18,9 @@ function hasRoomToScroll(target: EventTarget | null, sideways: boolean): boolean
  * Keeps a finger on the panel from scrolling the page behind it, or zooming it. Where something
  * scrolls, `overscroll-behavior` (index.html) stops it at its end. That says nothing where nothing
  * does, as in a new conversation, and the finger would move the page.
+ *
+ * `touches` can be trusted here: the finger that Edge for Android keeps in it after a zoom
+ * (utils/dom/fingers-down.ts) is in the page's list, not in this frame's.
  */
 export function keepScrollInPanel() {
   let startX = 0
