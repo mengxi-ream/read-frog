@@ -1,5 +1,5 @@
 import type { DragEndEvent, KeyboardSensorOptions, SensorProps } from "@dnd-kit/core"
-import type { RefObject } from "react"
+import type { ComponentType, RefObject } from "react"
 import type { FloatingButtonToolView } from "./use-floating-button-tools"
 import type {
   FloatingButtonClickAction,
@@ -25,16 +25,20 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import {
+  IconChevronRight,
+  IconEyeOff,
   IconGripVertical,
   IconLayoutGrid,
   IconLock,
   IconPin,
   IconPinnedFilled,
+  IconSettings,
 } from "@tabler/icons-react"
-import { useAtom, useAtomValue } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
+import { addSitePattern, getThisPhoneLocation, HideView } from "@/components/hide-menu-items"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import {
   Select,
@@ -48,13 +52,15 @@ import { Separator } from "@/components/ui/base-ui/separator"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import {
   reorderFloatingButtonTools,
   setFloatingButtonToolPinned,
 } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
+import { isFloatingButtonHiddenUntilReloadAtom } from "../../atoms"
 import { shadowWrapper } from "../../main"
 import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
 import { getHiddenButtonClassName } from "./components/hidden-button"
@@ -63,12 +69,20 @@ const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 
 export const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
 
+/** On a narrow phone a panel lies over the column rather than off the other side of the screen. */
+export const PHONE_COLLISION_AVOIDANCE = {
+  side: "shift",
+  align: "shift",
+  fallbackAxisSide: "none",
+} as const
+
 /**
  * The button above the frog that opens the Toolkit panel: every tool but the one
  * a click on the frog already does, run from its row, with a pin (on the pages
  * its button may show on) that puts it above the frog or takes it off, a grip
- * that moves it up or down there. Below them, the lock by the frog, spelled out,
- * and what a click on the frog does.
+ * that moves it up or down there. Below them, the lock, spelled out, what a click
+ * on the frog does, and on a phone the settings and hiding the button: a computer
+ * has those and the lock by the frog.
  */
 export function ToolkitButton({
   side,
@@ -78,6 +92,7 @@ export function ToolkitButton({
   onOpenChange,
   panelAnchor,
   tools,
+  onOpenSettings,
 }: {
   side: FloatingButtonSide
   expanded: boolean
@@ -90,7 +105,9 @@ export function ToolkitButton({
    */
   panelAnchor: RefObject<HTMLElement | null>
   tools: FloatingButtonToolView[]
+  onOpenSettings: () => void
 }) {
+  const isPhone = isPhoneOrTabletBrowser()
   const [tooltipOpen, setTooltipOpen] = useState(false)
   const label = i18n.t("options.floatingButton.toolkit.title")
 
@@ -108,6 +125,8 @@ export function ToolkitButton({
   return (
     <Popover
       open={open}
+      // A finger that closes it by tapping beside it doesn't also press the link there.
+      modal={isPhone}
       onOpenChange={(nextOpen, details) => {
         if (!nextOpen && isDraggingRowRef.current) {
           details.cancel()
@@ -153,10 +172,10 @@ export function ToolkitButton({
         // Where the panel doesn't fit below the column's top, it moves up to
         // fit, rather than lining up with the column's bottom, which moves
         // down with every tool pinned.
-        collisionAvoidance={{ align: "shift" }}
+        collisionAvoidance={isPhone ? PHONE_COLLISION_AVOIDANCE : { align: "shift" }}
         sideOffset={8}
         positionerClassName={OVERLAY_Z_INDEX_CLASS_NAME}
-        className="max-h-[min(28rem,var(--available-height))] w-64 gap-0 p-1"
+        className="max-h-[min(28rem,calc(var(--available-height)/var(--touch-scale,1)))] w-64 touch-scale-125 gap-0 p-1"
         aria-label={label}
       >
         <ToolkitPanel
@@ -169,6 +188,10 @@ export function ToolkitButton({
           onDraggingChange={(dragging) => {
             isDraggingRowRef.current = dragging
           }}
+          onOpenSettings={() => {
+            onOpenChange(false)
+            onOpenSettings()
+          }}
         />
       </PopoverContent>
     </Popover>
@@ -179,12 +202,20 @@ function ToolkitPanel({
   tools,
   onRun,
   onDraggingChange,
+  onOpenSettings,
 }: {
   tools: FloatingButtonToolView[]
   onRun: (tool: FloatingButtonToolView) => void
   onDraggingChange: (dragging: boolean) => void
+  onOpenSettings: () => void
 }) {
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
+  const [isHiding, setIsHiding] = useState(false)
+
+  if (isHiding) return <HideFloatingButtonView onBack={() => setIsHiding(false)} />
+
+  /** On a phone the rows under the tools line up with their icons, past their grips. */
+  const hasGrips = tools.length > 0
 
   return (
     <>
@@ -192,7 +223,7 @@ function ToolkitPanel({
         {i18n.t("options.floatingButton.toolkit.title")}
       </div>
       <PanelSeparator />
-      {tools.length > 0 && (
+      {hasGrips && (
         <>
           <ToolRows
             tools={tools}
@@ -208,7 +239,12 @@ function ToolkitPanel({
           <PanelSeparator />
         </>
       )}
-      <label className="flex shrink-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-secondary">
+      <label
+        className={cn(
+          "flex shrink-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-secondary",
+          hasGrips && "touch:pl-7",
+        )}
+      >
         <IconLock className="mt-px size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[13px] leading-4">
@@ -228,7 +264,73 @@ function ToolkitPanel({
         />
       </label>
       <FrogClickRow />
+      {/* On a computer, the gear and the × that come out by the frog under the pointer. */}
+      {isPhoneOrTabletBrowser() && (
+        <>
+          <PhoneRow
+            className={cn(hasGrips && "pl-7")}
+            Icon={IconSettings}
+            label={i18n.t("options.floatingButton.tooltips.settings")}
+            onClick={onOpenSettings}
+          />
+          <PhoneRow
+            className={cn(hasGrips && "pl-7")}
+            Icon={IconEyeOff}
+            label={i18n.t("options.floatingButton.closeMenu.title")}
+            onClick={() => setIsHiding(true)}
+          />
+        </>
+      )}
     </>
+  )
+}
+
+function PhoneRow({
+  className,
+  Icon,
+  label,
+  onClick,
+}: {
+  className?: string
+  Icon: ComponentType<{ className?: string }>
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1.5 pl-2 text-left text-[13px] hover:bg-secondary",
+        className,
+      )}
+      onClick={onClick}
+    >
+      <Icon className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
+    </button>
+  )
+}
+
+function HideFloatingButtonView({ onBack }: { onBack: () => void }) {
+  const setVisibility = useSetAtom(controlVisibilityAtoms.floatingButton)
+  const setHiddenUntilReload = useSetAtom(isFloatingButtonHiddenUntilReloadAtom)
+
+  return (
+    <HideView
+      title={i18n.t("options.floatingButton.closeMenu.title")}
+      settingsLocation={getThisPhoneLocation()}
+      onHideUntilReload={() => setHiddenUntilReload(true)}
+      onHideOnSite={(hostname) => {
+        void setVisibility((current) => ({
+          hiddenSites: addSitePattern(current.hiddenSites, hostname),
+        }))
+      }}
+      onHideOnAllSites={() => {
+        void setVisibility({ visible: false })
+      }}
+      onBack={onBack}
+    />
   )
 }
 
@@ -367,7 +469,7 @@ function ToolRows({
     >
       <RowDragReporter onDraggingChange={onDraggingChange} />
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="min-h-0 overflow-y-auto select-none">
+        <ul className="min-h-0 touch-unscale overflow-y-auto select-none">
           {tools.map((tool) => (
             <ToolRow key={tool.id} tool={tool} onRun={onRun} onPinChange={onPinChange} />
           ))}
@@ -421,7 +523,7 @@ function ToolRow({
       data-tool-id={tool.id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "group/row relative flex h-8 items-center rounded-md hover:bg-secondary",
+        "group/row relative flex h-[calc(--spacing(8)*var(--touch-scale,1))] items-center rounded-md *:touch-rescale hover:bg-secondary",
         isDragging && "z-10 bg-secondary shadow-sm",
       )}
     >
@@ -429,7 +531,7 @@ function ToolRow({
         ref={setActivatorNodeRef}
         type="button"
         aria-label={i18n.t("action.dragToReorder")}
-        className="flex h-full shrink-0 cursor-grab touch-none items-center px-0.5 text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
+        className="flex h-full shrink-0 cursor-grab touch-none items-center px-0.5 text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing touch:w-7 touch:justify-center"
         {...attributes}
         {...listeners}
       >
@@ -451,10 +553,10 @@ function ToolRow({
                 type="button"
                 aria-label={pinLabel}
                 className={cn(
-                  "mr-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm",
+                  "mr-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm touch:mr-0 touch:size-8",
                   tool.pinned
                     ? "text-accent hover:text-(--rf-accent-hover)"
-                    : "text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100",
+                    : "text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 touch:opacity-100",
                 )}
                 onClick={() => onPinChange(tool, !tool.pinned)}
               />

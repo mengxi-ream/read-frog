@@ -29,7 +29,8 @@ export const MAX_CUSTOM_ACTION_SAMPLE_TEXT_LENGTH = 32768
 // Which side of the selection the toolbar opens on. "followDirection" is the
 // side the drag ended on: below for a drag downward or along one line, above
 // for one upward. "above" and "below" pin it to that side of the selection,
-// and move it to the other side only when the chosen one has no room.
+// and move it to the other side only when the chosen one has no room. A phone
+// doesn't read it (getPhoneToolbarPosition).
 export const selectionToolbarPlacements = ["followDirection", "above", "below"] as const
 export type SelectionToolbarPlacement = (typeof selectionToolbarPlacements)[number]
 export const selectionToolbarPlacementSchema = z.enum(selectionToolbarPlacements)
@@ -120,7 +121,7 @@ export const selectionToolbarBuiltInActionsSchema = z.object({
     enabled: true,
     providerId: LEGACY_BUILT_IN_AI_PROVIDER_ID,
   })),
-  // For the same reason, for a config stored before v167. Off, as the action
+  // For the same reason, for a config stored before v168. Off, as the action
   // is until the reader turns it on.
   sentenceAnalysisWords: selectionToolbarBuiltInActionStateSchema.default(() => ({
     enabled: false,

@@ -1,3 +1,4 @@
+import type { Ref } from "react"
 import type { FloatingButtonSide } from "@/types/config/floating-button"
 import { cn } from "@/utils/styles/utils"
 import { ShortcutTooltipLabel } from "../../../../selection/selection-toolbar/shortcut-hint"
@@ -30,6 +31,7 @@ export default function HiddenButton({
   className,
   side = "right",
   expanded = false,
+  buttonRef,
 }: {
   icon: React.ReactNode
   label: string
@@ -40,6 +42,7 @@ export default function HiddenButton({
   className?: string
   side?: FloatingButtonSide
   expanded?: boolean
+  buttonRef?: Ref<HTMLButtonElement>
 }) {
   return (
     <FloatingButtonTooltip
@@ -47,6 +50,7 @@ export default function HiddenButton({
       side={side}
       render={
         <button
+          ref={buttonRef}
           type="button"
           aria-label={label}
           className={getHiddenButtonClassName({ side, expanded, className })}

@@ -36,6 +36,7 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { createSelectionToolbarPrecheckError } from "@/components/ui/selection-popover/inline-error"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { trackDifficultWordsLevelEvent } from "@/utils/analytics"
+import { peekAnnotationController } from "@/utils/annotate"
 import { resolveDifficultWordLookupAction } from "@/utils/custom-actions"
 import { DocumentLayer } from "@/utils/difficult-words/layer"
 import { getVocabLanguageName } from "@/utils/difficult-words/levels"
@@ -48,6 +49,7 @@ import { sendMessage } from "@/utils/message"
 import { getEbookReaderNoteOrigin, getPageNoteOrigin } from "@/utils/note-origin"
 import { orpcClient } from "@/utils/orpc/client"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { toLiveRange } from "../utils"
 import { CORNER_SWAP_MS } from "./corner"
 import { FrameLayer } from "./frame-layer"
@@ -1171,6 +1173,8 @@ export class DifficultWordsSession {
     // Only a word of the page's own document can be annotated: a book
     // section's words are in its frame.
     if (range && this.options.isAnnotationMode()) {
+      // The same tap brings out its ×, which annotating it again would take away.
+      if (isPhoneOrTabletBrowser() && peekAnnotationController()?.isAnnotated(range)) return
       const session: SelectionSession = {
         id: -1,
         createdAt: Date.now(),

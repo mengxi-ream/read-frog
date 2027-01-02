@@ -8,7 +8,7 @@ export const isSideOpenAtom = atom(false)
 export const isDraggingButtonAtom = atom(false)
 
 /**
- * Hidden from its close menu until the page reloads. Kept in memory on purpose:
+ * Hidden from one of its menus until the page reloads. Kept in memory on purpose:
  * it changes no setting, and a reload or a new tab brings the button back.
  */
 export const isFloatingButtonHiddenUntilReloadAtom = atom(false)

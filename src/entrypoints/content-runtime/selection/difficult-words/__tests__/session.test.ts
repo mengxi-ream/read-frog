@@ -44,6 +44,7 @@ interface FakeScanner {
 }
 
 const mocks = vi.hoisted(() => ({
+  isAnnotated: false,
   sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(() => Promise.resolve()),
   setLevel: vi.fn<(input: { lang: string }) => Promise<unknown>>(async ({ lang }) => ({
     lang,
@@ -80,6 +81,9 @@ vi.mock("@/utils/i18n", () => ({
 vi.mock("@/utils/error-action", () => ({ logInUrl: () => "https://example.com/log-in" }))
 vi.mock("@/components/ui/selection-popover/inline-error", () => ({
   createSelectionToolbarPrecheckError: () => ({ description: "unavailable" }),
+}))
+vi.mock("@/utils/annotate", () => ({
+  peekAnnotationController: () => ({ isAnnotated: () => mocks.isAnnotated }),
 }))
 vi.mock("@/utils/custom-actions", () => ({
   resolveDifficultWordLookupAction: () => ({ id: "dictionary", enabled: true }),
@@ -168,13 +172,16 @@ let frameCommands: Array<{
 }> = []
 const onCountChange = vi.fn<(count: number) => void>()
 
-function createSession(setRequest = vi.fn<(request: unknown) => void>()) {
+function createSession(
+  setRequest = vi.fn<(request: unknown) => void>(),
+  annotateInMode: (() => boolean) | null = null,
+) {
   const session = new DifficultWordsSession({
     getConfig: () => ({ language: { targetCode } }) as Config,
     frames: { send: (target, command) => frameCommands.push({ target, command }) },
     setRequest,
-    isAnnotationMode: () => false,
-    annotate: () => false,
+    isAnnotationMode: () => annotateInMode !== null,
+    annotate: annotateInMode ?? (() => false),
     onRestricted: vi.fn<() => void>(),
     onCountChange,
   })
@@ -269,6 +276,7 @@ afterEach(() => {
   frameCommands = []
   mocks.markAt = null
   mocks.asks = []
+  mocks.isAnnotated = false
   vi.restoreAllMocks()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -279,6 +287,27 @@ afterEach(() => {
 })
 
 describe("DifficultWordsSession", () => {
+  // The tap itself brings out the annotation's ×.
+  it.each([
+    ["Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0", 1],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0", 2],
+  ])(
+    "annotates a marked word clicked twice in annotation mode in %s: %i×",
+    async (agent, times) => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent)
+      const annotate = vi.fn<() => boolean>(() => (mocks.isAnnotated = true))
+      session = createSession(undefined, annotate)
+      const mark = markIn(document.querySelector("#a")!)
+
+      await openCard(mark)
+      await openCard(mark)
+      expect(annotate).toHaveBeenCalledTimes(times)
+      expect(recorded().map(({ kind }) => kind)).toEqual(
+        Array.from({ length: times }, () => "open"),
+      )
+    },
+  )
+
   it("asks each language's level in turn, and judges again what was judged before one was saved", async () => {
     session = createSession()
     const host = mocks.host!

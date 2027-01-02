@@ -807,6 +807,11 @@ options:
   preference:
     title: Preferences
     pageDescription: Set how Read Frog looks, where it runs, and how your config is synced and backed up.
+    thisPhone:
+      title: "This phone"
+      description: "What you hide here or from a web page is hidden on this phone only. Your computer stays as it is."
+      floatingButtonSites: "Sites without the floating button"
+      selectionToolbarSites: "Sites without the selection toolbar"
     appearanceAndLanguage:
       title: Appearance & language
       theme:
@@ -1995,6 +2000,19 @@ options:
       translateTitle:
         title: Translate tab title
         description: Also translate the page title shown in the browser tab. Turn it off to keep the original title.
+    gestures:
+      title: "Gestures"
+      paragraph:
+        title: "Translate a paragraph"
+        description: "Do this on a paragraph to translate just that one. Do it again to restore the original."
+      page:
+        title: "Translate the whole page"
+        description: "Do this anywhere on the page. Do it again to restore the original."
+      choices:
+        none: "Off"
+        twoFingerTap: "Two-finger tap"
+        doubleTap: "Double tap"
+        fourFingerTap: "Four-finger tap"
     hoverTranslation:
       title: Hover translation
       enable:
@@ -2535,6 +2553,9 @@ options:
     versionTooNew: The imported config version is newer, please upgrade Read Frog to the latest version
     validationError: Config validation failed
 side:
+  guideHint:
+    title: "Tap here to translate"
+    description: "Tap again to restore the original"
   sourceLang: Source Language
   targetLang: Target Language
   fileExport: File Export
@@ -2665,6 +2686,7 @@ siteIntro:
     description: "Look words up right on the page, save them with their sentence, and review before you forget."
     action: "About Notebase"
 hideMenu:
+  back: "Back"
   untilReload: Until I reload this page
   onSite: On $1
   onAllSites: On all sites
@@ -3198,26 +3220,27 @@ manga:
   dialog:
     login:
       title: "Log in to translate manga"
-      description: "Logging in gives you free manga translation pages."
+      description: "$1 pages a month are free."
+    offer: "Upgrade to $1 for $2 pages a month."
     free:
-      title: "This month's free manga translation pages are used up"
-      description: "Upgrade to Pro and translation goes on right away."
-      benefit1: "$1 pictures and manga pages a month; Free has $2 manga pages"
-      benefit2: "About 3,000 web pages and about 200 hours of video subtitles a month"
-      benefit3: "Unlimited notes and flashcard reviews"
-      note: "Each page also uses a little of Built-in AI's weekly quota. Pages not yet translated stay as they are."
+      title: "This month's free manga pages are used up"
+      resetsOn: "Your $1 free pages come back on $2"
     paid:
-      title: "This month's picture and manga translation pages are used up"
-    pro:
-      description: "Pro has $1 pages a month, back on $2. Ultra has $3 a month: upgrade and translation goes on right away."
+      title: "This month's $1 pages are used up"
+      resetsOn: "Back on $1"
     ultra:
-      description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
+      description: "Pages not yet translated stay as they are."
       ok: "Got it"
     short:
       title: "Not enough pages left for this one"
       description: "Pages left: $1. This long page counts as $2."
     credit:
       description: "Translating pictures and manga uses some of it too. It can go on once the quota resets."
+      upgrade: "Upgrade to Pro and translation goes on right away."
+    compare:
+      original: "Original"
+      translation: "Translation"
+      divider: "Line between the original and the translation"
   adapt:
     question: "Are the framed pictures the manga pages?"
     cost: "Pages are translated as you read. Each one with text counts as at least 1 page."
@@ -3289,12 +3312,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "Translating pictures needs Pro"
-      description: "Upgrade to Pro and this picture can be translated right away."
+      description: "Puts the translation where the text was, on $1 pictures a month."
     advanced:
       title: "Advanced needs Ultra"
-      description: "Advanced redraws the whole picture with its own fonts and colors, so packaging, posters and menus look more natural. Standard comes with Pro."
-      descriptionForPro: "Advanced redraws the whole picture with its own fonts and colors, so packaging, posters and menus look more natural. Standard is yours to use now."
-    pages: "$1 pictures and manga pages a month"
+      description: "Redraws the whole picture, with its own fonts and colors."
     alreadySubscribed: "Already subscribed?"
   toast:
     buttonsHidden:

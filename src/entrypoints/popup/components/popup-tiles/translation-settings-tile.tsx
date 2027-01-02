@@ -12,11 +12,13 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { getFeatureTitle } from "@/utils/feature-text"
 import { i18n } from "@/utils/i18n"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { isMangaPageAtom } from "../../atoms/manga"
 import { holdPopupMinHeight, releasePopupMinHeight } from "../../popup-height"
 import { AlwaysTranslate } from "../always-translate"
 import { AlwaysTranslateManga } from "../always-translate-manga"
 import Hotkey from "../node-translation-hotkey-selector"
+import { ParagraphGestureSwitch } from "../paragraph-gesture-switch"
 import { SiteControlToggle } from "../site-control-toggle"
 import { TileButton, TileTooltipContent } from "./tile"
 
@@ -35,7 +37,7 @@ function GroupTitle({ children }: { children: string }) {
 /**
  * The switches that used to sit under the translate button, in a drawer like simple mode's:
  * this site's (Read Frog off here, always translate it) and page translation's hover
- * translation. Always there, as turning Read Frog off on a site has to be found whatever
+ * translation, or on a phone its gesture. Always there, as turning Read Frog off on a site has to be found whatever
  * simple mode turned off. On a manga page there is one more switch, for the site's manga.
  */
 export function TranslationSettingsTile() {
@@ -79,7 +81,7 @@ export function TranslationSettingsTile() {
                 <div className="pt-1">
                   <GroupTitle>{getFeatureTitle("pageTranslation")}</GroupTitle>
                 </div>
-                <Hotkey />
+                {isPhoneOrTabletBrowser() ? <ParagraphGestureSwitch /> : <Hotkey />}
               </>
             )}
           </div>

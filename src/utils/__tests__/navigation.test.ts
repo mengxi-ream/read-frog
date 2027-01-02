@@ -12,6 +12,7 @@ import {
   getConnectedAppCardId,
   getRequestedProviderType,
   openInNewTab,
+  openMailTo,
   openOptionsPage,
   shouldHighlightApiKey,
 } from "../navigation"
@@ -49,6 +50,50 @@ describe("navigation", () => {
       active: true,
       url: "chrome-extension://test-extension-id/options.html#/custom-actions?actionId=action-1",
     })
+  })
+})
+
+describe("openMailTo", () => {
+  const FIREFOX_ANDROID = "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"
+  const MAIL = "mailto:help@example.com"
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    browser.tabs.create = vi.fn<(...args: any[]) => any>().mockResolvedValue({})
+    browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([{ id: 7 }])
+    browser.extension.getViews = vi.fn<(...args: any[]) => any>().mockReturnValue([])
+    browser.scripting.executeScript = vi.fn<(...args: any[]) => any>().mockResolvedValue([])
+    vi.stubGlobal("window", { close: vi.fn<() => void>() })
+    vi.stubEnv("BROWSER", "firefox")
+    vi.stubGlobal("navigator", { userAgent: FIREFOX_ANDROID })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it("opens a tab on a computer", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:162.0)" })
+    await openMailTo("help@example.com")
+    expect(browser.tabs.create).toHaveBeenCalledExactlyOnceWith({ url: MAIL })
+  })
+
+  it("leaves it to the web page in Firefox on Android, whose new tab would be a website", async () => {
+    await openMailTo("help@example.com")
+    expect(browser.scripting.executeScript).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ target: { tabId: 7 }, args: [MAIL] }),
+    )
+    expect(browser.tabs.create).not.toHaveBeenCalled()
+    expect(window.close).toHaveBeenCalledOnce()
+  })
+
+  it("opens our own page with the address where no web page can", async () => {
+    vi.mocked(browser.scripting.executeScript).mockRejectedValue(new Error("Missing permission"))
+    await openMailTo("help@example.com")
+    expect(browser.tabs.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ url: expect.stringContaining("options.html#/help-and-community") }),
+    )
   })
 })
 

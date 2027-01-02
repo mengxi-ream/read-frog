@@ -1,5 +1,6 @@
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { getUiDirection } from "@/utils/i18n/direction"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 // WXT prepends `:host { all: initial !important }` inside each isolated UI.
 // These declarations must live after that reset to restore the zero-sized
@@ -22,6 +23,9 @@ export function insertShadowRootUIWrapperInto(container: HTMLElement, shadowHost
   const wrapper = document.createElement("div")
   wrapper.dir = getUiDirection()
   wrapper.className = `text-base antialiased font-sans text-foreground z-[2147483647] ${NOTRANSLATE_CLASS}`
+  // On a phone the handle of the page's selection can be dragged onto our UI: the selection would
+  // end in here then, and be lost.
+  if (isPhoneOrTabletBrowser()) wrapper.classList.add("select-none")
   container.append(wrapper)
 
   return wrapper

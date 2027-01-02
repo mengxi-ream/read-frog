@@ -161,6 +161,12 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
   },
 }
 
+/** The phone site's player has none of the desktop controls the button goes in. */
+function withoutControlsBar(config: PlatformConfig): PlatformConfig {
+  return { ...config, selectors: { ...config.selectors, controlsBar: undefined } }
+}
+
 export function getYoutubeConfig({ mode = "watch" }: YoutubeConfigOptions = {}): PlatformConfig {
-  return YOUTUBE_MODE_CONFIGS[mode]
+  const config = YOUTUBE_MODE_CONFIGS[mode]
+  return globalThis.location?.hostname === "m.youtube.com" ? withoutControlsBar(config) : config
 }

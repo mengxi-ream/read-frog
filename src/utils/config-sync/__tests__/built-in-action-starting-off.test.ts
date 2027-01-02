@@ -3,7 +3,7 @@ import type { RecordKind } from "../format"
 import type { Config } from "@/types/config/config"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
-import { migrate as migrateToV167 } from "@/utils/config/migration-scripts/v166-to-v167"
+import { migrate as migrateToV168 } from "@/utils/config/migration-scripts/v167-to-v168"
 import { buildFreshDefaultConfig, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   BUILT_IN_ACTION_KEYS,
@@ -209,7 +209,11 @@ describe("the update that brings the action", () => {
       before.selectionToolbar.order = before.selectionToolbar.order.filter(
         (id: string) => id !== WORDS,
       )
-      return migrateToV167(before)
+      const updated = migrateToV168(before)
+      // Another version's migration would pass these tests too: the parse
+      // starts an action that has no state the same way.
+      expect(updated.selectionToolbar.builtInActions).toHaveProperty("sentenceAnalysisWords")
+      return updated
     })
     device.restart()
   }
