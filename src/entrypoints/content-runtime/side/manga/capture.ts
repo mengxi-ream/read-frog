@@ -241,7 +241,7 @@ export function isLoaded(element: MangaPageElement): boolean {
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
 }
 
-/** The pictures that `hurryPictures` had load, `loading="lazy"` till then, or `hurryLoader`. */
+/** The pictures that were told to load ahead of the reader, by `hurryPictures` or `hurryLoader`. */
 const hurried = new WeakSet<HTMLImageElement>()
 
 export function wasHurried(element: MangaPageElement): boolean {

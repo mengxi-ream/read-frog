@@ -1994,6 +1994,7 @@ export class MangaController {
   }
 
   private forgetAhead() {
+    this.ready = []
     for (const [key, picture] of [...this.ahead]) this.forget(key, picture)
   }
 
