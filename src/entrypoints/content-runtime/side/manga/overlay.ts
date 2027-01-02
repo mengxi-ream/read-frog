@@ -1,5 +1,5 @@
 import type { LayerCheck } from "./bar-place"
-import type { Box, MangaPageElement, Size } from "./page-geometry"
+import type { Box, MangaPageElement, PictureLook, Size } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { MANGA_PAGE_UI_CSS } from "@/utils/content-ui-css"
@@ -564,7 +564,7 @@ export class PictureOverlay<Prepared extends Size> {
    * scroll as one.
    */
   private whereabouts(): string {
-    if (this.covered || !isShown(this.element)) return "hidden"
+    if (this.covered || !isShown(this.seenOn().element)) return "hidden"
     const rect = this.element.getBoundingClientRect()
     const places = [this.drawing, this.bar]
       .filter((layer) => layer.host.isConnected)
@@ -580,15 +580,23 @@ export class PictureOverlay<Prepared extends Size> {
     return [...places.map((value) => value.toFixed(2)), this.look()].join(" ")
   }
 
+  /** What the reader sees the picture on. */
+  protected seenOn(): PictureLook {
+    const style = getComputedStyle(this.element)
+    const { objectFit, objectPosition } = style
+    return { element: this.element, style, objectFit, objectPosition }
+  }
+
   /** What else of the page its drawing goes by. */
   protected look(): string {
-    return getComputedStyle(this.element).opacity
+    return this.seenOn().style.opacity
   }
 
   protected place(full = false) {
     const { element, drawing, bar } = this
     const { width, height } = element.getBoundingClientRect()
-    this.visible = width >= 2 && height >= 2 && !this.covered && isShown(element)
+    const look = this.seenOn()
+    this.visible = width >= 2 && height >= 2 && !this.covered && isShown(look.element)
     if (!this.visible) {
       drawing.frame.style.display = "none"
       bar.frame.style.display = "none"
@@ -601,9 +609,8 @@ export class PictureOverlay<Prepared extends Size> {
     if (this.framed) bar.setZIndex(this.surroundings.zIndex)
 
     const { rect, toLayer: toDrawing } = drawing.measure(element)
-    const style = getComputedStyle(element)
-    const { drawn, content } = drawnRect(element, rect, style)
-    const crop = /cover|none/.test(style.objectFit) ? [drawn, content] : [drawn]
+    const { drawn, content } = drawnRect(element, rect, look)
+    const crop = /cover|none/.test(look.objectFit) ? [drawn, content] : [drawn]
     const shownOf = (panes: Element[]) =>
       sharedBox([...crop, ...panes.map((pane) => paneBox(pane, drawn))])
     const clip = shownOf(this.surroundings.drawingPanes)
@@ -619,7 +626,7 @@ export class PictureOverlay<Prepared extends Size> {
       setBox(drawing.frame, frame)
       setBox(this.bands, { ...page, left: page.left - frame.left, top: page.top - frame.top })
       // What holds the picture fades both; what the picture does itself, its drawing has to do.
-      drawing.frame.style.opacity = style.opacity
+      drawing.frame.style.opacity = look.style.opacity
     }
     // No more than what shows: over a pane's whole strip, it would make the window scroll.
     bar.frame.style.display = seen && this.near ? "" : "none"

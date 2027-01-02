@@ -57,6 +57,25 @@ describe("the picture at a point", () => {
     expect(layOut(html, LETS_THROUGH)).toBe(document.querySelector("img"))
   })
 
+  // As X has the pictures of its posts for a visitor who isn't signed in.
+  it("is found where the site makes it inert, under a link over it", () => {
+    const html = `<div id="card"><div class="inert"><div><img alt="Image"></div></div>
+      <a id="link">View media</a></div>`
+    layOut(html)
+    document.querySelector<HTMLElement>(".inert")!.inert = true
+    expect(pictureAt(POINT, BUTTONS_MIN_SIZE)).toBe(document.querySelector("img"))
+  })
+
+  // react-native-web draws a picture as a background, and lays a see-through `<img>` over that.
+  it.each([
+    ["has", "https://site.example/a.png", true],
+    ["hasn't", "https://site.example/other.png", false],
+  ])("is one no one sees where what is beside it %s the same picture", (_name, url, isFound) => {
+    const html = `<div><div id="background" style='background-image: url("${url}")'></div>
+      <img id="picture" style="opacity: 0"></div>`
+    expect(layOut(html)).toBe(isFound ? document.querySelector("img") : null)
+  })
+
   it("is the one on top of those that let the pointer through", () => {
     const html = `<div id="card" class="through"><img class="blurred"><img class="sharp"></div>`
     expect(layOut(html, LETS_THROUGH)?.className).toBe("sharp")

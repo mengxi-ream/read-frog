@@ -10,6 +10,7 @@ import {
   pseudoLayers,
   sharedBox,
 } from "../manga/page-geometry"
+import { seenOn } from "./seen-on"
 
 export interface MinSize {
   width: number
@@ -31,7 +32,12 @@ const COVERS_MOST = 0.6
 export function isTranslatable(image: HTMLImageElement, min: MinSize): boolean {
   if (pageKey(image) === null) return false
   const { width, height } = image.getBoundingClientRect()
-  return width >= min.width && height >= min.height && isShown(image)
+  return width >= min.width && height >= min.height && isSeen(image)
+}
+
+/** Whether the reader sees a picture, on its `<img>` or beside that. */
+export function isSeen(image: HTMLImageElement): boolean {
+  return isShown(seenOn(image).element)
 }
 
 function isOver({ x, y }: Point, element: Element): boolean {
@@ -85,13 +91,21 @@ function isShownBy(
   return shared !== null && shared.width * shared.height >= box.width * box.height * FILLS
 }
 
-/** The pictures at a point that let the pointer through: the browser doesn't find those there. */
+/**
+ * The pictures at a point that let the pointer through: the browser doesn't find those there. An
+ * `inert` one is such too, whatever its `pointer-events` say.
+ */
 function picturesLettingThrough(hits: readonly Element[], point: Point): LetThrough[] {
   const roots = new Set(hits.map((hit) => hit.getRootNode() as Document | ShadowRoot))
   return [...roots]
     .flatMap((root) => [...root.querySelectorAll("img")])
-    .filter((image) => isOver(point, image) && getComputedStyle(image).pointerEvents === "none")
+    .filter((image) => isOver(point, image))
     .map((image) => ({ image, holders: holdersOf(image) }))
+    .filter(
+      ({ image, holders }) =>
+        getComputedStyle(image).pointerEvents === "none" ||
+        [image, ...holders].some((element) => (element as HTMLElement).inert),
+    )
 }
 
 /**

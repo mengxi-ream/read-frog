@@ -32,7 +32,7 @@ import { store } from "../atoms"
 import { pageKey } from "../manga/capture"
 import { elementsAt, isInTopLayer, ownSize, topLayerAround } from "../manga/page-geometry"
 import { colorsBehind, isNear } from "./colors-behind"
-import { isClickOn, pickableAt } from "./find-picture"
+import { isClickOn, isSeen, pickableAt } from "./find-picture"
 import { ImageOverlay } from "./overlay"
 import { passageAt, passageBox, preparePicture, releasePicture } from "./render"
 import { translateImage } from "./run"
@@ -610,7 +610,8 @@ export class PictureController {
   }
 
   start(image: HTMLImageElement, kind: ImageTranslationKind, wayIn: WayIn) {
-    const picture = this.attach(image, wayIn)
+    // Nothing of ours shows over one the reader doesn't see, and it would be charged all the same.
+    const picture = isSeen(image) ? this.attach(image, wayIn) : null
     if (!picture) {
       toastManager.add({ type: "warning", title: i18n.t("imageTranslation.note.unsupported") })
       return
