@@ -200,7 +200,8 @@ describe("where object-position puts a picture", () => {
       offsetWidth: { value: 600 },
       offsetHeight: { value: 300 },
     })
-    const style = { objectFit: "contain", objectPosition } as CSSStyleDeclaration
-    expect(drawnRect(picture, new DOMRect(0, 0, 300, 150), style).drawn.left).toBeCloseTo(left)
+    const style = getComputedStyle(picture)
+    const look = { element: picture, style, objectFit: "contain", objectPosition }
+    expect(drawnRect(picture, new DOMRect(0, 0, 300, 150), look).drawn.left).toBeCloseTo(left)
   })
 })

@@ -41,11 +41,19 @@ function positionOffset(position: string, axis: 0 | 1, space: number, scale: num
   return offset ?? space / 2
 }
 
+/** What shows a picture, be it another element than its own, and how that fits the picture in. */
+export interface PictureLook {
+  element: HTMLElement
+  style: CSSStyleDeclaration
+  objectFit: string
+  objectPosition: string
+}
+
 /** Where the picture is drawn, and the element's content box, which crops it when it covers. */
 export function drawnRect(
   element: MangaPageElement,
   rect: Box,
-  style: CSSStyleDeclaration,
+  { style, objectFit, objectPosition }: PictureLook,
 ): { drawn: Box; content: Box } {
   const scaleX = element.offsetWidth ? rect.width / element.offsetWidth : 1
   const scaleY = element.offsetHeight ? rect.height / element.offsetHeight : 1
@@ -68,7 +76,7 @@ export function drawnRect(
       scaleY
   const content: Box = { left, top, width, height }
   const { width: naturalWidth, height: naturalHeight } = ownSize(element)
-  const fit = style.objectFit || "fill"
+  const fit = objectFit || "fill"
   if (fit === "fill" || !naturalWidth || !naturalHeight || width <= 0 || height <= 0) {
     return { drawn: content, content }
   }
@@ -85,7 +93,7 @@ export function drawnRect(
           : Math.min(noneScale, containScale)
   const drawnWidth = naturalWidth * scale
   const drawnHeight = naturalHeight * scale
-  const position = style.objectPosition || "50% 50%"
+  const position = objectPosition || "50% 50%"
   return {
     drawn: {
       left: left + positionOffset(position, 0, width - drawnWidth, scaleX),

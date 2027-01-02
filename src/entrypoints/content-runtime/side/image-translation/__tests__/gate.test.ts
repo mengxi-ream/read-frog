@@ -4,9 +4,10 @@ import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { URL_CHANGE_EVENT } from "../../../host/listen"
-import { PictureGate } from "../gate"
+import { PICTURE_TOAST_IDS, PictureGate } from "../gate"
 
 const {
+  toastMock,
   planMock,
   mangaMock,
   askAccessMock,
@@ -18,6 +19,7 @@ const {
   underMock,
   isMangaAtMock,
 } = vi.hoisted(() => ({
+  toastMock: vi.fn<(toast: { id?: string }) => void>(),
   planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
   /** What the background is told of manga translation in the page. */
   mangaMock: vi.fn<(on: boolean) => void>(),
@@ -39,6 +41,7 @@ vi.mock("@/utils/message", () => ({
     return type === "getImageTranslationPlan" ? planMock(data.fresh) : true
   },
 }))
+vi.mock("@/components/ui/base-ui/toast", () => ({ toastManager: { add: toastMock } }))
 vi.mock("@/utils/manga/access", () => ({
   watchMangaAccess: (hear: (allowed: boolean) => void) => {
     access.hear = hear
@@ -115,6 +118,28 @@ describe("the picture an item of the right-click menu means", () => {
     rightClick(pictures[clicked]!)
     await gate.translateFromContextMenu("standard", address, false)
     expect(startMock).toHaveBeenCalledExactlyOnceWith(pictures[meant], "standard", "context_menu")
+  })
+
+  // Nothing of ours would show over it, and the request would be charged.
+  it("is refused with a message where no one sees it", async () => {
+    turnOn()
+    const picture = addPicture(A)
+    picture.style.opacity = "0"
+    rightClick(picture)
+    await gate.translateFromContextMenu("standard", A, false)
+    expect(startMock).not.toHaveBeenCalled()
+    expect(toastMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: PICTURE_TOAST_IDS.notAPicture }),
+    )
+  })
+
+  it("is translated where it showed only under the pointer, which went to the menu", async () => {
+    turnOn()
+    const picture = addPicture(A)
+    rightClick(picture)
+    picture.style.opacity = "0"
+    await gate.translateFromContextMenu("standard", A, false)
+    expect(startMock).toHaveBeenCalledExactlyOnceWith(picture, "standard", "context_menu")
   })
 })
 

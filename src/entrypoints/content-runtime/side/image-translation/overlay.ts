@@ -1,4 +1,5 @@
 import type { Spot } from "../manga/overlay"
+import type { PictureLook } from "../manga/page-geometry"
 import type { PassageBox, PreparedPicture } from "./render"
 import type { Point } from "@/types/dom"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
@@ -6,7 +7,6 @@ import { BAR_GAP } from "../manga/bar-place"
 import { PictureOverlay, setBox } from "../manga/overlay"
 import {
   drawnRect,
-  isFixedIn,
   isolates,
   isShown,
   layoutParent,
@@ -14,8 +14,9 @@ import {
   paneBox,
   sharedBox,
 } from "../manga/page-geometry"
-import { isOpaque } from "./find-picture"
+import { isForPicture, isOpaque } from "./find-picture"
 import { drawPictureBand } from "./render"
+import { seenOn } from "./seen-on"
 
 const EDGE_PX = 4
 /** A bar that goes in fades for this long (ui/picture-bars.tsx), and comes back for the pointer. */
@@ -72,20 +73,6 @@ function isHidden(element: Element): boolean {
   )
 }
 
-const area = ({ width, height }: { width: number; height: number }) => width * height
-
-/**
- * Whether the picture shows through something the site has over that picture, such as a card's
- * shade. What dims the page around it too is a dialog's backdrop.
- */
-function isShade(over: Element, image: HTMLImageElement): boolean {
-  if (isOpaque(over)) return false
-  const box = over.getBoundingClientRect()
-  const shared = sharedBox([box, image.getBoundingClientRect()])
-  if (!shared || area(shared) < area(box) / 2) return false
-  return isFixedIn(image, document.body) || !isFixedIn(over, document.body)
-}
-
 /** Whether an element is painted after all that has no position, and what is in it along with it. */
 function isLayered(style: CSSStyleDeclaration): boolean {
   return style.position !== "static" || isolates(style)
@@ -116,7 +103,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   private fadedAt = 0
 
   constructor(readonly image: HTMLImageElement) {
-    super(image, (over) => isShade(over, image), null, drawPictureBand)
+    super(image, (over) => !isOpaque(over) && isForPicture(over, image), null, drawPictureBand)
     this.bar.frame.classList.add("rf-wide-bar")
     this.passageMark.className = "rf-passage"
     this.pointedMark.className = "rf-passage rf-pointed"
@@ -287,8 +274,12 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     return best.parent === host.parentNode && (best.next === host || best.next === host.nextSibling)
   }
 
+  protected override seenOn(): PictureLook {
+    return seenOn(this.image)
+  }
+
   protected override look(): string {
-    return `${super.look()} ${getComputedStyle(this.image).filter} ${this.readLayering()}`
+    return `${super.look()} ${this.seenOn().style.filter} ${this.readLayering()}`
   }
 
   private readLayering(): string {
@@ -342,13 +333,14 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     this.bar.frame.toggleAttribute("data-low", room < bar)
     if (!this.surroundings || !this.drawing.host.isConnected) return
     if (full) this.isInTurned = this.findTurned()
-    const style = getComputedStyle(this.image)
+    const look = this.seenOn()
+    const { style } = look
     this.drawing.frame.style.filter = style.filter.includes("drop-shadow") ? "" : style.filter
-    if (this.beside && (this.isInTurned || isTurned(style))) this.placeTurned(style)
+    if (this.beside && (this.isInTurned || isTurned(style))) this.placeTurned(look)
     else {
       const straight = { translate: "", rotate: "", scale: "", transform: "" }
       Object.assign(this.drawing.frame.style, straight)
-      this.roundCorners(style)
+      this.roundCorners(look)
     }
   }
 
@@ -365,12 +357,13 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
    * Beside the picture, what turns both turns the drawing too: it goes where layout has the
    * picture, and is turned as that is by itself.
    */
-  private placeTurned(style: CSSStyleDeclaration) {
+  private placeTurned(look: PictureLook) {
     const { image, drawing, bands } = this
+    const { style, objectFit } = look
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = image
     const own = { left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight }
-    const { drawn, content } = drawnRect(image, own, style)
-    const frame = /cover|none/.test(style.objectFit) ? content : drawn
+    const { drawn, content } = drawnRect(image, own, look)
+    const frame = /cover|none/.test(objectFit) ? content : drawn
     drawing.frame.style.display = ""
     setBox(drawing.frame, frame)
     setBox(bands, { ...drawn, left: drawn.left - frame.left, top: drawn.top - frame.top })
@@ -386,11 +379,11 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
    * Cuts the drawing's corners as round as the site has them: the picture's own, or those of a box
    * that cuts it off there.
    */
-  private roundCorners(style: CSSStyleDeclaration) {
-    const { image, drawing } = this
+  private roundCorners(look: PictureLook) {
+    const { drawing } = this
     const frame = drawing.frame.getBoundingClientRect()
     const boxes = [
-      { element: image as HTMLElement, style },
+      look,
       ...this.surroundings!.drawingPanes.map((element) => ({
         element: element as HTMLElement,
         style: getComputedStyle(element),

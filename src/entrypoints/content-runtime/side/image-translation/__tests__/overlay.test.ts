@@ -141,6 +141,37 @@ it("is drawn for a <picture> that is in nothing but a shadow root", () => {
   expect(drawing().parentElement).toBe(document.body)
 })
 
+// As react-native-web draws every picture, in X's old web app too.
+describe("a picture that is the background of what is under its see-through <img>", () => {
+  const ADDRESS = "https://site.example/a.png"
+  const html = (size: string) => `<div style='background-image: url("${ADDRESS}");
+    background-size: ${size}; background-position: center'></div>
+    <img src="${ADDRESS}" style="position: absolute; opacity: 0">`
+
+  it.each([
+    ["cover", { width: 600, height: 300 }],
+    ["contain", { width: 400, height: 200 }],
+    ["100% 100%", { width: 400, height: 300 }],
+  ])("has the drawing seen over it, as `%s` fits it in", (size, drawn) => {
+    const overlay = translateIn(html(size))
+    Object.defineProperties(overlay.image, {
+      naturalWidth: { value: 1200 },
+      naturalHeight: { value: 600 },
+    })
+    overlay.align(true)
+    expect(overlay.screenRect).not.toBeNull()
+    expect(overlay["drawing"].frame.style.opacity).toBe("1")
+    expect(overlay["pageSize"]).toMatchObject(drawn)
+  })
+
+  it("has none once the site hides that too", () => {
+    const overlay = translateIn(html("cover"))
+    overlay.image.parentElement!.querySelector("div")!.style.opacity = "0"
+    overlay.trail()
+    expect(overlay.screenRect).toBeNull()
+  })
+})
+
 describe("a picture that is a layer under the pointer", () => {
   const isAfterPicture = ({ image }: ImageOverlay) =>
     !!(image.compareDocumentPosition(drawing()) & Node.DOCUMENT_POSITION_FOLLOWING)

@@ -14,7 +14,13 @@ import { urlMatchesPattern } from "@/utils/url-pattern"
 import { URL_CHANGE_EVENT } from "../../host/listen"
 import { imageAddress } from "../manga/capture"
 import { getMangaController } from "../manga/controller"
-import { BUTTONS_MIN_SIZE, pictureAt, pictureClearOfText, POINTED_MIN_SIZE } from "./find-picture"
+import {
+  BUTTONS_MIN_SIZE,
+  isSeen,
+  pictureAt,
+  pictureClearOfText,
+  POINTED_MIN_SIZE,
+} from "./find-picture"
 
 // The part of picture translation that is on every page: whether it is on here, and the first
 // sign that the reader wants it. All the rest is loaded then (./controller.ts, ./ui).
@@ -65,8 +71,8 @@ export class PictureGate {
   private controller: PictureController | null = null
   private loading: Promise<PictureController | null> | null = null
   private listeners = new Set<() => void>()
-  /** The last right-click on the page, on whatever it was. */
-  private rightClicked: { point: Point; target: EventTarget | null } | null = null
+  /** The last right-click on the page: the `<img>` it was on, and the picture the reader saw there. */
+  private rightClicked: Record<"target" | "seen", HTMLImageElement | null> | null = null
   private pointer: (Point & { at: number }) | null = null
   private restTimer: ReturnType<typeof setTimeout> | undefined
   private plan: ImageTranslationPlan | null = null
@@ -278,10 +284,11 @@ export class PictureGate {
   // ---------------------------------------------------------------- the other ways in
 
   private onContextMenu = (event: MouseEvent) => {
-    this.rightClicked = {
-      point: { x: event.clientX, y: event.clientY },
-      target: event.composedPath()[0] ?? null,
-    }
+    const clicked = event.composedPath()[0]
+    const target = clicked instanceof HTMLImageElement ? clicked : null
+    const point = { x: event.clientX, y: event.clientY }
+    const seen = target && isSeen(target) ? target : pictureAt(point, ANY_SIZE)
+    this.rightClicked = { target, seen }
   }
 
   /**
@@ -290,11 +297,9 @@ export class PictureGate {
    * address for a picture whose blob is revoked.
    */
   private findRightClicked(address: string): HTMLImageElement | null {
-    const clicked = this.rightClicked
-    const target = clicked?.target instanceof HTMLImageElement ? clicked.target : null
-    const under = clicked && pictureAt(clicked.point, ANY_SIZE)
+    const { target = null, seen = null } = this.rightClicked ?? {}
     const isIt = (image: HTMLImageElement | null) => image && imageAddress(image) === address
-    return [target, under, ...document.images].find(isIt) ?? target
+    return [target, seen, ...document.images].find(isIt) ?? target
   }
 
   async translateFromContextMenu(kind: ImageTranslationKind, address: string, inFrame: boolean) {
@@ -308,7 +313,9 @@ export class PictureGate {
       return
     }
     const image = this.findRightClicked(address)
-    if (!image) {
+    // Nothing of ours shows over one that no one sees, and it would be charged all the same. One
+    // that shows only under the pointer may be gone again by now.
+    if (!image || (image !== this.rightClicked?.seen && !isSeen(image))) {
       toastManager.add({
         id: PICTURE_TOAST_IDS.notAPicture,
         type: "warning",
