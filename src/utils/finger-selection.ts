@@ -41,7 +41,8 @@ function readSelected(): Selected | null {
     if (selectionStart !== null && selectionEnd !== null && selectionStart !== selectionEnd) {
       return { textBox: focused, start: selectionStart, end: selectionEnd }
     }
-    // Edge leaves the focus in it as text of the page is selected.
+    // Edge leaves the focus in it as text of the page is selected, where the page cancels the
+    // pointerdown.
   }
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0) return null
