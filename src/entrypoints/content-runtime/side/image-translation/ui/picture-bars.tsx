@@ -1,6 +1,6 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { ReactElement } from "react"
 import type { PictureController, PictureSnapshot, PictureView } from "../controller"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import {
   IconAlertTriangle,
   IconInfoCircle,

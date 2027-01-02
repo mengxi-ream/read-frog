@@ -5,8 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v165 would
  * silently change what v166 asserts.
  *
- * Delta from v165: `pageTranslation.gestures`, what a phone or a tablet
- * translates a paragraph and the page with.
+ * Delta from v165: none. v165-to-v166 only turns Tensdaq providers into Custom
+ * Chat Complete ones, and no series here has one; its own test covers them.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -141,10 +141,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -664,10 +660,6 @@ export const testSeries: TestSeriesObject = {
           shortcut: "Alt+Q",
           forceRetranslation: false,
         },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
-        },
         page: {
           range: "all",
           translateTitle: true,
@@ -1177,10 +1169,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -1794,10 +1782,6 @@ export const testSeries: TestSeriesObject = {
           shortcut: "Alt+Q",
           forceRetranslation: false,
         },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
-        },
         page: {
           range: "all",
           translateTitle: true,
@@ -2307,10 +2291,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",

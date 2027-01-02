@@ -6,30 +6,48 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { URL_CHANGE_EVENT } from "../../../host/listen"
 import { PictureGate } from "../gate"
 
-const { planMock, mangaMock, takenMock, startMock, toggleMock, offerMock, underMock } = vi.hoisted(
-  () => ({
-    planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
-    /** What the background is told of manga translation in the page. */
-    mangaMock: vi.fn<(on: boolean) => void>(),
-    takenMock: vi.fn<PictureController["isTaken"]>(),
-    startMock: vi.fn<PictureController["start"]>(),
-    toggleMock: vi.fn<PictureController["toggle"]>(),
-    offerMock: vi.fn<PictureController["offer"]>(),
-    underMock: vi.fn<() => HTMLImageElement | null>(),
-  }),
-)
+const {
+  planMock,
+  mangaMock,
+  askAccessMock,
+  access,
+  takenMock,
+  startMock,
+  toggleMock,
+  offerMock,
+  underMock,
+  isMangaAtMock,
+} = vi.hoisted(() => ({
+  planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
+  /** What the background is told of manga translation in the page. */
+  mangaMock: vi.fn<(on: boolean) => void>(),
+  /** The background is asked whether the account is let in. */
+  askAccessMock: vi.fn<() => void>(),
+  access: { allowed: true, hear: (_allowed: boolean) => {} },
+  takenMock: vi.fn<PictureController["isTaken"]>(),
+  startMock: vi.fn<PictureController["start"]>(),
+  toggleMock: vi.fn<PictureController["toggle"]>(),
+  offerMock: vi.fn<PictureController["offer"]>(),
+  underMock: vi.fn<() => HTMLImageElement | null>(),
+  isMangaAtMock: vi.fn<(image: HTMLImageElement) => boolean>(),
+}))
 
 vi.mock("@/utils/message", () => ({
   sendMessage: async (type: string, data: { fresh: boolean; on: boolean }) => {
     if (type === "mangaPageChanged") mangaMock(data.on)
+    if (type === "getMangaAccess") askAccessMock()
     return type === "getImageTranslationPlan" ? planMock(data.fresh) : true
   },
 }))
 vi.mock("@/utils/manga/access", () => ({
   watchMangaAccess: (hear: (allowed: boolean) => void) => {
-    hear(true)
+    access.hear = hear
+    hear(access.allowed)
     return () => {}
   },
+}))
+vi.mock("../../manga/controller", () => ({
+  getMangaController: () => ({ isAt: isMangaAtMock }),
 }))
 vi.mock("../controller", () => ({
   PictureController: class {
@@ -59,14 +77,21 @@ function addPicture(src: string): HTMLImageElement {
 const rightClick = (image: Element) =>
   image.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }))
 
-function turnOn(config = DEFAULT_CONFIG) {
-  gate.update({ config, pageTranslated: true, mangaOn: false })
+function turnOn(config = DEFAULT_CONFIG, pageTranslated = true) {
+  gate.update({ config, pageTranslated, mangaOn: false })
+}
+
+/** The pointer comes to rest; for fake timers. */
+async function rest() {
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }))
+  await vi.advanceTimersByTimeAsync(500)
 }
 
 beforeEach(() => {
   document.body.replaceChildren()
   vi.resetAllMocks()
   underMock.mockReturnValue(null)
+  access.allowed = true
   gate = new PictureGate()
 })
 
@@ -187,10 +212,6 @@ it("brings the buttons out again once a site has moved on from the part they are
     },
   })
   underMock.mockReturnValue(addPicture("https://site.example/a.png"))
-  const rest = async () => {
-    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }))
-    await vi.advanceTimersByTimeAsync(500)
-  }
   await rest()
   expect(offerMock).not.toHaveBeenCalled()
 
@@ -198,4 +219,50 @@ it("brings the buttons out again once a site has moved on from the part they are
   window.dispatchEvent(new CustomEvent(URL_CHANGE_EVENT))
   await rest()
   expect(offerMock).toHaveBeenCalledOnce()
+})
+
+describe("the pointer at rest on a picture, on a page that isn't translated", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    underMock.mockReturnValue(addPicture("https://site.example/a.png"))
+  })
+
+  it("leaves a picture to manga translation that is at it, and no other", async () => {
+    turnOn(DEFAULT_CONFIG, false)
+    const page = addPicture("https://site.example/1.png")
+    isMangaAtMock.mockImplementation((image) => image === page)
+    underMock.mockReturnValue(page)
+    await rest()
+    expect(offerMock).not.toHaveBeenCalled()
+    const other = addPicture("https://site.example/2.png")
+    underMock.mockReturnValue(other)
+    await rest()
+    expect(offerMock).toHaveBeenCalledExactlyOnceWith(other, "picture_buttons")
+  })
+
+  it("has the access asked for once a page, and brings the buttons out with the answer", async () => {
+    access.allowed = false
+    turnOn(DEFAULT_CONFIG, false)
+    expect(askAccessMock).not.toHaveBeenCalled()
+    await rest()
+    await rest()
+    expect(askAccessMock).toHaveBeenCalledOnce()
+    expect(offerMock).not.toHaveBeenCalled()
+
+    access.hear(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offerMock).toHaveBeenCalledOnce()
+  })
+
+  it("has it asked for again once the reader was away, who may have logged in there", async () => {
+    access.allowed = false
+    turnOn(DEFAULT_CONFIG, false)
+    await rest()
+    window.dispatchEvent(new Event("blur"))
+    await rest()
+    expect(askAccessMock).toHaveBeenCalledTimes(2)
+    document.dispatchEvent(new Event("visibilitychange"))
+    await rest()
+    expect(askAccessMock).toHaveBeenCalledTimes(3)
+  })
 })

@@ -1,5 +1,5 @@
+import type { ImageText } from "@read-frog/api-contract"
 import type { PictureController, PicturePassages } from "../controller"
-import type { ImageText } from "@/utils/image-translation/contract"
 import { useEffect, useRef, useState } from "react"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { dismissSelectionPopover } from "@/components/ui/selection-popover"

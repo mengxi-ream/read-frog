@@ -732,7 +732,6 @@ options:
         jalapenocloud: GLM, DeepSeek, Kimi, Qwen, MiniMax 등의 모델에 OpenAI 호환 방식으로 접근하는 플랫폼
         ifapi: GPT, Claude, Gemini 등 주요 모델을 공식가 대비 최대 90% 할인
         siliconflow: 중국 및 국제 모델을 위한 고성능 추론 플랫폼
-        tensdaq: 혁신적인 경매 AI MaaS 플랫폼으로 시장 수요와 공급에 따라 가격이 결정되어 고비용 고정 요금제를 없앰
         openaiCompatible: OpenAI Chat Completions API와 호환되는 사용자 지정 엔드포인트에 연결
         openResponses: Open Responses API와 호환되는 사용자 지정 엔드포인트에 연결
         deeplx: 비공식 DeepL API
@@ -1816,7 +1815,7 @@ options:
       title: "이미지 번역"
       buttons:
         title: "이미지에 번역 버튼 표시"
-        description: "번역된 페이지에서 이미지 위에 포인터를 올려 두면 번역 버튼 두 개가 나타납니다."
+        description: "이미지 위에 포인터를 올려 두면 번역 버튼 두 개가 나타납니다."
       hiddenSites:
         title: "버튼을 표시하지 않는 사이트"
         description: "버튼 옆의 ×를 누르면 그 사이트가 여기에 추가됩니다."
@@ -3108,7 +3107,6 @@ imageTranslation:
     pages: "매달 이미지와 만화 $1페이지 번역"
     alreadySubscribed: "이미 구독 중이신가요?"
   toast:
-    notice: "번역하는 이미지는 Google로 전송됩니다"
     buttonsHidden:
       title: "이 사이트의 이미지에는 버튼을 표시하지 않습니다"
       description: "설정의 '웹 페이지'에 있는 '이미지 번역'에서 다시 켤 수 있습니다. 이미지를 마우스 오른쪽 버튼으로 클릭하면 계속 번역할 수 있습니다."

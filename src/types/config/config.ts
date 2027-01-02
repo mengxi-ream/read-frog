@@ -179,8 +179,8 @@ const imageTranslationSchema = z
   .object({
     // Simple mode's switch: off, nothing of it shows anywhere.
     enabled: z.boolean(),
-    // Whether the buttons show on the pictures of a translated page, and the sites they don't
-    // show on. The other ways in stay.
+    // Whether the buttons show on a page's pictures, and the sites they don't show on. The other
+    // ways in stay.
     buttonsVisible: z.boolean(),
     buttonsHiddenPatterns: z.array(z.string()),
   })

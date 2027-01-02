@@ -1,4 +1,4 @@
-import type { MangaUsage } from "@read-frog/api-contract"
+import type { ImageText, ImageTranslationKind, MangaUsage } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { MangaDialog } from "../manga/controller"
 import type { Original } from "../original"
@@ -10,14 +10,12 @@ import type { AnalyticsFailureReason, SurfaceByFeature } from "@/types/analytics
 import type { Config } from "@/types/config/config"
 import type { Point } from "@/types/dom"
 import type {
-  ImageText,
-  ImageTranslationKind,
+  ImageTranslationFailure,
   ImageTranslationResult,
-} from "@/utils/image-translation/contract"
-import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
+} from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
+import { IMAGE_REDRAW_MAX_ASPECT } from "@read-frog/api-contract"
 import { getLanguageDirection } from "@read-frog/definitions"
-import { storage } from "#imports"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackFeatureUsed } from "@/utils/analytics"
@@ -27,7 +25,6 @@ import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { canBuyCreditPack } from "@/utils/credit-packs"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
-import { IMAGE_REDRAW_MAX_ASPECT } from "@/utils/image-translation/contract"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { isPagePanelOpen, PANELS_IN_PLACE_OF_PICTURE_LIST } from "@/utils/page-panels"
@@ -47,10 +44,7 @@ const log = createLogger("image-translation")
 
 export type WayIn = SurfaceByFeature["image_translation"]
 
-const NOTICE_SHOWN_KEY = "local:imageTranslationNoticeShown" as const
-
 export const PICTURE_CONTROLLER_TOAST_IDS = {
-  notice: "picture-notice",
   buttonsHidden: "picture-buttons-hidden",
 } as const
 
@@ -638,7 +632,6 @@ export class PictureController {
       this.refuse(picture, run, kind, plan)
       return
     }
-    void this.showNoticeOnce()
 
     const answer: PictureAnswer = await translateImage(
       picture.image,
@@ -835,18 +828,6 @@ export class PictureController {
   private originalOf({ keepsOriginal }: Picture): Original {
     if (keepsOriginal) return "kept"
     return this.originalsHeld ? "held" : null
-  }
-
-  private async showNoticeOnce() {
-    // Toasts are on the page: over a site's dialog, it is for the next picture.
-    if (this.surface?.holder) return
-    if (await storage.getItem<boolean>(NOTICE_SHOWN_KEY)) return
-    await storage.setItem(NOTICE_SHOWN_KEY, true)
-    toastManager.add({
-      id: PICTURE_CONTROLLER_TOAST_IDS.notice,
-      type: "info",
-      title: i18n.t("imageTranslation.toast.notice"),
-    })
   }
 
   // ---------------------------------------------------------------- the plan and the dialogs

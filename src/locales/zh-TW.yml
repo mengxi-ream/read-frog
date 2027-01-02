@@ -732,7 +732,6 @@ options:
         jalapenocloud: OpenAI 相容的模型平台，提供 GLM、DeepSeek、Kimi、Qwen、MiniMax 等模型
         ifapi: GPT、Claude、Gemini 等主流模型，最低官方價 1 折
         siliconflow: 針對中國和國際模型的高效能推理平台
-        tensdaq: 革命性競價 AI MaaS 平台，價格由市場供需決定，告別高成本固定定價
         openaiCompatible: 連線到與 OpenAI Chat Completions API 相容的自訂端點
         openResponses: 連線到與 Open Responses API 相容的自訂端點
         deeplx: 非官方 DeepL API
@@ -1821,7 +1820,7 @@ options:
       title: "圖片翻譯"
       buttons:
         title: "在圖片上顯示翻譯按鈕"
-        description: "網頁翻譯打開時，滑鼠停在圖片上，會出來兩個翻譯按鈕。"
+        description: "滑鼠停在圖片上，會出來兩個翻譯按鈕。"
       hiddenSites:
         title: "不顯示按鈕的網站"
         description: "點按鈕旁邊的 ×，那個網站就會加到這裡。"
@@ -3113,7 +3112,6 @@ imageTranslation:
     pages: "每月 $1 張圖片和漫畫翻譯"
     alreadySubscribed: "已經訂閱了？"
   toast:
-    notice: "翻譯圖片時，圖片會傳給 Google 處理"
     buttonsHidden:
       title: "這個網站的圖片上不再顯示按鈕"
       description: "想再打開，去設定的「網頁」裡找「圖片翻譯」。在圖片上按右鍵仍然可以翻譯。"

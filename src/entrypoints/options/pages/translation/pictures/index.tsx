@@ -10,7 +10,7 @@ import { ConfigSection } from "../../../components/config-section"
 import { PatternsTable } from "../../../components/patterns-table"
 
 /**
- * Whether the buttons come out on the pictures of a translated page, and the sites they don't on.
+ * Whether the buttons come out on a page's pictures, and the sites they don't on.
  * Picture translation is in manga translation's beta: nobody else sees anything of it.
  */
 export function PicturesSection() {
