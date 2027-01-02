@@ -21,6 +21,7 @@ import {
 import { liveCaptionAtom } from "../atoms"
 import { LiveCaptionEndCard } from "./live-caption-end-card"
 import { LiveCaptionStatusPill } from "./live-caption-status-pill"
+import { createRowRoller } from "./row-roller"
 
 /** Fade the box out after this long with no new caption; the next line brings it back. */
 const RF_LIVE_CAPTION_SILENCE_MS = 5_000
@@ -145,6 +146,7 @@ export function createRowAnimator(
 export function LiveCaptionBox() {
   const caption = useAtomValue(liveCaptionAtom)
   const lines = caption?.lines ?? null
+  const words = caption?.words
   const notice = caption?.notice
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
@@ -161,6 +163,10 @@ export function LiveCaptionBox() {
     src?: ReturnType<typeof createRowAnimator>
     zh?: ReturnType<typeof createRowAnimator>
   }>({})
+  const rollers = useRef<{
+    original: ReturnType<typeof createRowRoller>
+    translation: ReturnType<typeof createRowRoller>
+  }>(undefined)
   const reducedRef = useRef(false)
   const silenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // What the last frame showed, so the translation row can advance without going back.
@@ -194,6 +200,29 @@ export function LiveCaptionBox() {
     if (zhHostRef.current && zhRowRef.current)
       animators.current.zh ??= createRowAnimator(zhHostRef.current, zhRowRef.current, "", isReduced)
 
+    const showBox = (hasText: boolean) => {
+      const box = boxRef.current
+      clearTimeout(silenceTimer.current)
+      if (box) box.dataset.idle = String(!hasText)
+      if (!hasText) return
+      silenceTimer.current = setTimeout(() => {
+        if (box) box.dataset.idle = "true"
+      }, RF_LIVE_CAPTION_SILENCE_MS)
+    }
+
+    if (words && srcHostRef.current && srcRowRef.current && zhHostRef.current && zhRowRef.current) {
+      rollers.current ??= {
+        original: createRowRoller(srcHostRef.current, srcRowRef.current, isReduced),
+        translation: createRowRoller(zhHostRef.current, zhRowRef.current, isReduced),
+      }
+      const original = displayMode === "bilingual" ? words.original : []
+      rollers.current.original.sync(original)
+      rollers.current.translation.sync(words.translation)
+      showBox(original.length > 0 || words.translation.length > 0)
+      return
+    }
+    rollers.current = undefined
+
     // Only silence, a new run or the end (no lines) clears the rows; otherwise the selection
     // carries the last frame forward so the translation row holds and never regresses.
     const view = lines?.length
@@ -205,18 +234,9 @@ export function LiveCaptionBox() {
     const translationRow = notice ? { key: "notice", text: notice } : rows.translation
     animators.current.zh?.sync(translationRow)
 
-    const box = boxRef.current
-    clearTimeout(silenceTimer.current)
     // Translation only, a first sentence still being translated leaves nothing to show.
-    if (!rows.original && !translationRow) {
-      if (box) box.dataset.idle = "true"
-      return
-    }
-    if (box) box.dataset.idle = "false"
-    silenceTimer.current = setTimeout(() => {
-      if (box) box.dataset.idle = "true"
-    }, RF_LIVE_CAPTION_SILENCE_MS)
-  }, [lines, notice, displayMode])
+    showBox(Boolean(rows.original ?? translationRow))
+  }, [lines, words, notice, displayMode])
 
   const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
 
@@ -233,6 +253,7 @@ export function LiveCaptionBox() {
           !!caption?.end || caption?.status === "connecting" || caption?.status === "listening"
         }
         className="rf-live-caption-box pointer-events-auto"
+        data-rolling={words ? "" : undefined}
         style={{ backgroundColor: `rgba(0, 0, 0, ${container.backgroundOpacity / 100})` }}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}

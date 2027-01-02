@@ -44,8 +44,11 @@ export type ServerEndReason =
 
 /** What the server sends, as JSON text frames. `ended` is the last one. */
 export type ServerMessage =
-  | { type: "ready"; remainingSec: number }
+  /** `translates`: `translation` follows the transcript, in the language asked for. */
+  | { type: "ready"; remainingSec: number; translates?: true }
   | TranscriptMessage
+  /** What the translation goes on with, with its spaces. Never taken back. */
+  | { type: "translation"; text: string }
   | { type: "usage"; audioMs: number; remainingSec: number }
   | { type: "ended"; reason: ServerEndReason; remainingSec: number | null }
 
@@ -81,6 +84,8 @@ export type AudioSourceFailure =
 export interface LiveCaptionsStart {
   /** The values of the site's session cookies: a WebSocket from an extension carries no Lax cookie. */
   sessionTokens: string[]
+  /** The language to ask the server for, as a plain code. Left out where it has none for it. */
+  translateTo?: string
 }
 
 export interface LiveCaptionsCapture extends LiveCaptionsStart {
@@ -102,10 +107,14 @@ export type LiveCaptionsStartResponse = { ok: true } | { ok: false; error: LiveC
 export type LiveCaptionsEvent =
   /** Not sent where the server is ready before the audio is. */
   | { kind: "connecting" }
-  /** `resumed`: the same run of captions goes on after `reconnecting`. */
-  | { kind: "listening"; resumed: boolean }
+  /**
+   * `resumed`: the same run of captions goes on after `reconnecting`. `translates`: the server
+   * sends `translation`, so the page has nothing to translate.
+   */
+  | { kind: "listening"; resumed: boolean; translates?: true }
   | { kind: "reconnecting" }
   | { kind: "partial" | "final"; text: string; language?: LiveCaptionsLanguage }
+  | { kind: "translation"; text: string }
   | { kind: "ended"; reason: LiveCaptionsEndReason }
 
 export interface LiveCaptionsState {

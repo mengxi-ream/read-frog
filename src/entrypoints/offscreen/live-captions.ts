@@ -10,6 +10,7 @@ export function setupLiveCaptionsCapture() {
   onLiveCaptionsMessage("liveCaptionsOffscreenStart", ({ data: { streamId, ...capture } }) =>
     host.start(capture, createTabAudioSource(streamId)),
   )
+  onLiveCaptionsMessage("liveCaptionsOffscreenWarm", ({ data }) => host.warm(data))
   onLiveCaptionsMessage("liveCaptionsOffscreenStop", ({ data }) => host.stop(data.reason))
   onLiveCaptionsMessage("liveCaptionsOffscreenState", () => host.state())
 }

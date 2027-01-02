@@ -10,6 +10,8 @@ import type {
 export interface LiveCaptionsBackend {
   /** Finds the tab's audio without touching a session that runs elsewhere. */
   prepare: (tabId: number) => Promise<PreparedCapture>
+  /** Connects to the server ahead of a start that is likely. */
+  warm: (start: LiveCaptionsStart) => Promise<void>
   stop: (reason: LiveCaptionsEndReason) => Promise<void>
   state: () => Promise<LiveCaptionsState | null>
 }

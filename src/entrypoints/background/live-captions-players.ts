@@ -18,6 +18,7 @@ export function createPlayersBackend(
           host.start({ ...options, tabId }, createPlayerAudioSource(tabId, found.frameId)),
       }
     },
+    warm: async (start) => host.warm(start),
     stop: async (reason) => host.stop(reason),
     state: async () => host.state(),
   }

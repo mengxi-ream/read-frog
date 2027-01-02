@@ -1,4 +1,5 @@
 import type { CaptionDisplayLine } from "@/utils/live-captions/caption-display"
+import type { CaptionWord } from "@/utils/live-captions/caption-words"
 import type { LiveCaptionsNoticeAction } from "@/utils/live-captions/notice-action"
 import type { LiveCaptionsLanguage } from "@/utils/live-captions/protocol"
 import { atom } from "jotai"
@@ -20,6 +21,8 @@ export interface LiveCaptionEnd {
 export interface LiveCaption {
   /** Empty while nothing is said. */
   lines: CaptionDisplayLine[]
+  /** In place of `lines` where the server translates: text that only grows, word by word. */
+  words?: { original: CaptionWord[]; translation: CaptionWord[] }
   layer: "player" | "page"
   status?: LiveCaptionStatus
   /** Takes the translation's row while translations keep failing. */

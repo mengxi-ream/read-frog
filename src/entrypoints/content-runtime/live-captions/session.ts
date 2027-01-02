@@ -11,6 +11,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
 import { createCaptionPipeline } from "@/utils/live-captions/caption-pipeline"
+import { createSpokenWords, createWordQueue } from "@/utils/live-captions/caption-words"
 import { getNoticeAction } from "@/utils/live-captions/notice-action"
 import { translateCaption } from "@/utils/live-captions/translate-caption"
 import { createLogger } from "@/utils/logging/logger"
@@ -68,6 +69,8 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
   let status: LiveCaptionStatus | undefined
   let ended: LiveCaptionEnd | undefined
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  /** The server translates, so the words come in `words` and nothing goes to the pipeline. */
+  let isTranslated = false
 
   // The layer is chosen again on every caption: a player can come, go or hide meanwhile.
   const render = () => {
@@ -80,6 +83,9 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     const notice = failing ? i18n.t("subtitles.state.translationFailing") : undefined
     subtitlesStore.set(liveCaptionAtom, {
       lines,
+      words: isTranslated
+        ? { original: original.words(), translation: translation.words() }
+        : undefined,
       layer,
       status,
       notice,
@@ -125,8 +131,27 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
     },
   })
 
+  const showWords = () => {
+    clearTimeout(holdTimer)
+    render()
+    holdTimer = setTimeout(() => {
+      clearWords()
+      render()
+    }, FINAL_HOLD_MS)
+  }
+  const original = createWordQueue(showWords)
+  const translation = createWordQueue(showWords)
+  let spoken = createSpokenWords(original)
+  const clearWords = () => {
+    original.clear()
+    translation.clear()
+  }
+
   const reset = () => {
     pipeline.reset()
+    spoken = createSpokenWords(original)
+    clearWords()
+    isTranslated = false
     firstUnseen = 0
   }
   const begin = (next: LiveCaptionStatus) => {
@@ -180,8 +205,14 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
         case "listening":
           if (!event.resumed) {
             begin("listening")
+            isTranslated = event.translates ?? false
+            render()
             return
           }
+          // What was still to be translated is lost, so the next words do not go on from it.
+          translation.separate()
+          // The server may have come back without its translator, or with one.
+          isTranslated = event.translates ?? false
           status = undefined
           render()
           return
@@ -192,12 +223,18 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
         case "ended":
           end()
           return
+        case "translation":
+          // Also for a page that missed the start.
+          isTranslated = true
+          translation.append(event.text)
+          return
         default:
           // Words also mean a page that missed the start, as after the extension updates.
           running = true
           if (status === "connecting" || status === "listening") status = undefined
           if (event.text && event.language) language = event.language
-          pipeline.handleEvent(event)
+          if (isTranslated) spoken.handleEvent(event)
+          else pipeline.handleEvent(event)
       }
     },
     showNotice,
