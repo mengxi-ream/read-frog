@@ -325,6 +325,18 @@ describe("the pages in a reader", () => {
       },
     })),
     {
+      site: "www.ctccomic.com",
+      chapter: "https://www.ctccomic.com/comic/2",
+      reader: `<a id="logo" href="/"><img src="/images/logo.png"></a>
+        <div id="cc-comicbody"><a href="/comic/3"><img data-page src="/comics/2.png" id="cc-comic"></a></div>
+        <nav class="cc-nav"><a class="cc-prev" href="/comic/1"><img src="/images/prev.png"></a>
+        <a class="cc-next" href="/comic/3"><img src="/images/next.png"></a></nav>`,
+      elsewhere: {
+        url: "https://www.ctccomic.com/comic/archive",
+        html: `<div class="cc-storyline-thumb"><a href="/comic/1"><img src="/comicsthumbs/1.png"></a></div>`,
+      },
+    },
+    {
       site: "comickz.co.uk",
       chapter: "https://comickz.co.uk/comic/some-work/abc-chapter-1-en",
       reader: `<div class="overflow-auto select-none"><img class="chapter" data-page src="/1.webp"></div>
@@ -515,15 +527,44 @@ it.each([
   document.body.replaceChildren()
 })
 
-it.each(["https://e-hentai.org/s/0123456789/1-2", "https://exhentai.org/s/0123456789/1-2"])(
-  "knows where the reader links to the next page: %s",
-  (url) => {
-    const site = resolveMangaSite(url, BUILT_IN_SITE_RULES, [], [])
-    document.body.innerHTML = `<a id="prev" href="/s/9876543210/1-1"></a><a id="next" href="/s/0a1b2c3d4e/1-3"></a>`
-    expect(document.querySelector(site!.nextPage!)?.getAttribute("href")).toBe("/s/0a1b2c3d4e/1-3")
-    document.body.replaceChildren()
+it.each([
+  ...["e-hentai.org", "exhentai.org"].map((site) => ({
+    page: `https://${site}/s/0123456789/1-2`,
+    links: `<a id="prev" href="/s/9876543210/1-1"></a><a id="next" href="/s/0a1b2c3d4e/1-3"></a>`,
+    next: "/s/0a1b2c3d4e/1-3",
+  })),
+  {
+    page: "https://www.ctccomic.com/comic/2",
+    links: `<nav class="cc-nav"><a class="cc-prev" href="/comic/1"></a>
+      <a class="cc-next" href="/comic/3"></a><a class="cc-last" href="/comic/9"></a></nav>`,
+    next: "/comic/3",
   },
-)
+  {
+    page: "https://www.yamibo.com/manga/view-chapter?id=1&page=2",
+    links: `<ul class="pagination"><li class="prev"><a href="/manga/view-chapter?id=1&page=1"></a></li>
+      <li class="next"><a href="/manga/view-chapter?id=1&page=3"></a></li></ul>
+      <a id="btnNext" href="/manga/view-chapter?id=2"></a>`,
+    next: "/manga/view-chapter?id=1&page=3",
+  },
+  // The last page of a chapter.
+  {
+    page: "https://www.yamibo.com/manga/view-chapter?id=1&page=9",
+    links: `<ul class="pagination"><li class="next disabled"><span></span></li></ul>
+      <a id="btnNext" href="/manga/view-chapter?id=2"></a>`,
+    next: undefined,
+  },
+  // The site's works have the same row of links below them.
+  {
+    page: "https://www.yamibo.com/manga/list",
+    links: `<ul class="pagination"><li class="next"><a href="/manga/list?page=2&per-page=50"></a></li></ul>`,
+    next: undefined,
+  },
+])("knows where the reader links to the next page: $page", ({ page, links, next }) => {
+  const site = resolveMangaSite(page, BUILT_IN_SITE_RULES, [], [])
+  document.body.innerHTML = links
+  expect(document.querySelector(site!.nextPage!)?.getAttribute("href")).toBe(next)
+  document.body.replaceChildren()
+})
 
 // 1.72.3 and older skip these sites' own rule, for the `nextPage` in it: they have the sites only by
 // the rule that covers many others.
@@ -532,6 +573,15 @@ it.each(LIMIT_SIGNS)("%s: 1.72.3 doesn't take its limit sign for a page either",
   const site = resolveMangaSite(`https://${host}/s/0123456789/1-2`, rules, [], [])!
   expect(site.nextPage).toBeNull()
   expect(site.ignoreSources.filter((source) => sign.includes(source))).not.toEqual([])
+})
+
+it("www.ctccomic.com: 1.72.3 has its pages by the rule that covers many others", () => {
+  const rules = RAW_RULES.flatMap((rule) => parseRemoteSiteRule(rule, "1.72.3") ?? [])
+  const site = resolveMangaSite("https://www.ctccomic.com/comic/2", rules, [], [])!
+  document.body.innerHTML = `<img id="cc-comic" src="/comics/2.png">`
+  expect(site.ruleIds).toEqual(["manga-v-comic"])
+  expect(document.querySelectorAll(site.imageSelector)).toHaveLength(1)
+  document.body.replaceChildren()
 })
 
 // The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.

@@ -5495,7 +5495,8 @@
     "id": "manga-yamibo",
     "matches": "www.yamibo.com",
     "manga": {
-      "images": [".img-responsive", ".needsclick img"]
+      "images": [".img-responsive", ".needsclick img"],
+      "nextPage": ".pagination .next a[href*='view-chapter']"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5843,6 +5844,15 @@
       "images": ["#img"],
       "nextPage": "#next",
       "ignoreSources": ["/509.gif"]
+    },
+    "minExtensionVersion": "1.72.4"
+  },
+  {
+    "id": "manga-ctccomic",
+    "matches": "www.ctccomic.com/comic/*",
+    "manga": {
+      "images": ["#cc-comic"],
+      "nextPage": "a.cc-next"
     },
     "minExtensionVersion": "1.72.4"
   },
