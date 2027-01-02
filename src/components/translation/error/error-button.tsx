@@ -1,7 +1,7 @@
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import type { APICallError } from "ai"
 import { IconAlertCircle } from "@tabler/icons-react"
-import { use, useRef } from "react"
+import { use, useRef, useState } from "react"
 import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import {
@@ -29,6 +29,12 @@ const TOP_LAYER_PORTAL_PROPS: PopoverPrimitive.Portal.Props = {
     "pointer-events-none fixed inset-0 m-0 size-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0 text-inherit",
 }
 
+/**
+ * Only the screen. Base UI sees that what it positions isn't itself in the top layer, and would
+ * still fit it into a card that has a transform.
+ */
+const NO_COLLISION_BOUNDARY: Element[] = []
+
 export function ErrorButton({ error }: { error: APICallError }) {
   const shadowWrapper = use(ShadowWrapperContext)
   // A stale content script left behind by an extension update has no HTTP
@@ -36,6 +42,7 @@ export function ErrorButton({ error }: { error: APICallError }) {
   const isContextInvalidated = isExtensionContextInvalidatedError(error)
   const requestId = getBuiltInAiRequestId(error)
   const isOpenByHoverRef = useRef(false)
+  const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
 
   return (
     <Popover
@@ -47,6 +54,10 @@ export function ErrorButton({ error }: { error: APICallError }) {
           return
         }
         isOpenByHoverRef.current = open && details.reason === "trigger-hover"
+        if (open) {
+          // Enter and Space make a click that counts no presses.
+          setOpenedByKeyboard(details.reason === "trigger-press" && details.event.detail === 0)
+        }
       }}
     >
       <PopoverTrigger
@@ -57,6 +68,8 @@ export function ErrorButton({ error }: { error: APICallError }) {
         // puts a focus guard between these two while this is open, and the icon would then take the
         // taps on the retry button.
         className="touch:after:-start-0.5"
+        // The page keeps the focus: with it here, Space would open this again instead of scrolling.
+        onMouseDown={(event) => event.preventDefault()}
         render={<button type="button" />}
       >
         <IconAlertCircle className="size-4 cursor-pointer text-destructive hover:text-destructive/90" />
@@ -65,8 +78,12 @@ export function ErrorButton({ error }: { error: APICallError }) {
         container={shadowWrapper}
         portalProps={TOP_LAYER_PORTAL_PROPS}
         positionerClassName="pointer-events-auto"
+        collisionBoundary={NO_COLLISION_BOUNDARY}
+        // Closing it hands the icon no focus either, unless the keyboard opened it. Not a function:
+        // Base UI would then take the focus back from what was pressed on the page.
+        finalFocus={openedByKeyboard}
         className={cn(
-          "notranslate grid max-h-(--available-height) gap-0.5 overflow-y-auto p-4 touch:overscroll-contain",
+          "notranslate grid max-h-(--available-height) max-w-(--available-width) gap-0.5 overflow-y-auto p-4 touch:overscroll-contain",
           // Wide enough for a request id to sit on one line.
           requestId ? "w-[21rem]" : "w-64",
         )}

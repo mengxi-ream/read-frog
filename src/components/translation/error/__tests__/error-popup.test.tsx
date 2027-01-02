@@ -57,6 +57,11 @@ describe("the popup of a translation error", () => {
   const icon = () => host.shadowRoot!.querySelector<HTMLElement>("[data-slot='popover-trigger']")!
   const popup = () => host.shadowRoot!.querySelector("[data-slot='popover-content'][data-open]")
 
+  /** A browser focuses the button under a press, unless the press is cancelled. */
+  function mouseDown(target: Element) {
+    if (fireEvent.mouseDown(target, { composed: true })) target.closest("button")?.focus()
+  }
+
   /** All that a browser sends for one, in its order: the mouse's events come after the finger's. */
   function tap(target: Element) {
     const finger = { pointerType: "touch", button: 0, composed: true }
@@ -69,9 +74,12 @@ describe("the popup of a translation error", () => {
     fireEvent.touchEnd(target, { touches: [], changedTouches: touches, composed: true })
     fireEvent.mouseEnter(target, { composed: true })
     fireEvent.mouseMove(target, { composed: true })
-    fireEvent.mouseDown(target, { composed: true })
+    mouseDown(target)
     fireEvent.mouseUp(target, { composed: true })
-    fireEvent(target, new PointerEvent("click", { ...finger, bubbles: true, cancelable: true }))
+    fireEvent(
+      target,
+      new PointerEvent("click", { ...finger, detail: 1, bubbles: true, cancelable: true }),
+    )
   }
 
   function letPass(ms: number) {
@@ -83,10 +91,13 @@ describe("the popup of a translation error", () => {
   function clickWithMouse(target: Element) {
     const mouse = { pointerType: "mouse", button: 0, composed: true }
     fireEvent.pointerDown(target, mouse)
-    fireEvent.mouseDown(target, { composed: true })
+    mouseDown(target)
     fireEvent.pointerUp(target, mouse)
     fireEvent.mouseUp(target, { composed: true })
-    fireEvent(target, new PointerEvent("click", { ...mouse, bubbles: true, cancelable: true }))
+    fireEvent(
+      target,
+      new PointerEvent("click", { ...mouse, detail: 1, bubbles: true, cancelable: true }),
+    )
   }
 
   it("opens on a tap and closes on the next, without opening the link", async () => {
@@ -126,6 +137,41 @@ describe("the popup of a translation error", () => {
       expect(popup()).toBeNull()
     },
   )
+
+  it.each<[string, () => Promise<void>]>([
+    [
+      "a mouse clicks the icon and leaves",
+      async () => {
+        fireEvent.mouseEnter(icon())
+        clickWithMouse(icon())
+        fireEvent.mouseLeave(icon(), { relatedTarget: document.body, clientX: 500, clientY: 500 })
+      },
+    ],
+    [
+      "Escape closes what hovering opened",
+      async () => {
+        fireEvent.mouseEnter(icon())
+        fireEvent.keyDown(document.body, { key: "Escape" })
+      },
+    ],
+    [
+      "a finger opens it and closes it",
+      async () => {
+        tap(icon())
+        await waitFor(() => expect(popup()!.contains(host.shadowRoot!.activeElement)).toBe(true))
+        tap(icon())
+      },
+    ],
+  ])("leaves the focus to the page when %s, so that Space scrolls", async (_name, use) => {
+    await use()
+    await waitFor(() =>
+      expect(host.shadowRoot!.querySelector("[data-slot='popover-content']")).toBeNull(),
+    )
+    // Base UI hands the focus back just after the popup is gone.
+    await act(async () => {})
+
+    expect(host.shadowRoot!.activeElement).toBeNull()
+  })
 
   it("opens for the keyboard, and Escape gives the focus back to the icon", async () => {
     icon().focus()
