@@ -777,7 +777,7 @@ options:
         pageTranslation: 翻译整个网页，双语对照或直接替换原文。
         selectionTranslation: "翻译你选中的文本；划词标注的释义也由它生成。"
         inputTranslation: 在发送前翻译你写在输入框里的内容。
-        videoSubtitles: 翻译视频播放器中随播放出现的字幕。
+        videoSubtitles: 翻译视频播放器中随播放出现的字幕。选了 AI，还能把没标点的字幕断成完整的句子。
         noteSuggestion: 划词翻译后，推荐值得存入笔记库的词条。
         chat: "在侧边栏的对话里回答你关于网页的提问。"
     languageDetection:
@@ -2052,9 +2052,14 @@ options:
           off: "关闭"
           manual: "手动开启"
           auto: "自动开启"
+      sentenceCut:
+        title: 断句
+        description: 长句分成几行，还是一句话一行。
+        short: 短句
+        whole: 整句
       aiSegmentation:
         title: AI 智能断句
-        description: 让 AI 把字幕重新切成完整句子，会增加翻译响应时间。需要较强的 LLM，弱模型可能漏句或错位。
+        description: 有的字幕没有标点，分不出句子，就让 AI 来断。用的是视频字幕选的 AI。
       wordLookupAction:
         title: 点词查询指令
         description: 点击字幕里的单词时运行的 AI 指令。默认是词典，也可以换成你自己的指令。

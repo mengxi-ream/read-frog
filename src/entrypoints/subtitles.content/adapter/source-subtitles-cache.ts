@@ -1,8 +1,14 @@
 import type { AdapterContext } from "./adapter-context"
+import type { Config } from "@/types/config/config"
+import type { CaptionLine } from "@/utils/subtitles/processor/caption-lines"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { storage } from "#imports"
+import { parseConfig } from "@/utils/config/repair"
+import { getLocalConfig } from "@/utils/config/storage"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { NoSubtitlesError } from "@/utils/subtitles/errors"
-import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
+import { CaptionCutter, cutByRules } from "@/utils/subtitles/processor/caption-cutter"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
 import { createOperationGeneration } from "./operation-generation"
 
@@ -12,8 +18,12 @@ export class SourceSubtitlesCache {
   private readonly config: SourceSubtitlesCacheDeps["config"]
   private readonly getFetcher: SourceSubtitlesCacheDeps["getFetcher"]
   sourceSubtitles: SubtitlesFragment[] = []
-  sourceProcessedSubtitles: SubtitlesFragment[] = []
+  /** Null for a track that is shown as it comes (`isPreSegmented`). */
+  cutter: CaptionCutter | null = null
+  /** Called with `lines` cut anew, as `CaptionCutter.onLinesChange`; null while nothing shows them. */
+  onLinesChange: CaptionCutter["onLinesChange"] = null
   sourceVideoId: string | null = null
+  private unwatchConfig: (() => void) | null = null
   private readonly sourceCacheGeneration = createOperationGeneration()
 
   constructor({ config, getFetcher }: SourceSubtitlesCacheDeps) {
@@ -21,11 +31,22 @@ export class SourceSubtitlesCache {
     this.getFetcher = getFetcher
   }
 
+  /** The lines the video and the transcript show. */
+  get lines(): CaptionLine[] {
+    return this.cutter?.lines ?? this.sourceSubtitles
+  }
+
+  get linesByRules(): CaptionLine[] {
+    return this.cutter
+      ? cutByRules(this.sourceSubtitles, this.getFetcher().getSourceLanguage())
+      : this.sourceSubtitles
+  }
+
   downloadSourceSubtitles = async () => {
     await this.getOrLoadSourceSubtitles()
 
     await downloadSubtitlesAsSrt({
-      subtitles: this.sourceProcessedSubtitles,
+      subtitles: this.lines,
       pageTitle: getSourceDocumentTitle(),
       videoId: this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.(),
     })
@@ -48,7 +69,7 @@ export class SourceSubtitlesCache {
     assertCurrent()
     // Asking the fetcher can cost a round trip to the page, so skip it when nothing is cached.
     const hasCachedSource = this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0
-    const useSameTrack = hasCachedSource && (await fetcher.shouldUseSameTrack(this.sourceSubtitles))
+    const useSameTrack = hasCachedSource && (await fetcher.shouldUseSameTrack())
     assertCurrent()
 
     if (useSameTrack && this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0) {
@@ -76,27 +97,46 @@ export class SourceSubtitlesCache {
       throw new NoSubtitlesError()
     }
 
+    const { videoSubtitles } = (await getLocalConfig()) ?? DEFAULT_CONFIG
+    assertCurrent()
+
+    this.clearCutter()
     this.sourceVideoId = currentVideoId
     this.sourceSubtitles = subtitles
-    this.sourceProcessedSubtitles = this.buildSourceProcessedSubtitles(subtitles)
+    if (!fetcher.isPreSegmented?.()) {
+      const cutter = new CaptionCutter({
+        fragments: subtitles,
+        language: fetcher.getSourceLanguage(),
+        cut: videoSubtitles.sentenceCut,
+      })
+      cutter.onLinesChange = (change) => {
+        // The AI can answer for a track that is gone.
+        if (cutter === this.cutter) this.onLinesChange?.(change)
+      }
+      this.cutter = cutter
+      this.followSentenceCut(cutter)
+    }
 
     return subtitles
   }
 
-  private buildSourceProcessedSubtitles(rawSubtitles: SubtitlesFragment[]): SubtitlesFragment[] {
-    if (this.getFetcher().isPreSegmented?.()) return rawSubtitles
-    const sourceLanguage = this.getFetcher().getSourceLanguage()
-    return optimizeSubtitles(rawSubtitles, sourceLanguage)
+  /** The reader's choice applies to the track at once, with subtitles on or only the transcript. */
+  private followSentenceCut(cutter: CaptionCutter) {
+    this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
+      if (config) cutter.setCut(parseConfig(config).config.videoSubtitles.sentenceCut)
+    })
   }
 
-  private clearSourceProcessedSubtitles() {
-    this.sourceProcessedSubtitles = []
+  private clearCutter() {
+    this.unwatchConfig?.()
+    this.unwatchConfig = null
+    this.cutter = null
   }
 
   clearSourceCache() {
     this.sourceCacheGeneration.next()
     this.sourceSubtitles = []
-    this.clearSourceProcessedSubtitles()
+    this.clearCutter()
     this.sourceVideoId = null
   }
 }

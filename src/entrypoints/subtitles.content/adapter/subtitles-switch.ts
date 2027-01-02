@@ -6,7 +6,7 @@ import type { SubtitlesStarter, SubtitlesStartOptions } from "./subtitles-starte
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
-import { sourceTrackAtom, subtitlesSourceAtom, subtitlesStore, translatedTrackAtom } from "../atoms"
+import { sourceTrackAtom, subtitlesSourceAtom, subtitlesStore } from "../atoms"
 import { getLoadingMessage } from "./subtitles-starter"
 
 export type SubtitlesFetcherFactories = {
@@ -17,10 +17,7 @@ export type SubtitlesFetcherFactories = {
 type SubtitlesSwitchDeps = Pick<AdapterContext, "lifecycle" | "getScheduler"> & {
   fetchers: SubtitlesFetcherFactories
   nativeCaptions: Pick<NativeCaptions, "showNativeSubtitles" | "hideNativeSubtitles">
-  sourceCache: Pick<
-    SourceSubtitlesCache,
-    "getOrLoadSourceSubtitles" | "clearSourceCache" | "sourceProcessedSubtitles"
-  >
+  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadSourceSubtitles" | "clearSourceCache">
   session: Pick<
     SubtitlesSession,
     "clearRuntimeSession" | "publishSourceTrack" | "translationCoordinator"
@@ -113,7 +110,7 @@ export class SubtitlesSwitch {
     if (!this.lifecycle.switchGeneration.isCurrent(operationId)) {
       return
     }
-    this.session.publishSourceTrack(this.sourceCache.sourceProcessedSubtitles)
+    this.session.publishSourceTrack()
   }
 
   handleToggleSubtitles(enabled: boolean, options: SubtitlesStartOptions = {}) {
@@ -223,13 +220,11 @@ export class SubtitlesSwitch {
       this.session.clearRuntimeSession()
       this.sourceCache.clearSourceCache()
       this.fetcher.cleanup()
-      scheduler?.reset()
-      subtitlesStore.set(translatedTrackAtom, [])
       await this.sourceCache.getOrLoadSourceSubtitles()
       if (!this.lifecycle.switchGeneration.isCurrent(operationId)) {
         return
       }
-      this.session.publishSourceTrack(this.sourceCache.sourceProcessedSubtitles)
+      this.session.publishSourceTrack()
       return
     }
 
@@ -238,7 +233,6 @@ export class SubtitlesSwitch {
     this.fetcher.cleanup()
     // Cleanup hands back the captions a fetcher hides itself, as a text-track one does.
     this.fetcher.hideNativeSubtitles?.()
-    scheduler.reset()
     scheduler.setState("loading")
 
     const succeeded = await this.startTranslation()

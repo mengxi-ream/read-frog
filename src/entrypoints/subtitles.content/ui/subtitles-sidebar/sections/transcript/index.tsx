@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/base-ui/button"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { lineKey } from "@/utils/subtitles/line-key"
 import { sourceDirectionAtom } from "../../../../atoms"
 import { useSubtitlesUI } from "../../../subtitles-ui-context"
 import { StatusCard } from "../status-card"
@@ -104,7 +105,7 @@ export function TranscriptSection() {
       <div className="space-y-1 p-2">
         {lines.map((line, index) => (
           <TranscriptRow
-            key={line.start}
+            key={lineKey(line)}
             line={line}
             textDirection={sourceDirection}
             translationDirection={getLanguageDirection(targetCode)}

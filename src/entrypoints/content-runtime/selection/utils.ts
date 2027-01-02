@@ -1,6 +1,6 @@
 import { browser } from "#imports"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
-import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
+import { REACT_SHADOW_HOST_CLASS, WHOLE_SENTENCE_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import {
   collectTextControlParagraphs,
@@ -1040,6 +1040,11 @@ function readOwnerVisibility(owner: ParagraphOwner, range: SelectionRangeSnapsho
 }
 
 function extractOwnerText(owner: ParagraphOwner) {
+  const wholeSentence = owner.getAttribute(WHOLE_SENTENCE_ATTRIBUTE)
+  if (wholeSentence) {
+    return wholeSentence
+  }
+
   const parent = owner.parentNode
   if (!parent) {
     return ""

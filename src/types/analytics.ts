@@ -108,6 +108,11 @@ export const NOTE_SAVE_PATHS = ["direct", "create_notebase", "after_login"] as c
 
 export type NoteSavePath = (typeof NOTE_SAVE_PATHS)[number]
 
+/** Whether AI segmentation is on, or the subtitles provider is no AI that could do it. */
+export const AI_SEGMENTATION_USES = ["on", "off", "no_ai"] as const
+
+export type AiSegmentationUse = (typeof AI_SEGMENTATION_USES)[number]
+
 export const ANALYTICS_PROVIDER = {
   BUILT_IN_AI: "read-frog-built-in-ai",
   EDGE_TTS: "edge-tts",
@@ -181,7 +186,7 @@ export interface ObservedByFeature {
   custom_ai_action: { action_id: string; action_name?: string }
   input_translation: { char_count: number; target_language: LanguageTag }
   translation_hub: { char_count: number; target_language: LanguageTag }
-  video_subtitles: { target_language: LanguageTag }
+  video_subtitles: { target_language: LanguageTag; ai_segmentation: AiSegmentationUse }
   text_to_speech: {
     /** Which step of the read-aloud rule chose the language. Absent for a voice sample. */
     language_source?: ReadAloudLanguageSource

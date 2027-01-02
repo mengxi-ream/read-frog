@@ -4,7 +4,6 @@ import type { SubtitlesPlatform } from "@/types/config/subtitles"
 export const NAVIGATION_HANDLER_DELAY = 1000
 export const FETCH_CHECK_INTERVAL = 100
 export const FETCH_SUBTITLES_TIMEOUT = 10_000
-export const MAX_GAP_MS = 2_000
 export const PAUSE_TIMEOUT_MS = 1_000
 export const PLAYER_WATCH_POLL_INTERVAL_MS = 1000
 // How long the pointer rests on the subtitles before pause-on-hover pauses the video,
@@ -17,20 +16,18 @@ export const TRACK_FETCH_RETRY_DELAY_MS = 500
 // Segmentation constants
 export const MAX_WORDS = 15
 export const MAX_CHARS_CJK = 30
-// The longest cue AI segmentation may leave. Also the length it may recut AI subtitles to: their
-// server gives a whole sentence one cue up to 122 columns, or 46 Chinese, Japanese or Korean
-// characters, so a lower limit would cut sentences the server had kept whole. Thai, Lao, Khmer
-// and Burmese put no spaces between words either, but take one column a character.
-export const LONGEST_CUE_WORDS = 24
-export const LONGEST_CUE_CHARS_CJK = 46
-export const LONGEST_CUE_CHARS_THAI = 122
+// The longest line "short sentences" leaves, and half the longest "whole sentences" does. Thai, Lao,
+// Khmer and Burmese put no spaces between words either, but a character of theirs is far narrower.
+export const LONGEST_LINE_WORDS = 20
+export const LONGEST_LINE_CHARS_CJK = 25
+export const LONGEST_LINE_CHARS_KOREAN = 30
+export const LONGEST_LINE_CHARS_THAI = 80
 export const SENTENCE_END_PATTERN = /[,.。?？！!；;…؟۔\n]$/
-export const MIN_STANDALONE_CUE_DURATION_MS = 1000
 
 // On-demand translation constants
 export const TRANSLATION_BATCH_SIZE = 5
 export const TRANSLATE_LOOK_AHEAD_MS = 30_000
-export const PROCESS_LOOK_AHEAD_MS = 60_000
+export const SEGMENT_LOOK_AHEAD_MS = 60_000
 export const MAX_LOOKAHEAD_RATE = 4
 // A line this close to showing (scaled with playback rate) without its translation gets a
 // machine one meanwhile; a few hundred milliseconds of Microsoft land before it shows.

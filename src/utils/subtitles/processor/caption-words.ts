@@ -1,0 +1,102 @@
+import type { SubtitlesFragment } from "../types"
+import { getSeparatorBetween, splitIntoWords } from "@/utils/subtitles/segment-words"
+import { endsSentence } from "./punctuation"
+
+/** One word of a track, with the spaces after it. */
+export interface CaptionWord {
+  text: string
+  start: number
+  end: number
+  /** Whether it is known where the sentences around it end. Until it is, `optimizeSubtitles` cuts. */
+  isCut: boolean
+  /** Not to be read from the text: Thai shows nothing where a sentence ends. */
+  endsSentence: boolean
+  /** A speaker can pause after it, inside a sentence: where a line too long is broken. */
+  isPause: boolean
+}
+
+const CHEVRONS_PATTERN = />>/g
+const WHITESPACE_PATTERN = /\s+/g
+const LETTER_OR_NUMBER_PATTERN = /[\p{L}\p{N}]/u
+/** How many letters long the silence after a sentence is, as measured on captions that time each word. */
+const SENTENCE_PAUSE_LETTERS = 4
+
+/**
+ * The cues word by word, each with the spaces after it. A cue's time is shared out by length, so
+ * a sentence that starts inside one starts about when it is said, not with the cue.
+ */
+export function splitCuesIntoWords(cues: readonly SubtitlesFragment[]): SubtitlesFragment[] {
+  return cues.flatMap((cue, cueIndex) => {
+    const next = cues[cueIndex + 1]
+    const words = joinLoneMarks(splitIntoWords(cue.text))
+    const sizes = words.map((word, index) =>
+      index < words.length - 1 && endsSentence(word)
+        ? word.length + SENTENCE_PAUSE_LETTERS
+        : word.length,
+    )
+    const total = sizes.reduce((sum, size) => sum + size, 0)
+    const start = Math.round(cue.start)
+    // YouTube gives some words an end before their start.
+    const duration = Math.max(0, Math.round(cue.end) - start)
+    const timeAt = (size: number) => start + Math.round((duration * size) / total)
+    let size = 0
+    return words.map((word, index) => {
+      const wordStart = timeAt(size)
+      size += sizes[index]!
+      const isLast = index === words.length - 1
+      return {
+        text:
+          isLast && next
+            ? word.trimEnd() + getSeparatorBetween(word.trim(), next.text.trim())
+            : word,
+        start: wordStart,
+        end: timeAt(size),
+      }
+    })
+  })
+}
+
+/** "left. - Why?": a mark alone is no word, and goes with the one before it in its sentence. */
+function joinLoneMarks(words: string[]): string[] {
+  const joined: string[] = []
+  let opening = ""
+  for (const word of words) {
+    const previous = joined.at(-1)
+    if (LETTER_OR_NUMBER_PATTERN.test(word)) {
+      joined.push(opening + word)
+      opening = ""
+    } else if (opening || previous === undefined || endsSentence(previous)) {
+      opening += word
+    } else {
+      joined[joined.length - 1] = previous + word
+    }
+  }
+  return opening ? [...joined, opening] : joined
+}
+
+export function toCaptionWords(fragments: readonly SubtitlesFragment[]): CaptionWord[] {
+  const cues = fragments.flatMap((fragment) => {
+    const text = fragment.text
+      .replace(CHEVRONS_PATTERN, " ")
+      .replace(WHITESPACE_PATTERN, " ")
+      .trim()
+    return text ? [{ ...fragment, text }] : []
+  })
+  return splitCuesIntoWords(cues).map(({ text, start, end }) => ({
+    text,
+    start,
+    end,
+    isCut: false,
+    endsSentence: false,
+    isPause: false,
+  }))
+}
+
+/** Speech written with its marks ends about five sentences in a hundred words. */
+const FEWEST_SENTENCES_PER_WORD = 0.015
+
+/** Whether the words come without the marks that tell where their sentences end. */
+export function lacksSentenceMarks(words: readonly CaptionWord[]): boolean {
+  const ends = words.filter((word) => endsSentence(word.text)).length
+  return ends < words.length * FEWEST_SENTENCES_PER_WORD
+}

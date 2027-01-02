@@ -777,7 +777,7 @@ options:
         pageTranslation: 翻譯整個網頁，雙語對照或直接取代原文。
         selectionTranslation: "翻譯你選取的文字；單字標註的釋義也由它產生。"
         inputTranslation: 在送出前翻譯你寫在輸入框裡的內容。
-        videoSubtitles: 翻譯影片播放器中隨播放出現的字幕。
+        videoSubtitles: 翻譯影片播放器中隨播放出現的字幕。選了 AI，還能把沒標點的字幕斷成完整的句子。
         noteSuggestion: 選取文字翻譯後，推薦值得存入筆記庫的詞條。
         chat: "在側邊欄的對話裡回答你關於網頁的提問。"
     languageDetection:
@@ -2052,9 +2052,14 @@ options:
           off: "關閉"
           manual: "手動開啟"
           auto: "自動開啟"
+      sentenceCut:
+        title: 斷句
+        description: 長句分成幾行，還是一句話一行。
+        short: 短句
+        whole: 整句
       aiSegmentation:
         title: AI 智慧斷句
-        description: 讓 AI 把字幕重新切成完整句子，會增加翻譯回應時間。需要較強的 LLM，弱模型可能漏句或錯位。
+        description: 有的字幕沒有標點，分不出句子，就讓 AI 來斷。用的是影片字幕選的 AI。
       wordLookupAction:
         title: 點詞查詢指令
         description: 點選字幕裡的單字時執行的 AI 指令。預設是字典，也可以換成你自己的指令。

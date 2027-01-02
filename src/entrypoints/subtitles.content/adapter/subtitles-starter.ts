@@ -12,10 +12,10 @@ import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { NoSubtitlesError, ToastSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
+import { getAiSegmentationUse } from "@/utils/subtitles/processor/ai-segmentation"
 import { showAiSubtitlesWallToast, showSubtitlesErrorToast } from "@/utils/subtitles/toast"
 import { adPlayingAtom, subtitlesStore } from "../atoms"
 import { isMenuInControls } from "../ui/subtitles-settings-panel/menu-placement"
-import { isAiSegmentationOn } from "./subtitles-session"
 
 export interface SubtitlesStartOptions {
   /** Reports how the start went. A start without one is not counted. */
@@ -45,16 +45,13 @@ type SubtitlesStarterDeps = Pick<
   AdapterContext,
   "config" | "lifecycle" | "getScheduler" | "getFetcher"
 > & {
-  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadSourceSubtitles" | "sourceSubtitles">
+  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadSourceSubtitles">
   session: Pick<
     SubtitlesSession,
-    | "sessionSubtitles"
-    | "sessionProcessedFragments"
+    | "isReady"
     | "sessionVideoId"
-    | "segmentationPipeline"
     | "translationCoordinator"
     | "translationTrigger"
-    | "aiSegmentation"
     | "clearRuntimeSession"
     | "shouldSkipTranslationForCurrentTrack"
     | "processPassthroughSubtitles"
@@ -155,7 +152,6 @@ export class SubtitlesStarter {
     try {
       const analyticsConfig = await getLocalConfig()
       if (this.lifecycle.destroyed) return endCancelled()
-      const targetLanguage = analyticsConfig?.language.targetCode
       // Resolve through the capability registry, not providersConfig: Built-in
       // AI is synthesized by the registry and is never a row there, so the
       // lookup returned undefined and every hosted subtitle run was reported as
@@ -169,23 +165,23 @@ export class SubtitlesStarter {
             )
           : null,
       )
-      if (targetLanguage) attempt?.set({ ...providerAnalytics, target_language: targetLanguage })
+      if (analyticsConfig?.language.targetCode) {
+        attempt?.set({
+          ...providerAnalytics,
+          target_language: analyticsConfig.language.targetCode,
+          ai_segmentation: getAiSegmentationUse(analyticsConfig),
+        })
+      }
       const currentVideoId = this.config.getVideoId?.() ?? ""
-      // Its cues and their translations are the other setting's once the switch has changed.
-      const isCutAsConfigured =
-        !this.session.translationCoordinator ||
-        this.session.aiSegmentation === isAiSegmentationOn(analyticsConfig)
       const hasCurrentSession =
-        this.session.sessionProcessedFragments.length > 0 &&
-        this.session.sessionVideoId === currentVideoId &&
-        isCutAsConfigured
+        this.session.isReady && this.session.sessionVideoId === currentVideoId
       this.session.sessionVideoId = currentVideoId
 
       // Only a running session can be resumed, so a fresh start skips the track check.
       const useSameTrack = hasCurrentSession && (await this.getFetcher().shouldUseSameTrack())
 
       if (useSameTrack && hasCurrentSession) {
-        // Translated sessions create a coordinator; passthrough sessions only cache rendered fragments.
+        // Captions in the reader's own language have no coordinator: their lines are all there.
         if (this.session.translationCoordinator) {
           // A setting changed while subtitles were off, such as the provider, reached no watcher.
           if (analyticsConfig) {
@@ -193,10 +189,8 @@ export class SubtitlesStarter {
           }
           // Clear failed states to allow retry on resume
           this.session.translationCoordinator.clearFailed()
-          this.session.segmentationPipeline?.clearFailedStarts()
           this.session.translationCoordinator.start()
         } else {
-          this.getScheduler()?.supplementSubtitles(this.session.sessionProcessedFragments)
           this.getScheduler()?.setState("idle")
         }
         attempt?.succeed()
@@ -205,7 +199,6 @@ export class SubtitlesStarter {
 
       this.session.clearRuntimeSession()
       this.session.sessionVideoId = currentVideoId
-      this.getScheduler()?.reset()
 
       // A quiet start stays invisible until there is something to show.
       if (!quiet) {
@@ -219,7 +212,6 @@ export class SubtitlesStarter {
       loadingSource = false
       // A newer start, a navigation reset or a leave has superseded this one since it began.
       if (this.lifecycle.isSuperseded(operationId)) return endCancelled()
-      this.session.sessionSubtitles = this.sourceCache.sourceSubtitles
 
       if (this.session.shouldSkipTranslationForCurrentTrack(analyticsConfig)) {
         this.session.processPassthroughSubtitles()

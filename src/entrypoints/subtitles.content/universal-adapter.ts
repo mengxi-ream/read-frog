@@ -256,7 +256,6 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     this.translatedSubtitlesDownloader?.dispose()
     this.player.destroyScheduler()
     this.session.translationCoordinator?.stop()
-    this.session.segmentationPipeline?.stop()
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
     subtitlesStore.set(subtitlesSettingsPanelViewAtom, ROOT_VIEW)
     this.nativeCaptions.showNativeSubtitles()

@@ -777,7 +777,7 @@ options:
         pageTranslation: Bütün səhifəni ikidilli və ya əvəzetmə rejimində tərcümə edir.
         selectionTranslation: "Seçdiyiniz mətni tərcümə edir; söz qeydlərinin mənası da buradan gəlir."
         inputTranslation: Mətn sahəsinə yazdığınızı göndərməzdən əvvəl tərcümə edir.
-        videoSubtitles: Subtitrləri video pleyerdə göründükcə tərcümə edir.
+        videoSubtitles: Subtitrləri video pleyerdə göründükcə tərcümə edir. Süni intellekt seçsəniz, durğu işarəsi olmayan subtitrlər də bütöv cümlələrə bölünür.
         noteSuggestion: Seçilmiş mətn tərcümə edildikdən sonra Notebase daxilində saxlamağa dəyər sözlər təklif edir.
         chat: "Yan paneldəki Söhbət bölməsində səhifə haqqında suallarınıza cavab verir."
     languageDetection:
@@ -2047,9 +2047,14 @@ options:
           off: "Söndürülüb"
           manual: "Əl ilə"
           auto: "Avtomatik"
+      sentenceCut:
+        title: Cümlələrə bölmə
+        description: Uzun cümlələri bir neçə sətrə bölür və ya hər cümləni bir sətirdə saxlayır.
+        short: Qısa sətirlər
+        whole: Bütöv cümlələr
       aiSegmentation:
         title: Süni intellektlə ağıllı seqmentləşdirmə
-        description: Süni intellekt subtitrləri cümlələrə yenidən bölür. Tərcümələr daha gec gəlir. Güclü LLM tələb olunur; zəif modellər sətirləri buraxa və ya sürüşdürə bilər.
+        description: Bəzi subtitrlərdə durğu işarələri olmur və cümlənin harada bitdiyi bilinmir; onları süni intellekt bölür. Video subtitrləri üçün seçdiyiniz süni intellekt istifadə olunur.
       wordLookupAction:
         title: Söz axtarışı əməliyyatı
         description: Altyazıdakı sözə kliklədikdə işə düşən AI əməliyyatı. Standart olaraq lüğətdir; öz əməliyyatınızı seçə bilərsiniz.

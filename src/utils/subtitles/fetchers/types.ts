@@ -3,12 +3,8 @@ import type { SubtitlesFragment } from "@/utils/subtitles/types"
 export interface SubtitlesFetcher {
   fetch: () => Promise<SubtitlesFragment[]>
   cleanup: () => void
-  /**
-   * Whether the player is still on the track this fetcher loaded. With `held`, the lines an
-   * earlier `fetch` gave, also whether `fetch` would give the same ones now: YouTube's follow the
-   * AI segmentation switch, and the translated export can have had them parsed again since.
-   */
-  shouldUseSameTrack: (held?: SubtitlesFragment[]) => Promise<boolean>
+  /** Whether the player is still on the track this fetcher loaded. */
+  shouldUseSameTrack: () => Promise<boolean>
   getSourceLanguage: () => string
   hasAvailableSubtitles: () => Promise<boolean>
   hideNativeSubtitles?: () => void
@@ -27,9 +23,4 @@ export interface SubtitlesFetcher {
   restorePlayerCaptions?: () => Promise<void>
   /** The cues are shown as they come: no rule merges or cuts them. */
   isPreSegmented?: () => boolean
-  /**
-   * Pre-segmented cues that AI segmentation, when it is on, recuts all the same: cut to a width
-   * rather than by a person, they can end in the middle of a sentence.
-   */
-  isRecutByAi?: () => boolean
 }

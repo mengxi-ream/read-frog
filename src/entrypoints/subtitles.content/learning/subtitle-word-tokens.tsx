@@ -2,6 +2,7 @@ import { useAtomValue, useSetAtom } from "jotai"
 import { configAtom } from "@/utils/atoms/config"
 import { resolveWordLookupAction } from "@/utils/custom-actions"
 import { cn } from "@/utils/styles/utils"
+import { lineKey } from "@/utils/subtitles/line-key"
 import { displaySubtitleAtom } from "../atoms"
 import { lookUpAtom, subtitleTokensAtom, wordLookupAtom } from "./atoms"
 
@@ -40,7 +41,11 @@ export function SubtitleWordTokens() {
   return (
     // One line per cue: if the next cue reused these word spans, a text selection would move onto
     // its words instead of going with the cue.
-    <span key={cue?.start} ref={clearSelectionWithLine} data-slot="subtitle-line">
+    <span
+      key={cue ? lineKey(cue) : undefined}
+      ref={clearSelectionWithLine}
+      data-slot="subtitle-line"
+    >
       {tokens.map((token, index) =>
         token.isWord ? (
           <span

@@ -1,9 +1,11 @@
+import type { CaptionLine } from "@/utils/subtitles/processor/caption-lines"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
+import { isSameLine, lineKey } from "@/utils/subtitles/line-key"
 import {
   adPlayingAtom,
   currentSubtitleAtom,
-  currentTimeMsAtom,
   noSubtitlesPromptAtom,
+  sourceTrackAtom,
   subtitlesStateAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -25,10 +27,6 @@ function isNoSubtitlesPromptInUse(): boolean {
   return !!subtitlesStore.get(noSubtitlesPromptAtom)?.matches(NO_SUBTITLES_PROMPT_IN_USE_SELECTOR)
 }
 
-function cueIdentityKey(fragment: Pick<SubtitlesFragment, "start" | "end" | "text">): string {
-  return `${fragment.start}\0${fragment.end}\0${fragment.text}`
-}
-
 /** The provider's own translation outranks a machine one. */
 function translationRank(fragment: SubtitlesFragment): number {
   if (fragment.translation === undefined) return 0
@@ -37,12 +35,21 @@ function translationRank(fragment: SubtitlesFragment): number {
 }
 
 /**
- * Holds only *translated* cues. Originals live on sourceTrackAtom; the UI falls back there.
+ * Holds the captions as the video and the transcript both show them: one track, so the two cannot
+ * differ. One rule keeps a line from changing while it is read: while the time is inside the line
+ * under way, nothing of it changes. Once it is over, or the reader is elsewhere, the video and the
+ * transcript go over to what has come meanwhile together.
  */
 export class SubtitlesScheduler {
   private videoElement: HTMLVideoElement
-  private subtitles: SubtitlesFragment[] = []
-  private currentIndex = -1
+  /** Starts with what the transcript loaded before there was a player. */
+  private track: CaptionLine[] = subtitlesStore.get(sourceTrackAtom)
+  /** The same captions cut anew, which take over once the line under way is over. */
+  private nextTrack: CaptionLine[] | null = null
+  /** By `lineKey`, so a translation outlives a new cut, and its own line's absence from one. */
+  private translations = new Map<string, SubtitlesFragment>()
+  /** The line under way, with the translation it shows. */
+  private line: SubtitlesFragment | null = null
   private active = false
   private currentState: StateData = {
     state: "idle",
@@ -56,131 +63,47 @@ export class SubtitlesScheduler {
   }
 
   start() {
-    this.active = true
-    // Sync immediately: timeupdate may not fire while paused / mid-video.
-    this.updateSubtitles(this.videoElement.currentTime)
-    this.updateVisibility()
+    this.show()
   }
 
-  /**
-   * Upsert translated cues by start. New cues are inserted; an existing cue takes the new
-   * translation unless it already has a better one (`translationRank`).
-   */
-  supplementSubtitles(subtitles: SubtitlesFragment[]) {
-    if (subtitles.length === 0) {
-      return
-    }
-
-    const existingMap = new Map(this.subtitles.map((s) => [s.start, s]))
-    let currentSubtitleUpdated = false
-    const previousCurrentStart =
-      this.currentIndex >= 0 ? (this.subtitles[this.currentIndex]?.start ?? null) : null
-
-    for (const newSub of subtitles) {
-      const existing = existingMap.get(newSub.start)
-
-      if (!existing) {
-        this.subtitles.push(newSub)
-        existingMap.set(newSub.start, newSub)
-        continue
-      }
-
-      if (newSub.translation === undefined || translationRank(newSub) < translationRank(existing)) {
-        continue
-      }
-
-      const idx = this.subtitles.findIndex((s) => s.start === existing.start)
-      if (idx >= 0) {
-        this.subtitles[idx] = newSub
-        existingMap.set(existing.start, newSub)
-      }
-
-      if (previousCurrentStart !== null && existing.start === previousCurrentStart) {
-        currentSubtitleUpdated = true
-      }
-    }
-
-    this.subtitles.sort((a, b) => a.start - b.start)
-    this.publishTranslatedTrack()
-    this.updateSubtitles(this.videoElement.currentTime)
-
-    if (currentSubtitleUpdated) {
-      this.updateCurrentSubtitle()
-    }
+  /** The captions, or the same ones cut anew. `now`: the reader asked for it, so it does not wait. */
+  setTrack(track: CaptionLine[], { now = false } = {}) {
+    this.nextTrack = track
+    if (now) this.line = null
+    this.update()
   }
 
-  /**
-   * After AI recut of a window: drop overlapping translated cues, but re-attach translations
-   * whose start+end+text still match a next fragment. Unchanged cues must not be wiped then
-   * skipped forever (coordinator still has them in translatedStarts).
-   */
-  reconcileTranslatedCuesAfterRecut(
-    windowStartMs: number,
-    windowEndMs: number,
-    nextFragments: SubtitlesFragment[],
-  ) {
-    const outside = this.subtitles.filter(
-      (fragment) => fragment.end <= windowStartMs || fragment.start >= windowEndMs,
-    )
-    const overlapping = this.subtitles.filter(
-      (fragment) => fragment.end > windowStartMs && fragment.start < windowEndMs,
-    )
+  /** The lines to translate: of the newest cut, and the one on screen where that one has it not. */
+  getLinesToTranslate(): SubtitlesFragment[] {
+    const newest = this.nextTrack ?? this.track
+    const { line } = this
+    return line && !newest.some((next) => isSameLine(next, line)) ? [line, ...newest] : newest
+  }
 
-    const byIdentity = new Map(
-      overlapping.map((fragment) => [cueIdentityKey(fragment), fragment] as const),
-    )
-    const preserved = nextFragments.flatMap((fragment) => {
-      const previous = byIdentity.get(cueIdentityKey(fragment))
-      if (previous?.translation === undefined) {
-        return []
+  /** Takes translations in, each unless its line already has a better one (`translationRank`). */
+  supplementSubtitles(translated: SubtitlesFragment[]) {
+    for (const line of translated) {
+      const known = this.translations.get(lineKey(line))
+      if (!known || translationRank(line) >= translationRank(known)) {
+        this.translations.set(lineKey(line), line)
       }
-      return [
-        {
-          ...fragment,
-          translation: previous.translation,
-          ...(previous.placeholder && { placeholder: previous.placeholder }),
-        },
-      ]
-    })
-
-    const next = [...outside, ...preserved].sort((a, b) => a.start - b.start)
-    const unchanged =
-      next.length === this.subtitles.length &&
-      next.every((fragment, index) => {
-        const prev = this.subtitles[index]
-        if (!prev) return false
-        return (
-          prev.start === fragment.start &&
-          prev.end === fragment.end &&
-          prev.text === fragment.text &&
-          prev.translation === fragment.translation &&
-          prev.placeholder === fragment.placeholder
-        )
-      })
-    if (unchanged) {
-      return
     }
-
-    this.subtitles = next
-    this.publishTranslatedTrack()
-    // Force re-resolve: index alone may stay stale while the atom still holds a removed cue.
-    this.currentIndex = -1
-    this.updateSubtitles(this.videoElement.currentTime)
-    this.updateCurrentSubtitle()
+    if (this.line && this.line.translation === undefined) this.line = this.translated(this.line)
+    this.publish()
   }
 
   /** Translation holds: every machine translation goes, the one on screen included. */
   removeMachineTranslations() {
-    const kept = this.subtitles.filter((fragment) => fragment.placeholder !== "machine")
-    if (kept.length === this.subtitles.length) {
-      return
+    for (const [key, line] of this.translations) {
+      if (line.placeholder === "machine") this.translations.delete(key)
     }
+    if (this.line?.placeholder === "machine") this.line = this.translated(this.line)
+    this.publish()
+  }
 
-    this.subtitles = kept
-    this.publishTranslatedTrack()
-    this.currentIndex = -1
-    this.updateSubtitles(this.videoElement.currentTime)
-    this.updateCurrentSubtitle()
+  private translated(line: SubtitlesFragment): SubtitlesFragment {
+    const { translation, placeholder } = this.translations.get(lineKey(line)) ?? {}
+    return { ...line, translation, placeholder }
   }
 
   getVideoElement(): HTMLVideoElement {
@@ -204,7 +127,7 @@ export class SubtitlesScheduler {
   show() {
     this.active = true
     // Sync immediately: timeupdate may not fire while paused / mid-video.
-    this.updateSubtitles(this.videoElement.currentTime)
+    this.update()
     this.updateVisibility()
   }
 
@@ -215,8 +138,7 @@ export class SubtitlesScheduler {
 
   /** Force a cue resolve from the live video clock (e.g. after an ad ends). */
   resyncFromVideo() {
-    if (!this.active) return
-    this.updateSubtitles(this.videoElement.currentTime)
+    this.update()
   }
 
   setState(state: SubtitlesState, data?: Omit<StateData, "state">) {
@@ -244,10 +166,12 @@ export class SubtitlesScheduler {
 
   reset() {
     this.setState("idle")
-    this.subtitles = []
-    this.publishTranslatedTrack()
-    this.currentIndex = -1
-    this.updateCurrentSubtitle()
+    this.track = []
+    this.nextTrack = null
+    this.line = null
+    this.translations.clear()
+    subtitlesStore.set(sourceTrackAtom, this.track)
+    this.publish()
   }
 
   private attachListeners() {
@@ -266,59 +190,60 @@ export class SubtitlesScheduler {
   }
 
   private handleTimeUpdate = () => {
-    this.updateSubtitles(this.videoElement.currentTime)
+    this.update()
   }
 
   private handleSeeking = () => {
-    this.updateSubtitles(this.videoElement.currentTime)
+    // The line under way is read again from elsewhere: it can show a better translation now.
+    if (this.line) {
+      this.line = this.translated(this.line)
+      this.publish()
+    }
+    this.update()
   }
 
   private handleMediaChange = () => {
-    this.updateSubtitles(this.videoElement.currentTime)
+    this.update()
   }
 
-  private updateSubtitles(currentTime: number) {
-    const timeMs = currentTime * 1000
+  private update() {
     // HAVE_NOTHING: the video is between media, as on a part switch.
     subtitlesStore.set(videoLoadingAtom, this.videoElement.readyState === 0)
-    // Published whether or not captions are showing: the transcript follows
-    // playback even when the user never turned subtitle translation on. An ad
-    // plays through the same element, so its clock is not the video's.
-    if (!subtitlesStore.get(adPlayingAtom)) {
-      subtitlesStore.set(currentTimeMsAtom, timeMs)
-    }
+    // An ad plays through the same element, so its clock is not the video's.
+    if (subtitlesStore.get(adPlayingAtom)) return
 
-    if (!this.active) {
-      return
-    }
+    const timeMs = Math.round(this.videoElement.currentTime * 1000)
+    const covers = (line: SubtitlesFragment) => line.start <= timeMs && timeMs < line.end
+    const { line, nextTrack } = this
+    const isUnderWay = line !== null && covers(line)
+    // A cut that leaves the line under way as it is changes nothing that is being read.
+    const takesOver =
+      nextTrack !== null && (!isUnderWay || nextTrack.some((next) => isSameLine(next, line)))
+    if (isUnderWay && !takesOver) return
 
-    const subtitle = this.subtitles.find((sub) => sub.start <= timeMs && sub.end > timeMs)
-    const newIndex = subtitle ? this.subtitles.indexOf(subtitle) : -1
-
-    if (newIndex !== this.currentIndex) {
-      this.currentIndex = newIndex
-      this.updateCurrentSubtitle()
+    if (takesOver) {
+      this.track = nextTrack
+      this.nextTrack = null
+      subtitlesStore.set(sourceTrackAtom, this.track)
     }
+    if (!isUnderWay) {
+      const next = this.track.find(covers)
+      this.line = next ? this.translated(next) : null
+    }
+    if (takesOver || this.line !== line) this.publish()
   }
 
-  private publishTranslatedTrack() {
-    subtitlesStore.set(translatedTrackAtom, [...this.subtitles])
-  }
-
-  private updateCurrentSubtitle() {
-    const next = this.currentIndex >= 0 ? (this.subtitles[this.currentIndex] ?? null) : null
-    const shown = subtitlesStore.get(currentSubtitleAtom)
-    // A cue on screen does not switch from its machine translation to the AI's: it plays
-    // out as it is, and shows the AI's the next time. A recut cue is another cue.
-    if (
-      next &&
-      shown?.placeholder === "machine" &&
-      next.placeholder === undefined &&
-      cueIdentityKey(shown) === cueIdentityKey(next)
-    ) {
-      return
-    }
-    subtitlesStore.set(currentSubtitleAtom, next)
+  private publish() {
+    const { line } = this
+    subtitlesStore.set(currentSubtitleAtom, line)
+    subtitlesStore.set(
+      translatedTrackAtom,
+      this.track.flatMap((row) => {
+        // The row of the line under way says what the video does, its translation included.
+        const shown = line && isSameLine(row, line) ? line : this.translated(row)
+        return shown.translation === undefined ? [] : [shown]
+      }),
+    )
   }
 
   private updateState() {

@@ -777,7 +777,7 @@ options:
         pageTranslation: 페이지 전체를 대역 또는 원문 대체 방식으로 번역합니다.
         selectionTranslation: "선택한 텍스트를 번역합니다. 단어 주석의 뜻에도 사용됩니다."
         inputTranslation: 입력창에 쓴 내용을 보내기 전에 번역합니다.
-        videoSubtitles: 동영상 플레이어에 표시되는 자막을 번역합니다.
+        videoSubtitles: 동영상 플레이어에 표시되는 자막을 번역합니다. AI를 선택하면 문장 부호가 없는 자막도 완전한 문장으로 나눕니다.
         noteSuggestion: 선택 번역 후 Notebase에 저장할 만한 단어를 제안합니다.
         chat: "사이드 패널의 채팅에서 페이지에 대한 질문에 답합니다."
     languageDetection:
@@ -2047,9 +2047,14 @@ options:
           off: "끄기"
           manual: "수동"
           auto: "자동"
+      sentenceCut:
+        title: 문장 나누기
+        description: 긴 문장을 여러 줄로 나눌지, 한 문장을 한 줄로 보여줄지 정합니다.
+        short: 짧게
+        whole: 한 문장씩
       aiSegmentation:
         title: AI 스마트 분할
-        description: AI가 자막을 문장 단위로 다시 나눕니다. 번역 응답이 느려집니다. 성능 좋은 LLM이 필요하며, 약한 모델은 줄이 빠지거나 어긋날 수 있습니다.
+        description: 문장 부호가 없어 문장을 구분할 수 없는 자막은 AI가 나눕니다. 비디오 자막에 선택한 AI를 사용합니다.
       wordLookupAction:
         title: 단어 조회 액션
         description: 자막의 단어를 클릭했을 때 실행할 AI 액션입니다. 기본은 사전이며 직접 만든 액션으로 바꿀 수 있습니다.

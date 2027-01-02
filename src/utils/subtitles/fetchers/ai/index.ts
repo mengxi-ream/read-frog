@@ -121,14 +121,6 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     return this.sourceLanguage
   }
 
-  isPreSegmented(): boolean {
-    return true
-  }
-
-  isRecutByAi(): boolean {
-    return true
-  }
-
   async hasAvailableSubtitles(): Promise<boolean> {
     return (await this.createAiSubtitlesContext()) !== null
   }

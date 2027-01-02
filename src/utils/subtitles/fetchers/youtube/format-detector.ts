@@ -1,11 +1,6 @@
 import type { YoutubeTimedText } from "./types"
 
-export type SubtitleFormat =
-  | "animated"
-  | "karaoke"
-  | "karaoke-stylized"
-  | "scrolling-asr"
-  | "standard"
+export type SubtitleFormat = "animated" | "karaoke" | "karaoke-stylized" | "standard"
 
 const ZERO_WIDTH_SPACE_PATTERN = /\u200B/g
 const WHITESPACE_PATTERN = /\s+/g
@@ -106,14 +101,6 @@ function isStylizedKaraokeFormat(events: YoutubeTimedText[]): boolean {
   return false
 }
 
-/**
- * Detect ASR scrolling subtitle format.
- * Feature: events with wWinId and aAppend: 1.
- */
-function isScrollingAsrFormat(events: YoutubeTimedText[]): boolean {
-  return events.some((event) => event.wWinId !== undefined && event.aAppend === 1)
-}
-
 const ANIMATED_DURATION_THRESHOLD_MS = 100
 const ANIMATED_MIN_EVENTS = 50
 const ANIMATED_SHORT_DURATION_RATIO = 0.5
@@ -150,8 +137,6 @@ export function detectFormat(events: YoutubeTimedText[]): SubtitleFormat {
   if (isStylizedKaraokeFormat(events)) return "karaoke-stylized"
 
   if (isKaraokeFormat(events)) return "karaoke"
-
-  if (isScrollingAsrFormat(events)) return "scrolling-asr"
 
   return "standard"
 }

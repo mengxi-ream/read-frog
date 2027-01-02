@@ -4,8 +4,15 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
 import { resolveWordLookupAction } from "@/utils/custom-actions"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
-import { segmentWords } from "@/utils/subtitles/segment-words"
-import { displaySubtitleAtom, sourceLanguageAtom } from "../atoms"
+import { isSameLine } from "@/utils/subtitles/line-key"
+import { findSentenceLines } from "@/utils/subtitles/processor/caption-lines"
+import { getSeparatorBetween, segmentWords } from "@/utils/subtitles/segment-words"
+import {
+  displaySubtitleAtom,
+  sourceLanguageAtom,
+  sourceTrackAtom,
+  translatedTrackAtom,
+} from "../atoms"
 
 /** The word being looked up, by its place in the cue's tokens. The only lookup state. */
 export const wordLookupAtom = atom<{ cueStart: number; index: number } | null>(null)
@@ -27,6 +34,31 @@ export const subtitleTokensAtom = atom((get) =>
   segmentWords(get(displaySubtitleAtom)?.text ?? "", get(sourceLanguageAtom) ?? undefined),
 )
 
+interface Sentence {
+  text: string
+  /** Absent until each of its lines has one. */
+  translation?: string
+}
+
+const joinTexts = (texts: string[]) =>
+  texts.reduce((joined, text) => joined + getSeparatorBetween(joined, text) + text)
+
+/** The whole sentence of the line on screen, which a long one shows only a part of. */
+export const sentenceAtom = atom((get): Sentence | null => {
+  const line = get(displaySubtitleAtom)
+  if (!line) return null
+  const lines = findSentenceLines(get(sourceTrackAtom), line)
+  if (lines.length === 1) return line
+  const translated = get(translatedTrackAtom)
+  const translations = lines.flatMap(
+    (part) => translated.find((other) => isSameLine(other, part))?.translation ?? [],
+  )
+  return {
+    text: joinTexts(lines.map((part) => part.text)),
+    translation: translations.length === lines.length ? joinTexts(translations) : undefined,
+  }
+})
+
 let nextSessionKey = 0
 
 /**
@@ -36,9 +68,10 @@ let nextSessionKey = 0
  */
 export const lookUpAtom = atom(null, (get, set, index: number | null) => {
   const cue = get(displaySubtitleAtom)
+  const sentence = get(sentenceAtom)
   const word = index === null ? undefined : get(subtitleTokensAtom)[index]
   const action = resolveWordLookupAction(get(configAtom))
-  if (!cue || index === null || !word?.isWord || action.enabled === false) {
+  if (!cue || !sentence || index === null || !word?.isWord || action.enabled === false) {
     set(wordLookupAtom, null)
     set(customActionRequestAtom, null)
     return
@@ -50,10 +83,10 @@ export const lookUpAtom = atom(null, (get, set, index: number | null) => {
     actionId: action.id,
     selectionText: word.text,
     cleanSelection: word.text,
-    // The line and its translation, so the card translates the sentence the
-    // same way the subtitles do. A translation equal to the line (same-language
+    // The sentence and its translation, so the card translates it the same way
+    // the subtitles do. A translation equal to the sentence (same-language
     // passthrough) is left out, as the subtitles and transcript do.
-    contextText: [cue.text, cue.translation !== cue.text && cue.translation]
+    contextText: [sentence.text, sentence.translation !== sentence.text && sentence.translation]
       .filter(Boolean)
       .join("\n\n"),
     page: DOCUMENT_PAGE_SOURCE,
@@ -65,7 +98,7 @@ export const lookUpAtom = atom(null, (get, set, index: number | null) => {
       key: `subtitle-word:${nextSessionKey}`,
       text: word.text,
       // The video's words: the page's language says nothing about them.
-      origin: { language: get(sourceLanguageAtom), paragraph: cue.text, pageLanguage: null },
+      origin: { language: get(sourceLanguageAtom), paragraph: sentence.text, pageLanguage: null },
     },
     sessionKey: nextSessionKey,
     rerunNonce: 0,

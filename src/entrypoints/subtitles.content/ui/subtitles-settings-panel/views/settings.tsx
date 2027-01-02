@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { NavigateToSubpage } from "."
 import type {
   SubtitlesDisplayMode,
+  SubtitlesSentenceCut,
   SubtitlesStyle,
   SubtitlesTranslationPosition,
 } from "@/types/config/subtitles"
@@ -17,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { Switch } from "@/components/ui/base-ui/switch"
+import { subtitlesSentenceCutSchema } from "@/types/config/subtitles"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
@@ -96,6 +98,7 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
 
   const displayModeLabel = i18n.t("options.videoSubtitles.style.displayMode.title")
   const translationPositionLabel = i18n.t("options.videoSubtitles.style.translationPosition.title")
+  const sentenceCutLabel = i18n.t("options.videoSubtitles.preference.sentenceCut.title")
 
   return (
     <div className="p-1">
@@ -154,6 +157,30 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
             </Select>
           </SelectRow>
         )}
+
+        <SelectRow label={sentenceCutLabel}>
+          <Select
+            value={config.sentenceCut}
+            onValueChange={(sentenceCut: SubtitlesSentenceCut | null) => {
+              if (sentenceCut) void setConfig({ sentenceCut })
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={sentenceCutLabel} className={SELECT_TRIGGER_CLASS}>
+              <SelectValue>
+                {i18n.t(`options.videoSubtitles.preference.sentenceCut.${config.sentenceCut}`)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent container={portalContainer} className={SELECT_CONTENT_CLASS}>
+              <SelectGroup>
+                {subtitlesSentenceCutSchema.options.map((cut) => (
+                  <SelectItem key={cut} value={cut}>
+                    {i18n.t(`options.videoSubtitles.preference.sentenceCut.${cut}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </SelectRow>
 
         <AutoStartRow />
 

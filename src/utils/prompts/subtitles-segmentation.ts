@@ -1,10 +1,9 @@
 import type { PromptPartChars } from "./prompt-parts"
 import {
-  DEFAULT_SUBTITLES_SEGMENTATION_PROMPT,
-  DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT,
   getTokenCellText,
   INPUT,
-  RECUT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT,
+  SUBTITLES_SEGMENTATION_PROMPT,
+  SUBTITLES_SEGMENTATION_SYSTEM_PROMPT,
 } from "../constants/prompt"
 import { replacePromptTokens } from "./prompt-parts"
 
@@ -15,17 +14,13 @@ export interface SubtitlesSegmentationPromptResult {
 }
 
 export function getSubtitlesSegmentationPrompt(
-  jsonContent: string,
-  { recut = false }: { recut?: boolean } = {},
+  captions: string,
 ): SubtitlesSegmentationPromptResult {
-  const { text, contextChars, contentChars } = replacePromptTokens(
-    DEFAULT_SUBTITLES_SEGMENTATION_PROMPT,
-    [{ token: getTokenCellText(INPUT), value: jsonContent, part: "content" }],
-  )
+  const { text, contextChars, contentChars } = replacePromptTokens(SUBTITLES_SEGMENTATION_PROMPT, [
+    { token: getTokenCellText(INPUT), value: captions, part: "content" },
+  ])
   return {
-    systemPrompt: recut
-      ? RECUT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT
-      : DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT,
+    systemPrompt: SUBTITLES_SEGMENTATION_SYSTEM_PROMPT,
     prompt: text,
     diagnostics: { contextChars, contentChars },
   }

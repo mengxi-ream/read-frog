@@ -5,10 +5,12 @@ import { getLanguageDirection } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
 import { useEffect, useRef } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { WHOLE_SENTENCE_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { SUBTITLE_FONT_FAMILIES } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
 import { isTranslationPending } from "@/utils/subtitles/display-rules"
 import { displaySubtitleAtom, sourceDirectionAtom } from "../atoms"
+import { sentenceAtom } from "../learning/atoms"
 import { SubtitleWordTokens } from "../learning/subtitle-word-tokens"
 import { SubtitlePendingLabel } from "./subtitle-pending-label"
 
@@ -35,10 +37,12 @@ function getTextStyleVars(textStyle: SubtitleTextStyle): CSSProperties {
 export function MainSubtitle({ content, className }: SubtitleLineProps) {
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const direction = useAtomValue(sourceDirectionAtom)
+  const sentence = useAtomValue(sentenceAtom)
 
   return (
     <div
       dir={direction}
+      {...{ [WHOLE_SENTENCE_ATTRIBUTE]: content === undefined ? sentence?.text : undefined }}
       className={cn("subtitles-main text-xl leading-tight", className)}
       style={getTextStyleVars(style.main)}
     >
@@ -58,6 +62,7 @@ export function TranslationSubtitle({
   className,
 }: TranslationSubtitleProps) {
   const subtitle = useAtomValue(displaySubtitleAtom)
+  const sentence = useAtomValue(sentenceAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
   const pending = content === undefined && isTranslationPending(subtitle)
@@ -116,6 +121,9 @@ export function TranslationSubtitle({
       style={textStyleVars}
       dir={getLanguageDirection(lang)}
       lang={lang}
+      {...{
+        [WHOLE_SENTENCE_ATTRIBUTE]: content === undefined ? sentence?.translation : undefined,
+      }}
     >
       {text}
     </div>

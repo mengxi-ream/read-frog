@@ -3,6 +3,7 @@ import type { ViewId } from "./ui/subtitles-settings-panel/views"
 import type { SectionId } from "./ui/subtitles-sidebar/sections"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { AiSubtitlesWaitStart, LoadedAiSubtitles } from "@/utils/subtitles/fetchers"
+import type { CaptionLine } from "@/utils/subtitles/processor/caption-lines"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { getLanguageDirection } from "@read-frog/definitions"
 import { atom, createStore } from "jotai"
@@ -13,8 +14,6 @@ import { ROOT_VIEW } from "./ui/subtitles-settings-panel/views"
 import { DEFAULT_SECTION_ID } from "./ui/subtitles-sidebar/sections"
 
 export const subtitlesStore = createStore()
-
-export const currentTimeMsAtom = atom<number>(0)
 
 /** Keys the summary; null pauses it while navigation clears the previous source. */
 export const currentVideoIdAtom = atom<string | null>(null)
@@ -35,7 +34,7 @@ export const aiSubtitlesWaitAtom = atom<AiSubtitlesWaitStart | null>(null)
 /** The AI subtitles the player has, shown or not; null when it has none. */
 export const aiSubtitlesLoadedAtom = atom<LoadedAiSubtitles | null>(null)
 
-/** Scheduler’s current *translated* cue only (null when no translated cue covers now). */
+/** The line under way, with its translation once it has one (`SubtitlesScheduler`). */
 export const currentSubtitleAtom = atom<SubtitlesFragment | null>(null)
 
 export const sourceLanguageAtom = atom<LanguageTag | null>(null)
@@ -46,31 +45,16 @@ export const sourceDirectionAtom = atom((get) => {
   return language ? getLanguageDirection(language) : "auto"
 })
 
-/** Best original track (baseline or AI-segmented). Read-only for display/coordinator consumers. */
-export const sourceTrackAtom = atom<SubtitlesFragment[]>([])
+/** Every line of the captions, as the video shows them. */
+export const sourceTrackAtom = atom<CaptionLine[]>([])
 
-/** The scheduler's translated cues, for consumers that need the whole track
- * rather than whichever one covers now. */
+/** Those of `sourceTrackAtom` that have a translation, with it. */
 export const translatedTrackAtom = atom<SubtitlesFragment[]>([])
 
-/**
- * Display cue: prefer a translated scheduler cue; otherwise fall back to the source track
- * at the current time (used for original / pending bilingual UI).
- */
-export const displaySubtitleAtom = atom((get): SubtitlesFragment | null => {
-  if (get(adPlayingAtom) || get(videoLoadingAtom)) {
-    return null
-  }
-
-  const timeMs = get(currentTimeMsAtom)
-  const scheduled = get(currentSubtitleAtom)
-  // Only prefer the scheduler cue when it still covers now (guards time/atom desync).
-  if (scheduled && scheduled.start <= timeMs && scheduled.end > timeMs) {
-    return scheduled
-  }
-
-  return get(sourceTrackAtom).find((f) => f.start <= timeMs && f.end > timeMs) ?? null
-})
+/** The line to show: none while an ad plays or the video has no media. */
+export const displaySubtitleAtom = atom((get): SubtitlesFragment | null =>
+  get(adPlayingAtom) || get(videoLoadingAtom) ? null : get(currentSubtitleAtom),
+)
 
 export const subtitlesStateAtom = atom<StateData | null>(null)
 

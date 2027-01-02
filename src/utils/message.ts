@@ -87,6 +87,7 @@ import type { PdfHandoffTarget } from "@/utils/pdf-reader-handoff/viewer-button"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
+import type { WordCut } from "@/utils/subtitles/processor/segmentation-answer"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
 export type SidePanelToggleResult =
@@ -427,10 +428,9 @@ interface ProtocolMap {
   ) => Promise<BackgroundGenerateTextResponse>
   // AI subtitle segmentation
   aiSegmentSubtitles: (data: {
-    jsonContent: string
+    words: string[]
     providerRef: PromptableProviderRef
-    recut?: boolean
-  }) => Promise<string>
+  }) => Promise<WordCut[]>
   // Hosted AI availability. Owned by the background because one response covers
   // every feature and tier — so it can be cached and shared across tabs — and
   // because content scripts cannot read the session storage that cache lives in.

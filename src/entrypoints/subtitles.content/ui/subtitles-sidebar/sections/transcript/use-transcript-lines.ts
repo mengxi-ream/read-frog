@@ -1,12 +1,13 @@
 import type { UseQueryResult } from "@tanstack/react-query"
 import type { TranscriptLine } from "@/utils/subtitles/transcript"
 import { useQuery } from "@tanstack/react-query"
-import { atom, useAtomValue } from "jotai"
+import { useAtomValue } from "jotai"
 import { useMemo } from "react"
-import { buildTranscript, findActiveLine } from "@/utils/subtitles/transcript"
+import { isSameLine } from "@/utils/subtitles/line-key"
+import { buildTranscript } from "@/utils/subtitles/transcript"
 import {
-  currentTimeMsAtom,
   currentVideoIdAtom,
+  displaySubtitleAtom,
   sourceTrackAtom,
   translatedTrackAtom,
 } from "../../../../atoms"
@@ -26,11 +27,12 @@ export function useTranscriptLines(): TranscriptLines {
   const videoId = useAtomValue(currentVideoIdAtom)
 
   const lines = useMemo(() => buildTranscript(source, translated), [source, translated])
-  const activeIndexAtom = useMemo(
-    () => atom((get) => findActiveLine(lines, get(currentTimeMsAtom))),
-    [lines],
+  // The line the video shows, never one worked out from the time: the two could then differ.
+  const shown = useAtomValue(displaySubtitleAtom)
+  const activeIndex = useMemo(
+    () => (shown ? lines.findIndex((line) => isSameLine(line, shown)) : -1),
+    [lines, shown],
   )
-  const activeIndex = useAtomValue(activeIndexAtom)
 
   const query = useQuery({
     queryKey: ["subtitles", "source-track", videoId],
