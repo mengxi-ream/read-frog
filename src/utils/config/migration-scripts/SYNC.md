@@ -429,10 +429,13 @@ gets the new one only when an updated device sends the record whole.
   - The mark goes by field, from the value at each push. A field put back to
     a value older builds read goes without it, and the record unlocks for
     them by itself.
-  - For example, a new Liquid tag `{% audio %}` in an AI action's `layout`
-    passes an older build's check (any string does) but renders wrong there.
-    Raise `CONFIG_SYNC_FORMAT` to 2, and have the AI action kind's
-    `minFormatOf` return 2 for a `layout` that uses the tag.
+  - Format 2 is for such a value: an AI action's `layout` that calls a
+    function (`| call`, `| action`). It passes an older build's check (any
+    string does) but does not compile there. `layoutUsesCalls`
+    (`src/utils/layout-calls/detect.ts`) tells one by its Liquid, without the
+    parser, which is too heavy for code that every page loads. Another new
+    tag or filter needs the next format, with `minFormatOf` returning that
+    one for a `layout` that uses it.
 
 ## Two rules of the contract the engine follows
 

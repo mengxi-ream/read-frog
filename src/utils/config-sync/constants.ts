@@ -12,7 +12,7 @@
  * misread. A record that needs a higher one is kept as it is, with nothing of
  * it pushed, until the build is updated (`isLockedRecord`).
  */
-export const CONFIG_SYNC_FORMAT = 1
+export const CONFIG_SYNC_FORMAT = 2
 
 /** The app whose copy of the settings this extension syncs. */
 export const CONFIG_SYNC_APP = "extension" as const
