@@ -12,6 +12,11 @@ import { typesetTexts } from "./typeset"
 const OUTLINE = 0.12
 /** How far around a passage a click still counts as on it, in the window's pixels. */
 const REACH = 4
+/**
+ * The font size text is measured at, and drawn at too, scaled down to its own: macOS's system font
+ * sets small letters further apart, and a line drawn at its own size would leave its room.
+ */
+const FONT_PX = 100
 
 interface PreparedPatch {
   x: number
@@ -71,14 +76,13 @@ export function releasePicture(prepared: PreparedPicture) {
   else for (const { bitmap } of prepared.patches) bitmap.close()
 }
 
-const fontOf = (weight: number, size: number, targetLanguage: LanguageTag) =>
-  `${weight} ${size}px ${mangaFontFamily(targetLanguage)}`
+const fontOf = (weight: number, targetLanguage: LanguageTag) =>
+  `${weight} ${FONT_PX}px ${mangaFontFamily(targetLanguage)}`
 
 let measureContext: CanvasRenderingContext2D | null = null
 
 /** Measures at one size, and keeps what it measured: a passage is tried at dozens of sizes. */
 function measureIn(targetLanguage: LanguageTag) {
-  const at = 100
   const widths = new Map<string, number>()
   measureContext ??= document.createElement("canvas").getContext("2d")
   const context = measureContext
@@ -87,8 +91,8 @@ function measureIn(targetLanguage: LanguageTag) {
     let width = widths.get(key)
     if (width === undefined) {
       if (!context) return text.length
-      context.font = fontOf(weight, at, targetLanguage)
-      width = context.measureText(text).width / at
+      context.font = fontOf(weight, targetLanguage)
+      width = context.measureText(text).width / FONT_PX
       widths.set(key, width)
     }
     return width
@@ -138,14 +142,16 @@ function drawTranslated(
     context.save()
     context.translate(text.cx, text.cy)
     context.rotate((layout.angle * Math.PI) / 180)
-    context.font = fontOf(text.weight, layout.size, targetLanguage)
+    const scale = layout.size / FONT_PX
+    context.scale(scale, scale)
+    context.font = fontOf(text.weight, targetLanguage)
     context.textAlign = layout.align
     context.fillStyle = text.color
     context.strokeStyle = text.background
-    context.lineWidth = layout.size * OUTLINE
+    context.lineWidth = FONT_PX * OUTLINE
     for (const { text: run, x, y } of layout.runs) {
-      if (text.outline) context.strokeText(run, x, y)
-      context.fillText(run, x, y)
+      if (text.outline) context.strokeText(run, x / scale, y / scale)
+      context.fillText(run, x / scale, y / scale)
     }
     context.restore()
   }
