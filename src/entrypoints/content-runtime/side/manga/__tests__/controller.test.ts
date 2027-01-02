@@ -292,6 +292,15 @@ function layOut(across: number, down: number) {
   })
 }
 
+/** Has the page's elements measure as `change` makes of what they did. */
+function measuring(change: (element: HTMLElement, rect: DOMRect) => DOMRect) {
+  const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+  const measure = rects.getMockImplementation()!
+  rects.mockImplementation(function (this: HTMLElement) {
+    return change(this, measure.call(this))
+  })
+}
+
 /** A chapter on canvases, each showing the picture of `keys`, or nothing yet for null. */
 function canvasChapter(keys: (string | null)[]) {
   document.body.replaceChildren()
@@ -1999,15 +2008,6 @@ describe("a page whose picture the site leaves to the browser", () => {
     picture.dispatchEvent(new Event("load"))
   }
 
-  /** Has the page's elements measure as `change` makes of what they did. */
-  function measuring(change: (element: HTMLElement, rect: DOMRect) => DOMRect) {
-    const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-    const measure = rects.getMockImplementation()!
-    rects.mockImplementation(function (this: HTMLElement) {
-      return change(this, measure.call(this))
-    })
-  }
-
   it("has it once it is one of the next four, and not before manga translation is on", async () => {
     leaveToBrowser(1)
     const controller = await load()
@@ -2372,12 +2372,17 @@ describe("a page whose picture the site's own script puts in as the reader comes
     expect([fetched(), sent()]).toEqual(before)
   })
 
-  it("goes on with what is under way for it, however long its own picture takes", async () => {
+  it.each([
+    ["keeps", () => {}],
+    ["takes off", (page: HTMLElement) => page.removeAttribute("data-src")],
+  ])("goes on with what is under way for it where the site %s its address", async (_, then) => {
     const controller = await read()
     answer({ type: "queued", id: jobOfPage(3), startsAt: Date.now() + 60_000 })
     answer({ type: "working", id: jobOfPage(4) })
-    putIn(3)
-    putIn(4)
+    for (const index of [3, 4]) {
+      putIn(index)
+      then(pages()[index - 1]!)
+    }
     await vi.advanceTimersByTimeAsync(2_000)
     scrollTo(2)
     await vi.advanceTimersByTimeAsync(2_000)
@@ -2422,6 +2427,25 @@ describe("a page whose picture the site's own script puts in as the reader comes
     expect(sent()).toEqual([1, 2, 4, 5])
     await vi.advanceTimersByTimeAsync(3_000)
     expect(sent()).toEqual([1, 2, 4, 5, 6, 7])
+  })
+
+  // A placeholder that is an SVG may be as large as a page, and count as one.
+  it("goes before those after it once its file couldn't be had, also where its placeholder is a page", async () => {
+    for (const page of pages().slice(2)) page.setAttribute("src", "https://manga.example/wait.svg")
+    const lookAt = lookMock.getMockImplementation()!
+    lookMock.mockImplementation((element) =>
+      element.getAttribute("src")?.endsWith(".svg") ? null : lookAt(element),
+    )
+    files.set(3, () => ({ reason: "refused", status: 403 }))
+    await read()
+    expect(sent()).toEqual([1, 2, 4, 5])
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(sent()).toEqual([1, 2, 4, 5])
+    putIn(3)
+    arrive(3)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sent()).toEqual([1, 2, 4, 5, 3, 6, 7])
   })
 
   // A placeholder tells nothing of it.
@@ -2534,6 +2558,57 @@ describe("a page whose picture the site's own script puts in as the reader comes
     expect(fetched()).toEqual([4, 5, 6])
   })
 
+  it("isn't what the site's rule says is no page", async () => {
+    ignoreSources = ["loading.jpg", "/4.jpg"]
+    await read()
+    expect(fetched()).toEqual([3, 5, 6])
+  })
+
+  describe("that the site has loaded besides", () => {
+    /** The site has the picture of page `index` in a place that it hides, too. */
+    function addCopy(index: number) {
+      addPage(index)
+      const copy = pages().at(-1)!
+      copy.style.display = "none"
+      measuring((element, rect) => (element === copy ? new DOMRect() : rect))
+    }
+
+    it("is one of the next four once, in its turn", async () => {
+      chapter(5)
+      leaveToSite(3)
+      addCopy(3)
+      await read(2)
+      expect(sent()).toEqual([2, 3, 4, 5])
+      const priorities = [3, 4, 5].map((index) =>
+        posted.findLast((message) => "priority" in message && message.id === jobOfPage(index)),
+      )
+      expect(priorities).toMatchObject([{ priority: 2 }, { priority: 3 }, { priority: 4 }])
+    })
+
+    it("goes on with what came of that where its file doesn't come", async () => {
+      chapter(3)
+      leaveToSite(3)
+      let fail: (error: Error) => void = () => {}
+      files.set(3, () => new Promise((_, reject) => (fail = reject)))
+      const controller = await read(2)
+      expect([fetched(), sent()]).toEqual([[3], [2]])
+      addCopy(3)
+      pages().at(-1)!.dispatchEvent(new Event("load"))
+      await vi.advanceTimersByTimeAsync(250)
+      expect(sent()).toEqual([2, 3])
+      const job = jobOfPage(3)
+      answer({ type: "working", id: job })
+      putIn(3)
+      arrive(3)
+      await vi.advanceTimersByTimeAsync(250)
+      fail(new Error("The background is gone"))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(cancelled()).not.toContain(job)
+      answer({ type: "result", id: job, result: PAGE_RESULT })
+      expect(statuses(controller).at(-1)).toBe("done")
+    })
+  })
+
   it("goes in its turn with the pages around it that are there", async () => {
     for (const index of [3, 5, 6, 7, 8, 9, 10]) {
       putIn(index)
@@ -2548,18 +2623,38 @@ describe("a page whose picture the site's own script puts in as the reader comes
     expect(cancelled()).toEqual([jobOfPage(6)])
   })
 
-  it("is let go of as the reader jumps past it", async () => {
-    const controller = await read()
+  it.each([
+    ["to a page that is there", 8, [8]],
+    ["to places that the site is still to fill", 8, []],
+    ["past the last page", 11, []],
+  ])("is let go of as the reader jumps past it %s", async (_, to, there) => {
+    await read()
     const waiting = [4, 5].map(jobOfPage)
     for (const id of waiting) answer({ type: "queued", id, startsAt: Date.now() + 60_000 })
-    putIn(8)
-    arrive(8)
+    for (const index of there) {
+      putIn(index)
+      arrive(index)
+    }
     await vi.advanceTimersByTimeAsync(250)
-    scrollTo(8)
+    scrollTo(to)
     await vi.advanceTimersByTimeAsync(500)
     expect(cancelled()).toEqual(expect.arrayContaining(waiting))
-    expect(sent().slice(5)).toEqual([8, 9, 10])
-    expect(statuses(controller).at(-1)).toBe("working")
+    expect(sent().slice(5)).toEqual(there.length > 0 ? [8, 9, 10] : [])
+  })
+
+  // Its site may take a while to have the picture, and a token may come meanwhile.
+  it("goes first as the reader comes to its place, with the next ones after it", async () => {
+    await read()
+    const [third, fourth, fifth] = [3, 4, 5].map(jobOfPage)
+    for (const id of [third!, fourth!, fifth!]) {
+      answer({ type: "queued", id, startsAt: Date.now() + 60_000 })
+    }
+    scrollTo(4)
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(posted).toContainEqual({ type: "priority", id: fourth, priority: 0 })
+    expect(posted).toContainEqual({ type: "priority", id: fifth, priority: 1 })
+    expect(cancelled()).toContain(third)
+    for (const id of [fourth, fifth]) expect(cancelled()).not.toContain(id)
   })
 
   // The site is to put it there any moment, and it would wait for the tokens that the others took.

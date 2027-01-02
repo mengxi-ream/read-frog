@@ -75,8 +75,8 @@ export class LateFile implements MangaPictureFile {
   }
 
   /**
-   * Has it fetched, the first time, and keeps it if it is as large as `isPage` has one. True once
-   * it is here, or is known not to come.
+   * Has it fetched, and keeps it if it is as large as `isPage` has one. Only the first call does,
+   * and it is true once that is over, whatever came. Any other is false.
    */
   async fetch(isPage: (size: Size) => boolean): Promise<boolean> {
     if (this.isAsked) return false
