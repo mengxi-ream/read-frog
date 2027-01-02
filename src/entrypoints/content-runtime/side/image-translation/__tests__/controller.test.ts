@@ -22,6 +22,10 @@ const {
   holdsMock,
   pointerMock,
   buyableMock,
+  showOriginalMock,
+  pointAtMock,
+  flashMock,
+  inViewMock,
 } = vi.hoisted(() => ({
   translateMock:
     vi.fn<
@@ -44,6 +48,11 @@ const {
   pointerMock: vi.fn<() => Point | null>(),
   /** Whether the account can buy credit. */
   buyableMock: vi.fn<() => Promise<boolean>>(),
+  showOriginalMock: vi.fn<(original: boolean) => void>(),
+  pointAtMock: vi.fn<(passage: object | null, isPicked: boolean) => void>(),
+  flashMock: vi.fn<(passages: readonly object[]) => void>(),
+  /** Whether the reader sees the picture. */
+  inViewMock: vi.fn<() => boolean>(),
 }))
 
 vi.mock("../run", () => ({ translateImage: translateMock }))
@@ -67,8 +76,14 @@ vi.mock("../overlay", () => ({
     setResult = () => {}
     align = () => {}
     setBar = () => {}
-    setPeeking = () => {}
+    showOriginal = showOriginalMock
     markPassage = () => {}
+    pointAt = pointAtMock
+    flashPassages = flashMock
+    get isInView() {
+      return inViewMock()
+    }
+    followScroll = () => {}
     destroy = () => {}
     trail = () => false
     toPicture = placeMock
@@ -173,6 +188,9 @@ beforeEach(() => {
   holdsMock.mockReset().mockReturnValue(true)
   pointerMock.mockReset().mockReturnValue(null)
   buyableMock.mockReset().mockResolvedValue(true)
+  pointAtMock.mockReset()
+  flashMock.mockReset()
+  inViewMock.mockReset().mockReturnValue(true)
   planMock.mockReset().mockImplementation(async () => ({ plan: "ultra", askedAt: Date.now() }))
   controller = newController()
 })
@@ -239,6 +257,87 @@ describe("a translation on its way", () => {
     await vi.waitFor(() => expect(bar()?.type).toBe("note"))
     controller.restore(controller.getSnapshot().pictures[0]!.id)
     expect(bar()).toEqual({ type: "done", kind: "standard" })
+  })
+})
+
+describe("the original of a translated picture", () => {
+  const original = () => controller.getSnapshot().pictures[0]!.original
+  const id = () => controller.getSnapshot().pictures[0]!.id
+
+  it.each([
+    ["the kind that was there", "standard", 1],
+    ["the other kind", "advanced", 2],
+  ] as const)("gives way to %s, picked in the bar", async (_, kind, times) => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    translateMock.mockResolvedValueOnce(answered(REDRAWN))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    controller.keepOriginal(id(), true)
+    expect(original()).toBe("kept")
+    expect(showOriginalMock).toHaveBeenLastCalledWith(true)
+
+    controller.startById(id(), kind)
+    await settle()
+    expect(bar()).toEqual({ type: "done", kind })
+    expect(original()).toBeNull()
+    expect(showOriginalMock).toHaveBeenLastCalledWith(false)
+    expect(translateMock).toHaveBeenCalledTimes(times)
+  })
+
+  it("stays while a translation comes in with the shortcut held", async () => {
+    const run = underWay()
+    controller.start(addPicture(), "standard", "context_menu")
+    await started()
+    controller.holdOriginals(true)
+    run.answer(STANDARD)
+    await settle()
+    expect(original()).toBe("held")
+    expect(showOriginalMock).toHaveBeenLastCalledWith(true)
+
+    controller.holdOriginals(false)
+    expect(original()).toBeNull()
+    expect(showOriginalMock).toHaveBeenLastCalledWith(false)
+  })
+
+  it("is there to compare with while the other kind is made, and after that failed", async () => {
+    const isTranslated = () => controller.getSnapshot().isTranslated
+    const [standard, advanced] = [underWay(), underWay()]
+    controller.start(addPicture(), "standard", "context_menu")
+    await started()
+    expect(isTranslated()).toBe(false)
+    standard.answer(STANDARD)
+    await settle()
+    expect(isTranslated()).toBe(true)
+
+    controller.startById(id(), "advanced")
+    expect(bar()?.type).toBe("working")
+    expect(isTranslated()).toBe(true)
+    advanced.fail({ kind: "failed" })
+    await settle()
+    expect(bar()?.type).toBe("note")
+    expect(isTranslated()).toBe(true)
+
+    // The first × closes the note, and the next one takes the translation away.
+    controller.restore(id())
+    expect(isTranslated()).toBe(true)
+    controller.restore(id())
+    expect(isTranslated()).toBe(false)
+  })
+
+  it("has no passages to click", async () => {
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    const click = () =>
+      document.body.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, clientX: 100, clientY: 100, detail: 1 }),
+      )
+    controller.keepOriginal(id(), true)
+    click()
+    expect(controller.getSnapshot().card).toBeNull()
+    controller.keepOriginal(id(), false)
+    click()
+    expect(controller.getSnapshot().card).not.toBeNull()
   })
 })
 
@@ -525,6 +624,133 @@ describe("a click on a translated picture", () => {
   })
 })
 
+describe("the pointer on a translated picture", () => {
+  /** What shows a hand now. */
+  const hands = new Set<Element>()
+  let image: HTMLImageElement
+
+  const point = (x: number, y: number) =>
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y }))
+  const isFramed = () => pointAtMock.mock.lastCall![0] !== null
+
+  beforeEach(async () => {
+    hands.clear()
+    Element.prototype.animate = function (this: Element) {
+      hands.add(this)
+      return { cancel: () => hands.delete(this) } as unknown as Animation
+    }
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    image = addPicture()
+    document.elementsFromPoint = () => [image, document.body]
+    controller.start(image, "standard", "context_menu")
+    await settle()
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "animate")
+  })
+
+  it("shows a hand and a frame just where a click opens the original", () => {
+    point(100, 100)
+    expect([isFramed(), [...hands]]).toEqual([true, [image]])
+    point(300, 200)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+
+    clickOnMock.mockReturnValue(false)
+    point(100, 100)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+  })
+
+  it("shows neither while the original does, nor while the reader picks a picture", () => {
+    point(100, 100)
+    controller.holdOriginals(true)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+    controller.holdOriginals(false)
+    expect([isFramed(), hands.size]).toEqual([true, 1])
+    controller.togglePicking("popup")
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+  })
+
+  it("has the hand on what the site has on top there, and on nothing else", () => {
+    point(100, 100)
+    const link = document.createElement("a")
+    document.body.append(link)
+    document.elementsFromPoint = () => [link, image, document.body]
+    point(101, 100)
+    expect([...hands]).toEqual([link])
+  })
+
+  const leaveFor = (relatedTarget: Element | null, clientX: number, clientY: number) =>
+    window.dispatchEvent(new PointerEvent("pointerout", { relatedTarget, clientX, clientY }))
+
+  // No move is heard from there, nor what is in a closed shadow tree.
+  it.each([
+    ["another window, over this one", null, 100, 100],
+    ["a frame", document.createElement("iframe"), 300, 200],
+    ["a frame in a shadow tree", document.createElement("div"), 300, 200],
+  ])("leaves no frame as it goes into %s", (_name, relatedTarget, x, y) => {
+    point(100, 100)
+    expect(isFramed()).toBe(true)
+    leaveFor(relatedTarget, x, y)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+  })
+
+  it("has a frame on what the page moves under it", () => {
+    point(300, 200)
+    leaveFor(image, 100, 100)
+    expect([isFramed(), hands.size]).toEqual([true, 1])
+  })
+
+  it("leaves no hand on the site's picture once its translation is taken off", () => {
+    point(100, 100)
+    controller.restore(controller.getSnapshot().pictures[0]!.id)
+    expect(hands.size).toBe(0)
+  })
+})
+
+describe("the passages light up", () => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  it("once, when the reader gets to see the translation", async () => {
+    inViewMock.mockReturnValue(false)
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    await frame()
+    expect(flashMock).not.toHaveBeenCalled()
+
+    inViewMock.mockReturnValue(true)
+    for (let i = 0; i < 2; i++) {
+      document.dispatchEvent(new Event("scroll"))
+      await frame()
+    }
+    expect(flashMock).toHaveBeenCalledOnce()
+    expect(flashMock.mock.lastCall![0]).toHaveLength(1)
+  })
+
+  it("after the reader let go of the key that shows the originals", async () => {
+    controller.holdOriginals(true)
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    await frame()
+    expect(flashMock).not.toHaveBeenCalled()
+
+    controller.holdOriginals(false)
+    document.dispatchEvent(new Event("scroll"))
+    await frame()
+    expect(flashMock).toHaveBeenCalledOnce()
+  })
+
+  it("but not on a picture that was drawn again, which has none", async () => {
+    translateMock.mockResolvedValueOnce(answered(REDRAWN))
+    controller.start(addPicture(), "advanced", "context_menu")
+    await settle()
+    await frame()
+    expect(flashMock).not.toHaveBeenCalled()
+  })
+})
+
 it("gives the page back once a translation starts while the reader picks a picture", async () => {
   const siteClick = vi.fn<() => void>()
   document.body.addEventListener("click", siteClick)
@@ -626,6 +852,19 @@ it("leaves no list or original behind as what is drawn goes somewhere else", asy
     card: null,
   })
   Reflect.deleteProperty(document, "fullscreenElement")
+})
+
+it.each([
+  ["ar", "rtl"],
+  ["en", "ltr"],
+] as const)("says which way its translations into %s run", async (targetCode, dir) => {
+  const language = { ...DEFAULT_CONFIG.language, targetCode }
+  controller.gateChanged({ ...DEFAULT_CONFIG, language }, true)
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.start(addPicture(), "standard", "context_menu")
+  await settle()
+  controller.toggleList(controller.getSnapshot().pictures[0]!.id)
+  expect(controller.getSnapshot().list).toMatchObject({ texts: [TEXT], dir })
 })
 
 it("has a place for a dialog that comes after everything was taken off the page", async () => {

@@ -1,5 +1,5 @@
 import type { ErrorAction } from "@/utils/error-action"
-import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { getLanguageDirection, LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { isLLMProviderConfig } from "@read-frog/providers"
 import {
   IconAlertCircle,
@@ -364,6 +364,7 @@ export function TranslationCard({
             <>
               <p
                 key={mutation.data}
+                dir={mutation.variables && getLanguageDirection(mutation.variables.targetLanguage)}
                 className={cn(
                   "animate-in text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap duration-300 fade-in",
                   mutation.variables?.targetLanguage === "ko" && "break-keep",

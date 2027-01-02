@@ -1,17 +1,15 @@
+import type { ImageTranslationInput } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
-import type {
-  ImageTranslationInput,
-  ImageTranslationResult,
-} from "@/utils/image-translation/contract"
 import type {
   ImageTranslationFailure,
   ImageTranslationPortRequest,
+  ImageTranslationResult,
 } from "@/utils/image-translation/protocol"
 import { ORPCError } from "@orpc/client"
 import {
   ImageTranslationPartSchema,
   ImageTranslationPlanRequiredDataSchema,
-} from "@/utils/image-translation/contract"
+} from "@read-frog/api-contract"
 import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { toReadFailure } from "../manga"
@@ -37,16 +35,6 @@ class ImageCallError extends Error {
   constructor(readonly failure: CallFailure) {
     super(`Picture translation failed: ${failure.kind}`)
     this.name = "ImageCallError"
-  }
-}
-
-/** The contract this build is made with doesn't have the procedure yet. */
-interface ImageTranslationClient {
-  imageTranslation: {
-    translate: (
-      input: ImageTranslationInput,
-      options: { signal: AbortSignal },
-    ) => Promise<AsyncIterable<unknown>>
   }
 }
 
@@ -89,8 +77,7 @@ async function ask(
   const uploadMs = ((input.image?.length ?? 0) / SLOWEST_UPLOAD_BYTES_PER_S) * 1000
   let timer = giveUpIn(uploadMs + TIMEOUT_MS[input.kind])
   try {
-    const client = backgroundOrpcClient as unknown as ImageTranslationClient
-    const stream = await client.imageTranslation.translate(input, {
+    const stream = await backgroundOrpcClient.imageTranslation.translate(input, {
       signal: AbortSignal.any([signal, tooLong.signal]),
     })
     clearTimeout(timer)

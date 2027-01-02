@@ -90,6 +90,7 @@ sidePanel:
     stop: "중지"
     retry: "다시 시도"
     stopped: "이 답변을 중지했습니다"
+    scrollLeft: "왼쪽으로 스크롤"
     scrollRight: "오른쪽으로 스크롤"
     plusMenu: "이미지 및 웹 액세스"
     model: "모델"
@@ -626,6 +627,7 @@ options:
         languageDetection: 언어 감지
         pdfTranslation: PDF 번역
         mangaTranslation: 만화 번역
+        imageTranslation: 이미지 번역
         chat: 채팅
     sponsorCta: 빠르고 가성비 좋은 AI 받기
     sponsorCtaIfapi: 첫 충전 +10% · 코드 READFROG
@@ -730,7 +732,6 @@ options:
         jalapenocloud: GLM, DeepSeek, Kimi, Qwen, MiniMax 등의 모델에 OpenAI 호환 방식으로 접근하는 플랫폼
         ifapi: GPT, Claude, Gemini 등 주요 모델을 공식가 대비 최대 90% 할인
         siliconflow: 중국 및 국제 모델을 위한 고성능 추론 플랫폼
-        tensdaq: 혁신적인 경매 AI MaaS 플랫폼으로 시장 수요와 공급에 따라 가격이 결정되어 고비용 고정 요금제를 없앰
         openaiCompatible: OpenAI Chat Completions API와 호환되는 사용자 지정 엔드포인트에 연결
         openResponses: Open Responses API와 호환되는 사용자 지정 엔드포인트에 연결
         deeplx: 비공식 DeepL API
@@ -1035,6 +1036,9 @@ options:
     subtitlesToggle:
       title: 자막 번역
       description: 동영상의 번역 자막을 켜거나 끕니다.
+    original:
+      title: "누르고 있는 동안 원본 보기"
+      description: "누르고 있는 동안 번역된 만화와 이미지가 원본으로 보입니다. 손을 떼면 번역으로 돌아갑니다."
     nodeTranslation:
       title: 호버 번역
       description: 단락에 마우스를 올리거나 길게 누르면 그 단락만 번역합니다.
@@ -1793,7 +1797,7 @@ options:
       title: "이미지 번역"
       buttons:
         title: "이미지에 번역 버튼 표시"
-        description: "번역된 페이지에서 이미지 위에 포인터를 올려 두면 번역 버튼 두 개가 나타납니다."
+        description: "이미지 위에 포인터를 올려 두면 번역 버튼 두 개가 나타납니다."
       hiddenSites:
         title: "버튼을 표시하지 않는 사이트"
         description: "버튼 옆의 ×를 누르면 그 사이트가 여기에 추가됩니다."
@@ -2972,7 +2976,10 @@ manga:
     queued: "대기 중 · 약 $1초"
     failed: "번역하지 못했습니다"
     retry: "다시 시도"
-    holdToPeek: "길게 눌러 원본 보기"
+    original: "원본 보기"
+    translation: "번역으로 돌아가기"
+    orHold: "또는 $1 키를 누르고 있는 동안만 보기"
+    holdNextTime: "다음에는 $1 키를 누르고 있으면 잠깐 볼 수 있습니다"
     cancel: "이 페이지는 번역하지 않기"
     close: "닫기"
     restore: "이 페이지 원본으로"
@@ -3078,7 +3085,6 @@ imageTranslation:
     pages: "매달 이미지와 만화 $1페이지 번역"
     alreadySubscribed: "이미 구독 중이신가요?"
   toast:
-    notice: "번역하는 이미지는 Google로 전송됩니다"
     buttonsHidden:
       title: "이 사이트의 이미지에는 버튼을 표시하지 않습니다"
       description: "설정의 '웹 페이지'에 있는 '이미지 번역'에서 다시 켤 수 있습니다. 이미지를 마우스 오른쪽 버튼으로 클릭하면 계속 번역할 수 있습니다."

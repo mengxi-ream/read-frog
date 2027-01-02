@@ -26,6 +26,25 @@
   display: block !important;
 }
 
+/* Runs the other way than the page's text. `readDirectionAround` says when it gets this. */
+[data-read-frog-align-start] {
+  text-align: start;
+}
+
+/* On an element of the page's, over the rule it has from the page. */
+[data-read-frog-translation-only][data-read-frog-align-start] {
+  text-align: start !important;
+}
+
+/* Code isn't translated, and would run the way of the translation it stands in. In `:where()`, so
+ * that what the page says of its code comes first. */
+:where(
+  [data-read-frog-translation-only] pre:not([dir]),
+  .read-frog-translated-content-wrapper pre:not([dir])
+) {
+  direction: ltr;
+}
+
 .read-frog-translated-inline-content {
   display: inline;
   color: inherit;

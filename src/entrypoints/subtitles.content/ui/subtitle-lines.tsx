@@ -1,14 +1,14 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { CSSProperties } from "react"
 import type { SubtitleTextStyle } from "@/types/config/subtitles"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
 import { useEffect, useRef } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLE_FONT_FAMILIES } from "@/utils/constants/subtitles"
-import { getLanguageDirectionAndLang } from "@/utils/content/language-direction"
 import { cn } from "@/utils/styles/utils"
 import { isTranslationPending } from "@/utils/subtitles/display-rules"
-import { displaySubtitleAtom } from "../atoms"
+import { displaySubtitleAtom, sourceDirectionAtom } from "../atoms"
 import { SubtitleWordTokens } from "../learning/subtitle-word-tokens"
 import { SubtitlePendingLabel } from "./subtitle-pending-label"
 
@@ -34,9 +34,11 @@ function getTextStyleVars(textStyle: SubtitleTextStyle): CSSProperties {
 
 export function MainSubtitle({ content, className }: SubtitleLineProps) {
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
+  const direction = useAtomValue(sourceDirectionAtom)
 
   return (
     <div
+      dir={direction}
       className={cn("subtitles-main text-xl leading-tight", className)}
       style={getTextStyleVars(style.main)}
     >
@@ -60,7 +62,7 @@ export function TranslationSubtitle({
   const language = useAtomValue(configFieldsAtomMap.language)
   const pending = content === undefined && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
-  const { dir, lang } = getLanguageDirectionAndLang(contentLanguage ?? language.targetCode)
+  const lang = contentLanguage ?? language.targetCode
   const textStyleVars = getTextStyleVars(style.translation)
   const lastFrameRef = useRef<{ start?: number; pending: boolean }>({
     start: undefined,
@@ -91,8 +93,6 @@ export function TranslationSubtitle({
         // The pending label deliberately does not take the picked weight: it is a placeholder, not
         // the translation, and inherits whatever the box uses.
         style={{ ...textStyleVars, "--rf-subtitle-font-weight": undefined } as CSSProperties}
-        dir={dir}
-        lang={lang}
         data-pending="true"
         aria-busy="true"
       >
@@ -114,7 +114,7 @@ export function TranslationSubtitle({
         className,
       )}
       style={textStyleVars}
-      dir={dir}
+      dir={getLanguageDirection(lang)}
       lang={lang}
     >
       {text}

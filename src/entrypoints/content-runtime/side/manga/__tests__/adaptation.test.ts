@@ -72,7 +72,6 @@ vi.mock("../overlay", () => ({
   MangaPageOverlay: class {
     readonly barSlot = document.createElement("div")
     hasResult = false
-    isPeeking = false
     constructor(readonly element: Element) {}
     get screenRect() {
       return null
@@ -94,7 +93,7 @@ vi.mock("../overlay", () => ({
     setBar() {}
     setCovered() {}
     setNear() {}
-    setPeeking() {}
+    showOriginal() {}
   },
 }))
 vi.mock("../render", async (importOriginal) => ({
@@ -395,6 +394,7 @@ describe("the question", () => {
       "7.jpg",
     ])
     expect(controller.getSnapshot()).toMatchObject({ available: false, asking: true })
+    expect([...document.images].filter((image) => controller.isAt(image))).toEqual([...framed])
     expect(sent()).toEqual([])
     expect(messages("fetchMangaUsage")).toEqual([])
     expect(messages("keepAdaptedMangaSite")).toEqual([])

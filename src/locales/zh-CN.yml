@@ -90,6 +90,7 @@ sidePanel:
     stop: "停止"
     retry: "重试"
     stopped: "你停止了这个回答"
+    scrollLeft: "向左滚动"
     scrollRight: "向右滚动"
     plusMenu: "图片和联网"
     model: "模型"
@@ -626,6 +627,7 @@ options:
         languageDetection: 语言检测
         pdfTranslation: PDF 翻译
         mangaTranslation: 漫画翻译
+        imageTranslation: 图片翻译
         chat: 对话
     sponsorCta: 获取高速性价比 AI
     sponsorCtaIfapi: 首充加赠 10%，优惠码 READFROG
@@ -730,7 +732,6 @@ options:
         jalapenocloud: OpenAI 兼容的模型平台，提供 GLM、DeepSeek、Kimi、Qwen、MiniMax 等模型
         ifapi: GPT、Claude、Gemini 等主流模型，低至官方价 1 折，国内专线直连
         siliconflow: 面向中国和国际模型的高性能推理平台
-        tensdaq: 革命性竞价 AI MaaS 平台，价格由市场供需决定，告别高成本固定定价
         openaiCompatible: 连接兼容 OpenAI Chat Completions API 的自定义端点
         openResponses: 连接兼容 Open Responses API 的自定义端点
         deeplx: 非官方 DeepL API
@@ -1035,6 +1036,9 @@ options:
     subtitlesToggle:
       title: 字幕翻译
       description: 打开或关闭视频的翻译字幕。
+    original:
+      title: "按住看原图"
+      description: "按住时，翻译好的漫画和图片都显示原图，松开就回来。"
     nodeTranslation:
       title: 悬停翻译
       description: 悬停或长按段落，只翻译这一段。
@@ -1798,7 +1802,7 @@ options:
       title: "图片翻译"
       buttons:
         title: "在图片上显示翻译按钮"
-        description: "网页翻译打开时，鼠标停在图片上，会出来两个翻译按钮。"
+        description: "鼠标停在图片上，会出来两个翻译按钮。"
       hiddenSites:
         title: "不显示按钮的网站"
         description: "点按钮旁边的 ×，那个网站就会加到这里。"
@@ -2977,7 +2981,10 @@ manga:
     queued: "排队中 · 约 $1 秒"
     failed: "没翻成"
     retry: "重试"
-    holdToPeek: "按住看原图"
+    original: "看原图"
+    translation: "回到译文"
+    orHold: "或者按住 $1，松开就回来"
+    holdNextTime: "下次按住 $1，松开就回来"
     cancel: "不翻这一页"
     close: "关闭"
     restore: "这一页看原图"
@@ -3083,7 +3090,6 @@ imageTranslation:
     pages: "每月 $1 张图片和漫画翻译"
     alreadySubscribed: "已经订阅了？"
   toast:
-    notice: "翻译图片时，图片会发给 Google 处理"
     buttonsHidden:
       title: "这个网站的图片上不再显示按钮"
       description: "想再打开，去设置的「网页」里找「图片翻译」。右键图片仍然可以翻译。"

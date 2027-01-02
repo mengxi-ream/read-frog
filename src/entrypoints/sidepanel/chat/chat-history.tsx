@@ -85,7 +85,7 @@ export function ChatHistory({
                   setOpen(false)
                 }}
               >
-                <span className="truncate">
+                <span dir="auto" className="truncate">
                   {conversation.title || i18n.t("sidePanel.chat.newChat")}
                 </span>
                 {conversation.waiting && (

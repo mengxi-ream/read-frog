@@ -71,9 +71,11 @@ function NoteRow({
           onCheckedChange={onCheckedChange}
         />
         <FieldContent className="min-w-0 gap-0.5">
-          <FieldTitle>{primaryValue}</FieldTitle>
+          <FieldTitle dir="auto">{primaryValue}</FieldTitle>
           {secondaryValue && (
-            <FieldDescription className="text-xs">{secondaryValue}</FieldDescription>
+            <FieldDescription dir="auto" className="w-fit text-xs">
+              {secondaryValue}
+            </FieldDescription>
           )}
         </FieldContent>
       </Field>

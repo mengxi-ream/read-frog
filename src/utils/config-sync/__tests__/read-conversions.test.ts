@@ -445,6 +445,112 @@ describe("the conversions v161 registers for Built-in AI's Claude Sonnet 5.5", (
   })
 })
 
+describe("the conversion v165 registers for the models dropped from the lists", () => {
+  const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
+
+  // An extension from before the migration can write the old model at any time, also after the
+  // migration's release.
+  it.each(["2026-12-24T00:00:00.000Z", "2027-02-01T00:00:00.000Z"])(
+    "reads a removed model as its replacement, listed or typed, written on %s",
+    (changedAt) => {
+      const typed = {
+        model: "claude-haiku-5-5",
+        isCustomModel: true,
+        customModel: "Claude-Opus-4-5 ",
+      }
+
+      for (const model of [listed("claude-opus-4-5"), typed]) {
+        const record = {
+          kind: "provider",
+          id: "anthropic-default",
+          data: { model },
+          fieldTimes: { model: changedAt },
+          defaults: { provider: "anthropic", model: listed("claude-haiku-5-5") },
+        }
+
+        expect(readRecordData(record, READ_CONVERSIONS)).toEqual({
+          model: listed("claude-opus-5-5"),
+        })
+      }
+    },
+  )
+
+  it("leaves the same models on hosts that still serve them", () => {
+    const kept = [
+      { provider: "atlascloud", model: listed("qwen/qwen3.5-plus") },
+      { provider: "bedrock", model: listed("us.anthropic.claude-opus-4-5-20251101-v1:0") },
+      {
+        provider: "openai-compatible",
+        model: { model: "use-custom-model", isCustomModel: true, customModel: "claude-opus-4-5" },
+      },
+    ]
+
+    for (const [index, data] of kept.entries()) {
+      const fieldTimes = { model: "2026-12-24T00:00:00.000Z" }
+      const record = { kind: "provider", id: `kept-${index}`, data, fieldTimes }
+      expect(readRecordData(record, READ_CONVERSIONS)).toEqual(data)
+    }
+  })
+})
+
+describe("the conversions v166 registers for Tensdaq providers", () => {
+  // Written long after the migration, by a build from before it.
+  const later = "2027-06-01T00:00:00.000Z"
+  const custom = (customModel: string | null) => ({
+    model: "use-custom-model",
+    isCustomModel: true,
+    customModel,
+  })
+
+  function read(data: Record<string, SyncJson>) {
+    const fieldTimes = Object.fromEntries(Object.keys(data).map((field) => [field, later]))
+    return readRecordData({ kind: "provider", id: "mine", data, fieldTimes }, READ_CONVERSIONS)
+  }
+
+  it("reads one as a Custom Chat Complete provider, whenever it was written", () => {
+    const record = {
+      name: "Tensdaq",
+      provider: "tensdaq",
+      baseURL: "",
+      temperature: 0.3,
+      model: { model: "deepseek-v3.1", isCustomModel: false, customModel: "typed-before" },
+    }
+
+    expect(read(record)).toEqual({
+      name: "Tensdaq",
+      provider: "openai-compatible",
+      baseURL: "https://tensdaq-api.x-aio.com/v1",
+      temperature: 0.3,
+      model: custom("deepseek-v3.1"),
+    })
+  })
+
+  it("reads a model an updated device set as it is, one its user cleared too", () => {
+    for (const model of [custom(" picked "), custom(""), custom(null)]) {
+      expect(read({ provider: "tensdaq", model }).model).toEqual(model)
+    }
+  })
+
+  // v165's conversion goes by the type and the model as well, and comes before this one.
+  it("reads a model v165 removed from another provider's list as the one typed for Tensdaq", () => {
+    for (const removed of ["claude-opus-4-5", "qwen3.5-plus"]) {
+      const model = { model: "deepseek-v3.1", isCustomModel: true, customModel: removed }
+      expect(read({ provider: "tensdaq", model }).model).toEqual(custom(removed))
+      expect(read({ provider: "openai-compatible", model }).model).toEqual(custom(removed))
+    }
+  })
+
+  it("leaves the same model and an empty URL on other providers", () => {
+    const listed = { model: "deepseek-v3.1", isCustomModel: false, customModel: null }
+    for (const data of [
+      { provider: "siliconflow", baseURL: "", model: listed },
+      { provider: "openai-compatible", baseURL: "", model: custom("deepseek-v3.1") },
+    ]) {
+      expect(read(data)).toEqual(data)
+    }
+  })
+})
+
 describe("device migrations", () => {
   it("have names of their own", () => {
     const names = deviceMigrationNames(READ_CONVERSIONS)

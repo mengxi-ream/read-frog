@@ -1,6 +1,7 @@
-import type { MangaUsage } from "@read-frog/api-contract"
+import type { ImageText, ImageTranslationKind, MangaUsage } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { MangaDialog } from "../manga/controller"
+import type { Original } from "../original"
 import type { PictureGate } from "./gate"
 import type { PreparedPicture } from "./render"
 import type { PictureAnswer } from "./run"
@@ -9,13 +10,12 @@ import type { AnalyticsFailureReason, SurfaceByFeature } from "@/types/analytics
 import type { Config } from "@/types/config/config"
 import type { Point } from "@/types/dom"
 import type {
-  ImageText,
-  ImageTranslationKind,
+  ImageTranslationFailure,
   ImageTranslationResult,
-} from "@/utils/image-translation/contract"
-import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
+} from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
-import { storage } from "#imports"
+import { IMAGE_REDRAW_MAX_ASPECT } from "@read-frog/api-contract"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackFeatureUsed } from "@/utils/analytics"
@@ -25,7 +25,6 @@ import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { canBuyCreditPack } from "@/utils/credit-packs"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
-import { IMAGE_REDRAW_MAX_ASPECT } from "@/utils/image-translation/contract"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
@@ -44,10 +43,7 @@ const log = createLogger("image-translation")
 
 export type WayIn = SurfaceByFeature["image_translation"]
 
-const NOTICE_SHOWN_KEY = "local:imageTranslationNoticeShown" as const
-
 export const PICTURE_CONTROLLER_TOAST_IDS = {
-  notice: "picture-notice",
   buttonsHidden: "picture-buttons-hidden",
 } as const
 
@@ -110,7 +106,7 @@ export interface PictureView {
   slot: HTMLElement
   bar: PictureBar
   barOut: boolean
-  peeking: boolean
+  original: Original
   /** The picture has no room for the buttons' names. */
   narrow: boolean
 }
@@ -128,13 +124,20 @@ export interface PicturePassages {
   /** Where its bar is. */
   slot: HTMLElement
   texts: readonly ImageText[]
-  /** The one with a frame around it in the picture, and that frame. */
+  /** Which way the translations run. */
+  dir: "ltr" | "rtl"
+  /** The one the reader picked, and the frame around it in the picture. */
   picked: ImageText | null
   mark: HTMLElement
 }
 
 export interface PictureSnapshot {
   pictures: readonly PictureView[]
+  /**
+   * A picture has a translation, be it while another is made, after that failed, or while the
+   * original shows: the shortcut is bound on it, and a hold ends as it turns false.
+   */
+  isTranslated: boolean
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
   /** What all but the bars is drawn in; null until any of it is wanted, and after a reset. */
@@ -180,8 +183,20 @@ interface Picture {
   lastKind: ImageTranslationKind
   near: boolean
   hovered: boolean
-  peeking: boolean
+  /** The reader turned it back to the original. */
+  keepsOriginal: boolean
   doneAt: number
+  /** Its passages are still to light up, once the reader can see that. */
+  flashes: boolean
+}
+
+/** The passage under the pointer. */
+interface Pointed {
+  picture: Picture
+  text: ImageText
+  /** The site's element there, which the browser takes the cursor from. */
+  element: Element
+  hand: Animation
 }
 
 const HAS_KIND: Record<ImageTranslationKind, readonly Plan[]> = {
@@ -242,6 +257,7 @@ export class PictureController {
   /** The passage whose original the last press closed: the click that comes of it isn't another. */
   private pressClosed: ImageText | null = null
   private surface: Surface | null = null
+  private originalsHeld = false
 
   private watching: AbortController | null = null
   private nearObserver: IntersectionObserver | null = null
@@ -252,6 +268,9 @@ export class PictureController {
   private trailFrame: number | null = null
   private stirredAt = 0
   private pointer: Point | null = null
+  /** False while it is out of the window. */
+  private isPointerHere = true
+  private pointed: Pointed | null = null
   /** Where the button went down. */
   private pressed: Point | null = null
   /** Where the finger or button came up: Firefox on phones moves a click to a link nearby. */
@@ -277,6 +296,7 @@ export class PictureController {
       id: picture.id,
       slot: picture.overlay.barSlot,
       texts: picture.shown?.result.type === "translated" ? picture.shown.result.texts : [],
+      dir: getLanguageDirection(this.targetLanguage),
       picked,
       mark: picture.overlay.passageMark,
     })
@@ -284,10 +304,18 @@ export class PictureController {
       pictures: [...this.pictures.values()].flatMap((picture) => {
         const bar = barOf(picture)
         if (!bar) return []
-        const { id, overlay, peeking, image } = picture
+        const { id, overlay, image } = picture
         const narrow = image.getBoundingClientRect().width < NARROW_PX
-        return { id, slot: overlay.barSlot, bar, barOut: this.isBarOut(picture), peeking, narrow }
+        return {
+          id,
+          slot: overlay.barSlot,
+          bar,
+          barOut: this.isBarOut(picture),
+          original: this.originalOf(picture),
+          narrow,
+        }
       }),
+      isTranslated: [...this.pictures.values()].some(({ shown }) => shown !== null),
       hasButtons: this.hasButtons,
       surface: this.surface,
       plan: this.plan,
@@ -303,19 +331,30 @@ export class PictureController {
     for (const picture of this.pictures.values()) {
       const bar = barOf(picture)
       picture.overlay.setBar(!bar ? "none" : this.isBarOut(picture) ? "out" : "waiting")
+    }
+    this.updatePointed()
+    this.markPassages()
+    if (this.closeTop) window.addEventListener("keydown", this.onKeyDown, { capture: true })
+    else window.removeEventListener("keydown", this.onKeyDown, { capture: true })
+    this.snapshot = this.takeSnapshot()
+    for (const listener of this.listeners) listener()
+  }
+
+  /** Puts the frames around the passage the reader picked, and the one the pointer is on. */
+  private markPassages() {
+    for (const picture of this.pictures.values()) {
       const picked = [this.card, this.list].map((open) => {
         if (open?.picture !== picture) return null
         return "text" in open ? open.text : open.picked
       })
       const text = picked[0] ?? picked[1]
       const prepared = picture.shown?.prepared
-      const isMarked = text && prepared?.kind === "standard"
-      picture.overlay.markPassage(isMarked ? passageBox(prepared, text) : null)
+      const boxOf = (marked: ImageText | null | undefined) =>
+        marked && prepared?.kind === "standard" ? passageBox(prepared, marked) : null
+      picture.overlay.markPassage(boxOf(text))
+      const under = this.pointed?.picture === picture ? this.pointed.text : null
+      picture.overlay.pointAt(boxOf(under), under !== null && under === text)
     }
-    if (this.closeTop) window.addEventListener("keydown", this.onKeyDown, { capture: true })
-    else window.removeEventListener("keydown", this.onKeyDown, { capture: true })
-    this.snapshot = this.takeSnapshot()
-    for (const listener of this.listeners) listener()
   }
 
   /** What is opened next goes where this picture is seen. */
@@ -377,7 +416,6 @@ export class PictureController {
     return (
       isPhoneOrTabletBrowser() ||
       picture.hovered ||
-      picture.peeking ||
       this.list?.picture === picture ||
       Date.now() - picture.doneAt < JUST_DONE_MS
     )
@@ -442,8 +480,9 @@ export class PictureController {
       lastKind: "standard",
       near: true,
       hovered: true,
-      peeking: false,
+      keepsOriginal: false,
       doneAt: 0,
+      flashes: false,
     }
     this.pictures.set(image, picture)
     this.watch()
@@ -578,6 +617,7 @@ export class PictureController {
     if (picture.run?.kind === kind) return
     if (picture.shown?.kind === kind && !picture.run) {
       this.setNote(picture, null)
+      this.keepOriginal(picture.id, false)
       this.emit()
       return
     }
@@ -617,7 +657,6 @@ export class PictureController {
       this.refuse(picture, run, kind, plan)
       return
     }
-    void this.showNoticeOnce()
 
     const answer: PictureAnswer = await translateImage(
       picture.image,
@@ -672,9 +711,13 @@ export class PictureController {
     picture.shown = { kind: run.kind, result, prepared }
     picture.doneAt = Date.now()
     this.closePassages(picture)
-    picture.overlay.setPeeking(false)
+    picture.keepsOriginal = false
+    picture.overlay.showOriginal(this.originalsHeld)
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
+    picture.flashes = true
+    // In a tab the reader has left, the next frame comes as they are back.
+    this.scheduleAlign(true)
     // Nothing is written on it: the list is all there is to see.
     if (isTooDense(prepared)) {
       this.follow(picture.image)
@@ -789,24 +832,27 @@ export class PictureController {
     this.emit()
   }
 
-  peek(id: string, on: boolean) {
+  /** The bar's eye: the site's own picture shows until the reader wants the translation back. */
+  keepOriginal(id: string, keep: boolean) {
     const picture = this.find(id)
-    if (!picture || picture.peeking === on) return
-    picture.peeking = on
-    picture.overlay.setPeeking(on)
+    if (!picture || picture.keepsOriginal === keep) return
+    picture.keepsOriginal = keep
+    picture.overlay.showOriginal(this.originalOf(picture) !== null)
     this.emit()
   }
 
-  private async showNoticeOnce() {
-    // Toasts are on the page: over a site's dialog, it is for the next picture.
-    if (this.surface?.holder) return
-    if (await storage.getItem<boolean>(NOTICE_SHOWN_KEY)) return
-    await storage.setItem(NOTICE_SHOWN_KEY, true)
-    toastManager.add({
-      id: PICTURE_CONTROLLER_TOAST_IDS.notice,
-      type: "info",
-      title: i18n.t("imageTranslation.toast.notice"),
-    })
+  /** While the shortcut is held, every picture shows as the site has it. */
+  holdOriginals = (held: boolean) => {
+    this.originalsHeld = held
+    for (const picture of this.pictures.values()) {
+      picture.overlay.showOriginal(this.originalOf(picture) !== null)
+    }
+    this.emit()
+  }
+
+  private originalOf({ keepsOriginal }: Picture): Original {
+    if (keepsOriginal) return "kept"
+    return this.originalsHeld ? "held" : null
   }
 
   // ---------------------------------------------------------------- the plan and the dialogs
@@ -944,13 +990,41 @@ export class PictureController {
 
   private passageUnder(point: Point) {
     for (const picture of this.pictures.values()) {
-      const { shown, overlay, image, peeking, near } = picture
-      if (shown?.kind !== "standard" || peeking || !near) continue
+      const { shown, overlay, image, near } = picture
+      if (shown?.kind !== "standard" || this.originalOf(picture) || !near) continue
       const place = overlay.toPicture(point)
       const text = place && passageAt(shown.prepared, place)
       if (text && isClickOn(image, point)) return { picture, text }
     }
     return null
+  }
+
+  /** Finds the passage a click would open where the pointer is, and shows a hand on it. */
+  private updatePointed() {
+    const { pointer, pointed } = this
+    const isOn = pointer && this.isPointerHere && !this.picking
+    const found = isOn ? this.passageUnder(pointer) : null
+    const element = found ? elementsAt(pointer!)[0] : undefined
+    if (!found || !element) {
+      pointed?.hand.cancel()
+      this.pointed = null
+      return
+    }
+    if (element === pointed?.element) {
+      this.pointed = { ...pointed, ...found }
+      return
+    }
+    pointed?.hand.cancel()
+    // Not a style of the site's element, which its scripts would hear of, and an editor save.
+    const hand = element.animate({ cursor: ["pointer", "pointer"] }, { fill: "forwards" })
+    this.pointed = { ...found, element, hand }
+  }
+
+  /** The pointer moved, or the page under it. */
+  private followPointer() {
+    const text = this.pointed?.text
+    this.updatePointed()
+    if (this.pointed?.text !== text) this.markPassages()
   }
 
   private onClick = (event: MouseEvent) => {
@@ -1054,6 +1128,7 @@ export class PictureController {
     const passive = { capture: true, passive: true, signal }
     window.addEventListener("click", this.onClick, { capture: true, signal })
     window.addEventListener("pointermove", this.onPointerMove, passive)
+    window.addEventListener("pointerout", this.onPointerOut, passive)
     window.addEventListener(
       "pointerdown",
       ({ clientX, clientY }) => {
@@ -1143,7 +1218,20 @@ export class PictureController {
   private onPointerMove = ({ clientX, clientY, pointerType }: PointerEvent) => {
     if (pointerType === "touch") return
     this.pointer = { x: clientX, y: clientY }
+    this.isPointerHere = true
     this.updateHover()
+    this.followPointer()
+  }
+
+  /**
+   * Tells where the pointer is now too, with no move after it where that is in a frame, or where
+   * the page moved under a pointer that rests.
+   */
+  private onPointerOut = ({ clientX, clientY, pointerType, relatedTarget }: PointerEvent) => {
+    if (pointerType === "touch") return
+    this.pointer = { x: clientX, y: clientY }
+    this.isPointerHere = relatedTarget !== null
+    this.followPointer()
   }
 
   private updateHover() {
@@ -1175,7 +1263,19 @@ export class PictureController {
         if (all) overlay.align(true)
         else overlay.followScroll()
       }
+      for (const picture of this.pictures.values()) this.flash(picture)
+      this.followPointer()
     })
+  }
+
+  /** Shows that the passages can be clicked: on a phone, where no pointer finds that, too. */
+  private flash(picture: Picture) {
+    const { shown, overlay } = picture
+    if (!picture.flashes || !shown || this.originalOf(picture) || !overlay.isInView) return
+    picture.flashes = false
+    const { prepared } = shown
+    if (prepared.kind === "advanced" || isTooDense(prepared)) return
+    overlay.flashPassages(prepared.texts.map((text) => passageBox(prepared, text)))
   }
 
   /** Something on the page moves without a scroll, such as a slider: goes along until it is still. */
@@ -1198,7 +1298,7 @@ export class PictureController {
 
   /** Passages were set anew: the frame around one may have to grow or shrink. */
   private onFit() {
-    if (this.card || this.list) queueMicrotask(() => this.emit())
+    if (this.card || this.list || this.pointed) queueMicrotask(() => this.emit())
   }
 }
 

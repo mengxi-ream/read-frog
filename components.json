@@ -11,6 +11,7 @@
     "prefix": ""
   },
   "iconLibrary": "tabler",
+  "rtl": true,
   "aliases": {
     "components": "src/components",
     "utils": "@/utils/styles/utils",

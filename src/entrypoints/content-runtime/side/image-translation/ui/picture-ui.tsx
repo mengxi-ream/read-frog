@@ -6,6 +6,7 @@ import { useTheme } from "@/components/providers/theme-provider"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { applyTheme } from "@/utils/theme"
 import { TranslationDialog } from "../../manga/ui/manga-dialog"
+import { useOriginalShortcut } from "../../original"
 import { KindMenu } from "./kind-menu"
 import { PassageCard, PassageList, PassageSheet } from "./passages"
 import { PickLayer } from "./pick-layer"
@@ -27,6 +28,7 @@ export function PictureUi({ controller }: { controller: PictureController }) {
   useLayoutEffect(() => {
     if (root) applyTheme(root, theme)
   }, [root, theme])
+  useOriginalShortcut(snapshot.isTranslated, controller.holdOriginals)
   const overlays = (
     <>
       <PassageCard card={card} onClose={controller.closeCard} />

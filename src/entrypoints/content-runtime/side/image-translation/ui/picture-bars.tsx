@@ -1,6 +1,6 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { ReactElement } from "react"
 import type { PictureController, PictureSnapshot, PictureView } from "../controller"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import {
   IconAlertTriangle,
   IconInfoCircle,
@@ -16,7 +16,12 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/b
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { applyTheme } from "@/utils/theme"
-import { BarSurface, PeekButton, TOOLBAR_BUTTON, ToolbarDivider } from "../../manga/ui/page-bars"
+import {
+  BarSurface,
+  OriginalButton,
+  TOOLBAR_BUTTON,
+  ToolbarDivider,
+} from "../../manga/ui/page-bars"
 import { KindExplanation, KindIcon, kindName, KindPlanMark, KINDS } from "./kind"
 import { LIST_BUTTON_ATTRIBUTE } from "./passages"
 import { useSurface } from "./use-surface"
@@ -42,13 +47,12 @@ export function PictureBars({ controller, snapshot }: Omit<BarProps, "picture">)
 function PictureBarPortal(props: BarProps) {
   const { controller, picture, snapshot } = props
   const { theme } = useTheme()
-  const { id, slot, bar, barOut, peeking, narrow } = picture
+  const { id, slot, bar, barOut, narrow } = picture
   useLayoutEffect(() => applyTheme(slot, theme), [slot, theme])
   // How wide it is goes by all of these.
   const look = JSON.stringify([bar, narrow, snapshot.plan])
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `look` is a re-run trigger, not a value the effect reads
   useLayoutEffect(() => controller.barDrawn(id), [controller, id, look])
-  const isOut = barOut || peeking
   return createPortal(
     <div
       data-testid="picture-bar"
@@ -56,7 +60,7 @@ function PictureBarPortal(props: BarProps) {
       className={cn(
         // A phone may have no room for all of a line, and what is at its end closes the bar.
         "pointer-events-auto w-max max-w-[calc(100vw-8px)] shrink-0 transition-opacity duration-300",
-        !isOut &&
+        !barOut &&
           "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100",
       )}
       onPointerEnter={() => controller.barEntered(id)}
@@ -241,12 +245,16 @@ function DoneBar({
   snapshot,
   kind,
 }: BarProps & { kind: ImageTranslationKind }) {
-  const { id, peeking } = picture
+  const { id, original } = picture
   const hasList = snapshot.list?.id === id
   const surface = useSurface()
   return (
     <>
-      <PeekButton peeking={peeking} onPeek={(on) => controller.peek(id, on)} container={surface} />
+      <OriginalButton
+        original={original}
+        onKeep={(keep) => controller.keepOriginal(id, keep)}
+        container={surface}
+      />
       <ToolbarDivider />
       <span className="flex h-7 min-w-0 items-center px-1">
         <span className="flex min-w-0 items-center rounded-md bg-muted p-0.5">

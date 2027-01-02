@@ -58,15 +58,16 @@ describe("the number in a picture's name", () => {
 })
 
 describe("the addresses of two pictures", () => {
-  const PAGE = "a.example/c1/Zm9v/1.webp?w=800&v=2"
+  const PAGE = "i1.example/c1/Zm9v/1.webp?w=800&v=2"
 
   it.each([
-    ["one in a folder of its own", "a.example/c1/YmFy/3.webp?w=800&v=2", true],
-    ["one on another of a site's numbered servers", "a.example/c1/Zm9v/2.webp?w=640&v=3", true],
+    ["one in a folder of its own", "i1.example/c1/YmFy/3.webp?w=800&v=2", true],
+    ["one on another of a site's numbered servers", "i2.example/c1/Zm9v/2.webp?w=800&v=2", true],
+    ["one of another size", "i1.example/c1/Zm9v/2.webp?w=640&v=2", true],
     ["one of another site", "b.example/c1/YmFy/3.webp?w=800&v=2", false],
-    ["one of another depth", "a.example/c1/3.webp?w=800&v=2", false],
-    ["one of another type", "a.example/c1/YmFy/3.gif?w=800&v=2", false],
-    ["one with other parameters", "a.example/c1/YmFy/3.webp?w=800", false],
+    ["one of another depth", "i1.example/c1/3.webp?w=800&v=2", false],
+    ["one of another type", "i1.example/c1/YmFy/3.gif?w=800&v=2", false],
+    ["one with other parameters", "i1.example/c1/YmFy/3.webp?w=800", false],
   ])("are made alike or not: %s", (_, other, alike) => {
     expect(areAlike(at(PAGE), at(other))).toBe(alike)
   })

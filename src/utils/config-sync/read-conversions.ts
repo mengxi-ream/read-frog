@@ -4,6 +4,12 @@ import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v
 import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
 import { REPLACEMENTS as V160_REPLACEMENTS } from "@/utils/config/migration-scripts/v159-to-v160"
 import { moveProviderId, moveProviderIdList } from "@/utils/config/migration-scripts/v160-to-v161"
+import { REPLACEMENTS as V165_REPLACEMENTS } from "@/utils/config/migration-scripts/v164-to-v165"
+import {
+  TENSDAQ_MODELS,
+  toCustomModel,
+  toTensdaqBaseURL,
+} from "@/utils/config/migration-scripts/v165-to-v166"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -41,9 +47,10 @@ export interface ReadConversion {
   /**
    * The value as this build reads it; undefined for no value. `record` is the
    * record as the cloud has it, every field as written, with this build's
-   * defaults under it for a fixed record (`ConvertedRecord`): a conversion may go by its id, by a field that never
-   * changes once the record is made (a provider's type), and by the old
-   * value; not by another field that can.
+   * defaults under it for a fixed record (`ConvertedRecord`): a conversion may
+   * go by its id, by a provider's type, which no user changes but a migration
+   * may have (SYNC.md, "Changing a provider's type"), and by the old value;
+   * not by another field that can change.
    */
   convert: (value: SyncJson, record: ConvertedRecord) => SyncJson | undefined
 }
@@ -164,7 +171,45 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
         ? [...value, "imageTranslation"]
         : value,
   },
+  // v164-to-v165: Anthropic's Claude Opus 4.5 and Alibaba's Qwen3.5 Plus, shut down in January
+  // 2027, by the migration's own frozen table. No releasedAt, as for v149.
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => moveOffRemovedModel(value, record, V165_REPLACEMENTS),
+  },
+  // v165-to-v166: a Tensdaq provider became a Custom Chat Complete one. No releasedAt: this build
+  // has no Tensdaq type to read one as, whenever it was written.
+  {
+    kind: "provider",
+    field: "provider",
+    convert: (value) => (value === "tensdaq" ? "openai-compatible" : value),
+  },
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => (isTensdaqModel(value, record) ? toCustomModel(value) : value),
+  },
+  {
+    kind: "provider",
+    field: "baseURL",
+    convert: (value, record) =>
+      record.data.provider === "tensdaq" ? toTensdaqBaseURL(value) : value,
+  },
 ]
+
+// The cloud merges field by field, so a model of Tensdaq's can be under the new type too: an
+// updated device sent the record whole, and one not updated then changed its model.
+function isTensdaqModel(value: SyncJson, record: ConvertedRecord): boolean {
+  const type = record.data.provider
+  if (type === "tensdaq") return true
+  return (
+    type === "openai-compatible" &&
+    isJsonObject(value) &&
+    typeof value.model === "string" &&
+    TENSDAQ_MODELS.includes(value.model)
+  )
+}
 
 // A provider's model read the way a migration that moves it off removed models rewrites it:
 // a typed custom model that names one goes back onto the list, and a listed one is replaced.

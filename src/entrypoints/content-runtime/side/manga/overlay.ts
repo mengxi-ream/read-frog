@@ -113,6 +113,9 @@ const HOST_CSS = `
   left: 0;
   width: 100%;
 }
+.rf-bands[data-original] > canvas {
+  visibility: hidden;
+}
 .rf-bar-slot {
   position: sticky;
   width: 100%;
@@ -143,6 +146,25 @@ const HOST_CSS = `
   border-radius: 2px;
   background: color-mix(in oklab, var(--rf-accent) 10%, transparent);
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--rf-accent) 60%, transparent);
+}
+.rf-passage.rf-pointed {
+  transition: opacity 120ms ease-out;
+}
+.rf-passage.rf-pointed[data-idle] {
+  opacity: 0;
+}
+.rf-passage.rf-pointed[data-picked] {
+  visibility: hidden;
+}
+.rf-flash > .rf-passage {
+  animation: rf-flash 900ms ease-in-out both;
+}
+.rf-bands[data-original] > .rf-flash {
+  visibility: hidden;
+}
+@keyframes rf-flash {
+  0%, 100% { opacity: 0; }
+  30%, 60% { opacity: 1; }
 }
 @media print {
   :host {
@@ -364,10 +386,11 @@ export class PictureOverlay<Prepared extends Size> {
   protected pageSize = { width: 0, height: 0 }
   private near = true
   private covered = false
-  private peeking = false
   private framed = false
   protected visible = false
   protected barState: "none" | "waiting" | "out" = "none"
+  /** Whether something of the site's hid the picture as the bar was last placed. */
+  protected isHiddenBySite = false
   /**
    * Whether the drawing goes beside the picture, or in what `holder` finds; once false, it goes to
    * the end of <body> for good.
@@ -456,13 +479,9 @@ export class PictureOverlay<Prepared extends Size> {
     else if (this.barState === "none") this.bar.host.remove()
   }
 
-  setPeeking(peeking: boolean) {
-    this.peeking = peeking
-    this.bands.style.visibility = peeking ? "hidden" : ""
-  }
-
-  get isPeeking() {
-    return this.peeking
+  /** Whether the site's own picture shows instead of the drawing. */
+  showOriginal(original: boolean) {
+    this.bands.toggleAttribute("data-original", original)
   }
 
   /**
@@ -527,6 +546,7 @@ export class PictureOverlay<Prepared extends Size> {
     }
     const place = placeForBar(this.element, seen, size, zIndex, container, this.isLayer)
     this.bar.setZIndex(place.zIndex)
+    this.isHiddenBySite = place.covered
     this.barSlot.style.visibility = place.covered ? "hidden" : ""
     // Scrolled with the page, the browser holds the bar at the window's top without a jolt. A
     // page in a pane, or fixed, is followed, and its bar put where that comes to. It leaves the

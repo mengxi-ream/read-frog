@@ -90,6 +90,7 @@ sidePanel:
     stop: "Dừng"
     retry: "Thử lại"
     stopped: "Bạn đã dừng câu trả lời này"
+    scrollLeft: "Cuộn sang trái"
     scrollRight: "Cuộn sang phải"
     plusMenu: "Hình ảnh và truy cập web"
     model: "Mô hình"
@@ -626,6 +627,7 @@ options:
         languageDetection: Phát hiện ngôn ngữ
         pdfTranslation: Dịch PDF
         mangaTranslation: Dịch manga
+        imageTranslation: Dịch ảnh
         chat: Trò chuyện
     sponsorCta: Nhận AI nhanh, tiết kiệm chi phí
     sponsorCtaIfapi: Tặng thêm 10% với mã READFROG
@@ -730,7 +732,6 @@ options:
         jalapenocloud: Nền tảng tương thích OpenAI cho các mô hình như GLM, DeepSeek, Kimi, Qwen và MiniMax
         ifapi: GPT, Claude, Gemini và nhiều mô hình khác, chỉ từ 10% giá chính thức
         siliconflow: Nền tảng suy luận hiệu suất cao cho các mô hình Trung Quốc và quốc tế
-        tensdaq: Nền tảng MaaS đấu giá AI cách mạng với giá thị trường, loại bỏ giá cố định cao
         openaiCompatible: Kết nối với endpoint tùy chỉnh tương thích với OpenAI Chat Completions API
         openResponses: Kết nối với endpoint tùy chỉnh tương thích với Open Responses API
         deeplx: API DeepL không chính thức
@@ -1035,6 +1036,9 @@ options:
     subtitlesToggle:
       title: Dịch phụ đề
       description: Bật hoặc tắt phụ đề đã dịch của video.
+    original:
+      title: "Nhấn giữ để xem bản gốc"
+      description: "Trong khi bạn nhấn giữ, các trang manga và hình ảnh đã dịch sẽ hiện bản gốc."
     nodeTranslation:
       title: Dịch khi di chuột
       description: Di chuột hoặc nhấn giữ một đoạn để chỉ dịch đoạn đó.
@@ -1793,7 +1797,7 @@ options:
       title: "Ảnh"
       buttons:
         title: "Nút trên ảnh"
-        description: "Trên trang đã dịch, để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
+        description: "Để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
       hiddenSites:
         title: "Trang web không hiện nút"
         description: "Dấu × cạnh các nút sẽ thêm trang web vào đây."
@@ -2972,7 +2976,10 @@ manga:
     queued: "Đang chờ · khoảng $1 giây"
     failed: "Chưa dịch được"
     retry: "Thử lại"
-    holdToPeek: "Nhấn giữ để xem bản gốc"
+    original: "Xem bản gốc"
+    translation: "Trở lại bản dịch"
+    orHold: "Hoặc nhấn giữ $1, thả ra để trở lại"
+    holdNextTime: "Lần sau, nhấn giữ $1, thả ra để trở lại"
     cancel: "Không dịch trang này"
     close: "Đóng"
     restore: "Xem bản gốc của trang này"
@@ -3078,7 +3085,6 @@ imageTranslation:
     pages: "$1 ảnh và trang manga mỗi tháng"
     alreadySubscribed: "Bạn đã đăng ký rồi?"
   toast:
-    notice: "Ảnh bạn dịch được gửi đến Google để dịch"
     buttonsHidden:
       title: "Ảnh trên trang web này sẽ không còn hiện nút"
       description: "Bật lại trong Cài đặt, mục Trang web. Bạn vẫn dịch được ảnh bằng cách nhấp chuột phải."

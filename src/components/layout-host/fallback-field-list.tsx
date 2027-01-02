@@ -32,7 +32,10 @@ export function FallbackFieldList({ outputSchema, value, status }: FallbackField
                 <span className="truncate">{field.name}</span>
               </div>
             </div>
-            <div className="text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+            <div
+              dir="auto"
+              className="text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap"
+            >
               {pending ? "…" : display === undefined ? "—" : String(display)}
             </div>
           </div>
