@@ -1,3 +1,4 @@
+import type { DirectionAround } from "../translation-attributes"
 import {
   MARK_ATTRIBUTES,
   SPINNER_CLASS,
@@ -133,9 +134,12 @@ export interface TranslationOnlySwapRecord {
 
 export interface TranslationOnlyAnchorState {
   anchor: HTMLElement
-  // Attribute values before we touched the anchor (dir/lang/marker), restored
-  // guardedly when the last swap is undone.
+  // Attribute values before we touched the anchor, restored guardedly when the
+  // last swap is undone.
   attributeAdjustments: { name: string; previousValue: string | null }[]
+  // How the page's own text runs here. Kept, as the anchor's style says how the
+  // translation does from the moment `dir` is set.
+  directionAround?: DirectionAround
   swaps: TranslationOnlySwapRecord[]
   // Set only on a virtual-paragraph anchor: the Text cuts that turned the
   // container's blank-line paragraphs into per-unit runs. Rejoined when the

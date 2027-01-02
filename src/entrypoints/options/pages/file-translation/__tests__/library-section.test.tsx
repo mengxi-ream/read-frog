@@ -127,9 +127,9 @@ describe("the Ebooks card's actions", () => {
     renderActions()
 
     expect(await screen.findByText("Read last")).toBeInTheDocument()
-    expect(
-      screen.getByText("Jane Austen · options.ebooks.library.progress(42)"),
-    ).toBeInTheDocument()
+    expect(screen.getByText("Jane Austen").parentElement).toHaveTextContent(
+      "Jane Austen · options.ebooks.library.progress(42)",
+    )
     expect(screen.getByRole("link", { name: "options.ebooks.library.continue" })).toHaveAttribute(
       "href",
       "https://www.readfrog.app/ebooks/last",

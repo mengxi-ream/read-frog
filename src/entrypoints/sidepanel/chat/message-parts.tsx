@@ -338,7 +338,9 @@ function SourceList({ sources }: { sources: ChatWebSource[] }) {
             title={source.url}
             className="flex min-w-0 flex-col text-muted-foreground hover:text-foreground"
           >
-            <span className="truncate text-foreground">{source.title || source.url}</span>
+            <span dir="auto" className="max-w-full self-start truncate text-foreground">
+              {source.title || source.url}
+            </span>
             <span className="truncate">{siteOf(source.url) ?? source.url}</span>
           </a>
         </li>
@@ -426,7 +428,9 @@ function StepItem({ row }: { row: StepRow }) {
       {detail ? (
         <TraceCollapsible>
           <TraceCollapsibleTrigger className={TRIGGER_CLASS_NAME}>{line}</TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>{detail}</TraceCollapsibleContent>
+          <TraceCollapsibleContent dir="auto" className={DETAIL_CLASS_NAME}>
+            {detail}
+          </TraceCollapsibleContent>
         </TraceCollapsible>
       ) : (
         line
@@ -555,7 +559,7 @@ export function CompactionMarker({ data }: { data: ChatCompactionData }) {
             </MarkerContent>
           </TraceCollapsibleTrigger>
         </Marker>
-        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
+        <TraceCollapsibleContent dir="auto" className={DETAIL_CLASS_NAME}>
           {data.summary}
         </TraceCollapsibleContent>
       </TraceCollapsible>
@@ -587,7 +591,9 @@ function PageTag({ page }: { page: ChatPageContext }) {
       className={TAG_CLASS_NAME}
     >
       <IconFileText />
-      <span className="truncate">{page.title || page.url}</span>
+      <span dir="auto" className="truncate">
+        {page.title || page.url}
+      </span>
     </a>
   )
 }
@@ -618,9 +624,14 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
         <ul className="flex flex-col items-end gap-1 text-sm leading-normal">
           {items.map(({ text, shown, sentence }, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- a sent message's highlights never change
-            <li key={index} className="max-w-full truncate" title={sentence || text}>
+            <li key={index} dir="auto" className="max-w-full truncate" title={sentence || text}>
               <span className="font-medium">{text}</span>
-              {shown && <span className="text-muted-foreground"> · {shown}</span>}
+              {shown && (
+                <span className="text-muted-foreground">
+                  {" · "}
+                  <bdi>{shown}</bdi>
+                </span>
+              )}
             </li>
           ))}
           {omitted > 0 && (
@@ -666,7 +677,9 @@ export function MessageContext({
       {selection && (
         <p className="flex max-w-[85%] min-w-0 gap-1.5 self-end rounded-md bg-muted/70 px-2 py-1 text-sm leading-normal text-muted-foreground">
           <IconQuote className="mt-0.5 size-3.5 shrink-0" />
-          <span className="line-clamp-2 min-w-0 break-words">{selection.text}</span>
+          <span dir="auto" className="line-clamp-2 min-w-0 break-words">
+            {selection.text}
+          </span>
         </p>
       )}
     </>

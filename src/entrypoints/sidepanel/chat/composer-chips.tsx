@@ -74,6 +74,7 @@ function Chip({
       </span>
       <AttachmentContent className={compact ? "hidden" : undefined}>
         <AttachmentTitle
+          dir="auto"
           className={cn("leading-normal font-normal", state === "idle" && "text-muted-foreground")}
           title={titleOnChip ? undefined : title}
         >
@@ -149,17 +150,22 @@ function HighlightsChip({
           {highlights.map((highlight) => (
             <li key={highlight.id} className={LIST_ROW_CLASS_NAME}>
               <span
-                className="min-w-0 flex-1 truncate"
+                dir="auto"
+                className="min-w-0 truncate"
                 title={highlight.sentence || highlight.text}
               >
                 <span className="font-medium">{highlight.text}</span>
                 {highlight.shown && (
-                  <span className="text-muted-foreground"> · {highlight.shown}</span>
+                  <span className="text-muted-foreground">
+                    {" · "}
+                    <bdi>{highlight.shown}</bdi>
+                  </span>
                 )}
               </span>
               <Button
                 variant="ghost-secondary"
                 size="icon-xs"
+                className="ms-auto"
                 aria-label={i18n.t("sidePanel.chat.context.detachHighlight", [highlight.text])}
                 title={i18n.t("sidePanel.chat.context.detachHighlight", [highlight.text])}
                 onClick={() => onLeaveOut(highlight.id)}
