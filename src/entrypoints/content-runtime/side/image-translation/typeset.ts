@@ -1,4 +1,4 @@
-import type { ImageText } from "@/utils/image-translation/contract"
+import type { ImageText } from "@read-frog/api-contract"
 import { columnCells, lineTokens } from "../manga/typeset"
 
 // Sets each passage's translation where its original stood, from what the server says of it: its
