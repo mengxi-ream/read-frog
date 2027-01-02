@@ -149,7 +149,6 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
 
   const reset = () => {
     pipeline.reset()
-    spoken.stop()
     spoken = createSpokenWords(original)
     clearWords()
     isTranslated = false

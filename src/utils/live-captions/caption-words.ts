@@ -7,10 +7,8 @@ const MAX_WAIT_MS = 1_500
 /** More than fills the lines on screen, for a box that is put up in the middle of captions. */
 const MAX_WORDS = 120
 
-/** The recognizer hardly ever changes its mind about text it has left alone this long. */
-export const SETTLE_MS = 200
-/** How long after the first words of an empty box text is shown before it has settled. */
-export const OPENING_MS = 2_000
+/** How long a word may still be corrected. The recognizer hardly ever changes its mind after a second. */
+export const CORRECTABLE_MS = 1_500
 
 export interface CaptionWord {
   /** Higher than that of every word before it, and never used again. */
@@ -75,7 +73,8 @@ export function createWordQueue(onChange: () => void): WordQueue {
       const hasGap = isApart ? !startsWide && !endsWide : text !== text.trimStart()
       isApart = false
       const pieces = splitIntoWords(trimmed.replace(SPACE_BETWEEN_WIDE_PATTERN, ""))
-      if (before && hasGap && !(startsWide && endsWide)) pieces[0] = ` ${pieces[0]}`
+      if (before && hasGap && before === before.trimEnd() && !(startsWide && endsWide))
+        pieces[0] = ` ${pieces[0]}`
       // A queue that was empty lets its first word out at once, not two.
       if (shown === words.length) {
         releasedAt = Math.max(releasedAt, Date.now() - WORD_INTERVAL_MS)
@@ -124,8 +123,8 @@ function getCommonLength(a: string, b: string): number {
 }
 
 /**
- * Turns what a recognizer hears, which it rewrites as it goes, into words that stay. Text waits
- * until it has settled; only the first words of an empty box do not, and those may still change.
+ * Turns what a recognizer hears, which it rewrites as it goes, into words on screen. They are shown
+ * as soon as they are heard and corrected while they are new; older ones stay as they are.
  */
 export function createSpokenWords(queue: WordQueue) {
   /** The utterance as heard last, and when each character of it came to be what it is. */
@@ -133,71 +132,44 @@ export function createSpokenWords(queue: WordQueue) {
   let heardAt: number[] = []
   /** The start of it that is in the queue. */
   let given = 0
-  /** The start of it that is not taken back. */
-  let settled = 0
-  let openingEndsAt = 0
-  let timer: ReturnType<typeof setTimeout> | undefined
 
   const isInsideWord = (index: number) =>
     IN_WORD_PATTERN.test(heard[index - 1] ?? "") && IN_WORD_PATTERN.test(heard[index] ?? "")
-
-  const give = (end: number) => {
-    // The space goes with the word after it.
-    const length = heard.slice(0, end).trimEnd().length
-    if (length <= given) return
-    queue.append(heard.slice(given, length))
-    given = length
-  }
-
-  const giveSettled = () => {
-    clearTimeout(timer)
-    const now = Date.now()
-    const unsettled = heardAt.findIndex((at) => now - at < SETTLE_MS)
-    let length = unsettled < 0 ? heard.length : unsettled
-    while (isInsideWord(length)) length--
-    settled = Math.max(settled, length)
-    give(now < openingEndsAt ? heard.length : settled)
-    if (unsettled >= 0) timer = setTimeout(giveSettled, heardAt[unsettled]! + SETTLE_MS - now)
-  }
 
   const hear = (text: string) => {
     const next = text.trim().replace(SPACE_BETWEEN_WIDE_PATTERN, "")
     const common = getCommonLength(heard, next)
     const now = Date.now()
+    const isCorrectable = common >= given || now - heardAt[common]! < CORRECTABLE_MS
+    heard = next
     heardAt = Array.from({ length: next.length }, (_, index) =>
       index < common ? heardAt[index]! : now,
     )
-    const shown = given
-    heard = next
-    if (common >= given) return
-    if (common >= settled) {
-      queue.retract(shown - common)
-      given = common
-      return
+    if (common < given) {
+      if (isCorrectable) {
+        queue.retract(given - common)
+        given = common
+        // Taken back to its start, it is still apart from the utterance before.
+        if (given === 0) queue.separate()
+      } else {
+        // What is there stays, and the rest goes on after it.
+        given = Math.min(given, heard.length)
+        while (isInsideWord(given)) given++
+      }
     }
-    // Changed after it was let out for good: what is there stays, and the rest goes on after it.
-    given = Math.min(given, heard.length)
-    while (isInsideWord(given)) given++
-    settled = given
+    queue.append(heard.slice(given))
+    given = heard.length
   }
 
   return {
     /** @param event A transcript of the whole utterance so far; a final one ends the utterance. */
     handleEvent({ kind, text }: { kind: "partial" | "final"; text: string }) {
-      if (queue.words().length === 0) openingEndsAt = Date.now() + OPENING_MS
       hear(text)
-      if (kind === "partial") {
-        giveSettled()
-        return
-      }
-      clearTimeout(timer)
-      give(heard.length)
+      if (kind === "partial") return
       heard = ""
       heardAt = []
       given = 0
-      settled = 0
       queue.separate()
     },
-    stop: () => clearTimeout(timer),
   }
 }

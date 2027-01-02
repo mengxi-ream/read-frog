@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
+  CORRECTABLE_MS,
   createSpokenWords,
   createWordQueue,
-  OPENING_MS,
-  SETTLE_MS,
   WORD_INTERVAL_MS,
 } from "../caption-words"
 
@@ -107,69 +106,61 @@ describe("createSpokenWords", () => {
       text,
       hear: (said: string) => spoken.handleEvent({ kind: "partial", text: said }),
       finish: (said: string) => spoken.handleEvent({ kind: "final", text: said }),
-      /** Gets past the first words, which are shown at once. */
-      greet: () => {
-        spoken.handleEvent({ kind: "final", text: "Hello." })
-        pass(OPENING_MS)
-      },
     }
   }
 
-  it("shows the first words of an empty box at once, and corrects them", () => {
+  it("shows words as soon as they are heard, and corrects them", () => {
     const { text, hear } = speak()
     hear("of the str")
     pass(WORD_INTERVAL_MS * 3)
     expect(text()).toBe("of the str")
+    hear("of the strongback")
+    pass(WORD_INTERVAL_MS * 3)
+    expect(text()).toBe("of the strongback")
     hear("Of the Strongback")
     pass(WORD_INTERVAL_MS * 3)
     expect(text()).toBe("Of the Strongback")
   })
 
-  it("waits until later words have settled, and then leaves them", () => {
-    const { text, hear, greet } = speak()
-    greet()
-    hear("we see")
-    pass(SETTLE_MS - 1)
-    expect(text()).toBe("Hello.")
-    hear("we saw the cl")
-    pass(SETTLE_MS - 100)
-    // Only "we" has been the same for long enough.
-    expect(text()).toBe("Hello. we")
-    hear("we saw the clamps")
-    pass(SETTLE_MS + WORD_INTERVAL_MS * 4)
-    expect(text()).toBe("Hello. we saw the clamps")
-  })
-
-  it("does not cut a word that is still growing", () => {
-    const { text, hear, greet } = speak()
-    greet()
-    hear("the strong")
-    pass(SETTLE_MS - 10)
-    hear("the strongback")
-    pass(20)
-    expect(text()).toBe("Hello. the")
-  })
-
-  it("never takes back what has settled", () => {
-    const { text, hear, finish, greet } = speak()
-    greet()
+  it("corrects only what is new", () => {
+    const { text, hear, finish } = speak()
     hear("one tue three")
-    pass(SETTLE_MS + 200)
+    pass(CORRECTABLE_MS)
     hear("one two three four")
-    pass(SETTLE_MS + 200)
-    expect(text()).toBe("Hello. one tue three four")
-    finish("one two three four five.")
     pass(200)
-    expect(text()).toBe("Hello. one tue three four five.")
+    expect(text()).toBe("one tue three four")
+    finish("one two three for five.")
+    pass(200)
+    expect(text()).toBe("one tue three for five.")
+  })
+
+  it("leaves the utterances before as they are", () => {
+    const { text, hear, finish } = speak()
+    finish("Hello.")
+    hear("we see")
+    pass(200)
+    hear("we saw")
+    pass(200)
+    expect(text()).toBe("Hello. we saw")
+  })
+
+  it("keeps an utterance apart from the one before when its first word is corrected", () => {
+    const { queue, hear, finish } = speak()
+    finish("Hello.")
+    hear("one")
+    pass(200)
+    hear("One")
+    pass(200)
+    const shown = queue.words().map((word) => word.text)
+    expect(shown.join("")).toBe("Hello. One")
   })
 
   it("lets the rest of an utterance out when it is final", () => {
-    const { text, hear, finish, greet } = speak()
-    greet()
+    const { text, hear, finish } = speak()
     hear("all of")
     finish("all of it.")
     pass(WORD_INTERVAL_MS * 3)
-    expect(text()).toBe("Hello. all of it.")
+    expect(text()).toBe("all of it.")
   })
 
   it("keeps the spaces of Chinese out", () => {
