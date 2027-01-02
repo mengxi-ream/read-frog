@@ -29,9 +29,10 @@ interface NamingContext {
   /** The languages the person reads. */
   readers: readonly LanguageTag[]
   /**
-   * What the language around a short piece counts for. It can `decide`, also where the words of the
-   * piece do not fit it, or only `suggest`, unless they speak against it. Or it is `ignored`, and
-   * nothing but the words count.
+   * What the languages around a piece count for, where it is in letters that several languages
+   * share and too short to be named alone. They can `decide`, also where its words do not fit them,
+   * or only `suggest`, unless its words speak against them, or be `ignored`. For Chinese
+   * characters, regional entries (pt-PT) and longer pieces, the profile counts whatever this says.
    */
   surroundings: "decide" | "suggest" | "ignored"
 }
@@ -51,7 +52,7 @@ function nameSharedLetters(
         surroundings === "decide" || !isFar(rankLanguages(part.text), language, part)
       return isBelieved ? language : null
     }
-    // Or nothing around it tells, as for a lone English line on a Chinese page. A language the
+    // Or nothing around it counts, as for a lone English line on a Chinese page. A language the
     // person reads is believed when it fits; franc's own guess is not.
     const ranking = rankLanguages(part.text)
     return readersHere.find((tag) => isClose(ranking, tag, part)) ?? null

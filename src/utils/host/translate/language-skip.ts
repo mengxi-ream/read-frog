@@ -9,7 +9,8 @@ import { cutIntoParts } from "@/utils/text-languages/text-parts"
  * target language or together with the languages they told page translation to skip.
  *
  * `isAskedFor`: the person pointed at this paragraph. Nothing tells them why it stays as it is, so
- * its own words have to say that they can read it.
+ * its own words have to say that they can read it, as far as `surroundings` goes: 東京都 on a page
+ * in Japanese still counts as Japanese.
  */
 export async function getLanguageSkipReason(
   text: string,
@@ -23,8 +24,8 @@ export async function getLanguageSkipReason(
 
   const parts = cutIntoParts(text)
   const judge = (profile: LanguageProfile, { isPartOfIt }: { isPartOfIt: boolean }) => {
-    // An app's first few posts are too little to be noticed beside its menu, and text that was not
-    // read cannot be: there, the languages of the page say less about a text.
+    // An app's first few posts are too little to be noticed beside its menu, and text that is not
+    // found may never have been read: there, the languages of the page say less about a text.
     const isNoticed = isPartOfIt && profile.hasEnoughText
     const surroundings = isAskedFor ? "ignored" : isNoticed ? "decide" : "suggest"
     const paragraph = nameParts(parts, { profile, readers, surroundings })

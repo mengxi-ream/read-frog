@@ -274,8 +274,10 @@ export async function detectPageLanguages(
 }
 
 /**
- * The languages of the part of the page that this text stands in. Null for text that came after the
- * page was read, and for what no read has: the title, or the end of a very long page.
+ * The languages of the part of the page that this text stands in. Null when neither part holds the
+ * text, which does not mean that it is new: no read has the title, the options of a SELECT, a PRE
+ * beside other content or the end of a very long page. And a paragraph comes here without its
+ * hidden words and its formulas, which the read may have.
  */
 export async function getLanguagesAround(
   { main, rest }: PageLanguages,
@@ -340,7 +342,7 @@ export function getPageLanguages(): Promise<PageLanguages> {
 /** A page that keeps changing is read no more often than this. */
 const MIN_MS_BETWEEN_READS = 500
 
-/** For a paragraph the last read has not seen. Those that come in the meantime share the read. */
+/** For a paragraph not found in the last read. Those that come in the meantime share the read. */
 export function readPageAgain(): Promise<PageLanguages> {
   const sinceLastRead = performance.now() - (latestRead?.startedAt ?? 0)
   nextRead ??= sleep(Math.max(0, MIN_MS_BETWEEN_READS - sinceLastRead)).then(() => {
