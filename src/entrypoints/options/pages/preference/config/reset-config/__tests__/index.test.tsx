@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { configAtom } from "@/utils/atoms/config"
 import { buildFreshDefaultConfig, CONFIG_STORAGE_KEY } from "@/utils/constants/config"
+import { readPhoneVisibility, writePhoneVisibility } from "@/utils/control-visibility"
 import { ResetConfigItem } from ".."
 
 const { calls, stored, syncActive, writes } = vi.hoisted(() => {
@@ -102,6 +103,26 @@ describe("ResetConfigItem", () => {
     await waitFor(() => expect(calls).toContain("write"))
     const written = writes[0] as Config
     expect(written.selectionToolbar.customActions).toEqual([])
+  })
+
+  it("shows again what this phone had hidden", async () => {
+    const userAgent = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0")
+    const hidden = { visible: false, hiddenSites: ["*.example.com"] }
+    await writePhoneVisibility({ floatingButton: hidden, selectionToolbar: hidden })
+    const { confirm } = await reset()
+
+    fireEvent.click(confirm)
+
+    const shown = { visible: true, hiddenSites: [] }
+    await waitFor(async () =>
+      expect(await readPhoneVisibility()).toEqual({
+        floatingButton: shown,
+        selectionToolbar: shown,
+      }),
+    )
+    userAgent.mockRestore()
   })
 
   // Left out, they would come back from the user's other browsers through

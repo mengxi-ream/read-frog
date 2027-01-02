@@ -1,7 +1,9 @@
+import { RootStyles } from "@/utils/dom/root-styles"
+
 // The styles a page gets for annotations: a ::highlight() rule for the marks
 // and a ladder of line-heights the glosses can ask for. Both go in the host
 // document (and the shadow root of an annotated block that sits in one)
-// through adoptedStyleSheets, as the translation preset styles do,
+// as a style sheet of ours, as the translation preset styles do,
 // never as inline styles: page translation's mutation observer watches
 // `style` on host blocks, and a data attribute is not a record it sees.
 
@@ -45,26 +47,23 @@ export function buildAnnotationDocumentCss(): string {
   return rules.join("\n")
 }
 
-let documentSheet: CSSStyleSheet | null = null
+const documentStyles = new RootStyles(buildAnnotationDocumentCss)
 
 /**
  * Into the document, or into the shadow root an annotated block sits in: the
  * document's styles stop at a shadow root, marks and line-heights alike.
  */
 export function ensureAnnotationDocumentStyles(root: Document | ShadowRoot = document): void {
-  if (!documentSheet) {
-    documentSheet = new CSSStyleSheet()
-    documentSheet.replaceSync(buildAnnotationDocumentCss())
-  }
-  if (!root.adoptedStyleSheets.includes(documentSheet)) {
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, documentSheet]
-  }
+  documentStyles.addTo(root)
 }
 
 export function removeAnnotationDocumentStyles(root: Document | ShadowRoot = document): void {
-  if (!documentSheet) return
-  root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => sheet !== documentSheet)
+  documentStyles.removeFrom(root)
 }
+
+const FINGER_BUTTON_PX = 30
+/** How far the finger's remove button reaches past where it is placed. */
+export const FINGER_BUTTON_END_PX = 26
 
 /**
  * The layer's own styles, in its shadow root. The gloss takes the block's
@@ -80,6 +79,11 @@ export const LAYER_CSS = `
   height: 0;
   pointer-events: none;
   font: ${GLOSS_FONT_PX}px/${GLOSS_LINE_PX}px system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+/* The page's selection would end in a meaning its handle is dragged onto, and be lost. */
+.layer.touch {
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* A box of known size, never drawn: its client rect tells how much a zoom or
    a scale on an ancestor magnifies the layer (see layer.ts). Above the host,
@@ -235,6 +239,17 @@ export const LAYER_CSS = `
 .x:focus-visible {
   opacity: 1;
   pointer-events: auto;
+}
+/* For a finger, bigger than the lines leave room for: it is out for one annotation at a time. */
+.touch .x {
+  width: ${FINGER_BUTTON_PX}px;
+  height: ${FINGER_BUTTON_PX}px;
+  margin: -8px 0 0 ${FINGER_BUTTON_END_PX - FINGER_BUTTON_PX}px;
+  border-radius: 15px;
+}
+.touch .x svg {
+  width: 12px;
+  height: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
   .sk { animation: none; }

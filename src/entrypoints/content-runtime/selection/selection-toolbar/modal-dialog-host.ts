@@ -36,7 +36,7 @@ export interface ModalDialogHostSlotCalibration {
 }
 
 export interface ModalDialogHostController {
-  placeForRanges: (ranges: SelectionRangeSnapshot[]) => boolean
+  placeForRanges: (ranges: SelectionRangeSnapshot[], textBox?: Element | null) => boolean
   restore: () => void
   dispose: () => void
 }
@@ -109,7 +109,11 @@ function collectMutationObserverTargets(dialog: HTMLElement) {
   return targets
 }
 
-export function findSelectionModalDialog(ranges: SelectionRangeSnapshot[]) {
+/** `textBox`: the one the text is selected in, for which Firefox can give no ranges. */
+export function findSelectionModalDialog(
+  ranges: SelectionRangeSnapshot[],
+  textBox: Element | null = null,
+) {
   const boundaryNodes = new Set<Node>()
 
   for (const range of ranges) {
@@ -118,7 +122,7 @@ export function findSelectionModalDialog(ranges: SelectionRangeSnapshot[]) {
   }
 
   if (boundaryNodes.size === 0) {
-    return null
+    return textBox && findNearestModalDialog(textBox)
   }
 
   let resolvedDialog: HTMLElement | null = null
@@ -341,12 +345,12 @@ export function createModalDialogHostController(host: HTMLElement): ModalDialogH
     }
   }
 
-  const placeForRanges = (ranges: SelectionRangeSnapshot[]) => {
+  const placeForRanges = (ranges: SelectionRangeSnapshot[], textBox: Element | null = null) => {
     if (disposed) {
       return false
     }
 
-    const dialog = findSelectionModalDialog(ranges)
+    const dialog = findSelectionModalDialog(ranges, textBox)
     if (!dialog) {
       restore()
       return false

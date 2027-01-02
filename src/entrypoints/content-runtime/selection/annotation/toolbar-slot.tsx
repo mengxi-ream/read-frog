@@ -17,10 +17,11 @@ import { isSelectionToolbarOpenAtom, selectionSessionAtom } from "../selection-t
 import { ShortcutTooltipLabel } from "../selection-toolbar/shortcut-hint"
 import { useAnnotation } from "./provider"
 
-// The toolbar's leftmost slot: the pen, and the switch into annotation mode
-// that slides out beside it. The slot sits outside the box the toolbar is
-// measured and placed by, so opening it moves nothing: the bar's one chrome
-// element (see the toolbar) extends its left edge over the slot instead.
+// The toolbar's leftmost slot: the pen, and on a computer the switch into
+// annotation mode that slides out beside it (a phone has that in the "more"
+// menu, and a frame on it nowhere). The slot sits outside the box the toolbar is measured and placed by,
+// so opening it moves nothing: the bar's one chrome element (see the toolbar)
+// extends its left edge over the slot instead.
 
 /** The open slot's width: the switch with a little room either side. */
 export const ANNOTATE_REVEAL_WIDTH_PX = 36
@@ -81,7 +82,7 @@ export function useAnnotateReveal(toolbarRef: RefObject<HTMLElement | null>, vis
 }
 
 /** The pen: annotates the selection and closes the toolbar. */
-export function AnnotateButton({ onPointerEnter }: { onPointerEnter: () => void }) {
+export function AnnotateButton({ onPointerEnter }: { onPointerEnter?: () => void }) {
   const { annotate } = useAnnotation()
   const { annotation } = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const session = useAtomValue(selectionSessionAtom)
@@ -122,8 +123,8 @@ export function AnnotateButton({ onPointerEnter }: { onPointerEnter: () => void 
 }
 
 /**
- * The switch into annotation mode, in the slot that opens at the toolbar's left
- * edge. Its tooltip shows the mode's key, the way in without the toolbar.
+ * On a computer, the switch into annotation mode, in the slot that opens at the
+ * toolbar's left edge. Its tooltip shows the mode's key, the way in without the toolbar.
  */
 export function AnnotateReveal({ open }: { open: boolean }) {
   const { mode, setMode } = useAnnotation()

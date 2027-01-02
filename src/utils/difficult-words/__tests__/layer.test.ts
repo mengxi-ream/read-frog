@@ -3,6 +3,7 @@ import type { DocumentLayerHost } from "../layer"
 import type { DifficultWordMark } from "../scanner"
 import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { markPagePanelOpen } from "@/utils/page-panels"
 import { DocumentLayer } from "../layer"
 
 const mocks = vi.hoisted(() => ({
@@ -227,5 +228,83 @@ describe("DocumentLayer", () => {
     expect(created.host.onOpen).toHaveBeenCalledOnce()
     expect(pageClick).toHaveBeenCalledOnce()
     expect(pageClick.mock.calls[0]![0].defaultPrevented).toBe(false)
+  })
+
+  it("opens a word's card for a finger with touch events alone, as in Edge after a zoom", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const at = { clientX: 20, clientY: 20 }
+    block.dispatchEvent(
+      Object.assign(new Event("touchstart", { bubbles: true }), { changedTouches: [at] }),
+    )
+    block.dispatchEvent(new MouseEvent("click", { ...at, bubbles: true, detail: 1 }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(created.host.onOpen).toHaveBeenCalledOnce()
+  })
+
+  it("opens no card for a double tap whose second click the paragraph gesture took", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const at = { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }
+    const press = () =>
+      block.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch" }))
+
+    press()
+    block.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }))
+    await vi.advanceTimersByTimeAsync(90)
+    press()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onOpen).not.toHaveBeenCalled()
+
+    // A finger that scrolls on is no second tap.
+    press()
+    block.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }))
+    await vi.advanceTimersByTimeAsync(90)
+    block.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        clientX: 20,
+        clientY: 60,
+        pointerType: "touch",
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onOpen).toHaveBeenCalledOnce()
+  })
+
+  it("opens both words of two quick taps in annotation mode, where each is annotated", () => {
+    const created = createLayer()
+    layer = created.layer
+    const block = document.querySelector("#a")!
+    const end = markPagePanelOpen("annotationMode")
+    const marks = [mark(), mark()]
+    marks.forEach((marked, index) => {
+      mocks.markAt = marked
+      const at = { bubbles: true, cancelable: true, clientX: 20 + 25 * index, clientY: 20 }
+      block.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch" }))
+      block.dispatchEvent(new MouseEvent("click", { ...at, detail: index + 1 }))
+    })
+    end()
+    expect(created.host.onOpen.mock.calls.map(([opened]) => opened.mark)).toEqual(marks)
+  })
+
+  it("leaves a mouse's double click in annotation mode to the selection it makes", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const end = markPagePanelOpen("annotationMode")
+    for (const detail of [1, 2]) {
+      const at = { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }
+      block.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "mouse" }))
+      block.dispatchEvent(new MouseEvent("click", { ...at, detail }))
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    end()
+    expect(created.host.onOpen).not.toHaveBeenCalled()
   })
 })

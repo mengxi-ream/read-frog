@@ -4,9 +4,9 @@ import type { InPagePopupHostInfo, InPagePopupMessage } from "@/utils/in-page-po
 import { sendMessage } from "@/utils/message"
 
 /**
- * The popup in a page (utils/in-page-popup.ts), beside the floating button's gear. Its tab is the
- * one whose page shows it, which the background named as the popup opened. What it can't ask the
- * browser for from the page, the background does for it, and the gear takes it off.
+ * The popup in a page (utils/in-page-popup.ts), beside the floating button. Its tab is the one
+ * whose page shows it, which the background named as the popup opened. What it can't ask the
+ * browser for from the page, the background does for it, and the floating button takes it off.
  */
 export function createPagePopupHost({
   info,
@@ -29,15 +29,15 @@ export function createPagePopupHost({
     setMangaEnabled: (_tabId, enabled) => sendMessage("setOwnTabMangaEnabled", { enabled }),
     undoMangaAdaptation: () => sendMessage("undoOwnTabMangaAdaptation"),
     startPicturePicking: () => sendMessage("startOwnTabPicturePicking"),
-    // The gear that opened it runs in the page.
+    // The floating button that opened it runs in the page.
     canScriptTab: async () => true,
     close: (options) => post({ type: "close", ...options }),
   }
 }
 
 /**
- * Tells the gear how tall the popup is as it changes (a drawer holds it taller while it is
- * open), and to take it off on Escape. A menu, a select or a drawer open in the popup takes the
+ * Tells the floating button how tall the popup is as it changes (a drawer holds it taller while it
+ * is open), and to take it off on Escape. A menu, a select or a drawer open in the popup takes the
  * Escape for itself: Base UI stops it there, before it reaches the window. An Escape that ends
  * typing with an input method (in the language search) is the input method's: Base UI lets it
  * through, and Safari sends it after the typing ended, with key code 229.

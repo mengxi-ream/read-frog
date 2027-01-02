@@ -31,6 +31,7 @@ import {
   TraceCollapsibleTrigger,
 } from "@/components/ui/base-ui/trace"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { partsNotShown } from "@/utils/chat/action-look"
 import {
   actionVersionBase,
@@ -237,6 +238,7 @@ export function ActionVersionCard({
   const lockedRecords = useAtomValue(configSyncLockedAtom)
   const theme = use(ThemeContext)?.theme ?? "light"
   const { selectionToolbar } = config
+  const isToolbarVisible = useAtomValue(controlVisibilityAtoms.selectionToolbar).visible
   const { action, example, replaces } = version
   const latest =
     versionsInChat.findLast((other) => other.action.id === action.id)?.id === version.id
@@ -296,7 +298,7 @@ export function ActionVersionCard({
         >
           {i18n.t("sidePanel.chat.actionVersion.undo")}
         </Button>
-        {selectionToolbar.visible && toolbarItem?.shown && (
+        {isToolbarVisible && toolbarItem?.shown && (
           <UseHint action={action} pinned={toolbarItem.pinned} />
         )}
       </>
