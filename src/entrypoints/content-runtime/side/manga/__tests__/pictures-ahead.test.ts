@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { LoadedPictures, pagesAfter, pictureId } from "../pictures-ahead"
+import { areAlike, LoadedPictures, pagesAfter, pictureId } from "../pictures-ahead"
 
 const at = (address: string) => `img:https://${address}`
 
@@ -54,6 +54,31 @@ describe("the number in a picture's name", () => {
   ])("tells two pictures apart by %s", (query) => {
     const picture = pictureId(at(`a.example/3.jpg?${query}`))
     expect(pictureId(at(`a.example/3.jpg?${query.slice(0, -1)}7`))).not.toBe(picture)
+  })
+})
+
+describe("the addresses of two pictures", () => {
+  const PAGE = "a.example/c1/Zm9v/1.webp?w=800&v=2"
+
+  it.each([
+    ["one in a folder of its own", "a.example/c1/YmFy/3.webp?w=800&v=2", true],
+    ["one on another of a site's numbered servers", "a.example/c1/Zm9v/2.webp?w=640&v=3", true],
+    ["one of another site", "b.example/c1/YmFy/3.webp?w=800&v=2", false],
+    ["one of another depth", "a.example/c1/3.webp?w=800&v=2", false],
+    ["one of another type", "a.example/c1/YmFy/3.gif?w=800&v=2", false],
+    ["one with other parameters", "a.example/c1/YmFy/3.webp?w=800", false],
+  ])("are made alike or not: %s", (_, other, alike) => {
+    expect(areAlike(at(PAGE), at(other))).toBe(alike)
+  })
+
+  it("aren't alike where one has none", () => {
+    expect(areAlike("blob:https://a.example/1", "blob:https://a.example/1")).toBe(false)
+  })
+
+  // A content script there can go through the parameters, but not through their names alone.
+  it("can be told in Firefox too", () => {
+    vi.spyOn(URLSearchParams.prototype, "keys").mockReturnValue({} as never)
+    expect(areAlike(at(PAGE), at(PAGE))).toBe(true)
   })
 })
 

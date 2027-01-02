@@ -72,6 +72,11 @@ export interface MangaPictureSize {
   height: number
 }
 
+/** A picture's file, and its size: zero for one that the server doesn't read. */
+export interface MangaPictureFile extends MangaPictureSize {
+  base64: string
+}
+
 /** A picture the background fetches for a page, and what it needs to ask as the page would. */
 export interface MangaPictureAddress {
   url: string

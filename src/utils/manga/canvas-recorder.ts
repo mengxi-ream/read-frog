@@ -705,26 +705,31 @@ export function installMangaCanvasRecorder(): void {
    * its own observers of the canvas, or of a box around it alone, are told that it did.
    */
   function hurry(canvas: HTMLCanvasElement) {
-    const isDrawn = recordings.get(canvas)?.draws.some(({ source }) => source !== PAPER)
-    if (isDrawn || hurried.has(canvas)) return
-    hurried.add(canvas)
+    if (recordings.get(canvas)?.draws.some(({ source }) => source !== PAPER)) return
+    const boxes: Element[] = []
     for (let box: Element | null = canvas; box; box = box.parentElement) {
-      if (box.querySelectorAll("canvas").length > 1) return
-      for (const observer of [...(observersOf.get(box) ?? [])]) {
-        if (watchedBy.get(observer)?.has(box)) tellNear(observer, box)
-      }
+      if (box.querySelectorAll("canvas").length > 1) break
+      boxes.push(box)
     }
+    tellReader(canvas, boxes)
   }
 
   /** Has the reader put a page's picture in `place`, if it does as the window comes near it. */
   function hurryPlace(place: Element) {
-    const watching = [...(observersOf.get(place) ?? [])].filter((observer) =>
-      watchedBy.get(observer)?.has(place),
+    tellReader(place, [place])
+  }
+
+  /** Tells the reader's own observers of `boxes` that the window is near: for one `target`, once. */
+  function tellReader(target: Element, boxes: Element[]) {
+    const watching = boxes.flatMap((box) =>
+      [...(observersOf.get(box) ?? [])]
+        .filter((observer) => watchedBy.get(observer)?.has(box))
+        .map((observer) => ({ observer, box })),
     )
     // Its reader may only watch it later.
-    if (watching.length === 0 || hurried.has(place)) return
-    hurried.add(place)
-    for (const observer of watching) tellNear(observer, place)
+    if (watching.length === 0 || hurried.has(target)) return
+    hurried.add(target)
+    for (const { observer, box } of watching) tellNear(observer, box)
   }
 
   function tellNear(observer: IntersectionObserver, target: Element) {
