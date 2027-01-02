@@ -1,6 +1,6 @@
 import type { SubtitlesFragment } from "../types"
 import { getSeparatorBetween, splitIntoWords } from "@/utils/subtitles/segment-words"
-import { endsSentence } from "./punctuation"
+import { endsSentence, goesOnAfterQuote, startsWithSmallLetter } from "./punctuation"
 
 /** One word of a track, with the spaces after it. */
 export interface CaptionWord {
@@ -20,6 +20,12 @@ export interface CaptionWord {
 const CHEVRONS_PATTERN = />>/g
 const WHITESPACE_PATTERN = /\s+/g
 const LETTER_OR_NUMBER_PATTERN = /[\p{L}\p{N}]/u
+const CLOSING_MARK_PATTERN = /^[\p{Pe}\p{Pf}]/u
+/** The same mark opens and closes. */
+const TWO_WAY_MARK_PATTERN = /^["♪]/
+const CAPITAL_PATTERN = /^\p{Lu}/u
+/** A day or an ordinal: "am 3. Oktober", "im 20. Jahrhundert". */
+const SHORT_NUMBER_PATTERN = /(?<!\p{N})\p{N}{1,2}\.\s*$/u
 /** How many letters long the silence after a sentence is, as measured on captions that time each word. */
 const SENTENCE_PAUSE_LETTERS = 4
 
@@ -61,16 +67,29 @@ export function splitCuesIntoWords(
   })
 }
 
-/** "left. - Why?": a mark alone is no word, and goes with the one before it in its sentence. */
+/**
+ * "left. - Why?": a mark alone is no word. It goes with the one before it in its sentence, and after
+ * a sentence with the next one, unless it closes what that sentence opened: "« Tu viens ? »".
+ */
 function joinLoneMarks(words: string[]): string[] {
   const joined: string[] = []
   let opening = ""
-  for (const word of words) {
+  const isClosing = (mark: string, index: number) => {
+    if (CLOSING_MARK_PATTERN.test(mark)) return true
+    if (!TWO_WAY_MARK_PATTERN.test(mark)) return false
+    const before = words.slice(0, index).join("").split(mark[0]!).length - 1
+    return before % 2 === 1 || index === words.length - 1
+  }
+  for (const [index, word] of words.entries()) {
     const previous = joined.at(-1)
     if (LETTER_OR_NUMBER_PATTERN.test(word)) {
       joined.push(opening + word)
       opening = ""
-    } else if (opening || previous === undefined || endsSentence(previous)) {
+    } else if (
+      opening ||
+      previous === undefined ||
+      (endsSentence(previous) && !isClosing(word, index))
+    ) {
       opening += word
     } else {
       joined[joined.length - 1] = previous + word
@@ -79,7 +98,10 @@ function joinLoneMarks(words: string[]): string[] {
   return opening ? [...joined, opening] : joined
 }
 
-export function toCaptionWords(fragments: readonly SubtitlesFragment[]): CaptionWord[] {
+export function toCaptionWords(
+  fragments: readonly SubtitlesFragment[],
+  language: string,
+): CaptionWord[] {
   const cues = fragments.flatMap((fragment) => {
     const text = fragment.text
       .replace(CHEVRONS_PATTERN, " ")
@@ -87,7 +109,7 @@ export function toCaptionWords(fragments: readonly SubtitlesFragment[]): Caption
       .trim()
     return text ? [{ ...fragment, text }] : []
   })
-  return splitCuesIntoWords(cues).map(({ text, start, end, endsCue }) => ({
+  const words = splitCuesIntoWords(cues).map(({ text, start, end, endsCue }) => ({
     text,
     start,
     end,
@@ -96,6 +118,32 @@ export function toCaptionWords(fragments: readonly SubtitlesFragment[]): Caption
     endsSentence: endsSentence(text),
     isPause: false,
   }))
+  goOnAfterMarks(words, language)
+  return words
+}
+
+/** Takes back the sentence ends whose mark stands inside a sentence, as what comes next tells. */
+function goOnAfterMarks(words: CaptionWord[], language: string) {
+  const ends = words.flatMap((word, index) => {
+    const next = words[index + 1]
+    return word.endsSentence && next ? [{ word, next: next.text }] : []
+  })
+  const count = (isSuch: (text: string) => boolean) =>
+    ends.filter(({ next }) => isSuch(next)).length
+  // Some captions are written in small letters alone.
+  const hasCapitals = count((text) => CAPITAL_PATTERN.test(text)) >= count(startsWithSmallLetter)
+  // German writes its months and other nouns with a capital.
+  const isGerman = language.split("-")[0] === "de"
+  for (const { word, next } of ends) {
+    if (
+      (hasCapitals && startsWithSmallLetter(next)) ||
+      (isGerman && SHORT_NUMBER_PATTERN.test(word.text)) ||
+      // What comes in the next cue is nearly always a new sentence.
+      (!word.endsCue && goesOnAfterQuote(word.text, next))
+    ) {
+      word.endsSentence = false
+    }
+  }
 }
 
 /** Speech written with its marks ends about five sentences in a hundred words. */

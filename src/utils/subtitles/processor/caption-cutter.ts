@@ -42,28 +42,34 @@ export interface CaptionCutterOptions {
  */
 export class CaptionCutter {
   lines: CaptionLine[]
-  /** Called with `lines` cut anew. `isAsked`: because the reader picked the other way to cut. */
+  /** Called with `lines` cut anew. `isAsked`: because the reader changed the setting. */
   onLinesChange: ((change: { isAsked: boolean }) => void) | null = null
 
+  /** With what the AI told of them, kept also while it is turned off. */
   private readonly words: CaptionWord[]
   /**
-   * The words as they came. A stretch is asked about in these, so that the cache knows it again
-   * whatever was asked before it.
+   * The words as they came, with what their own marks tell. A stretch is asked about in these, so
+   * that the cache knows it again whatever was asked before it.
    */
-  private readonly texts: string[]
+  private readonly ownWords: CaptionWord[]
   private readonly language: string
   private readonly askAi: (words: string[]) => Promise<WordCut[]>
   private readonly stretches: Stretch[] = []
   private cut: SubtitlesAiSegmentation
 
   constructor({ fragments, language, cut, askAi = askAiForSentences }: CaptionCutterOptions) {
-    this.words = toCaptionWords(fragments)
-    this.texts = this.words.map((word) => word.text)
+    this.words = toCaptionWords(fragments, language)
     this.language = language
     this.cut = cut
     this.askAi = askAi
     this.findStretches()
-    this.lines = cutIntoLines(this.words, language, cut)
+    this.ownWords = this.words.map((word) => ({ ...word }))
+    this.lines = this.linesWithoutAi
+  }
+
+  /** Cut one way from start to end, whatever the AI has answered so far. */
+  get linesWithoutAi(): CaptionLine[] {
+    return cutIntoLines(this.ownWords, this.language, this.cut)
   }
 
   setCut(cut: SubtitlesAiSegmentation) {
@@ -74,7 +80,7 @@ export class CaptionCutter {
 
   /**
    * Asks the AI about what is said between two times, where it was not asked yet. What it failed to
-   * answer is asked about again only once the video has been elsewhere and comes back.
+   * answer waits until a call for a time without it: a step or two near it does not ask again.
    */
   askAbout(startMs: number, endMs: number) {
     for (const stretch of this.stretches) {
@@ -149,7 +155,8 @@ export class CaptionCutter {
         }
       } else {
         const first = Math.max(0, from - CONTEXT_WORDS)
-        const cuts = await this.askAi(this.texts.slice(first, to + CONTEXT_WORDS))
+        const asked = this.ownWords.slice(first, to + CONTEXT_WORDS)
+        const cuts = await this.askAi(asked.map((word) => word.text))
         this.takeSentences(stretch, first, cuts)
       }
     } catch {
@@ -157,7 +164,7 @@ export class CaptionCutter {
       return
     }
     stretch.state = "done"
-    this.cutAgain({ isAsked: false })
+    if (this.cut !== "off") this.cutAgain({ isAsked: false })
   }
 
   /**
@@ -188,7 +195,8 @@ export class CaptionCutter {
   }
 
   private cutAgain(change: { isAsked: boolean }) {
-    this.lines = cutIntoLines(this.words, this.language, this.cut)
+    this.lines =
+      this.cut === "off" ? this.linesWithoutAi : cutIntoLines(this.words, this.language, this.cut)
     this.onLinesChange?.(change)
   }
 }

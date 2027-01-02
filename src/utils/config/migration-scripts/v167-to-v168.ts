@@ -1,8 +1,8 @@
 /**
  * Migration script from v167 to v168
  * - `videoSubtitles.aiSegmentation` was a switch, and becomes "off", "short" or "whole": whether
- *   the AI cuts the captions that come without punctuation, and whether a long sentence is broken
- *   into short lines or kept whole. On is "short", as lines were short before.
+ *   the AI cuts the captions that come without punctuation, and how long a line may be before its
+ *   sentence is broken, twice as long on "whole". On is "short", as lines were short before.
  * - New installs start on "short" from this version. A switch that was off stays off.
  *
  * Idempotent: a config that already has one of the three is returned by identity.

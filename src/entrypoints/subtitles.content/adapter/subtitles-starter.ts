@@ -56,6 +56,7 @@ type SubtitlesStarterDeps = Pick<
     | "shouldSkipTranslationForCurrentTrack"
     | "processPassthroughSubtitles"
     | "processTranslatedSubtitles"
+    | "showLines"
   >
   subtitlesSwitch: Pick<
     SubtitlesSwitch,
@@ -181,7 +182,7 @@ export class SubtitlesStarter {
       const useSameTrack = hasCurrentSession && (await this.getFetcher().shouldUseSameTrack())
 
       if (useSameTrack && hasCurrentSession) {
-        // Captions in the reader's own language have no coordinator: their lines are all there.
+        // Captions in the reader's own language have no coordinator: each line is its translation.
         if (this.session.translationCoordinator) {
           // A setting changed while subtitles were off, such as the provider, reached no watcher.
           if (analyticsConfig) {
@@ -191,6 +192,8 @@ export class SubtitlesStarter {
           this.session.translationCoordinator.clearFailed()
           this.session.translationCoordinator.start()
         } else {
+          // The player can have come since they were first shown.
+          this.session.showLines()
           this.getScheduler()?.setState("idle")
         }
         attempt?.succeed()

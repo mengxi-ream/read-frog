@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { askAiForSentences } from "@/utils/subtitles/processor/ai-segmentation"
+import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
 import { sourceTrackAtom, subtitlesStore } from "../../atoms"
 import { AdapterLifecycle } from "../adapter-context"
 import { SourceSubtitlesCache } from "../source-subtitles-cache"
@@ -12,6 +13,11 @@ import { SubtitlesSession } from "../subtitles-session"
 
 vi.mock("@/utils/subtitles/processor/ai-segmentation", () => ({
   askAiForSentences: vi.fn<typeof askAiForSentences>(),
+}))
+
+vi.mock("@/utils/content/document-title", () => ({ getSourceDocumentTitle: () => "Title" }))
+vi.mock("@/utils/subtitles/srt", () => ({
+  downloadSubtitlesAsSrt: vi.fn<typeof downloadSubtitlesAsSrt>(async () => {}),
 }))
 
 // One sentence of 24 words: two short lines, or a whole one.
@@ -119,6 +125,20 @@ describe("SourceSubtitlesCache", () => {
 
     expect((await cache.getOrLoadTrack()).subtitles).toBe(french)
     expect(shouldUseSameTrack).toHaveBeenCalledExactlyOnceWith(LONG_SENTENCE)
+  })
+
+  it("saves a file cut one way from start to end, however much the AI has answered", async () => {
+    const { cache } = setUp({ fragments: wordsWithoutMarks() })
+    const { cutter } = await cache.getOrLoadTrack()
+    await cache.downloadSourceSubtitles()
+    const before = vi.mocked(downloadSubtitlesAsSrt).mock.lastCall![0].subtitles
+
+    cutter!.askAbout(0, 1000)
+    await vi.waitFor(() => expect(cutter!.lines).toHaveLength(2))
+    await cache.downloadSourceSubtitles()
+
+    expect(before).toHaveLength(1)
+    expect(vi.mocked(downloadSubtitlesAsSrt).mock.lastCall![0].subtitles).toEqual(before)
   })
 
   it("leaves a track that comes cut as it is", async () => {

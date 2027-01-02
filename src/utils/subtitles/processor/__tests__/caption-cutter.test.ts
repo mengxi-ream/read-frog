@@ -52,8 +52,8 @@ describe("captions with marks", () => {
   })
 
   it("cuts a brief sentence with the one before where it cannot go with the next", () => {
-    const before = `${"word ".repeat(18)}end.`
-    const full = `${"word ".repeat(19)}end.`
+    const before = `Word ${"word ".repeat(17)}end.`
+    const full = `Word ${"word ".repeat(18)}end.`
     const cutter = createCutter(spoken(`We walked all day. Right? | ${before} No. ${full}`))
 
     expect(textsOf(cutter)).toEqual(["We walked all day. Right?", `${before} No.`, full])
@@ -151,7 +151,7 @@ describe("captions with marks", () => {
   })
 
   it("asks only about a long sentence with no place to break", async () => {
-    const long = `${"word ".repeat(13)}pause ${"word ".repeat(13)}end.`
+    const long = `Word ${"word ".repeat(12)}pause ${"word ".repeat(13)}end.`
     const cutter = createCutter(spoken(`Here it comes now. ${long} That was the end of it.`))
 
     cutter.askAbout(0, 1000)
@@ -163,7 +163,7 @@ describe("captions with marks", () => {
     expect(answerByWord.mock.lastCall![0].join("").trim()).toBe(long)
     expect(textsOf(cutter)).toEqual([
       "Here it comes now.",
-      `${"word ".repeat(13)}pause`,
+      `Word ${"word ".repeat(12)}pause`,
       `${"word ".repeat(13)}end.`,
       "That was the end of it.",
     ])
@@ -256,6 +256,39 @@ describe("captions without marks", () => {
 
     cutter.forgetFailures()
     expect(await askAt(30)).toBe(4)
+  })
+
+  it("goes back to our own cut once turned off, and has the AI's again once on", async () => {
+    const cutter = createCutter(track)
+    const own = cutter.lines
+    cutter.askAbout(0, 30_000)
+    await vi.waitFor(() => expect(textsOf(cutter)[0]).toBe(sentence(10)))
+    const byAi = cutter.lines
+
+    cutter.setCut("off")
+    expect(cutter.lines).toEqual(own)
+    cutter.setCut("short")
+    expect(cutter.lines).toEqual(byAi)
+    expect(answerByWord).toHaveBeenCalledOnce()
+  })
+
+  it("shows nothing of an answer that comes once it is turned off", async () => {
+    const answer = Promise.withResolvers<WordCut[]>()
+    const askAi = vi.fn<typeof cutByWord>().mockReturnValue(answer.promise)
+    const cutter = createCutter(track, askAi)
+    const own = cutter.lines
+    cutter.askAbout(0, 30_000)
+    cutter.setCut("off")
+    const onLinesChange = vi.fn<NonNullable<CaptionCutter["onLinesChange"]>>()
+    cutter.onLinesChange = onLinesChange
+
+    answer.resolve(await cutByWord(askAi.mock.lastCall![0]))
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(onLinesChange).not.toHaveBeenCalled()
+    expect(cutter.lines).toEqual(own)
+    cutter.setCut("short")
+    expect(textsOf(cutter)[0]).toBe(sentence(10))
   })
 
   it("has the whole track cut before a download, as far as the AI answers", async () => {

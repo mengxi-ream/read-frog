@@ -117,7 +117,7 @@ export class SubtitlesSession {
     this.track = null
   }
 
-  private showLines({ now = false } = {}) {
+  showLines({ now = false } = {}) {
     const lines = this.track?.lines ?? []
     const scheduler = this.getScheduler()
     if (!scheduler) {

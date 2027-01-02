@@ -51,7 +51,7 @@ function TranscriptSkeleton() {
 
 export function TranscriptSection() {
   const { seekTo } = useSubtitlesUI()
-  const { lines, activeIndex, videoId, query } = useTranscriptLines()
+  const { lines, activeIndex, videoId, hasVideo, query } = useTranscriptLines()
   const sourceDirection = useAtomValue(sourceDirectionAtom)
   const { targetCode } = useAtomValue(configFieldsAtomMap.language)
 
@@ -61,6 +61,13 @@ export function TranscriptSection() {
   const activeAbove = useActiveRowVisibility(rootRef, activeRow, following)
 
   if (lines.length === 0) {
+    const empty = (
+      <StatusCard
+        icon={<IconFileText />}
+        title={i18n.t("subtitles.sidebar.transcript.emptyTitle")}
+      />
+    )
+    if (!hasVideo) return empty
     return match(query)
       // Fetching: a video gone back to still has its last answer, and that is no longer true.
       .with({ status: "pending" }, { isFetching: true }, () => <TranscriptSkeleton />)
@@ -74,12 +81,7 @@ export function TranscriptSection() {
           </Button>
         </StatusCard>
       ))
-      .with({ status: "success" }, () => (
-        <StatusCard
-          icon={<IconFileText />}
-          title={i18n.t("subtitles.sidebar.transcript.emptyTitle")}
-        />
-      ))
+      .with({ status: "success" }, () => empty)
       .exhaustive()
   }
 

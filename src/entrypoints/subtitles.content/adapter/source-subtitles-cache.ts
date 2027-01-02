@@ -25,10 +25,10 @@ export class SourceSubtitlesCache {
   }
 
   downloadSourceSubtitles = async () => {
-    const { lines } = await this.getOrLoadTrack()
+    const { linesToSave } = await this.getOrLoadTrack()
 
     await downloadSubtitlesAsSrt({
-      subtitles: lines,
+      subtitles: linesToSave,
       pageTitle: getSourceDocumentTitle(),
       videoId: this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.(),
     })

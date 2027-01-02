@@ -929,6 +929,24 @@ describe("universalVideoAdapter", () => {
     startSpy.mockRestore()
   })
 
+  it("shows captions in the reader's own language as theirs once the player comes", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([{ text: "Hello.", start: 0, end: 2000 }])
+    subtitlesFetcher.shouldUseSameTrack.mockResolvedValue(true)
+    mocks.getLocalConfig.mockResolvedValue({
+      language: { targetCode: "en" },
+      providersConfig: [],
+      videoSubtitles: { aiSegmentation: "off", providerId: null },
+    })
+    await (adapter as any).starter.startTranslation()
+
+    const { supplementSubtitles } = attachScheduler(adapter, true)
+    await (adapter as any).starter.startTranslation()
+
+    expect(supplementSubtitles).toHaveBeenCalledExactlyOnceWith([
+      { text: "Hello.", start: 0, end: 2000, translation: "Hello." },
+    ])
+  })
+
   it("backs out of a start whose track loads after the page leaves the player", async () => {
     const { adapter, subtitlesFetcher } = createAdapter([])
     attachScheduler(adapter, true)

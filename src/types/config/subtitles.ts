@@ -25,8 +25,8 @@ export const subtitleCustomPromptsConfigSchema = createCustomPromptsConfigSchema
 export const subtitlesDisplayModeSchema = z.enum(["bilingual", "originalOnly", "translationOnly"])
 export const subtitlesTranslationPositionSchema = z.enum(["above", "below"])
 /**
- * Whether the AI cuts the captions that come without punctuation, and how long a line may be: a long
- * sentence broken at its pauses, or kept whole. Lines are short where it is off.
+ * Whether the AI cuts the captions that come without punctuation, and how long a line may be before
+ * its sentence is broken: twice as long on "whole" as on "short" and "off".
  */
 export const subtitlesAiSegmentationSchema = z.enum(["off", "short", "whole"])
 export const subtitlesFontFamilySchema = z.enum(["system", "roboto", "noto-sans", "noto-serif"])

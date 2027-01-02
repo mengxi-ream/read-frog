@@ -5,7 +5,7 @@ import { PAUSE_TIMEOUT_MS } from "@/utils/constants/subtitles"
 import { isSameLine } from "@/utils/subtitles/line-key"
 import { fitsOneLine, splitIntoLines } from "./cue-length"
 import { optimizeSubtitles } from "./optimizer"
-import { endsClause, endsSentence } from "./punctuation"
+import { endsClause } from "./punctuation"
 
 /** One line of the captions: the same one on the video and in the transcript. */
 export interface CaptionLine extends SubtitlesFragment {
@@ -63,9 +63,14 @@ function splitIntoSentences(words: readonly CaptionWord[]): CaptionWord[][] {
   )
 }
 
-/** Not after "3." in "am 3. Oktober": a full stop that ends no sentence is part of its word. */
-const canPauseAfter = ({ text, isPause, endsSentence: isEnd }: CaptionWord) =>
-  isPause || isEnd || (endsClause(text) && !endsSentence(text))
+/**
+ * Marks with no pause after them where they end no sentence: the full stop of "am 3. Oktober", but
+ * not the dots of someone who stops to think, and a quote with no space after it, 「行くの？」と.
+ */
+const INNER_MARK_PATTERN = /(?<!\.)\.\s*$|["'”’」』]$/
+
+const canPauseAfter = ({ text, isPause, endsSentence }: CaptionWord) =>
+  isPause || endsSentence || (endsClause(text) && !INNER_MARK_PATTERN.test(text))
 
 function breakSentence(sentence: readonly CaptionWord[], times: number): CaptionWord[][] {
   const hasPauses = sentence.some((word) => word.isPause)

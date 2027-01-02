@@ -3,7 +3,7 @@ import { toCaptionWords } from "../caption-words"
 import { readSegmentationAnswer } from "../segmentation-answer"
 
 const wordsOf = (captions: string) =>
-  toCaptionWords([{ text: captions, start: 0, end: 10_000 }]).map((word) => word.text)
+  toCaptionWords([{ text: captions, start: 0, end: 10_000 }], "en").map((word) => word.text)
 
 /** The cuts the way the model writes them, so that a whole answer reads at a glance. */
 function read(captions: string, answer: string): string | null {
@@ -45,6 +45,28 @@ describe("readSegmentationAnswer", () => {
     expect(read("मैं कलाकार था | मैं लिखता था", "मैं कलाकार था।\nमैं लिखता था।")).toBe(
       "मैं कलाकार था।\nमैं लिखता था।",
     )
+  })
+
+  it.each([
+    ["in a quote", "「行こう！」と彼は言った", "「行こう！」と彼は言った。"],
+    ["in a quote that had none", "「行こう」 と彼は言った", "「行こう！」と彼は言った。"],
+    ["after a quote", "彼は「行こう」 と", "彼は「行こう」。と"],
+    ["before a space and a quote", "« Tu viens ? » dit il", "« Tu viens ? » dit il."],
+    ["in an English quote", '"wait," she said', '"Wait," she said.'],
+  ])("writes a mark once, where the answer has it: %s", (_name, captions, answer) => {
+    expect(read(captions, answer)?.replaceAll("\n", "")).toBe(answer)
+  })
+
+  it("leaves a word its own full stop", () => {
+    expect(read("we use .NET for the back end", "We use .NET for the back end.")).toBe(
+      "We use .NET for the back end.",
+    )
+  })
+
+  it("goes on after a question in a quote inside a line", () => {
+    const answer = "「明日は晴れるの？」と妹が / 聞いた。"
+
+    expect(read("「明日は晴れるの」と妹が聞いた", answer)).toBe(answer)
   })
 
   it("ends a sentence at the end of a line where the language has no mark for it", () => {

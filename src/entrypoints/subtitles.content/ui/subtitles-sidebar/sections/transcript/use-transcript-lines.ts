@@ -8,6 +8,7 @@ import { buildTranscript } from "@/utils/subtitles/transcript"
 import {
   currentVideoIdAtom,
   displaySubtitleAtom,
+  isVideoPendingAtom,
   sourceTrackAtom,
   translatedTrackAtom,
 } from "../../../../atoms"
@@ -17,6 +18,8 @@ interface TranscriptLines {
   lines: TranscriptLine[]
   activeIndex: number
   videoId: string | null
+  /** False on a page without one, such as YouTube's home page, where the query never runs. */
+  hasVideo: boolean
   query: UseQueryResult<boolean>
 }
 
@@ -25,6 +28,7 @@ export function useTranscriptLines(): TranscriptLines {
   const source = useAtomValue(sourceTrackAtom)
   const translated = useAtomValue(translatedTrackAtom)
   const videoId = useAtomValue(currentVideoIdAtom)
+  const hasVideo = useAtomValue(isVideoPendingAtom) || videoId !== null
 
   const lines = useMemo(() => buildTranscript(source, translated), [source, translated])
   // The line the video shows, never one worked out from the time: the two could then differ.
@@ -47,5 +51,5 @@ export function useTranscriptLines(): TranscriptLines {
     meta: { suppressToast: true },
   })
 
-  return { lines, activeIndex, videoId, query }
+  return { lines, activeIndex, videoId, hasVideo, query }
 }

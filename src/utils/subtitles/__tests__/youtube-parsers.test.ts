@@ -139,7 +139,7 @@ const CANTONESE_ASR_EVENTS: YoutubeTimedText[] = [
 ]
 
 const rebalance = (fragments: SubtitlesFragment[], language: string) =>
-  cutIntoLines(toCaptionWords(fragments), language, "off")
+  cutIntoLines(toCaptionWords(fragments, language), language, "off")
 
 describe("youTube Subtitle Parsers", () => {
   describe("format Detection", () => {

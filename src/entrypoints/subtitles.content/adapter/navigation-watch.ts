@@ -2,7 +2,7 @@ import type { AdapterContext } from "./adapter-context"
 import type { SourceSubtitlesCache } from "./source-subtitles-cache"
 import type { SubtitlesSession } from "./subtitles-session"
 import { NAVIGATION_HANDLER_DELAY } from "@/utils/constants/subtitles"
-import { currentVideoIdAtom, subtitlesStore } from "../atoms"
+import { currentVideoIdAtom, isVideoPendingAtom, subtitlesStore } from "../atoms"
 
 type NavigationWatchDeps = Pick<AdapterContext, "config" | "lifecycle"> & {
   session: Pick<SubtitlesSession, "sessionVideoId">
@@ -68,6 +68,7 @@ export class NavigationWatch {
   publishVideoId() {
     this.navigationVideoId = this.config.getVideoId?.() ?? null
     subtitlesStore.set(currentVideoIdAtom, this.navigationVideoId)
+    subtitlesStore.set(isVideoPendingAtom, false)
   }
 
   clearNavigationReinitTimeout() {

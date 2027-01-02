@@ -1,5 +1,6 @@
 const SENTENCE_END_MARKS = ".．?!…。？！؟۔।॥։።፧។៕။"
-const CLOSING_MARKS = "[\\p{Pe}\\p{Pf}\"']*"
+/** French puts a space before "»", and a line of a song ends in "♪". */
+const CLOSING_MARKS = "[\\p{Pe}\\p{Pf}\"'♪\\s]*"
 /** Elsewhere ";" ends a clause. "\u037E" is the same mark with a code of its own. */
 const GREEK_QUESTION = `\\p{Script=Greek}\\p{M}*${CLOSING_MARKS}[;\u037E]`
 
@@ -32,6 +33,20 @@ function endsWithAbbreviation(text: string): boolean {
     INITIALS_PATTERN.test(word) || ABBREVIATIONS.has(word) || ABBREVIATIONS.has(word.toLowerCase())
   )
 }
+
+/** Georgian has small letters alone, so there they tell nothing. */
+const SMALL_LETTER_PATTERN = /^(?!\p{Script=Georgian})\p{Ll}/u
+const LETTER_PATTERN = /^\p{L}/u
+const QUOTE_END_PATTERN = /["'”’」』]$/u
+
+export const startsWithSmallLetter = (text: string) => SMALL_LETTER_PATTERN.test(text)
+
+/**
+ * Whether a letter comes right after a quote, as its sentence goes on then: 「行くの？」と聞いた, or
+ * "가요?"라고. `before` is all there is before it, a space included.
+ */
+export const goesOnAfterQuote = (before: string, after: string) =>
+  QUOTE_END_PATTERN.test(before) && LETTER_PATTERN.test(after)
 
 export function endsSentence(text: string): boolean {
   const trimmed = text.trimEnd()

@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest"
 import { lacksSentenceMarks, splitCuesIntoWords, toCaptionWords } from "../caption-words"
 
-const textsOf = (texts: string[]) =>
-  toCaptionWords(texts.map((text, i) => ({ text, start: i * 1000, end: i * 1000 + 1000 }))).map(
-    (word) => word.text,
+const wordsOf = (texts: string[], language = "en") =>
+  toCaptionWords(
+    texts.map((text, i) => ({ text, start: i * 1000, end: i * 1000 + 1000 })),
+    language,
   )
+const textsOf = (texts: string[]) => wordsOf(texts).map((word) => word.text)
+/** The captions, a line for each sentence. */
+const sentencesOf = (texts: string[], language?: string) =>
+  wordsOf(texts, language)
+    .map((word) => (word.endsSentence ? `${word.text.trim()}\n` : word.text))
+    .join("")
+    .trim()
+    .split("\n")
 
 describe("splitCuesIntoWords", () => {
   it("shares a cue's time out by length, with a silence after a sentence", () => {
@@ -43,8 +52,57 @@ describe("toCaptionWords", () => {
     expect(textsOf(["♪"])).toEqual(["♪"])
   })
 
+  it.each([
+    ["a French quote", ["« Tu viens ? » Elle a dit oui."], ["« Tu viens ? »", "Elle a dit oui."]],
+    [
+      "a French quote, with its no-break spaces",
+      ["« Tu viens\u00A0? »", "Oui."],
+      ["« Tu viens ? »", "Oui."],
+    ],
+    ["a line of a song", ["♪ Are you here? ♪", "♪ la la ♪"], ["♪ Are you here? ♪", "♪ la la ♪"]],
+    [
+      "two lines of a song in a cue",
+      ["♪ Are you here? ♪ ♪ La la! ♪"],
+      ["♪ Are you here? ♪", "♪ La la! ♪"],
+    ],
+    [
+      "a quote with spaces",
+      ['He said " No. " Then he left.'],
+      ['He said " No. "', "Then he left."],
+    ],
+  ])("keeps the closing mark of %s with its sentence", (_name, cues, sentences) => {
+    expect(sentencesOf(cues)).toEqual(sentences)
+  })
+
   it("drops the marks for a change of speaker, and cues with no words", () => {
     expect(textsOf([">> Hello", "\n", ">>"])).toEqual(["Hello"])
+  })
+})
+
+describe("a mark inside a sentence", () => {
+  it.each([
+    ["a date", "cs", ["Sejdeme se 3. října na náměstí."]],
+    ["a date from one cue to the next", "cs", ["Sejdeme se 3.", "října na náměstí."]],
+    ["a date with a capital", "de", ["Wir treffen uns am 3. Oktober auf dem Platz."]],
+    ["an abbreviation", "de", ["Er kaufte Äpfel usw. und ging nach Hause."]],
+    ["someone who stops to think", "en", ["I think they... there is no light."]],
+    ["a question someone asks", "en", ['"Is it far?" she asked.']],
+    ["the same in Japanese", "ja", ["「明日は本当に晴れるの？」と妹が聞いた。"]],
+    ["the same in Korean", "ko", ['"뭐 하세요?"라고 물었어요.']],
+  ])("does not end it: %s", (_name, language, cues) => {
+    // Captions with capitals, which a small letter stands out from.
+    const before = ["Ano. Ne. Ano."]
+    expect(sentencesOf([...before, ...cues], language)).toHaveLength(4)
+  })
+
+  it.each([
+    ["a year in German", "de", ["Das war 1989.", "Dann kam er."]],
+    ["a number elsewhere", "en", ["My daughter is 16.", "He did not want to come."]],
+    ["one who answers", "zh", ["「你好嗎？」", "我說很好。"]],
+    ["a word in brackets", "id", ["Semuanya berantakan.", "(tertawa) Anda pasti tahu."]],
+    ["captions in small letters", "en", ["hello there.", "how are you?", "i am fine."]],
+  ])("ends it before %s", (_name, language, cues) => {
+    expect(sentencesOf(cues, language)).toEqual(cues)
   })
 })
 
@@ -55,6 +113,6 @@ describe("lacksSentenceMarks", () => {
     ["speech with marks", "So here we go again. ".repeat(30), false],
     ["Chinese with marks", "我们又来了。今天下雨。".repeat(10), false],
   ])("tells %s", (_name, text, lacks) => {
-    expect(lacksSentenceMarks(toCaptionWords([{ text, start: 0, end: 60_000 }]))).toBe(lacks)
+    expect(lacksSentenceMarks(toCaptionWords([{ text, start: 0, end: 60_000 }], "en"))).toBe(lacks)
   })
 })

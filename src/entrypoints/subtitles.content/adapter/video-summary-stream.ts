@@ -2,7 +2,12 @@ import type { AdapterContext } from "./adapter-context"
 import type { SourceSubtitlesCache } from "./source-subtitles-cache"
 import type { Config } from "@/types/config/config"
 import { requestVideoSummary } from "@/utils/subtitles/video-summary"
-import { currentVideoIdAtom, subtitlesStore, videoSummaryPartialAtom } from "../atoms"
+import {
+  currentVideoIdAtom,
+  isVideoPendingAtom,
+  subtitlesStore,
+  videoSummaryPartialAtom,
+} from "../atoms"
 
 type VideoSummaryStreamDeps = Pick<AdapterContext, "config"> & {
   sourceCache: Pick<SourceSubtitlesCache, "getOrLoadTrack">
@@ -54,6 +59,7 @@ export class VideoSummaryStream {
 
   prepareSummaryForNavigation() {
     subtitlesStore.set(currentVideoIdAtom, null)
+    subtitlesStore.set(isVideoPendingAtom, true)
     this.cancelVideoSummary()
   }
 

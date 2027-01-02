@@ -18,6 +18,9 @@ export const subtitlesStore = createStore()
 /** Keys the summary; null pauses it while navigation clears the previous source. */
 export const currentVideoIdAtom = atom<string | null>(null)
 
+/** Until it is known which video the page is on, if any: at first, and on the way to another one. */
+export const isVideoPendingAtom = atom<boolean>(true)
+
 /**
  * True while the host player is playing an ad (e.g. YouTube mid-roll).
  * Suppresses overlay content so main-video captions are not shown over ads.

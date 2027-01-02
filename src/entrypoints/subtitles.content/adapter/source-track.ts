@@ -31,6 +31,11 @@ export class SourceTrack {
     return this.cutter?.lines ?? this.subtitles
   }
 
+  /** For a file, which would else have two cuts: one as far as the AI was asked, and our own. */
+  get linesToSave(): CaptionLine[] {
+    return this.cutter?.linesWithoutAi ?? this.subtitles
+  }
+
   get linesByRules(): CaptionLine[] {
     return this.cutter ? cutByRules(this.subtitles, this.language) : this.subtitles
   }

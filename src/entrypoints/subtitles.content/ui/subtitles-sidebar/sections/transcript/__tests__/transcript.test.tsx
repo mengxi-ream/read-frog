@@ -8,6 +8,7 @@ import { TranscriptSection } from ".."
 import {
   currentSubtitleAtom,
   currentVideoIdAtom,
+  isVideoPendingAtom,
   sourceTrackAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -112,6 +113,24 @@ describe("transcriptSection", () => {
 
     await screen.findByText("second line")
     expect(ensureSourceTrackPublished).toHaveBeenCalledTimes(2)
+  })
+
+  it("says there is nothing on a page without a video, and not on the way to one", async () => {
+    const { ensureSourceTrackPublished } = renderTranscript()
+    const empty = () => screen.queryByText("subtitles.sidebar.transcript.emptyTitle")
+
+    await act(async () => {
+      subtitlesStore.set(currentVideoIdAtom, null)
+      subtitlesStore.set(isVideoPendingAtom, true)
+      subtitlesStore.set(sourceTrackAtom, [])
+    })
+    expect(empty()).toBeNull()
+
+    await act(async () => {
+      subtitlesStore.set(isVideoPendingAtom, false)
+    })
+    expect(empty()).not.toBeNull()
+    expect(ensureSourceTrackPublished).not.toHaveBeenCalled()
   })
 
   it("loads nothing between two videos, while the source is still the last one's", async () => {

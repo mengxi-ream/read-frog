@@ -1,6 +1,6 @@
 import type { CaptionWord } from "./caption-words"
 import { getSeparatorBetween } from "@/utils/subtitles/segment-words"
-import { endsClause, endsSentence } from "./punctuation"
+import { endsClause, endsSentence, goesOnAfterQuote, startsWithSmallLetter } from "./punctuation"
 
 /** What the AI's answer tells of a word: its marks and capitals, and where its sentence ends. */
 export type WordCut = Pick<CaptionWord, "text" | "endsSentence" | "isPause">
@@ -8,16 +8,16 @@ export type WordCut = Pick<CaptionWord, "text" | "endsSentence" | "isPause">
 const LETTER_PATTERN = /[\p{L}\p{N}\p{M}]/u
 const MARKS_PATTERN = /[\p{Terminal_Punctuation}…]+/u
 /**
- * With a dash: where the answer has a mark for it, "system –" would become "system –:". And with
- * the "|" that Hindi captions can have for "।".
+ * What a mark of the answer takes the place of. With a dash, or "system –" would become
+ * "system –:". And with the "|" that Hindi captions can have for "।".
  */
-const TRAILING_MARKS_PATTERN = /[\p{Terminal_Punctuation}…|\p{Dash_Punctuation}\s]+$/u
+const OWN_MARKS_PATTERN = /\s*[\p{Terminal_Punctuation}…|\p{Dash_Punctuation}]+/u
+const BEFORE_LETTERS_PATTERN = /^[^\p{L}\p{N}\p{M}]*/u
+const AFTER_LETTERS_PATTERN = /[^\p{L}\p{N}\p{M}]*$/u
 const TRAILING_SPACES_PATTERN = /\s*$/
 const AFTER_LINE_PATTERN = /[\n/]/
 /** "3. Oktober", "II. Dünya Savaşı": the full stop of a number. */
 const NUMBER_PATTERN = /(?:\p{N}|^\p{P}*[IVXLC]+)\.$/u
-/** Georgian has small letters alone, so there they tell nothing. */
-const SMALL_LETTER_PATTERN = /(?!\p{Script=Georgian})\p{Ll}/u
 
 /** Above this share of the words not found in it, an answer is not the captions written again. */
 const MAX_MISSING_WORDS = 0.1
@@ -49,30 +49,43 @@ function matchLetters(ours: readonly string[], theirs: readonly string[]): numbe
   return matches
 }
 
+/** The word with the marks that follow it in the answer, `after`, in place of its own. */
+function takeMarks(word: string, after: string): string {
+  const marks = MARKS_PATTERN.exec(after)
+  const tail = AFTER_LETTERS_PATTERN.exec(word)![0]
+  if (!marks || MARKS_PATTERN.exec(tail)?.[0] === marks[0]) return word
+  const letters = word.slice(0, word.length - tail.length)
+  if (OWN_MARKS_PATTERN.test(tail)) return letters + tail.replace(OWN_MARKS_PATTERN, marks[0])
+  // 行こう！」 and 行こう」。 differ in which side of the quote the mark is on.
+  const isFirst = after.slice(0, marks.index).trim() === ""
+  return isFirst ? letters + marks[0] + tail : word + marks[0]
+}
+
 /**
  * What stands in the answer between a word and the next: marks, a pause, the end of a line.
  * `nextLetter` is the first of the next word there, `next` the word as we have it.
  */
-function readCut(
-  spelled: string,
-  between: string,
-  nextLetter: string,
-  next: string | undefined,
-): WordCut {
+function readCut(spelled: string, gap: string, nextLetter: string, next = ""): WordCut {
+  // The full stop of ".NET" belongs to it, and not to the word before.
+  const opening = BEFORE_LETTERS_PATTERN.exec(next)![0]
+  const between = opening && gap.endsWith(opening) ? gap.slice(0, -opening.length) : gap
   const hasPause = between.includes("/")
   const endsLine = between.includes("\n")
-  const marks = MARKS_PATTERN.exec(between.split(AFTER_LINE_PATTERN)[0]!)?.[0]
   const bare = spelled.trimEnd()
-  const word = marks ? bare.replace(TRAILING_MARKS_PATTERN, "") + marks : bare
+  const word = takeMarks(bare, between.split(AFTER_LINE_PATTERN)[0]!)
   // Chinese and Thai captions put a space where a mark could stand: it goes once one does.
   const spaces =
-    marks && next ? getSeparatorBetween(bare, next) : TRAILING_SPACES_PATTERN.exec(spelled)![0]
+    word !== bare && next
+      ? getSeparatorBetween(bare, next)
+      : TRAILING_SPACES_PATTERN.exec(spelled)![0]
   // The answer has a line for each sentence. A mark inside one is mostly an end all the same, but
   // also the full stop of a number, or the dots of someone who stops to think.
   const goesOn =
     !endsLine &&
     nextLetter !== "" &&
-    (NUMBER_PATTERN.test(word) || SMALL_LETTER_PATTERN.test(nextLetter))
+    (NUMBER_PATTERN.test(word) ||
+      startsWithSmallLetter(nextLetter) ||
+      goesOnAfterQuote(between, nextLetter))
   // A line that ends after a comma is a pause written the other way.
   const isEnd = endsSentence(word) ? !goesOn : endsLine && !hasPause && !endsClause(word)
   return { text: word + spaces, endsSentence: isEnd, isPause: !isEnd && (hasPause || endsLine) }
