@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NoSubtitlesError, TrackFileNotLoadedError } from "@/utils/subtitles/errors"
 import { primeVideoTrackSource } from ".."
 import { TrackSubtitlesFetcher } from "../../track"
+import { WantedTracks } from "../../wanted-tracks"
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("@/utils/sleep", () => ({ sleep: () => Promise.resolve() }))
@@ -124,6 +125,21 @@ describe("primeVideoTrackSource", () => {
     await primeVideoTrackSource.load("amzn1.dv.gti.1")
 
     expect(fetchMock).toHaveBeenCalledWith(subtitle("de-de").url)
+  })
+
+  it("takes the subtitles in the language the reader wants over the one spoken", async () => {
+    const wantedTracks = new WantedTracks(async () => ({
+      tag: "zh-Hant",
+      isLanguageOf: async () => true,
+    }))
+    await wantedTracks.update()
+    postMessageRequest.mockResolvedValue(
+      response({ timedText: { subtitleUrls: [subtitle("en-us"), subtitle("zh-tw")] } }),
+    )
+
+    await primeVideoTrackSource.load("amzn1.dv.gti.1", wantedTracks)
+
+    expect(fetchMock).toHaveBeenCalledWith(subtitle("zh-tw").url)
   })
 
   it("falls back to English, then to the first listed, and never to forced narratives", async () => {

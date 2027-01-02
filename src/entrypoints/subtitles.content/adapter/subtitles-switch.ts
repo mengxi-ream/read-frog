@@ -5,13 +5,14 @@ import type { SubtitlesSession } from "./subtitles-session"
 import type { SubtitlesStarter, SubtitlesStartOptions } from "./subtitles-starter"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
+import type { GetWantedLanguage } from "@/utils/subtitles/fetchers/wanted-tracks"
 import { getLocalConfig } from "@/utils/config/storage"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { sourceTrackAtom, subtitlesSourceAtom, subtitlesStore, translatedTrackAtom } from "../atoms"
 import { getLoadingMessage } from "./subtitles-starter"
 
 export type SubtitlesFetcherFactories = {
-  native: () => SubtitlesFetcher
+  native: (getWantedLanguage?: GetWantedLanguage) => SubtitlesFetcher
   ai?: () => SubtitlesFetcher
 }
 

@@ -1,5 +1,6 @@
 import type { SubtitlesFragment } from "../../types"
 import type { SubtitlesFetcher } from "../types"
+import type { GetWantedLanguage } from "../wanted-tracks"
 import type { CaptionTrack, PlayerData, YoutubeTimedText } from "./types"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
@@ -36,6 +37,7 @@ import {
 } from "@/utils/subtitles/errors"
 import { postMessageRequest } from "@/utils/subtitles/fetchers/post-message-request"
 import { getYoutubeVideoId } from "@/utils/subtitles/video-id"
+import { WantedTracks } from "../wanted-tracks"
 import { detectFormat } from "./format-detector"
 import { filterNoiseFromEvents } from "./noise-filter"
 import {
@@ -104,6 +106,11 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
   // The video whose captions this fetcher turned on to be given them, until it turns them off, with
   // what the player remembered of the reader's choice before.
   private captionsTurnedOn: { videoId: string; stickyCaptions: unknown } | null = null
+  private readonly wantedTracks: WantedTracks
+
+  constructor(getWantedLanguage?: GetWantedLanguage) {
+    this.wantedTracks = new WantedTracks(getWantedLanguage)
+  }
 
   async fetch(): Promise<SubtitlesFragment[]> {
     const videoId = getYoutubeVideoId()
@@ -111,10 +118,23 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
       throw new VideoNotFoundError()
     }
 
+    await this.wantedTracks.update()
     if ((await this.isTrackUnchanged()) && (await this.isParsedAsConfigured())) {
       return this.subtitles
     }
 
+    const { track, events } = await this.loadSelectedTrack(videoId)
+
+    this.sourceLanguage = track.languageCode
+    this.subtitles = await this.processRawEvents(events)
+    this.cachedTrackHash = this.buildTrackHash(videoId, track)
+
+    return this.subtitles
+  }
+
+  private async loadSelectedTrack(
+    videoId: string,
+  ): Promise<{ track: CaptionTrack; events: YoutubeTimedText[] }> {
     const fastPathResult = await this.tryFastFetch(videoId)
     let resolvedTrack = fastPathResult.track
     let events = fastPathResult.events
@@ -129,11 +149,12 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
       throw new NoSubtitlesError()
     }
 
-    this.sourceLanguage = resolvedTrack.languageCode
-    this.subtitles = await this.processRawEvents(events)
-    this.cachedTrackHash = this.buildTrackHash(videoId, resolvedTrack)
-
-    return this.subtitles
+    const { languageCode, vssId } = resolvedTrack
+    const getCaptions = () => getEventTexts(filterNoiseFromEvents(events))
+    if (!(await this.wantedTracks.isFit(languageCode, getCaptions, vssId))) {
+      return this.loadSelectedTrack(videoId)
+    }
+    return { track: resolvedTrack, events }
   }
 
   getSourceLanguage(): string {
@@ -223,6 +244,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     }
 
     try {
+      await this.wantedTracks.update()
       if (!(await this.isTrackUnchanged())) return false
       return !held || (held === this.subtitles && (await this.isParsedAsConfigured()))
     } catch {
@@ -334,7 +356,8 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     if (
       playerData.captionTracks.length === 0 ||
       hasSelectedTrack(playerData) ||
-      getDefaultTrack(playerData)
+      getDefaultTrack(playerData) ||
+      this.pickWantedTrack(playerData)
     ) {
       return playerData
     }
@@ -445,6 +468,19 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     }
   }
 
+  private selectTrack(playerData: PlayerData): CaptionTrack | null {
+    return this.pickWantedTrack(playerData) ?? this.selectSourceTrack(playerData)
+  }
+
+  private pickWantedTrack({ captionTracks, selectedTrackVssId }: PlayerData): CaptionTrack | null {
+    const humanMade = captionTracks.filter((track) => track.kind !== "asr")
+    return this.wantedTracks.pick(humanMade, {
+      getLabel: (track) => track.languageCode,
+      getId: (track) => track.vssId,
+      isPicked: (track) => track.vssId === selectedTrackVssId,
+    })
+  }
+
   /**
    * Select the best subtitle track from available tracks.
    *
@@ -455,7 +491,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
    * 4. Auto-generated ASR subtitles (lower quality but better than nothing)
    * 5. First available track as fallback
    */
-  private selectTrack(playerData: PlayerData): CaptionTrack | null {
+  private selectSourceTrack(playerData: PlayerData): CaptionTrack | null {
     const { captionTracks: tracks, selectedTrackLanguageCode, selectedTrackVssId } = playerData
 
     if (tracks.length === 0) return null

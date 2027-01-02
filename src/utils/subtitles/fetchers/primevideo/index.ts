@@ -1,4 +1,5 @@
 import type { SubtitlesTrack, SubtitlesTrackSource } from "../track"
+import type { WantedTracks } from "../wanted-tracks"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { isSameLanguage } from "@read-frog/definitions"
 import { z } from "zod"
@@ -114,7 +115,7 @@ function toVideoTime(fragments: SubtitlesFragment[], playlist: Playlist): Subtit
   })
 }
 
-async function loadTrack(titleId: string): Promise<SubtitlesTrack> {
+async function loadTrack(titleId: string, wantedTracks?: WantedTracks): Promise<SubtitlesTrack> {
   const response = await requestPrimeVideoSubtitles(titleId)
   if (!response) {
     throw new SubtitlesTimeoutError()
@@ -123,7 +124,10 @@ async function loadTrack(titleId: string): Promise<SubtitlesTrack> {
   if (!timedText.success) throw new TrackFileNotLoadedError()
 
   const playlist = playlistSchema.safeParse(response.resources?.playlist).data ?? []
-  const subtitle = pickSubtitle(parseEntries(timedText.data.subtitleUrls), playlist)
+  const entries = parseEntries(timedText.data.subtitleUrls)
+  const subtitle =
+    wantedTracks?.pick(entries, { getLabel: (entry) => entry.languageCode }) ??
+    pickSubtitle(entries, playlist)
   if (!subtitle) throw new NoSubtitlesError()
 
   const xml = await readText(await fetchWithRetry(subtitle.url))

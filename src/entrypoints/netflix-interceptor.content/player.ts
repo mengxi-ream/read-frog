@@ -41,6 +41,7 @@ function emptyResponse(requestId: string): NetflixSubtitlesResponse {
     requestId,
     movieId: null,
     trackId: null,
+    tracks: [],
     translatable: false,
     ttml: null,
   }
@@ -68,28 +69,48 @@ function primaryLanguage(language: string | null | undefined): string {
   return language?.split("-")[0]?.toLowerCase() ?? ""
 }
 
-function ensureTranslatableTrack(player: NetflixPlayer): TimedTextTrack | null {
+/** The viewer's own track, which the one Read Frog put in its place stands for. */
+function getViewersTrack(player: NetflixPlayer): TimedTextTrack | null {
   const current = player.getTimedTextTrack()
-  if (isTranslatable(current)) return current
+  const isReplacement =
+    replacedTrack?.movieId === player.getMovieId() &&
+    replacedTrack.pickedTrackId === current?.trackId
+  return isReplacement ? replacedTrack!.track : current
+}
 
-  const tracks = player.getTimedTextTrackList().filter(isTranslatable)
+function pickByAudio(player: NetflixPlayer, tracks: TimedTextTrack[]): TimedTextTrack | undefined {
   const audioLanguage = primaryLanguage(player.getAudioTrack()?.bcp47)
-  const next =
+  return (
     tracks.find((track) => primaryLanguage(track.bcp47) === audioLanguage) ??
     tracks.find((track) => primaryLanguage(track.bcp47) === "en") ??
     tracks[0]
+  )
+}
+
+/** Puts the player on the wanted track, or else on one to translate. */
+function ensureTranslatableTrack(
+  player: NetflixPlayer,
+  wantedTrackId: string | null,
+): TimedTextTrack | null {
+  const tracks = player.getTimedTextTrackList().filter(isTranslatable)
+  const viewers = getViewersTrack(player)
+  const next =
+    tracks.find((track) => track.trackId === wantedTrackId) ??
+    (isTranslatable(viewers) ? viewers : pickByAudio(player, tracks))
   if (!next) return null
 
-  if (current) {
-    replacedTrack = { movieId: player.getMovieId(), track: current, pickedTrackId: next.trackId }
-  }
-  player.setTimedTextTrack(next)
+  const isReplacing = viewers && viewers.trackId !== next.trackId
+  replacedTrack = isReplacing
+    ? { movieId: player.getMovieId(), track: viewers, pickedTrackId: next.trackId }
+    : null
+  if (player.getTimedTextTrack()?.trackId !== next.trackId) player.setTimedTextTrack(next)
   return next
 }
 
 async function handleRequest(
   requestId: string,
   action: NetflixSubtitlesAction,
+  wantedTrackId: string | null,
 ): Promise<NetflixSubtitlesResponse> {
   const response = emptyResponse(requestId)
   // A load shares one deadline between the player and its subtitle file, so the content
@@ -111,8 +132,13 @@ async function handleRequest(
     }
   }
 
-  const track = action === "load" ? ensureTranslatableTrack(player) : player.getTimedTextTrack()
+  const track =
+    action === "load" ? ensureTranslatableTrack(player, wantedTrackId) : player.getTimedTextTrack()
   response.movieId = movieId
+  response.tracks = player
+    .getTimedTextTrackList()
+    .filter(isTranslatable)
+    .map(({ trackId, bcp47 }) => ({ trackId, language: bcp47 ?? "" }))
   response.trackId = track?.trackId ?? null
   response.translatable = isTranslatable(track)
   if (action === "load" && track && response.translatable) {
@@ -132,9 +158,9 @@ export function listenForSubtitlesRequests(): void {
     ) {
       return
     }
-    const { requestId, action } = event.data
+    const { requestId, action, wantedTrackId = null } = event.data
     // Answer even when reading the player throws, so the content script is not left waiting.
-    void handleRequest(requestId, action)
+    void handleRequest(requestId, action, wantedTrackId)
       .catch(() => emptyResponse(requestId))
       .then((response) => window.postMessage(response, window.location.origin))
   })

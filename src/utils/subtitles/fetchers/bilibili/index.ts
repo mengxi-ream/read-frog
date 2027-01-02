@@ -1,4 +1,5 @@
 import type { SubtitlesTrack, SubtitlesTrackSource } from "../track"
+import type { WantedTracks } from "../wanted-tracks"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { isSameLanguage } from "@read-frog/definitions"
@@ -192,7 +193,7 @@ function currentTrackKey(): string | null {
   return [partId, getPlayerPickedLan(partId) ?? "", languagesRevision].join(TRACK_KEY_SEPARATOR)
 }
 
-async function loadTrack(trackKey: string): Promise<SubtitlesTrack> {
+async function loadTrack(trackKey: string, wantedTracks?: WantedTracks): Promise<SubtitlesTrack> {
   const [partId = "", playerPickedLan = ""] = trackKey.split(TRACK_KEY_SEPARATOR)
   const response = await requestBilibiliSubtitles(partId)
   // No reply, or a player that never reached this part: either way the wait ran out.
@@ -203,11 +204,18 @@ async function loadTrack(trackKey: string): Promise<SubtitlesTrack> {
 
   // Bilibili also sends an empty list to a signed-out viewer; signing in is theirs to do.
   const config = await getLocalConfig()
-  const subtitle = pickSubtitle(parseEntries(response.subtitles), {
-    playerPickedLan: playerPickedLan || null,
-    sourceCode: config?.language.sourceCode ?? null,
-    targetCode: config?.language.targetCode ?? null,
-  })
+  const entries = parseEntries(response.subtitles)
+  const wantedSubtitle = wantedTracks?.pick(
+    entries.filter((entry) => !isAiEntry(entry)),
+    { getLabel: entryLanguage, isPicked: (entry) => entry.lan === playerPickedLan },
+  )
+  const subtitle =
+    wantedSubtitle ??
+    pickSubtitle(entries, {
+      playerPickedLan: playerPickedLan || null,
+      sourceCode: config?.language.sourceCode ?? null,
+      targetCode: config?.language.targetCode ?? null,
+    })
   if (!subtitle) throw new NoSubtitlesError()
 
   return {

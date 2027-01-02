@@ -29,6 +29,7 @@ function pageReply(overrides: Partial<NetflixSubtitlesResponse> = {}): NetflixSu
     requestId: "1",
     movieId: 1,
     trackId: "T:en",
+    tracks: [],
     translatable: true,
     ttml: null,
     ...overrides,

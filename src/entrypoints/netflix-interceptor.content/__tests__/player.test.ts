@@ -78,7 +78,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function request(action: "state" | "load" | "restore"): Promise<any> {
+function request(action: "state" | "load" | "restore", wantedTrackId?: string): Promise<any> {
   return new Promise((resolve) => {
     const requestId = Math.random().toString()
     const handler = (event: MessageEvent) => {
@@ -93,7 +93,7 @@ function request(action: "state" | "load" | "restore"): Promise<any> {
     window.addEventListener("message", handler)
     window.dispatchEvent(
       new MessageEvent("message", {
-        data: { type: NETFLIX_SUBTITLES_REQUEST_TYPE, requestId, action },
+        data: { type: NETFLIX_SUBTITLES_REQUEST_TYPE, requestId, action, wantedTrackId },
         origin: window.location.origin,
       }),
     )
@@ -116,6 +116,26 @@ describe("Netflix player requests", () => {
 
     await request("restore")
 
+    expect(current).toBe(EN)
+  })
+
+  it("switches to the wanted track, and back to the viewer's own once it is not wanted", async () => {
+    current = EN
+    await expect(request("state")).resolves.toMatchObject({
+      tracks: [
+        { trackId: "zh-Hant", language: "zh-Hant" },
+        { trackId: "en", language: "en" },
+      ],
+    })
+    await expect(request("load", "zh-Hant")).resolves.toMatchObject({ trackId: "zh-Hant" })
+    // Loaded again, as after an ad, the wanted track is still not the viewer's.
+    await request("load", "zh-Hant")
+
+    await expect(request("load")).resolves.toMatchObject({ trackId: "en" })
+    expect(current).toBe(EN)
+
+    await request("load", "zh-Hant")
+    await request("restore")
     expect(current).toBe(EN)
   })
 

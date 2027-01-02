@@ -1,4 +1,5 @@
 import type { SubtitlesTrack, SubtitlesTrackSource } from "../track"
+import type { WantedTracks } from "../wanted-tracks"
 import { z } from "zod"
 import { NoSubtitlesError, TrackFileNotLoadedError } from "@/utils/subtitles/errors"
 import { getUdemyLectureId, parseUdemyLectureId } from "@/utils/subtitles/video-id"
@@ -97,22 +98,32 @@ function languageOf(locale: string): string {
   return locale.split("_")[0] ?? locale
 }
 
-// After the reader's pick: the other languages Udemy offers are machine translations of the
-// course's own, so a caption in that language comes first, the uploaded one before the automatic.
-function pickCaption(
-  captions: unknown[],
-  courseLocale: string,
-  playerPickedLabel: string | null,
-): Caption | null {
-  const ready = captions.flatMap((caption) => {
+function parseCaptions(captions: unknown[]): Caption[] {
+  return captions.flatMap((caption) => {
     const parsed = captionSchema.safeParse(caption)
     return parsed.success ? [parsed.data] : []
   })
+}
+
+function isUploaded(caption: Caption): boolean {
+  return caption.source === "manual"
+}
+
+function labelOf(caption: Caption): string {
+  return caption.locale_id.replace("_", "-")
+}
+
+// After the reader's pick: the other languages Udemy offers are machine translations of the
+// course's own, so a caption in that language comes first, the uploaded one before the automatic.
+function pickCaption(
+  ready: Caption[],
+  courseLocale: string,
+  isPicked: (caption: Caption) => boolean,
+): Caption | null {
   const courseLanguage = languageOf(courseLocale)
-  const preferUploaded = (list: Caption[]) =>
-    list.find((caption) => caption.source === "manual") ?? list[0]
+  const preferUploaded = (list: Caption[]) => list.find(isUploaded) ?? list[0]
   return (
-    ready.find((caption) => !!playerPickedLabel && caption.video_label === playerPickedLabel) ??
+    ready.find(isPicked) ??
     preferUploaded(ready.filter((caption) => languageOf(caption.locale_id) === courseLanguage)) ??
     preferUploaded(ready) ??
     null
@@ -127,7 +138,7 @@ function currentTrackKey(): string | null {
   return playerPickedLabel ? [lecture, playerPickedLabel].join(TRACK_KEY_SEPARATOR) : lecture
 }
 
-async function loadTrack(key: string): Promise<SubtitlesTrack> {
+async function loadTrack(key: string, wantedTracks?: WantedTracks): Promise<SubtitlesTrack> {
   const [lecture = "", playerPickedLabel = null] = key.split(TRACK_KEY_SEPARATOR)
   const { courseSlug, lectureId } = parseUdemyLectureId(lecture)
 
@@ -141,18 +152,19 @@ async function loadTrack(key: string): Promise<SubtitlesTrack> {
   )
   if (!parsedLecture.success) throw new TrackFileNotLoadedError()
 
-  const caption = pickCaption(
-    parsedLecture.data.asset.captions,
-    course.locale.locale,
-    playerPickedLabel,
-  )
+  const captions = parseCaptions(parsedLecture.data.asset.captions)
+  const isPicked = (caption: Caption) =>
+    !!playerPickedLabel && caption.video_label === playerPickedLabel
+  const caption =
+    wantedTracks?.pick(captions.filter(isUploaded), { getLabel: labelOf, isPicked }) ??
+    pickCaption(captions, course.locale.locale, isPicked)
   if (!caption) throw new NoSubtitlesError()
 
   // `text()` drops a leading byte order mark, so a WebVTT file starts with its signature here.
   const vtt = await readText(await fetchWithRetry(caption.url))
   if (!vtt?.startsWith("WEBVTT")) throw new TrackFileNotLoadedError()
 
-  return { language: caption.locale_id.replace("_", "-"), fragments: parseWebVtt(vtt) }
+  return { language: labelOf(caption), fragments: parseWebVtt(vtt) }
 }
 
 export const udemyTrackSource: SubtitlesTrackSource = {

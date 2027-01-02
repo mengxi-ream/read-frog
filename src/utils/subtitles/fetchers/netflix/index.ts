@@ -1,4 +1,6 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { SubtitlesFetcher } from "../types"
+import type { GetWantedLanguage } from "../wanted-tracks"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { z } from "zod"
 import {
@@ -14,6 +16,7 @@ import {
 } from "@/utils/subtitles/errors"
 import { postMessageRequest } from "../post-message-request"
 import { parseTtml } from "../ttml"
+import { WantedTracks } from "../wanted-tracks"
 
 export type NetflixSubtitlesAction = "state" | "load" | "restore"
 
@@ -22,6 +25,8 @@ const netflixSubtitlesResponseSchema = z.object({
   requestId: z.string(),
   movieId: z.number().nullable(),
   trackId: z.string().nullable(),
+  // The tracks that can be translated. Missing from a page script an extension update left behind.
+  tracks: z.array(z.object({ trackId: z.string(), language: z.string() })).default([]),
   translatable: z.boolean(),
   ttml: z.string().nullable(),
 })
@@ -30,42 +35,65 @@ export type NetflixSubtitlesResponse = z.infer<typeof netflixSubtitlesResponseSc
 
 async function requestNetflixSubtitles(
   action: NetflixSubtitlesAction,
+  wantedTrackId: string | null = null,
 ): Promise<NetflixSubtitlesResponse | null> {
   const response = await postMessageRequest(
     NETFLIX_SUBTITLES_RESPONSE_TYPE,
-    { type: NETFLIX_SUBTITLES_REQUEST_TYPE, action },
+    { type: NETFLIX_SUBTITLES_REQUEST_TYPE, action, wantedTrackId },
     action === "load" ? NETFLIX_LOAD_POST_MESSAGE_TIMEOUT_MS : POST_MESSAGE_TIMEOUT_MS,
   )
   const parsed = netflixSubtitlesResponseSchema.safeParse(response)
   return parsed.success ? parsed.data : null
 }
 
+interface NetflixLoad {
+  movieId: number | null
+  trackId: string | null
+  /** The language its subtitles were wanted in. */
+  wantedIn: LanguageTag | null
+}
+
 export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
   private subtitles: SubtitlesFragment[] = []
   private sourceLanguage = ""
   // What the latest load found, even one that ended without subtitles.
-  private lastLoad: { movieId: number | null; trackId: string | null } | null = null
+  private lastLoad: NetflixLoad | null = null
   private loadsInFlight = 0
+  private readonly wantedTracks: WantedTracks
+
+  constructor(getWantedLanguage?: GetWantedLanguage) {
+    this.wantedTracks = new WantedTracks(getWantedLanguage)
+  }
 
   async fetch(): Promise<SubtitlesFragment[]> {
     let response: NetflixSubtitlesResponse | null
+    let wantedIn: LanguageTag | null
     this.loadsInFlight++
     try {
-      response = await requestNetflixSubtitles("load")
+      await this.wantedTracks.update()
+      wantedIn = this.wantedTracks.language
+      const wantedTrackId =
+        wantedIn && this.pickWantedTrackId(await requestNetflixSubtitles("state"))
+      response = await requestNetflixSubtitles("load", wantedTrackId)
     } finally {
       this.loadsInFlight--
     }
 
-    const found = { movieId: response?.movieId ?? null, trackId: response?.trackId ?? null }
-    if (
-      this.subtitles.length > 0 &&
-      found.movieId === this.lastLoad?.movieId &&
-      found.trackId === this.lastLoad.trackId
-    ) {
-      return this.subtitles
+    const last = this.lastLoad
+    const found = {
+      movieId: response?.movieId ?? null,
+      trackId: response?.trackId ?? null,
+      wantedIn,
     }
     // Recorded before the checks below, so the track poll also compares with a load that failed.
     this.lastLoad = found
+    if (
+      this.subtitles.length > 0 &&
+      found.movieId === last?.movieId &&
+      found.trackId === last.trackId
+    ) {
+      return this.subtitles
+    }
     this.subtitles = []
     this.sourceLanguage = ""
 
@@ -117,12 +145,24 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
     if (!response) {
       return true
     }
+    await this.wantedTracks.update()
     // A failed load counts too: the same failure is not retried every second, but a new episode,
     // a new track, or a player that is finally ready still reloads.
-    if (response.movieId !== lastLoad.movieId) {
+    if (response.movieId !== lastLoad.movieId || this.wantedTracks.language !== lastLoad.wantedIn) {
       return false
     }
+    const wantedTrackId = this.pickWantedTrackId(response)
+    if (wantedTrackId) return wantedTrackId === lastLoad.trackId
     return !response.translatable || response.trackId === lastLoad.trackId
+  }
+
+  /** The player's list is the one way to know a track: its file is only had by switching to it. */
+  private pickWantedTrackId(response: NetflixSubtitlesResponse | null): string | null {
+    const wantedTrack = this.wantedTracks.pick(response?.tracks ?? [], {
+      getLabel: (track) => track.language,
+      isPicked: (track) => track.trackId === response?.trackId,
+    })
+    return wantedTrack?.trackId ?? null
   }
 
   showNativeSubtitles(): void {

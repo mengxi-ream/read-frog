@@ -1,4 +1,6 @@
+import type { SubtitlesFetcherFactories } from "../adapter/subtitles-switch"
 import type { Config } from "@/types/config/config"
+import type { SubtitlesTrackSource } from "@/utils/subtitles/fetchers/track"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
@@ -6,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
+import { TrackSubtitlesFetcher } from "@/utils/subtitles/fetchers/track"
 import { displaySubtitleAtom, subtitlesStateAtom, subtitlesStore } from "../atoms"
 import { SubtitlesScheduler } from "../subtitles-scheduler"
 import { UniversalVideoAdapter } from "../universal-adapter"
@@ -45,7 +48,7 @@ const SIMPLIFIED = toCues([
 
 type Settings = Partial<
   Pick<Config["language"], "targetCode"> &
-    Pick<Config["videoSubtitles"], "skipLanguages" | "aiSegmentation">
+    Pick<Config["videoSubtitles"], "skipLanguages" | "aiSegmentation" | "preferTargetLanguageTrack">
 >
 
 /** What the reader picks in the options, stored as another tab stores it. */
@@ -57,9 +60,9 @@ async function setSettings({ targetCode = "zh-Hant", ...videoSubtitles }: Settin
   })
 }
 
-/** A player whose captions show as they come, or cut into sentences first. */
-function createPlayer({ captions = SIMPLIFIED, isPreSegmented = true } = {}) {
-  const fetcher = {
+/** Captions that show as they come, or cut into sentences first. */
+function createFetcher({ captions = SIMPLIFIED, isPreSegmented = true } = {}) {
+  return {
     fetch: vi.fn<SubtitlesFetcher["fetch"]>(async () => captions),
     cleanup: () => {},
     shouldUseSameTrack: async () => true,
@@ -67,6 +70,9 @@ function createPlayer({ captions = SIMPLIFIED, isPreSegmented = true } = {}) {
     hasAvailableSubtitles: async () => true,
     isPreSegmented: () => isPreSegmented,
   } satisfies SubtitlesFetcher
+}
+
+function createPlayer(native: SubtitlesFetcherFactories["native"]) {
   const adapter = new UniversalVideoAdapter({
     config: {
       platform: "youtube",
@@ -74,7 +80,7 @@ function createPlayer({ captions = SIMPLIFIED, isPreSegmented = true } = {}) {
       events: {},
       getVideoId: () => "video",
     },
-    fetchers: { native: () => fetcher },
+    fetchers: { native },
   })
   const video = Object.assign(new EventTarget(), { currentTime: 0, readyState: 4, playbackRate: 1 })
   const { languageSettingsWatch, player, subtitlesSwitch } = adapter as any
@@ -84,7 +90,6 @@ function createPlayer({ captions = SIMPLIFIED, isPreSegmented = true } = {}) {
   languageSettingsWatch.start()
 
   return {
-    fetcher,
     turnOn: (): Promise<void> => subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE),
     turnOff: () => subtitlesSwitch.handleToggleSubtitles(false),
     /** The caption at a time, once playback is there. */
@@ -115,7 +120,7 @@ describe("captions the reader needs no translation of", () => {
 
   it("shows captions in a language on the list as they are, and sends nothing", async () => {
     await setSettings({ skipLanguages: ["zh-Hans"] })
-    const player = createPlayer()
+    const player = createPlayer(() => createFetcher())
 
     await player.turnOn()
 
@@ -125,7 +130,8 @@ describe("captions the reader needs no translation of", () => {
 
   it("follows the list while the video plays", async () => {
     await setSettings({ skipLanguages: [] })
-    const player = createPlayer()
+    const fetcher = createFetcher()
+    const player = createPlayer(() => fetcher)
     await player.turnOn()
     await vi.waitFor(() => expect(player.playTo(0)).toEqual(TRANSLATED))
 
@@ -134,12 +140,12 @@ describe("captions the reader needs no translation of", () => {
 
     await setSettings({ skipLanguages: [] })
     await vi.waitFor(() => expect(player.playTo(0)).toEqual(TRANSLATED))
-    expect(player.fetcher.fetch).toHaveBeenCalledOnce()
+    expect(fetcher.fetch).toHaveBeenCalledOnce()
   })
 
   it("follows the target language while the video plays", async () => {
     await setSettings({ targetCode: "zh-Hans" })
-    const player = createPlayer()
+    const player = createPlayer(() => createFetcher())
     await player.turnOn()
     expect(player.playTo(0)).toEqual(AS_IT_IS)
 
@@ -149,7 +155,7 @@ describe("captions the reader needs no translation of", () => {
 
   it("leaves a running translation alone when a change decides nothing new", async () => {
     await setSettings({ skipLanguages: [] })
-    const player = createPlayer()
+    const player = createPlayer(() => createFetcher())
     await player.turnOn()
     await vi.waitFor(() => expect(player.playTo(0)).toEqual(TRANSLATED))
     mocks.translateSubtitles.mockClear()
@@ -163,12 +169,13 @@ describe("captions the reader needs no translation of", () => {
 
   it("goes by settings changed while the captions were loading", async () => {
     await setSettings({ skipLanguages: [] })
-    const player = createPlayer()
+    const fetcher = createFetcher()
+    const player = createPlayer(() => fetcher)
     const track = Promise.withResolvers<SubtitlesFragment[]>()
-    player.fetcher.fetch.mockReturnValueOnce(track.promise)
+    fetcher.fetch.mockReturnValueOnce(track.promise)
 
     const turningOn = player.turnOn()
-    await vi.waitFor(() => expect(player.fetcher.fetch).toHaveBeenCalled())
+    await vi.waitFor(() => expect(fetcher.fetch).toHaveBeenCalled())
     await setSettings({ skipLanguages: ["zh-Hans"] })
     track.resolve(SIMPLIFIED)
     await turningOn
@@ -178,7 +185,7 @@ describe("captions the reader needs no translation of", () => {
 
   it("goes by settings changed while subtitles were off", async () => {
     await setSettings({ skipLanguages: ["zh-Hans"] })
-    const player = createPlayer()
+    const player = createPlayer(() => createFetcher())
     await player.turnOn()
     player.turnOff()
 
@@ -190,6 +197,35 @@ describe("captions the reader needs no translation of", () => {
     await setSettings({ skipLanguages: ["zh-Hans"] })
     await player.turnOn()
     expect(player.playTo(0)).toEqual(AS_IT_IS)
+  })
+
+  it("shows the video's own captions in the target language while that is asked for", async () => {
+    const english = toCues(["Today we look at this new phone.", "Its screen is brighter."])
+    const traditional = toCues(["今天我們來看看這款新手機。", "它的螢幕更亮。"])
+    const source: SubtitlesTrackSource = {
+      currentKey: () => "video",
+      preSegmented: true,
+      load: async (_key, wantedTracks) => {
+        const own = wantedTracks?.pick(["zh-TW"], { getLabel: (label) => label })
+        return own
+          ? { language: own, fragments: traditional }
+          : { language: "en", fragments: english }
+      },
+    }
+    const ownOnly = { text: traditional[0]!.text, translation: traditional[0]!.text }
+    const translated = { text: english[0]!.text, translation: `→ ${english[0]!.text}` }
+    await setSettings({ preferTargetLanguageTrack: false })
+    const player = createPlayer(
+      (getWantedLanguage) => new TrackSubtitlesFetcher(source, getWantedLanguage),
+    )
+    await player.turnOn()
+    await vi.waitFor(() => expect(player.playTo(0)).toEqual(translated))
+
+    await setSettings({ preferTargetLanguageTrack: true })
+    await vi.waitFor(() => expect(player.playTo(0)).toEqual(ownOnly))
+
+    await setSettings({ preferTargetLanguageTrack: false })
+    await vi.waitFor(() => expect(player.playTo(0)).toEqual(translated))
   })
 
   describe("with AI segmentation", () => {
@@ -221,7 +257,7 @@ describe("captions the reader needs no translation of", () => {
     })
 
     it("makes whole sentences of them, a little ahead of the video", async () => {
-      const player = createPlayer({ captions: HALVES, isPreSegmented: false })
+      const player = createPlayer(() => createFetcher({ captions: HALVES, isPreSegmented: false }))
       await player.turnOn()
 
       await vi.waitFor(() => expect(player.playTo(1)).toEqual(sentenceAt(1)))
@@ -232,7 +268,7 @@ describe("captions the reader needs no translation of", () => {
     })
 
     it("asks for no more while subtitles are off, and goes on once they are back", async () => {
-      const player = createPlayer({ captions: HALVES, isPreSegmented: false })
+      const player = createPlayer(() => createFetcher({ captions: HALVES, isPreSegmented: false }))
       await player.turnOn()
       await vi.waitFor(() => expect(player.playTo(1)).toEqual(sentenceAt(1)))
 
@@ -255,7 +291,7 @@ describe("captions the reader needs no translation of", () => {
       ],
     ])("keeps them on screen when %s", async (_, breakModel) => {
       breakModel()
-      const player = createPlayer({ captions: HALVES, isPreSegmented: false })
+      const player = createPlayer(() => createFetcher({ captions: HALVES, isPreSegmented: false }))
       await player.turnOn()
       const shown = player.playTo(1)
       await new Promise((resolve) => setTimeout(resolve, 20))
@@ -268,7 +304,7 @@ describe("captions the reader needs no translation of", () => {
     it("does not cut those of a later start that has it off", async () => {
       const provider = Promise.withResolvers<typeof PROVIDER>()
       mocks.resolveSubtitlesProvider.mockReturnValueOnce(provider.promise)
-      const player = createPlayer({ captions: HALVES, isPreSegmented: false })
+      const player = createPlayer(() => createFetcher({ captions: HALVES, isPreSegmented: false }))
       await player.turnOn()
       player.turnOff()
 

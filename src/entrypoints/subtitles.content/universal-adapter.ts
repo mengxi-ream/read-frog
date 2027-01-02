@@ -17,6 +17,7 @@ import { SubtitlesStartRequests } from "./adapter/subtitles-start-requests"
 import { SubtitlesStarter } from "./adapter/subtitles-starter"
 import { SubtitlesSwitch } from "./adapter/subtitles-switch"
 import { VideoSummaryStream } from "./adapter/video-summary-stream"
+import { getWantedLanguage } from "./adapter/wanted-language"
 import {
   subtitlesSettingsPanelOpenAtom,
   subtitlesSettingsPanelViewAtom,
@@ -90,7 +91,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     this.session = new SubtitlesSession({ ...context, sourceCache: this.sourceCache })
     this.subtitlesSwitch = new SubtitlesSwitch({
       ...context,
-      fetchers,
+      fetchers: { ...fetchers, native: () => fetchers.native(getWantedLanguage) },
       nativeCaptions: this.nativeCaptions,
       sourceCache: this.sourceCache,
       session: this.session,

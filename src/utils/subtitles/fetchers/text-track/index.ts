@@ -1,4 +1,5 @@
 import type { SubtitlesFetcher } from "../types"
+import type { GetWantedLanguage } from "../wanted-tracks"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import {
   TEXT_TRACK_CUE_POLL_INTERVAL_MS,
@@ -7,6 +8,7 @@ import {
 } from "@/utils/constants/subtitles"
 import { pollUntil } from "@/utils/poll"
 import { NoSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
+import { WantedTracks } from "../wanted-tracks"
 import { alignToVideo, cuesToFragments } from "./cues"
 
 interface TextTrackFetcherOptions {
@@ -17,6 +19,9 @@ interface TextTrackFetcherOptions {
   isPlayerPick?: (track: TextTrack) => boolean
   // A track that may count from a broadcast hour; only these are moved back onto the video.
   isBroadcastTimed?: (track: TextTrack) => boolean
+  // A source track a person made, which is taken first when it is in the wanted language.
+  isHumanMade?: (track: TextTrack) => boolean
+  getWantedLanguage?: GetWantedLanguage
 }
 
 const SUBTITLE_KINDS = new Set<TextTrackKind>(["subtitles", "captions"])
@@ -30,6 +35,7 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   private playerModes = new Map<TextTrack, TextTrackMode>()
   private rehideTimer: ReturnType<typeof setTimeout> | null = null
   private watchedTracks: TextTrackList | null = null
+  private readonly wantedTracks: WantedTracks
   // Only we set "hidden", so any other mode is what the player now wants restored.
   private readonly rehideOnTrackChange = () => {
     for (const track of Array.from(this.watchedTracks ?? [])) {
@@ -40,9 +46,16 @@ export class TextTrackFetcher implements SubtitlesFetcher {
     this.hideShowingTracks()
   }
 
-  constructor(private options: TextTrackFetcherOptions) {}
+  constructor(private options: TextTrackFetcherOptions) {
+    this.wantedTracks = new WantedTracks(options.getWantedLanguage)
+  }
 
   async fetch(): Promise<SubtitlesFragment[]> {
+    await this.wantedTracks.update()
+    return this.loadPickedTrack()
+  }
+
+  private async loadPickedTrack(): Promise<SubtitlesFragment[]> {
     const video = this.options.resolveVideo()
     if (!video) {
       throw new VideoNotFoundError()
@@ -67,6 +80,10 @@ export class TextTrackFetcher implements SubtitlesFetcher {
     if (fragments.length === 0) {
       throw new NoSubtitlesError()
     }
+    const getCaptions = () => fragments.map((fragment) => fragment.text)
+    if (!(await this.wantedTracks.isFit(track.language, getCaptions, trackHash))) {
+      return this.loadPickedTrack()
+    }
 
     this.subtitles = fragments
     this.sourceLanguage = track.language
@@ -84,8 +101,9 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   async hasAvailableSubtitles(): Promise<boolean> {
     // The reader can pick another track while the cues load; the answer is for the one picked.
     for (;;) {
+      await this.wantedTracks.update()
       const picked = this.pickedTrackHash()
-      const found = await this.fetch().then(
+      const found = await this.loadPickedTrack().then(
         () => true,
         (error: unknown) => {
           if (error instanceof NoSubtitlesError) return false
@@ -97,6 +115,7 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   }
 
   async shouldUseSameTrack(): Promise<boolean> {
+    await this.wantedTracks.update()
     // A video missing for a moment is no track change; a navigation or a leave handles one gone.
     if (!this.options.resolveVideo()) return true
     const picked = this.pickedTrackHash()
@@ -149,17 +168,25 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   }
 
   private selectTrack(video: HTMLVideoElement): TextTrack | null {
-    const { isSourceTrack, isPlayerPick } = this.options
+    const { isSourceTrack, isPlayerPick, isHumanMade } = this.options
     const subtitleTracks = Array.from(video.textTracks).filter((track) =>
       SUBTITLE_KINDS.has(track.kind),
     )
     // A track the player shows is still its pick once we hide it under our overlay.
     const isShown = (track: TextTrack) => (this.playerModes.get(track) ?? track.mode) === "showing"
     const candidates = subtitleTracks.filter((track) => !isSourceTrack || isSourceTrack(track))
+    const wantedTrack =
+      isHumanMade &&
+      this.wantedTracks.pick(candidates.filter(isHumanMade), {
+        getLabel: (track) => track.language,
+        getId: (track) => this.buildTrackHash(track),
+        isPicked: isShown,
+      })
     const playerPick = isPlayerPick
       ? subtitleTracks.find((track) => isShown(track) && isPlayerPick(track))
       : undefined
     return (
+      wantedTrack ??
       playerPick ??
       candidates.find(isShown) ??
       candidates.find((track) => track.kind === "subtitles") ??

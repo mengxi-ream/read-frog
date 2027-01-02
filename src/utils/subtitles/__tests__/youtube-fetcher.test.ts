@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { LanguageTag } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as configStorage from "@/utils/config/storage"
 import {
@@ -1060,5 +1061,111 @@ describe("youtube subtitles fetcher", () => {
     ])
 
     expect(fetcher.getCaptionTexts()).toEqual(["きらきら光る"])
+  })
+})
+
+describe("youtube subtitles for a reader who wants the video's own in their language", () => {
+  const track = (languageCode: string, kind?: "asr") => ({
+    baseUrl: `https://www.youtube.com/api/timedtext?v=test123&lang=${languageCode}`,
+    languageCode,
+    kind,
+    vssId: `${kind ? "a" : ""}.${languageCode}`,
+  })
+
+  /** A video with some tracks, one of them selected in the player, each with a word of its own. */
+  function createFetcher(tracks: Array<ReturnType<typeof track>>, selected: string | null) {
+    const player = { selected, wanted: "zh-Hant" as LanguageTag | null }
+    const words: Record<string, string> = { zh: "喜歡" }
+    const fetcher = new YoutubeSubtitlesFetcher(
+      async () =>
+        player.wanted && {
+          tag: player.wanted,
+          isLanguageOf: async (captions) => captions.includes("喜歡"),
+        },
+    )
+    vi.spyOn(fetcher as any, "requestPlayerData").mockImplementation(async () => ({
+      success: true,
+      data: {
+        videoId: "test123",
+        captionTracks: tracks,
+        audioCaptionTracks: [],
+        device: null,
+        cver: null,
+        playerState: 1,
+        selectedTrackLanguageCode: null,
+        selectedTrackVssId: player.selected,
+        defaultCaptionTrackIndex: null,
+        cachedTimedtextUrl: null,
+      },
+    }))
+    const download = vi
+      .spyOn(fetcher as any, "fetchWithRetry")
+      .mockImplementation(async (...args: unknown[]) => {
+        const language = new URL(String(args[0])).searchParams.get("lang")!
+        const utf8 = words[language] ?? language
+        return [{ tStartMs: 0, dDurationMs: 500, segs: [{ utf8 }] }]
+      })
+    const turnOnCaptions = vi
+      .spyOn(fetcher as any, "ensureSubtitlesEnabled")
+      .mockResolvedValue(undefined)
+    return { fetcher, player, words, download, turnOnCaptions }
+  }
+
+  beforeEach(() => {
+    setWatchLocation("test123")
+    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue(null)
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it("takes it over the track selected in the player, whichever that is", async () => {
+    const { fetcher, player } = createFetcher([track("en"), track("zh-TW")], ".en")
+
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("zh-TW")
+
+    player.selected = ".fr"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+  })
+
+  it("leaves an automatic one alone", async () => {
+    const { fetcher } = createFetcher([track("en"), track("zh-TW", "asr")], ".en")
+
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("en")
+  })
+
+  it("does not turn the player's captions on to have one selected", async () => {
+    const { fetcher, turnOnCaptions } = createFetcher([track("en"), track("zh-TW")], null)
+
+    await fetcher.fetch()
+    expect(turnOnCaptions).not.toHaveBeenCalled()
+  })
+
+  it("goes back to the selected one once the reader wants none", async () => {
+    const { fetcher, player } = createFetcher([track("en"), track("zh-TW")], ".en")
+    await fetcher.fetch()
+
+    player.wanted = null
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("en")
+  })
+
+  it("reads the one YouTube calls only zh, and leaves it when it is Simplified", async () => {
+    const { fetcher, player, words, download } = createFetcher([track("en"), track("zh")], ".en")
+    await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "喜歡" }])
+
+    fetcher.cleanup()
+    words.zh = "喜欢"
+    download.mockClear()
+    await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "en" }])
+    expect(download).toHaveBeenCalledTimes(2)
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+
+    // Selected in the player, it is the track to take after all.
+    player.selected = ".zh"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "喜欢" }])
   })
 })
