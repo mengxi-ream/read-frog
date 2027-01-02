@@ -4033,7 +4033,7 @@ describe("translate", () => {
       })
 
       it("should translate text with numbers mixed in", async () => {
-        render(<div data-testid="test-node">原文 123 文字</div>)
+        render(<div data-testid="test-node">Room 123 left</div>)
         const node = screen.getByTestId("test-node")
         await removeOrShowPageTranslation("bilingual", true)
 
@@ -4073,7 +4073,7 @@ describe("translate", () => {
       })
 
       it("should translate text with numbers", async () => {
-        render(<div data-testid="test-node">原文包含数字 999</div>)
+        render(<div data-testid="test-node">Original text with the number 999</div>)
         const node = screen.getByTestId("test-node")
         await removeOrShowPageTranslation("translationOnly", true)
 

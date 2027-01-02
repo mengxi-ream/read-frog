@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
+import type { LanguageTag } from "@read-frog/definitions"
+import type { LanguageProfile } from "@/utils/text-languages/language-profile"
 import { act } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -13,7 +15,7 @@ const {
   managerInstances,
   mockBindTranslationShortcutKey,
   mockClearEffectiveSiteControlUrl,
-  mockDetectPageLanguageLightweight,
+  mockReadPageLanguages,
   mockEnsurePresetStyles,
   mockOnMessage,
   mockRegisterNodeTranslationTriggers,
@@ -32,7 +34,7 @@ const {
   }>,
   mockBindTranslationShortcutKey: vi.fn<(...args: any[]) => any>(),
   mockClearEffectiveSiteControlUrl: vi.fn<(...args: any[]) => any>(),
-  mockDetectPageLanguageLightweight: vi.fn<(...args: any[]) => any>(),
+  mockReadPageLanguages: vi.fn<(...args: any[]) => any>(),
   mockEnsurePresetStyles: vi.fn<(...args: any[]) => any>(),
   mockOnMessage: vi.fn<(...args: any[]) => any>(),
   mockRegisterNodeTranslationTriggers: vi.fn<(...args: any[]) => any>(),
@@ -41,7 +43,7 @@ const {
 }))
 
 vi.mock("@/utils/content/page-language", () => ({
-  detectPageLanguageLightweight: mockDetectPageLanguageLightweight,
+  readPageLanguages: mockReadPageLanguages,
 }))
 
 vi.mock("@/utils/host/translate/ui/style-injector", () => ({
@@ -121,6 +123,24 @@ function createContentScriptContext() {
   }
 }
 
+const inLanguage = (language: LanguageTag): LanguageProfile => ({
+  shares: new Map([[language, 1]]),
+  regionalEntry: null,
+})
+
+function goTo(path: string) {
+  const from = window.location.href
+  window.history.pushState({}, "", path)
+  const to = window.location.href
+  window.dispatchEvent(new CustomEvent("extension:URLChange", { detail: { from, to } }))
+  return { from, to }
+}
+
+const getLanguageReports = () =>
+  mockSendMessage.mock.calls
+    .filter(([name]) => name === "reportDetectedPageLanguage")
+    .map(([, data]) => data)
+
 async function flushAsyncWork(): Promise<void> {
   await Promise.resolve()
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -140,7 +160,7 @@ describe("bootstrapHostContent URL changes", () => {
       messageHandlers.set(name, handler)
       return vi.fn<(...args: any[]) => any>()
     })
-    mockDetectPageLanguageLightweight.mockResolvedValue({ detectedCodeOrUnd: "fra" })
+    mockReadPageLanguages.mockReset().mockResolvedValue(inLanguage("fr"))
     mockSendMessage.mockImplementation((name: string) => {
       if (name === "getEnablePageTranslationFromContentScript") return Promise.resolve(false)
 
@@ -159,23 +179,13 @@ describe("bootstrapHostContent URL changes", () => {
     await bootstrapHostContent(ctx, null)
     const manager = managerInstances[0]
 
-    window.dispatchEvent(
-      new CustomEvent("extension:URLChange", {
-        detail: {
-          from: "https://example.com/articles/1",
-          to: "https://example.com/articles/2?ref=nav#comments",
-        },
-      }),
-    )
+    const { to } = goTo("/articles/2?ref=nav#comments")
     await flushAsyncWork()
 
     expect(manager!.start).toHaveBeenCalledTimes(1)
     expect(manager!.refreshSiteRuleCSS).toHaveBeenCalledTimes(1)
     expect(manager!.stop).not.toHaveBeenCalled()
-    expect(mockSendMessage).toHaveBeenCalledWith("reportDetectedPageLanguage", {
-      url: "https://example.com/articles/2?ref=nav#comments",
-      detectedCodeOrUnd: "fra",
-    })
+    expect(getLanguageReports()).toContainEqual({ url: to, languages: ["fr"] })
 
     invalidate()
   })
@@ -269,23 +279,13 @@ describe("bootstrapHostContent URL changes", () => {
     await bootstrapHostContent(ctx, null)
     const manager = managerInstances[0]
 
-    window.dispatchEvent(
-      new CustomEvent("extension:URLChange", {
-        detail: {
-          from: "https://example.com/articles/1",
-          to: "https://example.com/articles/2",
-        },
-      }),
-    )
+    const { to } = goTo("/articles/3")
     await flushAsyncWork()
 
     expect(manager!.start).not.toHaveBeenCalled()
     expect(manager!.refreshSiteRuleCSS).not.toHaveBeenCalled()
     expect(manager!.stop).not.toHaveBeenCalled()
-    expect(mockSendMessage).toHaveBeenCalledWith("reportDetectedPageLanguage", {
-      url: "https://example.com/articles/2",
-      detectedCodeOrUnd: "fra",
-    })
+    expect(getLanguageReports()).toContainEqual({ url: to, languages: ["fr"] })
 
     invalidate()
   })
@@ -296,8 +296,8 @@ describe("bootstrapHostContent URL changes", () => {
     await flushAsyncWork()
 
     mockSendMessage.mockClear()
-    mockDetectPageLanguageLightweight.mockClear()
-    mockDetectPageLanguageLightweight.mockResolvedValueOnce({ detectedCodeOrUnd: "jpn" })
+    mockReadPageLanguages.mockClear()
+    mockReadPageLanguages.mockResolvedValueOnce(inLanguage("ja"))
 
     const refreshHandler = messageHandlers.get("refreshDetectedPageLanguage")
     if (!refreshHandler) {
@@ -307,12 +307,9 @@ describe("bootstrapHostContent URL changes", () => {
     refreshHandler()
     await flushAsyncWork()
 
-    expect(mockDetectPageLanguageLightweight).toHaveBeenCalledOnce()
-    expect(mockSendMessage).toHaveBeenCalledWith("reportDetectedPageLanguage", {
-      url: window.location.href,
-      detectedCodeOrUnd: "jpn",
-    })
-    expect(managerInstances[0]?.getDetectedPageLanguage?.(window.location.href)).toBe("jpn")
+    expect(mockReadPageLanguages).toHaveBeenCalledOnce()
+    expect(getLanguageReports()).toEqual([{ url: window.location.href, languages: ["ja"] }])
+    expect(managerInstances[0]?.getDetectedPageLanguage?.(window.location.href)).toBe("ja")
 
     invalidate()
   })
@@ -321,29 +318,69 @@ describe("bootstrapHostContent URL changes", () => {
     const { ctx, invalidate } = createContentScriptContext()
     await bootstrapHostContent(ctx, null)
     const manager = managerInstances[0]
-    const oldUrl = window.location.href
-    let resolveOld: ((result: { detectedCodeOrUnd: string }) => void) | undefined
-    mockDetectPageLanguageLightweight.mockImplementationOnce(
+    mockSendMessage.mockClear()
+    let resolveOld: ((languages: LanguageProfile) => void) | undefined
+    mockReadPageLanguages.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveOld = resolve
         }),
     )
-    mockDetectPageLanguageLightweight.mockResolvedValueOnce({ detectedCodeOrUnd: "jpn" })
+    mockReadPageLanguages.mockResolvedValueOnce(inLanguage("ja"))
 
     messageHandlers.get("refreshDetectedPageLanguage")?.()
-    window.history.pushState({}, "", "/analytics-new-page")
-    const newUrl = window.location.href
-    window.dispatchEvent(
-      new CustomEvent("extension:URLChange", { detail: { from: oldUrl, to: newUrl } }),
-    )
+    const { from, to } = goTo("/analytics-new-page")
     await flushAsyncWork()
-    resolveOld?.({ detectedCodeOrUnd: "fra" })
+    resolveOld?.(inLanguage("fr"))
     await flushAsyncWork()
 
-    expect(manager?.getDetectedPageLanguage?.(oldUrl)).toBeUndefined()
-    expect(manager?.getDetectedPageLanguage?.(newUrl)).toBe("jpn")
+    expect(manager?.getDetectedPageLanguage?.(from)).toBeUndefined()
+    expect(manager?.getDetectedPageLanguage?.(to)).toBe("ja")
+    expect(getLanguageReports()).toEqual([{ url: to, languages: ["ja"] }])
     invalidate()
+  })
+
+  describe("a while after a page appeared", () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it("reads it again, and reports a language that only shows by then", async () => {
+      const { ctx, invalidate } = createContentScriptContext()
+      mockReadPageLanguages.mockResolvedValueOnce({ shares: new Map(), regionalEntry: null })
+      await bootstrapHostContent(ctx, null)
+      const url = window.location.href
+      expect(getLanguageReports()).toEqual([{ url, languages: [] }])
+
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(getLanguageReports()).toEqual([
+        { url, languages: [] },
+        { url, languages: ["fr"] },
+      ])
+      invalidate()
+    })
+
+    it("says nothing when it still reads the same", async () => {
+      const { ctx, invalidate } = createContentScriptContext()
+      await bootstrapHostContent(ctx, null)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(mockReadPageLanguages).toHaveBeenCalledTimes(2)
+      expect(getLanguageReports()).toHaveLength(1)
+      invalidate()
+    })
+
+    it("leaves a page alone that was left, or a runtime that has ended", async () => {
+      const { ctx, invalidate } = createContentScriptContext()
+      await bootstrapHostContent(ctx, null)
+      await vi.advanceTimersByTimeAsync(1000)
+      goTo("/left-early")
+      await vi.advanceTimersByTimeAsync(1000)
+      // The first page once, the new page once.
+      expect(mockReadPageLanguages).toHaveBeenCalledTimes(2)
+
+      invalidate()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(mockReadPageLanguages).toHaveBeenCalledTimes(2)
+    })
   })
 
   // The content runtime's parts share one toastManager, and the selection UI

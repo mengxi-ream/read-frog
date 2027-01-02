@@ -14,7 +14,6 @@ import { isAPIProviderConfig, isLLMProviderConfig } from "@read-frog/providers"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
-import { detectLanguage } from "@/utils/content/language"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { readHostedAiReasoningChoice } from "@/utils/hosted-ai/models"
@@ -38,50 +37,6 @@ import {
 } from "./translation-session"
 
 const log = createLogger("host/translate/translate-text")
-
-/**
- * Minimum text length before a skip decision is attempted at all. Deliberately
- * below the general threshold, to catch short phrases like "Bonjour!" or
- * "こんにちは".
- *
- * Left at 10 even though detection is now franc-only. Raising it looks right
- * for Latin script — franc on ten characters is close to a coin flip there —
- * but this counts characters, and ten characters of Han, kana or Hangul is
- * plenty for franc precisely because the script alone is near-decisive. A flat
- * character count cannot express that difference, so tuning it needs a
- * script-aware rule rather than a bigger number.
- */
-export const MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION = 10
-
-/**
- * Check if text should be skipped based on language detection.
- *
- * Deliberately franc-only. This runs once per paragraph, so routing it through
- * an LLM cost one hosted call per paragraph — hundreds per article, against the
- * same weekly pool that funds page translation and subtitles, and against a
- * BYOK user's own budget. The whole-page source language is detected once and
- * cached; this second, uncached, per-paragraph pass existed only for pages that
- * mix languages, and the value of a right answer here (avoid one redundant
- * translation) never justified the per-paragraph price of getting it.
- *
- * `languageDetection.mode` still governs the once-per-page source detection,
- * where a wrong answer corrupts the prompt for every paragraph.
- */
-export async function shouldSkipByLanguage(
-  text: string,
-  skipLanguages: LanguageTag[],
-): Promise<boolean> {
-  const detectedLang = await detectLanguage(text, {
-    minLength: MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION,
-    enableLLM: false,
-  })
-
-  if (!detectedLang) {
-    return false
-  }
-
-  return skipLanguages.some((language) => isSameLanguage(language, detectedLang))
-}
 
 export function normalizePromptContextValue(
   value: string | null | undefined,

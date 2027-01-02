@@ -11,7 +11,7 @@ import { extractInlineAtomText, getInlineAtomSelector } from "../dom/inline-atom
 import { protectTranslationHtmlAttributes } from "../dom/translation-html-attributes"
 import { shouldFilterSmallParagraph } from "../filter-small-paragraph"
 import { isHtmlAttributeMarkerIntegrityError } from "../html-attribute-markers"
-import { shouldSkipAsTargetLanguage } from "../target-language-skip"
+import { getLanguageSkipReason } from "../language-skip"
 import { normalizeForComparison } from "../text-preparation"
 import { translateTextForPage } from "../translate-variants"
 import { isNumericContent } from "../ui/translation-utils"
@@ -53,8 +53,7 @@ export async function getPageTranslationSkipReason(
 ): Promise<UntranslatedReason | null> {
   if (!text.trim() || isNumericContent(text)) return "noProse"
   if (await shouldFilterSmallParagraph(text, config)) return "tooShort"
-  if (await shouldSkipAsTargetLanguage(text, config)) return "targetLanguage"
-  return null
+  return getLanguageSkipReason(text, config)
 }
 
 const unsupportedDeepLXHtmlAttributeProviders = new Set<string>()

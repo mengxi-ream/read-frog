@@ -15,7 +15,6 @@ import {
   TRANSLATION_BATCH_SIZE,
 } from "@/utils/constants/subtitles"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
-import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
@@ -30,6 +29,7 @@ import {
 } from "@/utils/subtitles/processor/translator"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
 import { getWordSeparator } from "@/utils/subtitles/utils"
+import { resolveLanguageCodeFromLocale } from "@/utils/text-languages/language-list"
 import {
   subtitlesStore,
   TranslatedDownloadPhase,

@@ -9,10 +9,10 @@ import { removeAllTranslatedWrapperNodes } from "../../dom/translation-cleanup"
 import { getDiagnosedParagraphs, resetParagraphDiagnosis } from "../../paragraph-diagnosis"
 import { translateNodesBilingualMode, translateNodeTranslationOnlyMode } from "../translation-modes"
 
-const { mockShouldFilterSmallParagraph, mockShouldSkipAsTargetLanguage, mockTranslateTextForPage } =
+const { mockShouldFilterSmallParagraph, mockGetLanguageSkipReason, mockTranslateTextForPage } =
   vi.hoisted(() => ({
     mockShouldFilterSmallParagraph: vi.fn<(...args: any[]) => Promise<boolean>>(),
-    mockShouldSkipAsTargetLanguage: vi.fn<(...args: any[]) => Promise<boolean>>(),
+    mockGetLanguageSkipReason: vi.fn<(...args: any[]) => Promise<string | null>>(),
     mockTranslateTextForPage:
       vi.fn<
         (text: string, format: string, options?: PageTranslationRequestOptions) => Promise<string>
@@ -23,8 +23,8 @@ vi.mock("@/utils/host/translate/filter-small-paragraph", () => ({
   shouldFilterSmallParagraph: mockShouldFilterSmallParagraph,
 }))
 
-vi.mock("@/utils/host/translate/target-language-skip", () => ({
-  shouldSkipAsTargetLanguage: mockShouldSkipAsTargetLanguage,
+vi.mock("@/utils/host/translate/language-skip", () => ({
+  getLanguageSkipReason: mockGetLanguageSkipReason,
 }))
 
 vi.mock("@/utils/host/translate/translate-variants", () => ({
@@ -59,7 +59,7 @@ describe.each(MODES)("%s mode records why a paragraph stays as it was", (_, tran
     document.body.replaceChildren()
     resetParagraphDiagnosis()
     mockShouldFilterSmallParagraph.mockReset().mockResolvedValue(false)
-    mockShouldSkipAsTargetLanguage.mockReset().mockResolvedValue(false)
+    mockGetLanguageSkipReason.mockReset().mockResolvedValue(null)
     mockTranslateTextForPage.mockReset().mockResolvedValue("Un paragraphe traduit")
   })
 
@@ -78,10 +78,11 @@ describe.each(MODES)("%s mode records why a paragraph stays as it was", (_, tran
   })
 
   it.each([
-    ["too short", mockShouldFilterSmallParagraph, "tooShort"],
-    ["already in the target language", mockShouldSkipAsTargetLanguage, "targetLanguage"],
-  ])("records a paragraph skipped as %s, without sending it", async (__, filter, verdict) => {
-    filter.mockResolvedValue(true)
+    ["tooShort", () => mockShouldFilterSmallParagraph.mockResolvedValue(true)],
+    ["targetLanguage", () => mockGetLanguageSkipReason.mockResolvedValue("targetLanguage")],
+    ["skipLanguage", () => mockGetLanguageSkipReason.mockResolvedValue("skipLanguage")],
+  ])("records a paragraph skipped as %s, without sending it", async (verdict, setUpSkip) => {
+    setUpSkip()
     const source = createSource()
 
     await translate([source])
@@ -144,7 +145,7 @@ describe("bilingual mode", () => {
     document.body.replaceChildren()
     resetParagraphDiagnosis()
     mockShouldFilterSmallParagraph.mockReset().mockResolvedValue(false)
-    mockShouldSkipAsTargetLanguage.mockReset().mockResolvedValue(false)
+    mockGetLanguageSkipReason.mockReset().mockResolvedValue(null)
   })
 
   it("records a translation that only repeats the original", async () => {
@@ -164,7 +165,7 @@ describe("translation only mode", () => {
     document.body.replaceChildren()
     resetParagraphDiagnosis()
     mockShouldFilterSmallParagraph.mockReset().mockResolvedValue(false)
-    mockShouldSkipAsTargetLanguage.mockReset().mockResolvedValue(false)
+    mockGetLanguageSkipReason.mockReset().mockResolvedValue(null)
   })
 
   afterEach(() => {

@@ -6,7 +6,6 @@ import type { Config, InputTranslationLang } from "@/types/config/config"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { getDetectedCodeFromStorage, getFinalSourceCode } from "@/utils/config/languages"
-import { createLogger } from "@/utils/logging/logger"
 import {
   canResolvedProviderRefGenerateText,
   HostedAiProviderUnavailableError,
@@ -17,19 +16,12 @@ import {
   resolveProviderRefForCapability,
 } from "@/utils/providers/provider-registry"
 import { getLocalConfig } from "../../config/storage"
-import { shouldSkipAsTargetLanguage } from "./target-language-skip"
+import { getLanguageSkipReason } from "./language-skip"
 import { prepareTranslationText } from "./text-preparation"
-import {
-  MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION,
-  resolvePageProviderRef,
-  shouldSkipByLanguage,
-  translateTextCore,
-} from "./translate-text"
+import { resolvePageProviderRef, translateTextCore } from "./translate-text"
 import { getPageTranslationSessionId } from "./translation-session"
 import { getOrCreateWebPageContext } from "./webpage-context"
 import { getOrGenerateWebPageSummary } from "./webpage-summary"
-
-const log = createLogger("host/translate/translate-variants")
 
 async function getConfigOrThrow(): Promise<Config> {
   const config = await getLocalConfig()
@@ -120,25 +112,6 @@ async function translateTextUsingPageConfig(
 
   const providerConfig = resolvePageTranslationProvider(config)
 
-  // Backstop only: the page modes hoist this check before DOM insertion, but
-  // other callers (e.g. the page title) still rely on it here.
-  if (await shouldSkipAsTargetLanguage(preparedText, config)) {
-    log.debug("Skipped: already in the target language", { text: preparedText })
-    diagnosis?.untranslated("targetLanguage")
-    return ""
-  }
-
-  // Skip translation if text is in skipLanguages list (page translation only)
-  const { skipLanguages } = config.pageTranslation.page
-  if (skipLanguages.length > 0 && preparedText.length >= MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION) {
-    const shouldSkip = await shouldSkipByLanguage(preparedText, skipLanguages)
-    if (shouldSkip) {
-      log.debug("Skipped: in a language set to skip", { text: preparedText })
-      diagnosis?.untranslated("skipLanguage")
-      return ""
-    }
-  }
-
   return translateTextCore({
     text: preparedText,
     langConfig: config.language,
@@ -164,8 +137,8 @@ export interface PageTranslationRequestOptions {
 }
 
 /**
- * Page translation — uses FEATURE_PROVIDER_DEFS['translate'].
- * Includes skip-language logic (page translation only).
+ * Page translation — uses FEATURE_PROVIDER_DEFS['translate']. What the person reads already is left
+ * out before this, by `getPageTranslationSkipReason`.
  */
 export async function translateTextForPage(
   text: string,
@@ -203,6 +176,7 @@ export async function translateTextForPage(
 export async function translateTextForPageTitle(text: string): Promise<string> {
   const sessionId = getPageTranslationSessionId() ?? undefined
   const config = await getConfigOrThrow()
+  if (await getLanguageSkipReason(text, config)) return ""
   const providerConfig = resolvePageTranslationProvider(config)
   const webPageContext = config.pageTranslation.enableAIContentAware
     ? await getWebPagePromptContext(providerConfig, true, false, "pageTranslation")

@@ -358,6 +358,15 @@ export function holdsSwappedText(item: TranslationOnlySwapItem): boolean {
   return item.node.data.trim() === item.translatedValue.trim()
 }
 
+/** Adds the original value of every text node below `anchor` that still holds a swap of its. */
+export function collectSwappedOriginals(anchor: Node, originals: Map<Node, string>): void {
+  for (const record of translationOnlyAnchorStates.get(anchor as HTMLElement)?.swaps ?? []) {
+    for (const item of record.items) {
+      if (holdsSwappedText(item)) originals.set(item.node, item.originalValue)
+    }
+  }
+}
+
 /**
  * The host text of `layoutSource` as a retranslation finds it: a text node still holding a
  * translationOnly swap reads as its original, as the restore before the request puts it
@@ -368,11 +377,7 @@ export function collectSourceTextBeforeSwaps(layoutSource: HTMLElement): string 
   const originals = new Map<Node, string>()
   let text = ""
   const collect = (node: Node): void => {
-    for (const record of translationOnlyAnchorStates.get(node as HTMLElement)?.swaps ?? []) {
-      for (const item of record.items) {
-        if (holdsSwappedText(item)) originals.set(item.node, item.originalValue)
-      }
-    }
+    collectSwappedOriginals(node, originals)
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         text += originals.get(child) ?? (child as Text).data

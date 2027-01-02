@@ -31,8 +31,8 @@ vi.mock("@/utils/host/translate/filter-small-paragraph", () => ({
   shouldFilterSmallParagraph: mockShouldFilterSmallParagraph,
 }))
 
-vi.mock("@/utils/host/translate/target-language-skip", () => ({
-  shouldSkipAsTargetLanguage: vi.fn<(...args: any[]) => any>().mockResolvedValue(false),
+vi.mock("@/utils/host/translate/language-skip", () => ({
+  getLanguageSkipReason: vi.fn<(...args: any[]) => any>().mockResolvedValue(null),
 }))
 
 vi.mock("@/utils/host/translate/translate-variants", () => ({

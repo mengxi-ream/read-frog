@@ -6,13 +6,13 @@ import {
   PRIME_VIDEO_SUBTITLES_REQUEST_TYPE,
   PRIME_VIDEO_SUBTITLES_RESPONSE_TYPE,
 } from "@/utils/constants/subtitles"
-import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import {
   NoSubtitlesError,
   SubtitlesTimeoutError,
   TrackFileNotLoadedError,
 } from "@/utils/subtitles/errors"
 import { getPrimeVideoTitleId } from "@/utils/subtitles/video-id"
+import { resolveLanguageCodeFromLocale } from "@/utils/text-languages/language-list"
 import { fetchWithRetry, readText } from "../fetch-with-retry"
 import { postMessageRequest } from "../post-message-request"
 import { parseTtml } from "../ttml"

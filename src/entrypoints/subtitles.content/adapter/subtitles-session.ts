@@ -7,7 +7,6 @@ import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { isSameLanguage } from "@read-frog/definitions"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
-import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
 import { promptForSubtitlesRefusal } from "@/utils/subtitles/built-in-ai-refusal"
 import {
@@ -18,6 +17,7 @@ import {
   shouldUseMachinePlaceholder,
 } from "@/utils/subtitles/processor/translator"
 import { getWordSeparator } from "@/utils/subtitles/utils"
+import { resolveLanguageCodeFromLocale } from "@/utils/text-languages/language-list"
 import { currentTimeMsAtom, sourceLanguageAtom, sourceTrackAtom, subtitlesStore } from "../atoms"
 import { SegmentationPipeline } from "../segmentation-pipeline"
 import { TranslationCoordinator } from "../translation-coordinator"

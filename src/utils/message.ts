@@ -295,10 +295,9 @@ interface ProtocolMap {
   // The url of the tab a frame is in: a frame can't read it when the page
   // around it is on another site.
   getSenderTabUrl: () => string | null
-  reportDetectedPageLanguage: (data: {
-    detectedCodeOrUnd: LanguageTag | "und"
-    url: string
-  }) => void
+  // `languages`: every listed language the page's main language can be read as, see
+  // `getMainLanguages`. The first one is the page's language.
+  reportDetectedPageLanguage: (data: { languages: readonly LanguageTag[]; url: string }) => void
   refreshDetectedPageLanguage: () => void
   getDetectedCode: () => LanguageTag
   detectedPageLanguageChanged: (data: { detectedCode: LanguageTag }) => void

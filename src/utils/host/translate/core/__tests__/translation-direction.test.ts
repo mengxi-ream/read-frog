@@ -30,8 +30,8 @@ vi.mock("@/utils/host/translate/translate-variants", () => ({
   translateTextForPage: mockTranslateTextForPage,
 }))
 
-vi.mock("@/utils/host/translate/target-language-skip", () => ({
-  shouldSkipAsTargetLanguage: async () => false,
+vi.mock("@/utils/host/translate/language-skip", () => ({
+  getLanguageSkipReason: async () => null,
 }))
 
 // Read from disk: an imported stylesheet is empty in tests.

@@ -18,11 +18,11 @@ import {
   registerTranslationOnlyOriginals,
 } from "../translation-state"
 
-const { mockShouldFilterSmallParagraph, mockTranslateTextForPage, mockShouldSkipAsTargetLanguage } =
+const { mockShouldFilterSmallParagraph, mockTranslateTextForPage, mockGetLanguageSkipReason } =
   vi.hoisted(() => ({
     mockShouldFilterSmallParagraph: vi.fn<(...args: any[]) => any>(),
     mockTranslateTextForPage: vi.fn<(...args: any[]) => any>(),
-    mockShouldSkipAsTargetLanguage: vi.fn<(...args: any[]) => any>(),
+    mockGetLanguageSkipReason: vi.fn<(...args: any[]) => any>(),
   }))
 
 vi.mock("@/utils/host/translate/filter-small-paragraph", () => ({
@@ -33,8 +33,8 @@ vi.mock("@/utils/host/translate/translate-variants", () => ({
   translateTextForPage: mockTranslateTextForPage,
 }))
 
-vi.mock("@/utils/host/translate/target-language-skip", () => ({
-  shouldSkipAsTargetLanguage: mockShouldSkipAsTargetLanguage,
+vi.mock("@/utils/host/translate/language-skip", () => ({
+  getLanguageSkipReason: mockGetLanguageSkipReason,
 }))
 
 function getWrappers(root: ParentNode = document): HTMLElement[] {
@@ -45,7 +45,7 @@ describe("translationOnly node-identity restore (#1846)", () => {
   beforeEach(() => {
     document.body.replaceChildren()
     mockShouldFilterSmallParagraph.mockReset().mockResolvedValue(false)
-    mockShouldSkipAsTargetLanguage.mockReset().mockResolvedValue(false)
+    mockGetLanguageSkipReason.mockReset().mockResolvedValue(null)
     mockTranslateTextForPage.mockReset().mockResolvedValue("中文译文")
   })
 
@@ -553,7 +553,7 @@ describe("the page's own text in a copy of it (restoreSourceInCopy)", () => {
   beforeEach(() => {
     document.body.replaceChildren()
     mockShouldFilterSmallParagraph.mockReset().mockResolvedValue(false)
-    mockShouldSkipAsTargetLanguage.mockReset().mockResolvedValue(false)
+    mockGetLanguageSkipReason.mockReset().mockResolvedValue(null)
     mockTranslateTextForPage.mockReset().mockResolvedValue("中文译文")
   })
 
