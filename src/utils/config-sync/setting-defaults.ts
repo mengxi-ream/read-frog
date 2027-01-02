@@ -181,7 +181,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "fileTranslation.enabled": [true],
   "manga.enabled": [true],
   "manga.autoTranslatePatterns": [[]],
-  "manga.originalShortcut": ["", "Alt+Shift+C"],
+  "manga.originalShortcut": ["", "Alt+W"],
   "imageTranslation.enabled": [true],
   "imageTranslation.buttonsVisible": [true],
   "imageTranslation.buttonsHiddenPatterns": [[]],

@@ -546,7 +546,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
-        originalShortcut: "Alt+Shift+C",
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -1056,7 +1056,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
-        originalShortcut: "Alt+Shift+C",
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -1669,7 +1669,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
-        originalShortcut: "Alt+Shift+C",
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -2178,7 +2178,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
-        originalShortcut: "Alt+Shift+C",
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -2743,7 +2743,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
-        originalShortcut: "Alt+Shift+C",
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,

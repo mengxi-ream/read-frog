@@ -9,9 +9,9 @@ import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { createSurface } from "../image-translation/surface"
 import { useOriginalShortcut } from "../original"
 
-const C = { code: "KeyC", key: "C", altKey: true, shiftKey: true }
+const W = { code: "KeyW", key: "w", altKey: true }
 
-function press(target: EventTarget = document.body, init: KeyboardEventInit = C) {
+function press(target: EventTarget = document.body, init: KeyboardEventInit = W) {
   const event = new KeyboardEvent("keydown", {
     ...init,
     bubbles: true,
@@ -47,13 +47,13 @@ afterEach(() => {
 })
 
 it.each([
-  ["its letter", C],
+  ["its letter", W],
   // All a Mac says where Command is one of the keys.
-  ["a modifier", { code: "ShiftLeft", key: "Shift", altKey: true }],
+  ["a modifier", { code: "AltLeft", key: "Alt" }],
 ])("holds from the press until %s comes up, however often the keys repeat", async (_, up) => {
   const { held } = await bind()
   expect(press().defaultPrevented).toBe(true)
-  press(document.body, { ...C, repeat: true })
+  press(document.body, { ...W, repeat: true })
   expect(held()).toEqual([true])
 
   letGo({ code: "KeyX", key: "x" })
@@ -96,13 +96,13 @@ it("is heard with the focus in our own list or bar, which keep the other keys fr
   const surface = createSurface(null, () => {})
   const button = surface.root.appendChild(document.createElement("button"))
   button.focus()
-  expect(press(button, { code: "KeyC", key: "c" }).defaultPrevented).toBe(false)
+  expect(press(button, { code: "KeyW", key: "w" }).defaultPrevented).toBe(false)
   expect(held()).toEqual([])
 
   expect(press(button).defaultPrevented).toBe(true)
-  press(button, { ...C, repeat: true })
+  press(button, { ...W, repeat: true })
   expect(held()).toEqual([true])
-  letGo(C)
+  letGo(W)
   expect(held()).toEqual([true, false])
 
   unmount()
@@ -120,7 +120,7 @@ it("does nothing once the reader cleared the key", async () => {
 it("is heard by manga pages and pictures on one page", async () => {
   const [first, second] = [await bind(), await bind()]
   press()
-  letGo(C)
+  letGo(W)
   expect([first.held(), second.held()]).toEqual([
     [true, false],
     [true, false],

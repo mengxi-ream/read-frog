@@ -192,7 +192,7 @@ describe("ShortcutConfigItem", () => {
     mangaAccess.allowed = true
     const onChange = await renderItem(structuredClone(DEFAULT_CONFIG), "Alt+Shift+R")
 
-    record({ key: "c", altKey: true, shiftKey: true, code: "KeyC" })
+    record({ key: "w", altKey: true, code: "KeyW" })
 
     await waitFor(() => {
       expect(toastAdd).toHaveBeenCalledWith(

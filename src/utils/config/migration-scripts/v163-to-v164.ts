@@ -1,6 +1,6 @@
 /**
  * Migration script from v163 to v164
- * - Adds `manga.originalShortcut` ("Alt+Shift+C"), the key that shows the
+ * - Adds `manga.originalShortcut` ("Alt+W"), the key that shows the
  *   originals of the translated manga pages and pictures while it is held.
  * - A key the reader already gave another shortcut stays with it: the new one
  *   starts empty instead.
@@ -13,7 +13,7 @@
  * snapshots - never import constants, helpers, or shared types.
  */
 
-const ORIGINAL_SHORTCUT = "Alt+Shift+C"
+const ORIGINAL_SHORTCUT = "Alt+W"
 
 function isRecord(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value)
