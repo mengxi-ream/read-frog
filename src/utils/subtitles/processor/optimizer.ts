@@ -98,15 +98,15 @@ function rebalanceToTargetRange(lines: SubtitlesFragment[], isCJK: boolean): Sub
 
 /**
  * Lines of an even length, for words with nothing to tell where a sentence ends. The words come
- * with their spaces. AI subtitles come without a language: their letters then tell how to count.
+ * with their spaces. The language alone does not tell how to count: AI subtitles come without one,
+ * and some tracks are marked as another than they are in.
  */
 export function optimizeSubtitles(
   words: readonly SubtitlesFragment[],
   language: string,
 ): SubtitlesFragment[] {
-  const isCJK = language
-    ? isCJKLanguage(language)
-    : isWrittenWithoutSpaces(words.map((word) => word.text).join(""))
+  const isCJK =
+    isCJKLanguage(language) || isWrittenWithoutSpaces(words.map((word) => word.text).join(""))
   return rebalanceToTargetRange(fillLines(words, isCJK), isCJK).map((line) => ({
     ...line,
     text: line.text.trim(),

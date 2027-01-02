@@ -2049,8 +2049,8 @@ options:
       sentenceCut:
         title: División de frases
         description: Divide las frases largas en varias líneas o deja cada frase en una sola.
-        short: Líneas cortas
-        whole: Frases completas
+        short: Cortas
+        whole: Completas
       aiSegmentation:
         title: Segmentación inteligente de IA
         description: Algunos subtítulos no tienen puntuación y no se sabe dónde termina cada frase; en ese caso los divide la IA. Usa la IA elegida para los subtítulos de video.

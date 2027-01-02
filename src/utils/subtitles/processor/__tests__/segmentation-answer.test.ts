@@ -68,9 +68,42 @@ describe("readSegmentationAnswer", () => {
     expect(read("we was waiting for the boat all day long and then it came", answer)).toBeNull()
   })
 
-  it("refuses an answer that leaves a long text uncut", () => {
-    const captions = Array.from({ length: 130 }, (_, index) => `ord${index}`).join(" ")
+  it("takes a slash right after a mark for a pause", () => {
+    const cuts = readSegmentationAnswer(wordsOf("今天下雨 我们没出门"), "今天下雨，/ 我们没出门。")
 
-    expect(read(captions, captions)).toBeNull()
+    expect(cuts!.filter((cut) => cut.isPause).map((cut) => cut.text)).toEqual(["下雨，"])
+  })
+
+  describe("a sentence of more than 120 words", () => {
+    const numbered = (count: number) => Array.from({ length: count }, (_, i) => `ord${i + 1}`)
+    /** The words again, with a pause after some of them. */
+    const withPauses = (words: string[], ...after: number[]) =>
+      words.map((word, i) => (after.includes(i + 1) ? `${word} /` : word)).join(" ")
+    const endsOf = (count: number, answer: string) =>
+      readSegmentationAnswer(wordsOf(numbered(count).join(" ")), answer)?.flatMap((cut, i) =>
+        cut.endsSentence ? [i + 1] : [],
+      ) ?? null
+
+    it("ends at the last pause in it", () => {
+      const words = numbered(170)
+
+      expect(endsOf(170, `${withPauses(words, 40, 100, 130)}.`)).toEqual([100, 170])
+      // One of just 120 words is left whole.
+      expect(endsOf(120, `${withPauses(numbered(120), 40, 100)}.`)).toEqual([120])
+    })
+
+    it("ends again where what is left is too long as well", () => {
+      expect(endsOf(300, `${withPauses(numbered(300), 50, 110, 150, 220, 280)}.`)).toEqual([
+        110, 220, 300,
+      ])
+    })
+
+    it("makes the answer one to refuse only where it has no pause", () => {
+      const words = numbered(130)
+
+      expect(endsOf(130, words.join(" "))).toBeNull()
+      // The pause belongs to the sentence before.
+      expect(endsOf(150, withPauses(numbered(150), 10).replace("ord20", "ord20."))).toBeNull()
+    })
   })
 })

@@ -56,7 +56,7 @@ describe("subtitles task requirements", () => {
       status: "ok",
       ref: { kind: "local", config: GOOGLE },
     })
-    // …but a summary or a recut is a generation, and the resolution reports
+    // …but a summary or a segmentation is a generation, and the resolution reports
     // that as its own state — with no ref a caller could misuse.
     await expect(resolveSubtitlesProvider(config, "summary")).resolves.toEqual({
       status: "notPromptable",

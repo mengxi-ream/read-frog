@@ -10,12 +10,11 @@ const MARK_PATTERN = /[\p{Terminal_Punctuation}…]/u
 /** With a dash: where the answer has a mark for it, "system –" would become "system –:". */
 const TRAILING_MARKS_PATTERN = /[\p{Terminal_Punctuation}…\p{Dash_Punctuation}\s]+$/u
 const TRAILING_SPACES_PATTERN = /\s*$/
-const PAUSE_PATTERN = /(?:^|\s)\/(?:\s|$)/
 const AFTER_LINE_PATTERN = /[\n/]/
 
 /** Above this share of the words not found in it, an answer is not the captions written again. */
 const MAX_MISSING_WORDS = 0.1
-/** Good answers hold sentences of up to 112 words; those that leave the text uncut go on past 127. */
+/** Few people say a longer one. An answer that leaves the captions as they were goes on past this. */
 const LONGEST_SENTENCE_WORDS = 120
 
 /**
@@ -45,7 +44,7 @@ function matchLetters(ours: readonly string[], theirs: readonly string[]): numbe
 
 /** What stands in the answer between a word and the next: marks, a pause, the end of a line. */
 function readCut(spelled: string, between: string, next: string | undefined): WordCut {
-  const hasPause = PAUSE_PATTERN.test(between)
+  const hasPause = between.includes("/")
   const endsLine = between.includes("\n")
   const mark = Array.from(between.split(AFTER_LINE_PATTERN)[0]!).find((char) =>
     MARK_PATTERN.test(char),
@@ -58,6 +57,29 @@ function readCut(spelled: string, between: string, next: string | undefined): Wo
   // A line that ends after a comma is a pause written the other way.
   const isEnd = endsSentence(word) || (endsLine && !hasPause && !endsClause(word))
   return { text: word + spaces, endsSentence: isEnd, isPause: !isEnd && (hasPause || endsLine) }
+}
+
+/**
+ * Ends a sentence that goes on too long at the last pause in it. Null where there is none: nothing
+ * was cut there.
+ */
+function endLongSentences(cuts: readonly WordCut[]): WordCut[] | null {
+  const ended = [...cuts]
+  let start = 0
+  let pause = -1
+  for (let index = 0; index < ended.length; index++) {
+    const cut = ended[index]!
+    if (cut.endsSentence) {
+      start = index + 1
+      continue
+    }
+    if (cut.isPause) pause = index
+    if (index - start < LONGEST_SENTENCE_WORDS) continue
+    if (pause < start) return null
+    ended[pause] = { ...ended[pause]!, endsSentence: true, isPause: false }
+    start = pause + 1
+  }
+  return ended
 }
 
 /**
@@ -91,7 +113,6 @@ export function readSegmentationAnswer(words: readonly string[], answer: string)
   })
 
   let missing = 0
-  let sentenceLength = 0
   const cuts: WordCut[] = []
   for (const [word, text] of words.entries()) {
     const end = ends.get(word)
@@ -104,9 +125,7 @@ export function readSegmentationAnswer(words: readonly string[], answer: string)
       const between = chars.slice(end + 1, next).join("")
       cut = readCut(spelling[word]!.join(""), between, words[word + 1]?.trim())
     }
-    sentenceLength = cut.endsSentence ? 0 : sentenceLength + 1
-    if (sentenceLength > LONGEST_SENTENCE_WORDS) return null
     cuts.push(cut)
   }
-  return missing > words.length * MAX_MISSING_WORDS ? null : cuts
+  return missing > words.length * MAX_MISSING_WORDS ? null : endLongSentences(cuts)
 }

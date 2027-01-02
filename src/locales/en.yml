@@ -2191,8 +2191,8 @@ options:
       sentenceCut:
         title: Sentence splitting
         description: Break long sentences into a few lines, or keep each sentence on one line.
-        short: Short lines
-        whole: Whole sentences
+        short: Short
+        whole: Whole
       aiSegmentation:
         title: AI smart segmentation
         description: Some subtitles come without punctuation, so it isn't clear where a sentence ends. AI works that out, using the AI you picked for video subtitles.

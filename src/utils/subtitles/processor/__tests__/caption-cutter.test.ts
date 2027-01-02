@@ -116,6 +116,18 @@ describe("captions without marks", () => {
     expect(answerByWord).toHaveBeenCalledTimes(2)
   })
 
+  it("takes the sentence two stretches meet in whole", async () => {
+    // The first two minutes end after 300 words, in the middle of the 43rd sentence.
+    const cutter = createCutter(spoken(Array.from({ length: 50 }, () => sentence(7)).join(" ")))
+
+    cutter.askAbout(0, 30_000)
+
+    await vi.waitFor(() =>
+      expect(textsOf(cutter).slice(0, 43)).toEqual(Array.from({ length: 43 }, () => sentence(7))),
+    )
+    expect(textsOf(cutter)[43]).not.toBe(sentence(7))
+  })
+
   it("stays cut by our own rules when the AI fails, and asks again only once told to", async () => {
     const askAi = vi.fn<typeof cutByWord>(cutByWord).mockRejectedValueOnce(new Error("quota"))
     const cutter = createCutter(track, askAi)

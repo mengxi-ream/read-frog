@@ -104,7 +104,7 @@ describe("requestAiSubtitles", () => {
     await expect(loadMadeAiSubtitles(REAL_VIDEO)).resolves.toEqual(made)
   })
 
-  it("gives whole milliseconds, so recut lines do not overlap the cue after them", async () => {
+  it("gives whole milliseconds", async () => {
     create.mockResolvedValue({ id: "job-1", status: "completed", detectedLanguage: "en" })
     getSubtitles.mockResolvedValue({
       id: "job-1",

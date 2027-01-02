@@ -51,7 +51,7 @@ const SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID = "subtitles-hosted-unavailable"
 /**
  * What the resolved provider is being asked to do. Line translation is the
  * capability the provider list is gated on, so any resolved provider can run
- * it; a summary or a recut is a generation, which only a promptable provider
+ * it; a summary or a segmentation is a generation, which only a promptable provider
  * can run — the resolution reports that as its own state instead of handing
  * out a ref the task can only throw on.
  */
@@ -316,7 +316,7 @@ export async function resolveSubtitlesProvider(
   }
   try {
     if (task !== "lineTranslation") {
-      // A summary or a recut is a generation, but the subtitles provider list
+      // A summary or a segmentation is a generation, but the subtitles provider list
       // is gated on the wider translate capability — so the default Microsoft
       // provider resolves here legally and then cannot be prompted. Refuse
       // before serializing: no ref a caller could misuse, and no doomed

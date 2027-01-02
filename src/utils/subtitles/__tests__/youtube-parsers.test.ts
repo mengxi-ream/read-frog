@@ -861,6 +861,22 @@ describe("youTube Subtitle Parsers", () => {
       expect(result[1]!.text).toBe("很高兴认识你")
     })
 
+    it.each(["ja", "", "en"])(
+      "counts Japanese by its characters in a track marked %j",
+      (language) => {
+        const words = Array.from({ length: 60 }, (_, i) => ({
+          text: "ことば",
+          start: i * 300,
+          end: i * 300 + 300,
+        }))
+
+        const lengths = rebalance(words, language).map((line) => line.text.length)
+
+        expect(Math.max(...lengths)).toBeLessThanOrEqual(30)
+        expect(Math.min(...lengths)).toBeGreaterThanOrEqual(15)
+      },
+    )
+
     it("should return empty array for empty input", () => {
       const result = rebalance([], "en")
       expect(result).toEqual([])
