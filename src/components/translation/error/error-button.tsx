@@ -1,14 +1,33 @@
+import type { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import type { APICallError } from "ai"
 import { IconAlertCircle } from "@tabler/icons-react"
-import { use } from "react"
+import { use, useRef } from "react"
 import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/base-ui/hover-card"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/base-ui/popover"
 import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { cn } from "@/utils/styles/utils"
+
+const TITLE = "Translation Error"
+
+/**
+ * In the browser's top layer. Among the page's own elements, a link card would cut the popup off,
+ * the next post would cover it, and the portal's <div> would break the line of text it is in.
+ */
+const TOP_LAYER_PORTAL_PROPS: PopoverPrimitive.Portal.Props = {
+  popover: "manual",
+  ref: (portal) => portal?.showPopover?.(),
+  className:
+    "pointer-events-none fixed inset-0 m-0 size-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0 text-inherit",
+}
 
 export function ErrorButton({ error }: { error: APICallError }) {
   const shadowWrapper = use(ShadowWrapperContext)
@@ -16,25 +35,46 @@ export function ErrorButton({ error }: { error: APICallError }) {
   // exchange to report, so the status-code row would be a fabricated 500.
   const isContextInvalidated = isExtensionContextInvalidatedError(error)
   const requestId = getBuiltInAiRequestId(error)
+  const isOpenByHoverRef = useRef(false)
 
   return (
-    <HoverCard>
-      <HoverCardTrigger
-        delay={0}
-        closeDelay={0}
-        render={
-          <IconAlertCircle className="size-4 cursor-pointer text-destructive hover:text-destructive/90" />
+    <Popover
+      onOpenChange={(open, details) => {
+        // A mouse has opened it by hovering before it can click: the click must neither close it nor
+        // keep it open once the mouse leaves.
+        if (details.reason === "trigger-press" && isOpenByHoverRef.current) {
+          details.cancel()
+          return
         }
-      />
-      <HoverCardContent
+        isOpenByHoverRef.current = open && details.reason === "trigger-hover"
+      }}
+    >
+      <PopoverTrigger
+        openOnHover
+        delay={0}
+        aria-label={TITLE}
+        // On a phone, theme.css has two buttons side by side share the gap between them. Base UI
+        // puts a focus guard between these two while this is open, and the icon would then take the
+        // taps on the retry button.
+        className="touch:after:-start-0.5"
+        render={<button type="button" />}
+      >
+        <IconAlertCircle className="size-4 cursor-pointer text-destructive hover:text-destructive/90" />
+      </PopoverTrigger>
+      <PopoverContent
         container={shadowWrapper}
-        // Wide enough for a request id to sit on one line.
-        className={cn("notranslate", requestId ? "w-[21rem]" : "w-64")}
+        portalProps={TOP_LAYER_PORTAL_PROPS}
+        positionerClassName="pointer-events-auto"
+        className={cn(
+          "notranslate grid max-h-(--available-height) gap-0.5 overflow-y-auto p-4 touch:overscroll-contain",
+          // Wide enough for a request id to sit on one line.
+          requestId ? "w-[21rem]" : "w-64",
+        )}
         render={<Alert />}
       >
         <IconAlertCircle className="size-4 text-destructive!" />
-        <AlertTitle>Translation Error</AlertTitle>
-        <AlertDescription className="break-all">
+        <PopoverTitle render={<AlertTitle />}>{TITLE}</PopoverTitle>
+        <AlertDescription>
           {!isContextInvalidated && <StatusCode statusCode={error.statusCode ?? 500} />}
           <p className="text-zinc-900 dark:text-zinc-100">
             {isContextInvalidated
@@ -43,8 +83,8 @@ export function ErrorButton({ error }: { error: APICallError }) {
           </p>
           {requestId && <BuiltInAiRequestId requestId={requestId} className="mt-2" />}
         </AlertDescription>
-      </HoverCardContent>
-    </HoverCard>
+      </PopoverContent>
+    </Popover>
   )
 }
 
