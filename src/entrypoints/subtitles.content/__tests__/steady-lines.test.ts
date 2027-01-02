@@ -124,7 +124,7 @@ it.each([
       getFragments: () => scheduler.getLinesToTranslate(),
       getVideoElement,
       getCurrentState: () => scheduler.getState(),
-      cutter,
+      getCutter: () => cutter,
       canAskAiForSentences: true,
       onTranslated: (lines) => scheduler.supplementSubtitles(lines),
       onStateChange: (state, data) => scheduler.setState(state, data),

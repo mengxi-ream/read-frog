@@ -1,8 +1,8 @@
-import type { SubtitlesSentenceCut } from "@/types/config/subtitles"
+import type { SubtitlesAiSegmentation } from "@/types/config/subtitles"
 import { useAtom } from "jotai"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/base-ui/tabs"
-import { subtitlesPlatformSchema, subtitlesSentenceCutSchema } from "@/types/config/subtitles"
+import { subtitlesAiSegmentationSchema, subtitlesPlatformSchema } from "@/types/config/subtitles"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
@@ -23,7 +23,7 @@ export function PreferenceSection() {
   const [videoSubtitlesConfig, setVideoSubtitlesConfig] = useAtom(
     configFieldsAtomMap.videoSubtitles,
   )
-  const sentenceCutTitle = i18n.t("options.videoSubtitles.preference.sentenceCut.title")
+  const aiSegmentationTitle = i18n.t("options.videoSubtitles.preference.aiSegmentation.title")
 
   return (
     <ConfigSection title={i18n.t("options.videoSubtitles.preference.title")}>
@@ -49,28 +49,8 @@ export function PreferenceSection() {
         description={i18n.t("options.videoSubtitles.preference.enable.description")}
       />
       <ConfigItem
-        id="subtitles-sentence-cut"
-        title={sentenceCutTitle}
-        description={i18n.t("options.videoSubtitles.preference.sentenceCut.description")}
-      >
-        <Tabs
-          value={videoSubtitlesConfig.sentenceCut}
-          onValueChange={(sentenceCut: SubtitlesSentenceCut) => {
-            void setVideoSubtitlesConfig({ sentenceCut })
-          }}
-        >
-          <TabsList aria-label={sentenceCutTitle}>
-            {subtitlesSentenceCutSchema.options.map((cut) => (
-              <TabsTrigger key={cut} value={cut} className="px-2.5">
-                {i18n.t(`options.videoSubtitles.preference.sentenceCut.${cut}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </ConfigItem>
-      <ConfigItem
         id="subtitles-ai-segmentation"
-        title={i18n.t("options.videoSubtitles.preference.aiSegmentation.title")}
+        title={aiSegmentationTitle}
         description={
           <>
             {i18n.t("options.videoSubtitles.preference.aiSegmentation.description")}
@@ -78,12 +58,20 @@ export function PreferenceSection() {
           </>
         }
       >
-        <Switch
-          checked={videoSubtitlesConfig.aiSegmentation}
-          onCheckedChange={(aiSegmentation) => {
+        <Tabs
+          value={videoSubtitlesConfig.aiSegmentation}
+          onValueChange={(aiSegmentation: SubtitlesAiSegmentation) => {
             void setVideoSubtitlesConfig({ aiSegmentation })
           }}
-        />
+        >
+          <TabsList aria-label={aiSegmentationTitle}>
+            {subtitlesAiSegmentationSchema.options.map((choice) => (
+              <TabsTrigger key={choice} value={choice} className="px-2.5">
+                {i18n.t(`options.videoSubtitles.preference.aiSegmentation.${choice}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </ConfigItem>
       <WordLookupActionItem />
       <ConfigItem

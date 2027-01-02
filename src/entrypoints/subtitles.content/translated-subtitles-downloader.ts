@@ -167,7 +167,7 @@ export class TranslatedSubtitlesDownloader {
     operationId: number,
     pageTitle: string,
   ): Promise<SubtitlesFragment[]> {
-    const fragments = await this.cutSubtitles(sourceSubtitles, config)
+    const fragments = await this.cutSubtitles(sourceSubtitles, config, operationId)
     this.assertActive(operationId)
     const videoContext = await this.buildExportVideoContext(
       sourceSubtitles,
@@ -235,14 +235,17 @@ export class TranslatedSubtitlesDownloader {
   private async cutSubtitles(
     subtitles: SubtitlesFragment[],
     config: Config,
+    operationId: number,
   ): Promise<SubtitlesFragment[]> {
     if (this.fetcher.isPreSegmented?.()) return subtitles
     const cutter = new CaptionCutter({
       fragments: subtitles,
       language: this.fetcher.getSourceLanguage(),
-      cut: config.videoSubtitles.sentenceCut,
+      cut: config.videoSubtitles.aiSegmentation,
     })
-    if (canAskAiForSentences(config)) await cutter.askAboutAll()
+    if (canAskAiForSentences(config)) {
+      await cutter.askAboutAll(() => this.assertActive(operationId))
+    }
     return cutter.lines
   }
 

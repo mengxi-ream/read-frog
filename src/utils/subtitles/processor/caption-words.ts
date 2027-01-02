@@ -7,6 +7,8 @@ export interface CaptionWord {
   text: string
   start: number
   end: number
+  /** Whether its cue ends after it: a phrase, in captions people wrote. */
+  endsCue: boolean
   /** Whether it is known where the sentences around it end. Until it is, `optimizeSubtitles` cuts. */
   isCut: boolean
   /** Not to be read from the text: Thai shows nothing where a sentence ends. */
@@ -25,7 +27,9 @@ const SENTENCE_PAUSE_LETTERS = 4
  * The cues word by word, each with the spaces after it. A cue's time is shared out by length, so
  * a sentence that starts inside one starts about when it is said, not with the cue.
  */
-export function splitCuesIntoWords(cues: readonly SubtitlesFragment[]): SubtitlesFragment[] {
+export function splitCuesIntoWords(
+  cues: readonly SubtitlesFragment[],
+): (SubtitlesFragment & Pick<CaptionWord, "endsCue">)[] {
   return cues.flatMap((cue, cueIndex) => {
     const next = cues[cueIndex + 1]
     const words = joinLoneMarks(splitIntoWords(cue.text))
@@ -51,6 +55,7 @@ export function splitCuesIntoWords(cues: readonly SubtitlesFragment[]): Subtitle
             : word,
         start: wordStart,
         end: timeAt(size),
+        endsCue: isLast,
       }
     })
   })
@@ -82,10 +87,11 @@ export function toCaptionWords(fragments: readonly SubtitlesFragment[]): Caption
       .trim()
     return text ? [{ ...fragment, text }] : []
   })
-  return splitCuesIntoWords(cues).map(({ text, start, end }) => ({
+  return splitCuesIntoWords(cues).map(({ text, start, end, endsCue }) => ({
     text,
     start,
     end,
+    endsCue,
     isCut: false,
     endsSentence: false,
     isPause: false,

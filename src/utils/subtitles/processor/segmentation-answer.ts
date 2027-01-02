@@ -14,7 +14,7 @@ const AFTER_LINE_PATTERN = /[\n/]/
 
 /** Above this share of the words not found in it, an answer is not the captions written again. */
 const MAX_MISSING_WORDS = 0.1
-/** Few people say a longer one. An answer that leaves the captions as they were goes on past this. */
+/** Few people say a longer one. Long captions that an answer leaves as they were go on past this. */
 const LONGEST_SENTENCE_WORDS = 120
 
 /**
@@ -85,10 +85,16 @@ function endLongSentences(cuts: readonly WordCut[]): WordCut[] | null {
 /**
  * Reads the cuts out of an answer that writes the words again, a sentence a line, with " / " at the
  * pauses. The words stay ours, as do their times: a model can repeat a sentence or leave one out.
- * Null when the answer is not our words, cut: now and then it is the words as they were, or
- * something else altogether.
+ * Null when the answer is not our words, or goes on for `LONGEST_SENTENCE_WORDS` with no end and no
+ * pause: now and then a model writes the words as they were, or something else altogether.
  */
-export function readSegmentationAnswer(words: readonly string[], answer: string): WordCut[] | null {
+export function readSegmentationAnswer(
+  captions: readonly string[],
+  reply: string,
+): WordCut[] | null {
+  // Captions can write "é" as two characters, where the answer has the one.
+  const words = captions.map((word) => word.normalize("NFC"))
+  const answer = reply.normalize("NFC")
   const ours = words.flatMap((text, word) =>
     Array.from(text).flatMap((char, place) =>
       LETTER_PATTERN.test(char) ? [{ char, word, place }] : [],

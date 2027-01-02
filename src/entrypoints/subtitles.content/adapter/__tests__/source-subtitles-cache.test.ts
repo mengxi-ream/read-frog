@@ -1,5 +1,5 @@
 import type { Config } from "@/types/config/config"
-import type { SubtitlesSentenceCut } from "@/types/config/subtitles"
+import type { SubtitlesAiSegmentation } from "@/types/config/subtitles"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
@@ -21,16 +21,17 @@ const LONG_SENTENCE: SubtitlesFragment[] = [
   { text: "we also probe familiar ground on the near side.", start: 5000, end: 9000 },
 ]
 
-async function setSentenceCut(sentenceCut: SubtitlesSentenceCut) {
+async function setAiSegmentation(aiSegmentation: SubtitlesAiSegmentation) {
   await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, {
     ...DEFAULT_CONFIG,
-    videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, sentenceCut },
+    videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, aiSegmentation },
   })
 }
 
 function setUp({ fragments = LONG_SENTENCE, preSegmented = false } = {}) {
+  const fetch = vi.fn<() => Promise<SubtitlesFragment[]>>(async () => fragments)
   const fetcher = {
-    fetch: async () => fragments,
+    fetch,
     cleanup: () => {},
     shouldUseSameTrack: async () => true,
     getSourceLanguage: () => "en",
@@ -43,7 +44,7 @@ function setUp({ fragments = LONG_SENTENCE, preSegmented = false } = {}) {
   })
   const onLinesChange = vi.fn<NonNullable<typeof cache.onLinesChange>>()
   cache.onLinesChange = onLinesChange
-  return { cache, onLinesChange }
+  return { cache, onLinesChange, fetch }
 }
 
 describe("SourceSubtitlesCache", () => {
@@ -53,27 +54,27 @@ describe("SourceSubtitlesCache", () => {
   })
 
   it("cuts the track the way the reader chose, and anew as they change it", async () => {
-    await setSentenceCut("whole")
+    await setAiSegmentation("whole")
     const { cache, onLinesChange } = setUp()
     await cache.getOrLoadSourceSubtitles()
     expect(cache.lines).toHaveLength(1)
 
-    await setSentenceCut("short")
+    await setAiSegmentation("short")
     await vi.waitFor(() => expect(onLinesChange).toHaveBeenCalledExactlyOnceWith({ isAsked: true }))
     expect(cache.lines).toHaveLength(2)
 
     cache.clearSourceCache()
-    await setSentenceCut("whole")
+    await setAiSegmentation("whole")
     expect(onLinesChange).toHaveBeenCalledOnce()
   })
 
   it("gives the summary the same lines whichever cut is on", async () => {
-    await setSentenceCut("whole")
+    await setAiSegmentation("whole")
     const { cache } = setUp()
     await cache.getOrLoadSourceSubtitles()
     const before = cache.linesByRules
 
-    await setSentenceCut("short")
+    await setAiSegmentation("short")
     await vi.waitFor(() => expect(cache.lines).toHaveLength(2))
 
     expect(cache.linesByRules).toEqual(before)
@@ -101,6 +102,28 @@ describe("SourceSubtitlesCache", () => {
 
     await vi.waitFor(() => expect(cutter!.lines).toHaveLength(2))
     expect(onLinesChange).not.toHaveBeenCalled()
+  })
+
+  it("keeps the cut the AI is being asked for when the same captions load twice at once", async () => {
+    const words = "no marks at all in this one and it goes on".split(" ")
+    const { cache, onLinesChange, fetch } = setUp()
+    const fragments = () => words.map((text, i) => ({ text, start: i * 500, end: i * 500 + 500 }))
+    const second = Promise.withResolvers<SubtitlesFragment[]>()
+    fetch.mockResolvedValueOnce(fragments()).mockReturnValueOnce(second.promise)
+    vi.mocked(askAiForSentences).mockImplementation(async (texts) =>
+      texts.map((text) => ({ text, endsSentence: text.startsWith("one"), isPause: false })),
+    )
+
+    // The video, and the transcript next to it.
+    const loads = [cache.getOrLoadSourceSubtitles(), cache.getOrLoadSourceSubtitles()]
+    await loads[0]
+    cache.cutter!.askAbout(0, 1000)
+    second.resolve(fragments())
+    await loads[1]
+
+    await vi.waitFor(() => expect(cache.lines).toHaveLength(2))
+    expect(onLinesChange).toHaveBeenCalledExactlyOnceWith({ isAsked: false })
+    expect(askAiForSentences).toHaveBeenCalledOnce()
   })
 
   it("leaves a track that comes cut as it is", async () => {

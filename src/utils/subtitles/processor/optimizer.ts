@@ -21,29 +21,29 @@ function shouldKeepBoundary(left: SubtitlesFragment, right: SubtitlesFragment): 
   return isTimeout || startsWithSign
 }
 
-function fillLines(words: readonly SubtitlesFragment[], isCJK: boolean): SubtitlesFragment[] {
+function fillLines(parts: readonly SubtitlesFragment[], isCJK: boolean): SubtitlesFragment[] {
   const lines: SubtitlesFragment[] = []
   const maxLength = getMaxLength(isCJK)
   let length = 0
   let previous: SubtitlesFragment | undefined
 
-  for (const word of words) {
+  for (const part of parts) {
     const line = lines.at(-1)
-    const wordLength = getTextLength(word.text, isCJK)
+    const partLength = getTextLength(part.text, isCJK)
     if (
       !line ||
       !previous ||
       SENTENCE_END_PATTERN.test(previous.text.trimEnd()) ||
-      shouldKeepBoundary(previous, word) ||
-      length + wordLength > maxLength
+      shouldKeepBoundary(previous, part) ||
+      length + partLength > maxLength
     ) {
-      lines.push(word)
-      length = wordLength
+      lines.push(part)
+      length = partLength
     } else {
-      lines[lines.length - 1] = joinPair(line, word)
-      length += wordLength
+      lines[lines.length - 1] = joinPair(line, part)
+      length += partLength
     }
-    previous = word
+    previous = part
   }
 
   return lines
@@ -97,17 +97,17 @@ function rebalanceToTargetRange(lines: SubtitlesFragment[], isCJK: boolean): Sub
 }
 
 /**
- * Lines of an even length, for words with nothing to tell where a sentence ends. The words come
- * with their spaces. The language alone does not tell how to count: AI subtitles come without one,
- * and some tracks are marked as another than they are in.
+ * Lines of an even length, for captions with nothing to tell where a sentence ends: of parts that
+ * stay whole, given with their spaces. The language alone does not tell how to count: AI subtitles
+ * come without one, and some tracks are marked as another than they are in.
  */
 export function optimizeSubtitles(
-  words: readonly SubtitlesFragment[],
+  parts: readonly SubtitlesFragment[],
   language: string,
 ): SubtitlesFragment[] {
   const isCJK =
-    isCJKLanguage(language) || isWrittenWithoutSpaces(words.map((word) => word.text).join(""))
-  return rebalanceToTargetRange(fillLines(words, isCJK), isCJK).map((line) => ({
+    isCJKLanguage(language) || isWrittenWithoutSpaces(parts.map((part) => part.text).join(""))
+  return rebalanceToTargetRange(fillLines(parts, isCJK), isCJK).map((line) => ({
     ...line,
     text: line.text.trim(),
   }))

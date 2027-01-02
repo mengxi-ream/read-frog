@@ -6,13 +6,16 @@ import { sendMessage } from "@/utils/message"
 import { isSubtitlesProviderAi, resolveSubtitlesProvider } from "./translator"
 
 export function getAiSegmentationUse(config: Config): AiSegmentationUse {
-  if (!isSubtitlesProviderAi(config)) return "no_ai"
-  return config.videoSubtitles.aiSegmentation ? "on" : "off"
+  return isSubtitlesProviderAi(config) ? config.videoSubtitles.aiSegmentation : "no_ai"
 }
 
 /** Whether AI segmentation is on and the subtitles provider is an AI that can do it. */
 export function canAskAiForSentences(config: Config | null): boolean {
-  return config !== null && getAiSegmentationUse(config) === "on"
+  return (
+    config !== null &&
+    isSubtitlesProviderAi(config) &&
+    config.videoSubtitles.aiSegmentation !== "off"
+  )
 }
 
 /**

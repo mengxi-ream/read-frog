@@ -14,7 +14,7 @@ import { migrate as migrateFallbackVoice } from "@/utils/config/migration-script
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
 import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
 import { migrate as migratePictureTool } from "@/utils/config/migration-scripts/v162-to-v163"
-import { migrate as migrateSentenceCut } from "@/utils/config/migration-scripts/v167-to-v168"
+import { migrate as migrateAiSegmentation } from "@/utils/config/migration-scripts/v167-to-v168"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -1037,35 +1037,52 @@ describe("the Toolkit's tool for pictures, which v163 keeps off the column", () 
   })
 })
 
-describe("AI segmentation, on for new installs from v168, and how sentences are cut, new with it", () => {
+describe("AI segmentation, a switch until v168 made it off, short or whole", () => {
   const AI = "videoSubtitles.aiSegmentation"
-  const CUT = "videoSubtitles.sentenceCut"
 
-  // The build before v168, which has no such setting to cut sentences by.
+  // The build before v168, which stores a switch and refuses anything else. Here its config holds
+  // the choice that means the same; what it sends, reads and compares is the switch.
+  const toSwitch = (config: Config) => settingOf(config, AI) !== "off"
   const BEFORE_V168: SyncFormatContext = {
     ...DEFAULT_FORMAT_CONTEXT,
-    kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind): RecordKind =>
-      kind.kind === "setting"
-        ? {
-            ...kind,
-            read: (config) => new Map([...kind.read(config)].filter(([id]) => id !== CUT)),
-            isFixed: (id) => id !== CUT && kind.isFixed(id),
-            fixedIds: () => kind.fixedIds().filter((id) => id !== CUT),
-            write: (config, records, landing) =>
-              kind.write(config, new Map([...records].filter(([id]) => id !== CUT)), landing),
-          }
-        : kind,
-    ),
+    conversions: [],
+    kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind): RecordKind => {
+      if (kind.kind !== "setting") return kind
+      const startsOff =
+        (isStart: RecordKind["isDefault"]): RecordKind["isDefault"] =>
+        (id, field, value) =>
+          id === AI ? value === false : isStart(id, field, value)
+      return {
+        ...kind,
+        read: (config) => new Map([...kind.read(config), [AI, { value: toSwitch(config) }]]),
+        isDefault: startsOff(kind.isDefault),
+        unchosen: startsOff(kind.unchosen!),
+        defaultValue: (id, field) => (id === AI ? false : kind.defaultValue(id, field)),
+        defaultFields: (id) => (id === AI ? { value: false } : kind.defaultFields(id)),
+        write: (config, records, landing) => {
+          const known = new Map(records)
+          const value = known.get(AI)?.value
+          const isRefused = value !== undefined && typeof value !== "boolean"
+          if (isRefused) known.delete(AI)
+          else if (value !== undefined) known.set(AI, { value: value ? "short" : "off" })
+          const result = kind.write(config, known, landing)
+          return { ...result, rejected: [...result.rejected, ...(isRefused ? [AI] : [])] }
+        },
+      }
+    }),
   }
 
   function before(name: string) {
     const config = defaultConfig()
-    config.videoSubtitles.aiSegmentation = false
+    setSetting(config, AI, "off")
     return new Device(name, cloud, { config, context: BEFORE_V168 })
   }
 
   function update(device: Device) {
-    device.writeUnnoted((config) => migrateSentenceCut(config))
+    device.writeUnnoted((config) => {
+      setSetting(config, AI, toSwitch(config))
+      return migrateAiSegmentation(config)
+    })
     device.restart()
   }
 
@@ -1082,41 +1099,74 @@ describe("AI segmentation, on for new installs from v168, and how sentences are 
 
     await settle(old, updated, fresh)
 
-    expect(old.config.videoSubtitles.aiSegmentation).toBe(false)
-    expect(updated.config.videoSubtitles.aiSegmentation).toBe(false)
-    expect(fresh.config.videoSubtitles.aiSegmentation).toBe(true)
+    expect(toSwitch(old.config)).toBe(false)
+    expect(settingOf(updated.config, AI)).toBe("off")
+    expect(settingOf(fresh.config, AI)).toBe("short")
     expect(pushedKeys(old)).toEqual([])
   })
 
-  it.each([true, false])("gives a new install the %s a user chose before", async (chosen) => {
+  it.each([
+    { chosen: true, reads: "short" },
+    { chosen: false, reads: "off" },
+  ])(
+    "reads a switch set to $chosen before the update as $reads, and sends nothing of it",
+    async ({ chosen, reads }) => {
+      const old = before("Old")
+      const updated = before("Updated")
+      await set(old, AI, "short")
+      if (!chosen) await set(old, AI, "off")
+      await settle(old, updated)
+      expect(cloudSetting(old, AI)).toBe(chosen)
+      const since = old.server().requests.length
+
+      update(updated)
+      const fresh = newInstall()
+      await settle(updated, fresh, old)
+
+      expect(settingOf(updated.config, AI)).toBe(reads)
+      expect(settingOf(fresh.config, AI)).toBe(reads)
+      expect(toSwitch(old.config)).toBe(chosen)
+      expect(pushedKeys(old, since)).toEqual([])
+    },
+  )
+
+  it("reads a switch a device not yet updated sets later", async () => {
     const old = before("Old")
-    await set(old, AI, true)
-    await set(old, AI, chosen)
-    await settle(old)
-    const since = old.server().requests.length
     const fresh = newInstall()
+    await settle(old, fresh)
+    clock.advance(30 * 24 * 60 * 60 * 1000)
+    await set(old, AI, "short")
+    await set(old, AI, "off")
+    await old.sync()
+    expect(cloudSetting(old, AI)).toBe(false)
+    const since = fresh.server().requests.length
 
     await settle(fresh, old)
 
-    expect(fresh.config.videoSubtitles.aiSegmentation).toBe(chosen)
-    expect(old.config.videoSubtitles.aiSegmentation).toBe(chosen)
-    expect(pushedKeys(old, since)).toEqual([])
+    expect(settingOf(fresh.config, AI)).toBe("off")
+    expect(pushedKeys(fresh, since)).toEqual([])
   })
 
-  it("reaches a device on the build before only once that is updated", async () => {
+  it("keeps whole sentences a user picks here through a device not yet updated", async () => {
     const old = before("Old")
     const fresh = newInstall()
+    await set(old, AI, "short")
     await settle(old, fresh)
-    await set(fresh, CUT, "whole")
-    await settle(fresh, old)
-    expect(old.config.videoSubtitles.sentenceCut).toBe("short")
+    await set(fresh, AI, "whole")
+    await fresh.sync()
     const since = old.server().requests.length
 
-    update(old)
+    await settle(old, fresh)
+    await set(old, "videoSubtitles.pauseOnHover", true)
     await settle(old, fresh)
 
-    expect(old.config.videoSubtitles.sentenceCut).toBe("whole")
-    expect(pushedKeys(old, since)).toEqual([])
+    expect(toSwitch(old.config)).toBe(true)
+    expect(cloudSetting(old, AI)).toBe("whole")
+    expect(settingOf(fresh.config, AI)).toBe("whole")
+    update(old)
+    await settle(old, fresh)
+    expect(settingOf(old.config, AI)).toBe("whole")
+    expect(pushedKeys(old, since)).toEqual(["setting/videoSubtitles.pauseOnHover"])
   })
 })
 

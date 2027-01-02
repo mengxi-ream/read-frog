@@ -50,6 +50,25 @@ describe("captions with marks", () => {
     expect(answerByWord).not.toHaveBeenCalled()
   })
 
+  it("cuts a brief sentence with the one before where it cannot go with the next", () => {
+    const before = `${"word ".repeat(18)}end.`
+    const full = `${"word ".repeat(19)}end.`
+    const cutter = createCutter(spoken(`We walked all day. Right? | ${before} No. ${full}`))
+
+    expect(textsOf(cutter)).toEqual(["We walked all day. Right?", `${before} No.`, full])
+  })
+
+  it("breaks a long sentence with no mark to go by between two cues", () => {
+    const phrases = ["今天我们来聊一聊咖啡机", "很多朋友问我第一台", "应该怎么选？"]
+    const cutter = new CaptionCutter({
+      fragments: phrases.map((text, i) => ({ text, start: i * 2000, end: i * 2000 + 2000 })),
+      language: "zh",
+      cut: "short",
+    })
+
+    expect(textsOf(cutter)).toEqual([phrases[0], phrases.slice(1).join("")])
+  })
+
   it("breaks a long sentence where a clause ends, and keeps it whole in the other cut", () => {
     const text =
       "We had waited for the boat since early in the morning, and when it came at last there was no room left on it."
@@ -92,6 +111,33 @@ describe("captions with marks", () => {
 describe("captions without marks", () => {
   // 340 words of 400 ms: two stretches.
   const track = spoken(Array.from({ length: 34 }, () => sentence(10)).join(" "))
+
+  it("ends its lines where cues end, until the AI answers", () => {
+    // As people write Chinese, Thai or Japanese captions: a phrase a cue, and no marks.
+    const cues = [
+      "大家好欢迎回到我的频道",
+      "今天我们来聊一聊咖啡机",
+      "很多朋友问我第一台应该怎么选",
+      "其实预算并不是最重要的",
+      "先想清楚你平时喝什么",
+      "如果只喝美式一台滴滤机就够了",
+    ]
+    const cutter = new CaptionCutter({
+      fragments: cues.map((text, i) => ({ text, start: i * 2000, end: i * 2000 + 2000 })),
+      language: "zh",
+      cut: "short",
+    })
+
+    expect(textsOf(cutter)).toEqual([cues[0]! + cues[1]!, cues[2]! + cues[3]!, cues[4]! + cues[5]!])
+  })
+
+  it("breaks a cue too long for a line", () => {
+    const cutter = createCutter([{ text: "word ".repeat(50), start: 0, end: 20_000 }])
+
+    expect(Math.max(...textsOf(cutter).map((text) => text.split(" ").length))).toBeLessThanOrEqual(
+      20,
+    )
+  })
 
   it("asks about each two minutes once, with the words around them", async () => {
     const cutter = createCutter(track)
@@ -149,7 +195,7 @@ describe("captions without marks", () => {
     const askAi = vi.fn<typeof cutByWord>(cutByWord).mockRejectedValueOnce(new Error("busy"))
     const cutter = createCutter(track, askAi)
 
-    await cutter.askAboutAll()
+    await cutter.askAboutAll(() => {})
 
     expect(askAi).toHaveBeenCalledTimes(2)
     expect(textsOf(cutter).at(-1)).toBe(sentence(10))

@@ -24,8 +24,11 @@ export const subtitleCustomPromptsConfigSchema = createCustomPromptsConfigSchema
 
 export const subtitlesDisplayModeSchema = z.enum(["bilingual", "originalOnly", "translationOnly"])
 export const subtitlesTranslationPositionSchema = z.enum(["above", "below"])
-/** How long a line may be: a long sentence broken at its pauses, or kept whole. */
-export const subtitlesSentenceCutSchema = z.enum(["short", "whole"])
+/**
+ * Whether the AI cuts the captions that come without punctuation, and how long a line may be: a long
+ * sentence broken at its pauses, or kept whole. Lines are short where it is off.
+ */
+export const subtitlesAiSegmentationSchema = z.enum(["off", "short", "whole"])
 export const subtitlesFontFamilySchema = z.enum(["system", "roboto", "noto-sans", "noto-serif"])
 
 export const subtitleTextStyleSchema = z.object({
@@ -100,10 +103,16 @@ export const videoSubtitlesSchema = z.object({
   toggleShortcut: shortcutSchema,
   providerId: storedProviderIdSchema,
   style: subtitlesStyleSchema,
-  aiSegmentation: z.boolean(),
-  // `.default()` is load-bearing: a config stored before this field existed still parses until
-  // the v168 migration runs.
-  sentenceCut: subtitlesSentenceCutSchema.default("short"),
+  // A config stored before v168 has a switch here. Read as that migration does, or a page that
+  // loads ahead of it would take the value for a broken one and save the default over it.
+  aiSegmentation: z.preprocess<
+    unknown,
+    typeof subtitlesAiSegmentationSchema,
+    SubtitlesAiSegmentation
+  >(
+    (value) => (typeof value === "boolean" ? (value ? "short" : "off") : value),
+    subtitlesAiSegmentationSchema,
+  ),
   // `.default()` is load-bearing: it lets configs stored before this field existed still
   // parse during the upgrade window, before the v115 migration runs.
   wordLookupActionId: z.string().nonempty().default(BUILT_IN_DICTIONARY_ACTION_ID),
@@ -118,7 +127,7 @@ export const videoSubtitlesSchema = z.object({
 
 export type SubtitlesDisplayMode = z.infer<typeof subtitlesDisplayModeSchema>
 export type SubtitlesTranslationPosition = z.infer<typeof subtitlesTranslationPositionSchema>
-export type SubtitlesSentenceCut = z.infer<typeof subtitlesSentenceCutSchema>
+export type SubtitlesAiSegmentation = z.infer<typeof subtitlesAiSegmentationSchema>
 export type SubtitlesFontFamily = z.infer<typeof subtitlesFontFamilySchema>
 export type SubtitleTextStyle = z.infer<typeof subtitleTextStyleSchema>
 export type SubtitleContainerStyle = z.infer<typeof subtitleContainerStyleSchema>

@@ -350,8 +350,7 @@ export const DEFAULT_CONFIG: Config = {
       },
       customCSS: null,
     },
-    aiSegmentation: true,
-    sentenceCut: "short",
+    aiSegmentation: "short",
     wordLookupActionId: BUILT_IN_DICTIONARY_ACTION_ID,
     pauseOnHover: false,
     requestQueueConfig: {

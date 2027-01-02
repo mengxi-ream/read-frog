@@ -1,6 +1,6 @@
 import type { SubtitlesFragment } from "../types"
 import type { CaptionWord } from "./caption-words"
-import type { SubtitlesSentenceCut } from "@/types/config/subtitles"
+import type { SubtitlesAiSegmentation } from "@/types/config/subtitles"
 import { PAUSE_TIMEOUT_MS } from "@/utils/constants/subtitles"
 import { isSameLine } from "@/utils/subtitles/line-key"
 import { fitsOneLine, splitIntoLines } from "./cue-length"
@@ -14,9 +14,9 @@ export interface CaptionLine extends SubtitlesFragment {
 }
 
 /** How many times the length of a short line a line may have. */
-const LINE_LENGTH: Record<SubtitlesSentenceCut, number> = { short: 1, whole: 2 }
+const LINE_LENGTH: Record<SubtitlesAiSegmentation, number> = { off: 1, short: 1, whole: 2 }
 
-/** A sentence shorter than this goes with the next one: "Okay." alone is gone before it is read. */
+/** A sentence shorter than this goes with another one: "Okay." alone is gone before it is read. */
 const BRIEF_SENTENCE_MS = 1500
 
 /**
@@ -24,19 +24,31 @@ const BRIEF_SENTENCE_MS = 1500
  * so once it has marked some, `splitIntoLines` only chooses between them and the clause ends.
  */
 const NOT_A_PAUSE_COST = 20
+/** What it costs inside a cue, where nothing marks a pause: a cue people wrote is one phrase. */
+const INSIDE_CUE_COST = 1
 
-function splitIntoSentences(words: readonly CaptionWord[]): CaptionWord[][] {
-  const sentences: CaptionWord[][] = []
+/** The words in runs, each going on for as long as `goesOn` says of a word and the next. */
+function splitIntoRuns(
+  words: readonly CaptionWord[],
+  goesOn: (word: CaptionWord, next: CaptionWord) => boolean,
+): CaptionWord[][] {
+  const runs: CaptionWord[][] = []
   for (const word of words) {
-    const sentence = sentences.at(-1)
-    const previous = sentence?.at(-1)
-    if (previous && !previous.endsSentence && word.start - previous.end <= PAUSE_TIMEOUT_MS) {
-      sentence!.push(word)
+    const run = runs.at(-1)
+    if (run && goesOn(run.at(-1)!, word)) {
+      run.push(word)
     } else {
-      sentences.push([word])
+      runs.push([word])
     }
   }
-  return sentences
+  return runs
+}
+
+function splitIntoSentences(words: readonly CaptionWord[]): CaptionWord[][] {
+  return splitIntoRuns(
+    words,
+    (word, next) => !word.endsSentence && next.start - word.end <= PAUSE_TIMEOUT_MS,
+  )
 }
 
 function breakSentence(sentence: readonly CaptionWord[], times: number): CaptionWord[][] {
@@ -47,38 +59,54 @@ function breakSentence(sentence: readonly CaptionWord[], times: number): Caption
     times,
     (index) => {
       const before = sentence[index - 1]!
-      return !hasPauses || before.isPause || endsClause(before.text) ? 0 : NOT_A_PAUSE_COST
+      if (before.isPause || endsClause(before.text)) return 0
+      if (hasPauses) return NOT_A_PAUSE_COST
+      return before.endsCue ? 0 : INSIDE_CUE_COST
     },
   ).map((line) => sentence.slice(offset, (offset += line.length)))
 }
 
 const textOf = (words: readonly CaptionWord[]) => words.map((word) => word.text).join("")
 
-/** Whether the first is over too soon to be a line of its own, or is said as the second is. */
-function goesWithNext(sentence: readonly CaptionWord[], next: readonly CaptionWord[]): boolean {
-  const end = sentence.at(-1)!.end
-  const start = next[0]!.start
-  return (
-    start < end || (end - sentence[0]!.start < BRIEF_SENTENCE_MS && start - end <= PAUSE_TIMEOUT_MS)
-  )
+const isBrief = (words: readonly CaptionWord[]) =>
+  words.at(-1)!.end - words[0]!.start < BRIEF_SENTENCE_MS
+
+/**
+ * The sentences, each one that is over too soon to be a line of its own together with the next, or
+ * with the one before where the next comes after a silence or makes too long a line.
+ */
+function joinBriefSentences(sentences: CaptionWord[][], times: number): CaptionWord[][] {
+  const silence = (first: CaptionWord[], second: CaptionWord[]) =>
+    second[0]!.start - first.at(-1)!.end
+  const canJoin = (first: CaptionWord[], second: CaptionWord[]) =>
+    silence(first, second) <= PAUSE_TIMEOUT_MS && fitsOneLine(textOf(first) + textOf(second), times)
+
+  const withNext: CaptionWord[][] = []
+  for (const sentence of sentences) {
+    const last = withNext.at(-1)
+    const isSaidTogether = last && silence(last, sentence) < 0
+    if (last && (isSaidTogether || isBrief(last)) && canJoin(last, sentence)) {
+      last.push(...sentence)
+    } else {
+      withNext.push([...sentence])
+    }
+  }
+
+  const joined: CaptionWord[][] = []
+  for (const group of withNext) {
+    const last = joined.at(-1)
+    if (last && isBrief(group) && canJoin(last, group)) {
+      last.push(...group)
+    } else {
+      joined.push(group)
+    }
+  }
+  return joined
 }
 
 function cutAtSentences(words: readonly CaptionWord[], times: number): CaptionLine[] {
-  const groups: CaptionWord[][] = []
-  for (const sentence of splitIntoSentences(words)) {
-    const last = groups.at(-1)
-    if (
-      last &&
-      goesWithNext(last, sentence) &&
-      fitsOneLine(textOf(last) + textOf(sentence), times)
-    ) {
-      last.push(...sentence)
-    } else {
-      groups.push([...sentence])
-    }
-  }
   const last = words.at(-1)
-  return groups.flatMap((group) =>
+  return joinBriefSentences(splitIntoSentences(words), times).flatMap((group) =>
     breakSentence(group, times).map((line) => {
       const end = line.at(-1)!
       return {
@@ -104,28 +132,25 @@ export function findSentencesToBreak(words: readonly CaptionWord[]): CaptionWord
   )
 }
 
+/** Lines of whole cues, as where one ends is all that is known. One too long for a line is broken. */
+function cutAtCues(words: readonly CaptionWord[], language: string): CaptionLine[] {
+  const cues = splitIntoRuns(words, (word) => !word.endsCue)
+  return optimizeSubtitles(
+    cues
+      .flatMap((cue) => breakSentence(cue, LINE_LENGTH.short))
+      .map((part) => ({ text: textOf(part), start: part[0]!.start, end: part.at(-1)!.end })),
+    language,
+  )
+}
+
 /** The words in lines: by their sentences where those are known, by our own rules elsewhere. */
 export function cutIntoLines(
   words: readonly CaptionWord[],
   language: string,
-  cut: SubtitlesSentenceCut,
+  cut: SubtitlesAiSegmentation,
 ): CaptionLine[] {
-  const stretches: CaptionWord[][] = []
-  for (const word of words) {
-    const stretch = stretches.at(-1)
-    if (stretch && stretch[0]!.isCut === word.isCut) {
-      stretch.push(word)
-    } else {
-      stretches.push([word])
-    }
-  }
-  return stretches.flatMap((stretch) =>
-    stretch[0]!.isCut
-      ? cutAtSentences(stretch, LINE_LENGTH[cut])
-      : optimizeSubtitles(
-          stretch.map(({ text, start, end }) => ({ text, start, end })),
-          language,
-        ),
+  return splitIntoRuns(words, (word, next) => word.isCut === next.isCut).flatMap((stretch) =>
+    stretch[0]!.isCut ? cutAtSentences(stretch, LINE_LENGTH[cut]) : cutAtCues(stretch, language),
   )
 }
 

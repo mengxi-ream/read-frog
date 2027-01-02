@@ -40,8 +40,8 @@ export interface TranslationCoordinatorOptions {
   getFragments: () => SubtitlesFragment[]
   getVideoElement: () => HTMLVideoElement | null
   getCurrentState: () => SubtitlesState
-  /** Cuts the captions into lines; null for captions shown as they come. */
-  cutter?: Pick<CaptionCutter, "askAbout" | "forgetFailures"> | null
+  /** What cuts the captions into lines; null for captions shown as they come. */
+  getCutter?: () => Pick<CaptionCutter, "askAbout" | "forgetFailures"> | null
   /** Whether the cutter may ask the AI where sentences end. Kept current from config while running. */
   canAskAiForSentences?: boolean
   onTranslated: (fragments: SubtitlesFragment[]) => void
@@ -132,7 +132,7 @@ export class TranslationCoordinator {
   private getFragments: () => SubtitlesFragment[]
   private getVideoElement: () => HTMLVideoElement | null
   private getCurrentState: () => SubtitlesState
-  private cutter: NonNullable<TranslationCoordinatorOptions["cutter"]> | null
+  private getCutter: NonNullable<TranslationCoordinatorOptions["getCutter"]>
   private canAskAiForSentences: boolean
   private onTranslated: (fragments: SubtitlesFragment[]) => void
   private onStateChange: (state: SubtitlesState, data?: Omit<StateData, "state">) => void
@@ -148,7 +148,7 @@ export class TranslationCoordinator {
     this.getFragments = options.getFragments
     this.getVideoElement = options.getVideoElement
     this.getCurrentState = options.getCurrentState
-    this.cutter = options.cutter ?? null
+    this.getCutter = options.getCutter ?? (() => null)
     this.canAskAiForSentences = options.canAskAiForSentences ?? false
     this.onTranslated = options.onTranslated
     this.onStateChange = options.onStateChange
@@ -310,7 +310,7 @@ export class TranslationCoordinator {
   }
 
   clearFailed() {
-    this.cutter?.forgetFailures()
+    this.getCutter()?.forgetFailures()
     this.failedLines.clear()
     this.held = false
   }
@@ -334,7 +334,7 @@ export class TranslationCoordinator {
    */
   private handleSeeking = () => {
     // A place the AI failed to cut is asked about again on a return to it.
-    this.cutter?.forgetFailures()
+    this.getCutter()?.forgetFailures()
     clearTimeout(this.seekSettleTimer)
     this.seekSettleTimer = setTimeout(() => {
       this.seekSettleTimer = undefined
@@ -361,7 +361,7 @@ export class TranslationCoordinator {
     if (this.seekSettleTimer !== undefined) return
 
     if (this.canAskAiForSentences) {
-      this.cutter?.askAbout(
+      this.getCutter()?.askAbout(
         currentTimeMs,
         currentTimeMs + effectiveLookAheadMs(SEGMENT_LOOK_AHEAD_MS, video.playbackRate),
       )
@@ -393,7 +393,8 @@ export class TranslationCoordinator {
         !this.translated.has(key) &&
         !this.translating.has(key) &&
         !this.failedLines.get(key)?.waiting &&
-        fragment.start >= currentTimeMs - 5000
+        // From what was on screen 5 s ago, a step back of most players.
+        fragment.end > currentTimeMs - 5000
       )
     })
 

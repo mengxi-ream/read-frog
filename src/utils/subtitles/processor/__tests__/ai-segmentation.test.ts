@@ -26,15 +26,21 @@ describe("AI segmentation", () => {
   })
 
   it.each([
-    { providerId: AI, aiSegmentation: true, use: "on" },
-    { providerId: AI, aiSegmentation: false, use: "off" },
-    { providerId: "microsoft-translate-default", aiSegmentation: true, use: "no_ai" },
-    { providerId: "microsoft-translate-default", aiSegmentation: false, use: "no_ai" },
-  ])("is $use with $providerId and the switch $aiSegmentation", ({ use, ...settings }) => {
+    { providerId: AI, aiSegmentation: "short", use: "short", asks: true },
+    { providerId: AI, aiSegmentation: "whole", use: "whole", asks: true },
+    { providerId: AI, aiSegmentation: "off", use: "off", asks: false },
+    {
+      providerId: "microsoft-translate-default",
+      aiSegmentation: "whole",
+      use: "no_ai",
+      asks: false,
+    },
+    { providerId: "microsoft-translate-default", aiSegmentation: "off", use: "no_ai", asks: false },
+  ] as const)("is $use with $providerId, set to $aiSegmentation", ({ use, asks, ...settings }) => {
     const config = configWith(settings)
 
     expect(getAiSegmentationUse(config)).toBe(use)
-    expect(canAskAiForSentences(config)).toBe(use === "on")
+    expect(canAskAiForSentences(config)).toBe(asks)
   })
 
   it("asks nothing where there is no AI to ask", async () => {

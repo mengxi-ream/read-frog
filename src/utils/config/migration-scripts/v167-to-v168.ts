@@ -1,31 +1,42 @@
 /**
  * Migration script from v167 to v168
- * - Adds `videoSubtitles.sentenceCut`, whether a long sentence of the subtitles
- *   is broken into short lines ("short") or kept whole ("whole"). Short.
- * - Leaves `videoSubtitles.aiSegmentation` as it is: it is on by default from
- *   this version, but only for new installs.
+ * - `videoSubtitles.aiSegmentation` was a switch, and becomes "off", "short" or "whole": whether
+ *   the AI cuts the captions that come without punctuation, and whether a long sentence is broken
+ *   into short lines or kept whole. On is "short", as lines were short before.
+ * - New installs start on "short" from this version. A switch that was off stays off.
  *
- * Idempotent: a config that already has the field is returned by identity.
+ * Idempotent: a config that already has one of the three is returned by identity.
  *
- * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
- * snapshots - never import constants, helpers, or shared types.
+ * Cloud sync reads the switch an older version wrote the same way (`READ_CONVERSIONS` imports
+ * `readSegmentationSwitch` from here).
+ *
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants, helpers, or shared
+ * types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value)
 }
 
+export function readSegmentationSwitch(isOn: boolean): "off" | "short" {
+  return isOn ? "short" : "off"
+}
+
 export function migrate(oldConfig: any): any {
   if (
     !isPlainObject(oldConfig) ||
     !isPlainObject(oldConfig.videoSubtitles) ||
-    typeof oldConfig.videoSubtitles.sentenceCut === "string"
+    typeof oldConfig.videoSubtitles.aiSegmentation !== "boolean"
   ) {
     return oldConfig
   }
 
+  const { videoSubtitles } = oldConfig
   return {
     ...oldConfig,
-    videoSubtitles: { ...oldConfig.videoSubtitles, sentenceCut: "short" },
+    videoSubtitles: {
+      ...videoSubtitles,
+      aiSegmentation: readSegmentationSwitch(videoSubtitles.aiSegmentation),
+    },
   }
 }

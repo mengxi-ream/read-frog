@@ -181,6 +181,20 @@ describe("subtitles scheduler", () => {
     expect(shown()?.text).toBe("world")
   })
 
+  it("lists captions that come during an ad, and shows none of them by the ad's clock", () => {
+    const { scheduler, video } = setUp([])
+    subtitlesStore.set(adPlayingAtom, true)
+
+    scheduler.setTrack([HELLO, WORLD])
+    video.playTo(0.5)
+
+    expect(rows()).toEqual(["hello", "world"])
+    expect(shown()).toBeNull()
+    subtitlesStore.set(adPlayingAtom, false)
+    scheduler.resyncFromVideo()
+    expect(shown()?.text).toBe("hello")
+  })
+
   it("resyncFromVideo refreshes the line from the live clock", () => {
     const { scheduler, video } = setUp([HELLO, WORLD], 0.5)
 

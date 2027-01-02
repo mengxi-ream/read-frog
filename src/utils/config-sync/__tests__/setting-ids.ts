@@ -286,7 +286,6 @@ export const SETTING_IDS: readonly string[] = [
   "videoSubtitles.style.container.backgroundOpacity",
   "videoSubtitles.style.customCSS",
   "videoSubtitles.aiSegmentation",
-  "videoSubtitles.sentenceCut",
   "videoSubtitles.wordLookupActionId",
   "videoSubtitles.pauseOnHover",
   "videoSubtitles.requestQueueConfig.capacity",

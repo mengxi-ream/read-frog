@@ -56,6 +56,14 @@ describe("readSegmentationAnswer", () => {
     )
   })
 
+  it("reads captions that write an accent as a character of its own", () => {
+    const answer = "Hôm nay trời mưa, / chúng tôi ở nhà.\nNgày mai thì sao?"
+
+    expect(read("hôm nay trời mưa chúng tôi ở nhà ngày mai thì sao".normalize("NFD"), answer)).toBe(
+      answer,
+    )
+  })
+
   it("leaves no space after a mark in Chinese", () => {
     expect(read("今天下雨 我们没出门", "今天下雨，我们没出门。")).toBe("今天下雨，我们没出门。")
   })

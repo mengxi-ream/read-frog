@@ -10,6 +10,7 @@ import {
   toCustomModel,
   toTensdaqBaseURL,
 } from "@/utils/config/migration-scripts/v165-to-v166"
+import { readSegmentationSwitch } from "@/utils/config/migration-scripts/v167-to-v168"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -195,6 +196,16 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     field: "baseURL",
     convert: (value, record) =>
       record.data.provider === "tensdaq" ? toTensdaqBaseURL(value) : value,
+  },
+  // v167-to-v168: AI segmentation was a switch, and became "off", "short" or "whole". No releasedAt:
+  // on or off means the same whenever an older build writes it.
+  {
+    kind: "setting",
+    field: "value",
+    convert: (value, record) =>
+      record.id === "videoSubtitles.aiSegmentation" && typeof value === "boolean"
+        ? readSegmentationSwitch(value)
+        : value,
   },
 ]
 

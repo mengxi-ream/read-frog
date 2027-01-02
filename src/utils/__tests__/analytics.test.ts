@@ -163,7 +163,7 @@ describe("analytics helpers", () => {
       provider: "openai",
       backend_kind: "llm",
       target_language: "zh-Hans",
-      ai_segmentation: "on",
+      ai_segmentation: "whole",
     } as const
 
     function startAttempt() {

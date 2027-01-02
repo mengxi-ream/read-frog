@@ -776,7 +776,7 @@ options:
         pageTranslation: Sayfanın tamamını iki dilli ya da değiştirme modunda çevirir.
         selectionTranslation: "Seçtiğiniz metni çevirir; sözcük notlarının anlamı da buradan gelir."
         inputTranslation: Bir metin kutusuna yazdıklarınızı göndermeden önce çevirir.
-        videoSubtitles: Video oynatıcıda görünen altyazıları çevirir. Yapay zekâ seçerseniz noktalama içermeyen altyazılar da tam cümlelere bölünür.
+        videoSubtitles: Video oynatıcıda görünen altyazıları çevirir. Yapay zekâ seçip “AI akıllı bölümlendirme” ayarını açarsanız noktalama içermeyen altyazılar da tam cümlelere bölünür.
         noteSuggestion: Seçim çevirisinden sonra Notebase'inize kaydetmeye değer kelimeler önerir.
         chat: "Yan paneldeki Sohbet'te sayfa hakkında sorduklarınızı yanıtlar."
     languageDetection:
@@ -2064,14 +2064,12 @@ options:
           off: "Kapalı"
           manual: "Elle"
           auto: "Otomatik"
-      sentenceCut:
-        title: Cümlelere bölme
-        description: Uzun cümleleri birkaç satıra böler ya da her cümleyi tek satırda gösterir.
-        short: Kısa satırlar
-        whole: Tam cümleler
       aiSegmentation:
         title: AI akıllı bölümlendirme
-        description: Bazı altyazılarda noktalama yoktur ve cümlenin nerede bittiği anlaşılmaz; bunları yapay zekâ böler. Video altyazıları için seçtiğiniz yapay zekâ kullanılır.
+        description: Altyazıları cümlelere böler. “Kısa” uzun bir cümleyi birkaç satıra böler, “Tam” olabildiğince her cümleyi tek satırda tutar. Noktalama içermeyen altyazıları, video altyazıları için seçtiğiniz yapay zekâ böler.
+        off: "Kapalı"
+        short: Kısa
+        whole: Tam
       wordLookupAction:
         title: Sözcük arama eylemi
         description: Altyazıdaki bir sözcüğe tıklandığında çalışan yapay zeka eylemi. Varsayılan sözlüktür; kendi eyleminizi seçebilirsiniz.

@@ -18,7 +18,7 @@ vi.mock("@/utils/config/storage", async (importOriginal) => ({
   getLocalConfig: async () => ({
     language: {},
     providersConfig: [],
-    videoSubtitles: { aiSegmentation: false, providerId: null },
+    videoSubtitles: { aiSegmentation: "off", providerId: null },
   }),
 }))
 

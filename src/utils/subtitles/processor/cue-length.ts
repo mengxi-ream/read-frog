@@ -16,7 +16,7 @@ const THAI_RUN_PATTERN =
 /** Thai and Lao mark no end of a clause or sentence, so nothing in the text tells one. */
 const UNMARKED_SCRIPT_PATTERN = /[\p{scx=Thai}\p{scx=Lao}]$/u
 const NON_LETTER_PATTERN = /[^\p{L}']/gu
-/** A cut this close to either end of a line leaves a stub, so it is made only if no other can be. */
+/** A cut this close to either end of a line leaves a stub: dearer than any place `cutCost` rates. */
 const MIN_PART_RATIO = 0.25
 const STUB_COST = 10
 

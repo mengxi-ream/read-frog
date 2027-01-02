@@ -38,10 +38,10 @@ vi.mock("@/utils/subtitles/processor/translator", async (importOriginal) => ({
 vi.mock("@/utils/subtitles/srt", () => ({ downloadSubtitlesAsSrt: mocks.downloadSubtitlesAsSrt }))
 
 function createConfig({
-  aiSegmentation = false,
+  aiSegmentation = "off",
   targetCode = "zh-Hans",
 }: {
-  aiSegmentation?: boolean
+  aiSegmentation?: Config["videoSubtitles"]["aiSegmentation"]
   targetCode?: Config["language"]["targetCode"]
 } = {}): Config {
   const provider = DEFAULT_PROVIDER_CONFIG.openai
@@ -375,7 +375,7 @@ describe("translatedSubtitlesDownloader", () => {
   const downloaded = () => mocks.downloadSubtitlesAsSrt.mock.lastCall?.[0].subtitles
 
   it("has the AI find the sentences of the whole track before it translates", async () => {
-    mocks.getLocalConfig.mockResolvedValue(createConfig({ aiSegmentation: true }))
+    mocks.getLocalConfig.mockResolvedValue(createConfig({ aiSegmentation: "short" }))
     mocks.sendMessage.mockImplementation(async (_type: string, { words }: { words: string[] }) =>
       readSegmentationAnswer(
         words,
@@ -400,7 +400,7 @@ describe("translatedSubtitlesDownloader", () => {
 
   it("keeps to our own rules when the AI gives no answer, or is not to be asked", async () => {
     mocks.sendMessage.mockRejectedValue(new Error("Quota used up"))
-    mocks.getLocalConfig.mockResolvedValue(createConfig({ aiSegmentation: true }))
+    mocks.getLocalConfig.mockResolvedValue(createConfig({ aiSegmentation: "short" }))
     await createDownloader(UNMARKED, false).downloader.download()
     const byRules = downloaded()
     expect(mocks.sendMessage).toHaveBeenCalledOnce()
@@ -413,9 +413,33 @@ describe("translatedSubtitlesDownloader", () => {
     expect(downloaded()).toEqual(byRules)
   })
 
+  it("asks the AI nothing more once the reader has left the video", async () => {
+    // Half an hour without marks: fifteen stretches.
+    const track = Array.from({ length: 1800 }, (_, i) => ({
+      text: "word",
+      start: i * 1000,
+      end: i * 1000 + 1000,
+    }))
+    const answer = Promise.withResolvers<never>()
+    mocks.sendMessage.mockReturnValue(answer.promise)
+    mocks.getLocalConfig.mockResolvedValue(createConfig({ aiSegmentation: "short" }))
+    const { downloader } = createDownloader(track, false)
+    const download = downloader.download()
+    await vi.waitFor(() => expect(mocks.sendMessage).toHaveBeenCalled())
+    const asked = mocks.sendMessage.mock.calls.length
+
+    downloader.dispose()
+    answer.reject(new Error("Too late"))
+    await download
+
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(asked)
+    expect(mocks.translateSubtitles).not.toHaveBeenCalled()
+    expect(mocks.toastAdd).not.toHaveBeenCalled()
+  })
+
   it("asks a translation service for no sentences and no summary", async () => {
     const google = DEFAULT_PROVIDER_CONFIG["google-translate"]
-    const config = createConfig({ aiSegmentation: true })
+    const config = createConfig({ aiSegmentation: "short" })
     mocks.getLocalConfig.mockResolvedValue({
       ...config,
       providersConfig: [google],

@@ -107,8 +107,8 @@ export const NOTE_SAVE_PATHS = ["direct", "create_notebase", "after_login"] as c
 
 export type NoteSavePath = (typeof NOTE_SAVE_PATHS)[number]
 
-/** Whether AI segmentation is on, or the subtitles provider is no AI that could do it. */
-export const AI_SEGMENTATION_USES = ["on", "off", "no_ai"] as const
+/** What AI segmentation is set to, or that the subtitles provider is no AI that could do it. */
+export const AI_SEGMENTATION_USES = ["off", "short", "whole", "no_ai"] as const
 
 export type AiSegmentationUse = (typeof AI_SEGMENTATION_USES)[number]
 

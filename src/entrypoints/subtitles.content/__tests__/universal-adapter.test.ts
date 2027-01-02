@@ -80,7 +80,7 @@ vi.mock("@/utils/subtitles/processor/translator", () => ({
 const CONFIG_WITH_TARGET_LANGUAGE = {
   language: { targetCode: "zh-CN" },
   providersConfig: [],
-  videoSubtitles: { aiSegmentation: false, sentenceCut: "short", providerId: null },
+  videoSubtitles: { aiSegmentation: "off", providerId: null },
 }
 
 const ANALYTICS_CONTEXT = {
@@ -163,8 +163,7 @@ describe("universalVideoAdapter", () => {
       language: {},
       providersConfig: [],
       videoSubtitles: {
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         providerId: null,
       },
     })
@@ -589,7 +588,7 @@ describe("universalVideoAdapter", () => {
       { text: "I agree.", start: 0, end: 500 },
       { text: "It is true.", start: 500, end: 1000 },
       { text: "We can do this.", start: 1000, end: 1500 },
-      { text: "Let's ship now.", start: 1500, end: 2000 },
+      { text: "Let's ship now.", start: 1500, end: 3000 },
     ]
     const { adapter } = createAdapter(subtitles)
 
@@ -598,7 +597,7 @@ describe("universalVideoAdapter", () => {
     expect((adapter as any).sourceCache.sourceSubtitles).toEqual(subtitles)
     expect((adapter as any).sourceCache.lines).toEqual([
       { text: "I agree. It is true. We can do this.", start: 0, end: 1500 },
-      { text: "Let's ship now.", start: 1500, end: 2000 },
+      { text: "Let's ship now.", start: 1500, end: 3000 },
     ])
   })
 
@@ -918,7 +917,7 @@ describe("universalVideoAdapter", () => {
     mocks.resolveSubtitlesProvider.mockReturnValueOnce(provider.promise)
 
     const processing = (adapter as any).session.processTranslatedSubtitles({
-      videoSubtitles: { aiSegmentation: false },
+      videoSubtitles: { aiSegmentation: "off" },
     })
     adapter.notifyLeave()
     provider.resolve(null)
@@ -1003,7 +1002,7 @@ describe("universalVideoAdapter", () => {
     const config = {
       language: {},
       providersConfig: [],
-      videoSubtitles: { aiSegmentation: false, providerId: "google-translate-default" },
+      videoSubtitles: { aiSegmentation: "off", providerId: "google-translate-default" },
     }
     mocks.getLocalConfig.mockResolvedValue(config)
 
@@ -1519,8 +1518,7 @@ describe("universalVideoAdapter", () => {
       language: { targetCode: "zh-CN" },
       providersConfig: [],
       videoSubtitles: {
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         providerId: null,
       },
     })
@@ -1537,7 +1535,6 @@ describe("universalVideoAdapter", () => {
     expect(sourceTrack.length).toBeGreaterThan(0)
     expect(sourceTrack.every((f) => f.translation === undefined)).toBe(true)
 
-    // Scheduler must not receive untranslated seeds; only coordinator will push translations later.
     expect(subtitlesScheduler.supplementSubtitles).not.toHaveBeenCalled()
     expect(startSpy).toHaveBeenCalled()
 

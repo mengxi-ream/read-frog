@@ -2,6 +2,7 @@ import type { AdapterContext } from "./adapter-context"
 import type { Config } from "@/types/config/config"
 import type { CaptionLine } from "@/utils/subtitles/processor/caption-lines"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { dequal } from "dequal"
 import { storage } from "#imports"
 import { parseConfig } from "@/utils/config/repair"
 import { getLocalConfig } from "@/utils/config/storage"
@@ -100,6 +101,12 @@ export class SourceSubtitlesCache {
     const { videoSubtitles } = (await getLocalConfig()) ?? DEFAULT_CONFIG
     assertCurrent()
 
+    // The video and the transcript can load the same captions at once. The second load must not
+    // start them over: what the AI is being asked about them would come back to nothing.
+    if (this.sourceVideoId === currentVideoId && dequal(subtitles, this.sourceSubtitles)) {
+      return this.sourceSubtitles
+    }
+
     this.clearCutter()
     this.sourceVideoId = currentVideoId
     this.sourceSubtitles = subtitles
@@ -107,23 +114,23 @@ export class SourceSubtitlesCache {
       const cutter = new CaptionCutter({
         fragments: subtitles,
         language: fetcher.getSourceLanguage(),
-        cut: videoSubtitles.sentenceCut,
+        cut: videoSubtitles.aiSegmentation,
       })
       cutter.onLinesChange = (change) => {
         // The AI can answer for a track that is gone.
         if (cutter === this.cutter) this.onLinesChange?.(change)
       }
       this.cutter = cutter
-      this.followSentenceCut(cutter)
+      this.followConfig(cutter)
     }
 
     return subtitles
   }
 
   /** The reader's choice applies to the track at once, with subtitles on or only the transcript. */
-  private followSentenceCut(cutter: CaptionCutter) {
+  private followConfig(cutter: CaptionCutter) {
     this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
-      if (config) cutter.setCut(parseConfig(config).config.videoSubtitles.sentenceCut)
+      if (config) cutter.setCut(parseConfig(config).config.videoSubtitles.aiSegmentation)
     })
   }
 

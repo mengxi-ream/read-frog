@@ -2,7 +2,7 @@ import type { SubtitlesFragment } from "../types"
 import type { CaptionLine } from "./caption-lines"
 import type { CaptionWord } from "./caption-words"
 import type { WordCut } from "./segmentation-answer"
-import type { SubtitlesSentenceCut } from "@/types/config/subtitles"
+import type { SubtitlesAiSegmentation } from "@/types/config/subtitles"
 import { askAiForSentences } from "./ai-segmentation"
 import { cutIntoLines, findSentencesToBreak } from "./caption-lines"
 import { lacksSentenceMarks, toCaptionWords } from "./caption-words"
@@ -32,7 +32,7 @@ interface Stretch {
 export interface CaptionCutterOptions {
   fragments: readonly SubtitlesFragment[]
   language: string
-  cut: SubtitlesSentenceCut
+  cut: SubtitlesAiSegmentation
   askAi?: (words: string[]) => Promise<WordCut[]>
 }
 
@@ -55,7 +55,7 @@ export class CaptionCutter {
   private readonly language: string
   private readonly askAi: (words: string[]) => Promise<WordCut[]>
   private readonly stretches: Stretch[] = []
-  private cut: SubtitlesSentenceCut
+  private cut: SubtitlesAiSegmentation
 
   constructor({ fragments, language, cut, askAi = askAiForSentences }: CaptionCutterOptions) {
     this.words = toCaptionWords(fragments)
@@ -67,7 +67,7 @@ export class CaptionCutter {
     this.lines = cutIntoLines(this.words, language, cut)
   }
 
-  setCut(cut: SubtitlesSentenceCut) {
+  setCut(cut: SubtitlesAiSegmentation) {
     if (cut === this.cut) return
     this.cut = cut
     this.cutAgain({ isAsked: true })
@@ -82,11 +82,15 @@ export class CaptionCutter {
     }
   }
 
-  /** Asks about the whole track. What the AI fails to answer stays cut by our own rules. */
-  async askAboutAll(): Promise<void> {
+  /**
+   * Asks about the whole track. What the AI fails to answer stays cut by our own rules.
+   * `assertWanted` throws once nobody waits for it any more, and nothing more is asked then.
+   */
+  async askAboutAll(assertWanted: () => void): Promise<void> {
     const waiting = this.stretches.filter((stretch) => stretch.state === "waiting")
     const askInTurn = async () => {
       for (let stretch = waiting.shift(); stretch; stretch = waiting.shift()) {
+        assertWanted()
         await this.ask(stretch)
       }
     }

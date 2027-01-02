@@ -37,8 +37,8 @@ function translationRank(fragment: SubtitlesFragment): number {
 /**
  * Holds the captions as the video and the transcript both show them: one track, so the two cannot
  * differ. One rule keeps a line from changing while it is read: while the time is inside the line
- * under way, nothing of it changes. Once it is over, or the reader is elsewhere, the video and the
- * transcript go over to what has come meanwhile together.
+ * under way, it only takes in a translation it has none of. Once it is over, or the reader is
+ * elsewhere, the video and the transcript go over to what has come meanwhile together.
  */
 export class SubtitlesScheduler {
   private videoElement: HTMLVideoElement
@@ -209,13 +209,12 @@ export class SubtitlesScheduler {
   private update() {
     // HAVE_NOTHING: the video is between media, as on a part switch.
     subtitlesStore.set(videoLoadingAtom, this.videoElement.readyState === 0)
-    // An ad plays through the same element, so its clock is not the video's.
-    if (subtitlesStore.get(adPlayingAtom)) return
-
+    // An ad plays through the same element, so its clock is not the video's: the line stays.
+    const isAdPlaying = subtitlesStore.get(adPlayingAtom)
     const timeMs = Math.round(this.videoElement.currentTime * 1000)
     const covers = (line: SubtitlesFragment) => line.start <= timeMs && timeMs < line.end
     const { line, nextTrack } = this
-    const isUnderWay = line !== null && covers(line)
+    const isUnderWay = line !== null && (isAdPlaying || covers(line))
     // A cut that leaves the line under way as it is changes nothing that is being read.
     const takesOver =
       nextTrack !== null && (!isUnderWay || nextTrack.some((next) => isSameLine(next, line)))
@@ -226,7 +225,7 @@ export class SubtitlesScheduler {
       this.nextTrack = null
       subtitlesStore.set(sourceTrackAtom, this.track)
     }
-    if (!isUnderWay) {
+    if (!isUnderWay && !isAdPlaying) {
       const next = this.track.find(covers)
       this.line = next ? this.translated(next) : null
     }

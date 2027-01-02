@@ -864,14 +864,6 @@ const SETTING_ITEMS = [
     sectionKey: "options.videoSubtitles.preference.title",
   },
   {
-    sectionId: "subtitles-sentence-cut",
-    route: "/video-subtitles",
-    titleKey: "options.videoSubtitles.preference.sentenceCut.title",
-    descriptionKey: "options.videoSubtitles.preference.sentenceCut.description",
-    pageKey: "options.videoSubtitles.title",
-    sectionKey: "options.videoSubtitles.preference.title",
-  },
-  {
     sectionId: "subtitles-ai-segmentation",
     route: "/video-subtitles",
     titleKey: "options.videoSubtitles.preference.aiSegmentation.title",

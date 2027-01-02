@@ -9,11 +9,11 @@ const textsOf = (texts: string[]) =>
 describe("splitCuesIntoWords", () => {
   it("shares a cue's time out by length, with a silence after a sentence", () => {
     expect(splitCuesIntoWords([{ text: "No. I did it again", start: 1000, end: 3200 }])).toEqual([
-      { text: "No. ", start: 1000, end: 1800 },
-      { text: "I ", start: 1800, end: 2000 },
-      { text: "did ", start: 2000, end: 2400 },
-      { text: "it ", start: 2400, end: 2700 },
-      { text: "again", start: 2700, end: 3200 },
+      { text: "No. ", start: 1000, end: 1800, endsCue: false },
+      { text: "I ", start: 1800, end: 2000, endsCue: false },
+      { text: "did ", start: 2000, end: 2400, endsCue: false },
+      { text: "it ", start: 2400, end: 2700, endsCue: false },
+      { text: "again", start: 2700, end: 3200, endsCue: true },
     ])
   })
 

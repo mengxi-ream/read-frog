@@ -8,8 +8,8 @@ import { parseKaraokeSubtitles } from "../fetchers/youtube/parser/karaoke-parser
 import { parseStandardSubtitles } from "../fetchers/youtube/parser/standard-parser"
 import { parseStylizedKaraokeSubtitles } from "../fetchers/youtube/parser/stylized-karaoke-parser"
 import { cutByRules } from "../processor/caption-cutter"
+import { cutIntoLines } from "../processor/caption-lines"
 import { toCaptionWords } from "../processor/caption-words"
-import { optimizeSubtitles } from "../processor/optimizer"
 
 // Excerpts of real YouTube auto-captions (json3). Every seg after an event's
 // first starts with a space; the first never does, though it starts a new word.
@@ -139,10 +139,7 @@ const CANTONESE_ASR_EVENTS: YoutubeTimedText[] = [
 ]
 
 const rebalance = (fragments: SubtitlesFragment[], language: string) =>
-  optimizeSubtitles(
-    toCaptionWords(fragments).map(({ text, start, end }) => ({ text, start, end })),
-    language,
-  )
+  cutIntoLines(toCaptionWords(fragments), language, "off")
 
 describe("youTube Subtitle Parsers", () => {
   describe("format Detection", () => {
@@ -824,7 +821,6 @@ describe("youTube Subtitle Parsers", () => {
     })
 
     it("should keep spaces between Korean words when joining word-level fragments", () => {
-      // With AI segmentation on, YouTube ASR arrives one word per fragment.
       const result = rebalance(parseStandardSubtitles(KOREAN_ASR_EVENTS), "ko")
 
       expect(result.map((f) => f.text)).toEqual([
@@ -834,7 +830,7 @@ describe("youTube Subtitle Parsers", () => {
         "아, 힘들어.",
         "제가 아침부터 진짜 일찍 일어났거든요.",
       ])
-      // The spaces it adds count toward the character limit, as they do in the ASR parser.
+      // The spaces it adds count toward the character limit.
       expect(Math.max(...result.map((f) => f.text.length))).toBeLessThanOrEqual(MAX_CHARS_CJK)
     })
 

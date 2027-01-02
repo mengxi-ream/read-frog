@@ -574,7 +574,7 @@ async function setup({
     onBuiltInAiRefused,
     onMachineTranslationsDropped,
     machinePlaceholder,
-    cutter,
+    getCutter: () => cutter,
     canAskAiForSentences,
     batchLimits: { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
   })
@@ -1556,10 +1556,10 @@ describe("translation coordinator sending", () => {
     }
     expect(sentBatches(translateSpy)).toHaveLength(8)
 
-    // Let go at 150 s: one window, from 5 s before it to 30 s after it.
+    // Let go at 150 s: one window, from the line on screen 5 s before it to 30 s after it.
     await vi.advanceTimersByTimeAsync(SEEK_SETTLE_MS)
     expect(batchIndexes(sentBatches(translateSpy).slice(8))).toEqual(
-      Array.from({ length: 9 }, (_, i) => [73 + 2 * i, 74 + 2 * i]),
+      Array.from({ length: 10 }, (_, i) => [72 + 2 * i, 73 + 2 * i]),
     )
   })
 
@@ -1581,7 +1581,7 @@ describe("translation coordinator sending", () => {
 
     video.currentTime = 104
     onTimeupdate()
-    expect(batchIndexes(sentBatches(translateSpy).slice(sentBySeek))).toEqual([[66, 67]])
+    expect(batchIndexes(sentBatches(translateSpy).slice(sentBySeek))).toEqual([[67, 68]])
   })
 })
 
@@ -1615,30 +1615,46 @@ describe("translation coordinator asking where sentences end", () => {
     expect(cutter.forgetFailures).toHaveBeenCalledOnce()
   })
 
-  it("follows the switch and the provider mid-video, over a paused video too", async () => {
+  it("follows the setting and the provider mid-video, over a paused video too", async () => {
     const { coordinator, cutter, translateSpy } = await setup()
     translateSpy.mockImplementation(() => new Promise(() => {}))
     await storage.setItem(
       `local:${CONFIG_STORAGE_KEY}`,
-      configWith({ aiSegmentation: false, providerId: openai }),
+      configWith({ aiSegmentation: "off", providerId: openai }),
     )
     coordinator.start()
     expect(cutter.askAbout).not.toHaveBeenCalled()
 
     await storage.setItem(
       `local:${CONFIG_STORAGE_KEY}`,
-      configWith({ aiSegmentation: true, providerId: openai }),
+      configWith({ aiSegmentation: "short", providerId: openai }),
     )
     await vi.waitFor(() => expect(cutter.askAbout).toHaveBeenCalled())
 
     await storage.setItem(
       `local:${CONFIG_STORAGE_KEY}`,
-      configWith({ aiSegmentation: true, providerId: DEFAULT_CONFIG.videoSubtitles.providerId }),
+      configWith({ aiSegmentation: "short", providerId: DEFAULT_CONFIG.videoSubtitles.providerId }),
     )
     await flush()
     cutter.askAbout.mockClear()
     coordinator.requestTick()
     expect(cutter.askAbout).not.toHaveBeenCalled()
+  })
+
+  it("asks for the line under way however long ago it started", async () => {
+    const { coordinator, fragments, video, translateSpy } = await setup({ lineCount: 0 })
+    translateSpy.mockImplementation(() => new Promise(() => {}))
+    fragments.push(
+      { text: "over", start: 0, end: 4000 },
+      { text: "a whole sentence", start: 4000, end: 23_000 },
+      { text: "next", start: 23_000, end: 25_000 },
+    )
+    Object.assign(video, { currentTime: 20 })
+
+    coordinator.start()
+
+    const sent = translateSpy.mock.calls.flatMap(([batch]) => batch.map((line) => line.text))
+    expect(sent).toEqual(["a whole sentence", "next"])
   })
 
   it("translates a line of another cut that starts where a translated one does", async () => {

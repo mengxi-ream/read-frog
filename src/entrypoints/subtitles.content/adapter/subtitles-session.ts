@@ -111,8 +111,7 @@ export class SubtitlesSession {
     const scheduler = this.getScheduler()
     if (!scheduler) return
 
-    // Source track for display fallback; scheduler only receives translated cues
-    // later. Published before the provider resolve below, which none of this
+    // Published before the provider resolve below, which none of this
     // depends on: for a hosted provider that resolve can reach the network, and
     // this is the only path that puts captions on screen for the translated
     // flow — so sequencing it second made the original captions wait on a round
@@ -144,7 +143,7 @@ export class SubtitlesSession {
       getFragments: () => scheduler.getLinesToTranslate(),
       getVideoElement: () => scheduler.getVideoElement(),
       getCurrentState: () => scheduler.getState(),
-      cutter: this.sourceCache.cutter,
+      getCutter: () => this.sourceCache.cutter,
       canAskAiForSentences: canAskAiForSentences(config),
       onTranslated: (fragments) => scheduler.supplementSubtitles(fragments),
       onStateChange: (state, data) => scheduler.setState(state, data),

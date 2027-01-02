@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
 import type { NavigateToSubpage } from "."
 import type {
+  SubtitlesAiSegmentation,
   SubtitlesDisplayMode,
-  SubtitlesSentenceCut,
   SubtitlesStyle,
   SubtitlesTranslationPosition,
 } from "@/types/config/subtitles"
@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { Switch } from "@/components/ui/base-ui/switch"
-import { subtitlesSentenceCutSchema } from "@/types/config/subtitles"
+import { subtitlesAiSegmentationSchema } from "@/types/config/subtitles"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
@@ -98,7 +98,7 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
 
   const displayModeLabel = i18n.t("options.videoSubtitles.style.displayMode.title")
   const translationPositionLabel = i18n.t("options.videoSubtitles.style.translationPosition.title")
-  const sentenceCutLabel = i18n.t("options.videoSubtitles.preference.sentenceCut.title")
+  const aiSegmentationLabel = i18n.t("options.videoSubtitles.preference.aiSegmentation.title")
 
   return (
     <div className="p-1">
@@ -158,23 +158,29 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
           </SelectRow>
         )}
 
-        <SelectRow label={sentenceCutLabel}>
+        <SelectRow label={aiSegmentationLabel}>
           <Select
-            value={config.sentenceCut}
-            onValueChange={(sentenceCut: SubtitlesSentenceCut | null) => {
-              if (sentenceCut) void setConfig({ sentenceCut })
+            value={config.aiSegmentation}
+            onValueChange={(aiSegmentation: SubtitlesAiSegmentation | null) => {
+              if (aiSegmentation) void setConfig({ aiSegmentation })
             }}
           >
-            <SelectTrigger size="sm" aria-label={sentenceCutLabel} className={SELECT_TRIGGER_CLASS}>
+            <SelectTrigger
+              size="sm"
+              aria-label={aiSegmentationLabel}
+              className={SELECT_TRIGGER_CLASS}
+            >
               <SelectValue>
-                {i18n.t(`options.videoSubtitles.preference.sentenceCut.${config.sentenceCut}`)}
+                {i18n.t(
+                  `options.videoSubtitles.preference.aiSegmentation.${config.aiSegmentation}`,
+                )}
               </SelectValue>
             </SelectTrigger>
             <SelectContent container={portalContainer} className={SELECT_CONTENT_CLASS}>
               <SelectGroup>
-                {subtitlesSentenceCutSchema.options.map((cut) => (
-                  <SelectItem key={cut} value={cut}>
-                    {i18n.t(`options.videoSubtitles.preference.sentenceCut.${cut}`)}
+                {subtitlesAiSegmentationSchema.options.map((choice) => (
+                  <SelectItem key={choice} value={choice}>
+                    {i18n.t(`options.videoSubtitles.preference.aiSegmentation.${choice}`)}
                   </SelectItem>
                 ))}
               </SelectGroup>

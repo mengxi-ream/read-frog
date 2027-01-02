@@ -776,7 +776,7 @@ options:
         pageTranslation: ページ全体を対訳または置き換えで翻訳します。
         selectionTranslation: "選択したテキストを翻訳します。単語注釈の意味にも使われます。"
         inputTranslation: 入力欄に書いた文章を、送信する前に翻訳します。
-        videoSubtitles: 動画プレーヤーに表示される字幕を翻訳します。AI を選ぶと、句読点のない字幕も一文ごとに区切れます。
+        videoSubtitles: 動画プレーヤーに表示される字幕を翻訳します。AI を選び、「AI スマート区切り」をオンにすると、句読点のない字幕も一文ごとに区切れます。
         noteSuggestion: 選択テキストを翻訳した後、Notebase に保存する価値のある単語を提案します。
         chat: "サイドパネルのチャットで、ページについての質問に答えます。"
     languageDetection:
@@ -2064,14 +2064,12 @@ options:
           off: "オフ"
           manual: "手動"
           auto: "自動"
-      sentenceCut:
-        title: 文の区切り
-        description: 長い文を数行に分けるか、一文を一行で表示するかを選びます。
-        short: 短く区切る
-        whole: 一文ごと
       aiSegmentation:
         title: AI スマート区切り
-        description: 句読点がなく、文の切れ目がわからない字幕は AI が区切ります。動画字幕に選んだ AI を使います。
+        description: 字幕を文ごとに区切ります。「短く区切る」は長い文を数行に分け、「一文ごと」はできるだけ一文を一行にします。句読点のない字幕は、動画字幕に選んだ AI が区切ります。
+        off: "オフ"
+        short: 短く区切る
+        whole: 一文ごと
       wordLookupAction:
         title: 単語クリック時のアクション
         description: 字幕の単語をクリックしたときに実行する AI アクション。既定は辞書で、自分のアクションにも変更できます。

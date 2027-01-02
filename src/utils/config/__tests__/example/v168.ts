@@ -5,7 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v167 would
  * silently change what v168 asserts.
  *
- * Delta from v167: `videoSubtitles.sentenceCut` is added, "short".
+ * Delta from v167: `videoSubtitles.aiSegmentation` is "short" where it was on
+ * and "off" where it was off.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -486,8 +487,7 @@ export const testSeries: TestSeriesObject = {
           },
           customCSS: null,
         },
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -1001,8 +1001,7 @@ export const testSeries: TestSeriesObject = {
           },
           customCSS: null,
         },
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -1610,8 +1609,7 @@ export const testSeries: TestSeriesObject = {
           },
           customCSS: null,
         },
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -2133,8 +2131,7 @@ export const testSeries: TestSeriesObject = {
           },
           customCSS: null,
         },
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -2703,8 +2700,7 @@ export const testSeries: TestSeriesObject = {
           },
           customCSS: null,
         },
-        aiSegmentation: false,
-        sentenceCut: "short",
+        aiSegmentation: "off",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
