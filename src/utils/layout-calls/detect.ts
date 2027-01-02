@@ -12,7 +12,7 @@ import { extractLayoutStyles, LAYOUT_CALL_FILTERS } from "@read-frog/layout-engi
 // place of the layout they keep.
 
 /** The characters of a name in Liquid. */
-const WORD = String.raw`[\w?\u0080-\uffff-]`
+const WORD = String.raw`(?:[\w?-]|(?![\s\u180e\u201c\u201d])[\u0080-\uffff])`
 /** A quoted string. One left open goes to the end. */
 const STRING = String.raw`"(?:\\[^]|[^"\\])*(?:"|\\?$)|'(?:\\[^]|[^'\\])*(?:'|\\?$)`
 

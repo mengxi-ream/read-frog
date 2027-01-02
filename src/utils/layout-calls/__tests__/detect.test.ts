@@ -25,6 +25,9 @@ describe("layoutUsesCalls", () => {
     ["trimmed tags and outputs", `{%- assign n = 1 -%}{{- ${SAVE} -}}`],
     ["a call with no space around it", `{{"notebase.find"|call:notebase:"nb"}}`],
     ["a call after other filters", `{{ name | downcase | call: notebase: "nb" }}`],
+    ["an assign with a no-break space after it", `{% assign\u00a0found = ${FIND} %}`],
+    ["an assign with a full-width space after it", `{% assign\u3000found = ${FIND} %}`],
+    ["a call with a no-break space after it", `{{ name | call\u00a0: notebase: "nb" }}`],
     ["an output whose strings hold delimiters", `{{ "}}{% raw %}" | call: notebase: '%}' }}`],
     ["an output whose string holds an escaped quote", `{{ "a\\"b" | call: notebase: "nb" }}`],
     [
