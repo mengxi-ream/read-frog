@@ -2,9 +2,9 @@
  * Migration script from v162 to v163.
  *
  * Adds `imageTranslation`: `enabled`, simple mode's switch for picture
- * translation, on; `buttonsVisible`, whether its buttons show on the pictures
- * of a translated page, on; and `buttonsHiddenPatterns`, the sites they don't
- * show on, none.
+ * translation, on; `buttonsVisible`, whether its buttons show on a page's
+ * pictures, on; and `buttonsHiddenPatterns`, the sites they don't show on,
+ * none.
  *
  * Its tool in the floating button's Toolkit starts off the column above the
  * frog: a tool that `floatingButton.unpinned` lacks counts as pinned, so it is
