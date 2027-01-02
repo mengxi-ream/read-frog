@@ -464,6 +464,19 @@ describe("createLiveCaptionsSession", () => {
       expect(session.state().microphone).toBe("unavailable")
     })
 
+    it("sends the tab alone, in frames that say so, to a server that does not translate", async () => {
+      const { session, sockets, hear } = setup(undefined, true)
+      await session.start()
+      hear(sound(), sound())
+      hear(silence(), sound())
+      sockets[0]!.say({ type: "ready", remainingSec: 600, microphone: true })
+      hear(sound(), sound())
+      const frames = sockets[0]!.audio()
+      expect(frames.map((frame) => new Uint8Array(frame)[0])).toEqual([1, 1, 1])
+      for (const frame of frames) expect(frame.byteLength).toBe(1 + sound().byteLength)
+      expect(session.state().microphone).toBe("unavailable")
+    })
+
     it("keeps what both were saying when the connection is lost", async () => {
       const { sockets, events } = await withMicrophone()
       const span = { offsetMs: 0, durationMs: 100 }

@@ -100,6 +100,8 @@ export function createLiveCaptionsSession({
   let isMicrophoneMuted = false
   /** Until the server is ready, what the reader says is held like the rest. */
   let takesMicrophone = true
+  /** Whether frames begin with what they hold, which the server says apart from that. */
+  let marksFrames = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let skipped = false
   let ended = false
@@ -158,8 +160,9 @@ export function createLiveCaptionsSession({
   }
 
   const sendFrame = ({ tab, microphone }: Frame) => {
-    if (hasMicrophone && takesMicrophone) socket?.send(encodeAudioFrame(tab, microphone))
-    else if (tab) socket?.send(tab)
+    const said = takesMicrophone ? microphone : null
+    if (!tab && !said) return
+    socket?.send(marksFrames ? encodeAudioFrame(tab, said) : tab!)
   }
 
   const sendHeld = () => {
@@ -186,7 +189,8 @@ export function createLiveCaptionsSession({
           ...(ready.translates && { translates: true }),
         })
         wasReady = true
-        takesMicrophone = (ready.translates && ready.microphone) ?? false
+        marksFrames = hasMicrophone && ready.microphone === true
+        takesMicrophone = marksFrames && ready.translates === true
         tellMicrophone()
         sendHeld()
       })

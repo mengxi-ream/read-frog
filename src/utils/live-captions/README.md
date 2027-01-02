@@ -65,7 +65,8 @@ what this version does not know.
   the tab's audio first and then as much of the microphone's. The server recognizes the two apart, and puts
   `source: "microphone"` on the `partial`, `final` and `translation` of what the reader says. Each source has an
   utterance of its own in progress. What is heard in both at once counts once towards the minutes.
-  A server that does not put `microphone` in `ready` gets the tab's audio alone, without that byte.
+  A server that does not put `microphone` in `ready` gets the tab's audio alone, without that byte. One that
+  puts it there and does not translate gets the tab's audio alone too, with it.
 - Connecting takes a second or more, so the popup has it done while the reader looks for the button
   (`liveCaptionsWarm`): only on a tab that plays, for an account that can start, and for 30 s. A start takes that
   connection over, with what came on it. No audio is sent before, so it uses no minutes.
