@@ -3153,26 +3153,27 @@ manga:
   dialog:
     login:
       title: "Log in to translate manga"
-      description: "Logging in gives you free manga translation pages."
+      description: "$1 pages a month are free."
+    offer: "Upgrade to $1 for $2 pages a month."
     free:
-      title: "This month's free manga translation pages are used up"
-      description: "Upgrade to Pro and translation goes on right away."
-      benefit1: "$1 pictures and manga pages a month; Free has $2 manga pages"
-      benefit2: "About 3,000 web pages and about 200 hours of video subtitles a month"
-      benefit3: "Unlimited notes and flashcard reviews"
-      note: "Each page also uses a little of Built-in AI's weekly quota. Pages not yet translated stay as they are."
+      title: "This month's free manga pages are used up"
+      resetsOn: "Your $1 free pages come back on $2"
     paid:
-      title: "This month's picture and manga translation pages are used up"
-    pro:
-      description: "Pro has $1 pages a month, back on $2. Ultra has $3 a month: upgrade and translation goes on right away."
+      title: "This month's $1 pages are used up"
+      resetsOn: "Back on $1"
     ultra:
-      description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
+      description: "Pages not yet translated stay as they are."
       ok: "Got it"
     short:
       title: "Not enough pages left for this one"
       description: "Pages left: $1. This long page counts as $2."
     credit:
       description: "Translating pictures and manga uses some of it too. It can go on once the quota resets."
+      upgrade: "Upgrade to Pro and translation goes on right away."
+    compare:
+      original: "Original"
+      translation: "Translation"
+      divider: "Line between the original and the translation"
   adapt:
     question: "Are the framed pictures the manga pages?"
     cost: "Pages are translated as you read. Each one with text counts as at least 1 page."
@@ -3244,12 +3245,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "Translating pictures needs Pro"
-      description: "Upgrade to Pro and this picture can be translated right away."
+      description: "Puts the translation where the text was, on $1 pictures a month."
     advanced:
       title: "Advanced needs Ultra"
-      description: "Advanced redraws the whole picture with its own fonts and colors, so packaging, posters and menus look more natural. Standard comes with Pro."
-      descriptionForPro: "Advanced redraws the whole picture with its own fonts and colors, so packaging, posters and menus look more natural. Standard is yours to use now."
-    pages: "$1 pictures and manga pages a month"
+      description: "Redraws the whole picture, with its own fonts and colors."
     alreadySubscribed: "Already subscribed?"
   toast:
     buttonsHidden:

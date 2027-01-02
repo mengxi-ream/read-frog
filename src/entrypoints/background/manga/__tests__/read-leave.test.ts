@@ -23,6 +23,9 @@ const updateSessionRules = vi.fn<
   rules = [...rules.filter(({ id }) => !removeRuleIds.includes(id)), ...addRules]
 })
 
+/** Closes the ports the test opened. */
+let closePorts: (() => void)[] = []
+
 /** A page's port, as the content script opens it. */
 function connect(tab: { id?: number } | undefined = { id: 7 }) {
   const onMessage: ((message: MangaReadRequest) => void)[] = []
@@ -36,19 +39,23 @@ function connect(tab: { id?: number } | undefined = { id: 7 }) {
     postMessage: (answer: unknown) => answers.push(answer),
   }
   expect(dispatchMangaReadPort(port as unknown as Browser.runtime.Port)).toBe(true)
+  const close = () => {
+    for (const listener of onDisconnect) listener()
+  }
+  closePorts.push(close)
   return {
     answers,
     ask: (url = PICTURE, page = PAGE) => {
       for (const listener of onMessage) listener({ url, page })
     },
-    close: () => {
-      for (const listener of onDisconnect) listener()
-    },
+    close,
   }
 }
 
 beforeEach(() => {
+  vi.useFakeTimers()
   rules = []
+  closePorts = []
   updateSessionRules.mockClear()
   Object.defineProperty(browser, "declarativeNetRequest", {
     configurable: true,
@@ -56,9 +63,14 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  for (const close of closePorts) close()
+  // The rules are taken back before the API goes.
+  await vi.advanceTimersByTimeAsync(0)
+  const timersLeft = vi.getTimerCount()
   vi.useRealTimers()
   Reflect.deleteProperty(browser, "declarativeNetRequest")
+  if (timersLeft > 0) throw new Error(`The test left ${timersLeft} timer(s) running`)
 })
 
 describe("a page that asks to read its picture", () => {
@@ -102,7 +114,6 @@ describe("a page that asks to read its picture", () => {
   })
 
   it("may for a while only, when it never closes the port", async () => {
-    vi.useFakeTimers()
     const page = connect()
     page.ask()
     await vi.advanceTimersByTimeAsync(READ_LEAVE_MS - 1)

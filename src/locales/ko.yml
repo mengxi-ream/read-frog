@@ -3011,26 +3011,27 @@ manga:
   dialog:
     login:
       title: "로그인하고 만화 번역하기"
-      description: "로그인하면 무료 만화 번역 한도가 있습니다."
+      description: "매달 $1페이지까지 무료입니다."
+    offer: "$1로 업그레이드하면 매달 $2페이지를 번역할 수 있습니다."
     free:
-      title: "이번 달 무료 만화 번역 페이지를 다 썼습니다"
-      description: "Pro로 업그레이드하면 바로 이어서 번역합니다."
-      benefit1: "매달 이미지와 만화 $1페이지 번역, 무료 플랜은 매달 만화 $2페이지"
-      benefit2: "매달 웹페이지 약 3,000개, 비디오 자막 약 200시간"
-      benefit3: "노트 무제한, 플래시카드 복습 무제한"
-      note: "한 페이지마다 내장 AI의 주간 한도도 조금 씁니다. 아직 번역하지 않은 페이지는 원본 그대로입니다."
+      title: "이번 달 무료 만화 번역을 다 썼습니다"
+      resetsOn: "무료 $1페이지는 $2에 다시 채워집니다"
     paid:
-      title: "이번 달 이미지와 만화 번역 페이지를 다 썼습니다"
-    pro:
-      description: "Pro는 매달 $1페이지이며 $2에 다시 채워집니다. Ultra는 매달 $3페이지로, 업그레이드하면 바로 이어서 번역합니다."
+      title: "이번 달 $1페이지를 다 썼습니다"
+      resetsOn: "$1에 다시 채워집니다"
     ultra:
-      description: "Ultra는 매달 $1페이지이며 $2에 다시 채워집니다. 아직 번역하지 않은 페이지는 원본 그대로입니다."
+      description: "아직 번역하지 않은 페이지는 원본 그대로입니다."
       ok: "확인"
     short:
       title: "남은 페이지가 부족합니다"
       description: "남은 페이지는 $1페이지인데, 이 긴 이미지는 $2페이지로 셉니다."
     credit:
       description: "이미지와 만화 번역에도 이 한도를 씁니다. 초기화되면 이어서 번역할 수 있습니다."
+      upgrade: "Pro로 업그레이드하면 바로 이어서 번역합니다."
+    compare:
+      original: "원본"
+      translation: "번역"
+      divider: "원본과 번역의 경계"
   adapt:
     question: "테두리로 표시한 이미지가 만화 페이지인가요?"
     cost: "읽는 곳까지 번역합니다. 글자가 있는 이미지는 한 장당 1페이지 이상으로 계산됩니다."
@@ -3102,12 +3103,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "이미지 번역에는 Pro가 필요합니다"
-      description: "Pro로 업그레이드하면 이 이미지를 바로 번역할 수 있습니다."
+      description: "번역문을 원래 자리에 넣습니다. 매달 $1장까지."
     advanced:
       title: "고급 번역에는 Ultra가 필요합니다"
-      description: "고급 번역은 글꼴과 색을 원본에 맞춰 이미지 전체를 다시 그려서 포장, 포스터, 메뉴가 더 자연스럽게 보입니다. 일반 번역은 Pro로 사용할 수 있습니다."
-      descriptionForPro: "고급 번역은 글꼴과 색을 원본에 맞춰 이미지 전체를 다시 그려서 포장, 포스터, 메뉴가 더 자연스럽게 보입니다. 일반 번역은 지금 바로 사용할 수 있습니다."
-    pages: "매달 이미지와 만화 $1페이지 번역"
+      description: "글꼴과 색을 원본에 맞춰 이미지 전체를 다시 그립니다."
     alreadySubscribed: "이미 구독 중이신가요?"
   toast:
     buttonsHidden:

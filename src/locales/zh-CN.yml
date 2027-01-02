@@ -3016,26 +3016,27 @@ manga:
   dialog:
     login:
       title: "登录后翻译漫画"
-      description: "登录后有免费的漫画翻译额度。"
+      description: "每月免费翻 $1 页。"
+    offer: "升级 $1，每月能翻 $2 页。"
     free:
-      title: "本月的免费漫画翻译页数用完了"
-      description: "升级 Pro，马上接着翻。"
-      benefit1: "每月 $1 页图片和漫画翻译，免费版每月 $2 页漫画"
-      benefit2: "每月约 3,000 个网页、约 200 小时视频字幕"
-      benefit3: "笔记不限量，闪卡复习不限次"
-      note: "每翻一页也会用掉一点内置 AI 的每周额度。还没翻的页保持原图。"
+      title: "本月的免费漫画翻译用完了"
+      resetsOn: "免费的 $1 页 $2恢复"
     paid:
-      title: "本月的图片和漫画翻译页数用完了"
-    pro:
-      description: "Pro 每月 $1 页，$2恢复。Ultra 每月 $3 页，升级后马上接着翻。"
+      title: "本月的 $1 页用完了"
+      resetsOn: "$1恢复"
     ultra:
-      description: "Ultra 每月 $1 页，$2恢复。还没翻的页保持原图。"
+      description: "还没翻的页保持原图。"
       ok: "知道了"
     short:
       title: "剩下的页数不够翻这一张"
       description: "还剩 $1 页，这张长图算 $2 页。"
     credit:
       description: "翻译图片和漫画也会用到这份额度，重置后可以接着翻。"
+      upgrade: "升级 Pro，马上接着翻。"
+    compare:
+      original: "原图"
+      translation: "译文"
+      divider: "原图和译文的分界"
   adapt:
     question: "框出来的是漫画页吗？"
     cost: "读到哪翻到哪，有字的每张至少算 1 页。"
@@ -3107,12 +3108,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "翻译图片需要 Pro"
-      description: "升级 Pro，这张图马上就能翻。"
+      description: "译文写回原位，每月能翻 $1 张。"
     advanced:
       title: "高级翻译需要 Ultra"
-      description: "高级翻译会把整张图重新画一遍，字体和颜色跟着原图，包装、海报、菜单看起来更自然。普通翻译升级 Pro 就能用。"
-      descriptionForPro: "高级翻译会把整张图重新画一遍，字体和颜色跟着原图，包装、海报、菜单看起来更自然。普通翻译你现在就能用。"
-    pages: "每月 $1 张图片和漫画翻译"
+      description: "整张图重画，字体和颜色跟着原图。"
     alreadySubscribed: "已经订阅了？"
   toast:
     buttonsHidden:
