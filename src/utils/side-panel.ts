@@ -31,10 +31,10 @@ export function isPhoneOrTabletBrowser(): boolean {
 }
 
 /**
- * Whether the side panel is switched on: simple mode's switch for it. Every browser shows it, in a
- * panel of its own where it has one (`hasBrowserSidePanel`) and in the page everywhere else
- * (background/in-page-panel.ts). Arc on the desktop shows nothing (its `sidePanel.open()`
- * succeeds), but it can't be told from Chrome.
+ * Whether the side panel is switched on: simple mode's switch for it. Every browser shows it: one
+ * with a panel of its own (`hasBrowserSidePanel`) in that, in its normal windows, and in the page
+ * everywhere else (background/in-page-panel.ts). Arc on the desktop shows nothing (its
+ * `sidePanel.open()` succeeds), but it can't be told from Chrome.
  */
 export function isSidePanelEnabled(config: Pick<Config, "sidePanel">): boolean {
   return config.sidePanel.enabled

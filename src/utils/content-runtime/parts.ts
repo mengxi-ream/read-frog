@@ -36,8 +36,9 @@ export const STARTED_FOR_SELECTION_WINDOW_KEY = "__READ_FROG_STARTED_FOR_SELECTI
 
 /**
  * Set in a phone's page while the side panel is open over it: the text that was selected as it
- * opened, which the page has selected no more (content-runtime/side/in-page-panel.ts). Chat reads
- * it as the page's selection (utils/chat/page-state.ts).
+ * opened, which the page has selected no more, and "" once that text is gone from the page
+ * (content-runtime/side/in-page-panel.ts). Chat reads it as the page's selection
+ * (utils/chat/page-state.ts).
  */
 export const PANEL_SELECTION_WINDOW_KEY = "__READ_FROG_PANEL_SELECTION__" as const
 

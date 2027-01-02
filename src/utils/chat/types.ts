@@ -12,7 +12,7 @@ export interface ChatPageContext {
   url: string
 }
 
-/** The text selected on that page when the message was sent. */
+/** The text selected on that page that went with the message. */
 export interface ChatSelectionContext {
   text: string
   /**

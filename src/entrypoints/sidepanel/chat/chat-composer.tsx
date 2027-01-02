@@ -128,8 +128,9 @@ function PlusMenu({
 /**
  * Where a message is written, with what goes along with it: the page beside
  * the panel, the text selected on it, its highlights and the images the user
- * attached. Each shows as a chip the user can take off before
- * sending, so nothing is sent unseen.
+ * attached. Each shows as a chip the user can take off before sending. Not on
+ * a phone on its side with the keyboard up, which has room for one line
+ * (`touch-line`): they are sent all the same, and show with the keyboard down.
  */
 export function ChatComposer({
   busy,

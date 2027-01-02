@@ -2,11 +2,11 @@ import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type { SelectionMenuAction } from "@/utils/context-menu"
 
 /**
- * The side panel where the browser can't open its own panel beside the page: Firefox, Safari,
- * Chromium before 116, Opera before 135, a popup window or an installed app's, and a browser that
- * turns `sidePanel.open()` down (360's). The page's top frame shows it at the right, or on a phone
- * over the page, in an iframe of this page (content-runtime/side/in-page-panel.ts), which is the
- * side panel's own app. Listed in web_accessible_resources.
+ * The side panel where the browser can't open its own panel beside the page: Firefox, Safari, Edge
+ * on Android, Chromium before 116, Opera before 135, a popup window or an installed app's, and a
+ * browser that turns `sidePanel.open()` down (360's). The page's top frame shows it at the right,
+ * or on a phone over the page, in an iframe of this page (content-runtime/side/in-page-panel.ts),
+ * which is the side panel's own app. Listed in web_accessible_resources.
  */
 export const IN_PAGE_PANEL_PAGE = "/in-page-panel.html" as const
 
