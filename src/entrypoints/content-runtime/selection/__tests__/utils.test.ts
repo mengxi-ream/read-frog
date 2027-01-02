@@ -1482,7 +1482,6 @@ describe("readRangeClientRects", () => {
   })
 })
 
-// https://github.com/mengxi-ream/read-frog/issues/2371
 describe("readPageText", () => {
   it("has the line breaks the page shows, not its source's, and no translation of ours", () => {
     document.body.innerHTML = `<p>who rather keep
@@ -1494,6 +1493,7 @@ describe("readPageText", () => {
   })
 })
 
+// https://github.com/mengxi-ream/read-frog/issues/2371
 describe("ruby annotations", () => {
   // Like the browser's selection text, Range.toString() keeps the furigana.
   function createRangeSelection(range: Range, { composed = true } = {}): Selection {
