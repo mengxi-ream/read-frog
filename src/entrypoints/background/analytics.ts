@@ -14,6 +14,7 @@ import type {
   SurfaceByFeature,
   TranslationModeChangedEvent,
 } from "@/types/analytics"
+import { ImageTranslationKindSchema } from "@read-frog/api-contract"
 import { languageTagSchema, NOTE_SAVE_SURFACES } from "@read-frog/definitions"
 import { posthog } from "posthog-js/dist/module.no-external"
 import { match } from "ts-pattern"
@@ -50,7 +51,6 @@ import {
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { isVocabLang } from "@/utils/difficult-words/types"
-import { ImageTranslationKindSchema } from "@/utils/image-translation/contract"
 import { createLogger, type Logger } from "@/utils/logging/logger"
 import { getAnalyticsSiteDomain } from "@/utils/url"
 import {

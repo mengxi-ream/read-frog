@@ -1,9 +1,8 @@
-import type { VocabLang } from "@read-frog/api-contract"
+import type { ImageTranslationKind, VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@read-frog/providers"
 import type { SaveDestination } from "@/types/config/connected-apps"
 import type { TranslationMode } from "@/types/config/translate"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
 export const ANALYTICS_FEATURE = {

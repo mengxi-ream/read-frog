@@ -1,6 +1,6 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { Config } from "@/types/config/config"
 import type { FeatureTag } from "@/utils/features"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
