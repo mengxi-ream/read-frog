@@ -1,9 +1,17 @@
-import { IconCheck, IconLock, IconLockOpen, IconSettings, IconX } from "@tabler/icons-react"
+import {
+  IconCheck,
+  IconLayoutGrid,
+  IconLock,
+  IconLockOpen,
+  IconSettings,
+  IconX,
+} from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import readFrogLogo from "@/assets/icons/read-frog.png"
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import {
   PreviewBackdrop,
@@ -19,13 +27,17 @@ const HIDDEN_BUTTON_CLASS_NAME =
 const CONTROL_CLASS_NAME =
   "absolute flex size-6 items-center justify-center text-neutral-300 dark:text-neutral-700"
 
-/** A web page with the floating button on it, on the side the settings put it. */
+/**
+ * A web page with the floating button on it, on the side the settings put it. On a phone it is out,
+ * as after a tap or with the lock on: the Toolkit and the frog.
+ */
 export function FloatingButtonPreview() {
   const { side, locked } = useAtomValue(configFieldsAtomMap.floatingButton)
   const onRight = side === "right"
   const hiddenButtonClassName = cn(HIDDEN_BUTTON_CLASS_NAME, onRight ? "mr-2" : "ml-2")
   const controlClassName = cn(CONTROL_CLASS_NAME, onRight ? "-left-6" : "-right-6")
   const LockIcon = locked ? IconLock : IconLockOpen
+  const isPhone = isPhoneOrTabletBrowser()
 
   return (
     <PreviewBackdrop role="img" aria-label={i18n.t("options.floatingButton.demoImageAlt")}>
@@ -43,8 +55,14 @@ export function FloatingButtonPreview() {
             )}
           >
             <span className={hiddenButtonClassName}>
-              <TranslateIcon className="size-5" />
-              <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
+              {isPhone ? (
+                <IconLayoutGrid className="size-5" />
+              ) : (
+                <>
+                  <TranslateIcon className="size-5" />
+                  <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
+                </>
+              )}
             </span>
             <div className="relative">
               <div
@@ -61,16 +79,22 @@ export function FloatingButtonPreview() {
                   className={cn("h-8 w-8 rounded-full", onRight ? "ml-1" : "mr-1")}
                 />
               </div>
-              <span className={cn(controlClassName, "-top-1")}>
-                <IconX className="h-3 w-3" />
-              </span>
-              <span className={cn(controlClassName, "-bottom-1")}>
-                <LockIcon className="h-3 w-3" />
-              </span>
+              {!isPhone && (
+                <>
+                  <span className={cn(controlClassName, "-top-1")}>
+                    <IconX className="h-3 w-3" />
+                  </span>
+                  <span className={cn(controlClassName, "-bottom-1")}>
+                    <LockIcon className="h-3 w-3" />
+                  </span>
+                </>
+              )}
             </div>
-            <span className={hiddenButtonClassName}>
-              <IconSettings className="h-5 w-5" />
-            </span>
+            {!isPhone && (
+              <span className={hiddenButtonClassName}>
+                <IconSettings className="h-5 w-5" />
+              </span>
+            )}
           </div>
         </PreviewBrowserWindow>
       </PreviewStage>

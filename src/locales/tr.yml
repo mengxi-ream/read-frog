@@ -807,6 +807,11 @@ options:
   preference:
     title: Tercihler
     pageDescription: Read Frog'un görünümünü, nerede çalışacağını ve yapılandırmanızın nasıl eşitlenip yedekleneceğini ayarlayın.
+    thisPhone:
+      title: "Bu telefon"
+      description: "Burada veya bir web sayfasında gizledikleriniz yalnızca bu telefonda gizlenir. Bilgisayarınızda hiçbir şey değişmez."
+      floatingButtonSites: "Yüzen butonun gösterilmediği siteler"
+      selectionToolbarSites: "Seçim araç çubuğunun gösterilmediği siteler"
     appearanceAndLanguage:
       title: Görünüm ve dil
       theme:
@@ -1785,6 +1790,19 @@ options:
       translateTitle:
         title: Sekme başlığını çevir
         description: Tarayıcı sekmesinde görünen sayfa başlığını da çevirir. Orijinal başlığı korumak için devre dışı bırakın.
+    gestures:
+      title: "Hareketler"
+      paragraph:
+        title: "Paragrafı çevir"
+        description: "Yalnızca o paragrafı çevirmek için bu hareketi paragrafın üzerinde yapın. Orijinaline dönmek için tekrarlayın."
+      page:
+        title: "Tüm sayfayı çevir"
+        description: "Bu hareketi sayfanın herhangi bir yerinde yapın. Orijinaline dönmek için tekrarlayın."
+      choices:
+        none: "Kapalı"
+        twoFingerTap: "İki parmakla dokunma"
+        doubleTap: "Çift dokunma"
+        fourFingerTap: "Dört parmakla dokunma"
     hoverTranslation:
       title: Üzerine gelme çevirisi
       enable:
@@ -2330,6 +2348,9 @@ options:
     versionTooNew: İçe aktarılan yapılandırma sürümü daha yeni, lütfen Read Frog'u en son sürüme yükseltin
     validationError: Yapılandırma doğrulaması başarısız
 side:
+  guideHint:
+    title: "Çevirmek için buraya dokunun"
+    description: "Orijinaline dönmek için yeniden dokunun"
   sourceLang: Kaynak Dil
   targetLang: Hedef Dil
   fileExport: Dosya Dışa Aktarma
@@ -2460,6 +2481,7 @@ siteIntro:
     description: "Kelimelere sayfada bakın, cümlesiyle birlikte kaydedin ve unutmadan önce tekrar edin."
     action: "Notebase hakkında"
 hideMenu:
+  back: "Geri"
   untilReload: Sayfayı yenileyene kadar
   onSite: $1 sitesinde
   onAllSites: Tüm sitelerde
@@ -2991,26 +3013,27 @@ manga:
   dialog:
     login:
       title: "Manga çevirmek için giriş yapın"
-      description: "Giriş yaptığınızda ücretsiz manga çeviri sayfalarınız olur."
+      description: "Ayda $1 sayfa ücretsiz."
+    offer: "$1 ile ayda $2 sayfa çevirebilirsiniz."
     free:
-      title: "Bu ayın ücretsiz manga çeviri sayfaları bitti"
-      description: "Pro'ya geçin, çeviri hemen devam etsin."
-      benefit1: "Ayda $1 resim ve manga sayfası, ücretsiz planda $2 manga sayfası"
-      benefit2: "Ayda yaklaşık 3.000 web sayfası ve yaklaşık 200 saat video altyazısı"
-      benefit3: "Sınırsız not ve kart tekrarı"
-      note: "Her sayfa, yerleşik AI'ın haftalık kotasından da biraz kullanır. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
+      title: "Bu ayın ücretsiz manga sayfaları bitti"
+      resetsOn: "Ücretsiz $1 sayfa $2 tarihinde yenilenir"
     paid:
-      title: "Bu ayın resim ve manga çeviri sayfaları bitti"
-    pro:
-      description: "Pro'da ayda $1 sayfa var, $2 tarihinde yenilenir. Ultra'da ayda $3: geçin, çeviri hemen devam etsin."
+      title: "Bu ayın $1 sayfası bitti"
+      resetsOn: "$1 tarihinde yenilenir"
     ultra:
-      description: "Ultra'da ayda $1 sayfa var, $2 tarihinde yenilenir. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
+      description: "Henüz çevrilmemiş sayfalar olduğu gibi kalır."
       ok: "Anladım"
     short:
       title: "Kalan sayfalar bu görsele yetmiyor"
       description: "Kalan sayfa: $1. Bu uzun görsel $2 sayfa sayılır."
     credit:
       description: "Resim ve manga çevirisi de bu kotadan kullanır. Kota sıfırlanınca devam edebilirsiniz."
+      upgrade: "Pro'ya geçin, çeviri hemen devam etsin."
+    compare:
+      original: "Orijinal"
+      translation: "Çeviri"
+      divider: "Orijinal ile çeviri arasındaki sınır"
   adapt:
     question: "Çerçevelenen resimler manga sayfaları mı?"
     cost: "Sayfalar siz okudukça çevrilir. Metin içeren her resim en az 1 sayfa sayılır."
@@ -3082,12 +3105,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "Resim çevirmek için Pro gerekir"
-      description: "Pro'ya geçin, bu resim hemen çevrilebilsin."
+      description: "Çeviriyi metnin olduğu yere yazar, ayda $1 resim."
     advanced:
       title: "Gelişmiş çeviri için Ultra gerekir"
-      description: "Gelişmiş çeviri tüm resmi kendi yazı tipi ve renkleriyle yeniden çizer; ambalajlar, afişler ve menüler daha doğal görünür. Standart çeviri Pro ile gelir."
-      descriptionForPro: "Gelişmiş çeviri tüm resmi kendi yazı tipi ve renkleriyle yeniden çizer; ambalajlar, afişler ve menüler daha doğal görünür. Standart çeviriyi şimdi kullanabilirsiniz."
-    pages: "Ayda $1 resim ve manga sayfası"
+      description: "Tüm resmi kendi yazı tipi ve renkleriyle yeniden çizer."
     alreadySubscribed: "Zaten abone misiniz?"
   toast:
     buttonsHidden:

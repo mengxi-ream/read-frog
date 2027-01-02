@@ -31,9 +31,9 @@ export function DifficultWordCard({
   open: boolean
   anchor: SelectionPopoverPosition | null
   /**
-   * A new word remounts the card: at the word, or, while a window is pinned
-   * (this card or another one, whose place and pin it then takes), in that
-   * window's place.
+   * A new word remounts the card: where a card opens, or, while a window is
+   * pinned (this card or another one, whose place and pin it then takes), in
+   * that window's place.
    */
   mountKey: number
   onClose: () => void

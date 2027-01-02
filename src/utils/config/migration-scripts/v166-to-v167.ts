@@ -1,14 +1,16 @@
 /**
- * Migration script from v166 to v167
- * - Adds `videoSubtitles.skipLanguages`, the languages whose captions are shown
- *   without a translation. Empty: the list for web pages is not copied.
- * - Adds `videoSubtitles.preferTargetLanguageTrack`, whether a video's own
- *   captions in the target language are shown in place of a translation. Off.
+ * Migration script from v166 to v167.
  *
- * Idempotent: a config that already has both is returned by identity.
+ * Adds `pageTranslation.gestures`: what a phone or a tablet translates a
+ * paragraph with, a two-finger tap, and the whole page with, a four-finger tap,
+ * which they had before there was a setting for it.
  *
- * IMPORTANT: The defaults are hardcoded inline. Migration scripts are frozen
- * snapshots - never import constants, helpers, or shared types.
+ * Each is added only where it is missing: a UI context that loaded ahead of
+ * this migration and saved a setting has stored it already, with the config
+ * still marked v166.
+ *
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -16,19 +18,22 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.videoSubtitles)) return oldConfig
+  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.pageTranslation)) {
+    return oldConfig
+  }
 
-  const { videoSubtitles } = oldConfig
-  const hasList = Array.isArray(videoSubtitles.skipLanguages)
-  const hasSwitch = typeof videoSubtitles.preferTargetLanguageTrack === "boolean"
-  if (hasList && hasSwitch) return oldConfig
+  const { pageTranslation } = oldConfig
+  const gestures = isPlainObject(pageTranslation.gestures) ? pageTranslation.gestures : {}
 
   return {
     ...oldConfig,
-    videoSubtitles: {
-      ...videoSubtitles,
-      skipLanguages: hasList ? videoSubtitles.skipLanguages : [],
-      preferTargetLanguageTrack: hasSwitch ? videoSubtitles.preferTargetLanguageTrack : false,
+    pageTranslation: {
+      ...pageTranslation,
+      gestures: {
+        ...gestures,
+        paragraph: typeof gestures.paragraph === "string" ? gestures.paragraph : "twoFingerTap",
+        page: typeof gestures.page === "string" ? gestures.page : "fourFingerTap",
+      },
     },
   }
 }

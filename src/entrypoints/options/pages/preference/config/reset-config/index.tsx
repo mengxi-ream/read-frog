@@ -19,6 +19,7 @@ import { clearProviderKeys } from "@/utils/config-sync/synced-parts"
 import { useConfigSyncActive } from "@/utils/config-sync/use-config-sync"
 import { readStoredConfig } from "@/utils/config/storage"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
+import { resetPhoneVisibility } from "@/utils/control-visibility"
 import { i18n } from "@/utils/i18n"
 import { ConfigItem } from "../../../../components/config-item"
 
@@ -37,6 +38,7 @@ export function ResetConfigItem() {
       : buildFreshDefaultConfig()
     // A change like any other, which cloud sync sends to the other devices.
     await setConfig(defaults)
+    await resetPhoneVisibility(defaults)
     setOpen(false)
   }
 

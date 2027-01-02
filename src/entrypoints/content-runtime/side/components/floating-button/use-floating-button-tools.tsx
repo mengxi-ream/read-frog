@@ -14,7 +14,6 @@ import {
 } from "@/utils/difficult-words/tab-state"
 import { getFloatingButtonTools, isToolUsefulOn } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
-import { sendMessage } from "@/utils/message"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
 import { enablePageTranslationAtom } from "../../atoms"
@@ -41,10 +40,13 @@ export interface FloatingButtonToolView extends ToolView {
   comesOut: boolean
 }
 
-/** The floating button's tools as they show on this page, top to bottom. */
-export function useFloatingButtonTools(options: {
+interface ToolRunners {
   toggleSidePanel: () => void
-}): FloatingButtonToolView[] {
+  togglePageTranslation: () => void
+}
+
+/** The floating button's tools as they show on this page, top to bottom. */
+export function useFloatingButtonTools(options: ToolRunners): FloatingButtonToolView[] {
   const content = useMangaSwitch("available") ? "manga" : "text"
   return useToolViews(options).map((tool) => ({
     ...tool,
@@ -52,7 +54,7 @@ export function useFloatingButtonTools(options: {
   }))
 }
 
-function useToolViews({ toggleSidePanel }: { toggleSidePanel: () => void }): ToolView[] {
+function useToolViews({ toggleSidePanel, togglePageTranslation }: ToolRunners): ToolView[] {
   const config = useAtomValue(configAtom)
   const sidePanelShortcut = getSidePanelShortcuts(config.sidePanel).panel
   const translationState = useAtomValue(enablePageTranslationAtom)
@@ -118,11 +120,7 @@ function useToolViews({ toggleSidePanel }: { toggleSidePanel: () => void }): Too
         label: i18n.t("options.floatingButton.tooltips.togglePageTranslation"),
         Icon: TranslateIcon,
         on: translationState.enabled,
-        run: () => {
-          void sendMessage("tryToSetEnablePageTranslationOnContentScript", {
-            enabled: !translationState.enabled,
-          })
-        },
+        run: togglePageTranslation,
       },
     ]
   })

@@ -80,6 +80,8 @@ const SETTINGS: readonly Setting[] = [
   at("pageTranslation.node.hotkey"),
   at("pageTranslation.node.shortcut"),
   at("pageTranslation.node.forceRetranslation"),
+  at("pageTranslation.gestures.paragraph"),
+  at("pageTranslation.gestures.page"),
   at("pageTranslation.page.range"),
   at("pageTranslation.page.translateTitle"),
   at("pageTranslation.page.autoTranslatePatterns"),

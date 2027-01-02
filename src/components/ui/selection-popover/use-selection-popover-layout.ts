@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { flushSync } from "react-dom"
 import { match } from "ts-pattern"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 interface Position {
   x: number
@@ -56,8 +57,15 @@ interface UseSelectionPopoverLayoutResult {
   handleResizeStop: (element: HTMLElement, position: Position) => void
   handleWheel: (event: React.WheelEvent<HTMLElement>) => void
   handlePointerDown: (event: React.PointerEvent<HTMLElement>) => void
+  /**
+   * On a phone: how much of the page's window is off its screen at the top and the bottom, under
+   * the keyboard or because the reader zoomed in.
+   */
+  unseen: { top: number; bottom: number }
   /** The window's place now, or null while it is not on screen. */
   readPlace: () => SelectionPopoverPlace | null
+  /** Whether it stays at the bottom of the screen as it grows: not once it is dragged away. */
+  holdsBottomEdge: () => boolean
 }
 
 const DEFAULT_WIDTH = 500
@@ -103,9 +111,59 @@ function clamp(value: number, min: number, max: number) {
  * pixels. The viewport, on-screen rects and anchors are in screen pixels, so
  * they are divided by it as they are read.
  */
-function getPageScale() {
+export function getPageScale() {
   const zoom = document.body?.currentCSSZoom
   return typeof zoom === "number" && zoom > 0 ? zoom : 1
+}
+
+/**
+ * On a phone a window comes up from the middle of the screen's bottom, whatever its anchor. Not in a
+ * frame, whose bottom can be far off the screen.
+ */
+export function opensFromBottom() {
+  return isPhoneOrTabletBrowser() && window.top === window
+}
+
+/**
+ * What a phone's keyboard leaves of the window. `innerHeight` stays the same in Edge, whose keyboard
+ * only shrinks the visual viewport. Null zoomed in, where that one is small for another reason.
+ */
+function getViewportOverKeyboard() {
+  const viewport = window.visualViewport
+  if (!opensFromBottom() || !viewport || viewport.scale > 1.01) return null
+  if (viewport.scale > 0.99) return viewport
+  // A page made for computers rests below 1, and Firefox zooms in on the field from there. What
+  // shows keeps the shape of the window then, unless a keyboard has part of its height.
+  const heightZoomedOut = viewport.height * (window.innerWidth / viewport.width)
+  return heightZoomedOut < window.innerHeight * 0.98 ? viewport : null
+}
+
+export function isKeyboardOverPage() {
+  const viewport = getViewportOverKeyboard()
+  return viewport !== null && viewport.height < window.innerHeight - 1
+}
+
+/**
+ * What the screen shows of the page's window: on a phone not all of it with the keyboard up, or
+ * zoomed in.
+ */
+export function getSeenRect() {
+  const { innerWidth, innerHeight, visualViewport } = window
+  if (!opensFromBottom() || !visualViewport) {
+    return { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
+  }
+  const { offsetLeft, offsetTop, width, height } = visualViewport
+  return {
+    left: Math.max(0, offsetLeft),
+    top: Math.max(0, offsetTop),
+    right: Math.min(innerWidth, offsetLeft + width),
+    bottom: Math.min(innerHeight, offsetTop + height),
+  }
+}
+
+function getUnseen() {
+  const { top, bottom } = getSeenRect()
+  return { top, bottom: window.innerHeight - bottom }
 }
 
 /** Up to the side panel in the page while it is open, which would cover the rest. */
@@ -114,7 +172,7 @@ function getViewportWidth() {
 }
 
 function getViewportHeight() {
-  return window.innerHeight / getPageScale()
+  return getSeenRect().bottom / getPageScale()
 }
 
 function getViewportMaxWidth() {
@@ -134,7 +192,10 @@ function getEffectiveMinHeight(maxHeight: number) {
 }
 
 function getInitialWidth(maxWidth: number) {
-  return maxWidth > 0 ? Math.min(DEFAULT_WIDTH, maxWidth) : DEFAULT_WIDTH
+  if (maxWidth <= 0) return DEFAULT_WIDTH
+  if (!opensFromBottom()) return Math.min(DEFAULT_WIDTH, maxWidth)
+  const { left, right } = getSeenRect()
+  return Math.min(DEFAULT_WIDTH, maxWidth, Math.max((right - left) / getPageScale(), MIN_WIDTH))
 }
 
 function getInitialPosition(anchor: Position | null) {
@@ -144,10 +205,30 @@ function getInitialPosition(anchor: Position | null) {
   const maxY = Math.max(0, getViewportHeight())
   const scale = getPageScale()
 
+  if (opensFromBottom()) {
+    const { left, right } = getSeenRect()
+    const beside = Math.max(0, (right - left) / scale - initialWidth) / 2
+    return { x: keepSeen(left / scale + beside, initialWidth), y: maxY }
+  }
   return {
     x: clamp((anchor?.x ?? 0) / scale, 0, maxX),
     y: clamp((anchor?.y ?? 0) / scale, 0, maxY),
   }
+}
+
+/**
+ * On a phone zoomed in, a window wider than what the screen shows can stand anywhere that leaves no
+ * part of the screen's width without it: the reader moves the page under the screen to see its ends.
+ */
+function keepSeen(x: number, width: number) {
+  const { left, right } = getSeenRect()
+  const scale = getPageScale()
+  const ends = [left / scale, right / scale - width]
+  return clamp(
+    clamp(x, Math.min(...ends), Math.max(...ends)),
+    0,
+    Math.max(getViewportWidth() - width, 0),
+  )
 }
 
 function getBoundedPosition(x: number, y: number, width: number, height: number) {
@@ -155,8 +236,8 @@ function getBoundedPosition(x: number, y: number, width: number, height: number)
   const maxY = Math.max(getViewportHeight() - height, 0)
 
   return {
-    x: clamp(x, 0, maxX),
-    y: clamp(y, 0, maxY),
+    x: opensFromBottom() ? keepSeen(x, width) : clamp(x, 0, maxX),
+    y: clamp(y, Math.min(getSeenRect().top / getPageScale(), maxY), maxY),
   }
 }
 
@@ -274,6 +355,7 @@ export function useSelectionPopoverLayout({
   /** The page's zoom when the popover last rendered, which is what Rnd has. */
   const renderedScaleRef = useRef(scale)
   const [, renderAgain] = useReducer((count: number) => count + 1, 0)
+  const [unseen, setUnseen] = useState(getUnseen)
 
   const cancelScheduledViewportLayout = useCallback(() => {
     if (resizeFrameRef.current === null) {
@@ -362,6 +444,11 @@ export function useSelectionPopoverLayout({
       },
     }
   }, [])
+
+  const holdsBottomEdge = useCallback(
+    () => !isDraggingRef.current && preferredLayoutRef.current.vertical?.mode === "bottom",
+    [],
+  )
 
   const clampCurrentPositionToViewport = useCallback(() => {
     const popoverRect = getPopoverRect(rndRef)
@@ -471,6 +558,10 @@ export function useSelectionPopoverLayout({
 
     resizeFrameRef.current = requestAnimationFrame(() => {
       resizeFrameRef.current = null
+      setUnseen((current) => {
+        const next = getUnseen()
+        return next.top === current.top && next.bottom === current.bottom ? current : next
+      })
 
       if (isDraggingRef.current) {
         clampCurrentPositionToViewport()
@@ -664,7 +755,9 @@ export function useSelectionPopoverLayout({
     if (startPlace) {
       return
     }
-    if (anchor?.above) {
+    if (opensFromBottom()) {
+      preferredLayoutRef.current.vertical = { mode: "bottom", offset: 0 }
+    } else if (anchor?.above) {
       preferredLayoutRef.current.vertical = {
         mode: "bottom",
         offset: Math.max(getViewportHeight() - anchor.y / getPageScale(), 0),
@@ -692,8 +785,15 @@ export function useSelectionPopoverLayout({
     }
 
     window.addEventListener("resize", handleWindowResize)
+    if (opensFromBottom()) {
+      window.visualViewport?.addEventListener("resize", handleWindowResize)
+      // Firefox moves down what is on the screen as its keyboard comes up, to show the field.
+      window.visualViewport?.addEventListener("scroll", handleWindowResize)
+    }
     return () => {
       window.removeEventListener("resize", handleWindowResize)
+      window.visualViewport?.removeEventListener("resize", handleWindowResize)
+      window.visualViewport?.removeEventListener("scroll", handleWindowResize)
     }
   }, [isVisible, scheduleViewportLayout])
 
@@ -738,6 +838,8 @@ export function useSelectionPopoverLayout({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
+    unseen,
     readPlace,
+    holdsBottomEdge,
   }
 }

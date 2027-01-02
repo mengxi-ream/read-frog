@@ -137,6 +137,13 @@ describe("modal dialog host placement", () => {
     expect(findSelectionModalDialog([createRange(selectedText)])).toBe(dialog)
   })
 
+  it("finds the modal by the text box where its text has no ranges, as in Firefox on a phone", () => {
+    const { dialog } = createActiveDialog()
+    const textBox = dialog.appendChild(document.createElement("textarea"))
+    expect(findSelectionModalDialog([], textBox)).toBe(dialog)
+    expect(findSelectionModalDialog([])).toBeNull()
+  })
+
   it("rejects non-modal dialogs, custom modal elements, and mixed boundaries", () => {
     const { dialog, setActive } = createActiveDialog()
     const modalText = document.createTextNode("Modal")

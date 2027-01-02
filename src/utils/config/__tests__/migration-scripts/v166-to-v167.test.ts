@@ -2,42 +2,21 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v166-to-v167"
 
 describe("v166-to-v167 migration", () => {
-  it("adds an empty list and the switch, off, and leaves the web page list alone", () => {
-    const oldConfig = {
-      pageTranslation: { page: { skipLanguages: ["en"] } },
-      videoSubtitles: { enabled: true, aiSegmentation: true },
-    }
-    const snapshot = structuredClone(oldConfig)
+  it("adds the gestures, on, and leaves the computer's hotkey as it is", () => {
+    const node = { enabled: false, hotkey: "control" }
 
-    const migrated = migrate(oldConfig)
-
-    expect(migrated).toEqual({
-      pageTranslation: { page: { skipLanguages: ["en"] } },
-      videoSubtitles: {
-        enabled: true,
-        aiSegmentation: true,
-        skipLanguages: [],
-        preferTargetLanguageTrack: false,
+    expect(migrate({ uiLanguage: "auto", pageTranslation: { node } })).toEqual({
+      uiLanguage: "auto",
+      pageTranslation: {
+        node,
+        gestures: { paragraph: "twoFingerTap", page: "fourFingerTap" },
       },
     })
-    expect(oldConfig).toEqual(snapshot)
-    expect(migrate(migrated)).toBe(migrated)
   })
 
-  it("keeps a choice that is already there", () => {
-    const videoSubtitles = { skipLanguages: ["zh-Hans"], preferTargetLanguageTrack: true }
-    const config = { videoSubtitles }
-    expect(migrate(config)).toBe(config)
-    expect(migrate({ videoSubtitles: { skipLanguages: ["zh-Hans"] } })).toEqual({
-      videoSubtitles: { skipLanguages: ["zh-Hans"], preferTargetLanguageTrack: false },
-    })
-  })
-
-  it("leaves malformed config shapes unchanged", () => {
-    expect(migrate(null)).toBeNull()
-    expect(migrate([])).toEqual([])
-    expect(migrate({})).toEqual({})
-    expect(migrate({ videoSubtitles: null })).toEqual({ videoSubtitles: null })
-    expect(migrate({ videoSubtitles: [] })).toEqual({ videoSubtitles: [] })
+  it("keeps what a newer page stored ahead of the migration", () => {
+    expect(
+      migrate({ pageTranslation: { gestures: { paragraph: "none" } } }).pageTranslation.gestures,
+    ).toEqual({ paragraph: "none", page: "fourFingerTap" })
   })
 })

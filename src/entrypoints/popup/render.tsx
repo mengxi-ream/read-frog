@@ -58,7 +58,7 @@ function HydrateAtoms({
 export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
   setPopupHost(host)
   const root = document.getElementById("root")!
-  // In a page, the popup fills the gear's frame, which is 320 wide: less where a page too short
+  // In a page, the popup fills its frame there, which is 320 wide: less where a page too short
   // for the popup leaves the frame a scrollbar. A phone shows the toolbar's popup as wide as its
   // screen, or nearly (Edge).
   root.className = cn(

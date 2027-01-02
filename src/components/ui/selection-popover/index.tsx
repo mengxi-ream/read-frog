@@ -1,5 +1,6 @@
 "use client"
 
+import type { LookedUpText } from "./keep-above-window"
 import type { SelectionPopoverPlace } from "./use-selection-popover-layout"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { mergeProps } from "@base-ui/react/merge-props"
@@ -13,9 +14,14 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
+import { markPagePanelOpen } from "@/utils/page-panels"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
+import { keepAboveWindow } from "./keep-above-window"
 import { usePreventScrollThrough } from "./use-prevent-scroll-through"
 import {
+  getPageScale,
+  opensFromBottom,
   SELECTION_POPOVER_DRAG_HANDLE_CLASS,
   SELECTION_POPOVER_NO_DRAG_SELECTOR,
   SELECTION_POPOVER_RESIZE_HANDLE_STYLES,
@@ -27,7 +33,10 @@ import {
 interface SelectionPopoverPosition {
   x: number
   y: number
-  /** Opens with its bottom edge at `y` and grows upward, instead of opening at `y`. */
+  /**
+   * Opens with its bottom edge at `y` and grows upward, instead of opening at `y`. Neither counts
+   * where a window comes up from the bottom of a phone's screen (opensFromBottom).
+   */
   above?: boolean
 }
 
@@ -69,6 +78,15 @@ const SelectionPopoverRootContext = React.createContext<SelectionPopoverRootCont
 const SelectionPopoverContentContext =
   React.createContext<SelectionPopoverContentContextValue | null>(null)
 const SELECTION_POPOVER_OPEN_EVENT = "read-frog:selection-popover-open"
+const SELECTION_POPOVER_DISMISS_EVENT = "read-frog:selection-popover-dismiss"
+
+/**
+ * Closes the open window as a press beside it does: not a pinned one. For a finger held on the
+ * page, which sends none of what Base UI closes a window for.
+ */
+export function dismissSelectionPopover(): void {
+  window.dispatchEvent(new CustomEvent(SELECTION_POPOVER_DISMISS_EVENT))
+}
 
 interface PinnedPlace {
   owner: string
@@ -90,6 +108,12 @@ function publishPinnedPlace(place: PinnedPlace) {
       pinnedPlace = null
     }
   }
+}
+
+/** Where the pinned window starts on the screen, or null with none pinned. */
+export function readPinnedWindowTop(): number | null {
+  const place = readPinnedPlace()?.place
+  return place ? place.rect.y * getPageScale() : null
 }
 
 function readPinnedPlace() {
@@ -342,6 +366,11 @@ function SelectionPopoverRoot({
   }, [instanceId, open, setOpen])
 
   React.useEffect(() => {
+    if (!open) return undefined
+    return markPagePanelOpen("selectionWindow")
+  }, [open])
+
+  React.useEffect(() => {
     if (!open || !pinned) {
       return undefined
     }
@@ -377,6 +406,8 @@ function SelectionPopoverRoot({
     }
   }, [disablePointerDismissal, open, pinned])
 
+  // A parent may pass a new handler with each render, as while an answer streams in.
+  const close = React.useEffectEvent(() => setOpen(false))
   React.useEffect(() => {
     if (!open || pinned || disablePointerDismissal) {
       return undefined
@@ -386,18 +417,26 @@ function SelectionPopoverRoot({
     // treat it as an outside press: on readfrog.app, whose ebook reader shows
     // the book in one, clicking elsewhere in the book left the popover open.
     // This window sees its own blur instead, with the frame as the active
-    // element, once the press moves focus into the frame.
+    // element, once the press moves focus into the frame. Firefox makes it that
+    // only after the event.
+    let blurTimer: ReturnType<typeof setTimeout> | undefined
     const handleWindowBlur = () => {
-      if (document.activeElement instanceof HTMLIFrameElement) {
-        setOpen(false)
-      }
+      clearTimeout(blurTimer)
+      blurTimer = setTimeout(() => {
+        if (document.activeElement instanceof HTMLIFrameElement) close()
+      })
     }
 
+    const handleDismiss = () => close()
+
     window.addEventListener("blur", handleWindowBlur)
+    window.addEventListener(SELECTION_POPOVER_DISMISS_EVENT, handleDismiss)
     return () => {
+      clearTimeout(blurTimer)
       window.removeEventListener("blur", handleWindowBlur)
+      window.removeEventListener(SELECTION_POPOVER_DISMISS_EVENT, handleDismiss)
     }
-  }, [disablePointerDismissal, open, pinned, setOpen])
+  }, [disablePointerDismissal, open, pinned])
 
   const contextValue = React.useMemo(
     () => ({
@@ -482,7 +521,7 @@ type SelectionPopoverShellProps = Omit<
   React.ComponentProps<"div">,
   "onDrag" | "onDragStart" | "ref"
 > &
-  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace"> & {
+  Omit<ReturnType<typeof useSelectionPopoverLayout>, "readPlace" | "holdsBottomEdge"> & {
     ref?: React.Ref<HTMLDivElement>
   }
 
@@ -504,6 +543,7 @@ function SelectionPopoverShell({
   position,
   rndRef,
   scale,
+  unseen,
   ref: forwardedRef,
   style,
   ...props
@@ -524,6 +564,12 @@ function SelectionPopoverShell({
     },
     [forwardedRef, rndRef],
   )
+  // On a phone the text it is about stays in sight above it, where there is height for both. In px:
+  // a rem here is the page's own.
+  const seenHeight = `(100% - ${unseen.top / scale}px)`
+  const maxHeight = opensFromBottom()
+    ? `max(0.65 * ${seenHeight}, min(${seenHeight}, 320px))`
+    : "100%"
 
   return (
     <Rnd
@@ -538,7 +584,7 @@ function SelectionPopoverShell({
       // popover's own CSS pixels, which 100vw and 100vh are not on a page that
       // zooms itself. Rnd and re-resizable read a percentage against it too.
       maxWidth="100%"
-      maxHeight="100%"
+      maxHeight={maxHeight}
       dragHandleClassName={SELECTION_POPOVER_DRAG_HANDLE_CLASS}
       cancel={SELECTION_POPOVER_NO_DRAG_SELECTOR}
       // react-draggable's hack clears the page's selection a frame after a drag
@@ -546,7 +592,8 @@ function SelectionPopoverShell({
       // text then wiped that new selection. The drag handle is `select-none`, so
       // a drag starts no selection to clear.
       enableUserSelectHack={false}
-      enableResizing={SELECTION_POPOVER_RESIZE_HANDLES}
+      // On a phone the handles would lie over the window's own buttons.
+      enableResizing={isPhoneOrTabletBrowser() ? false : SELECTION_POPOVER_RESIZE_HANDLES}
       resizeHandleStyles={SELECTION_POPOVER_RESIZE_HANDLE_STYLES}
       resizeHandleWrapperClass={SELECTION_POPOVER_RESIZE_HANDLES_CLASS}
       onMouseDown={
@@ -568,7 +615,7 @@ function SelectionPopoverShell({
         ...style,
         opacity: "var(--rf-selection-opacity, 1)",
         maxWidth: "100%",
-        maxHeight: "100%",
+        maxHeight,
       }}
       onDragStart={() => {
         handleDragStart()
@@ -595,11 +642,18 @@ function SelectionPopoverContent({
   children,
   container,
   finalFocus,
+  lookedUpText,
   render,
   ...props
 }: useRender.ComponentProps<"div"> &
   React.ComponentProps<"div"> & {
     container?: SelectionPopoverPortalContainer
+    /**
+     * The page's text it is about, to keep in sight on a phone, where it comes up from below. A
+     * new one for each selection it takes: once the reader has scrolled the page, only that
+     * brings the text back in sight.
+     */
+    lookedUpText?: LookedUpText | null
     finalFocus?: DialogPrimitive.Popup.Props["finalFocus"]
   }) {
   const { instanceId, open, setOpen, setPinned, anchor, triggerElement, placeReaderRef } =
@@ -608,6 +662,7 @@ function SelectionPopoverContent({
   // while the popover stays open, e.g. a pinned popover reused for a new
   // selection session.
   const [bodyElement, setBodyElement] = React.useState<HTMLDivElement | null>(null)
+  const popupRef = React.useRef<HTMLDivElement>(null)
   const startPlace = usePinnedStartPlace(open)
 
   const {
@@ -624,7 +679,9 @@ function SelectionPopoverContent({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
+    unseen,
     readPlace,
+    holdsBottomEdge,
   } = useSelectionPopoverLayout({
     anchor,
     isVisible: open,
@@ -659,6 +716,32 @@ function SelectionPopoverContent({
     element: bodyElement,
   })
 
+  React.useEffect(() => {
+    const shell = bodyElement?.closest<HTMLElement>(`[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`)
+    if (!shell || !lookedUpText || !opensFromBottom()) return undefined
+    return keepAboveWindow(shell, lookedUpText, holdsBottomEdge)
+  }, [bodyElement, holdsBottomEdge, lookedUpText])
+
+  // On a phone nothing in the selection UI can be selected (see insertShadowRootUIWrapperInto), but
+  // for an error's request id. The text in here can once it is pressed: no press tells of a handle
+  // dragged in from the page.
+  React.useEffect(() => {
+    if (!bodyElement || !isPhoneOrTabletBrowser()) return undefined
+    const takeSelecting = (event: Event) => {
+      bodyElement.style.userSelect = event.composedPath().includes(bodyElement) ? "text" : ""
+    }
+    // Edge can have only the second for a finger: see `createFingersDown`.
+    const presses = ["pointerdown", "touchstart"]
+    for (const type of presses) {
+      document.addEventListener(type, takeSelecting, { capture: true, passive: true })
+    }
+    return () => {
+      for (const type of presses) {
+        document.removeEventListener(type, takeSelecting, { capture: true })
+      }
+    }
+  }, [bodyElement])
+
   const contentContextValue = React.useMemo(
     () => ({
       close: handleClose,
@@ -673,7 +756,8 @@ function SelectionPopoverContent({
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
-        className: cn("flex h-full min-h-0 flex-1 flex-col", className),
+        // Rnd around it has `user-select: auto`, which in Edge ends the root's `none`.
+        className: cn("flex h-full min-h-0 flex-1 flex-col touch:select-none", className),
         children: (
           <SelectionPopoverContentContext value={contentContextValue}>
             {children}
@@ -699,15 +783,21 @@ function SelectionPopoverContent({
   return (
     <DialogPrimitive.Portal container={container}>
       <DialogPrimitive.Popup
+        ref={popupRef}
         className={cn(
           "pointer-events-none fixed inset-0 focus:outline-none",
           SELECTION_CONTENT_OVERLAY_LAYERS.popover,
         )}
+        // Base UI does this for a touch, but doesn't know of the one that opened it. It would focus
+        // the first button, and Firefox scroll the page to that, still under the keyboard.
+        initialFocus={isPhoneOrTabletBrowser() ? popupRef : undefined}
         finalFocus={resolvedFinalFocus}
+        style={unseen.bottom > 0 ? { bottom: unseen.bottom / scale } : undefined}
       >
         <SelectionPopoverShell
           rndRef={rndRef}
           scale={scale}
+          unseen={unseen}
           isDragging={isDragging}
           position={position}
           defaultLayout={defaultLayout}
@@ -740,7 +830,7 @@ function SelectionPopoverHeader({
     props: mergeProps<"div">(
       {
         className: cn(
-          `${SELECTION_POPOVER_DRAG_HANDLE_CLASS} group relative flex items-center justify-between gap-3 px-4 py-2 select-none hover:cursor-grab active:cursor-grabbing`,
+          `${SELECTION_POPOVER_DRAG_HANDLE_CLASS} group relative flex items-center justify-between gap-3 px-4 py-2 select-none hover:cursor-grab active:cursor-grabbing touch:touch-none`,
           className,
         ),
         children: (
