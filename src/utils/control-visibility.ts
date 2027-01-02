@@ -11,7 +11,13 @@ export interface ControlVisibility {
   hiddenSites: string[]
 }
 
-export type PageControlsVisibility = Record<PageControl, ControlVisibility>
+export interface PhoneVisibility extends Record<PageControl, ControlVisibility> {
+  /** The floating button stays out instead of hiding at the edge. */
+  floatingButtonLocked: boolean
+}
+
+/** Whatever the config says: on a phone no pointer brings the button out from the edge. */
+export const PHONE_STARTS_LOCKED = true
 
 // A phone keeps its own answer, outside the config: the config syncs with the account and goes into
 // exports and Google Drive, and a button hidden to make room on a phone is still wanted on the
@@ -22,9 +28,10 @@ const controlVisibilitySchema = z.object({
   visible: z.boolean(),
   hiddenSites: z.array(z.string()),
 })
-const pageControlsVisibilitySchema = z.object({
+const phoneVisibilitySchema = z.object({
   floatingButton: controlVisibilitySchema,
   selectionToolbar: controlVisibilitySchema,
+  floatingButtonLocked: z.boolean().default(PHONE_STARTS_LOCKED),
 })
 
 export function getConfigVisibility(
@@ -43,29 +50,30 @@ export function getConfigVisibility(
 }
 
 /** What a phone starts from. */
-export function getPhoneStart(config: Pick<Config, PageControl>): PageControlsVisibility {
+export function getPhoneStart(config: Pick<Config, PageControl>): PhoneVisibility {
   return {
     floatingButton: getConfigVisibility(config, "floatingButton"),
     selectionToolbar: getConfigVisibility(config, "selectionToolbar"),
+    floatingButtonLocked: PHONE_STARTS_LOCKED,
   }
 }
 
-function parsePhoneVisibility(stored: unknown): PageControlsVisibility | null {
-  const parsed = pageControlsVisibilitySchema.safeParse(stored)
+function parsePhoneVisibility(stored: unknown): PhoneVisibility | null {
+  const parsed = phoneVisibilitySchema.safeParse(stored)
   return parsed.success ? parsed.data : null
 }
 
 /** What this phone keeps, or null before the background has started it off. */
-export async function readPhoneVisibility(): Promise<PageControlsVisibility | null> {
+export async function readPhoneVisibility(): Promise<PhoneVisibility | null> {
   return parsePhoneVisibility(await storage.getItem(PHONE_VISIBILITY_KEY))
 }
 
-export async function writePhoneVisibility(visibility: PageControlsVisibility): Promise<void> {
+export async function writePhoneVisibility(visibility: PhoneVisibility): Promise<void> {
   await storage.setItem(PHONE_VISIBILITY_KEY, visibility)
 }
 
 export function watchPhoneVisibility(
-  onChange: (visibility: PageControlsVisibility | null) => void,
+  onChange: (visibility: PhoneVisibility | null) => void,
 ): () => void {
   return storage.watch(PHONE_VISIBILITY_KEY, (stored) => onChange(parsePhoneVisibility(stored)))
 }

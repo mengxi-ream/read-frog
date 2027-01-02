@@ -1800,13 +1800,19 @@ options:
       paragraph:
         title: "翻译一段"
         description: "在一段文字上做这个手势，只翻译这一段。再做一次恢复原文。"
+        onPicture: "在图片上做，会打开翻译这张图片的菜单。"
       page:
         title: "翻译整页"
         description: "在网页任意位置做这个手势。再做一次恢复原文。"
+        mayBeTaken: "有些手机的系统会占用三指以上的手势，没反应就换一个。"
+        isTaken: "这台手机的系统占用了三指以上的手势，四指轻点用不了。"
+        change: "改用双指双击"
+        changed: "已改用双指双击翻译整页"
       choices:
         none: "关"
         twoFingerTap: "双指轻点"
         doubleTap: "双击"
+        twoFingerDoubleTap: "双指双击"
         fourFingerTap: "四指轻点"
     hoverTranslation:
       title: 悬停翻译

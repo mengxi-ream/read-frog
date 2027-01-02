@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { getPhoneStart, writePhoneVisibility } from "@/utils/control-visibility"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { sendMessage } from "@/utils/message"
 import { markPagePanelOpen } from "@/utils/page-panels"
@@ -527,7 +528,12 @@ describe("on a phone", () => {
     vi.stubGlobal("ResizeObserver", ResizeObserverMock)
   })
 
-  async function renderOnPhone(overrides: Partial<FloatingButtonConfig> = {}) {
+  async function renderOnPhone({
+    locked = false,
+    ...overrides
+  }: Partial<FloatingButtonConfig> = {}) {
+    const start = getPhoneStart(createStore().get(configAtom))
+    await writePhoneVisibility({ ...start, floatingButtonLocked: locked })
     const rendered = renderFloatingButton(overrides)
     // Not there until the phone has said what it hides (utils/control-visibility.ts).
     await act(async () => {})

@@ -161,7 +161,13 @@ export interface SurfaceByFeature {
   word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode" | "website"
   difficult_words: "popup" | "floating_button" | "shortcut" | "website"
   chat: "side_panel"
-  image_translation: "picture_buttons" | "context_menu" | "floating_button" | "popup" | "shortcut"
+  image_translation:
+    | "picture_buttons"
+    | "context_menu"
+    | "floating_button"
+    | "popup"
+    | "shortcut"
+    | "touch_gesture"
 }
 
 export type FeatureUsageContext<F extends AnalyticsFeature = AnalyticsFeature> = {

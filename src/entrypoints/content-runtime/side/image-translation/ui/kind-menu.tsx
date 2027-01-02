@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/base-ui/dropdown-menu"
 import { isFocusOurs } from "@/utils/shadow-root"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { KindExplanation, KindIcon, kindName, KindPlanMark, KINDS } from "./kind"
 import { useSurface } from "./use-surface"
 
@@ -27,7 +28,8 @@ export function KindMenu({
   return (
     <DropdownMenu
       open={menu !== null}
-      modal={false}
+      // A finger that closes it by tapping beside it doesn't also open the picture's link there.
+      modal={isPhoneOrTabletBrowser()}
       onOpenChange={(open) => {
         if (!open) controller.closeMenu()
       }}

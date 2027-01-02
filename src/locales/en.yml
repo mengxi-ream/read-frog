@@ -1937,13 +1937,19 @@ options:
       paragraph:
         title: "Translate a paragraph"
         description: "Do this on a paragraph to translate just that one. Do it again to restore the original."
+        onPicture: "On a picture, it opens the menu to translate that."
       page:
         title: "Translate the whole page"
         description: "Do this anywhere on the page. Do it again to restore the original."
+        mayBeTaken: "Some phones use gestures with three or more fingers themselves. If nothing happens, choose another one."
+        isTaken: "This phone uses gestures with three or more fingers itself, so a four-finger tap doesn't work on it."
+        change: "Use a two-finger double tap"
+        changed: "A two-finger double tap now translates the whole page"
       choices:
         none: "Off"
         twoFingerTap: "Two-finger tap"
         doubleTap: "Double tap"
+        twoFingerDoubleTap: "Two-finger double tap"
         fourFingerTap: "Four-finger tap"
     hoverTranslation:
       title: Hover translation

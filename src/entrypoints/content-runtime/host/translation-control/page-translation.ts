@@ -1,6 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
+import type { PageGesture } from "@/types/config/translate"
 import type { BuiltInAiRefusalPromptOptions } from "@/utils/content-runtime/built-in-ai-prompt"
 import type {
   TranslationOnlySwapItem,
@@ -112,6 +113,7 @@ import { isTranslationCancelledError } from "@/utils/request/cancellation"
 import { createWorkPacer } from "@/utils/scheduler"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { getDocumentSiteRule } from "@/utils/site-rules/effective"
+import { watchFourFingerTapsTaken } from "./four-finger-hint"
 import { watchTaps } from "./touch-taps"
 
 const log = createLogger("content-runtime/host/translation-control/page-translation")
@@ -1159,11 +1161,11 @@ export class PageTranslationManager implements IPageTranslationManager {
   registerPageTranslationTriggers(): () => void {
     if (!isPhoneOrTabletBrowser()) return () => {}
 
-    const toggle = async () => {
+    const toggle = async (gesture: PageGesture) => {
       const config = (await getLocalConfig()) ?? DEFAULT_CONFIG
       if (
         !isFeatureOn(config, "pageTranslation") ||
-        config.pageTranslation.gestures.page !== "fourFingerTap"
+        config.pageTranslation.gestures.page !== gesture
       ) {
         return
       }
@@ -1179,11 +1181,19 @@ export class PageTranslationManager implements IPageTranslationManager {
       )
     }
 
-    return watchTaps({
-      onTap: (fingers) => {
-        if (fingers.length === 4) void toggle()
+    const taken = watchFourFingerTapsTaken()
+    const stopWatching = watchTaps({
+      onTap: (fingers, { isSecond }) => {
+        if (fingers.length === 4) void toggle("fourFingerTap")
+        if (fingers.length === 2 && isSecond) void toggle("twoFingerDoubleTap")
       },
+      // The toasts are in the top frame.
+      onTaken: window === window.top ? taken.handleTaken : undefined,
     })
+    return () => {
+      taken.stop()
+      stopWatching()
+    }
   }
 
   private shouldManageDocumentTitle(): boolean {

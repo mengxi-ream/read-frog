@@ -1795,13 +1795,19 @@ options:
       paragraph:
         title: "Dịch một đoạn"
         description: "Thực hiện cử chỉ này trên một đoạn để chỉ dịch đoạn đó. Làm lại lần nữa để khôi phục bản gốc."
+        onPicture: "Trên hình ảnh, cử chỉ này mở menu để dịch hình ảnh."
       page:
         title: "Dịch cả trang"
         description: "Thực hiện cử chỉ này ở bất kỳ đâu trên trang. Làm lại lần nữa để khôi phục bản gốc."
+        mayBeTaken: "Một số điện thoại dùng các cử chỉ từ ba ngón trở lên cho hệ thống. Nếu không có gì xảy ra, hãy chọn cử chỉ khác."
+        isTaken: "Điện thoại này dùng các cử chỉ từ ba ngón trở lên cho hệ thống, nên không dùng được thao tác chạm bằng bốn ngón."
+        change: "Dùng chạm hai lần bằng hai ngón"
+        changed: "Giờ đây, chạm hai lần bằng hai ngón sẽ dịch cả trang"
       choices:
         none: "Tắt"
         twoFingerTap: "Chạm bằng hai ngón"
         doubleTap: "Chạm hai lần"
+        twoFingerDoubleTap: "Chạm hai lần bằng hai ngón"
         fourFingerTap: "Chạm bằng bốn ngón"
     hoverTranslation:
       title: Dịch khi di chuột

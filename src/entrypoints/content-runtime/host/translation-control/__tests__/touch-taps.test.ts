@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
-import { watchTaps } from "../touch-taps"
+import { type TapOrder, watchTaps } from "../touch-taps"
 
 interface FingerAt {
   id: number
@@ -35,12 +35,12 @@ const LEFT = { id: 0, x: 100, y: 200 }
 const RIGHT = { id: 1, x: 180, y: 210 }
 
 describe("watchTaps", () => {
-  const onTap = vi.fn<(fingers: { x: number; y: number }[]) => void>()
+  const onTap = vi.fn<(fingers: { x: number; y: number }[], order: TapOrder) => void>()
   const onDoubleTap = vi.fn<(point: { x: number; y: number }) => boolean>()
   let stop: () => void
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["performance"] })
+    vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] })
     onDoubleTap.mockReturnValue(true)
     stop = watchTaps({ onTap, takesDoubleTap: () => true, onDoubleTap })
   })
@@ -66,7 +66,8 @@ describe("watchTaps", () => {
     send("touchend", [LEFT], [RIGHT])
     expect(onTap).not.toHaveBeenCalled()
     send("touchend", [RIGHT])
-    expect(onTap).toHaveBeenCalledExactlyOnceWith([
+    expect(onTap).toHaveBeenCalledOnce()
+    expect(onTap.mock.calls[0]![0]).toEqual([
       { x: 100, y: 200 },
       { x: 180, y: 210 },
     ])
@@ -224,5 +225,87 @@ describe("watchTaps", () => {
     vi.advanceTimersByTime(100)
     expect(tapOnce(LEFT, button).defaultPrevented).toBe(false)
     expect(onDoubleTap).not.toHaveBeenCalled()
+  })
+
+  describe("with two fingers, twice", () => {
+    const PAIR = [LEFT, RIGHT]
+    const at = (dy: number) => PAIR.map((finger) => ({ ...finger, y: finger.y + dy }))
+
+    function tapTwoFingers(fingers = PAIR) {
+      send("touchstart", fingers)
+      vi.advanceTimersByTime(80)
+      send("touchend", fingers)
+    }
+
+    /** Of each tap so far: whether it is a second one, and whether it has one, if that is told. */
+    async function readOrder() {
+      return Promise.all(
+        onTap.mock.calls.map(async ([, { isSecond, hasSecond }]) => [
+          isSecond,
+          await Promise.race([hasSecond, Promise.resolve("waiting")]),
+        ]),
+      )
+    }
+
+    it("tells the two apart, and a third one from them", async () => {
+      tapTwoFingers()
+      expect(await readOrder()).toEqual([[false, "waiting"]])
+      vi.advanceTimersByTime(250)
+      tapTwoFingers(at(30))
+      vi.advanceTimersByTime(250)
+      tapTwoFingers()
+      expect(await readOrder()).toEqual([
+        [false, true],
+        [true, false],
+        [false, "waiting"],
+      ])
+    })
+
+    it("says after a third of a second that there was one only", async () => {
+      tapTwoFingers()
+      vi.advanceTimersByTime(299)
+      expect(await readOrder()).toEqual([[false, "waiting"]])
+      vi.advanceTimersByTime(1)
+      expect(await readOrder()).toEqual([[false, false]])
+      tapTwoFingers()
+      expect(await readOrder()).toEqual([
+        [false, false],
+        [false, "waiting"],
+      ])
+    })
+
+    it.each<[string, () => void]>([
+      [
+        "a scroll",
+        () => {
+          send("touchstart", PAIR)
+          send("touchmove", at(40))
+          send("touchend", at(40))
+        },
+      ],
+      [
+        "fingers held down",
+        () => {
+          send("touchstart", PAIR)
+          vi.advanceTimersByTime(500)
+        },
+      ],
+      [
+        "fingers the phone took for itself",
+        () => {
+          send("touchstart", PAIR)
+          send("touchcancel", PAIR)
+        },
+      ],
+      ["one finger", () => tapOnce(LEFT)],
+      ["a tap at another paragraph", () => tapTwoFingers(at(200))],
+    ])("takes %s right after it for no second one", async (_, doNext) => {
+      tapTwoFingers()
+      vi.advanceTimersByTime(150)
+      doNext()
+      const [[isSecond, hasSecond] = [], next] = await readOrder()
+      expect([isSecond, hasSecond]).toEqual([false, false])
+      expect(next?.[0] ?? false).toBe(false)
+    })
   })
 })

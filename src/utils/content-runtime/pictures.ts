@@ -16,8 +16,13 @@ export interface PictureActions {
    * translation, or one that couldn't be told in time.
    */
   toggleByHotkey: (image: HTMLImageElement) => Promise<boolean>
-  /** Opens the menu with the two kinds for the picture at a point; false if there is none. */
-  openPictureMenuAt: (point: Point) => boolean
+  /**
+   * The picture a tap at a point means. Null where it means `block`, what it would translate there
+   * otherwise: on text of that which lies on the picture, and where pictures aren't translated.
+   */
+  tappedPictureAt: (point: Point, block: Element | null) => HTMLImageElement | null
+  /** Opens the menu with the two kinds for a picture, at the point it was tapped at. */
+  openPictureMenu: (image: HTMLImageElement, point: Point) => void
 }
 
 let actions: PictureActions | null = null

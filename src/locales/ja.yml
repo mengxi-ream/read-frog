@@ -1795,13 +1795,19 @@ options:
       paragraph:
         title: "段落を翻訳"
         description: "段落の上でこの操作をすると、その段落だけを翻訳します。もう一度行うと原文に戻ります。"
+        onPicture: "画像の上で行うと、画像を翻訳するメニューが開きます。"
       page:
         title: "ページ全体を翻訳"
         description: "ページのどこでも使えます。もう一度行うと原文に戻ります。"
+        mayBeTaken: "3本指以上のジェスチャーを本体の機能に使うスマートフォンもあります。反応しない場合は別の操作を選んでください。"
+        isTaken: "このスマートフォンは3本指以上のジェスチャーを本体の機能に使うため、4本指タップは使えません。"
+        change: "2本指ダブルタップに変更"
+        changed: "2本指ダブルタップでページ全体を翻訳するようにしました"
       choices:
         none: "オフ"
         twoFingerTap: "2本指タップ"
         doubleTap: "ダブルタップ"
+        twoFingerDoubleTap: "2本指ダブルタップ"
         fourFingerTap: "4本指タップ"
     hoverTranslation:
       title: ホバー翻訳
