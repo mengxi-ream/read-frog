@@ -368,6 +368,30 @@ describe("bootstrapHostContent URL changes", () => {
       invalidate()
     })
 
+    it("waits for a first look that is not done yet", async () => {
+      const { ctx, invalidate } = createContentScriptContext()
+      let endFirstLook: ((languages: LanguageProfile) => void) | undefined
+      mockReadPageLanguages.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            endFirstLook = resolve
+          }),
+      )
+      const url = window.location.href
+      const started = bootstrapHostContent(ctx, null)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(mockReadPageLanguages).toHaveBeenCalledOnce()
+
+      endFirstLook?.(inLanguage("ja"))
+      await started
+      await vi.advanceTimersByTimeAsync(0)
+      expect(getLanguageReports()).toEqual([
+        { url, languages: ["ja"] },
+        { url, languages: ["fr"] },
+      ])
+      invalidate()
+    })
+
     it("leaves a page alone that was left, or a runtime that has ended", async () => {
       const { ctx, invalidate } = createContentScriptContext()
       await bootstrapHostContent(ctx, null)

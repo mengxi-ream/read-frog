@@ -109,11 +109,11 @@ export async function bootstrapHostContent(
 
   const detectLanguageOfNewPage = async (url: string) => {
     clearTimeout(secondLookTimer)
-    secondLookTimer = setTimeout(
-      () => void detectAndReportPageLanguage(url, { isSecondLook: true }),
-      SECOND_LOOK_MS,
-    )
-    await detectAndReportPageLanguage(url)
+    const firstLook = detectAndReportPageLanguage(url)
+    const lookAgain = () => detectAndReportPageLanguage(url, { isSecondLook: true })
+    // On a busy page the first look can take longer than that.
+    secondLookTimer = setTimeout(() => void firstLook.then(lookAgain), SECOND_LOOK_MS)
+    await firstLook
   }
 
   // For late-loading iframes: check if translation is already enabled for this tab

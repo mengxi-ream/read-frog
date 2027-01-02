@@ -100,7 +100,7 @@ export const videoSubtitlesSchema = z.object({
   providerId: storedProviderIdSchema,
   style: subtitlesStyleSchema,
   // Captions in these languages are shown as they are, like those in the target language.
-  // `.default()`, here and below, lets a config stored before the v167 migration parse.
+  // `.default()`, here and below, lets a config stored before the v168 migration parse.
   skipLanguages: z.array(storedLanguageTagSchema).default([]),
   // Whether a video's own captions in the target language are shown, when people made them, in
   // place of translating the ones chosen in the player.
