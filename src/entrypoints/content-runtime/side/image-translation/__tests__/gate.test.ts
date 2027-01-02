@@ -7,6 +7,7 @@ import { URL_CHANGE_EVENT } from "../../../host/listen"
 import { PICTURE_TOAST_IDS, PictureGate } from "../gate"
 
 const {
+  toastMock,
   planMock,
   mangaMock,
   askAccessMock,
@@ -17,8 +18,8 @@ const {
   offerMock,
   underMock,
   isMangaAtMock,
-  toastMock,
 } = vi.hoisted(() => ({
+  toastMock: vi.fn<(toast: { id?: string }) => void>(),
   planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
   /** What the background is told of manga translation in the page. */
   mangaMock: vi.fn<(on: boolean) => void>(),
@@ -31,7 +32,6 @@ const {
   offerMock: vi.fn<PictureController["offer"]>(),
   underMock: vi.fn<() => HTMLImageElement | null>(),
   isMangaAtMock: vi.fn<(image: HTMLImageElement) => boolean>(),
-  toastMock: vi.fn<(toast: { id?: string }) => void>(),
 }))
 
 vi.mock("@/utils/message", () => ({
