@@ -5,6 +5,7 @@ import type {
   MangaPageResult,
   MangaPortRequest,
   MangaPortResponse,
+  MangaSourceRequest,
   MangaTabChange,
   MangaTabMemory,
 } from "@/utils/manga/protocol"
@@ -59,6 +60,8 @@ let curtain: string | null = null
 let nextPage: string | null = null
 /** The site's rule: what is in the address of a picture that is no page. */
 let ignoreSources: string[] = []
+/** The site's rule: its pages are drawn on canvases, or cut into strips. */
+let isDrawn = true
 /** What the reader's list of the sites translated as they open has for an address. */
 let listedAs: (url: string) => string[] = () => []
 
@@ -71,8 +74,8 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
       : {
           ruleIds: ["manga-test"],
           imageSelector,
-          canvas: true,
-          strips: true,
+          canvas: isDrawn,
+          strips: isDrawn,
           rightToLeft,
           holder: null,
           curtain,
@@ -81,9 +84,14 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
         },
 }))
 
+/** Whether an element has its picture, as far as the tests say. */
+const hasPicture = (element: Element) =>
+  !element.hasAttribute("data-loading") &&
+  (!(element instanceof HTMLImageElement) || element.hasAttribute("src"))
+
 vi.mock("../capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../capture")>()),
-  isLoaded: (element: Element) => !element.hasAttribute("data-loading"),
+  isLoaded: (element: Element) => hasPicture(element),
   lookAtPage: lookMock,
   captureMangaPage: captureMock,
 }))
@@ -162,6 +170,8 @@ const PAGE_RESULT: MangaPageResult = {
   ],
   blocks: [BLOCK],
 }
+
+type FileSource = Extract<MangaSourceRequest, { kind: "bytes" }>
 
 const PICTURE_SOURCE = {
   kind: "url",
@@ -264,7 +274,7 @@ function chapter(count: number, height = PAGE_HEIGHT) {
   })
   const whenLoaded = (size: number) =>
     function (this: HTMLImageElement) {
-      return this.hasAttribute("data-loading") ? 0 : size
+      return hasPicture(this) ? size : 0
     }
   const picture = HTMLImageElement.prototype
   vi.spyOn(picture, "naturalWidth", "get").mockImplementation(whenLoaded(800))
@@ -286,8 +296,7 @@ function layOut(across: number, down: number) {
 function canvasChapter(keys: (string | null)[]) {
   document.body.replaceChildren()
   for (const key of keys) {
-    const canvas = document.createElement("canvas")
-    canvas.className = "page"
+    const canvas = canvasPage()
     document.body.append(canvas)
     if (key === null) canvas.setAttribute("data-loading", "")
     else canvas.setAttribute("data-key", key)
@@ -297,6 +306,12 @@ function canvasChapter(keys: (string | null)[]) {
     method: "pixels",
     source: { kind: "bytes", base64: element.getAttribute("data-key") },
   }))
+}
+
+function canvasPage() {
+  const canvas = document.createElement("canvas")
+  canvas.className = "page"
+  return canvas
 }
 
 /** The reader drew `key` on a canvas, as the recorder reports it. */
@@ -438,6 +453,7 @@ beforeEach(() => {
   curtain = null
   nextPage = null
   ignoreSources = []
+  isDrawn = true
   listedAs = () => []
   posted = []
   toPage = null
@@ -469,7 +485,7 @@ beforeEach(() => {
   buyableMock.mockReset()
   lookMock.mockReset()
   lookMock.mockImplementation((element) => {
-    if (element.hasAttribute("data-loading")) return null
+    if (!hasPicture(element)) return null
     return { key: element.getAttribute("data-key") ?? `img:${element.getAttribute("src")}` }
   })
   captureMock.mockReset()
@@ -2202,6 +2218,428 @@ describe("a page whose picture the site leaves to the browser", () => {
     scrollTo(2)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(leftToBrowser()).toEqual([7, 8, 9, 10])
+  })
+})
+
+describe("a page whose picture the site's own script puts in as the reader comes near", () => {
+  const PLACEHOLDER = "https://manga.example/loading.jpg"
+  /** What the background gets for the picture of a page: as large as one, unless it is in here. */
+  let files: Map<number, () => unknown>
+
+  beforeEach(() => {
+    isDrawn = false
+    ignoreSources = ["loading.jpg"]
+    files = new Map()
+    const answerOther = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type !== "fetchMangaImageBytes") return await answerOther(type, data)
+      const index = numberIn((data as { url: string }).url)
+      const file = { base64: String(index), width: 800, height: PAGE_HEIGHT }
+      return files.has(index) ? await files.get(index)!() : file
+    })
+    leaveToSite(3)
+  })
+
+  /** From page `first` on there is a placeholder, and an attribute that tells where the picture is. */
+  function leaveToSite(first: number) {
+    for (const [position, page] of pages().entries()) {
+      page.setAttribute("data-src", page.getAttribute("src")!)
+      if (position + 1 >= first) page.setAttribute("src", PLACEHOLDER)
+    }
+  }
+
+  /** The site has the picture of page `index` load in its place. */
+  function putIn(index: number) {
+    const page = pages()[index - 1]!
+    page.setAttribute("src", page.getAttribute("data-src")!)
+    page.setAttribute("data-loading", "")
+  }
+
+  /** The picture of page `index` is there. */
+  function arrive(index: number) {
+    const page = pages()[index - 1]!
+    page.removeAttribute("data-loading")
+    page.dispatchEvent(new Event("load"))
+  }
+
+  /** The pages that still have a placeholder. */
+  const untouched = () =>
+    pages().flatMap((page, position) =>
+      page.getAttribute("src") === PLACEHOLDER ? [position + 1] : [],
+    )
+  const fetched = () =>
+    sendMessageMock.mock.calls
+      .filter(([type]) => type === "fetchMangaImageBytes")
+      .map(([, data]) => numberIn((data as { url: string }).url))
+  const sent = () =>
+    translations().map(({ source }) => {
+      return source.kind === "url" ? numberIn(source.url) : Number((source as FileSource).base64)
+    })
+  const jobOfPage = (index: number) => translations()[sent().lastIndexOf(index)]!.id
+  const cancelled = () =>
+    posted.flatMap((message) => (message.type === "cancel" ? [message.id] : []))
+
+  /** The reader is at page `index`, which the background has sent by now. */
+  async function read(index = 1) {
+    const controller = await load()
+    scrollTo(index)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "working", id: jobOfPage(index) })
+    await vi.advanceTimersByTimeAsync(0)
+    return controller
+  }
+
+  it("is fetched and sent as one of the next four, and nothing in the document is changed", async () => {
+    await read()
+    expect(fetched()).toEqual([3, 4, 5])
+    expect(sent()).toEqual([1, 2, 3, 4, 5])
+    expect(translations().map(({ priority }) => priority)).toEqual([0, 2, 3, 4, 5])
+    expect(untouched()).toEqual([3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  // A server may have another picture for who isn't to have its own, and say nothing of it. That is
+  // found out on a page that shows the real one.
+  it("isn't before the background had the picture of a page that shows it, by its address", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched()).toEqual([])
+
+    captureMock.mockResolvedValue({
+      kind: "source",
+      method: "file",
+      source: { kind: "bytes", base64: "1" },
+    })
+    answer({ type: "failure", id: jobOfPage(1), failure: REFUSED })
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "working", id: jobOfPage(1) })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched()).toEqual([])
+  })
+
+  // There, one that is still to come is an advert after the last page.
+  it.each([
+    ["by the site's rule", () => (isDrawn = true)],
+    [
+      "as a canvas among them tells",
+      () => {
+        const canvas = canvasPage()
+        canvas.setAttribute("data-loading", "")
+        pages()[1]!.replaceWith(canvas)
+      },
+    ],
+  ])("isn't where the site draws its pages, %s", async (_, draw) => {
+    draw()
+    await read()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched()).toEqual([])
+  })
+
+  it("isn't where the site has it load already", async () => {
+    for (const index of [3, 4, 5]) putIn(index)
+    await read()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(fetched()).toEqual([])
+  })
+
+  it.each([
+    ["page", PAGE_HEIGHT, [3, 4, 5]],
+    ["long strip", STRIP_HEIGHT, [3]],
+  ])("has its translation at once as the site puts it in: a %s", async (_, height, numbers) => {
+    chapter(10, height)
+    leaveToSite(3)
+    for (const index of numbers) {
+      files.set(index, () => ({ base64: String(index), width: 800, height }))
+    }
+    const controller = await load()
+    scrollTop = height
+    seeOnly(2)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOfPage(2), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOfPage(3), result: { ...PAGE_RESULT, width: 800, height } })
+    await vi.advanceTimersByTimeAsync(1_000)
+    const before = [fetched(), sent()]
+    expect(statuses(controller)).toEqual(["done"])
+
+    putIn(3)
+    arrive(3)
+    expect(statuses(controller)).toEqual(["done", "done"])
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect([fetched(), sent()]).toEqual(before)
+  })
+
+  it("goes on with what is under way for it, however long its own picture takes", async () => {
+    const controller = await read()
+    answer({ type: "queued", id: jobOfPage(3), startsAt: Date.now() + 60_000 })
+    answer({ type: "working", id: jobOfPage(4) })
+    putIn(3)
+    putIn(4)
+    await vi.advanceTimersByTimeAsync(2_000)
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(2_000)
+    // Page 1 is past.
+    expect(cancelled()).toEqual([jobOfPage(1)])
+
+    arrive(3)
+    arrive(4)
+    expect(statuses(controller)).toEqual(["working", "working", "queued", "working"])
+    answer({ type: "result", id: jobOfPage(4), result: PAGE_RESULT })
+    expect(statuses(controller)).toEqual(["working", "working", "queued", "done"])
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(cancelled()).toEqual([jobOfPage(1)])
+    expect(new Set(sent()).size).toBe(sent().length)
+  })
+
+  it("goes first once the reader is at it, also before its own picture is there", async () => {
+    await read()
+    const job = jobOfPage(3)
+    answer({ type: "queued", id: job, startsAt: Date.now() + 60_000 })
+    putIn(3)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(posted).toContainEqual({ type: "priority", id: job, priority: 0 })
+    expect(cancelled()).not.toContain(job)
+    expect(sent().filter((index) => index === 3)).toEqual([3])
+  })
+
+  it.each([
+    ["its file is still to come", () => new Promise(() => {})],
+    ["its file couldn't be had", () => ({ reason: "refused", status: 403 })],
+  ])("has those after it wait a few seconds while the reader is at it and %s", async (_, file) => {
+    files.set(3, file)
+    await read()
+    expect(sent()).toEqual([1, 2, 4, 5])
+    putIn(3)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(fetched()).toEqual([3, 4, 5, 6, 7])
+    expect(sent()).toEqual([1, 2, 4, 5])
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(sent()).toEqual([1, 2, 4, 5, 6, 7])
+  })
+
+  // A placeholder tells nothing of it.
+  it("counts by its own file: of long strips only the next is sent", async () => {
+    for (const index of [3, 4, 5]) {
+      files.set(index, () => ({ base64: String(index), width: 800, height: STRIP_HEIGHT }))
+    }
+    await read()
+    expect(sent()).toEqual([1, 2, 3])
+    // Its translation tells it too, once the file is gone.
+    const result = { ...PAGE_RESULT, width: 800, height: STRIP_HEIGHT }
+    answer({ type: "result", id: jobOfPage(3), result })
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sent()).toEqual([1, 2, 3])
+  })
+
+  it.each([
+    ["no more are fetched where it is", STRIP_HEIGHT, [2]],
+    ["the others are fetched where it isn't", PAGE_HEIGHT, [2, 3, 4, 5]],
+  ])("is taken to be as long as the strip before it: %s", async (_, height, numbers) => {
+    chapter(10, STRIP_HEIGHT)
+    leaveToSite(2)
+    for (const index of [2, 3, 4, 5]) {
+      files.set(index, () => ({ base64: String(index), width: 800, height }))
+    }
+    await read()
+    expect(fetched()).toEqual(numbers)
+    expect(sent()).toEqual([1, ...numbers])
+  })
+
+  it.each([
+    ["is as small as no page", () => ({ base64: "4", width: 120, height: 180 })],
+    ["can't be read", () => ({ base64: "4", width: 0, height: 0 })],
+    ["is refused", () => ({ reason: "refused", status: 403 })],
+    ["doesn't come", () => Promise.reject(new Error("The background is gone"))],
+  ])(
+    "is left to the page that will show it where its file %s, and isn't asked for again",
+    async (_, file) => {
+      files.set(4, file)
+      await read()
+      expect(sent()).toEqual([1, 2, 3, 5])
+      for (const index of [1, 2, 3]) {
+        answer({ type: "result", id: jobOfPage(index), result: PAGE_RESULT })
+        await vi.advanceTimersByTimeAsync(2_000)
+      }
+      expect(fetched()).toEqual([3, 4, 5])
+
+      putIn(4)
+      arrive(4)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(sent()).toEqual([1, 2, 3, 5, 4])
+      expect(translations().at(-1)!.source.kind).toBe("url")
+    },
+  )
+
+  // Each in a folder of its own, they don't tell by their addresses that they are of one chapter.
+  it("isn't asked for again either as the reader goes up and comes back", async () => {
+    chapter(10)
+    for (const page of pages()) {
+      const index = numberOf(page)
+      page.setAttribute("src", `https://manga.example/c1/f${index}/${index}.jpg`)
+    }
+    leaveToSite(7)
+    files.set(7, () => ({ reason: "refused", status: 403 }))
+    await read(6)
+    expect(fetched()).toEqual([7, 8, 9, 10])
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    scrollTo(6)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched().filter((index) => index === 7)).toEqual([7])
+  })
+
+  it("isn't sent again that the background found to be animated, or no page", async () => {
+    await read()
+    answer({ type: "failure", id: jobOfPage(4), failure: { kind: "skipped", isLayer: false } })
+    for (const index of [1, 2, 3]) {
+      answer({ type: "result", id: jobOfPage(index), result: PAGE_RESULT })
+      await vi.advanceTimersByTimeAsync(2_000)
+    }
+    expect(sent()).toEqual([1, 2, 3, 4, 5])
+    putIn(4)
+    arrive(4)
+    await vi.advanceTimersByTimeAsync(2_000)
+    // Page 6 has its place among the next four.
+    expect(sent()).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it("is fetched once where it has two places, and not at all in one that is hidden", async () => {
+    const [third, sixth, seventh] = [2, 5, 6].map((position) => pages()[position]!)
+    third!.after(third!.cloneNode())
+    for (const hidden of [sixth!, seventh!]) hidden.style.display = "none"
+    third!.before(sixth!, seventh!)
+    await read()
+    expect(fetched()).toEqual([3, 4, 5])
+    expect(sent()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it("isn't taken for a page in a link, where the pages are in none", async () => {
+    const link = document.createElement("a")
+    link.href = "https://shop.example/"
+    pages()[2]!.replaceWith(link)
+    addPage(99)
+    const advert = pages().at(-1)!
+    advert.setAttribute("data-src", advert.getAttribute("src")!)
+    advert.setAttribute("src", PLACEHOLDER)
+    link.append(advert)
+    await read()
+    expect(fetched()).toEqual([4, 5, 6])
+  })
+
+  it("goes in its turn with the pages around it that are there", async () => {
+    for (const index of [3, 5, 6, 7, 8, 9, 10]) {
+      putIn(index)
+      arrive(index)
+    }
+    await read()
+    expect(fetched()).toEqual([4])
+    // Pages 5 and 6 were among the next four till it was found.
+    expect(sent()).toEqual([1, 2, 3, 5, 6, 4])
+    expect(translations().at(-1)!.priority).toBe(4)
+    expect(posted).toContainEqual({ type: "priority", id: jobOfPage(5), priority: 5 })
+    expect(cancelled()).toEqual([jobOfPage(6)])
+  })
+
+  it("is let go of as the reader jumps past it", async () => {
+    const controller = await read()
+    const waiting = [4, 5].map(jobOfPage)
+    for (const id of waiting) answer({ type: "queued", id, startsAt: Date.now() + 60_000 })
+    putIn(8)
+    arrive(8)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(8)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(cancelled()).toEqual(expect.arrayContaining(waiting))
+    expect(sent().slice(5)).toEqual([8, 9, 10])
+    expect(statuses(controller).at(-1)).toBe("working")
+  })
+
+  // The site is to put it there any moment, and it would wait for the tokens that the others took.
+  it("has those after it wait while none but its place is in the window", async () => {
+    await read()
+    scrollTo(7)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched()).toEqual([3, 4, 5])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(fetched()).toEqual([3, 4, 5, 7, 8, 9, 10])
+    expect(sent()).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 10])
+  })
+
+  it("is asked for no more once manga translation is off, and is still there when it is on again", async () => {
+    let come: (file: unknown) => void = () => {}
+    files.set(3, () => new Promise((resolve) => (come = resolve)))
+    const controller = await read()
+    expect(sent()).toEqual([1, 2, 4, 5])
+    controller.turnOff("off")
+    come({ base64: "3", width: 800, height: PAGE_HEIGHT })
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(sent()).toEqual([1, 2, 4, 5])
+    expect(fetched()).toEqual([3, 4, 5])
+  })
+
+  it("is asked for no more once the allowance ran out", async () => {
+    const controller = await read()
+    const data = {
+      plan: "free",
+      limitPages: 20,
+      remainingPages: 0,
+      pages: 1,
+      resetAt: null,
+    } as const
+    answer({ type: "failure", id: jobOfPage(2), failure: { kind: "quota", data } })
+    expect(controller.getSnapshot().enabled).toBe(false)
+    putIn(3)
+    arrive(3)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(fetched()).toEqual([3, 4, 5])
+  })
+
+  it("goes on with what is under way for it as the site takes it out again", async () => {
+    const controller = await read()
+    answer({ type: "working", id: jobOfPage(3) })
+    putIn(3)
+    arrive(3)
+    await vi.advanceTimersByTimeAsync(250)
+    const job = jobOfPage(3)
+    pages()[2]!.setAttribute("src", PLACEHOLDER)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", id: job }))
+    answer({ type: "result", id: job, result: PAGE_RESULT })
+
+    putIn(3)
+    arrive(3)
+    expect(statuses(controller).at(-1)).toBe("done")
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sent()).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it("isn't asked for again as the reader turns back and the site has taken it out", async () => {
+    await read()
+    for (const index of [1, 2, 3, 4, 5]) {
+      answer({ type: "result", id: jobOfPage(index), result: PAGE_RESULT })
+    }
+    putIn(3)
+    arrive(3)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched()).toEqual([3, 4, 5, 6, 7])
+    pages()[2]!.setAttribute("src", PLACEHOLDER)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetched()).toEqual([3, 4, 5, 6, 7])
   })
 })
 

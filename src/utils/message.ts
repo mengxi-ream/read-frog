@@ -76,6 +76,7 @@ import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type {
   MangaAdaptation,
   MangaPictureAddress,
+  MangaPictureFile,
   MangaPrepareResult,
   MangaReadFailure,
   MangaTabChange,
@@ -236,8 +237,8 @@ interface ProtocolMap {
   reportMangaAdaptation: (data: { result: MangaAdaptation; ruleId: string | null }) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void
-  /** A canvas page's source file the page may not fetch, as base64. */
-  fetchMangaImageBytes: (data: MangaPictureAddress) => { base64: string } | MangaReadFailure
+  /** A picture's file that the page may not fetch, or has yet to. */
+  fetchMangaImageBytes: (data: MangaPictureAddress) => MangaPictureFile | MangaReadFailure
   // to a tab's top frame, for the popup
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState

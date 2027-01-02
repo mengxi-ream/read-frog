@@ -640,13 +640,17 @@ export function installMangaCanvasRecorder(): void {
   function hurry(canvas: HTMLCanvasElement) {
     const isDrawn = recordings.get(canvas)?.draws.some(({ source }) => source !== PAPER)
     if (isDrawn || hurried.has(canvas)) return
-    hurried.add(canvas)
+    const watching: [IntersectionObserver, Element][] = []
     for (let box: Element | null = canvas; box; box = box.parentElement) {
-      if (box.querySelectorAll("canvas").length > 1) return
-      for (const observer of [...(observersOf.get(box) ?? [])]) {
-        if (watchedBy.get(observer)?.has(box)) tellNear(observer, box)
+      if (box.querySelectorAll("canvas").length > 1) break
+      for (const observer of observersOf.get(box) ?? []) {
+        if (watchedBy.get(observer)?.has(box)) watching.push([observer, box])
       }
     }
+    // Its reader may only watch it later.
+    if (watching.length === 0) return
+    hurried.add(canvas)
+    for (const [observer, box] of watching) tellNear(observer, box)
   }
 
   function tellNear(observer: IntersectionObserver, target: Element) {

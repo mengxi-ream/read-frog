@@ -273,7 +273,7 @@ export function lookAtPage(element: MangaPageElement): MangaPageLook | null {
 const UNUSABLE: MangaReadFailure = { reason: "unusable", status: null }
 
 /** Whether the background may get a picture at `address` for this page: a file, only for a local one. */
-function isFetchable(address: string): boolean {
+export function isFetchable(address: string): boolean {
   return (
     address.startsWith("http") ||
     (address.startsWith("file:") && window.location.protocol === "file:")
@@ -281,7 +281,7 @@ function isFetchable(address: string): boolean {
 }
 
 /** What the background needs to fetch a picture of the page's at `url`. */
-function pictureAddress(url: string, image?: HTMLImageElement): MangaPictureAddress {
+export function pictureAddress(url: string, image?: HTMLImageElement): MangaPictureAddress {
   const { origin, protocol } = window.location
   // Firefox has no origin for a local page, only "null".
   const page = protocol === "file:" ? "file://" : origin

@@ -1062,6 +1062,15 @@ describe("a canvas its reader draws once the window is near it", () => {
     },
   )
 
+  it("is asked for again if its reader only comes to watch it later", () => {
+    const { box, canvas, observer, told } = strip("200px 0px")
+    observer.unobserve(box)
+    hurryPictures(canvas)
+    observer.observe(box)
+    hurryPictures(canvas)
+    expect(told).toEqual([true])
+  })
+
   it("is left alone once its reader watches it no more", () => {
     const [one, other] = [strip("200px 0px"), strip("200px 0px")]
     one.observer.unobserve(one.box)
