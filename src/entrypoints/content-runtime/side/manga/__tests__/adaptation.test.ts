@@ -55,11 +55,14 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
 }))
 vi.mock("../capture", async (importOriginal) => {
   const original = await importOriginal<typeof import("../capture")>()
+  const isLoaded = (element: Element) =>
+    !element.hasAttribute("data-loading") &&
+    (!(element instanceof HTMLImageElement) || element.hasAttribute("src"))
   return {
     ...original,
-    isLoaded: (element: Element) => !element.hasAttribute("data-loading"),
+    isLoaded,
     lookAtPage: (element: MangaPageElement) =>
-      element.hasAttribute("data-loading") || element.hasAttribute("data-blank")
+      !isLoaded(element) || element.hasAttribute("data-blank")
         ? null
         : { key: element instanceof HTMLCanvasElement ? null : original.pageKey(element) },
     captureMangaPage: captureMock,
@@ -981,6 +984,20 @@ describe("once it is on", () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(sentNames()).toContain("8.jpg")
     expect(sentNames().some((name) => name.startsWith("poster"))).toBe(false)
+  })
+
+  it("has the next ones fetched that the site's own script is still to put in", async () => {
+    const reader = chapter("1.jpg", "2.jpg", "3.jpg", "4.jpg")
+    for (const [index, image] of [...reader.children].entries()) {
+      image.setAttribute("data-src", image.getAttribute("src")!)
+      if (index >= 2) image.removeAttribute("src")
+    }
+    await adapt()
+    expect(sentNames()).toEqual(["1.jpg", "2.jpg"])
+    toPage({ type: "working", id: sent()[0]!.id })
+    await vi.advanceTimersByTimeAsync(0)
+    const fetched = messages("fetchMangaImageBytes").map((data) => (data as { url: string }).url)
+    expect(fetched).toEqual(["3.jpg", "4.jpg"].map((name) => `${window.location.origin}/p/${name}`))
   })
 })
 

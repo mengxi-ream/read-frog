@@ -27,6 +27,12 @@ export const MANGA_CANVAS_REPLY_EVENT = "read-frog-manga-canvas-reply"
 export const MANGA_CANVAS_DRAWN_EVENT = "read-frog-manga-canvas-drawn"
 
 /**
+ * Dispatched by the content script on a canvas its reader is to draw now, though it isn't near the
+ * window yet; the detail is empty.
+ */
+export const MANGA_CANVAS_HURRY_EVENT = "read-frog-manga-canvas-hurry"
+
+/**
  * The largest page a request may carry: the contract's `MANGA_MAX_SIDE_PX` and
  * `MANGA_MAX_PIXELS`. From there, they would bring its schemas into every page the recorder is
  * in, many times its own size.
