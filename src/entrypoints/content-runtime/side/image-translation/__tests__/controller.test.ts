@@ -283,6 +283,31 @@ describe("the original of a translated picture", () => {
     expect(showOriginalMock).toHaveBeenLastCalledWith(false)
   })
 
+  it("is there to compare with while the other kind is made, and after that failed", async () => {
+    const isTranslated = () => controller.getSnapshot().isTranslated
+    const [standard, advanced] = [underWay(), underWay()]
+    controller.start(addPicture(), "standard", "context_menu")
+    await started()
+    expect(isTranslated()).toBe(false)
+    standard.answer(STANDARD)
+    await settle()
+    expect(isTranslated()).toBe(true)
+
+    controller.startById(id(), "advanced")
+    expect(bar()?.type).toBe("working")
+    expect(isTranslated()).toBe(true)
+    advanced.fail({ kind: "failed" })
+    await settle()
+    expect(bar()?.type).toBe("note")
+    expect(isTranslated()).toBe(true)
+
+    // The first × closes the note, and the next one takes the translation away.
+    controller.restore(id())
+    expect(isTranslated()).toBe(true)
+    controller.restore(id())
+    expect(isTranslated()).toBe(false)
+  })
+
   it("has no passages to click", async () => {
     translateMock.mockResolvedValueOnce(answered(STANDARD))
     controller.start(addPicture(), "standard", "context_menu")

@@ -232,7 +232,7 @@ export function OriginalButton({
         container={container}
         side="bottom"
         sideOffset={6}
-        className="notranslate pointer-events-none flex-col items-start gap-1 whitespace-nowrap has-data-[slot=kbd]:pr-3"
+        className="notranslate pointer-events-none w-max flex-col items-start gap-1 has-data-[slot=kbd]:pr-3"
         positionerClassName="z-2147483647 pointer-events-none"
       >
         <span>{i18n.t(original === "kept" ? "manga.bar.translation" : "manga.bar.original")}</span>

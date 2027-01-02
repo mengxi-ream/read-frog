@@ -504,6 +504,8 @@ export class MangaController {
     const pages: MangaPageView[] = []
     for (const page of this.orderedPages()) {
       page.overlay.setFramed(this.asking !== null)
+      // Here only, with what the page's eye shows: the choice is by name, which two pages may share.
+      page.overlay.showOriginal(this.originalOf(page) !== null)
       if (page.status === "idle") {
         page.overlay.setBar("none")
         continue
@@ -2283,7 +2285,6 @@ export class MangaController {
           return
         }
         page.prepared = prepared
-        page.overlay.showOriginal(this.originalOf(page) !== null)
         page.overlay.setResult(prepared)
         page.overlay.align()
       })
@@ -2440,16 +2441,12 @@ export class MangaController {
     if (!page) return
     if (keep) this.originals.add(this.nameOf(page))
     else this.originals.delete(this.nameOf(page))
-    page.overlay.showOriginal(this.originalOf(page) !== null)
     this.emit()
   }
 
   /** While the shortcut is held, every page shows the site's own picture. */
   holdOriginals = (held: boolean) => {
     this.originalsHeld = held
-    for (const page of this.pages.values()) {
-      page.overlay.showOriginal(this.originalOf(page) !== null)
-    }
     this.emit()
   }
 

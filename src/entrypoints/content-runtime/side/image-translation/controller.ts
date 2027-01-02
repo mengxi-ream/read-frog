@@ -136,6 +136,8 @@ export interface PicturePassages {
 
 export interface PictureSnapshot {
   pictures: readonly PictureView[]
+  /** A picture shows its translation, be it while another is made or after that failed. */
+  isTranslated: boolean
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
   /** What all but the bars is drawn in; null until any of it is wanted, and after a reset. */
@@ -298,6 +300,7 @@ export class PictureController {
           narrow,
         }
       }),
+      isTranslated: [...this.pictures.values()].some(({ shown }) => shown !== null),
       hasButtons: this.hasButtons,
       surface: this.surface,
       plan: this.plan,

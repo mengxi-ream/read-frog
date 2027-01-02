@@ -28,10 +28,7 @@ export function PictureUi({ controller }: { controller: PictureController }) {
   useLayoutEffect(() => {
     if (root) applyTheme(root, theme)
   }, [root, theme])
-  useOriginalShortcut(
-    snapshot.pictures.some(({ bar }) => bar.type === "done"),
-    controller.holdOriginals,
-  )
+  useOriginalShortcut(snapshot.isTranslated, controller.holdOriginals)
   const overlays = (
     <>
       <PassageCard card={card} onClose={controller.closeCard} />

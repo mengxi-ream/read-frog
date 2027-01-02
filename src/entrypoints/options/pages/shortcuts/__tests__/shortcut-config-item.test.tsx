@@ -21,8 +21,12 @@ vi.mock("@/utils/i18n", () => ({
 
 vi.mock("@/components/ui/base-ui/toast", () => ({ toastManager: { add: toastAdd } }))
 
+const mangaAccess = vi.hoisted(() => ({ allowed: false }))
+vi.mock("@/hooks/use-manga-access", () => ({ useMangaAccess: () => mangaAccess }))
+
 afterEach(() => {
   toastAdd.mockClear()
+  mangaAccess.allowed = false
   fakeBrowser.reset()
 })
 
@@ -177,6 +181,23 @@ describe("ShortcutConfigItem", () => {
       expect(toastAdd).toHaveBeenCalledWith(
         expect.objectContaining({
           title: expect.stringMatching(/\|options\.shortcuts\.difficultWords\.title$/),
+        }),
+      )
+    })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  // The access its row shows by, which may be newer than what the page was opened with.
+  it("turns down the originals' key for an account let in to manga translation", async () => {
+    mangaAccess.allowed = true
+    const onChange = await renderItem(structuredClone(DEFAULT_CONFIG), "Alt+Shift+R")
+
+    record({ key: "c", altKey: true, shiftKey: true, code: "KeyC" })
+
+    await waitFor(() => {
+      expect(toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: expect.stringMatching(/\|options\.shortcuts\.original\.title$/),
         }),
       )
     })

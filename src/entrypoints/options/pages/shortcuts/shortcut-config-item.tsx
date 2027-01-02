@@ -4,8 +4,8 @@ import type { FeatureTag } from "@/utils/features"
 import { useAtomValue } from "jotai"
 import { ShortcutKeyRecorder } from "@/components/shortcut-key-recorder"
 import { toastManager } from "@/components/ui/base-ui/toast"
+import { useMangaAccess } from "@/hooks/use-manga-access"
 import { configAtom } from "@/utils/atoms/config"
-import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { i18n } from "@/utils/i18n"
 import { formatHotkey } from "@/utils/os"
 import { ConfigItem } from "../../components/config-item"
@@ -44,7 +44,8 @@ export function ShortcutConfigItem({
   turnOn?: To
 }) {
   const config = useAtomValue(configAtom)
-  const bindings = getShortcutBindings(config, useAtomValue(lastMangaAccessAtom))
+  const { allowed: mangaAllowed } = useMangaAccess()
+  const bindings = getShortcutBindings(config, mangaAllowed)
   const clash = findShortcutOwner(bindings, id, shortcut)
 
   return (

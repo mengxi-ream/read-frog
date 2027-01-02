@@ -421,6 +421,14 @@ async function load() {
   return controller
 }
 
+/** Of each page, what its eye says and whether the site's own picture shows. */
+function originals(controller: Awaited<ReturnType<typeof load>>) {
+  return [
+    controller.getSnapshot().pages.map(({ original }) => original),
+    pages().map((page) => page.hasAttribute("data-original")),
+  ]
+}
+
 function statuses(controller: { getSnapshot: () => { pages: readonly { status: string }[] } }) {
   return controller.getSnapshot().pages.map((page) => page.status)
 }
@@ -2378,12 +2386,6 @@ describe.each([
     expect(translations()).toHaveLength(1)
   })
 
-  // By the click, and by what shows: the picture is a new element, or the one that was there.
-  const originals = (controller: Awaited<ReturnType<typeof translated>>) => [
-    controller.getSnapshot().pages.map(({ original }) => original),
-    pages().map((page) => page.hasAttribute("data-original")),
-  ]
-
   it("shows the original of a page the reader turned back to it, also on a new element, until they want the translation", async () => {
     const controller = await translated()
     controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
@@ -2436,6 +2438,51 @@ describe.each([
     await vi.advanceTimersByTimeAsync(1_000)
     expect(statuses(controller)).toEqual([])
     expect(translations()).toHaveLength(1)
+  })
+})
+
+describe("the original of a page the reader turned back", () => {
+  it("gives way to the translation as manga is turned on again after the pages ran out", async () => {
+    chapter(1)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
+    addPage(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    const data = { ...USAGE, remainingPages: 0, pages: 1 }
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "quota", data } })
+    expect(controller.getSnapshot().enabled).toBe(false)
+    expect(originals(controller)).toEqual([["kept"], [true, false]])
+
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(originals(controller)).toEqual([
+      [null, null],
+      [false, false],
+    ])
+  })
+
+  it("shows on every element with that page's picture, as their eyes say", async () => {
+    canvasChapter(["a", "a"])
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOfKey("a"), result: PAGE_RESULT })
+    const [first, second] = controller.getSnapshot().pages
+    controller.keepOriginal(first!.id, true)
+    expect(originals(controller)).toEqual([
+      ["kept", "kept"],
+      [true, true],
+    ])
+    controller.keepOriginal(second!.id, false)
+    expect(originals(controller)).toEqual([
+      [null, null],
+      [false, false],
+    ])
   })
 })
 

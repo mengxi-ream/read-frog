@@ -21,6 +21,8 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: { add: vi.fn<(toast: unknown) => void>() },
 }))
 
+vi.mock("@/hooks/use-manga-access", () => ({ useMangaAccess: () => ({ allowed: false }) }))
+
 afterEach(() => {
   cleanup()
   fakeBrowser.reset()

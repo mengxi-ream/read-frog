@@ -6,12 +6,18 @@ import { afterEach, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { createSurface } from "../image-translation/surface"
 import { useOriginalShortcut } from "../original"
 
 const C = { code: "KeyC", key: "C", altKey: true, shiftKey: true }
 
 function press(target: EventTarget = document.body, init: KeyboardEventInit = C) {
-  const event = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true })
+  const event = new KeyboardEvent("keydown", {
+    ...init,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  })
   target.dispatchEvent(event)
   return event
 }
@@ -83,6 +89,26 @@ it("leaves the keys to a text field", async () => {
   field.focus()
   expect(press(field).defaultPrevented).toBe(false)
   expect(held()).toEqual([])
+})
+
+it("is heard with the focus in our own list or bar, which keep the other keys from the page", async () => {
+  const { held, unmount } = await bind()
+  const surface = createSurface(null, () => {})
+  const button = surface.root.appendChild(document.createElement("button"))
+  button.focus()
+  expect(press(button, { code: "KeyC", key: "c" }).defaultPrevented).toBe(false)
+  expect(held()).toEqual([])
+
+  expect(press(button).defaultPrevented).toBe(true)
+  press(button, { ...C, repeat: true })
+  expect(held()).toEqual([true])
+  letGo(C)
+  expect(held()).toEqual([true, false])
+
+  unmount()
+  expect(press(button).defaultPrevented).toBe(false)
+  expect(held()).toEqual([true, false])
+  surface.remove()
 })
 
 it("does nothing once the reader cleared the key", async () => {
