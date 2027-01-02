@@ -2842,7 +2842,7 @@ export class MangaController {
     return { site: { ruleId, adapted: this.picked !== null, pagePerAddress }, pages }
   }
 
-  /** Whether `showKept` will find something for a page. */
+  /** Whether `showKept` may find something for a page. */
   private hasKept(page: Page): boolean {
     if (page.key === null) return false
     this.recognize(page)
