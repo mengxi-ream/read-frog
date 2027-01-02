@@ -63,7 +63,7 @@ export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
   // screen, or nearly (Edge).
   root.className = cn(
     "bg-background text-base antialiased",
-    host.kind === "page" ? "w-full" : "w-[320px] touch:w-full touch:min-w-[320px]",
+    host.kind === "page" ? "w-full" : "w-[320px] touch:w-full touch:min-w-[min(320px,100vw)]",
   )
 
   const {

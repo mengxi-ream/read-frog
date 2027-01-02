@@ -382,8 +382,8 @@ describe("ProvidersConfig", () => {
     })
   })
 
-  // A new config sets Chat to GPT-6 Luna, in a browser without a side panel
-  // too, where no Chat row could move it off a model the server dropped.
+  // A new config sets Chat to GPT-6 Luna. With the side panel off, no Chat row
+  // could move it off a model the server dropped.
   it("gives a model no card for being Chat's where Chat is not available", () => {
     chatModelState.providerId = LUNA_PROVIDER_ID
     builtInAiModelsState.models = null
