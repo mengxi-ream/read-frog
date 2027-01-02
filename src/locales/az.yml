@@ -3007,26 +3007,27 @@ manga:
   dialog:
     login:
       title: "Manqanı tərcümə etmək üçün daxil olun"
-      description: "Daxil olanda pulsuz manqa tərcüməsi səhifələriniz olur."
+      description: "Ayda $1 səhifə pulsuzdur."
+    offer: "$1 ilə ayda $2 səhifə tərcümə edə bilərsiniz."
     free:
-      title: "Bu ayın pulsuz manqa tərcüməsi səhifələri bitdi"
-      description: "Pro-ya keçin, tərcümə dərhal davam etsin."
-      benefit1: "Ayda $1 şəkil və manqa səhifəsi, pulsuz planda $2 manqa səhifəsi"
-      benefit2: "Ayda təxminən 3 000 veb səhifə və təxminən 200 saat video subtitri"
-      benefit3: "Limitsiz qeydlər və kart təkrarı"
-      note: "Hər səhifə daxili süni intellektin həftəlik kvotasından da bir az istifadə edir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
+      title: "Bu ayın pulsuz manqa səhifələri bitdi"
+      resetsOn: "Pulsuz $1 səhifə $2 tarixində yenilənir"
     paid:
-      title: "Bu ayın şəkil və manqa tərcüməsi səhifələri bitdi"
-    pro:
-      description: "Pro-da ayda $1 səhifə var, $2 tarixində yenilənir. Ultra-da ayda $3: keçin, tərcümə dərhal davam etsin."
+      title: "Bu ayın $1 səhifəsi bitdi"
+      resetsOn: "$1 tarixində yenilənir"
     ultra:
-      description: "Ultra-da ayda $1 səhifə var, $2 tarixində yenilənir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
+      description: "Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
       ok: "Aydındır"
     short:
       title: "Qalan səhifələr bu şəkil üçün çatmır"
       description: "Qalan səhifə: $1. Bu uzun şəkil $2 səhifə sayılır."
     credit:
       description: "Şəkil və manqa tərcüməsi də bu kvotadan istifadə edir. Kvota yenilənəndə davam edə bilərsiniz."
+      upgrade: "Pro-ya keçin, tərcümə dərhal davam etsin."
+    compare:
+      original: "Orijinal"
+      translation: "Tərcümə"
+      divider: "Orijinal ilə tərcümə arasındakı sərhəd"
   adapt:
     question: "Çərçivəyə alınan şəkillər manqa səhifələridir?"
     cost: "Siz oxuduqca səhifələr tərcümə olunur. Mətni olan hər şəkil ən azı 1 səhifə sayılır."
@@ -3098,12 +3099,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "Şəkil tərcüməsi üçün Pro lazımdır"
-      description: "Pro-ya keçin, bu şəkil dərhal tərcümə olunsun."
+      description: "Tərcüməni mətnin yerinə yazır, ayda $1 şəkil."
     advanced:
       title: "Təkmil tərcümə üçün Ultra lazımdır"
-      description: "Təkmil tərcümə bütün şəkli öz şrift və rəngləri ilə yenidən çəkir, ona görə qablaşdırma, afişa və menyular daha təbii görünür. Standart tərcümə Pro ilə gəlir."
-      descriptionForPro: "Təkmil tərcümə bütün şəkli öz şrift və rəngləri ilə yenidən çəkir, ona görə qablaşdırma, afişa və menyular daha təbii görünür. Standart tərcümədən indi istifadə edə bilərsiniz."
-    pages: "Ayda $1 şəkil və manqa səhifəsi"
+      description: "Bütün şəkli öz şrift və rəngləri ilə yenidən çəkir."
     alreadySubscribed: "Artıq abunəsiniz?"
   toast:
     buttonsHidden:

@@ -50,7 +50,7 @@ describe("what a reader out of pages is told", () => {
     ({ kind: "quota", plan, limitPages, resetAt: at, short: null }) satisfies MangaDialogState
 
   it.each([
-    [resetAt, "manga.usage.resetsOn|January 1"],
+    [resetAt, "manga.dialog.free.resetsOn|20|January 1"],
     [null, undefined],
   ])("says when Free's pages come back, if the server does: %s", async (at, line) => {
     state.dialog = quota("free", 20, at)
@@ -60,10 +60,11 @@ describe("what a reader out of pages is told", () => {
   })
 
   it.each([
-    ["en", quota("free", 20), "manga.dialog.free.benefit1|1,200|20"],
-    ["en", quota("pro", 1200), "manga.dialog.pro.description|1,200|January 1|3,500"],
-    // "1,200" is 1.2 in Azerbaijani, and what Chrome writes for it.
-    ["az", quota("pro", 1200), "manga.dialog.pro.description|1 200|01.01.27|3 500"],
+    ["en", quota("free", 20), "manga.dialog.offer|Pro|1,200"],
+    ["en", quota("pro", 1200), "manga.dialog.paid.title|1,200"],
+    ["en", quota("pro", 1200), "manga.dialog.offer|Ultra|3,500"],
+    // "3,500" is 3.5 in Azerbaijani, and what Chrome writes for it.
+    ["az", quota("pro", 1200), "manga.dialog.offer|Ultra|3 500"],
   ] as const)("says in %s how many pages the plans have", async (locale, dialog, text) => {
     state.locale = locale
     state.dialog = dialog
