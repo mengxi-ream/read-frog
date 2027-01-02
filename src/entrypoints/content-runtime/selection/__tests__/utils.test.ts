@@ -745,6 +745,59 @@ describe("text control selections", () => {
     expect(snapshot?.textControl).toBeUndefined()
     expect(buildContextSnapshot(snapshot)?.paragraphs).toEqual(["Alpha Beta gamma"])
   })
+
+  it("keeps what was typed in a focused email box out of the context of the page's text", () => {
+    document.body.innerHTML = `
+      <p id="paragraph">Alpha Beta gamma</p>
+      <input id="field" type="email" value="reader@mail.example">
+    `
+    const input = document.querySelector("input")!
+    input.focus()
+    const range = document.createRange()
+    range.setStart(document.getElementById("paragraph")!.firstChild!, 6)
+    range.setEnd(document.getElementById("paragraph")!.firstChild!, 10)
+    const selection = {
+      toString: () => "Beta",
+      rangeCount: 1,
+      getRangeAt: () => range,
+    } as unknown as Selection
+
+    expect(document.activeElement).toBe(input)
+    const snapshot = readSelectionSnapshot(selection)
+    expect(snapshot?.textControl).toBeUndefined()
+    expect(buildContextSnapshot(snapshot)?.paragraphs).toEqual(["Alpha Beta gamma"])
+  })
+
+  // As measured in Chrome 158, Firefox 162 and WebKit 27.
+  it.each([
+    ["a range around it, as in Chrome and Safari", [0, 1]],
+    ["a collapsed range, as in Firefox when it was entered by key", [0, 0]],
+    ["no range, as in Firefox when it was clicked", null],
+  ] as const)("reads text selected in an email box that comes with %s", (_, offsets) => {
+    document.body.innerHTML = `<div><input type="email" value="reader@mail.example"></div>`
+    const input = document.querySelector("input")!
+    input.focus()
+    const range = document.createRange()
+    if (offsets) {
+      range.setStart(input.parentNode!, offsets[0])
+      range.setEnd(input.parentNode!, offsets[1])
+    }
+    const selection = {
+      toString: () => "reader",
+      rangeCount: offsets ? 1 : 0,
+      getRangeAt: () => {
+        if (offsets) return range
+        throw new DOMException("no range", "IndexSizeError")
+      },
+    } as unknown as Selection
+
+    const snapshot = readSelectionSnapshot(selection)
+    expect(snapshot).toMatchObject({
+      text: "reader",
+      textControl: { element: input, selectionStart: null },
+    })
+    expect(buildContextSnapshot(snapshot)?.text).toBe("reader@mail.example")
+  })
 })
 
 describe("readSelectionSnapshot", () => {

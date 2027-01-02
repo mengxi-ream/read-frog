@@ -334,7 +334,19 @@ function getDeepActiveElement() {
   return activeElement
 }
 
-function readTextControlSelection(): TextControlSelectionSnapshot | null {
+function isAround(
+  { startContainer, startOffset, endContainer, endOffset }: SelectionRangeSnapshot,
+  element: Element,
+) {
+  return (
+    startContainer.childNodes[startOffset] === element &&
+    endContainer.childNodes[endOffset - 1] === element
+  )
+}
+
+function readTextControlSelection(
+  ranges: SelectionRangeSnapshot[],
+): TextControlSelectionSnapshot | null {
   const control = getDeepActiveElement()
   const isTextControl =
     control instanceof HTMLTextAreaElement ||
@@ -346,6 +358,14 @@ function readTextControlSelection(): TextControlSelectionSnapshot | null {
   const { selectionStart, selectionEnd, value } = control
   // A focused control with a collapsed caret is not where the selected text came from.
   if (selectionStart !== null && selectionStart === selectionEnd) {
+    return null
+  }
+  // An email box doesn't tell what is selected in it. Text in it comes with a range around it, a
+  // collapsed one or none, by browser: any other range is of text of the page.
+  if (
+    selectionStart === null &&
+    ranges.some((range) => !isCollapsed(range) && !isAround(range, control))
+  ) {
     return null
   }
 
@@ -426,7 +446,7 @@ function readSelection(selection: Selection | null): SelectionSnapshot | null {
 
   const composedRanges = readComposedRangeSnapshots(selection)
   const ranges = composedRanges ?? readLegacyRangeSnapshots(selection)
-  const textControl = readTextControlSelection()
+  const textControl = readTextControlSelection(ranges)
   // A text control's text is in its value, out of the ranges' reach. Where our
   // own reading finds nothing, the browser's text is kept, so a selection whose
   // string has text always has a snapshot. Text in a pdf.js text layer is read
