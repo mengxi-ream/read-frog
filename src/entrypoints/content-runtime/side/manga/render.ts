@@ -1,10 +1,10 @@
-import type { MangaBlock, MangaPatch } from "@read-frog/api-contract"
+import type { MangaPatch } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { TypesetLayout } from "./typeset"
 import type { MangaPageResult } from "@/utils/manga/protocol"
 import { getLanguageDirection } from "@read-frog/definitions"
 import { base64ToBytes } from "@/utils/base64"
-import { drawTypesetBlock, readableFontSize, typesetBlock, writesInColumns } from "./typeset"
+import { drawTypesetBlock, readableFontSize, typesetBlocks, writesInColumns } from "./typeset"
 
 const SANS = `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`
 
@@ -125,23 +125,18 @@ export async function prepareMangaPage(
     context.font = font(size)
     return context.measureText(text).width
   }
-  const bubbleOf = (block: MangaBlock) => block.bubble?.join(",")
-  const columns = writesInColumns(targetLanguage)
-  const texts: PreparedText[] = []
-  for (const block of result.blocks) {
-    if (!erased.has(block.id)) continue
-    const layout = typesetBlock(block, {
-      others: result.blocks
-        .filter((other) => other !== block && block.bubble && bubbleOf(other) === bubbleOf(block))
-        .map((other) => other.box),
-      columns,
+  const texts = typesetBlocks(
+    // One that keeps its lettering still takes its place in the bubble.
+    result.blocks.map((block) => (erased.has(block.id) ? block : { ...block, text: null })),
+    {
+      columns: writesInColumns(targetLanguage),
       readableSize: readableFontSize(result.width, result.height),
       measure,
-    })
-    if (!layout) continue
+    },
+  ).map(({ block, layout }): PreparedText => {
     const dark = block.textColor === "white"
-    texts.push({ layout, fill: dark ? "#ffffff" : "#141414", stroke: dark ? "#141414" : "#ffffff" })
-  }
+    return { layout, fill: dark ? "#ffffff" : "#141414", stroke: dark ? "#141414" : "#ffffff" }
+  })
   return {
     width: result.width,
     height: result.height,

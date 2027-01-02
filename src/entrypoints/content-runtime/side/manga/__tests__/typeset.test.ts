@@ -1,4 +1,5 @@
 import type { MangaBlock } from "@read-frog/api-contract"
+import type { TypesetLayout } from "../typeset"
 import { describe, expect, it } from "vitest"
 import {
   columnCells,
@@ -6,6 +7,7 @@ import {
   fitVertical,
   lineTokens,
   typesetBlock,
+  typesetBlocks,
   wrapHorizontal,
   writesInColumns,
 } from "../typeset"
@@ -398,5 +400,139 @@ describe("typesetBlock", () => {
   it("sets nothing for a block without a translation", () => {
     expect(typesetBlock(block({ text: null }), lines)).toBeNull()
     expect(typesetBlock(block({ text: "  " }), lines)).toBeNull()
+  })
+})
+
+/** The corners of a rectangle turned around its centre. */
+function cornersOf({
+  centerX,
+  centerY,
+  width,
+  height,
+  angle,
+}: Pick<TypesetLayout, "centerX" | "centerY" | "width" | "height" | "angle">) {
+  const theta = (angle * Math.PI) / 180
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([right, down]) => {
+    const x = (right! * width) / 2
+    const y = (down! * height) / 2
+    return [
+      centerX + x * Math.cos(theta) - y * Math.sin(theta),
+      centerY + x * Math.sin(theta) + y * Math.cos(theta),
+    ] as const
+  })
+}
+
+function boxAround(corners: (readonly [number, number])[]): MangaBlock["box"] {
+  const xs = corners.map(([x]) => x)
+  const ys = corners.map(([, y]) => y)
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
+
+describe("turned text", () => {
+  const options = { others: [], columns: true, readableSize: 12, measure }
+
+  // As the server found them: hearts beside three lines, counted as a fourth, and two lines whose
+  // box cuts their corners off. A line was 38 px high in the one and 24 in the other.
+  it.each([
+    [[61.9, 142.1, 327.2, 311.1], -26.3, 4, "她今天有点粗心大意。", 38],
+    [[265.2, 706, 664.4, 790], -9.1, 2, "偶尔有点小脾气，却又温柔体贴到不行的恋爱故事。", 24],
+  ] as const)(
+    "is about as large as the original, whatever else is in its box: %j",
+    (box, angle, lineCount, text, lineHeight) => {
+      const layout = typesetBlock(block({ box: [...box], angle, lineCount, text }), options)!
+      expect(layout.size).toBeGreaterThan(lineHeight * 0.82 * 0.85)
+      expect(layout.size).toBeLessThan(lineHeight * 0.82 * 1.3)
+      expect(layout.lines.length).toBeGreaterThan(1)
+    },
+  )
+
+  it("keeps the size of the original at any angle, also where the box is a little too small", () => {
+    const misfits: object[] = []
+    for (const angle of [-38, -30, -20, -10, -6, 6, 12, 25, 38]) {
+      for (const lineCount of [1, 2, 3, 5]) {
+        for (const shrink of [1, 0.94]) {
+          const lineHeight = 30
+          const size = { width: 200, height: lineCount * lineHeight }
+          const whole = boxAround(cornersOf({ centerX: 400, centerY: 400, ...size, angle }))
+          const box = whole.map((edge) => 400 + (edge - 400) * shrink) as MangaBlock["box"]
+          // As long as what the original's lines hold.
+          const text = "字".repeat(Math.floor((lineCount * 200) / (lineHeight * 0.82)))
+          const layout = typesetBlock(block({ box, angle, lineCount, text }), options)!
+          const ratio = layout.size / (lineHeight * 0.82)
+          // No further out of the box than upright text may go.
+          const [x0, y0, x1, y1] = boxAround(cornersOf(layout))
+          const inBox =
+            x1 - x0 <= (box[2] - box[0]) * 1.1 + 2 && y1 - y0 <= (box[3] - box[1]) * 1.1 + 2
+          if (ratio < 0.7 || ratio > 1.4 || !inBox) {
+            misfits.push({ angle, lineCount, shrink, ratio, inBox })
+          }
+        }
+      }
+    }
+    expect(misfits).toEqual([])
+  })
+})
+
+describe("typesetBlocks", () => {
+  const options = { columns: true, readableSize: 12, measure }
+  const layoutsOf = (blocks: MangaBlock[]) =>
+    new Map(typesetBlocks(blocks, options).map((set) => [set.block.id, set.layout]))
+  const alone = (text: MangaBlock) => typesetBlock(text, { ...options, others: [] })!
+
+  // As the server found them: a slanted line and two level ones in one box, which reaches over the
+  // line below.
+  const mixed = block({
+    id: 0,
+    box: [150.2, 160.7, 815.7, 318.3],
+    lineCount: 3,
+    text: "对同班的她一见钟情之后，他每天都想要和她搞好关系。",
+  })
+  const below = block({
+    id: 1,
+    box: [211.6, 285.1, 651.8, 328.2],
+    lineCount: 1,
+    text: "非常认真又可爱的女同学。",
+  })
+
+  it("keeps a text whose box reaches over another's out of the other's place", () => {
+    const bottomOf = (layout: TypesetLayout) => layout.centerY + layout.height / 2
+    const topOf = (layout: TypesetLayout) => layout.centerY - layout.height / 2
+    expect(bottomOf(alone(mixed))).toBeGreaterThan(topOf(alone(below)))
+    for (const blocks of [
+      [mixed, below],
+      [below, mixed],
+    ]) {
+      const layouts = layoutsOf(blocks)
+      expect(bottomOf(layouts.get(0)!)).toBeLessThanOrEqual(topOf(layouts.get(1)!))
+      expect(layouts.get(0)!.lines.flat().join("")).toBe(mixed.text)
+      expect(layouts.get(1)).toEqual(alone(below))
+    }
+  })
+
+  it("leaves texts as they are where only their boxes overlap", () => {
+    const short = { ...mixed, text: "好。" }
+    expect(layoutsOf([short, below]).get(0)).toEqual(alone(short))
+    // The boxes of turned texts side by side, with the texts themselves apart.
+    const turned = [0, 60].map((down, id) => {
+      const place = { centerX: 400, centerY: 400 + down, width: 300, height: 30, angle: 20 }
+      const box = boxAround(cornersOf(place))
+      return block({ id, box, angle: 20, lineCount: 1, text: "他们就这样一起走回家了" })
+    })
+    expect([...layoutsOf(turned).values()]).toEqual(turned.map(alone))
+  })
+
+  it("counts a block without a translation among those of its bubble", () => {
+    const bubble: MangaBlock["box"] = [60, 60, 300, 260]
+    const text = block({ id: 0, bubble, text: "她们都到哪里去了？" })
+    const kept = block({ id: 1, bubble, box: [100, 180, 200, 240], text: null })
+    const layouts = layoutsOf([text, kept])
+    expect(layouts.get(0)).toEqual(typesetBlock(text, { ...options, others: [kept.box] }))
+    expect(layouts.get(0)).not.toEqual(alone(text))
+    expect(layouts.has(1)).toBe(false)
   })
 })
