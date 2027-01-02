@@ -4644,6 +4644,23 @@ describe("a reader that has an address for each page, and loads none of the next
       ])
     })
 
+    it.each(["was there", "comes as it loads"])(
+      "is told of as ready that is looked at before its `load`, and whose translation %s",
+      async (translation) => {
+        await openOnTwo()
+        if (translation === "was there") finish(3)
+        stamp = "given-again"
+        await turnTo(3, "coming")
+        await vi.advanceTimersByTimeAsync(50)
+        pages()[0]!.removeAttribute("data-loading")
+        await vi.advanceTimersByTimeAsync(250)
+        pages()[0]!.dispatchEvent(new Event("load"))
+        if (translation === "comes as it loads") finish(3)
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(toldReads().at(-1)).toEqual(["ready", 0, "translated"])
+      },
+    )
+
     it("leaves a page as it is that the reader closed", async () => {
       const controller = await openOnTwo()
       finish(3)
@@ -4727,6 +4744,29 @@ describe("what is told of the pages read", () => {
     answer({ type: "result", id: jobOf(9), result: PAGE_RESULT })
     await vi.advanceTimersByTimeAsync(4000)
     scrollTo(9)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads().filter(([, , end]) => end === "translated")).toEqual([
+      ["ready", 0, "translated"],
+    ])
+  })
+
+  // `complete` is true a moment before `load`, with which the page shows what there is of it.
+  it("has one as ready that is looked at before the `load` of its picture", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    answer({ type: "result", id: jobOf(5), result: PAGE_RESULT })
+    // Some sites make each page anew as the reader comes to it.
+    const anew = pages()[4]!.cloneNode() as HTMLElement
+    anew.setAttribute("data-loading", "")
+    pages()[4]!.replaceWith(anew)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(5)
+    await vi.advanceTimersByTimeAsync(50)
+    anew.removeAttribute("data-loading")
+    await vi.advanceTimersByTimeAsync(250)
+    anew.dispatchEvent(new Event("load"))
     await vi.advanceTimersByTimeAsync(1000)
     expect(toldReads().filter(([, , end]) => end === "translated")).toEqual([
       ["ready", 0, "translated"],

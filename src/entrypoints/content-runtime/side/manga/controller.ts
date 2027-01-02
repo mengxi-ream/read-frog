@@ -2831,12 +2831,22 @@ export class MangaController {
     // What is framed while the reader is asked may be no pages.
     for (const page of this.asking === null ? this.pages.values() : []) {
       if (!page.onScreen || page.key === null || this.isClosed(page)) continue
+      // Its picture is there a moment before its `load`, with which what is kept of it shows
+      // (`onPicture`).
+      if (this.isUntried(page) && this.hasKept(page)) continue
       // Not as it is kept (`keptAs`): that may become another name as the reader waits.
       pages.set(pictureId(page.key), page)
     }
     const ruleId = this.site?.ruleIds[0] ?? null
     const pagePerAddress = !!this.site?.nextPage
     return { site: { ruleId, adapted: this.picked !== null, pagePerAddress }, pages }
+  }
+
+  /** Whether `showKept` will find something for a page. */
+  private hasKept(page: Page): boolean {
+    if (page.key === null) return false
+    this.recognize(page)
+    return this.results.has(this.resultKey(page.key)) || this.ahead.has(this.keptAs(page.key))
   }
 
   // ---------------------------------------------------------------- the popup
