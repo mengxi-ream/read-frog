@@ -13,6 +13,7 @@ import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import { URL_CHANGE_EVENT } from "../../host/listen"
 import { imageAddress } from "../manga/capture"
+import { getMangaController } from "../manga/controller"
 import { BUTTONS_MIN_SIZE, pictureAt, pictureClearOfText, POINTED_MIN_SIZE } from "./find-picture"
 
 // The part of picture translation that is on every page: whether it is on here, and the first
@@ -49,9 +50,15 @@ const hasPictures = (plan: ImageTranslationPlan | null) =>
 const lacksPictures = (plan: ImageTranslationPlan | null) =>
   plan !== null && !hasPictures(plan) && Date.now() - plan.askedAt < NO_PICTURES_TTL_MS
 
+/** Whether picture translation can be used here by an account that is let in. */
+const isOnIn = (state: PictureGateState | null): state is PictureGateState =>
+  state !== null && !state.mangaOn && isFeatureOn(state.config, "imageTranslation")
+
 export class PictureGate {
   private state: PictureGateState | null = null
   private allowed = false
+  /** The address of the last page whose pictures had the access asked for. */
+  private askedFor: string | null = null
   private stopWatching: (() => void) | null = null
   private hearing: AbortController | null = null
   private pointing: AbortController | null = null
@@ -86,22 +93,39 @@ export class PictureGate {
     this.state = state
     this.stopWatching ??= this.startWatching()
     if (state.pageTranslated && !wasTranslated && isFeatureOn(state.config, "imageTranslation")) {
-      // Kept for an hour by the background: most of the times nothing is asked of the server.
-      void sendMessage("getMangaAccess", { anyPage: true }).catch(() => {})
+      this.askAccess()
     }
     this.apply()
   }
 
+  /** The answer comes to `watchMangaAccess`. */
+  private askAccess() {
+    // Kept for an hour by the background: most of the times nothing is asked of the server.
+    void sendMessage("getMangaAccess", { anyPage: true }).catch(() => {})
+  }
+
   private startWatching(): () => void {
     window.addEventListener("pageshow", this.onPageShow)
+    window.addEventListener("blur", this.onLeave)
+    document.addEventListener("visibilitychange", this.onLeave)
     const unwatch = watchMangaAccess((allowed) => {
+      const isLetIn = allowed && !this.allowed
       this.allowed = allowed
       this.apply()
+      // The pointer may be at rest on a picture since before the answer.
+      if (isLetIn && this.restTimer === undefined) this.onRest()
     })
     return () => {
       window.removeEventListener("pageshow", this.onPageShow)
+      window.removeEventListener("blur", this.onLeave)
+      document.removeEventListener("visibilitychange", this.onLeave)
       unwatch()
     }
+  }
+
+  /** The reader may log in on another tab, or in a window beside this one. */
+  private onLeave = () => {
+    this.askedFor = null
   }
 
   dispose() {
@@ -115,24 +139,25 @@ export class PictureGate {
   getIsOn = () => this.isOn
 
   private get isOn(): boolean {
+    return this.allowed && isOnIn(this.state)
+  }
+
+  /** Whether the buttons may come out in this tab, on one page or another of the site. */
+  private get mayHaveButtons(): boolean {
     const { state } = this
     return (
-      state !== null &&
-      this.allowed &&
-      !state.mangaOn &&
-      isFeatureOn(state.config, "imageTranslation")
+      isOnIn(state) && state.config.imageTranslation.buttonsVisible && !isPhoneOrTabletBrowser()
     )
+  }
+
+  private get isSiteHidden(): boolean {
+    const patterns = this.state?.config.imageTranslation.buttonsHiddenPatterns ?? []
+    return patterns.some((pattern) => urlMatchesPattern(window.location.href, pattern))
   }
 
   /** Whether the buttons come out by themselves over a picture. */
   private get hasButtons(): boolean {
-    const { state } = this
-    if (!state || !this.isOn || !state.pageTranslated || isPhoneOrTabletBrowser()) return false
-    const { buttonsVisible, buttonsHiddenPatterns } = state.config.imageTranslation
-    return (
-      buttonsVisible &&
-      !buttonsHiddenPatterns.some((pattern) => urlMatchesPattern(window.location.href, pattern))
-    )
+    return this.allowed && this.mayHaveButtons && !this.isSiteHidden
   }
 
   private apply() {
@@ -152,14 +177,15 @@ export class PictureGate {
       this.hearing = null
       this.rightClicked = null
     }
-    if (this.hasButtons && !this.pointing) {
+    // Heard for an account that isn't let in too: the server is asked once the pointer rests.
+    if (this.mayHaveButtons && !this.pointing) {
       this.pointing = new AbortController()
       window.addEventListener("pointermove", this.onPointerMove, {
         capture: true,
         passive: true,
         signal: this.pointing.signal,
       })
-    } else if (!this.hasButtons) {
+    } else if (!this.mayHaveButtons) {
       this.pointing?.abort()
       this.pointing = null
       this.pointer = null
@@ -224,15 +250,24 @@ export class PictureGate {
   private onRest = () => {
     this.restTimer = undefined
     const { pointer } = this
-    if (!pointer || !this.hasButtons) return
+    if (!pointer || !this.mayHaveButtons) return
     // One timer for a whole move, which may be hundreds of events.
     const left = pointer.at + REST_MS - performance.now()
     if (left > 4) {
       this.restTimer = setTimeout(this.onRest, left)
       return
     }
+    // Nothing more to find out on this page for an account that isn't let in.
+    const { href } = window.location
+    const isAsked = this.askedFor === href
+    if ((!this.allowed && isAsked) || this.isSiteHidden) return
     const image = pictureAt(pointer, BUTTONS_MIN_SIZE)
-    if (!image) return
+    if (!image || getMangaController().isAt(image)) return
+    if (!isAsked) {
+      this.askedFor = href
+      this.askAccess()
+    }
+    if (!this.allowed) return
     void this.load().then((controller) => {
       // Somewhere else by now, as the first time the code is loaded.
       if (this.pointer !== pointer || !this.hasButtons) return

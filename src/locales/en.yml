@@ -90,6 +90,7 @@ sidePanel:
     stop: "Stop"
     retry: "Try again"
     stopped: "You stopped this answer"
+    scrollLeft: "Scroll left"
     scrollRight: "Scroll right"
     plusMenu: "Images and web access"
     model: "Model"
@@ -626,6 +627,7 @@ options:
         languageDetection: Language detection
         pdfTranslation: PDF translation
         mangaTranslation: Manga translation
+        imageTranslation: Picture translation
         chat: Chat
     sponsorCta: Get fast, cost-effective AI
     sponsorCtaIfapi: "+10% credit, use code READFROG"
@@ -1034,6 +1036,9 @@ options:
     subtitlesToggle:
       title: Subtitle translation
       description: Turn translated video subtitles on or off.
+    original:
+      title: "Hold to see originals"
+      description: "While you hold it, translated manga pages and pictures show their originals."
     nodeTranslation:
       title: Hover translation
       description: Hover or long-press a paragraph to translate just that one.
@@ -1934,7 +1939,7 @@ options:
       title: "Pictures"
       buttons:
         title: "Buttons on pictures"
-        description: "On a translated page, rest the pointer on a picture and two buttons to translate it come out."
+        description: "Rest the pointer on a picture and two buttons to translate it come out."
       hiddenSites:
         title: "Sites without the buttons"
         description: "The × beside the buttons adds a site here."
@@ -3113,7 +3118,10 @@ manga:
     queued: "Queued · about $1 s"
     failed: "Not translated"
     retry: "Retry"
-    holdToPeek: "Hold to see the original"
+    original: "See the original"
+    translation: "Back to the translation"
+    orHold: "Or hold $1, and let go to come back"
+    holdNextTime: "Next time, hold $1 and let go to come back"
     cancel: "Don't translate this page"
     close: "Close"
     restore: "Show this page's original"
@@ -3219,7 +3227,6 @@ imageTranslation:
     pages: "$1 pictures and manga pages a month"
     alreadySubscribed: "Already subscribed?"
   toast:
-    notice: "Pictures you translate are sent to Google to be translated"
     buttonsHidden:
       title: "No more buttons on pictures on this site"
       description: "Turn them on again in Settings, under Web Pages. Right-clicking a picture still translates it."

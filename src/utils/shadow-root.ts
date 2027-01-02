@@ -1,4 +1,5 @@
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { getUiDirection } from "@/utils/i18n/direction"
 
 // WXT prepends `:host { all: initial !important }` inside each isolated UI.
 // These declarations must live after that reset to restore the zero-sized
@@ -19,6 +20,7 @@ export function insertShadowRootUIWrapperInto(container: HTMLElement, shadowHost
   shadowHost.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
 
   const wrapper = document.createElement("div")
+  wrapper.dir = getUiDirection()
   wrapper.className = `text-base antialiased font-sans text-foreground z-[2147483647] ${NOTRANSLATE_CLASS}`
   container.append(wrapper)
 

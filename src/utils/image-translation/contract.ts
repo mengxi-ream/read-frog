@@ -1,8 +1,8 @@
 import { MangaUsageSchema } from "@read-frog/api-contract"
 import { z } from "zod"
 
-// `imageTranslation.translate` as the API answers it. Here until @read-frog/api-contract has it:
-// then this file goes, and its importers take the same names from the package.
+// `imageTranslation.translate` as the API answers it: a copy of what @read-frog/api-contract has
+// since 0.62.0, still to be replaced by it. `ImageTranslationResult` isn't in the package.
 
 export const ImageTranslationKindSchema = z.enum(["standard", "advanced"])
 export type ImageTranslationKind = z.infer<typeof ImageTranslationKindSchema>

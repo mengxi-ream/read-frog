@@ -3,6 +3,7 @@ import type { TranslationNodeStyleConfig } from "@/types/config/translate"
 import type { TransNode } from "@/types/dom"
 import { getDocumentSiteRule } from "@/utils/site-rules/effective"
 import {
+  ALIGN_START_ATTRIBUTE,
   BLOCK_CONTENT_CLASS,
   FLOAT_WRAP_ATTRIBUTE,
   INLINE_CONTENT_CLASS,
@@ -10,6 +11,7 @@ import {
 } from "../../../constants/dom-labels"
 import { isHTMLElement, isNaturalBlockTransNode, isNaturalInlineTransNode } from "../../dom/filter"
 import { getOwnerDocument } from "../../dom/node"
+import { readDirectionAround } from "../translation-attributes"
 import { decorateTranslationNode } from "../ui/decorate-translation"
 import { isForceInlineTranslation, isShortInlineTranslationText } from "../ui/translation-utils"
 
@@ -231,6 +233,15 @@ export async function insertTranslatedNodeIntoWrapper(
     Number.parseFloat(window.getComputedStyle(translatedNode).lineHeight) === 0
   ) {
     translatedNode.style.lineHeight = "normal"
+  }
+
+  const place = translatedWrapperNode.parentElement
+  if (
+    place &&
+    translatedNode.classList.contains(BLOCK_CONTENT_CLASS) &&
+    readDirectionAround(place, config).alignStart
+  ) {
+    translatedNode.setAttribute(ALIGN_START_ATTRIBUTE, "")
   }
 
   if (

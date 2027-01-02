@@ -4,8 +4,7 @@ import type { SelectionToolbarCustomAction } from "@/types/config/selection-tool
 import type { BuiltInActionId } from "@/utils/constants/custom-action"
 import { dequal } from "dequal"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
-import { resolveActionLayout } from "@/utils/layout-host/resolve"
-import { isSameLook } from "./action-look"
+import { currentLayout, isSameLook } from "./action-look"
 
 /**
  * What Chat can set of an AI action. The rest is the user's own: which AI runs
@@ -83,7 +82,7 @@ const plainDefinitions = new WeakMap<ActionDefinition, unknown>()
 function plainDefinition(action: ActionDefinition): unknown {
   if (!plainDefinitions.has(action)) {
     const values = DEFINITION_KEYS.map((key) =>
-      key === "layout" ? resolveActionLayout(action) : action[key],
+      key === "layout" ? currentLayout(action) : action[key],
     )
     plainDefinitions.set(action, JSON.parse(JSON.stringify(values)))
   }

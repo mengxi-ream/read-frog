@@ -165,6 +165,10 @@ const mangaSchema = z
     enabled: z.boolean(),
     // The sites whose manga is to be translated as it opens, without a click on the button.
     autoTranslatePatterns: z.array(z.string()),
+    // The key that shows the originals while it is held, of manga pages and of pictures:
+    // getOriginalShortcut says what a missing and an empty one mean. Optional rather than
+    // defaulted, for the reason given on the speak feature's key.
+    originalShortcut: shortcutSchema.optional(),
   })
   .default({ enabled: true, autoTranslatePatterns: [] })
 
@@ -174,8 +178,8 @@ const imageTranslationSchema = z
   .object({
     // Simple mode's switch: off, nothing of it shows anywhere.
     enabled: z.boolean(),
-    // Whether the buttons show on the pictures of a translated page, and the sites they don't
-    // show on. The other ways in stay.
+    // Whether the buttons show on a page's pictures, and the sites they don't show on. The other
+    // ways in stay.
     buttonsVisible: z.boolean(),
     buttonsHiddenPatterns: z.array(z.string()),
   })

@@ -352,7 +352,7 @@ the `model` field only.
 
 ## Changing a provider's type
 
-A migration that gives a provider another type (`v163-to-v164` made `tensdaq`
+A migration that gives a provider another type (`v165-to-v166` made `tensdaq`
 providers `openai-compatible` ones) writes nothing to the cloud, so the cloud's
 record keeps the old type for good, whatever the user changes in it later. It
 gets the new one only when an updated device sends the record whole.

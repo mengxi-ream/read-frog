@@ -4,12 +4,14 @@ import type { ReadConversion } from "../read-conversions"
 import type { Config } from "@/types/config/config"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
+import { configSchema } from "@/types/config/config"
 import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v147-to-v148"
 import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v148-to-v149"
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
 import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
 import { migrate as migrateV159ToV160 } from "@/utils/config/migration-scripts/v159-to-v160"
-import { migrate as migrateV163ToV164 } from "@/utils/config/migration-scripts/v163-to-v164"
+import { migrate as migrateV164ToV165 } from "@/utils/config/migration-scripts/v164-to-v165"
+import { migrate as migrateV165ToV166 } from "@/utils/config/migration-scripts/v165-to-v166"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
@@ -2436,7 +2438,100 @@ describe("models dropped from the lists (v159-to-v160)", () => {
   })
 })
 
-describe("Tensdaq providers becoming Custom Chat Complete ones (v163-to-v164)", () => {
+describe("models dropped from the lists (v164-to-v165)", () => {
+  // The build before: none of these models read another way. The filter also drops the
+  // conversions the earlier migrations register, which no record here reaches.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "provider" && conversion.field === "model"),
+    ),
+  }
+
+  // This build's schema no longer takes the removed models, so the build before is played with
+  // models both builds list, as for v160.
+  const MOVES = [
+    {
+      type: "anthropic",
+      id: "anthropic-mine",
+      standIn: "claude-opus-5",
+      removed: "claude-opus-4-5",
+      now: "claude-opus-5-5",
+    },
+    {
+      type: "alibaba",
+      id: "alibaba-mine",
+      standIn: "qwen3.7-max",
+      removed: "qwen3.5-plus",
+      now: "qwen3.7-plus",
+    },
+  ] as const
+
+  function asWrittenBefore<T>(value: T): T {
+    let json = JSON.stringify(value)
+    for (const { standIn, removed } of MOVES) {
+      json = json.replaceAll(`"${standIn}"`, `"${removed}"`)
+    }
+    return JSON.parse(json) as T
+  }
+
+  function providerModel(config: Config, id: string): { model: string } {
+    return (findProvider(config, id) as unknown as { model: { model: string } }).model
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => {
+      const stored = asWrittenBefore(config)
+      expect(configSchema.safeParse(stored).success).toBe(false)
+      const migrated = migrateV164ToV165(stored)
+      expect(configSchema.safeParse(migrated).success).toBe(true)
+      return migrated
+    })
+    device.restart()
+  }
+
+  it("moves every device off them onto their replacements, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      config.providersConfig.push(
+        ...MOVES.map(
+          ({ type, id, standIn }) =>
+            ({
+              ...structuredClone(DEFAULT_PROVIDER_CONFIG[type]),
+              id,
+              name: `My ${type}`,
+              model: { model: standIn, isCustomModel: false, customModel: null },
+            }) as Config["providersConfig"][number],
+        ),
+      )
+    })
+    await settle(a, b)
+    for (const { id } of MOVES) {
+      const record = a.server().record("provider", id)!
+      record.data = asWrittenBefore(record.data)
+    }
+    for (const device of [a, b]) device.storedState = asWrittenBefore(device.storedState)
+
+    for (const device of [b, a]) {
+      update(device)
+      const since = device.server().requests.length
+      await device.sync()
+      expect(pushedKeys(device, since)).toEqual([])
+      expect(device.state.unlandable).toEqual({})
+    }
+    const c = new Device("C", cloud)
+    await c.sync()
+    expect(c.state.unlandable).toEqual({})
+
+    for (const { id, removed, now } of MOVES) {
+      expect(a.server().record("provider", id)!.data.model).toMatchObject({ model: removed })
+      for (const device of [a, b, c]) expect(providerModel(device.config, id).model).toBe(now)
+    }
+  })
+})
+
+describe("Tensdaq providers becoming Custom Chat Complete ones (v165-to-v166)", () => {
   // Once @read-frog/providers drops Tensdaq, no config here can hold one. So the build before is
   // played with SiliconFlow in its config, which has the same fields and, as Tensdaq did, takes
   // only the models on its list. Its provider kind reads and writes each one as a Tensdaq
@@ -2524,7 +2619,7 @@ describe("Tensdaq providers becoming Custom Chat Complete ones (v163-to-v164)", 
   }
 
   function update(device: Device) {
-    device.writeUnnoted((config) => migrateV163ToV164(asTensdaq(config)))
+    device.writeUnnoted((config) => migrateV165ToV166(asTensdaq(config)))
     device.restart()
   }
 

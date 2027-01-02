@@ -1,5 +1,6 @@
 import type { MangaUsage } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
+import type { Original } from "../original"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./page-geometry"
 import type { PickedPages } from "./pick-pages"
@@ -126,7 +127,7 @@ export interface MangaPageView {
   /** A finished page's bar is out: it just finished, or the pointer is over the page. */
   barOut: boolean
   justDone: boolean
-  peeking: boolean
+  original: Original
   /** Can't be read before the site's page is loaded again, or its reader draws it again. */
   needsReload: boolean
 }
@@ -453,6 +454,9 @@ export class MangaController {
    * turns on again, also when the reader turns away and back.
    */
   private readonly closed = new Set<string>()
+  /** The pages the reader turned back to the original, named and kept as the closed ones are. */
+  private readonly originals = new Set<string>()
+  private originalsHeld = false
   private nextPageId = 0
   private nextJobId = 0
   private readonly session = Math.random().toString(36).slice(2, 10)
@@ -500,12 +504,14 @@ export class MangaController {
     const pages: MangaPageView[] = []
     for (const page of this.orderedPages()) {
       page.overlay.setFramed(this.asking !== null)
+      // Here only, with what the page's eye shows: the choice is by name, which two pages may share.
+      page.overlay.showOriginal(this.originalOf(page) !== null)
       if (page.status === "idle") {
         page.overlay.setBar("none")
         continue
       }
       const justDone = page.doneAt !== null && Date.now() - page.doneAt < DONE_BAR_MS
-      const barOut = page.status !== "done" || page.hovered || page.overlay.isPeeking || justDone
+      const barOut = page.status !== "done" || page.hovered || justDone
       page.overlay.setBar(barOut ? "out" : "waiting")
       pages.push({
         id: page.id,
@@ -514,7 +520,7 @@ export class MangaController {
         slot: page.overlay.barSlot,
         barOut,
         justDone,
-        peeking: page.overlay.isPeeking,
+        original: this.originalOf(page),
         // Without its id, the extension was updated or reloaded since: nothing here reaches it.
         needsReload: page.needsReload || !browser.runtime?.id,
       })
@@ -766,8 +772,7 @@ export class MangaController {
     const image = event.target
     if (!(image instanceof HTMLImageElement)) return
     this.scheduleScan()
-    // The page itself, or a strip of it.
-    const page = [...this.pages.values()].find(({ element }) => element.contains(image))
+    const page = this.pageWith(image)
     if (page) this.onPicture(page)
     else this.onLoadedAhead()
   }
@@ -1218,10 +1223,10 @@ export class MangaController {
     page.doneAt = null
     // It had no name to be known by, so it can't be told whether this is it again.
     this.closed.delete(page.id)
+    this.originals.delete(page.id)
     if (page.prepared) releaseMangaPage(page.prepared)
     page.prepared = null
     page.overlay.setResult(null)
-    page.overlay.setPeeking(false)
   }
 
   /** How the site has its pages read: in the document's order, or by where they lie. */
@@ -1387,6 +1392,7 @@ export class MangaController {
     this.failuresInARow = 0
     this.unreadableInARow = 0
     this.closed.clear()
+    this.originals.clear()
     for (const picture of this.everyPicture()) {
       // Sent before it went off, and still under way.
       if (picture.job) picture.status = "working"
@@ -1431,7 +1437,6 @@ export class MangaController {
       page.startsAt = null
       page.attempts = 0
       page.overlay.setResult(null)
-      page.overlay.setPeeking(false)
       if (page.prepared) releaseMangaPage(page.prepared)
       page.prepared = null
     }
@@ -1800,6 +1805,20 @@ export class MangaController {
     if (found) this.firstKeys.set(pictureId(key), this.keptAs(pageKey(found)!))
   }
 
+  /**
+   * Whether manga translation is at a picture while it is off: some pages keep their bars when the
+   * month's pages run out, and others the reader has just asked for, or is asked about.
+   */
+  isAt(picture: HTMLImageElement): boolean {
+    const page = this.pageWith(picture)
+    return page !== undefined && (page.status !== "idle" || this.starting || this.asking !== null)
+  }
+
+  /** The page an image is, or is a strip of. */
+  private pageWith(image: HTMLImageElement): Page | undefined {
+    return [...this.pages.values()].find(({ element }) => element.contains(image))
+  }
+
   private everyPicture(): Picture[] {
     return [...this.pages.values(), ...this.ahead.values()]
   }
@@ -1953,6 +1972,11 @@ export class MangaController {
   private isClosed(picture: Picture) {
     if (picture.key !== null) return this.closed.has(this.keptAs(picture.key))
     return isOnPage(picture) && this.closed.has(picture.id)
+  }
+
+  /** What the reader's choice for a page is kept by. */
+  private nameOf({ key, id }: Page): string {
+    return key === null ? id : this.keptAs(key)
   }
 
   /** The reader has no use for a picture now. */
@@ -2411,24 +2435,37 @@ export class MangaController {
   dismiss(id: string) {
     const page = this.findPage(id)
     if (!page) return
-    this.closed.add(page.key === null ? page.id : this.keptAs(page.key))
+    this.closed.add(this.nameOf(page))
+    this.originals.delete(this.nameOf(page))
     this.cancelJob(page, true)
     page.generation++
     page.waitingSince = null
     page.status = "idle"
     page.startsAt = null
-    page.overlay.setPeeking(false)
     page.overlay.setResult(null)
     if (page.prepared) releaseMangaPage(page.prepared)
     page.prepared = null
     this.emit()
   }
 
-  peek(id: string, peeking: boolean) {
+  /** The bar's eye: the page shows the site's own picture until the reader wants it back. */
+  keepOriginal(id: string, keep: boolean) {
     const page = this.findPage(id)
-    if (!page || page.overlay.isPeeking === peeking) return
-    page.overlay.setPeeking(peeking)
+    if (!page) return
+    if (keep) this.originals.add(this.nameOf(page))
+    else this.originals.delete(this.nameOf(page))
     this.emit()
+  }
+
+  /** While the shortcut is held, every page shows the site's own picture. */
+  holdOriginals = (held: boolean) => {
+    this.originalsHeld = held
+    this.emit()
+  }
+
+  private originalOf(page: Page): Original {
+    if (this.originals.has(this.nameOf(page))) return "kept"
+    return this.originalsHeld ? "held" : null
   }
 
   private findPage(id: string): Page | undefined {

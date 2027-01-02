@@ -32,6 +32,7 @@ function PreviewField({
       <FieldContent>
         <FieldTitle>{label}</FieldTitle>
         <div
+          dir="auto"
           data-slot="selection-toolbar-footer-preview-value"
           data-field={field}
           className="max-h-36 overflow-y-auto rounded-md border bg-muted/40 px-2 py-1 text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-muted-foreground"

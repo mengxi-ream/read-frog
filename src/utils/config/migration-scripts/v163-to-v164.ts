@@ -1,64 +1,111 @@
 /**
- * Migration script from v163 to v164.
+ * Migration script from v163 to v164
+ * - Adds `manga.originalShortcut` ("Alt+W"), the key that shows the
+ *   originals of the translated manga pages and pictures while it is held.
+ * - A key the reader already gave another shortcut stays with it: the new one
+ *   starts empty instead.
  *
- * Tensdaq is no longer a provider type of its own: each Tensdaq provider
- * becomes a Custom Chat Complete one (`openai-compatible`), which sends the
- * same requests. It keeps its id, which the features and the actions name it
- * by, its API key and everything else set for it.
+ * Idempotent: a key already present keeps its value, and a config with
+ * nothing to add is returned by identity. Malformed shapes are left for the
+ * schema parse that follows.
  *
- * - A Custom Chat Complete provider has no model list, so the model its
- *   requests go to becomes its custom model: the typed one only while
- *   `isCustomModel` is on, as a typed model stays stored after the user goes
- *   back to the list.
- * - An empty `baseURL`, which no request can go to, becomes Tensdaq's.
- *
- * IMPORTANT: This is a frozen snapshot. All values are hardcoded inline; it
- * imports nothing from the evolving application code.
+ * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
+ * snapshots - never import constants, helpers, or shared types.
  */
 
-function isObject(value: unknown): value is Record<string, any> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
+const ORIGINAL_SHORTCUT = "Alt+W"
+
+function isRecord(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
 }
 
-function nonEmpty(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined
+const MODIFIER_ALIASES: Record<string, string> = {
+  alt: "alt",
+  option: "alt",
+  opt: "alt",
+  shift: "shift",
+  control: "control",
+  ctrl: "control",
+  meta: "meta",
+  cmd: "meta",
+  command: "meta",
+  mod: "mod",
 }
 
-// The three below are exported for the read conversions that read the cloud's copy of a
-// Tensdaq provider the same way.
-
-/** The models Tensdaq's list had. */
-export const TENSDAQ_MODELS: readonly string[] = ["Qwen3-30B-A3B-Instruct-2507", "deepseek-v3.1"]
-
-/** A model of Tensdaq's as a custom model. One that is in that form already is returned as it is. */
-export function toCustomModel(model: unknown) {
-  const stored = isObject(model) ? model : {}
-  if (stored.model === "use-custom-model") return stored
-  const typed = stored.isCustomModel === true ? nonEmpty(stored.customModel) : undefined
-  return {
-    model: "use-custom-model",
-    isCustomModel: true,
-    customModel: typed ?? nonEmpty(stored.model) ?? null,
+// A shortcut as the keys it presses, however it is written: "Shift+Alt+s"
+// and "Alt+Shift+S" give the same. Modifiers are sorted and their aliases
+// folded; the last part is the key ("Alt++" is the "+" key).
+function toKey(shortcut: unknown): string | null {
+  if (typeof shortcut !== "string") {
+    return null
   }
-}
-
-export function toTensdaqBaseURL(baseURL: unknown): string {
-  return typeof baseURL === "string" && baseURL.trim() !== ""
-    ? baseURL
-    : "https://tensdaq-api.x-aio.com/v1"
-}
-
-function migrateProvider(provider: unknown): unknown {
-  if (!isObject(provider) || provider.provider !== "tensdaq") return provider
-  return {
-    ...provider,
-    provider: "openai-compatible",
-    model: toCustomModel(provider.model),
-    baseURL: toTensdaqBaseURL(provider.baseURL),
+  let text = shortcut.trim().toLowerCase()
+  if (text === "") {
+    return null
   }
+
+  let key: string
+  if (text.endsWith("++")) {
+    key = "+"
+    text = text.slice(0, -2)
+  } else {
+    const lastPlus = text.lastIndexOf("+")
+    key = text.slice(lastPlus + 1).trim()
+    text = lastPlus === -1 ? "" : text.slice(0, lastPlus)
+  }
+
+  const modifiers = text
+    .split("+")
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .map((part) => MODIFIER_ALIASES[part] ?? part)
+  return [...[...new Set(modifiers)].sort(), key].join("+")
+}
+
+// The keys the reader's shortcuts press, as of v163. A missing optional key is
+// its default, and none of those defaults is this one.
+function collectTakenKeys(config: Record<string, any>): Set<string> {
+  const pageTranslation = config.pageTranslation
+  const selectionToolbar = config.selectionToolbar
+  const inputTranslation = config.inputTranslation
+  const builtInActions = isRecord(selectionToolbar?.builtInActions)
+    ? Object.values(selectionToolbar.builtInActions)
+    : []
+  const customActions = Array.isArray(selectionToolbar?.customActions)
+    ? selectionToolbar.customActions
+    : []
+  const shortcuts = [
+    pageTranslation?.page?.shortcut,
+    pageTranslation?.modeShortcut,
+    // Hover and input translation listen for their keys only while they use custom ones.
+    pageTranslation?.node?.hotkey === "custom" ? pageTranslation.node.shortcut : undefined,
+    inputTranslation?.hotkey === "custom" ? inputTranslation.shortcut : undefined,
+    selectionToolbar?.features?.translate?.shortcut,
+    selectionToolbar?.features?.speak?.shortcut,
+    selectionToolbar?.annotation?.shortcut,
+    selectionToolbar?.annotation?.modeShortcut,
+    config.videoSubtitles?.toggleShortcut,
+    config.translationHub?.shortcut,
+    config.difficultWords?.shortcut,
+    config.sidePanel?.shortcut,
+    config.sidePanel?.translateShortcut,
+    ...builtInActions.map((state: any) => (isRecord(state) ? state.shortcut : undefined)),
+    ...customActions.map((action: any) => (isRecord(action) ? action.shortcut : undefined)),
+  ]
+  return new Set(shortcuts.map(toKey).filter((key): key is string => key !== null))
 }
 
 export function migrate(oldConfig: any): any {
-  if (!isObject(oldConfig) || !Array.isArray(oldConfig.providersConfig)) return oldConfig
-  return { ...oldConfig, providersConfig: oldConfig.providersConfig.map(migrateProvider) }
+  if (!isRecord(oldConfig) || !isRecord(oldConfig.manga)) {
+    return oldConfig
+  }
+  if (typeof oldConfig.manga.originalShortcut === "string") {
+    return oldConfig
+  }
+
+  const isTaken = collectTakenKeys(oldConfig).has(toKey(ORIGINAL_SHORTCUT)!)
+  return {
+    ...oldConfig,
+    manga: { ...oldConfig.manga, originalShortcut: isTaken ? "" : ORIGINAL_SHORTCUT },
+  }
 }

@@ -110,7 +110,9 @@ function showSpinner(element: HTMLElement): () => void {
 
   // Vertically center for all element types
   const top = rect.top + scrollY + (rect.height - spinnerSize) / 2
-  const left = rect.right + scrollX - spinnerSize - 8
+  // Where the text ends, not where it starts.
+  const isRtl = window.getComputedStyle(element).direction === "rtl"
+  const left = scrollX + (isRtl ? rect.left + 8 : rect.right - spinnerSize - 8)
 
   spinner.style.top = `${top}px`
   spinner.style.left = `${left}px`
