@@ -25,7 +25,6 @@ import deeplxLogoLight from "@/assets/providers/deeplx-light.svg?url&no-inline"
 import ifapiLogoDark from "@/assets/providers/ifapi-dark.svg?url&no-inline"
 import ifapiLogoLight from "@/assets/providers/ifapi-light.svg?url&no-inline"
 import jalapenoCloudLogo from "@/assets/providers/jalapeno-cloud.png?url&no-inline"
-import tensdaqLogoColor from "@/assets/providers/tensdaq-color.svg?url&no-inline"
 import { env } from "@/env"
 import { omit, pick } from "@/types/utils"
 import { i18n } from "@/utils/i18n"
@@ -65,7 +64,6 @@ const PROVIDER_LOGOS: Record<AllProviderTypes, (theme: Theme) => string> = {
   cerebras: getLobeIconsCDNUrlFn("cerebras-color"),
   replicate: getLobeIconsCDNUrlFn("replicate"),
   perplexity: getLobeIconsCDNUrlFn("perplexity-color"),
-  tensdaq: () => tensdaqLogoColor,
   ollama: getLobeIconsCDNUrlFn("ollama"),
   volcengine: getLobeIconsCDNUrlFn("volcengine-color"),
   alibaba: getLobeIconsCDNUrlFn("bailian-color"),
