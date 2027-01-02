@@ -5,6 +5,7 @@ import {
   IconAlertTriangle,
   IconClock,
   IconEye,
+  IconEyeOff,
   IconLoader2,
   IconRefresh,
   IconX,
@@ -217,16 +218,12 @@ export function OriginalButton({
             type="button"
             aria-label={i18n.t("manga.bar.original")}
             aria-pressed={original !== null}
-            className={cn(
-              TOOLBAR_BUTTON,
-              original &&
-                "bg-accent text-accent-foreground hover:bg-(--rf-accent-hover) focus-visible:bg-(--rf-accent-hover)",
-            )}
+            className={TOOLBAR_BUTTON}
             onClick={() => onKeep(original !== "kept")}
           />
         }
       >
-        <IconEye className="size-4.5" />
+        {original ? <IconEyeOff className="size-4.5" /> : <IconEye className="size-4.5" />}
       </TooltipTrigger>
       <TooltipContent
         container={container}
