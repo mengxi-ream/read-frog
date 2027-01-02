@@ -58,7 +58,7 @@ function getScrollers(node: Node): Scroller[] {
 function movesText(scroller: Element, text: LookedUpText, step: number): boolean {
   const { scrollTop } = scroller
   const before = text.measure()?.top ?? 0
-  scroller.scrollBy({ top: step, behavior: "instant" })
+  scroller.scrollTo({ top: scrollTop + step, behavior: "instant" })
   const after = text.measure()?.top ?? 0
   scroller.scrollTo({ top: scrollTop, behavior: "instant" })
   return Math.abs(after - before) >= 1
@@ -88,8 +88,8 @@ export function keepAboveWindow(
 
   const scroll = () => {
     frame = null
-    // With the keyboard up, Firefox draws what is fixed to the window off by as much as a script
-    // scrolls the page.
+    // The window stands higher for as long as the keyboard is up: the page would go further for it
+    // than it needs to, and not come back.
     if (!holdsBottomEdge() || isKeyboardOverPage()) return
     const place = text.measure()
     if (!place) return
@@ -112,7 +112,9 @@ export function keepAboveWindow(
       const room = isPage ? missing : top - TOP_CLEARANCE_PX - scroller.getBoundingClientRect().top
       const step = Math.min(missing, left, room)
       if (step < 1 || (isMaybeBehind && !canMoveText(scroller, step / zoom))) continue
-      scroller.scrollBy({ top: step / zoom, behavior: "smooth" })
+      // Not `scrollBy`: where that jumps, as it does with the phone's animations off, and the page is
+      // zoomed in, Firefox for Android draws what is fixed to the window off by as much.
+      scroller.scrollTo({ top: scroller.scrollTop + step / zoom, behavior: "smooth" })
       missing -= step
       top -= step
     }

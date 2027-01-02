@@ -29,7 +29,6 @@ describe("keepAboveWindow", () => {
   let stop: () => void
   let page: {
     scrollTop: number
-    scrollBy: ReturnType<typeof vi.fn>
     scrollTo: ReturnType<typeof vi.fn>
   }
 
@@ -57,11 +56,8 @@ describe("keepAboveWindow", () => {
     page = Object.assign(
       { scrollTop: 0, scrollHeight: 5000, clientHeight: SCREEN_HEIGHT },
       {
-        scrollBy: vi.fn<(options: ScrollToOptions) => void>(({ top = 0, behavior }) => {
-          if (behavior === "instant") page.scrollTop += top
-        }),
-        scrollTo: vi.fn<(options: ScrollToOptions) => void>(({ top = 0 }) => {
-          page.scrollTop = top
+        scrollTo: vi.fn<(options: ScrollToOptions) => void>(({ top = 0, behavior }) => {
+          if (behavior === "instant") page.scrollTop = top
         }),
       },
     )
@@ -72,7 +68,7 @@ describe("keepAboveWindow", () => {
     stop()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(document, "scrollingElement")
-    for (const name of ["scrollHeight", "clientHeight", "scrollBy"]) {
+    for (const name of ["scrollHeight", "clientHeight", "scrollTo"]) {
       Reflect.deleteProperty(document.body, name)
     }
     document.documentElement.removeAttribute("style")
@@ -107,7 +103,7 @@ describe("keepAboveWindow", () => {
     async (zoom, by) => {
       open({ zoom })
       await grow()
-      expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
+      expect(page.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
     },
   )
 
@@ -118,7 +114,7 @@ describe("keepAboveWindow", () => {
     Object.assign(seen, part)
     open()
     await grow()
-    expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
+    expect(page.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "smooth" })
   })
 
   it("scrolls a zoomed part of the page by that part's own pixels", async () => {
@@ -128,15 +124,15 @@ describe("keepAboveWindow", () => {
       scrollHeight: { value: 2000 },
       clientHeight: { value: 300 },
     })
-    const scrollBy = vi.fn<(options?: ScrollToOptions | number) => void>()
-    scroller.scrollBy = scrollBy
+    const scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>()
+    scroller.scrollTo = scrollTo
     open({ into: scroller })
     await grow()
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
       top: 336 / 1.25,
       behavior: "smooth",
     })
-    expect(page.scrollBy).not.toHaveBeenCalled()
+    expect(page.scrollTo).not.toHaveBeenCalled()
   })
 
   it("scrolls a part of the page only until the text is at its top, and the page for the rest", async () => {
@@ -147,12 +143,12 @@ describe("keepAboveWindow", () => {
       scrollHeight: { value: 2000 },
       clientHeight: { value: 300 },
     })
-    const scrollBy = vi.fn<(options?: ScrollToOptions | number) => void>()
-    scroller.scrollBy = scrollBy
+    const scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>()
+    scroller.scrollTo = scrollTo
     open({ into: scroller })
     await grow()
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 72, behavior: "smooth" })
-    expect(page.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 336 - 72, behavior: "smooth" })
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 72, behavior: "smooth" })
+    expect(page.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 336 - 72, behavior: "smooth" })
   })
 
   it.each([
@@ -169,9 +165,9 @@ describe("keepAboveWindow", () => {
     await grow()
     await grow()
     expect(page.scrollTop).toBe(0)
-    const behaviors = page.scrollBy.mock.calls.map(([options]) => options.behavior)
+    const behaviors = page.scrollTo.mock.calls.map(([options]) => options.behavior)
     // In Edge a second trial would stop the first scroll.
-    expect(behaviors).toEqual(isMoving ? ["instant", "smooth", "smooth"] : ["instant"])
+    expect(behaviors).toEqual(["instant", "instant", ...(isMoving ? ["smooth", "smooth"] : [])])
   })
 
   it.each([
@@ -180,16 +176,16 @@ describe("keepAboveWindow", () => {
   ])("%s", async (_, overflowOfHtml, isBodyScrolled) => {
     document.documentElement.style.overflow = overflowOfHtml
     document.body.style.overflowY = "auto"
-    const scrollBy = vi.fn<(options?: ScrollToOptions | number) => void>()
+    const scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>()
     Object.defineProperties(document.body, {
       scrollHeight: { configurable: true, value: 2000 },
       clientHeight: { configurable: true, value: SCREEN_HEIGHT },
-      scrollBy: { configurable: true, value: scrollBy },
+      scrollTo: { configurable: true, value: scrollTo },
     })
     open()
     await grow()
-    expect(scrollBy).toHaveBeenCalledTimes(isBodyScrolled ? 1 : 0)
-    expect(page.scrollBy).toHaveBeenCalledTimes(isBodyScrolled ? 0 : 1)
+    expect(scrollTo).toHaveBeenCalledTimes(isBodyScrolled ? 1 : 0)
+    expect(page.scrollTo).toHaveBeenCalledTimes(isBodyScrolled ? 0 : 1)
   })
 
   it("leaves the page alone once the window is dragged off the bottom", async () => {
@@ -197,7 +193,7 @@ describe("keepAboveWindow", () => {
     open({ holdsBottomEdge: () => isAtBottom })
     isAtBottom = false
     await grow()
-    expect(page.scrollBy).not.toHaveBeenCalled()
+    expect(page.scrollTo).not.toHaveBeenCalled()
   })
 
   it.each(["touchmove", "wheel"])(
@@ -210,11 +206,11 @@ describe("keepAboveWindow", () => {
       open()
       list.dispatchEvent(new Event(type, { bubbles: true }))
       await grow()
-      expect(page.scrollBy).toHaveBeenCalledOnce()
+      expect(page.scrollTo).toHaveBeenCalledOnce()
 
       paragraph.dispatchEvent(new Event(type, { bubbles: true }))
       await grow()
-      expect(page.scrollBy).toHaveBeenCalledOnce()
+      expect(page.scrollTo).toHaveBeenCalledOnce()
     },
   )
 
@@ -222,11 +218,11 @@ describe("keepAboveWindow", () => {
     open()
     keyboard.isUp = true
     await grow()
-    expect(page.scrollBy).not.toHaveBeenCalled()
+    expect(page.scrollTo).not.toHaveBeenCalled()
 
     keyboard.isUp = false
     window.visualViewport!.dispatchEvent(new Event("resize"))
     await Promise.resolve()
-    expect(page.scrollBy).toHaveBeenCalledOnce()
+    expect(page.scrollTo).toHaveBeenCalledOnce()
   })
 })
