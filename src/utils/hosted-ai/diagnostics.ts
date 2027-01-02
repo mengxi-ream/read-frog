@@ -102,7 +102,9 @@ export async function buildHostedAiDiagnostics(
     const sentChars =
       trimmedInstructionChars(request.instructions ?? "") + (request.prompt ?? "").trim().length
     const metaSchema =
-      feature === "pdfTranslation" || feature === "mangaTranslation"
+      feature === "pdfTranslation" ||
+      feature === "mangaTranslation" ||
+      feature === "imageTranslation"
         ? undefined
         : HOSTED_AI_REQUEST_META_SCHEMAS[feature]
     const parsedMeta = metaSchema?.safeParse(meta)

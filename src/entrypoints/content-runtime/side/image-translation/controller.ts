@@ -1,6 +1,7 @@
 import type { MangaUsage } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { MangaDialog } from "../manga/controller"
+import type { Original } from "../original"
 import type { PictureGate } from "./gate"
 import type { PreparedPicture } from "./render"
 import type { PictureAnswer } from "./run"
@@ -15,6 +16,7 @@ import type {
 } from "@/utils/image-translation/contract"
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { storage } from "#imports"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -110,7 +112,7 @@ export interface PictureView {
   slot: HTMLElement
   bar: PictureBar
   barOut: boolean
-  peeking: boolean
+  original: Original
   /** The picture has no room for the buttons' names. */
   narrow: boolean
 }
@@ -128,6 +130,8 @@ export interface PicturePassages {
   /** Where its bar is. */
   slot: HTMLElement
   texts: readonly ImageText[]
+  /** Which way the translations run. */
+  dir: "ltr" | "rtl"
   /** The one with a frame around it in the picture, and that frame. */
   picked: ImageText | null
   mark: HTMLElement
@@ -135,6 +139,11 @@ export interface PicturePassages {
 
 export interface PictureSnapshot {
   pictures: readonly PictureView[]
+  /**
+   * A picture has a translation, be it while another is made, after that failed, or while the
+   * original shows: the shortcut is bound on it, and a hold ends as it turns false.
+   */
+  isTranslated: boolean
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
   /** What all but the bars is drawn in; null until any of it is wanted, and after a reset. */
@@ -180,7 +189,8 @@ interface Picture {
   lastKind: ImageTranslationKind
   near: boolean
   hovered: boolean
-  peeking: boolean
+  /** The reader turned it back to the original. */
+  keepsOriginal: boolean
   doneAt: number
 }
 
@@ -242,6 +252,7 @@ export class PictureController {
   /** The passage whose original the last press closed: the click that comes of it isn't another. */
   private pressClosed: ImageText | null = null
   private surface: Surface | null = null
+  private originalsHeld = false
 
   private watching: AbortController | null = null
   private nearObserver: IntersectionObserver | null = null
@@ -277,6 +288,7 @@ export class PictureController {
       id: picture.id,
       slot: picture.overlay.barSlot,
       texts: picture.shown?.result.type === "translated" ? picture.shown.result.texts : [],
+      dir: getLanguageDirection(this.targetLanguage),
       picked,
       mark: picture.overlay.passageMark,
     })
@@ -284,10 +296,18 @@ export class PictureController {
       pictures: [...this.pictures.values()].flatMap((picture) => {
         const bar = barOf(picture)
         if (!bar) return []
-        const { id, overlay, peeking, image } = picture
+        const { id, overlay, image } = picture
         const narrow = image.getBoundingClientRect().width < NARROW_PX
-        return { id, slot: overlay.barSlot, bar, barOut: this.isBarOut(picture), peeking, narrow }
+        return {
+          id,
+          slot: overlay.barSlot,
+          bar,
+          barOut: this.isBarOut(picture),
+          original: this.originalOf(picture),
+          narrow,
+        }
       }),
+      isTranslated: [...this.pictures.values()].some(({ shown }) => shown !== null),
       hasButtons: this.hasButtons,
       surface: this.surface,
       plan: this.plan,
@@ -377,7 +397,6 @@ export class PictureController {
     return (
       isPhoneOrTabletBrowser() ||
       picture.hovered ||
-      picture.peeking ||
       this.list?.picture === picture ||
       Date.now() - picture.doneAt < JUST_DONE_MS
     )
@@ -442,7 +461,7 @@ export class PictureController {
       lastKind: "standard",
       near: true,
       hovered: true,
-      peeking: false,
+      keepsOriginal: false,
       doneAt: 0,
     }
     this.pictures.set(image, picture)
@@ -578,6 +597,7 @@ export class PictureController {
     if (picture.run?.kind === kind) return
     if (picture.shown?.kind === kind && !picture.run) {
       this.setNote(picture, null)
+      this.keepOriginal(picture.id, false)
       this.emit()
       return
     }
@@ -672,7 +692,8 @@ export class PictureController {
     picture.shown = { kind: run.kind, result, prepared }
     picture.doneAt = Date.now()
     this.closePassages(picture)
-    picture.overlay.setPeeking(false)
+    picture.keepsOriginal = false
+    picture.overlay.showOriginal(this.originalsHeld)
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
     // Nothing is written on it: the list is all there is to see.
@@ -789,12 +810,27 @@ export class PictureController {
     this.emit()
   }
 
-  peek(id: string, on: boolean) {
+  /** The bar's eye: the site's own picture shows until the reader wants the translation back. */
+  keepOriginal(id: string, keep: boolean) {
     const picture = this.find(id)
-    if (!picture || picture.peeking === on) return
-    picture.peeking = on
-    picture.overlay.setPeeking(on)
+    if (!picture || picture.keepsOriginal === keep) return
+    picture.keepsOriginal = keep
+    picture.overlay.showOriginal(this.originalOf(picture) !== null)
     this.emit()
+  }
+
+  /** While the shortcut is held, every picture shows as the site has it. */
+  holdOriginals = (held: boolean) => {
+    this.originalsHeld = held
+    for (const picture of this.pictures.values()) {
+      picture.overlay.showOriginal(this.originalOf(picture) !== null)
+    }
+    this.emit()
+  }
+
+  private originalOf({ keepsOriginal }: Picture): Original {
+    if (keepsOriginal) return "kept"
+    return this.originalsHeld ? "held" : null
   }
 
   private async showNoticeOnce() {
@@ -944,8 +980,8 @@ export class PictureController {
 
   private passageUnder(point: Point) {
     for (const picture of this.pictures.values()) {
-      const { shown, overlay, image, peeking, near } = picture
-      if (shown?.kind !== "standard" || peeking || !near) continue
+      const { shown, overlay, image, near } = picture
+      if (shown?.kind !== "standard" || this.originalOf(picture) || !near) continue
       const place = overlay.toPicture(point)
       const text = place && passageAt(shown.prepared, place)
       if (text && isClickOn(image, point)) return { picture, text }

@@ -90,6 +90,7 @@ sidePanel:
     stop: "停止"
     retry: "重试"
     stopped: "你停止了这个回答"
+    scrollLeft: "向左滚动"
     scrollRight: "向右滚动"
     plusMenu: "图片和联网"
     model: "模型"
@@ -626,6 +627,7 @@ options:
         languageDetection: 语言检测
         pdfTranslation: PDF 翻译
         mangaTranslation: 漫画翻译
+        imageTranslation: 图片翻译
         chat: 对话
     sponsorCta: 获取高速性价比 AI
     sponsorCtaIfapi: 首充加赠 10%，优惠码 READFROG
@@ -1035,6 +1037,9 @@ options:
     subtitlesToggle:
       title: 字幕翻译
       description: 打开或关闭视频的翻译字幕。
+    original:
+      title: "按住看原图"
+      description: "按住时，翻译好的漫画和图片都显示原图，松开就回来。"
     nodeTranslation:
       title: 悬停翻译
       description: 悬停或长按段落，只翻译这一段。
@@ -2977,7 +2982,10 @@ manga:
     queued: "排队中 · 约 $1 秒"
     failed: "没翻成"
     retry: "重试"
-    holdToPeek: "按住看原图"
+    original: "看原图"
+    translation: "回到译文"
+    orHold: "或者按住 $1，松开就回来"
+    holdNextTime: "下次按住 $1，松开就回来"
     cancel: "不翻这一页"
     close: "关闭"
     restore: "这一页看原图"

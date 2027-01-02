@@ -50,10 +50,18 @@ export function TruncatedText({ text, className }: { text: string; className?: s
 
   return (
     <Tooltip>
-      <TooltipTrigger render={<span ref={ref} className={cn("block truncate", className)} />}>
+      <TooltipTrigger
+        render={
+          <span ref={ref} dir="auto" className={cn("block w-fit max-w-full truncate", className)} />
+        }
+      >
         {text}
       </TooltipTrigger>
-      {isTruncated && <TooltipContent className="max-w-100 wrap-anywhere">{text}</TooltipContent>}
+      {isTruncated && (
+        <TooltipContent dir="auto" className="max-w-100 wrap-anywhere">
+          {text}
+        </TooltipContent>
+      )}
     </Tooltip>
   )
 }

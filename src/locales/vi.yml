@@ -90,6 +90,7 @@ sidePanel:
     stop: "Dừng"
     retry: "Thử lại"
     stopped: "Bạn đã dừng câu trả lời này"
+    scrollLeft: "Cuộn sang trái"
     scrollRight: "Cuộn sang phải"
     plusMenu: "Hình ảnh và truy cập web"
     model: "Mô hình"
@@ -626,6 +627,7 @@ options:
         languageDetection: Phát hiện ngôn ngữ
         pdfTranslation: Dịch PDF
         mangaTranslation: Dịch manga
+        imageTranslation: Dịch ảnh
         chat: Trò chuyện
     sponsorCta: Nhận AI nhanh, tiết kiệm chi phí
     sponsorCtaIfapi: Tặng thêm 10% với mã READFROG
@@ -1035,6 +1037,9 @@ options:
     subtitlesToggle:
       title: Dịch phụ đề
       description: Bật hoặc tắt phụ đề đã dịch của video.
+    original:
+      title: "Nhấn giữ để xem bản gốc"
+      description: "Trong khi bạn nhấn giữ, các trang manga và hình ảnh đã dịch sẽ hiện bản gốc."
     nodeTranslation:
       title: Dịch khi di chuột
       description: Di chuột hoặc nhấn giữ một đoạn để chỉ dịch đoạn đó.
@@ -2972,7 +2977,10 @@ manga:
     queued: "Đang chờ · khoảng $1 giây"
     failed: "Chưa dịch được"
     retry: "Thử lại"
-    holdToPeek: "Nhấn giữ để xem bản gốc"
+    original: "Xem bản gốc"
+    translation: "Trở lại bản dịch"
+    orHold: "Hoặc nhấn giữ $1, thả ra để trở lại"
+    holdNextTime: "Lần sau, nhấn giữ $1, thả ra để trở lại"
     cancel: "Không dịch trang này"
     close: "Đóng"
     restore: "Xem bản gốc của trang này"

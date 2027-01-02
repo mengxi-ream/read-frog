@@ -27,16 +27,13 @@ function readAsPage(root: Document | ShadowRoot = document): string {
   return [own, ...inside].join(" ")
 }
 
-// The background gets a picture with the reader's cookies, where the page's own copy is refused.
-it.each([
-  ["a computer", false],
-  ["a phone", true],
-])("keeps what a picture says from the page's scripts on %s", async (_name, isPhone) => {
+/** One passage of a picture in its card and in the list, and the menu with the two kinds. */
+async function openPassage(isPhone: boolean, passage: object, dir = "ltr") {
   phoneMock.mockReturnValue(isPhone)
-  const text = { id: 0, source: "A private word", text: "一句私密的话" }
+  const text = { id: 0, ...passage }
   const slot = document.createElement("div")
   document.body.append(slot)
-  const passages = { id: "picture-0", slot, texts: [text], picked: text, mark: slot }
+  const passages = { id: "picture-0", slot, texts: [text], dir, picked: text, mark: slot }
   const surface = createSurface(null, () => {})
   const snapshot = {
     pictures: [],
@@ -58,6 +55,16 @@ it.each([
     expect(surface.root.querySelectorAll("[aria-current]")).toHaveLength(isPhone ? 1 : 0)
     expect(surface.root.querySelector("[role=menuitem]")).not.toBeNull()
   })
+  return { surface, start }
+}
+
+// The background gets a picture with the reader's cookies, where the page's own copy is refused.
+it.each([
+  ["a computer", false],
+  ["a phone", true],
+])("keeps what a picture says from the page's scripts on %s", async (_name, isPhone) => {
+  const text = { source: "A private word", text: "一句私密的话" }
+  const { surface, start } = await openPassage(isPhone, text)
   expect(surface.root.textContent).toContain(text.source)
   for (const word of [text.source, text.text]) expect(readAsPage()).not.toContain(word)
   expect(document.querySelector("[role=menuitem]")).toBeNull()
@@ -75,6 +82,21 @@ it.each([
   expect(surface.root.querySelector("[data-selectable=on]")).toBeNull()
   surface.root.querySelector<HTMLElement>("[role=menuitem]")!.click()
   expect(start).not.toHaveBeenCalled()
+  surface.remove()
+})
+
+it.each([
+  ["a computer", false],
+  ["a phone", true],
+])("runs a translation the way of its language on %s", async (_name, isPhone) => {
+  // By its first letter it would run from left to right.
+  const text = { source: "Buy an iPhone", text: "iPhone للبيع" }
+  const { surface } = await openPassage(isPhone, text, "rtl")
+  const spans = [...surface.root.querySelectorAll("span")]
+  const dirsOf = (words: string) =>
+    spans.filter(({ textContent }) => textContent === words).map(({ dir }) => dir)
+  expect(dirsOf(text.text)).toEqual(["rtl", "rtl"])
+  expect(dirsOf(text.source)).toEqual(["auto", "auto"])
   surface.remove()
 })
 

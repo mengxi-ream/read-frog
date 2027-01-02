@@ -1,6 +1,11 @@
+import type { DirectionAround } from "../translation-attributes"
 import type { Config } from "@/types/config/config"
 import type { TransNode } from "@/types/dom"
-import { CONTENT_WRAPPER_CLASS, TRANSLATION_ONLY_ATTRIBUTE } from "../../../constants/dom-labels"
+import {
+  ALIGN_START_ATTRIBUTE,
+  CONTENT_WRAPPER_CLASS,
+  TRANSLATION_ONLY_ATTRIBUTE,
+} from "../../../constants/dom-labels"
 import { isHTMLElement, isTextNode } from "../../dom/filter"
 import {
   dropTranslationOnlySwapRecords,
@@ -339,6 +344,7 @@ export function applyInPlaceTextSwap(
   walkId: string,
   config: Config,
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
+  directionAround: DirectionAround,
 ): void {
   const items: TranslationOnlySwapItem[] = []
   for (const { node, translatedValue } of plan.pairs) {
@@ -367,7 +373,7 @@ export function applyInPlaceTextSwap(
   }
   refreshTranslationOnlySwapRecordExpectedText(record)
 
-  const state = ensureTranslationOnlyAnchorState(anchor, config, getAnchorState)
+  const state = ensureTranslationOnlyAnchorState(anchor, config, getAnchorState, directionAround)
   // A retranslation pass replaces its run's previous record — appending would
   // leave a dead record whose stale references keep flagging the anchor as
   // host-changed.
@@ -390,9 +396,17 @@ export function ensureTranslationOnlyAnchorState(
   anchor: HTMLElement,
   config: Config,
   getAnchorState: (anchor: HTMLElement) => TranslationOnlyAnchorState | undefined,
+  directionAround: DirectionAround,
 ): TranslationOnlyAnchorState {
   const existingState = getAnchorState(anchor)
-  if (existingState) return existingState
+  if (existingState) {
+    // One text that is too long for its line moves the whole element, whichever comes first.
+    if (directionAround.alignStart && !existingState.directionAround?.alignStart) {
+      existingState.directionAround = directionAround
+      anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
+    }
+    return existingState
+  }
 
   const attributeAdjustments = [
     {
@@ -401,10 +415,17 @@ export function ensureTranslationOnlyAnchorState(
     },
     { name: "dir", previousValue: anchor.getAttribute("dir") },
     { name: "lang", previousValue: anchor.getAttribute("lang") },
+    { name: ALIGN_START_ATTRIBUTE, previousValue: anchor.getAttribute(ALIGN_START_ATTRIBUTE) },
   ]
   anchor.setAttribute(TRANSLATION_ONLY_ATTRIBUTE, "")
   setTranslationDirAndLang(anchor, config)
-  const state: TranslationOnlyAnchorState = { anchor, attributeAdjustments, swaps: [] }
+  if (directionAround.alignStart) anchor.setAttribute(ALIGN_START_ATTRIBUTE, "")
+  const state: TranslationOnlyAnchorState = {
+    anchor,
+    attributeAdjustments,
+    directionAround,
+    swaps: [],
+  }
   registerTranslationOnlyAnchorState(state)
   return state
 }

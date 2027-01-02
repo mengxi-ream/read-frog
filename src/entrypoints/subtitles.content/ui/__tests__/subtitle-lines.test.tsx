@@ -4,7 +4,12 @@ import { act, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { currentSubtitleAtom, currentTimeMsAtom, sourceTrackAtom } from "../../atoms"
+import {
+  currentSubtitleAtom,
+  currentTimeMsAtom,
+  sourceLanguageAtom,
+  sourceTrackAtom,
+} from "../../atoms"
 import { MainSubtitle, TranslationSubtitle } from "../subtitle-lines"
 
 const mockedAtoms = vi.hoisted(() => ({
@@ -87,17 +92,25 @@ describe("subtitle lines", () => {
     expect(line).toHaveAttribute("lang", "ar")
   })
 
-  it("keeps main subtitle line without forced dir/lang attributes", () => {
+  // By its language where that is known: a line may open with a word of another,
+  // as an Arabic one with "iPhone".
+  it.each([
+    ["ar", "rtl"],
+    ["en", "ltr"],
+    [null, "auto"],
+  ] as const)("runs the captions of a track in %s %s", (language, direction) => {
     const store = createStoreWithLanguage("en")
+    store.set(sourceLanguageAtom, language)
 
     render(
       <Provider store={store}>
-        <MainSubtitle content="Hello world" />
+        <MainSubtitle content="iPhone 17 Pro" />
       </Provider>,
     )
 
-    const line = screen.getByText("Hello world")
-    expect(line).not.toHaveAttribute("dir")
+    const line = screen.getByText("iPhone 17 Pro")
+    expect(line).toHaveAttribute("dir", direction)
+    // It would change the font in some languages.
     expect(line).not.toHaveAttribute("lang")
   })
 
