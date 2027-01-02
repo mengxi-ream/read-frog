@@ -112,6 +112,11 @@ const PROBE = [0, 0, 300, 150] as const
 /** One opaque colour: it goes along with a work canvas, to hide what that one is drawn over. */
 const PAPER: Source = { id: -1, url: null, blob: null }
 
+/** Whether more than paper is drawn. */
+function hasPicture(draws: readonly Draw[]): boolean {
+  return draws.some(({ source }) => source !== PAPER)
+}
+
 /** What makes a path something else than the one box that `rect` made of it. */
 const OTHER_SHAPES = ["lineTo", "arc", "arcTo", "ellipse", "bezierCurveTo", "quadraticCurveTo"]
 
@@ -530,7 +535,7 @@ export function installMangaCanvasRecorder(): void {
    */
   function isOverPage(canvas: RecordedCanvas, { dw, dh }: Draw): boolean {
     const isMost = dw * dh > (canvas.width * canvas.height) / 2
-    return isMost && recordingOf(canvas).draws.some(({ source }) => source !== PAPER)
+    return isMost && hasPicture(recordingOf(canvas).draws)
   }
 
   /**
@@ -558,7 +563,7 @@ export function installMangaCanvasRecorder(): void {
     recording.draws = draws
     recording.picture = undefined
     if (!(canvas instanceof HTMLCanvasElement)) return
-    if (draws.length > 0) hurried.delete(canvas)
+    if (hasPicture(draws)) hurried.delete(canvas)
     recording.drawnAt = performance.now()
     if (recording.timer !== undefined) return
     recording.beganAt = recording.drawnAt
@@ -705,7 +710,7 @@ export function installMangaCanvasRecorder(): void {
    * its own observers of the canvas, or of a box around it alone, are told that it did.
    */
   function hurry(canvas: HTMLCanvasElement) {
-    if (recordings.get(canvas)?.draws.some(({ source }) => source !== PAPER)) return
+    if (hasPicture(recordings.get(canvas)?.draws ?? [])) return
     const boxes: Element[] = []
     for (let box: Element | null = canvas; box; box = box.parentElement) {
       if (box.querySelectorAll("canvas").length > 1) break

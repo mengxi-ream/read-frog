@@ -1050,6 +1050,12 @@ describe("a canvas its reader draws once the window is near it", () => {
     hurryPictures(canvas)
     expect(told).toHaveLength(1)
 
+    // White, until its page is there.
+    contextOf(canvas).fillStyle = "#ffffff"
+    contextOf(canvas).fillRect(0, 0, 800, 1200)
+    hurryPictures(canvas)
+    expect(told).toHaveLength(1)
+
     draw(canvas, picture("p1.jpg"), 0, 0)
     hurryPictures(canvas)
     expect(told).toHaveLength(1)
