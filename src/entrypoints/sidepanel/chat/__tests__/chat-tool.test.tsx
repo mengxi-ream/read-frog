@@ -42,6 +42,7 @@ vi.mock("@/utils/atoms/config", async () => {
   return {
     configFieldsAtomMap: {
       chat: atom(null, async (_get, _set, update: unknown) => await mocks.writeChat(update)),
+      language: atom(DEFAULT_CONFIG.language),
       selectionToolbar: atom(DEFAULT_CONFIG.selectionToolbar),
     },
   }

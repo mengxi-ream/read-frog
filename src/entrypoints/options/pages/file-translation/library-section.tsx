@@ -98,9 +98,17 @@ function BookRow({ book }: { book: EbookListItem }) {
         <Cover book={book} />
       </ItemMedia>
       <ItemContent className="min-w-0">
-        <ItemTitle className="w-full truncate">{book.title}</ItemTitle>
+        <ItemTitle dir="auto" className="max-w-full truncate">
+          {book.title}
+        </ItemTitle>
         <ItemDescription className="truncate">
-          {[book.author, progress].filter(Boolean).join(" · ")}
+          {book.author && (
+            <>
+              <bdi>{book.author}</bdi>
+              {" · "}
+            </>
+          )}
+          {progress}
         </ItemDescription>
       </ItemContent>
     </Item>

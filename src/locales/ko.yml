@@ -90,6 +90,7 @@ sidePanel:
     stop: "중지"
     retry: "다시 시도"
     stopped: "이 답변을 중지했습니다"
+    scrollLeft: "왼쪽으로 스크롤"
     scrollRight: "오른쪽으로 스크롤"
     plusMenu: "이미지 및 웹 액세스"
     model: "모델"
@@ -626,6 +627,7 @@ options:
         languageDetection: 언어 감지
         pdfTranslation: PDF 번역
         mangaTranslation: 만화 번역
+        imageTranslation: 이미지 번역
         chat: 채팅
     sponsorCta: 빠르고 가성비 좋은 AI 받기
     sponsorCtaIfapi: 첫 충전 +10% · 코드 READFROG

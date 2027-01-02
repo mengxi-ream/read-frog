@@ -90,6 +90,7 @@ sidePanel:
     stop: "Durdur"
     retry: "Tekrar dene"
     stopped: "Bu yanıtı durdurdunuz"
+    scrollLeft: "Sola kaydır"
     scrollRight: "Sağa kaydır"
     plusMenu: "Görseller ve web erişimi"
     model: "Model"
@@ -626,6 +627,7 @@ options:
         languageDetection: Dil algılama
         pdfTranslation: PDF çevirisi
         mangaTranslation: Manga çevirisi
+        imageTranslation: Resim çevirisi
         chat: Sohbet
     sponsorCta: Hızlı ve uygun maliyetli yapay zekâ al
     sponsorCtaIfapi: READFROG koduyla +%10 bakiye
