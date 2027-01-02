@@ -201,7 +201,7 @@ export class SegmentationPipeline {
     // the video regardless of how far playback has actually reached, which
     // eagerly sends the entire remaining video to the AI segmentation model.
     // Chunks further ahead are picked up later, once playback advances and the
-    // translation coordinator restarts the pipeline.
+    // translation coordinator or `followPlayback` restarts the pipeline.
     const lookAheadMs = effectiveLookAheadMs(
       PROCESS_LOOK_AHEAD_MS,
       this.getVideoElement()?.playbackRate,

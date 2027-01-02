@@ -175,7 +175,8 @@ async function findSecondLanguage(
   await pause()
 
   // It is believed only when all the pieces that fit it better, read as one text, are clearly in it
-  // too, and when they do not outweigh the first language, which was read from longer text.
+  // too, and the rest is still a full version of the text: the first language was read from longer
+  // stretches.
   const pieces = fits.filter(({ part, ranking }) => {
     const both = among.has(second) ? ranking : rankLanguages(part.text, [first, second])
     return (both.get(second) ?? 0) > (both.get(first) ?? 0)
@@ -196,7 +197,7 @@ async function nameSharedLetters(
   const declaredHere =
     declared && canBeWrittenIn(declared.language, system) ? declared.language : null
   const total = getTotalWeight(parts)
-  // Too little text to speak against the label, and none at all to name without one.
+  // Too little text to speak against the label, or to be named without one.
   if (total < MIN_LETTERS_TO_NAME) return new Map(declaredHere ? [[declaredHere, total]] : [])
 
   const candidates = await sampleLanguages(parts, pause)
@@ -266,7 +267,7 @@ export async function profileLanguages(
     }
   }
 
-  // No text, or too little to name, speaks against the label.
+  // There is no text to speak against the label, or too little to name.
   if (weights.size === 0 && declared) addWeight(weights, declared.language, 1)
 
   const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0)

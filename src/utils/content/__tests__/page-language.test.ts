@@ -123,7 +123,7 @@ describe("detectPageLanguages", () => {
     expect(await getPageLanguage()).toBe("ja")
   })
 
-  // On every page load, so it must cost no layout.
+  // On every page load, so it must not make the browser work out styles or layout.
   it("does not clone the document or read computed styles", async () => {
     setPage(`<article><p>${ENGLISH}</p></article>`)
     const cloneNode = vi.spyOn(Node.prototype, "cloneNode")

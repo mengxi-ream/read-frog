@@ -8,7 +8,7 @@ const CANTONESE = new Set("嘅咗喺唔冇啲嚟佢哋乜嘢咁噉嗰咩啱攞�
 /** Cantonese shows one of its characters at least once in this many. */
 const CANTONESE_EVERY = 25
 
-/** From this many Chinese characters on, Japanese has kana among them. */
+/** With more Chinese characters than this, Japanese has kana among them. */
 const MAX_LENGTH_OF_JAPANESE_WITHOUT_KANA = 11
 
 interface CharacterSets {
@@ -63,7 +63,10 @@ function getCharacterSets(): CharacterSets {
 }
 
 export interface CjkReading {
-  /** True for a text with kana. A kana in Chinese (奈雪の茶) does not make it Japanese. */
+  /**
+   * True for a text with kana, unless as many of its characters are not used in Japanese:
+   * 去喝奈雪の茶吧 is Chinese.
+   */
   isJapanese: boolean
   /** Otherwise, every Chinese it can be read as. 其他 is the same in Simplified and Traditional. */
   chinese: LanguageTag[]

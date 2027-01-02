@@ -31,8 +31,8 @@ const UNREAD_TAGS = new Set([...DONT_WALK_AND_TRANSLATE_TAGS, "CODE", "IFRAME", 
 // PRE mostly holds code, but all the text of a text/plain page is in one.
 const OUTSIDE_MAIN_TAGS = new Set(["HEADER", "FOOTER", "NAV", "PRE"])
 
-// Any other element ends a block of text. Told by the tag: computed styles would cost every page a
-// layout.
+// Any other element ends a block of text. Told by the tag: reading computed styles would make every
+// page work them out once more.
 const INLINE_TAGS = new Set([
   "A",
   "ABBR",

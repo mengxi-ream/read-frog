@@ -187,7 +187,7 @@ export class SubtitlesStarter {
         (await this.session.canReadLoadedCaptions(analyticsConfig)) === this.session.isPassthrough
 
       if (canResume) {
-        // Translated sessions create a coordinator; passthrough sessions only cache rendered fragments.
+        // Only a translated session has a coordinator.
         if (this.session.translationCoordinator) {
           // A setting changed while subtitles were off, such as the provider, reached no watcher.
           if (analyticsConfig) {

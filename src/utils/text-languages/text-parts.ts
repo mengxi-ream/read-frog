@@ -26,7 +26,7 @@ export const MIN_WORDS_OF_A_LANGUAGE = 3
 const NOT_LANGUAGE =
   /https?:\/\/[!-~]+|\bwww\.[!-~]+|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\p{Script=Latin}\p{Lm}\p{N}])[\p{Script=Latin}\p{Lm}\p{N}]+(?:[._/\\][\p{Script=Latin}\p{Lm}\p{N}]+){2,}|\b[a-z]+(?:[A-Z][a-z]+)+\b|\b[A-Za-z0-9]*_\w*/gu
 
-// Ends a run of Latin letters: in "Nginx、MySQL、Redis" the three names are three runs, no phrase.
+// Ends a run in another script: in "Nginx、MySQL、Redis" the three names are three runs, no phrase.
 const CJK_PUNCTUATION = /[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u30FB]/u
 
 // Accents, vowel signs and the like: they belong to the letter before them.

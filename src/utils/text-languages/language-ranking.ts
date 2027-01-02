@@ -22,7 +22,7 @@ const REFERENCE_LENGTH = 200
 /** Up to this distance a language is as good an answer as the best one. */
 const CLOSE_DISTANCE = 0.05
 
-/** From this distance on the text is clearly not in the language. */
+/** Beyond this distance the text is clearly not in the language. */
 const FAR_DISTANCE = 0.1
 
 let francCodes: Map<LanguageTag, string[]> | undefined
