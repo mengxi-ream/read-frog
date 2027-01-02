@@ -19,6 +19,8 @@ import { drawPictureBand, fitPicture } from "./render"
 const EDGE_PX = 4
 /** A bar that goes in fades for this long (ui/picture-bars.tsx), and comes back for the pointer. */
 const FADE_MS = 300
+/** The frames light up after the reader saw the translation, and so much later at its right edge. */
+const FLASH = { after: 300, across: 500 }
 
 const NO_TRANSFORM = "none"
 
@@ -92,6 +94,8 @@ function isLayered(style: CSSStyleDeclaration): boolean {
 export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   /** The frame around the passage the reader picked. */
   readonly passageMark = document.createElement("div")
+  /** The one around the passage under the pointer. */
+  private readonly pointedMark = document.createElement("div")
   private readonly corners = [
     [0, 0],
     [100, 0],
@@ -102,7 +106,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     return corner
   })
   private current: PreparedPicture | null = null
-  private passage: PassageBox | null = null
+  private flash: HTMLElement | null = null
   private isInTurned = false
   private layering = ""
   /** `layerDepth` as the drawing's place was chosen. */
@@ -118,6 +122,8 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     super(image, (over) => isShade(over, image), null, drawPictureBand)
     this.bar.frame.classList.add("rf-wide-bar")
     this.passageMark.className = "rf-passage"
+    this.pointedMark.className = "rf-passage rf-pointed"
+    this.pointedMark.toggleAttribute("data-idle", true)
     this.bands.append(...this.corners)
   }
 
@@ -128,6 +134,9 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
 
   override setResult(prepared: PreparedPicture | null) {
     this.current = prepared
+    this.pointedMark.remove()
+    this.flash?.remove()
+    this.flash = null
     super.setResult(prepared)
   }
 
@@ -151,17 +160,55 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   }
 
   markPassage(passage: PassageBox | null) {
-    this.passage = passage
-    this.placeMark()
+    if (passage) this.putMark(this.passageMark, passage)
+    else this.passageMark.remove()
   }
 
-  private placeMark() {
-    const { passage, current, passageMark } = this
-    if (!passage || !current) {
-      passageMark.remove()
-      return
+  /** `isPicked`: it has the other frame, and two over each other would be darker. */
+  pointAt(passage: PassageBox | null, isPicked = false) {
+    const { pointedMark } = this
+    pointedMark.toggleAttribute("data-idle", !passage)
+    // It fades out where it was, and as it was.
+    if (!passage) return
+    pointedMark.toggleAttribute("data-picked", isPicked)
+    this.putMark(pointedMark, passage)
+  }
+
+  /** Whether enough of the picture is in the window to see what happens on it. */
+  get isInView(): boolean {
+    const { innerWidth: width, innerHeight: height } = window
+    const rect = this.screenRect
+    const seen = rect && sharedBox([rect, { left: 0, top: 0, width, height }])
+    return !!seen && seen.height >= Math.min(rect.height, height) / 2
+  }
+
+  /** Lights a frame around each passage once, from the left to the right. */
+  flashPassages(passages: readonly PassageBox[]) {
+    const { current } = this
+    this.flash?.remove()
+    this.flash = null
+    if (!current || passages.length === 0) return
+    const flash = document.createElement("div")
+    flash.className = "rf-flash"
+    let left = passages.length
+    for (const passage of passages) {
+      const mark = document.createElement("div")
+      mark.className = "rf-passage"
+      const delay = FLASH.after + (passage.cx / current.width) * FLASH.across
+      mark.style.animationDelay = `${Math.round(delay)}ms`
+      this.putMark(mark, passage, flash)
     }
-    const { style } = passageMark
+    flash.addEventListener("animationend", () => {
+      if (--left === 0) flash.remove()
+    })
+    this.flash = flash
+    this.bands.append(flash)
+  }
+
+  private putMark(mark: HTMLElement, passage: PassageBox, parent = this.bands) {
+    const { current } = this
+    if (!current) return
+    const { style } = mark
     const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
     style.left = percent(passage.cx + passage.left, current.width)
     style.top = percent(passage.cy + passage.top, current.height)
@@ -171,7 +218,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     const originY = percent(-passage.top, passage.bottom - passage.top)
     style.transformOrigin = `${originX} ${originY}`
     style.transform = passage.angle ? `rotate(${passage.angle}deg)` : ""
-    if (!passageMark.isConnected) this.bands.append(passageMark)
+    if (mark.parentNode !== parent) parent.append(mark)
   }
 
   protected override paint() {

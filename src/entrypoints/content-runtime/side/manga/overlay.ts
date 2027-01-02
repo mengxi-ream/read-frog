@@ -147,6 +147,25 @@ const HOST_CSS = `
   background: color-mix(in oklab, var(--rf-accent) 10%, transparent);
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--rf-accent) 60%, transparent);
 }
+.rf-passage.rf-pointed {
+  transition: opacity 120ms ease-out;
+}
+.rf-passage.rf-pointed[data-idle] {
+  opacity: 0;
+}
+.rf-passage.rf-pointed[data-picked] {
+  visibility: hidden;
+}
+.rf-flash > .rf-passage {
+  animation: rf-flash 900ms ease-in-out both;
+}
+.rf-bands[data-original] > .rf-flash {
+  visibility: hidden;
+}
+@keyframes rf-flash {
+  0%, 100% { opacity: 0; }
+  30%, 60% { opacity: 1; }
+}
 @media print {
   :host {
     display: none !important;

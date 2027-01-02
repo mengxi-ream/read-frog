@@ -23,6 +23,9 @@ const {
   pointerMock,
   buyableMock,
   showOriginalMock,
+  pointAtMock,
+  flashMock,
+  inViewMock,
 } = vi.hoisted(() => ({
   translateMock:
     vi.fn<
@@ -46,6 +49,10 @@ const {
   /** Whether the account can buy credit. */
   buyableMock: vi.fn<() => Promise<boolean>>(),
   showOriginalMock: vi.fn<(original: boolean) => void>(),
+  pointAtMock: vi.fn<(passage: object | null, isPicked: boolean) => void>(),
+  flashMock: vi.fn<(passages: readonly object[]) => void>(),
+  /** Whether the reader sees the picture. */
+  inViewMock: vi.fn<() => boolean>(),
 }))
 
 vi.mock("../run", () => ({ translateImage: translateMock }))
@@ -71,6 +78,12 @@ vi.mock("../overlay", () => ({
     setBar = () => {}
     showOriginal = showOriginalMock
     markPassage = () => {}
+    pointAt = pointAtMock
+    flashPassages = flashMock
+    get isInView() {
+      return inViewMock()
+    }
+    followScroll = () => {}
     destroy = () => {}
     trail = () => false
     toPicture = placeMock
@@ -175,6 +188,9 @@ beforeEach(() => {
   holdsMock.mockReset().mockReturnValue(true)
   pointerMock.mockReset().mockReturnValue(null)
   buyableMock.mockReset().mockResolvedValue(true)
+  pointAtMock.mockReset()
+  flashMock.mockReset()
+  inViewMock.mockReset().mockReturnValue(true)
   planMock.mockReset().mockImplementation(async () => ({ plan: "ultra", askedAt: Date.now() }))
   controller = newController()
 })
@@ -605,6 +621,107 @@ describe("a click on a translated picture", () => {
     clickOnMock.mockReturnValue(false)
     expect(click(100, 100).defaultPrevented).toBe(false)
     expect(siteClick).toHaveBeenCalledOnce()
+  })
+})
+
+describe("the pointer on a translated picture", () => {
+  /** What shows a hand now. */
+  const hands = new Set<Element>()
+  let image: HTMLImageElement
+
+  const point = (x: number, y: number) =>
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y }))
+  const isFramed = () => pointAtMock.mock.lastCall![0] !== null
+
+  beforeEach(async () => {
+    hands.clear()
+    Element.prototype.animate = function (this: Element) {
+      hands.add(this)
+      return { cancel: () => hands.delete(this) } as unknown as Animation
+    }
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    image = addPicture()
+    document.elementsFromPoint = () => [image, document.body]
+    controller.start(image, "standard", "context_menu")
+    await settle()
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "animate")
+  })
+
+  it("shows a hand and a frame just where a click opens the original", () => {
+    point(100, 100)
+    expect([isFramed(), [...hands]]).toEqual([true, [image]])
+    point(300, 200)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+
+    clickOnMock.mockReturnValue(false)
+    point(100, 100)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+  })
+
+  it("shows neither while the original does, nor while the reader picks a picture", () => {
+    point(100, 100)
+    controller.holdOriginals(true)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+    controller.holdOriginals(false)
+    expect([isFramed(), hands.size]).toEqual([true, 1])
+    controller.togglePicking("popup")
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+  })
+
+  it("has the hand on what the site has on top there, and on nothing else", () => {
+    point(100, 100)
+    const link = document.createElement("a")
+    document.body.append(link)
+    document.elementsFromPoint = () => [link, image, document.body]
+    point(101, 100)
+    expect([...hands]).toEqual([link])
+  })
+
+  it("leaves no frame where it went out of the window or into a frame", () => {
+    for (const relatedTarget of [null, document.createElement("iframe")]) {
+      point(100, 100)
+      expect(isFramed()).toBe(true)
+      window.dispatchEvent(new PointerEvent("pointerout", { relatedTarget }))
+      expect([isFramed(), hands.size]).toEqual([false, 0])
+    }
+  })
+
+  it("leaves no hand on the site's picture once its translation is taken off", () => {
+    point(100, 100)
+    controller.restore(controller.getSnapshot().pictures[0]!.id)
+    expect(hands.size).toBe(0)
+  })
+})
+
+describe("the passages light up", () => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  it("once, when the reader gets to see the translation", async () => {
+    inViewMock.mockReturnValue(false)
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    await frame()
+    expect(flashMock).not.toHaveBeenCalled()
+
+    inViewMock.mockReturnValue(true)
+    for (let i = 0; i < 2; i++) {
+      document.dispatchEvent(new Event("scroll"))
+      await frame()
+    }
+    expect(flashMock).toHaveBeenCalledOnce()
+    expect(flashMock.mock.lastCall![0]).toHaveLength(1)
+  })
+
+  it("but not on a picture that was drawn again, which has none", async () => {
+    translateMock.mockResolvedValueOnce(answered(REDRAWN))
+    controller.start(addPicture(), "advanced", "context_menu")
+    await settle()
+    await frame()
+    expect(flashMock).not.toHaveBeenCalled()
   })
 })
 
