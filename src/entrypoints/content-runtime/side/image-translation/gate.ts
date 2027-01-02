@@ -1,7 +1,7 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { PictureController, WayIn } from "./controller"
 import type { Config } from "@/types/config/config"
 import type { Point } from "@/types/dom"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { isFeatureOn } from "@/utils/features"

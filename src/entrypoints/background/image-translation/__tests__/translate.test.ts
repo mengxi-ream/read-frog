@@ -1,4 +1,4 @@
-import type { ImageTranslationInput } from "@/utils/image-translation/contract"
+import type { ImageTranslationInput } from "@read-frog/api-contract"
 import type { ImageTranslationPortRequest } from "@/utils/image-translation/protocol"
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/client"

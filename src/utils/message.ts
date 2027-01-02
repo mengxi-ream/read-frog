@@ -1,4 +1,9 @@
-import type { VocabEvent, VocabJudgeBlock, VocabLang } from "@read-frog/api-contract"
+import type {
+  ImageTranslationKind,
+  VocabEvent,
+  VocabJudgeBlock,
+  VocabLang,
+} from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./difficult-words/frames"
 import type {
@@ -67,7 +72,6 @@ import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { ReadablePage } from "@/utils/html-to-markdown"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
 import type { InPagePopupHostInfo } from "@/utils/in-page-popup"

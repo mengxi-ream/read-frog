@@ -1,17 +1,15 @@
+import type { ImageTranslationInput } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
-import type {
-  ImageTranslationInput,
-  ImageTranslationResult,
-} from "@/utils/image-translation/contract"
 import type {
   ImageTranslationFailure,
   ImageTranslationPortRequest,
+  ImageTranslationResult,
 } from "@/utils/image-translation/protocol"
 import { ORPCError } from "@orpc/client"
 import {
   ImageTranslationPartSchema,
   ImageTranslationPlanRequiredDataSchema,
-} from "@/utils/image-translation/contract"
+} from "@read-frog/api-contract"
 import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { toReadFailure } from "../manga"
@@ -37,16 +35,6 @@ class ImageCallError extends Error {
   constructor(readonly failure: CallFailure) {
     super(`Picture translation failed: ${failure.kind}`)
     this.name = "ImageCallError"
-  }
-}
-
-/** The procedure as `contract.ts` has it: a copy of the package's own, still to be replaced by it. */
-interface ImageTranslationClient {
-  imageTranslation: {
-    translate: (
-      input: ImageTranslationInput,
-      options: { signal: AbortSignal },
-    ) => Promise<AsyncIterable<unknown>>
   }
 }
 
@@ -89,14 +77,15 @@ async function ask(
   const uploadMs = ((input.image?.length ?? 0) / SLOWEST_UPLOAD_BYTES_PER_S) * 1000
   let timer = giveUpIn(uploadMs + TIMEOUT_MS[input.kind])
   try {
-    const client = backgroundOrpcClient as unknown as ImageTranslationClient
-    const stream = await client.imageTranslation.translate(input, {
+    const stream = await backgroundOrpcClient.imageTranslation.translate(input, {
       signal: AbortSignal.any([signal, tooLong.signal]),
     })
     clearTimeout(timer)
     timer = giveUpIn(TIMEOUT_MS[input.kind])
     let result: ImageTranslationResult | undefined
     for await (const raw of stream) {
+      // The client checks nothing at run time, and a newer server may send a type of part this
+      // build doesn't know.
       const part = ImageTranslationPartSchema.safeParse(raw)
       if (!part.success) continue
       if (part.data.type !== "done") result = part.data
