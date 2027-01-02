@@ -14,6 +14,7 @@ import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { getLocalConfig } from "@/utils/config/storage"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   CONTENT_WRAPPER_CLASS,
   REACT_SHADOW_HOST_CLASS,
@@ -109,7 +110,9 @@ import {
 import { removeReactShadowHost } from "@/utils/react-shadow-host/create-shadow-host"
 import { isTranslationCancelledError } from "@/utils/request/cancellation"
 import { createWorkPacer } from "@/utils/scheduler"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { getDocumentSiteRule } from "@/utils/site-rules/effective"
+import { watchTaps } from "./touch-taps"
 
 const log = createLogger("content-runtime/host/translation-control/page-translation")
 
@@ -500,8 +503,6 @@ interface IPageTranslationManager {
 }
 
 export class PageTranslationManager implements IPageTranslationManager {
-  private static readonly MAX_DURATION = 500
-  private static readonly MOVE_THRESHOLD = 30 * 30
   /** Max synchronous passes of the retranslation loop per invocation. */
   private static readonly MAX_REFRESH_PASSES = 3
   /** Rolling budget: at most MAX_PASSES_PER_WINDOW passes per source per window. */
@@ -1156,69 +1157,33 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   registerPageTranslationTriggers(): () => void {
-    let startTime = 0
-    let startTouches: TouchList | null = null
+    if (!isPhoneOrTabletBrowser()) return () => {}
 
-    const reset = () => {
-      startTime = 0
-      startTouches = null
-    }
-
-    const onStart = (e: TouchEvent) => {
-      if (e.touches.length === 4) {
-        startTime = performance.now()
-        startTouches = e.touches
-      } else {
-        reset()
-      }
-    }
-
-    const onMove = (e: TouchEvent) => {
-      if (!startTouches) return
-      if (e.touches.length !== 4) {
-        reset()
+    const toggle = async () => {
+      const config = (await getLocalConfig()) ?? DEFAULT_CONFIG
+      if (
+        !isFeatureOn(config, "pageTranslation") ||
+        config.pageTranslation.gestures.page !== "fourFingerTap"
+      ) {
         return
       }
-
-      for (let i = 0; i < 4; i++) {
-        const dx = e.touches[i]!.clientX - startTouches[i]!.clientX
-        const dy = e.touches[i]!.clientY - startTouches[i]!.clientY
-        if (dx * dx + dy * dy > PageTranslationManager.MOVE_THRESHOLD) {
-          reset()
-          return
-        }
+      if (this.isPageTranslating) {
+        this.stop({ userInitiated: true })
+        return
       }
+      await this.start(
+        createFeatureUsageContext(
+          ANALYTICS_FEATURE.PAGE_TRANSLATION,
+          ANALYTICS_SURFACE.TOUCH_GESTURE,
+        ),
+      )
     }
 
-    const onEnd = () => {
-      if (!startTouches) return
-      if (performance.now() - startTime < PageTranslationManager.MAX_DURATION) {
-        if (this.isPageTranslating) {
-          this.stop({ userInitiated: true })
-        } else {
-          void this.start(
-            createFeatureUsageContext(
-              ANALYTICS_FEATURE.PAGE_TRANSLATION,
-              ANALYTICS_SURFACE.TOUCH_GESTURE,
-            ),
-          )
-        }
-      }
-      reset()
-    }
-
-    document.addEventListener("touchstart", onStart, { passive: true })
-    document.addEventListener("touchmove", onMove, { passive: true })
-    document.addEventListener("touchend", onEnd, { passive: true })
-    document.addEventListener("touchcancel", reset, { passive: true })
-
-    // Teardown: remove all touch listeners
-    return () => {
-      document.removeEventListener("touchstart", onStart)
-      document.removeEventListener("touchmove", onMove)
-      document.removeEventListener("touchend", onEnd)
-      document.removeEventListener("touchcancel", reset)
-    }
+    return watchTaps({
+      onTap: (fingers) => {
+        if (fingers.length === 4) void toggle()
+      },
+    })
   }
 
   private shouldManageDocumentTitle(): boolean {

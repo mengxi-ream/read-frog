@@ -410,7 +410,7 @@ function Assignments({
         <span>{i18n.t("options.apiProviders.featureProviders.title")}</span>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className={cn("flex flex-col gap-3", className)}>{children}</div>
+        <div className={cn("flex flex-col gap-3 touch:pt-3", className)}>{children}</div>
       </CollapsibleContent>
     </Collapsible>
   )

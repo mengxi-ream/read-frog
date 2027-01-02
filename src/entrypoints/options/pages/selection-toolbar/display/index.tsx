@@ -14,11 +14,13 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { usePatternList } from "@/hooks/use-pattern-list"
 import { selectionToolbarPlacementSchema } from "@/types/config/selection-toolbar"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import {
   MAX_SELECTION_OVERLAY_OPACITY,
   MIN_SELECTION_OVERLAY_OPACITY,
 } from "@/utils/constants/selection"
 import { i18n } from "@/utils/i18n"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
 import { PatternsTable } from "../../../components/patterns-table"
@@ -30,17 +32,11 @@ import { PatternsTable } from "../../../components/patterns-table"
  */
 export function DisplaySection() {
   const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
-  const { disabledSelectionToolbarPatterns } = selectionToolbar
+  const [{ visible, hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.selectionToolbar)
 
-  const { addPattern, removePattern } = usePatternList(
-    disabledSelectionToolbarPatterns,
-    (nextPatterns) => {
-      void setSelectionToolbar({
-        ...selectionToolbar,
-        disabledSelectionToolbarPatterns: nextPatterns,
-      })
-    },
-  )
+  const { addPattern, removePattern } = usePatternList(hiddenSites, (nextPatterns) => {
+    void setVisibility({ hiddenSites: nextPatterns })
+  })
 
   return (
     <ConfigSection
@@ -54,24 +50,27 @@ export function DisplaySection() {
       >
         <Switch
           aria-label={i18n.t("options.selectionToolbar.display.visible.title")}
-          checked={selectionToolbar.visible}
-          onCheckedChange={(visible) => {
-            void setSelectionToolbar({ visible })
+          checked={visible}
+          onCheckedChange={(checked) => {
+            void setVisibility({ visible: checked })
           }}
         />
       </ConfigItem>
-      <ConfigItem
-        id="selection-toolbar-placement"
-        title={i18n.t("options.selectionToolbar.display.placement.title")}
-        description={i18n.t("options.selectionToolbar.display.placement.description")}
-      >
-        <PlacementSelect
-          value={selectionToolbar.placement}
-          onValueChange={(placement) => {
-            void setSelectionToolbar({ placement })
-          }}
-        />
-      </ConfigItem>
+      {/* On a phone the toolbar finds its own place (getPhoneToolbarPosition). */}
+      {!isPhoneOrTabletBrowser() && (
+        <ConfigItem
+          id="selection-toolbar-placement"
+          title={i18n.t("options.selectionToolbar.display.placement.title")}
+          description={i18n.t("options.selectionToolbar.display.placement.description")}
+        >
+          <PlacementSelect
+            value={selectionToolbar.placement}
+            onValueChange={(placement) => {
+              void setSelectionToolbar({ placement })
+            }}
+          />
+        </ConfigItem>
+      )}
       <ConfigItem
         id="selection-toolbar-opacity"
         title={i18n.t("options.selectionToolbar.display.opacity.title")}
@@ -91,7 +90,7 @@ export function DisplaySection() {
         description={i18n.t("options.selectionToolbar.display.disabledSites.description")}
       >
         <PatternsTable
-          patterns={disabledSelectionToolbarPatterns}
+          patterns={hiddenSites}
           onAddPattern={addPattern}
           onRemovePattern={removePattern}
           placeholderText={i18n.t("options.selectionToolbar.display.disabledSites.enterUrlPattern")}

@@ -16,8 +16,12 @@ export {
 export { translateWalkedElement } from "./core/translation-walker"
 export { removeAllTranslatedWrapperNodes } from "./dom/translation-cleanup"
 
-// High-level orchestration function
-export async function removeOrShowNodeTranslation(node: Element, config: Config): Promise<boolean> {
+/** With `only`, just the run of the node's text that holds it, and not the blocks beside that. */
+export async function removeOrShowNodeTranslation(
+  node: Element,
+  config: Config,
+  only?: Node,
+): Promise<boolean> {
   if (!isHTMLElement(node)) return false
 
   const id = getRandomUUID()
@@ -47,6 +51,7 @@ export async function removeOrShowNodeTranslation(node: Element, config: Config)
       undefined,
       undefined,
       config.pageTranslation.node.forceRetranslation,
+      only,
     )
   } finally {
     await releaseSiteRuleCSS()

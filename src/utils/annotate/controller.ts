@@ -51,7 +51,7 @@ interface BlockState {
   glossFits: boolean
   /** The elements carrying a line-height rung one of the block's annotations needed. */
   leadingOwners: Set<Element>
-  /** The shadow root the block sits in, which has the styles adopted for it. */
+  /** The shadow root the block sits in, which has been given the styles. */
   shadowRoot: ShadowRoot | null
 }
 
@@ -133,6 +133,13 @@ export class AnnotationController {
     const { block, start, end } = found.place
     if (this.registry.overlapping(block, start, end).length > 0) return null
     return this.add(found.place, "page", gloss)
+  }
+
+  isAnnotated(range: Range): boolean {
+    const found = this.findPlace(range)
+    if (!found.ok) return false
+    const { block, start, end } = found.place
+    return this.registry.overlapping(block, start, end).length > 0
   }
 
   private findPlace(

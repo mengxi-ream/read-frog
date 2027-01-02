@@ -75,14 +75,15 @@ export function getSelectionToolbarItems(config: Config): SelectionToolbarItem[]
   })
 }
 
-// The "more" menu's last row, which adds a custom action, is there while
-// custom actions are.
+// The "more" menu's row that adds a custom action is there while custom actions
+// are.
 export function hasAddCustomActionRow(config: Config): boolean {
   return isShown(config, SELECTION_TOOLBAR_ITEM_FEATURES.action)
 }
 
 // Whether the toolbar's "more" menu has any rows: a shown item, or the one
-// that adds a custom action. With none, the toolbar leaves its button out.
+// that adds a custom action. With none, the toolbar leaves its button out,
+// except on a phone, whose menu always has rows of its own.
 export function hasSelectionToolbarMoreMenu(config: Config): boolean {
   return (
     hasAddCustomActionRow(config) || getSelectionToolbarItems(config).some((item) => item.shown)

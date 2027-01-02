@@ -6,7 +6,7 @@ import { sendMessage } from "@/utils/message"
 import { getPageTranslationEnabled } from "@/utils/page-translation-state"
 import { createTabTurns } from "./tab-turns"
 
-/** In `storage.session` while the tab's popup is open: the token the gear says hello to it with. */
+/** In `storage.session` while the tab's popup is open: the token its frame is greeted with. */
 function openPopupKey(tabId: number) {
   return `session:inPagePopup:${tabId}` as const
 }
@@ -29,8 +29,8 @@ interface TabsApi {
 }
 
 /**
- * The popup in a tab's page (utils/in-page-popup.ts): the gear opens it with a token, which the
- * popup's frame takes the gear's hello by, and tells the background as it closes. What the
+ * The popup in a tab's page (utils/in-page-popup.ts): the floating button opens it with a token,
+ * which the popup's frame takes its hello by, and tells the background as it closes. What the
  * popup can't ask the browser for from the page, the background does for the tab that asks.
  */
 export function setupInPagePopupMessageHandler({
@@ -61,7 +61,7 @@ export function setupInPagePopupMessageHandler({
     const tabId = sender.tab?.id
     if (typeof tabId !== "number") return
     return inTurn(tabId, async () => {
-      // The gear may have opened it again since, with a new token.
+      // It may have been opened again since, with a new token.
       if ((await storage.getItem<string>(openPopupKey(tabId))) === data.token) {
         await storage.removeItem(openPopupKey(tabId))
       }

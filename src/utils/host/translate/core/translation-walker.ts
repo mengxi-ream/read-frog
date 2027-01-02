@@ -48,7 +48,11 @@ export async function translateWalkedElement(
   // the user just cleared (#1881).
   shouldContinue: () => boolean = () => true,
   forceRetranslation: boolean = false,
+  // Only the run of text that holds this node, not the blocks beside it.
+  only?: Node,
 ): Promise<void> {
+  const isWanted = (nodes: readonly Node[]) => !only || nodes.some((node) => node.contains(only))
+
   // Self-pacing: a giant observed subtree (a flat article can label as ONE
   // huge paragraph unit, #1881) must not expand into thousands of wrapper
   // insertions in a single task. Intersection-callback batches share one
@@ -103,34 +107,39 @@ export async function translateWalkedElement(
           // changing wrapper layout. Natural block children and the combined
           // Node+Style shape produced by legacy force-block migration retain
           // the old group-level block wrapper hint.
-          promises.push(
-            translateNodes(
-              consecutiveInlineNodes,
-              walkId,
-              toggle,
-              config,
-              !isFlexParent && hasBlockLayoutChild,
-              forceRetranslation,
-            ),
-          )
+          if (isWanted(consecutiveInlineNodes)) {
+            promises.push(
+              translateNodes(
+                consecutiveInlineNodes,
+                walkId,
+                toggle,
+                config,
+                !isFlexParent && hasBlockLayoutChild,
+                forceRetranslation,
+              ),
+            )
+          }
           consecutiveInlineNodes = []
-          promises.push(
-            translateWalkedElement(
-              child,
-              walkId,
-              config,
-              toggle,
-              pacer,
-              shouldContinue,
-              forceRetranslation,
-            ),
-          )
+          if (isWanted([child])) {
+            promises.push(
+              translateWalkedElement(
+                child,
+                walkId,
+                config,
+                toggle,
+                pacer,
+                shouldContinue,
+                forceRetranslation,
+                only,
+              ),
+            )
+          }
         } else {
           consecutiveInlineNodes.push(child)
         }
       }
 
-      if (consecutiveInlineNodes.length) {
+      if (consecutiveInlineNodes.length && isWanted(consecutiveInlineNodes)) {
         promises.push(
           translateNodes(
             consecutiveInlineNodes,
@@ -145,7 +154,7 @@ export async function translateWalkedElement(
     }
   } else {
     for (const child of element.childNodes) {
-      if (isHTMLElement(child)) {
+      if (isHTMLElement(child) && isWanted([child])) {
         promises.push(
           translateWalkedElement(
             child,
@@ -155,13 +164,14 @@ export async function translateWalkedElement(
             pacer,
             shouldContinue,
             forceRetranslation,
+            only,
           ),
         )
       }
     }
     if (element.shadowRoot) {
       for (const child of element.shadowRoot.children) {
-        if (isHTMLElement(child)) {
+        if (isHTMLElement(child) && isWanted([child])) {
           promises.push(
             translateWalkedElement(
               child,
@@ -171,6 +181,7 @@ export async function translateWalkedElement(
               pacer,
               shouldContinue,
               forceRetranslation,
+              only,
             ),
           )
         }

@@ -14,6 +14,8 @@ export const SETTING_IDS: readonly string[] = [
   "pageTranslation.node.hotkey",
   "pageTranslation.node.shortcut",
   "pageTranslation.node.forceRetranslation",
+  "pageTranslation.gestures.paragraph",
+  "pageTranslation.gestures.page",
   "pageTranslation.page.range",
   "pageTranslation.page.translateTitle",
   "pageTranslation.page.autoTranslatePatterns",

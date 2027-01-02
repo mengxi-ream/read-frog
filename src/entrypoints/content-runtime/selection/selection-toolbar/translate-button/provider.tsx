@@ -54,6 +54,8 @@ import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
+import { createLogger } from "@/utils/logging/logger"
+import { sendMessage } from "@/utils/message"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
@@ -69,11 +71,14 @@ import {
   selectionSessionAtom,
   selectionToolbarTranslateRequestAtom,
 } from "../atoms"
+import { useLookedUpText } from "../use-looked-up-text"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
 import { checkSelectionTranslateProvider, translateSelection } from "./dispatch"
 import { TargetLanguageSelector } from "./target-language-selector"
 import { TranslationContent } from "./translation-content"
+
+const log = createLogger("selection-toolbar/translate")
 
 interface SelectionTranslatePendingOpenRequest {
   anchor?: { x: number; y: number }
@@ -107,8 +112,8 @@ function TranslateProviderSelect({
 
 interface SelectionTranslationContextValue {
   prepareToolbarOpen: () => void
-  // Opens the translation from the toolbar without its button (from the
-  // toolbar's "more" menu), anchored where that button would be.
+  // Opens the translation from the toolbar without its button (from the toolbar's "more" menu),
+  // anchored where that button would be if it doesn't come up from the bottom of the screen.
   openToolbarTranslation: (anchorElement: HTMLElement | null) => void
 }
 
@@ -168,6 +173,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const runIdRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
+  const { takeSelection, lookedUpText } = useLookedUpText("translation", isOpen)
   const selectionText = sourceText ?? activeSession?.selectionSnapshot.text ?? null
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
   // A fixed text keeps the passage only while the passage still holds it.
@@ -292,8 +298,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     notifySelectionLookup(session)
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)
+    takeSelection(session?.selectionSnapshot)
     pendingOpenRequestRef.current = null
-  }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen])
+  }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen, takeSelection])
 
   const handleProviderChange = useCallback(
     (providerId: string) => {
@@ -301,6 +308,16 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     },
     [setConfig],
   )
+
+  // The change of provider runs the translation again.
+  const handleUseMachineTranslation = useCallback(async () => {
+    try {
+      handleProviderChange(await sendMessage("getFreeTranslateProviderId"))
+    } catch (switchError) {
+      log.error("Failed to switch to machine translation", { error: switchError })
+      toastManager.add({ type: "error", title: i18n.t("hostedAi.builtInAiPrompt.switchFailed") })
+    }
+  }, [handleProviderChange])
 
   const nextSourceText = sourceEdit.next
   const handleRegenerate = useCallback(() => {
@@ -609,7 +626,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   )
 
   // Turned off, the button and its key go together, as Speak's and the actions' do, also with
-  // the whole toolbar switched off in simple mode. Hidden (from its × menu until the page
+  // the whole toolbar switched off in simple mode. Hidden (from one of its menus until the page
   // reloads, on one site or on all of them, or from its options page), the toolbar only stops
   // showing, and the key stays.
   useSelectionShortcuts(
@@ -653,6 +670,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           key={popoverSessionKey}
           container={shadowWrapper ?? document.body}
           finalFocus={false}
+          lookedUpText={lookedUpText}
         >
           <SelectionPopover.Header className="border-b">
             <SelectionToolbarTitleContent
@@ -690,7 +708,11 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                   className="mx-4 mb-4"
                 />
               )}
-            <SelectionToolbarErrorAlert error={error} className="-mt-3" />
+            <SelectionToolbarErrorAlert
+              error={error}
+              className="-mt-3"
+              onUseMachineTranslation={() => void handleUseMachineTranslation()}
+            />
           </SelectionPopover.Body>
           <ReviewDueTab source="extension_selection_translation" />
           <SelectionToolbarFooterContent

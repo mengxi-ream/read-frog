@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import type { SelectionRangeSnapshot } from "../../utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { MARGIN } from "@/utils/constants/selection"
 import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import {
   collectSelectionScrollTargets,
   collectSelectionShadowRoots,
   createSelectionAnchorTracker,
+  getPhoneToolbarPosition,
   getSelectionDirection,
   getToolbarViewportPosition,
   getViewportRect,
@@ -240,6 +242,58 @@ describe("selection toolbar positioning", () => {
           { top: -200, bottom: -100 },
         ),
       ).toEqual({ x: 200, y: 25 })
+    })
+  })
+
+  describe("on a phone", () => {
+    const toolbar = { width: 330, height: 40 }
+    const screen = { top: 0, right: 412, bottom: 730, left: 0, width: 412, height: 730 }
+
+    it("stands at the bottom, in the middle, wherever the selection above it is", () => {
+      const docked = { x: 41, y: 674 }
+      expect(getPhoneToolbarPosition(toolbar, screen, MARGIN, null)).toEqual(docked)
+      expect(getPhoneToolbarPosition(toolbar, screen, MARGIN, { top: 300, bottom: 320 })).toEqual(
+        docked,
+      )
+    })
+
+    it("keeps a bar as wide as it gets between the screen's edges", () => {
+      const narrow = { ...screen, right: 360, width: 360 }
+      const { x } = getPhoneToolbarPosition({ width: 340, height: 40 }, narrow, MARGIN, null)
+      expect(x).toBe(10)
+    })
+
+    it("stands above the keyboard, of which only the visual viewport tells", () => {
+      const aboveKeyboard = { ...screen, top: 40, bottom: 470, height: 430 }
+      expect(
+        getPhoneToolbarPosition(toolbar, aboveKeyboard, MARGIN, { top: 100, bottom: 120 }).y,
+      ).toBe(414)
+    })
+
+    it("goes above the system's menu of a selection it would lie on", () => {
+      expect(getPhoneToolbarPosition(toolbar, screen, MARGIN, { top: 650, bottom: 670 }).y).toBe(
+        521,
+      )
+    })
+
+    it("stays at the bottom for a selection with no room above it", () => {
+      expect(getPhoneToolbarPosition(toolbar, screen, MARGIN, { top: 20, bottom: 720 }).y).toBe(674)
+      expect(getPhoneToolbarPosition(toolbar, screen, MARGIN, { top: -900, bottom: 1400 }).y).toBe(
+        674,
+      )
+    })
+
+    it("follows the selection in a frame, whose bottom may be off the screen", () => {
+      const tallFrame = { ...screen, bottom: 5000, height: 5000 }
+      expect(
+        getPhoneToolbarPosition(
+          toolbar,
+          tallFrame,
+          MARGIN,
+          { top: 300, bottom: 320 },
+          { beside: true },
+        ).y,
+      ).toBe(352)
     })
   })
 

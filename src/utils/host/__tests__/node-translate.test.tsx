@@ -180,6 +180,44 @@ describe("node translation", () => {
       document.elementFromPoint = originalElementFromPoint
     })
   })
+  describe("a block with text beside its paragraphs", () => {
+    it.each(["bilingual", "translationOnly"] as const)(
+      "translates and shows again only the piece of text meant, in %s mode",
+      async (mode) => {
+        const config: Config = {
+          ...TEST_CONFIG,
+          pageTranslation: { ...TEST_CONFIG.pageTranslation, mode },
+        }
+        render(
+          <div data-testid="test-node">
+            Loose start.<p>First paragraph.</p>Loose <b>middle</b>.<p>Last paragraph.</p>
+          </div>,
+        )
+        const node = screen.getByTestId("test-node")
+        const html = node.textContent
+        const middle = screen.getByText("middle").firstChild!
+        const translate = (only: Node) =>
+          act(async () => {
+            await removeOrShowNodeTranslation(node, config, only)
+            flushBatchedOperations()
+          })
+
+        await translate(middle)
+        const translated = {
+          bilingual: "Loose start.First paragraph.Loose middle.translationLast paragraph.",
+          translationOnly: "Loose start.First paragraph.translationLast paragraph.",
+        }
+        expect(node.textContent).toBe(translated[mode])
+
+        await translate(
+          node.querySelector(`.${CONTENT_WRAPPER_CLASS}`) ??
+            node.querySelectorAll("p")[0]!.nextSibling!,
+        )
+        expect(node.textContent).toBe(html)
+      },
+    )
+  })
+
   describe("hide translation", () => {
     it("should hide the translation when point is over the translation content node", async () => {
       render(<div data-testid="test-node">{MOCK_ORIGINAL_TEXT}</div>)

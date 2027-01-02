@@ -51,7 +51,7 @@ export const ANALYTICS_SURFACE = {
   VIDEO_SUBTITLES_AUTO: "video_subtitles_auto",
   PAGE_TRANSLATION: "page_translation",
   TTS_SETTINGS: "tts_settings",
-  /** The selection toolbar's annotation mode: every selection annotates. */
+  /** The selection toolbar's annotation mode: every selection annotates, on a phone every tap on a word. */
   ANNOTATION_MODE: "annotation_mode",
   /** A click on a word marked as difficult. */
   DIFFICULT_WORDS: "difficult_words",

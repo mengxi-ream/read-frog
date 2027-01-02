@@ -2,7 +2,13 @@ import type { ImageText } from "@read-frog/api-contract"
 import type { PictureController, PicturePassages } from "../controller"
 import { useEffect, useRef, useState } from "react"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
+import { dismissSelectionPopover } from "@/components/ui/selection-popover"
 import { i18n } from "@/utils/i18n"
+import {
+  markPagePanelOpen,
+  PANELS_IN_PLACE_OF_PICTURE_LIST,
+  watchPagePanelsOpening,
+} from "@/utils/page-panels"
 import { isFocusOurs } from "@/utils/shadow-root"
 import { cn } from "@/utils/styles/utils"
 import { SELECTABLE_ATTRIBUTE } from "../../manga/overlay"
@@ -131,6 +137,17 @@ export function PassageSheet({
     rows.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" })
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the picked row is a re-run trigger, not a value the effect reads
   }, [picked])
+  const { closeList } = controller
+  // The later one stays. A pinned window does too, under the list, for when that is closed.
+  useEffect(() => {
+    dismissSelectionPopover()
+    const markClosed = markPagePanelOpen("pictureList")
+    const stopWatching = watchPagePanelsOpening(PANELS_IN_PLACE_OF_PICTURE_LIST, closeList)
+    return () => {
+      stopWatching()
+      markClosed()
+    }
+  }, [closeList])
   return (
     <div className="notranslate pointer-events-auto fixed inset-x-0 bottom-0 z-2147483647 flex max-h-[45vh] flex-col rounded-t-xl border-t bg-popover pb-4 text-popover-foreground shadow-[0_-8px_24px_rgb(0_0_0/12%)]">
       <button
@@ -142,9 +159,9 @@ export function PassageSheet({
           event.currentTarget.setPointerCapture(event.pointerId)
         }}
         onPointerUp={(event) => {
-          if (event.clientY > pressedAt.current + DRAG_PX) controller.closeList()
+          if (event.clientY > pressedAt.current + DRAG_PX) closeList()
         }}
-        onClick={controller.closeList}
+        onClick={closeList}
       >
         <span aria-hidden className="block h-1.5 w-25 rounded-full bg-muted" />
       </button>
@@ -184,6 +201,8 @@ function PassageRow({
       aria-current={isPicked}
       className={cn(
         "flex shrink-0 flex-col gap-0.5 rounded-md px-3 py-2 text-start outline-none focus-visible:bg-muted",
+        // A phone's touch area for buttons would lie over the text, which can be held to select it.
+        "after:content-none",
         isPicked && "bg-muted",
       )}
       onClick={onPick}
