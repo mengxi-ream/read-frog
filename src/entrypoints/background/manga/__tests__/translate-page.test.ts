@@ -231,7 +231,7 @@ describe("a page's request", () => {
     expect(page.posted).toContainEqual({
       type: "result",
       id: "p1",
-      result: { width: 800, height: 1200, patches: [], blocks: TRANSLATED.blocks },
+      result: { width: 800, height: 1200, patches: [], blocks: TRANSLATED.blocks, cached: true },
     })
   })
 })

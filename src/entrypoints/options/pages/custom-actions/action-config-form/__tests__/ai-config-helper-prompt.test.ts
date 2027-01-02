@@ -188,8 +188,8 @@ describe("buildAiConfigHelperPrompt", () => {
   })
 
   it("lists the filters that do something in a custom action, and none of the others", () => {
-    // No media is drawn in a custom action's layout, and no typed answer taken.
-    const unused = ["media", "strip_media_refs", "type_answer", "type_compare"]
+    // No media is drawn in a custom action's layout, no typed answer taken, and no function called.
+    const unused = ["action", "call", "media", "strip_media_refs", "type_answer", "type_compare"]
     const prompt = buildAiConfigHelperPrompt({ ...input, action: createAction() })
     const filters = /^- Filters: (.*)\.$/m.exec(prompt)?.[1]?.split(", ")
 

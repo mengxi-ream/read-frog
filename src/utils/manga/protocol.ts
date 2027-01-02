@@ -1,6 +1,8 @@
 import type {
+  MangaAdaptationReport,
   MangaBlock,
   MangaCanvasDraw,
+  MangaPageReport,
   MangaPatch,
   MangaQuotaExceededData,
   MangaUsage,
@@ -133,6 +135,8 @@ export interface MangaPageResult {
   height: number
   patches: MangaPatch[]
   blocks: MangaBlock[]
+  /** The server had it already, for this reader or another. */
+  cached: boolean
 }
 
 /** Why a page's picture can't be sent. */
@@ -204,10 +208,8 @@ export interface MangaTabState {
   adapted: boolean
 }
 
-/**
- * What came of adapting to a site none of our rules works on. `started`: the reader said the
- * framed pictures are the pages; `declined`: they said no, or closed the question; `translated`:
- * its first page was; `blocked`: the site keeps its pictures from us; `unreadable`: it draws or
- * cuts its pages in a way that can't be read, which the reader was told.
- */
-export type MangaAdaptation = "started" | "declined" | "translated" | "blocked" | "unreadable"
+/** What came of adapting to a site none of our rules works on. */
+export type MangaAdaptation = MangaAdaptationReport["result"]
+
+/** A page the reader had before them with manga translation on, and how long without it. */
+export type MangaPageRead = Omit<MangaPageReport, "kind" | "site">

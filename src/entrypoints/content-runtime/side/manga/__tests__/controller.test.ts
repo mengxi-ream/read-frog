@@ -3,6 +3,7 @@ import type { MangaBlock, MangaUsage } from "@read-frog/api-contract"
 import type { Size } from "../page-geometry"
 import type { Config } from "@/types/config/config"
 import type {
+  MangaPageRead,
   MangaPageResult,
   MangaPortRequest,
   MangaPortResponse,
@@ -34,6 +35,7 @@ const {
   setNearMock,
   planMock,
   buyableMock,
+  drawing,
 } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
   toastAddMock: vi.fn<(toast: { id?: string }) => void>(),
@@ -44,6 +46,8 @@ const {
   setNearMock: vi.fn<(element: Element, near: boolean) => void>(),
   planMock: vi.fn<() => Promise<{ plan: string } | null>>(),
   buyableMock: vi.fn<(pack: string) => Promise<boolean>>(),
+  /** How long it takes to draw a translation. */
+  drawing: { ms: 0 },
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: sendMessageMock }))
@@ -146,7 +150,10 @@ vi.mock("../overlay", () => ({
 
 vi.mock("../render", async (importOriginal) => ({
   drawsAnything: (await importOriginal<typeof import("../render")>()).drawsAnything,
-  prepareMangaPage: async () => ({ width: 1, height: 1, patches: [], texts: [] }),
+  prepareMangaPage: async () => {
+    if (drawing.ms > 0) await new Promise((resolve) => setTimeout(resolve, drawing.ms))
+    return { width: 1, height: 1, patches: [], texts: [] }
+  },
   releaseMangaPage: () => {},
 }))
 
@@ -186,6 +193,7 @@ const PAGE_RESULT: MangaPageResult = {
     },
   ],
   blocks: [BLOCK],
+  cached: false,
 }
 
 type FileSource = Extract<MangaSourceRequest, { kind: "bytes" }>
@@ -473,6 +481,14 @@ function answerAccess(allowed: () => boolean | Promise<boolean>) {
   )
 }
 
+/** What was told of the pages read: what each was waited for, and for how long. */
+function toldReads() {
+  return sendMessageMock.mock.calls
+    .filter(([type]) => type === "reportMangaPageRead")
+    .map(([, data]) => data as MangaPageRead)
+    .map(({ why, seconds, end }) => [why, seconds, end])
+}
+
 const controllers: { dispose: () => void }[] = []
 
 async function load() {
@@ -517,6 +533,7 @@ beforeEach(() => {
   ports = []
   onPost = () => {}
   tabMemory = EMPTY_MANGA_TAB_MEMORY
+  drawing.ms = 0
   visibleCallback = null
   nearCallback = null
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
@@ -3904,6 +3921,126 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages()).toEqual([1, 2, 3, 4])
   })
 
+  it("tells of them as looked ahead at, wherever the reader turns to them", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1, 2)
+    await vi.advanceTimersByTimeAsync(1000)
+    show(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    // On a new element too, with the background still at it.
+    working(3)
+    await replace(3)
+    await vi.advanceTimersByTimeAsync(2000)
+    finish(3)
+    await vi.advanceTimersByTimeAsync(1000)
+    // The site had nothing of it before.
+    show(9)
+    await vi.advanceTimersByTimeAsync(3000)
+    finish(9)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["ready", 0, "translated"],
+      ["working", 2, "translated"],
+      ["late", 3, "translated"],
+    ])
+  })
+
+  it("tells of one that is ready as that, also while it is drawn", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1, 2)
+    await vi.advanceTimersByTimeAsync(1000)
+    drawing.ms = 300
+    show(2)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["ready", 0, "translated"],
+    ])
+  })
+
+  it("tells of one as asked for late where nothing came of looking ahead", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1)
+    answer({ type: "failure", id: jobOf(2), failure: REFUSED })
+    await vi.advanceTimersByTimeAsync(1000)
+    show(2)
+    await vi.advanceTimersByTimeAsync(3000)
+    finish(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["late", 3, "translated"],
+    ])
+  })
+
+  it("tells of one as looked ahead at that is tried once more before the reader", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    show(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "failed" } })
+    await vi.advanceTimersByTimeAsync(2000)
+    finish(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["working", 3, "translated"],
+    ])
+  })
+
+  it.each([
+    ["the same element", async (index: number) => show(index)],
+    ["another element", replace],
+  ])(
+    "tells of one as looked ahead at that was done while turned away from, in %s",
+    async (_, turnTo) => {
+      await open()
+      await vi.advanceTimersByTimeAsync(750)
+      finish(1)
+      await vi.advanceTimersByTimeAsync(1000)
+      await turnTo(2)
+      await vi.advanceTimersByTimeAsync(2000)
+      await turnTo(1)
+      await vi.advanceTimersByTimeAsync(500)
+      finish(2)
+      await vi.advanceTimersByTimeAsync(500)
+      await turnTo(2)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(toldReads()).toEqual([
+        ["opening", 1, "translated"],
+        ["working", 2, "translated"],
+      ])
+    },
+  )
+
+  it("tells of both that come on screen together as asked for late, where they were", async () => {
+    addPage(2)
+    const controller = await load()
+    scrollTo(1)
+    seeOnly("all")
+    // The end of one, and the start of the other.
+    scrollTop = 800
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    for (const [at, index] of [11, 12].entries()) {
+      pages()[at]!.setAttribute("src", file(index))
+      pages()[at]!.dispatchEvent(new Event("load"))
+    }
+    await vi.advanceTimersByTimeAsync(3000)
+    finish(11, 12)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["late", 3, "translated"],
+      ["late", 3, "translated"],
+    ])
+  })
+
   it("has no more than four ahead, and only one of long strips", async () => {
     await open(8)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
@@ -4918,6 +5055,22 @@ describe("a reader that has an address for each page, and loads none of the next
     expect(asked).toEqual([2, 3, 4, 5, 6, 7])
   })
 
+  it("says of each page read that the site has an address for it", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sendMessageMock).toHaveBeenCalledWith("reportMangaPageRead", {
+      ruleId: "manga-test",
+      adapted: false,
+      pagePerAddress: true,
+      why: "opening",
+      seconds: 2,
+      end: "translated",
+      cached: false,
+    })
+  })
+
   it("asks for none before it is on, once it is off, or while the reader only turns past", async () => {
     const controller = await load()
     scrollTo(1)
@@ -5047,6 +5200,47 @@ describe("a reader that has an address for each page, and loads none of the next
       expect(statuses(controller)).toEqual(["done"])
     })
 
+    it("tells of one wait for it, where our own copy of it is there only meanwhile", async () => {
+      const there = new Set<number>()
+      vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockImplementation(function (
+        this: HTMLImageElement,
+      ) {
+        return this.isConnected || there.has(numberOf(this)) ? 800 : 0
+      })
+      await open()
+      finish(1)
+      await vi.advanceTimersByTimeAsync(500)
+      stamp = "given-again"
+      await turnTo(2)
+      await vi.advanceTimersByTimeAsync(2000)
+      there.add(2)
+      hearOf(pictureOf(2))
+      await vi.advanceTimersByTimeAsync(2000)
+      finish(2)
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(toldReads()).toEqual([
+        ["opening", 1.3, "translated"],
+        ["late", 4, "translated"],
+      ])
+    })
+
+    it.each(["was there", "comes as it loads"])(
+      "is told of as ready that is looked at before its `load`, and whose translation %s",
+      async (translation) => {
+        await openOnTwo()
+        if (translation === "was there") finish(3)
+        stamp = "given-again"
+        await turnTo(3, "coming")
+        await vi.advanceTimersByTimeAsync(50)
+        pages()[0]!.removeAttribute("data-loading")
+        await vi.advanceTimersByTimeAsync(250)
+        pages()[0]!.dispatchEvent(new Event("load"))
+        if (translation === "comes as it loads") finish(3)
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(toldReads().at(-1)).toEqual(["ready", 0, "translated"])
+      },
+    )
+
     it("leaves a page as it is that the reader closed", async () => {
       const controller = await openOnTwo()
       finish(3)
@@ -5071,6 +5265,106 @@ describe("a reader that has an address for each page, and loads none of the next
     finish(3)
     await turnTo(3)
     expect(statuses(controller)).toEqual(["done"])
+  })
+})
+
+describe("what is told of the pages read", () => {
+  it("has one that is still in the line as it comes on screen, and one that fails", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(750)
+    for (const index of [1, 2]) {
+      answer({ type: "result", id: jobOf(index), result: PAGE_RESULT })
+    }
+    answer({ type: "queued", id: jobOf(3), startsAt: Date.now() + 9_000 })
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(2000)
+    answer({ type: "working", id: jobOf(3) })
+    await vi.advanceTimersByTimeAsync(1000)
+    answer({ type: "result", id: jobOf(3), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(4)
+    answer({ type: "failure", id: jobOf(4), failure: { kind: "rejected" } })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["queued", 3, "translated"],
+      ["ready", 0, "failed"],
+    ])
+  })
+
+  it("has one as asked for late that was let go as the reader went on, and that they come back to", async () => {
+    chapter(20)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(15)
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(3000)
+    answer({ type: "result", id: jobOf(3), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toContainEqual(["late", 3, "translated"])
+  })
+
+  it("has one as ready that the reader went past before it was asked for, and reads later", async () => {
+    chapter(20)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(9)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(sentPages()).not.toContain(9)
+    scrollTo(6)
+    await vi.advanceTimersByTimeAsync(2000)
+    answer({ type: "result", id: jobOf(9), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(4000)
+    scrollTo(9)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads().filter(([, , end]) => end === "translated")).toEqual([
+      ["ready", 0, "translated"],
+    ])
+  })
+
+  // `complete` is true a moment before `load`, with which the page shows what there is of it.
+  it("has one as ready that is looked at before the `load` of its picture", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    answer({ type: "result", id: jobOf(5), result: PAGE_RESULT })
+    // Some sites make each page anew as the reader comes to it.
+    const anew = pages()[4]!.cloneNode() as HTMLElement
+    anew.setAttribute("data-loading", "")
+    pages()[4]!.replaceWith(anew)
+    await vi.advanceTimersByTimeAsync(250)
+    scrollTo(5)
+    await vi.advanceTimersByTimeAsync(50)
+    anew.removeAttribute("data-loading")
+    await vi.advanceTimersByTimeAsync(250)
+    anew.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads().filter(([, , end]) => end === "translated")).toEqual([
+      ["ready", 0, "translated"],
+    ])
+  })
+
+  it("has a page left that the reader closed, and none with manga translation off", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.dismiss(controller.getSnapshot().pages[0]!.id)
+    await vi.advanceTimersByTimeAsync(10_000)
+    controller.turnOff("off")
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(toldReads()).toEqual([["opening", 1.3, "left"]])
   })
 })
 
