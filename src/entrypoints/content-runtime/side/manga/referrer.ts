@@ -1,4 +1,4 @@
-/** The policies by which a browser tells every server the page's whole address. */
+/** The policies by which a browser tells another site's server the page's whole address. */
 const TELLS_ALL = /^(?:unsafe-url|always|no-referrer-when-downgrade)$/i
 /** A browser cuts an address longer than this down to its origin. */
 const MAX_REFERRER_LENGTH = 4096
@@ -23,7 +23,10 @@ export function writtenPolicy(image?: HTMLImageElement): string {
   return image?.getAttribute("referrerpolicy") ?? ""
 }
 
-/** The policy the browser's own request for a picture goes by. */
+/**
+ * The policy for `refererFor`, which isn't quite the browser's: an old name on the `<img>` goes unseen,
+ * and the page's counts with spaces around it too.
+ */
 function policyFor(image?: HTMLImageElement): string {
   return image?.referrerPolicy || pagePolicy().trim().toLowerCase()
 }
@@ -48,7 +51,7 @@ export function refererFor(url: string, image?: HTMLImageElement): string {
 /**
  * The page's whole address, where the browser sends that with the page's own request for a picture
  * on another site's server: that one then learns nothing from us that it isn't told already.
- * Undefined where it is told less.
+ * Undefined where it is told less, and from https to http, where by some policies it would be told.
  */
 export function wholeReferrerFor(url: string, image?: HTMLImageElement): string | undefined {
   if (tellsLess()) return undefined

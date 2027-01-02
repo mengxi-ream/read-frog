@@ -64,13 +64,18 @@ export function shapesToKeep(url: string): string[] {
   return chapter && isLaterPage && TITLE_AND_CHAPTER.test(chapter) ? [own!, chapter] : [own!]
 }
 
-/** A chapter's own address, the same at each of its pages, as far as `shapesToKeep` knows a later one. */
+/** A page's number that no chapter could have for its own, as in "/view/444501/i:5". */
+const INDEX_PART = /\/i:\d+\/?$/i
+
+/**
+ * A chapter's own address, the same at each of its pages, as far as `shapesToKeep` knows a later one, or
+ * the page's number shows what it is.
+ */
 export function chapterAddress(url: string): string {
   const address = new URL(url)
   const { parameters, route } = chapterPartsOf(address)
-  const isLaterPage = shapesToKeep(url).length > 1
-  const withoutPage = (path: string) =>
-    (isLaterPage ? path.replace(PAGE_PART, "") : path).replace(/\/$/, "")
+  const pagePart = shapesToKeep(url).length > 1 ? PAGE_PART : INDEX_PART
+  const withoutPage = (path: string) => path.replace(pagePart, "").replace(/\/$/, "")
   const path = withoutPage(address.pathname)
   return `${address.host}${path}?${parameters.join("&")}#${withoutPage(route)}`
 }

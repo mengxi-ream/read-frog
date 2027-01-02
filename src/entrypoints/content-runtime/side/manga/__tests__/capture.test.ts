@@ -1166,7 +1166,7 @@ describe("a canvas its reader draws once the window is near it", () => {
   })
 })
 
-// Bilibili Comics draws the next two pages out of the document, and puts them in as they are turned
+// Bilibili Manga draws the next two pages out of the document, and puts them in as they are turned
 // to; mangaz does so with an `<img>` of each page it put together.
 describe("a page its reader has ready out of the document", () => {
   /** As the reader of a chapter makes them: each gets its size as it is made. */

@@ -83,6 +83,7 @@ describe("chapterAddress", () => {
     ["/manga/one/chapter-1/", "/manga/one/chapter-1/p/2/"],
     ["/viewer?id=12&volume=1", "/viewer?p=7&volume=1&id=12"],
     ["/#/read/one/12", "/#/read/one/12/2"],
+    ["/view/444501/i:0", "/view/444501/i:5"],
   ])("is the same at %s and at its page %s", (one, other) => {
     expect(chapter(one)).toBe(chapter(other))
   })
@@ -92,6 +93,7 @@ describe("chapterAddress", () => {
     ["/comic/5/12", "/comic/5/13"],
     ["/viewer?id=12", "/viewer?id=13"],
     ["/#/read/one/12", "/#/read/one/13"],
+    ["/view/444501/i:0", "/view/444502/i:0"],
   ])("differs for %s and the next chapter %s", (one, other) => {
     expect(chapter(one)).not.toBe(chapter(other))
   })

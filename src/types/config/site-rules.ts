@@ -35,8 +35,8 @@ export const mangaSiteRuleSchema = z.object({
   // asks for it.
   nextPage: z.string().optional(),
   // For a reader that loads the pictures of the next pages by itself, from files whose names don't
-  // tell which comes next: they come in the order it asks for them.
-  loadsInOrder: z.boolean().optional(),
+  // tell which comes next: this is in the address of the answer that lists those names in order.
+  pageList: z.string().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),

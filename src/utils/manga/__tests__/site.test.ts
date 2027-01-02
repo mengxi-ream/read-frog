@@ -630,6 +630,7 @@ describe("resolveMangaSite", () => {
       ignoreSources: ["loading.gif"],
       rightToLeft: "body.rtl",
       holder: ".row",
+      pageList: "api.example/pages/",
     },
   }
   const readerCanvas: SiteRule = {
@@ -642,7 +643,6 @@ describe("resolveMangaSite", () => {
       holder: "#reader",
       curtain: ".curtain",
       nextPage: "a.next",
-      loadsInOrder: true,
     },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
@@ -664,7 +664,7 @@ describe("resolveMangaSite", () => {
       holder: ".row,#reader",
       curtain: ".curtain",
       nextPage: "a.next",
-      loadsInOrder: true,
+      pageList: "api.example/pages/",
       ignoreSources: ["loading.gif"],
     })
   })

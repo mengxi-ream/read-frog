@@ -70,9 +70,9 @@ import {
 } from "./pick-pages"
 import {
   areTogether,
-  differInOnePart,
   hasAddress,
   LoadedPictures,
+  namesApart,
   pagesAfter,
   pictureId,
 } from "./pictures-ahead"
@@ -186,7 +186,7 @@ interface Picture {
   file: LateFile | null
   /** Names the picture `element` shows (`MangaPageLook`). */
   key: string | null
-  /** Names the chapter it is of (`chapterOf`). */
+  /** The chapter it is of (`chapterAddress`), by where the reader was as it came. */
   chapter: string
   status: MangaPageStatus
   /** When its turn came before its picture did: it goes when the picture is there. */
@@ -237,12 +237,12 @@ interface Page extends Picture {
 }
 
 /** Nothing done for a picture yet. */
-function newPicture(element: MangaPageElement, key: string | null, chapter: string): Picture {
+function newPicture(element: MangaPageElement, key: string | null): Picture {
   return {
     element,
     file: null,
     key,
-    chapter,
+    chapter: chapterAddress(window.location.href),
     status: "idle",
     waitingSince: null,
     startsAt: null,
@@ -515,8 +515,6 @@ export class MangaController {
    * (`recognize`).
    */
   private readonly firstKeys = new Map<string, string>()
-  /** By each address the reader was at (`chapterAddress`), the chapter they read there. */
-  private readonly chapterAt = new Map<string, string>()
   /**
    * The pages the reader closed, by `keptAs`: they stay as they are until manga translation
    * turns on again, also when the reader turns away and back.
@@ -683,7 +681,7 @@ export class MangaController {
     // Before the server has let the account in: what the site clears from the browser's list till
     // then would never be heard of.
     if (site) {
-      this.loaded.watch(site.loadsInOrder)
+      this.loaded.watch(site.pageList)
     } else {
       this.loaded.stop()
       this.nextPages.stop()
@@ -889,8 +887,8 @@ export class MangaController {
       this.setAside(page)
       this.resetPage(page)
       page.key = key
-      page.chapter = this.chapterOf(key)
-      this.loaded.pass(key)
+      // Not by `url`: the move may not have been noticed yet.
+      page.chapter = chapterAddress(window.location.href)
       this.emit()
       // The reader has to stay on a page they turned to as on one they scrolled to.
       if (turned) this.awaitStay()
@@ -1255,9 +1253,8 @@ export class MangaController {
   }
 
   private addPage(element: MangaPageElement): Page {
-    const key = shownKey(element)
     const page: Page = {
-      ...newPicture(element, key, this.chapterOf(key)),
+      ...newPicture(element, shownKey(element)),
       id: `${this.session}-${this.nextPageId++}`,
       overlay: new MangaPageOverlay(
         element,
@@ -1275,7 +1272,6 @@ export class MangaController {
       otherKey: null,
     }
     this.pages.set(element, page)
-    this.loaded.pass(page.key)
     this.visibleObserver?.observe(element)
     this.nearObserver?.observe(element)
     this.resizeObserver?.observe(element)
@@ -1870,8 +1866,7 @@ export class MangaController {
     if (address === undefined) return null
     const name = `img:${address}`
     const key = this.keptAs(name)
-    const picture =
-      this.ahead.get(key) ?? newPicture(document.createElement("img"), name, this.chapterOf(name))
+    const picture = this.ahead.get(key) ?? newPicture(document.createElement("img"), name)
     picture.result ??= this.results.get(this.resultKey(name)) ?? null
     if (!isLoaded(picture.element)) {
       picture.file ??= new LateFile(address, place as HTMLImageElement)
@@ -1909,10 +1904,9 @@ export class MangaController {
       if (name === null || this.firstKeys.has(pictureId(name))) continue
       this.firstKeys.set(pictureId(name), name)
     }
-    const { chapter } = known.at(-1)!
     return found
       .slice(0, PAGES_AHEAD)
-      .map((element) => this.pictureOf(element, chapter))
+      .map((element) => this.pictureOf(element))
       .filter((picture) => !picture.skipped)
   }
 
@@ -1973,9 +1967,9 @@ export class MangaController {
     // Safari counts what `nextPages` has loaded among what the site has: to go by that where the
     // files are numbered would end at the last one asked for.
     if (site.nextPage) return this.nextPages.after(shown, site, PAGES_AHEAD).filter(isPageAfter)
-    if (site.loadsInOrder) {
+    if (site.pageList) {
       const keys = known.flatMap((page) => page.key ?? [])
-      return this.loaded.inOrder(keys, PAGES_AHEAD, shown, fits)
+      return this.loaded.listedAfter(keys, PAGES_AHEAD, shown, fits)
     }
     const numbered = Array.from({ length: PAGES_AHEAD }, (_, index) => index + 1).flatMap(
       (count) =>
@@ -2005,8 +1999,8 @@ export class MangaController {
     return there.filter((image) => pages.has(image))
   }
 
-  /** The picture `element` shows, as one ahead of the reader in `chapter`. */
-  private pictureOf(element: MangaPageElement, chapter: string): Picture {
+  /** The picture `element` shows, as one ahead of the reader. */
+  private pictureOf(element: MangaPageElement): Picture {
     const key = shownKey(element)!
     const known = this.ahead.get(this.keptAs(key))
     if (known) {
@@ -2014,23 +2008,9 @@ export class MangaController {
       known.element = element
       return known
     }
-    const picture = newPicture(element, key, chapter)
+    const picture = newPicture(element, key)
     this.ahead.set(this.keptAs(key), picture)
     return picture
-  }
-
-  /**
-   * Names the chapter of a page that comes to show, by the address at which the reader came to it. Some
-   * sites change that with every page: one that was found ahead is of the chapter it was found in, and
-   * one at an address where the reader was before is of the chapter they read there.
-   */
-  private chapterOf(key: string | null): string {
-    // Not by `url`: the move may not have been noticed yet.
-    const address = chapterAddress(window.location.href)
-    const found = key === null ? undefined : this.ahead.get(this.keptAs(key))
-    const chapter = found?.chapter ?? this.chapterAt.get(address) ?? address
-    this.chapterAt.set(address, chapter)
-    return chapter
   }
 
   /**
@@ -2077,12 +2057,12 @@ export class MangaController {
   private setAside(page: Page) {
     if (page.key === null || !this.firstKeys.has(pictureId(page.key))) return
     if (page.job === null ? !isTried(page) : !page.sent) return
-    const { key, chapter } = page
     const picture = {
-      ...newPicture(document.createElement("img"), key, chapter),
+      ...newPicture(document.createElement("img"), page.key),
       ...progressOf(page),
+      chapter: page.chapter,
     }
-    this.ahead.set(this.keptAs(key), picture)
+    this.ahead.set(this.keptAs(page.key), picture)
     if (picture.job) this.jobs.set(picture.job, picture)
     page.job = null
     page.sent = false
@@ -2212,7 +2192,7 @@ export class MangaController {
         if (!hasAddress(key)) return page.chapter === picture.chapter
         if (areTogether(page.key, key)) return true
         // Under hashes for names, each page may be in a folder of its own.
-        return site.loadsInOrder && page.key !== null && differInOnePart(page.key, key)
+        return site.pageList !== null && page.key !== null && namesApart(page.key, key) !== null
       }
       // Of a chapter that the reader left. Out of the document alone doesn't tell: a site may take
       // the address off a page as soon as the reader is some pages on. One that has an address for

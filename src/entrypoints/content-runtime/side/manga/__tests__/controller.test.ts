@@ -70,8 +70,8 @@ let rightToLeft: string | null = null
 let curtain: string | null = null
 /** The site's rule: its link to the next page. */
 let nextPage: string | null = null
-/** The site's rule: it asks for its pages in their order. */
-let loadsInOrder = false
+/** The site's rule: what is in the address of its list of pages. */
+let pageList: string | null = null
 /** The site's rule: what is in the address of a picture that is no page. */
 let ignoreSources: string[] = []
 /** The site's rule: its pages are drawn on canvases, or cut into strips. */
@@ -94,7 +94,7 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
           holder: null,
           curtain,
           nextPage,
-          loadsInOrder,
+          pageList,
           ignoreSources,
         },
 }))
@@ -523,7 +523,7 @@ beforeEach(() => {
   rightToLeft = null
   curtain = null
   nextPage = null
-  loadsInOrder = false
+  pageList = null
   ignoreSources = []
   isDrawn = false
   listedAs = () => []
@@ -3188,7 +3188,7 @@ describe("a page whose picture only the site can put in, as the reader comes nea
   })
 })
 
-// Bilibili Comics draws the next two pages on canvases of their own, and mangaz has the next eight
+// Bilibili Manga draws the next two pages on canvases of their own, and mangaz has the next eight
 // in an `<img>` each, all out of the document. The recorder hands them over.
 describe("a reader that has the next pages ready out of the document", () => {
   const KINDS = ["canvas", "img"]
@@ -3197,13 +3197,21 @@ describe("a reader that has the next pages ready out of the document", () => {
   /** What their names begin with. */
   let chapterName: string
 
+  /** Those that were in the document: the recorder has them for no page to come from then on. */
+  let shownBefore: WeakSet<HTMLElement>
+
   /** What the recorder knows of no other way than the pages' order. */
   const reply = (event: Event) => {
+    const count = Number((event as CustomEvent<string>).detail)
     const shown = made.indexOf(event.target as HTMLElement)
     const after = made.filter(
-      (page, index) => index > shown && !page.isConnected && page.hasAttribute("data-name"),
+      (page, index) =>
+        index > shown &&
+        index <= shown + count &&
+        !shownBefore.has(page) &&
+        page.hasAttribute("data-name"),
     )
-    for (const page of after.slice(0, Number((event as CustomEvent<string>).detail))) {
+    for (const page of after) {
       document.dispatchEvent(new MouseEvent(MANGA_READY_PAGE_EVENT, { relatedTarget: page }))
     }
   }
@@ -3211,6 +3219,7 @@ describe("a reader that has the next pages ready out of the document", () => {
   beforeEach(() => {
     isDrawn = true
     chapterName = "p"
+    shownBefore = new WeakSet()
     document.addEventListener(MANGA_READY_PAGES_ASK_EVENT, reply, true)
     captureMock.mockImplementation(async (element) => ({
       kind: "source",
@@ -3242,7 +3251,9 @@ describe("a reader that has the next pages ready out of the document", () => {
 
   /** The reader turns to these pages, which takes the last ones out. */
   async function turnTo(...numbers: number[]) {
-    document.body.replaceChildren(...numbers.map((number) => made[number - 1]!))
+    const shown = numbers.map((number) => made[number - 1]!)
+    for (const page of shown) shownBefore.add(page)
+    document.body.replaceChildren(...shown)
     // The browser tells of a change in the document at once, and of what is in the window soon after.
     await vi.advanceTimersByTimeAsync(0)
     seeOnly("all")
@@ -3321,6 +3332,22 @@ describe("a reader that has the next pages ready out of the document", () => {
     expect(statuses(controller)).toEqual(["done"])
     await turnTo(2)
     expect(statuses(controller)).toEqual(["done"])
+  })
+
+  it("goes on with those under way as they turn back from the page it was turned on at", async () => {
+    const address = ADDRESSES[1]![1]
+    make("img", 12)
+    window.history.replaceState(null, "", address(5))
+    await open(5)
+    for (const key of ["p5", "p6", "p7", "p8", "p9"]) answer({ type: "working", id: jobOfKey(key) })
+    for (const number of [4, 3]) {
+      window.history.replaceState(null, "", address(number))
+      await jumpTo(number)
+      await vi.advanceTimersByTimeAsync(1_000)
+      answer({ type: "working", id: jobOfKey(`p${number}`) })
+    }
+    expect(sentKeys()).toEqual(["p5", "p6", "p7", "p8", "p9", "p4", "p3"])
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", force: true }))
   })
 
   // mangaz lets go of a page that is two turns back, and makes another file of it for the next time.
@@ -4268,9 +4295,10 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages().filter((page) => page! <= 2)).toEqual([1, 2])
   })
 
-  // GlobalComix: each file is in a folder of its own, named with a hash.
-  describe("under names that tell nothing, asked for in their order", () => {
+  // GlobalComix: each file is in a folder of its own, named with a hash, and loaded with others at once.
+  describe("under names that only the site's list puts in order", () => {
     const FOLDERS = ["", "c7f", "0ab", "e41", "9d5", "3bc", "71a", "f08", "5e2"]
+    const LIST = "https://api.example/pages/1"
     const named = (index: number) => `https://manga.example/p/${FOLDERS[index]}/page.jpg`
     const sent = () =>
       translations().map(({ source }) =>
@@ -4279,16 +4307,24 @@ describe("a reader that shows one page at a time", () => {
     const job = (index: number) => translations()[sent().lastIndexOf(index)]!.id
 
     beforeEach(() => {
-      loadsInOrder = true
+      pageList = "api.example/pages/"
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ keys: FOLDERS })))
     })
 
-    it("has the next four translated, each there as it is turned to", async () => {
-      show(1, named)
+    /** The reader opens the chapter at a page; `loaded` is what the site has loaded by then. */
+    async function openAt(index: number, loaded: number[]) {
+      show(index, named)
       const controller = await load()
-      for (let index = 1; index <= 6; index++) hearOf(named(index))
+      hearOf(LIST)
+      hearOf(...loaded.map(named))
       scrollTo(1)
       await controller.turnOn("button")
       await vi.advanceTimersByTimeAsync(0)
+      return controller
+    }
+
+    it("has the next four translated, each there as it is turned to", async () => {
+      const controller = await openAt(1, [1, 4, 2, 6, 5, 3])
       expect(sent()).toEqual([1, 2, 3, 4, 5])
       for (const index of [1, 2]) {
         answer({ type: "result", id: job(index), result: PAGE_RESULT })
@@ -4299,13 +4335,13 @@ describe("a reader that shows one page at a time", () => {
       expect(sent()).toEqual([1, 2, 3, 4, 5, 6])
     })
 
+    it("has none translated that come before the page that the chapter is opened at", async () => {
+      await openAt(3, [3, 1, 2, 6, 4, 5, 8, 7])
+      expect(sent()).toEqual([3, 4, 5, 6, 7])
+    })
+
     it("goes on with the same request as the reader turns past a page and back", async () => {
-      show(1, named)
-      const controller = await load()
-      for (let index = 1; index <= 5; index++) hearOf(named(index))
-      scrollTo(1)
-      await controller.turnOn("button")
-      await vi.advanceTimersByTimeAsync(0)
+      const controller = await openAt(1, [1, 2, 3, 4, 5])
       for (const index of sent()) answer({ type: "working", id: job(index!) })
       for (const index of [2, 3, 2, 1]) {
         show(index, named)
@@ -4317,29 +4353,13 @@ describe("a reader that shows one page at a time", () => {
     })
 
     it("ends those of a chapter that the reader leaves for another", async () => {
-      show(1, named)
-      const controller = await load()
-      for (let index = 1; index <= 5; index++) hearOf(named(index))
-      scrollTo(1)
-      await controller.turnOn("button")
-      await vi.advanceTimersByTimeAsync(0)
+      await openAt(1, [1, 2, 3, 4, 5])
       const requests = sent().map((index) => job(index!))
       for (const id of requests) answer({ type: "working", id })
       show(1, () => "https://manga.example/two/2d8/page.jpg")
       await vi.advanceTimersByTimeAsync(500)
       expect(requests).toHaveLength(5)
       for (const id of requests) expect(posted).toContainEqual({ type: "cancel", id, force: true })
-    })
-
-    it("has none translated that the reader passed before they turned it on", async () => {
-      show(1, named)
-      const controller = await load()
-      hearOf(...[1, 2, 3, 4, 5].map(named))
-      for (const index of [2, 3]) show(index, named)
-      scrollTo(1)
-      await controller.turnOn("button")
-      await vi.advanceTimersByTimeAsync(0)
-      expect(sent()).toEqual([3, 4, 5])
     })
   })
 

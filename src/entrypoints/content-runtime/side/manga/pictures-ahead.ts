@@ -1,12 +1,14 @@
 import type { Size } from "./page-geometry"
+import type { PageList } from "./page-list"
 import { ownSize } from "./page-geometry"
+import { readPageList } from "./page-list"
 import { writtenPolicy } from "./referrer"
 
 // A reader that shows one page at a time holds no more than that one in the document, or keeps the
 // others hidden there. Many have the pictures of the next pages loaded all the same, so that a turn
 // shows them at once: with `new Image()`, which only the browser's list of what the page has loaded
-// tells of. The numbers in the files' names say which comes next. On a site whose rule has
-// `loadsInOrder`, the order in which it asked for the files does.
+// tells of. The numbers in the files' names say which comes next. On a site whose rule has a
+// `pageList`, the site's own list does (./page-list.ts).
 
 const PICTURE_FILE = /\.(?:avif|gif|jpe?g|png|webp)$/i
 /**
@@ -25,8 +27,6 @@ const MAX_HELD = 24
  * chapter.
  */
 const MAX_TRIED = 24
-/** What a site asks for within this of a page, it asks for together with it. */
-const ONE_MOMENT_MS = 100
 
 interface PictureName {
   /** Where the file is, on any of the servers a site numbers. */
@@ -130,40 +130,44 @@ export function areAlike(key: string | null, other: string | null): boolean {
 }
 
 /**
- * Whether two addresses, or keys, are of files that a site names alike: the one part that differs is
- * of the picture, be it the name of the file or of the folder it is in.
+ * What tells two addresses, or keys, of files that a site names alike apart: the one part in which they
+ * differ, be it the name of the file or of the folder it is in. Null where more than one does, or none.
  */
-export function differInOnePart(one: string, other: string): boolean {
+export function namesApart(one: string, other: string): [string, string] | null {
   const [parts, others] = [one, other].map((address) => address.split(/[?#]/)[0]!.split("/"))
-  return (
-    parts!.length === others!.length &&
-    parts!.filter((part, place) => part !== others![place]).length === 1
+  if (parts!.length !== others!.length) return null
+  const names = parts!.flatMap((part, place): [string, string][] =>
+    part === others![place] ? [] : [[part, others![place]!]],
   )
+  return names.length === 1 ? names[0]! : null
 }
 
 /** The pictures the site has loaded, in the document or out of it. */
 export class LoadedPictures {
   private readonly names = new Map<string, PictureName>()
-  /** When the site first asked for each of its pictures, by address. */
-  private readonly asked = new Map<string, number>()
-  /** When the reader first came to each of its pages, by address, where `loadsInOrder`. */
-  private readonly passed = new Map<string, number>()
+  /** Where the site has a `pageList`: the address of each picture, also without a number in it. */
+  private readonly addresses = new Set<string>()
+  /**
+   * The lists that the site got, by the address of each: null until `read` asks for it, and empty until
+   * it comes.
+   */
+  private readonly lists = new Map<string, PageList | null>()
   /** By address, for as long as the site is watched: zero where no picture came. */
   private readonly sizes = new Map<string, Size>()
   private readonly held = new Map<string, HTMLImageElement>()
   private shown: PictureName | null = null
   /** Which number in the names counts the pages, by its place: null before a turn has told. */
   private pageNumber: number | null = null
-  private loadsInOrder = false
+  private pageList: string | null = null
   private observer: PerformanceObserver | null = null
   private watching = new AbortController()
 
   /** `onCome`: a picture that may be a page has loaded, or its size is known. */
   constructor(private readonly onCome: () => void) {}
 
-  /** `loadsInOrder`: the site's pictures are looked for by `inOrder`. */
-  watch(loadsInOrder = false) {
-    this.loadsInOrder = loadsInOrder
+  /** `pageList`: what the address of the site's list has in it, if its rule says so (`listedAfter`). */
+  watch(pageList: string | null = null) {
+    this.pageList = pageList
     if (this.observer) return
     // The browser's own list ends at 250 entries, and the site may empty it.
     this.observer = new PerformanceObserver((list) => {
@@ -180,22 +184,26 @@ export class LoadedPictures {
     this.observer = null
     this.watching.abort()
     this.names.clear()
-    this.asked.clear()
-    this.passed.clear()
+    this.addresses.clear()
+    this.lists.clear()
     this.sizes.clear()
     this.held.clear()
   }
 
   /** How many pictures there are that may be found. */
   private count(): number {
-    return this.loadsInOrder ? this.asked.size : this.names.size
+    return this.pageList ? this.addresses.size : this.names.size
   }
 
-  private add({ name: address, initiatorType, startTime }: PerformanceResourceTiming) {
+  private add({ name: address, initiatorType }: PerformanceResourceTiming) {
+    if (this.pageList && address.includes(this.pageList)) {
+      // It may come up here once more, as `read` asks for it.
+      if (!this.lists.has(address)) this.lists.set(address, null)
+      return
+    }
     const [path] = address.split(/[?#]/)
     if (initiatorType !== "img" && !PICTURE_FILE.test(path!)) return
-    // Safari lists what `hold` loads too, later than the site did.
-    if (!this.asked.has(address)) this.asked.set(address, startTime)
+    if (this.pageList) this.addresses.add(address)
     const name = nameOf(`img:${address}`)
     if (name) this.names.set(`img:${address}`, name)
   }
@@ -227,41 +235,25 @@ export class LoadedPictures {
   }
 
   /**
-   * The reader came to the picture of `key`. `inOrder` goes by that where the times the site asked at
-   * don't tell what comes next: of those it asked for at one moment, and where the reader had jumped.
+   * The next `count` pictures after those of `keys`, as far as they are there, by the site's own list
+   * of its pages: none before that is read.
    */
-  pass(key: string | null) {
-    if (!key || !this.loadsInOrder) return
-    const address = key.slice("img:".length)
-    if (!this.passed.has(address)) this.passed.set(address, performance.now())
-  }
-
-  /**
-   * The next `count` pictures after those of `keys`, as far as they are there, of a site that asks for
-   * its pages in their order. What it asked for before those is left out: the reader has passed it, or
-   * jumped away from it. So is what it asked for where they had jumped to, and came back from. What it
-   * asks for at one moment, as its first few, may be in another order.
-   */
-  inOrder(
+  listedAfter(
     keys: readonly string[],
     count: number,
     beside: HTMLImageElement,
     fits: (address: string, size: Size) => boolean,
   ): HTMLImageElement[] {
-    const last = keys
-      .map((key) => key.slice("img:".length))
-      .toSorted((one, other) => this.askedAt(one) - this.askedAt(other))
-      .at(-1)
-    if (last === undefined || !this.asked.has(last)) return []
-    const since = this.askedAt(last)
-    const jumps = this.jumpsBefore(last)
-    const later = [...this.asked]
-      .filter(([address, at]) => at > since || (at === since && !this.passed.has(address)))
-      .filter(([, at]) => !jumps.some(({ from, to }) => from <= at && at <= to))
-      .filter(([address]) => differInOnePart(address, last))
-      .toSorted(([, one], [, other]) => one - other)
+    for (const [address, list] of this.lists) if (!list) void this.read(address)
+    const shown = keys.map((key) => key.slice("img:".length))
+    if (shown.length === 0) return []
+    const last = shown.reduce((page, other) => (this.stepsBetween(page, other) > 0 ? other : page))
+    const after = [...this.addresses]
+      .map((address) => ({ address, steps: this.stepsBetween(last, address) }))
+      .filter(({ steps }) => steps > 0)
+      .toSorted((one, other) => one.steps - other.steps)
     const found: HTMLImageElement[] = []
-    for (const [address] of later) {
+    for (const { address } of after) {
       if (found.length === count) break
       const image = this.look(address, beside, fits)
       if (image === "loading") break
@@ -270,34 +262,23 @@ export class LoadedPictures {
     return found
   }
 
-  private askedAt(address: string): number {
-    return this.asked.get(address) ?? Number.NEGATIVE_INFINITY
+  /** How far `other` is behind `one` in a list of the site's: zero where none has both. */
+  private stepsBetween(one: string, other: string): number {
+    const names = namesApart(one, other)
+    if (!names) return 0
+    for (const list of this.lists.values()) {
+      const [from, to] = names.map((name) => list?.get(name))
+      if (from !== undefined && to !== undefined) return to - from
+    }
+    return 0
   }
 
-  /**
-   * From when till when the site asked for pages further on, for each time that the reader had jumped
-   * there, and may have read on, before they first came to `page`. It asks for the page they jump to
-   * and those beside it at one moment. Where it has asked for more by the time they come to one, they
-   * only turned the pages faster than each is noticed here.
-   */
-  private jumpsBefore(page: string): { from: number; to: number }[] {
-    const since = this.askedAt(page)
-    const times = [...this.asked.values()]
-    const jumps: { from: number; to: number }[] = []
-    let jump: { from: number; to: number } | null = null
-    for (const [address, cameAt] of this.passed) {
-      if (address === page) break
-      const at = this.askedAt(address)
-      if (at - since <= ONE_MOMENT_MS) {
-        jump = null
-      } else if (jump) {
-        jump.to = cameAt
-      } else if (!times.some((other) => other - at > ONE_MOMENT_MS && other <= cameAt)) {
-        jump = { from: at - ONE_MOMENT_MS, to: Math.max(cameAt, at + ONE_MOMENT_MS) }
-        jumps.push(jump)
-      }
-    }
-    return jumps
+  private async read(address: string) {
+    this.lists.set(address, new Map())
+    const list = await readPageList(address, this.watching.signal)
+    if (!list) return
+    this.lists.set(address, list)
+    this.onCome()
   }
 
   /** The picture at `address`, once it is there: null if `fits` doesn't take it. */
