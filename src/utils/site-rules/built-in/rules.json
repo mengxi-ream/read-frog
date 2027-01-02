@@ -6315,7 +6315,8 @@
       "ler.amazon.com.br"
     ],
     "manga": {
-      "images": [".kg-full-page-img img"]
+      "images": [".kg-full-page-img img"],
+      "rightToLeft": "#renderContainer.kw-rtl, #kr-scrubber-bar.rtl"
     },
     "minExtensionVersion": "1.71.3"
   },

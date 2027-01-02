@@ -494,6 +494,23 @@ describe("the pages in a reader", () => {
   })
 })
 
+it.each([
+  ["manga", "renderContainer", "kw-horizontal kw-rtl", true],
+  ["manga", "renderContainer", "kw-horizontal kw-ltr", false],
+  ["sample", "kr-scrubber-bar", "scrubber-bar rtl", true],
+  ["sample", "kr-scrubber-bar", "scrubber-bar ltr", false],
+] as const)("Kindle %s: reads the direction from #%s (%s)", (path, id, classes, expected) => {
+  const site = resolveMangaSite(
+    `https://read.amazon.co.jp/${path}/book`,
+    BUILT_IN_SITE_RULES,
+    [],
+    [],
+  )
+  const reader = document.createElement("div")
+  reader.innerHTML = `<div dir="ltr"><div id="${id}" class="${classes}"></div></div>`
+  expect(reader.querySelector(site!.rightToLeft!) !== null).toBe(expected)
+})
+
 // With two pages side by side, the site has a Japanese work's last pages first in the document. Its
 // list of pages tells, by the spreads it leads to. The class `is-japan` doesn't: the site sets it
 // where a work has no comments.
