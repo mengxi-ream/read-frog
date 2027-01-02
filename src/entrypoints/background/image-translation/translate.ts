@@ -84,8 +84,6 @@ async function ask(
     timer = giveUpIn(TIMEOUT_MS[input.kind])
     let result: ImageTranslationResult | undefined
     for await (const raw of stream) {
-      // The client checks nothing at run time, and a newer server may send a type of part this
-      // build doesn't know.
       const part = ImageTranslationPartSchema.safeParse(raw)
       if (!part.success) continue
       if (part.data.type !== "done") result = part.data

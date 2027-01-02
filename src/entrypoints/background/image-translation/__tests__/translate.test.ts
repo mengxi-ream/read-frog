@@ -193,7 +193,7 @@ describe("what comes of an error", () => {
   })
 
   it("passes over a part it doesn't know", async () => {
-    translateMock.mockImplementation(async () => answer({ type: "newer" }, RESULT, DONE))
+    translateMock.mockImplementation(async () => answer(RESULT, { type: "newer" }, DONE))
     expect(await ask(pngFile(800, 500))).toEqual(ANSWER)
   })
 
