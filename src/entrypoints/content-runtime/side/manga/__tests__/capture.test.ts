@@ -5,10 +5,13 @@ import {
   MANGA_CANVAS_DRAWN_EVENT,
   MANGA_CANVAS_MAX_PIXELS,
   MANGA_CANVAS_MAX_SIDE_PX,
+  MANGA_PAGE_READIED_EVENT,
 } from "@/utils/manga/canvas-protocol"
 import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { captureMangaPage, hurryPictures, lookAtPage } from "../capture"
+import { hurryPlacesAfter } from "../empty-places"
+import { readyPagesAfter } from "../ready-pages"
 
 const { sendMessageMock, whileLetReadMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
@@ -263,12 +266,14 @@ const canvasSize = {
   width: Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width")!,
   height: Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "height")!,
 }
+const imageAddress = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!
 
 afterEach(() => {
   // Each test's recorder goes with it.
   Reflect.deleteProperty(window, Symbol.for("read-frog.manga-canvas-recorder"))
   for (const listener of listeners.splice(0)) document.removeEventListener(...listener)
   Object.defineProperties(HTMLCanvasElement.prototype, canvasSize)
+  Object.defineProperty(HTMLImageElement.prototype, "src", imageAddress)
   Reflect.deleteProperty(HTMLCanvasElement.prototype, "setAttribute")
   Reflect.deleteProperty(document, "readyState")
   vi.useRealTimers()
@@ -1004,7 +1009,8 @@ describe("a canvas its reader draws once the window is near it", () => {
   class Observer {
     readonly rootMargin: string
     constructor(_callback: IntersectionObserverCallback, { rootMargin = "0px" } = {}) {
-      this.rootMargin = rootMargin.includes(" ") ? `${rootMargin} ${rootMargin}` : rootMargin
+      const sides = rootMargin.split(" ").length
+      this.rootMargin = sides === 2 ? `${rootMargin} ${rootMargin}` : rootMargin
     }
     observe(_target: Element) {}
     unobserve(_target: Element) {}
@@ -1069,6 +1075,198 @@ describe("a canvas its reader draws once the window is near it", () => {
     for (const { canvas } of [one, other]) hurryPictures(canvas)
     expect([...one.told, ...other.told]).toEqual([])
   })
+
+  // Lezhin puts an `<img>` in the box of a strip, and watches the last box once more: for how much
+  // of the episode was read.
+  describe("or a box that it puts a picture in", () => {
+    /** A page, the empty boxes after it, and what their reader was told of: one observer a margin. */
+    function column(count: number, ...margins: string[]) {
+      const boxes = Array.from({ length: count + 1 }, () => {
+        const box = document.createElement("div")
+        box.getBoundingClientRect = () => new DOMRect(0, 0, 720, 1080)
+        document.body.append(box)
+        return box
+      })
+      const page = document.createElement("img")
+      page.getBoundingClientRect = () => new DOMRect(0, 0, 720, 1080)
+      boxes[0]!.append(page)
+      const told = margins.map(() => [] as Element[])
+      const observers = margins.map(
+        (rootMargin, index) =>
+          new IntersectionObserver(
+            (entries) => told[index]!.push(...entries.map((entry) => entry.target)),
+            { rootMargin },
+          ),
+      )
+      const observe = () => {
+        for (const observer of observers) for (const box of boxes) observer.observe(box)
+      }
+      return { page, next: boxes.slice(1), told, observe }
+    }
+
+    it("is told of once", () => {
+      const { page, next, told, observe } = column(6, "100%")
+      observe()
+      hurryPlacesAfter(page, 4)
+      hurryPlacesAfter(page, 4)
+      expect(told).toEqual([next.slice(0, 4)])
+    })
+
+    it("isn't told of by what sees how far the reader is", () => {
+      const margins = ["0px", "99999999px 0px -100% 0px"]
+      const { page, told, observe } = column(2, ...margins)
+      observe()
+      hurryPlacesAfter(page, 4)
+      expect(told).toEqual([[], []])
+    })
+
+    it("is told of as soon as its reader watches it", () => {
+      const { page, next, told, observe } = column(1, "100%")
+      hurryPlacesAfter(page, 4)
+      expect(told).toEqual([[]])
+      observe()
+      hurryPlacesAfter(page, 4)
+      expect(told).toEqual([next])
+    })
+  })
+})
+
+// Bilibili Comics draws the next two pages out of the document, and puts them in as they are turned
+// to; mangaz does so with an `<img>` of each page it put together.
+describe("a page its reader has ready out of the document", () => {
+  /** As the reader of a chapter makes them: each gets its size as it is made. */
+  function canvasesOf(count: number) {
+    return Array.from({ length: count }, () => {
+      const canvas = canvasOf()
+      canvas.remove()
+      return canvas
+    })
+  }
+
+  function drawFile(canvas: HTMLCanvasElement, page: number) {
+    draw(canvas, picture(`p${page}.jpg`), 0, 0)
+  }
+
+  /** An `<img>` with a file of the page's own making, and its number. */
+  function imageOf(page: number, address = `blob:https://manga.example/${page}`) {
+    const image = document.createElement("img")
+    image.setAttribute("no", String(page))
+    image.setAttribute("width", String(800 + page))
+    image.src = address
+    image.dispatchEvent(new Event("load"))
+    return image
+  }
+
+  function show(...pages: HTMLElement[]) {
+    document.body.replaceChildren(...pages)
+  }
+
+  beforeEach(() => installRecorder())
+
+  // The left page of two may be drawn before the right one, and after a jump the pages before.
+  it("is the next one by when its canvas was made, not by when it was drawn", async () => {
+    const [before, shownNow, next, after, last] = canvasesOf(5)
+    show(shownNow!)
+    for (const page of [shownNow, before, after, last, next]) drawFile(page!, 1)
+    await settle()
+    expect(readyPagesAfter(shownNow!, 4)).toEqual([next, after, last])
+    expect(readyPagesAfter(shownNow!, 2)).toEqual([next, after])
+  })
+
+  it("is none that isn't drawn yet, and is told of as it is", async () => {
+    const told = vi.fn<() => void>()
+    document.addEventListener(MANGA_PAGE_READIED_EVENT, told)
+    const [shownNow, next] = canvasesOf(2)
+    show(shownNow!)
+    drawFile(shownNow!, 1)
+    await settle()
+    expect(readyPagesAfter(shownNow!, 4)).toEqual([])
+    expect(told).not.toHaveBeenCalled()
+
+    drawFile(next!, 2)
+    await settle()
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(readyPagesAfter(shownNow!, 4)).toEqual([next])
+    document.removeEventListener(MANGA_PAGE_READIED_EVENT, told)
+  })
+
+  it("is none that was shown, though its reader takes it out again", async () => {
+    const [first, second, third] = canvasesOf(3)
+    show(first!)
+    for (const page of [first, second, third]) drawFile(page!, 1)
+    await settle()
+    show(second!)
+    expect(readyPagesAfter(second!, 4)).toEqual([third])
+    show(first!)
+    expect(readyPagesAfter(first!, 4)).toEqual([third])
+    // Nor once it is drawn anew.
+    drawFile(second!, 7)
+    await settle()
+    expect(readyPagesAfter(first!, 4)).toEqual([third])
+  })
+
+  // The page it shows is then another picture, and would be translated once more.
+  it("is no canvas that a reader only puts a page together on", async () => {
+    const [shownNow, work, nextWork] = canvasesOf(3)
+    show(shownNow!)
+    drawFile(work!, 1)
+    draw(shownNow!, work!, 0, 0)
+    drawFile(nextWork!, 2)
+    await settle()
+    expect(readyPagesAfter(shownNow!, 4)).toEqual([])
+  })
+
+  it("is sent as it will be once it is shown, and goes by the same key then", async () => {
+    const [shownNow, next] = canvasesOf(2)
+    show(shownNow!)
+    drawFile(shownNow!, 1)
+    drawPage(next!, 2)
+    await settle()
+    const ahead = { look: lookAtPage(next!), capture: await captured(next!) }
+    expect(ahead.look?.key).toMatch(/^canvas:/)
+    expect(ahead.capture).toMatchObject({ method: "drawing", source: halvesOf(2) })
+    show(next!)
+    fetchMock.mockClear()
+    expect({ look: lookAtPage(next!), capture: await captured(next!) }).toEqual(ahead)
+    // It is asked of the recorder once, in the document or out of it.
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("is the next `<img>` by the number that its reader gave it", () => {
+    const [shownNow, far, after, next, before] = [5, 9, 7, 6, 4].map((page) => imageOf(page))
+    show(shownNow!)
+    expect(readyPagesAfter(shownNow!, 2)).toEqual([next, after])
+    // The ones between are still to come.
+    expect(readyPagesAfter(shownNow!, 3)).toEqual([next, after])
+    expect(readyPagesAfter(shownNow!, 4)).toEqual([next, after, far])
+    expect(readyPagesAfter(before!, 1)).toEqual([])
+  })
+
+  it("is no `<img>` that only its size tells from the others", () => {
+    const [shownNow, next] = [imageOf(1), imageOf(2)]
+    show(shownNow)
+    next.removeAttribute("no")
+    expect(readyPagesAfter(shownNow, 4)).toEqual([])
+  })
+
+  // What a reader loads from the site are the files it makes a page of.
+  it("is no `<img>` of a file that the site serves", () => {
+    const shownNow = imageOf(1)
+    show(shownNow)
+    imageOf(2, "https://img.manga.example/2.jpg")
+    expect(readyPagesAfter(shownNow, 4)).toEqual([])
+  })
+
+  it("leaves the `<img>` to work as it does without the recorder", () => {
+    const image = document.createElement("img")
+    image.src = "/p/1.jpg"
+    expect(image.getAttribute("src")).toBe("/p/1.jpg")
+    expect(image.src).toBe(`${window.location.origin}/p/1.jpg`)
+  })
+})
+
+it("is known of no page where there is no recorder", () => {
+  expect(readyPagesAfter(canvasOf(), 4)).toEqual([])
 })
 
 // Going back, the browser may bring a chapter as it was before the account was let in.
