@@ -254,4 +254,26 @@ describe("createSpokenWords", () => {
     expect(words.map(({ text }) => text).join("")).toBe("Hello there. One two")
     expect(new Set(words.map(({ speaker }) => speaker))).toEqual(new Set(["2"]))
   })
+
+  it("leaves no space behind as a word of its own", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (...turns: [speaker: string, text: string][]) =>
+      spoken.handleEvent({
+        kind: "partial",
+        text: "",
+        turns: turns.map(([speaker, text]) => ({ speaker, text })),
+      })
+    hear(["3", "came"], ["1", "we"])
+    pass(1_064)
+    hear(["3", "came"], ["1", "now all"])
+    pass(1_446)
+    hear(["3", "came"], ["2", "now"], ["1", "all"])
+    pass(1_000)
+    expect(queue.words().map(({ speaker, text }) => [speaker, text])).toEqual([
+      ["3", "came"],
+      ["2", " now"],
+      ["1", " all"],
+    ])
+  })
 })
