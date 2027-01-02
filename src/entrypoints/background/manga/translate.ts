@@ -131,6 +131,7 @@ export async function requestMangaPage(
             height: erased.height,
             patches: erased.patches,
             blocks: translated.blocks,
+            cached: part.data.cached,
           },
           done: part.data,
         }
