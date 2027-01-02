@@ -347,6 +347,11 @@ function isBelowWindow(element: MangaPageElement): boolean {
   return element.getBoundingClientRect().top >= window.innerHeight - 1
 }
 
+/** Whether a picture is on its way: one that was blocked, as adverts are, never comes. */
+function isComing(element: MangaPageElement): boolean {
+  return element instanceof HTMLImageElement && !element.complete
+}
+
 /**
  * A margin around the window that also counts for the pages of a slider or a pane, which clips
  * them: `scrollMargin`, in browsers that have it. With `rootMargin` too, Chrome and Safari would
@@ -460,7 +465,7 @@ export class MangaController {
 
   private readonly pages = new Map<MangaPageElement, Page>()
   private ordered: Page[] | null = null
-  /** Since when a page lies in the window and none is on screen. */
+  /** Since when no page is on screen, though one, or a picture still to come, lies in the window. */
   private noneShownSince: number | null = null
   /** The pictures with a `job`, by its id: also sent ones that were let go of. */
   private readonly jobs = new Map<string, Picture>()
@@ -1705,11 +1710,13 @@ export class MangaController {
       const at = this.pictureInWindow()
       // In a reader that goes sideways, or has its whole chapter in one place, none is below the
       // window, and the pages the reader passed are as high up as the others.
-      isToCome = (element) => isBelowWindow(element) || (!!at && order(element, at) >= 0)
+      isToCome = (element) =>
+        element === at || isBelowWindow(element) || (!!at && order(element, at) > 0)
       // One in the window that isn't on screen will be, and goes first then: the browser hasn't
-      // told of it yet, or the site fades it in once its picture is there, if that ever comes.
+      // told of it yet, or the site fades it in once its picture is there, if that ever comes. One
+      // that is still loading may be too small for a page until then.
       const areToShow = [...ordered.map(({ element }) => element), ...this.late.keys()]
-      const isToShow = areToShow.some(isInWindow) || (!!at && !isLoaded(at))
+      const isToShow = areToShow.some(isInWindow) || (!!at && isComing(at))
       this.noneShownSince = isToShow ? (this.noneShownSince ?? Date.now()) : null
       if (this.noneShownSince !== null && Date.now() - this.noneShownSince < MAX_HOLD_MS) {
         // What is under way for the places there, and those after them, goes on.

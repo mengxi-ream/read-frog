@@ -279,6 +279,10 @@ function chapter(count: number, height = PAGE_HEIGHT) {
   const picture = HTMLImageElement.prototype
   vi.spyOn(picture, "naturalWidth", "get").mockImplementation(whenLoaded(800))
   vi.spyOn(picture, "naturalHeight", "get").mockImplementation(whenLoaded(height))
+  // jsdom loads no picture.
+  vi.spyOn(picture, "complete", "get").mockImplementation(function (this: HTMLImageElement) {
+    return !this.hasAttribute("data-loading") || this.hasAttribute("data-blocked")
+  })
 }
 
 /** Each page lies so far from page 1 for every number it is after it, wherever it is in the document. */
@@ -686,6 +690,22 @@ describe("following the reader", () => {
     anew.dispatchEvent(new Event("load"))
     await vi.advanceTimersByTimeAsync(0)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+
+  it("goes on with the next pages while the reader is at an advert that never comes", async () => {
+    addPage(0)
+    const advert = pages().at(-1)!
+    for (const name of ["data-loading", "data-blocked"]) advert.setAttribute(name, "")
+    pages()[2]!.after(advert)
+    measuring((element, rect) => (element === advert ? new DOMRect(0, rect.y, 24, 24) : rect))
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    scrollTo(4)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6, 7])
   })
 
   it("sends none ahead that loads while those on screen are still being read", async () => {
@@ -2791,6 +2811,24 @@ describe("a page whose picture the site's own script puts in as the reader comes
       await vi.advanceTimersByTimeAsync(1_000)
       expect(sent()).toEqual([1, 2, 4, 6, 5, 7])
       expect(cancelled()).toEqual([jobOfPage(1), jobOfPage(2)])
+    })
+
+    // Read as they lie, those without a size tell nothing of their order.
+    it("isn't asked for once the reader has passed it, also from right to left and without a size", async () => {
+      rightToLeft = "body"
+      measuring((element, rect) => {
+        const isPlace = element.getAttribute("src") === PLACEHOLDER
+        return new DOMRect(-rect.x, 0, isPlace ? 0 : rect.width, isPlace ? 0 : rect.height)
+      })
+      await read()
+      putIn(10)
+      arrive(10)
+      const advert = pages()[9]!
+      measuring((element, rect) => (element === advert ? new DOMRect(rect.x, 0, 120, 40) : rect))
+      const before = fetched()
+      scrollTo(10)
+      await vi.advanceTimersByTimeAsync(7_000)
+      expect(fetched()).toEqual(before)
     })
 
     it("waits for the picture that the reader is at, also where that is small until it is there", async () => {
