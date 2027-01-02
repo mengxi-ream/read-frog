@@ -807,6 +807,11 @@ options:
   preference:
     title: 환경 설정
     pageDescription: Read Frog의 모양과 실행 범위, 설정 동기화 및 백업 방식을 지정하세요.
+    thisPhone:
+      title: "이 휴대폰"
+      description: "여기나 웹페이지에서 숨겨도 이 휴대폰에만 적용됩니다. 컴퓨터는 그대로입니다."
+      floatingButtonSites: "플로팅 버튼을 표시하지 않는 사이트"
+      selectionToolbarSites: "선택 툴바를 표시하지 않는 사이트"
     appearanceAndLanguage:
       title: 모양 및 언어
       theme:
@@ -1789,6 +1794,19 @@ options:
       translateTitle:
         title: 탭 제목 번역
         description: 페이지를 번역할 때 브라우저 탭에 표시되는 제목도 번역합니다. 끄면 원래 제목이 유지됩니다.
+    gestures:
+      title: "제스처"
+      paragraph:
+        title: "단락 번역"
+        description: "단락 위에서 이 제스처를 하면 그 단락만 번역합니다. 다시 하면 원문으로 돌아갑니다."
+      page:
+        title: "페이지 전체 번역"
+        description: "페이지 어디에서나 할 수 있습니다. 다시 하면 원문으로 돌아갑니다."
+      choices:
+        none: "끔"
+        twoFingerTap: "두 손가락 탭"
+        doubleTap: "두 번 탭"
+        fourFingerTap: "네 손가락 탭"
     hoverTranslation:
       title: 호버 번역
       enable:
@@ -2329,6 +2347,9 @@ options:
     versionTooNew: 가져온 설정 버전이 최신이므로 Read Frog를 최신 버전으로 업그레이드해 주세요
     validationError: 설정 검증 실패
 side:
+  guideHint:
+    title: "여기를 눌러 번역하세요"
+    description: "다시 누르면 원문으로 돌아갑니다"
   sourceLang: 원본 언어
   targetLang: 대상 언어
   fileExport: 파일 내보내기
@@ -2459,6 +2480,7 @@ siteIntro:
     description: "페이지에서 선택만 하면 단어를 찾아 Notebase에 저장하고, 잊을 때쯤 FSRS가 복습을 알려 줍니다."
     action: "Notebase 알아보기"
 hideMenu:
+  back: "뒤로"
   untilReload: 페이지를 새로고침할 때까지
   onSite: $1에서
   onAllSites: 모든 사이트에서

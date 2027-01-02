@@ -807,6 +807,11 @@ options:
   preference:
     title: Ümumi parametrlər
     pageDescription: Read Frog genişlənməsinin görünüşünü, harada işləyəcəyini, konfiqurasiyanın necə sinxronlaşdırılacağını və ehtiyat nüsxəsinin necə yaradılacağını təyin edin.
+    thisPhone:
+      title: "Bu telefon"
+      description: "Burada və ya veb səhifədə gizlətdikləriniz yalnız bu telefonda gizlədilir. Kompüterinizdə heç nə dəyişmir."
+      floatingButtonSites: "Üzən düymənin göstərilmədiyi saytlar"
+      selectionToolbarSites: "Seçim alətlər panelinin göstərilmədiyi saytlar"
     appearanceAndLanguage:
       title: Görünüş və dil
       theme:
@@ -1789,6 +1794,19 @@ options:
       translateTitle:
         title: Vərəq başlığını tərcümə et
         description: Brauzer vərəqində görünən səhifə başlığını da tərcümə edir. Orijinal başlığı saxlamaq üçün deaktiv edin.
+    gestures:
+      title: "Jestlər"
+      paragraph:
+        title: "Abzası tərcümə et"
+        description: "Yalnız həmin abzası tərcümə etmək üçün bu jesti abzasın üzərində edin. Orijinala qayıtmaq üçün təkrarlayın."
+      page:
+        title: "Bütün səhifəni tərcümə et"
+        description: "Bu jesti səhifənin istənilən yerində edin. Orijinala qayıtmaq üçün təkrarlayın."
+      choices:
+        none: "Söndürülüb"
+        twoFingerTap: "İki barmaqla toxunma"
+        doubleTap: "İki dəfə toxunma"
+        fourFingerTap: "Dörd barmaqla toxunma"
     hoverTranslation:
       title: Kursorla tərcümə
       enable:
@@ -2329,6 +2347,9 @@ options:
     versionTooNew: İdxal edilən konfiqurasiyanın versiyası daha yenidir, Read Frog genişlənməsini son versiyaya yeniləyin
     validationError: Konfiqurasiyanın yoxlanması alınmadı
 side:
+  guideHint:
+    title: "Tərcümə etmək üçün bura toxunun"
+    description: "Orijinala qayıtmaq üçün yenidən toxunun"
   sourceLang: Mənbə dili
   targetLang: Hədəf dili
   fileExport: Fayl ixracı
@@ -2459,6 +2480,7 @@ siteIntro:
     description: "Sözləri elə səhifədə axtarın, cümləsi ilə birlikdə saxlayın və unutmazdan əvvəl təkrarlayın."
     action: "Notebase haqqında"
 hideMenu:
+  back: "Geri"
   untilReload: Səhifəni yeniləyənə qədər
   onSite: $1 saytında
   onAllSites: Bütün saytlarda

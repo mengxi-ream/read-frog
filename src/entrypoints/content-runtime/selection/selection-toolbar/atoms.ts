@@ -124,7 +124,7 @@ export const contextAtom = atom(
 export const isSelectionToolbarOpenAtom = atom<boolean>(false)
 
 /**
- * Hidden from its close menu until the page reloads. It changes no setting:
+ * Hidden from one of its menus until the page reloads. It changes no setting:
  * the background keeps it for the tab, so the toolbar in every frame of the
  * page follows it, and a reload or a new tab brings the toolbar back. Like a
  * site opt-out, it hides only the bar; shortcuts keep working.

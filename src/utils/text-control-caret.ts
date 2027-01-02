@@ -28,7 +28,7 @@ const MIRRORED_PROPERTIES = [
 ] as const
 
 export interface TextControlOffsetPosition {
-  /** From the textarea's border box, scrolled as it is. */
+  /** From the textarea's border box, scrolled as it is, in the textarea's own CSS pixels. */
   left: number
   top: number
   lineHeight: number
@@ -47,12 +47,14 @@ function measureCaret(text: Text, at: number) {
  * before the character at `offset`, an end the caret after the last character before it, line
  * breaks aside: the two are apart where a line wraps or the text changes direction. The copy holds
  * the text after `offset` too, inside the marker, so a start after a space that ends a line is on
- * the next line, where the word after the space wrapped to.
+ * the next line, where the word after the space wrapped to. The copy goes into `container`: our own
+ * shadow root, where the page is not ours to put anything in.
  */
 export function measureTextControlOffset(
   textarea: HTMLTextAreaElement,
   offset: number,
   edge: "start" | "end",
+  container: Node = textarea.ownerDocument.body,
 ): TextControlOffsetPosition {
   const { value } = textarea
   const doc = textarea.ownerDocument
@@ -74,11 +76,15 @@ export function measureTextControlOffset(
   const rest = doc.createTextNode(value.slice(offset) || ".")
   marker.append(rest)
   mirror.append(before, marker)
-  doc.body.append(mirror)
+  container.appendChild(mirror)
 
   const mirrorBox = mirror.getBoundingClientRect()
+  // On a page that zooms itself with CSS, rects are in the screen's pixels.
+  const zoom = mirror.currentCSSZoom || 1
   const fromMirror = (box: DOMRect) =>
-    box.height > 0 ? { left: box.left - mirrorBox.left, top: box.top - mirrorBox.top } : null
+    box.height > 0
+      ? { left: (box.left - mirrorBox.left) / zoom, top: (box.top - mirrorBox.top) / zoom }
+      : null
   const last = value.slice(0, offset).replace(/\n+$/, "").length
   const afterLast = edge === "end" && last > 0 ? fromMirror(measureCaret(before, last)) : null
   const caret = afterLast ?? {

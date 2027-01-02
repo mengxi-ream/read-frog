@@ -13,8 +13,10 @@ import {
 } from "@/utils/host/translate/translation-session"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { sendMessage } from "@/utils/message"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { createNodeTranslationPreview } from "./node-translation-preview"
 import { registerNodeTranslationTriggerListeners } from "./node-translation-trigger"
+import { registerParagraphGestures } from "./paragraph-gestures"
 
 /**
  * Registers node translation triggers based on the current config.
@@ -44,7 +46,7 @@ export function registerNodeTranslationTriggers(): () => void {
     )
   }
 
-  const translateNode = async (block: Element, config: Config) => {
+  const translateNode = async (block: Element, config: Config, only?: Node) => {
     // A paragraph's error is drawn in place and reported, never thrown, and the call
     // returns once every paragraph of the node is done, so its refusals are the ones
     // reported meanwhile. Another node's hover can overlap and land here too: the prompt
@@ -57,7 +59,7 @@ export function registerNodeTranslationTriggers(): () => void {
     })
     let didTranslate: boolean
     try {
-      didTranslate = await removeOrShowNodeTranslation(block, config)
+      didTranslate = await removeOrShowNodeTranslation(block, config, only)
     } finally {
       stopListening()
     }
@@ -78,7 +80,7 @@ export function registerNodeTranslationTriggers(): () => void {
       feature: "pageTranslation",
       analyticsFeature: ANALYTICS_FEATURE.PAGE_TRANSLATION,
       trigger: "user",
-      retry: () => void retranslateNode(block),
+      retry: () => void retranslateNode(block, only),
     })
   }
 
@@ -87,11 +89,11 @@ export function registerNodeTranslationTriggers(): () => void {
    * or an inline error now, so the first toggle takes them off and the second translates
    * the node again on the new provider.
    */
-  const retranslateNode = async (block: Element) => {
+  const retranslateNode = async (block: Element, only?: Node) => {
     const config = await getCurrentConfig()
     if (!config) return
-    await removeOrShowNodeTranslation(block, config)
-    await translateNode(block, config)
+    await removeOrShowNodeTranslation(block, config, only)
+    await translateNode(block, config, only)
   }
 
   // Over a picture the key means that, for an account that can have it translated. Whether it can
@@ -122,10 +124,20 @@ export function registerNodeTranslationTriggers(): () => void {
     preview,
   })
 
+  const teardownGestures = isPhoneOrTabletBrowser()
+    ? registerParagraphGestures({
+        getConfig: getCurrentConfig,
+        onTrigger: ({ block, text }, config) => {
+          void translateNode(block, config, text)
+        },
+      })
+    : undefined
+
   // Teardown: abort all listeners + cancel pending timers
   return () => {
     ac.abort()
     teardownTriggerListeners()
+    teardownGestures?.()
     preview.destroy()
   }
 }

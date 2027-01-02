@@ -807,6 +807,11 @@ options:
   preference:
     title: 環境設定
     pageDescription: Read Frog の外観、動作する範囲、設定の同期とバックアップ方法を指定します。
+    thisPhone:
+      title: "このスマートフォン"
+      description: "ここやウェブページで非表示にしても、影響するのはこのスマートフォンだけです。パソコンの表示は変わりません。"
+      floatingButtonSites: "フローティングボタンを表示しないサイト"
+      selectionToolbarSites: "選択ツールバーを表示しないサイト"
     appearanceAndLanguage:
       title: 外観と言語
       theme:
@@ -1789,6 +1794,19 @@ options:
       translateTitle:
         title: タブのタイトルを翻訳
         description: ページを翻訳するときに、ブラウザのタブに表示されるタイトルも翻訳します。オフにすると元のタイトルのままです。
+    gestures:
+      title: "ジェスチャー"
+      paragraph:
+        title: "段落を翻訳"
+        description: "段落の上でこの操作をすると、その段落だけを翻訳します。もう一度行うと原文に戻ります。"
+      page:
+        title: "ページ全体を翻訳"
+        description: "ページのどこでも使えます。もう一度行うと原文に戻ります。"
+      choices:
+        none: "オフ"
+        twoFingerTap: "2本指タップ"
+        doubleTap: "ダブルタップ"
+        fourFingerTap: "4本指タップ"
     hoverTranslation:
       title: ホバー翻訳
       enable:
@@ -2329,6 +2347,9 @@ options:
     versionTooNew: インポートされた設定のバージョンが新しいため、Read Frogを最新バージョンにアップグレードしてください
     validationError: 設定の検証に失敗しました
 side:
+  guideHint:
+    title: "ここをタップして翻訳"
+    description: "もう一度タップすると原文に戻ります"
   sourceLang: ソース言語
   targetLang: 翻訳言語
   fileExport: ファイルエクスポート
@@ -2459,6 +2480,7 @@ siteIntro:
     description: "ページ上で選択するだけで単語を調べて Notebase に保存。忘れかけた頃に FSRS が復習を知らせます。"
     action: "Notebase について"
 hideMenu:
+  back: "戻る"
   untilReload: ページを再読み込みするまで
   onSite: $1 で
   onAllSites: すべてのサイトで

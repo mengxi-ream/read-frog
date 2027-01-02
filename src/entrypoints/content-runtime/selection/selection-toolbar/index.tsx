@@ -2,13 +2,20 @@ import type {
   EbookBridgeSelectionDirection,
   EbookBridgeSelectionPayload,
 } from "@read-frog/definitions"
+import type { BlockSpan } from "../annotation/word-at-point"
+import type { SelectionSnapshot } from "../utils"
 import type { ModalDialogHostController } from "./modal-dialog-host"
-import type { SelectionVerticalBounds } from "./positioning"
+import type { SelectionVerticalBounds, ViewportRect } from "./positioning"
 import type { DeferredSelectionOpenDetail } from "@/utils/constants/selection"
+import type { SettledSelection } from "@/utils/finger-selection"
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
+import { dismissSelectionPopover, readPinnedWindowTop } from "@/components/ui/selection-popover"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
+import { peekAnnotationController } from "@/utils/annotate"
+import { getBlockText, offsetsToRange } from "@/utils/annotate/text-offsets"
 import { configAtom } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
 import {
   DEFERRED_SELECTION_OPEN_EVENT,
@@ -21,13 +28,18 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
+import { getDeepActiveElement } from "@/utils/dom/active-element"
+import { watchFingerSelection } from "@/utils/finger-selection"
 import { getEbookNoteOrigin } from "@/utils/note-origin"
+import { markPagePanelOpen, usePagePanelOpen } from "@/utils/page-panels"
 import {
   getSelectionToolbarItems,
   hasSelectionToolbarMoreMenu,
 } from "@/utils/selection-toolbar-items"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
+import { startFingerPen } from "../annotation/finger-pen"
 import { useAnnotation } from "../annotation/provider"
 import {
   ANNOTATE_REVEAL_WIDTH_PX,
@@ -35,8 +47,16 @@ import {
   AnnotateReveal,
   useAnnotateReveal,
 } from "../annotation/toolbar-slot"
+import { clearPageSelection } from "../clear-page-selection"
 import { useSelectionSurface } from "../selection-surface"
-import { buildContextSnapshot, normalizeSelectedText, readSelectionSnapshot } from "../utils"
+import {
+  buildContextSnapshot,
+  createRangeSnapshot,
+  isInReadFrogUi,
+  normalizeSelectedText,
+  readPageText,
+  readSelectionSnapshot,
+} from "../utils"
 import {
   clearSelectionStateAtom,
   createSelectionSession,
@@ -51,6 +71,7 @@ import { SelectionToolbarPinnedItems } from "./pinned-items"
 import {
   collectSelectionScrollTargets,
   createSelectionAnchorTracker,
+  getPhoneToolbarPosition,
   getSelectionDirection,
   getToolbarViewportPosition,
   getViewportRect,
@@ -58,6 +79,7 @@ import {
   SelectionDirection,
   viewportPointToHostPoint,
 } from "./positioning"
+import { trackTextBoxSelection } from "./text-box-bounds"
 
 const EXTERNAL_SELECTION_DIRECTION_MAP: Record<EbookBridgeSelectionDirection, SelectionDirection> =
   {
@@ -77,6 +99,14 @@ const SELECTION_GUARD_INTERACTIVE_SELECTOR = [
   "summary",
   "video",
 ].join(", ")
+
+/** A pinned window stays at the bottom of a phone's screen as the next words are selected. */
+function aboveOpenWindow(viewport: ViewportRect): ViewportRect {
+  const windowTop = readPinnedWindowTop()
+  if (windowTop === null || windowTop < viewport.top + viewport.height / 4) return viewport
+  const bottom = Math.min(viewport.bottom, windowTop)
+  return { ...viewport, bottom, height: bottom - viewport.top }
+}
 
 const SELECTION_OVERLAY_ROOT_SELECTOR = `[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`
 
@@ -212,8 +242,8 @@ function isSelectionInsideSelectionOverlay(
   )
 }
 
-function isMouseEventInsideSelectionOverlay(
-  event: MouseEvent,
+function isEventInsideSelectionOverlay(
+  event: Event,
   overlayContainer: HTMLElement | null,
   overlayShadowRoot: ShadowRoot | null,
 ) {
@@ -246,6 +276,8 @@ export function SelectionToolbar() {
   // below it clears. Remeasured with the anchor; kept while the selection has
   // no geometry, like the anchor.
   const selectionBoundsRef = useRef<SelectionVerticalBounds | null>(null)
+  // Measures them for a finger's selection in a text box, which the anchor's ranges can't.
+  const readTextBoxBoundsRef = useRef<(() => SelectionVerticalBounds) | null>(null)
   const selectionScrollTargetsRef = useRef<Array<Element | ShadowRoot>>([])
   const modalDialogHostControllerRef = useRef<ModalDialogHostController>(null)
   const isPointerDownInsideOverlayRef = useRef(false)
@@ -257,60 +289,88 @@ export function SelectionToolbar() {
   const { selectionToolbar } = config
   const placement = selectionToolbar.placement
   const onPage = useSelectionSurface().kind === "page"
+  const isPhone = isPhoneOrTabletBrowser()
   const isHiddenUntilReload = useAtomValue(
     onPage ? isSelectionToolbarHiddenUntilReloadAtom : NOT_HIDDEN_UNTIL_RELOAD_ATOM,
   )
-  // Hidden from its × menu or its options page: the toolbar stops opening, and
-  // its keys and the context menu still work. Simple mode's switch is what turns
+  // Hidden from one of its menus or its options page: the toolbar stops opening,
+  // and its keys and the context menu still work. Simple mode's switch is what turns
   // all of them off. The side panel is no site: only hiding it on all sites does.
+  const { visible, hiddenSites } = useAtomValue(controlVisibilityAtoms.selectionToolbar)
   const isHidden =
-    !selectionToolbar.visible ||
+    !visible ||
     isHiddenUntilReload ||
-    (onPage &&
-      selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
-        urlMatchesPattern(window.location.href, pattern),
-      ))
+    (onPage && hiddenSites.some((pattern) => urlMatchesPattern(window.location.href, pattern)))
   const annotation = useAnnotation()
   // With nothing pinned the toolbar still shows its "more" menu; with nothing
   // shown — and the annotation slot off — there is nothing to show.
   const shownItems = getSelectionToolbarItems(config).filter((item) => item.shown)
   const hasAnyShownItem = shownItems.length > 0 || annotation.enabled
   const hasAnyPinnedItem = shownItems.some((item) => item.pinned)
-  const hasMoreMenu = hasSelectionToolbarMoreMenu(config)
+  // On a phone the menu always has a row of its own, for hiding the toolbar.
+  const hasMoreMenu = isPhone || hasSelectionToolbarMoreMenu(config)
   const isSelectionToolbarVisible =
     isSelectionToolbarOpen && selectionToolbar.enabled && !isHidden && hasAnyShownItem
   const reveal = useAnnotateReveal(tooltipRef, isSelectionToolbarVisible)
   // In annotation mode a selection is annotated where it is made; the toolbar
   // never opens for it. Selections in text controls have nothing to annotate.
-  const annotateInMode = useEffectEvent(
-    (snapshot: NonNullable<ReturnType<typeof readSelectionSnapshot>>) => {
-      if (!annotation.mode) return false
-      if (!snapshot.textControl) {
-        annotation.annotate(
-          createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
-          ANALYTICS_SURFACE.ANNOTATION_MODE,
-        )
-      }
-      return true
-    },
-  )
+  const annotateInMode = useEffectEvent((snapshot: SelectionSnapshot, isByFinger: boolean) => {
+    if (!annotation.mode) return false
+    // A finger has the pen instead (finger-pen.ts).
+    if (!snapshot.textControl && !isByFinger) {
+      annotation.annotate(
+        createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
+        ANALYTICS_SURFACE.ANNOTATION_MODE,
+      )
+    }
+    return true
+  })
+  const annotateSpan = useEffectEvent(({ block, start, end }: BlockSpan) => {
+    const liveRange = offsetsToRange(block, start, end)
+    if (!liveRange) return
+    const range = createRangeSnapshot(liveRange)
+    const snapshot = {
+      text:
+        readPageText(range) ||
+        // A page that lets nothing be selected.
+        normalizeSelectedText(getBlockText(block).slice(start, end).replace(/\s+/g, " ")),
+      ranges: [range],
+    }
+    annotation.annotate(
+      createSelectionSession(snapshot, buildContextSnapshot(snapshot)),
+      ANALYTICS_SURFACE.ANNOTATION_MODE,
+    )
+  })
+  useEffect(() => {
+    if (!isPhone || !annotation.mode) return undefined
+    // The word the toolbar was opened for, which the pen has nothing to do with.
+    clearPageSelection()
+    const stopPen = startFingerPen({
+      isAnnotated: ({ block, start, end }) =>
+        (peekAnnotationController()?.registry.overlapping(block, start, end).length ?? 0) > 0,
+      onMark: (span) => annotateSpan(span),
+    })
+    const markEnded = markPagePanelOpen("annotationMode")
+    return () => {
+      stopPen()
+      markEnded()
+    }
+  }, [annotation.mode, isPhone])
   const dropdownOpenRef = useRef(false)
-  // Bumped per external (ebook bridge) selection so the position is re-applied
-  // even when the toolbar is already visible (visibility doesn't flip then).
-  const [externalSelectionTick, setExternalSelectionTick] = useState(0)
+  // Bumped per external (ebook bridge) selection and per finger's selection, so the
+  // position is re-applied even when the toolbar is already visible (visibility
+  // doesn't flip then).
+  const [selectionTick, setSelectionTick] = useState(0)
 
-  const placeHostForSelection = useCallback(
-    (ranges: Parameters<ModalDialogHostController["placeForRanges"]>[0]) => {
-      const root = tooltipContainerRef.current?.getRootNode()
-      if (!(root instanceof ShadowRoot) || !(root.host instanceof HTMLElement)) {
-        return
-      }
+  const placeHostForSelection = useCallback(({ ranges, textControl }: SelectionSnapshot) => {
+    const root = tooltipContainerRef.current?.getRootNode()
+    if (!(root instanceof ShadowRoot) || !(root.host instanceof HTMLElement)) {
+      return
+    }
 
-      modalDialogHostControllerRef.current ??= createModalDialogHostController(root.host)
-      modalDialogHostControllerRef.current.placeForRanges(ranges)
-    },
-    [],
-  )
+    modalDialogHostControllerRef.current ??= createModalDialogHostController(root.host)
+    modalDialogHostControllerRef.current.placeForRanges(ranges, textControl?.element ?? null)
+  }, [])
 
   useEffect(
     () => () => {
@@ -333,7 +393,9 @@ export function SelectionToolbar() {
       const viewport = getViewportRect()
       const tracker = selectionAnchorTrackerRef.current
 
-      if (remeasureSelection && tracker) {
+      if (remeasureSelection && readTextBoxBoundsRef.current) {
+        selectionBoundsRef.current = readTextBoxBoundsRef.current()
+      } else if (remeasureSelection && tracker) {
         const measurement = measureSelectionAnchor(tracker, viewport)
 
         if (measurement.status === "invalid") {
@@ -358,31 +420,43 @@ export function SelectionToolbar() {
         return
       }
 
+      // Not `100vw`, which stays the same as the reader zooms in.
+      tooltip.style.setProperty("--rf-shown-width", `${viewport.width}px`)
+
       const tooltipRect = tooltip.getBoundingClientRect()
-      const viewportPosition = getToolbarViewportPosition(
-        selectionDirectionRef.current,
-        nextSelectionPosition,
-        {
-          width: tooltipRect.width || tooltip.offsetWidth,
-          height: tooltipRect.height || tooltip.offsetHeight,
-        },
-        viewport,
-        MARGIN,
-        placement,
-        selectionBoundsRef.current,
-      )
+      const toolbarSize = {
+        width: tooltipRect.width || tooltip.offsetWidth,
+        height: tooltipRect.height || tooltip.offsetHeight,
+      }
+      const viewportPosition = isPhone
+        ? getPhoneToolbarPosition(
+            toolbarSize,
+            aboveOpenWindow(viewport),
+            MARGIN,
+            selectionBoundsRef.current,
+            { beside: window.top !== window },
+          )
+        : getToolbarViewportPosition(
+            selectionDirectionRef.current,
+            nextSelectionPosition,
+            toolbarSize,
+            viewport,
+            MARGIN,
+            placement,
+            selectionBoundsRef.current,
+          )
       const hostPosition = viewportPointToHostPoint(viewportPosition, viewportHost)
 
       tooltip.style.top = `${hostPosition.y}px`
       tooltip.style.left = `${hostPosition.x}px`
     },
-    [clearSelectionState, isSelectionToolbarVisible, placement, setIsSelectionToolbarOpen],
+    [clearSelectionState, isPhone, isSelectionToolbarVisible, placement, setIsSelectionToolbarOpen],
   )
 
   useLayoutEffect(() => {
     updatePosition({ remeasureSelection: true })
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the dependencies are re-run triggers, not values the effect body reads
-  }, [updatePosition, externalSelectionTick])
+  }, [updatePosition, selectionTick])
 
   useEffect(() => {
     if (!isSelectionToolbarVisible) {
@@ -436,8 +510,98 @@ export function SelectionToolbar() {
     }
   }, [isSelectionToolbarVisible, updatePosition])
 
+  // Two panels at once would lie on top of each other on a phone.
+  const isFloatingButtonPanelOpen = usePagePanelOpen("floatingButtonPanel")
+  const isPictureListOpen = usePagePanelOpen("pictureList")
   useEffect(() => {
+    if (!isPhone || !(isFloatingButtonPanelOpen || isPictureListOpen)) return
+    setIsSelectionToolbarOpen(false)
+    clearPageSelection()
+  }, [isFloatingButtonPanelOpen, isPhone, isPictureListOpen, setIsSelectionToolbarOpen])
+  useEffect(
+    () => (isSelectionToolbarVisible ? markPagePanelOpen("selectionToolbar") : undefined),
+    [isSelectionToolbarVisible],
+  )
+
+  useEffect(() => {
+    const openToolbar = (
+      selectionSnapshot: SelectionSnapshot,
+      selectionPosition: { x: number; y: number },
+      isByFinger = false,
+    ) => {
+      if (annotateInMode(selectionSnapshot, isByFinger)) return
+      preserveSelectionStateRef.current = false
+      // Enter a native modal's top layer (a modal dialog, or the element in
+      // fullscreen) before React measures or shows the toolbar.
+      placeHostForSelection(selectionSnapshot)
+      setSelectionState({
+        selection: selectionSnapshot,
+        context: buildContextSnapshot(selectionSnapshot),
+      })
+      // In the side panel a text box holds the user's own words, and
+      // Translate's has a toolbar of its own: the toolbar stays shut, and
+      // the selection is kept for the right-click menu and the keys.
+      if (!onPage && selectionSnapshot.textControl) {
+        setIsSelectionToolbarOpen(false)
+        return
+      }
+      // Determine and store selection direction
+      selectionDirectionRef.current = selectionStartRef.current
+        ? getSelectionDirection(
+            selectionStartRef.current.x,
+            selectionStartRef.current.y,
+            selectionPosition.x,
+            selectionPosition.y,
+          )
+        : SelectionDirection.BOTTOM_RIGHT
+
+      selectionPositionRef.current = selectionPosition
+      selectionAnchorTrackerRef.current = createSelectionAnchorTracker(
+        selectionSnapshot.ranges,
+        selectionPosition,
+      )
+      selectionBoundsRef.current = null
+      const textBox = isByFinger ? selectionSnapshot.textControl?.element : undefined
+      readTextBoxBoundsRef.current =
+        textBox && tooltipContainerRef.current
+          ? trackTextBoxSelection(textBox, tooltipContainerRef.current)
+          : null
+      selectionScrollTargetsRef.current = collectSelectionScrollTargets(
+        textBox
+          ? [{ startContainer: textBox, startOffset: 0, endContainer: textBox, endOffset: 0 }]
+          : selectionSnapshot.ranges,
+      )
+      setIsSelectionToolbarOpen(true)
+    }
+
+    // On a phone only a mouse's own mouseup counts. A finger's selection ends with none, and the
+    // ones its browser adds after a tap end none: a tap on the toolbar's own button would open it
+    // again.
+    let isMouse = !isPhone
+    const handlePointerDown = ({ pointerType }: PointerEvent) => {
+      isMouse = pointerType === "mouse"
+    }
+
+    // Edge drops the page's selection as a finger comes down where Android's home gesture starts,
+    // which the lower part of the toolbar's buttons is in: the tap still has to reach its button.
+    // By touch events, as Edge can have no others for a finger: see `createFingersDown`.
+    let isFingerOnOverlay = false
+    const handleTouchStart = (event: TouchEvent) => {
+      isFingerOnOverlay = isEventInsideSelectionOverlay(
+        event,
+        tooltipContainerRef.current,
+        getSelectionOverlayShadowRoot(tooltipContainerRef.current),
+      )
+    }
+    const handleTouchEnd = ({ type }: TouchEvent) => {
+      const wasOnOverlay = isFingerOnOverlay
+      isFingerOnOverlay = false
+      // The phone took it for the swipe home: no tap comes.
+      if (wasOnOverlay && type === "touchcancel") handleSelectionChange()
+    }
+
     const handleMouseUp = (e: MouseEvent) => {
+      if (!isMouse) return
       if (isPointerDownInsideOverlayRef.current) {
         isPointerDownInsideOverlayRef.current = false
         preserveSelectionStateRef.current = true
@@ -485,48 +649,32 @@ export function SelectionToolbar() {
         }
 
         if (selectionSnapshot) {
-          if (annotateInMode(selectionSnapshot)) return
-          preserveSelectionStateRef.current = false
-          // Enter a native modal's top layer (a modal dialog, or the element in
-          // fullscreen) before React measures or shows the toolbar.
-          placeHostForSelection(selectionSnapshot.ranges)
-          setSelectionState({
-            selection: selectionSnapshot,
-            context: buildContextSnapshot(selectionSnapshot),
-          })
-          // In the side panel a text box holds the user's own words, and
-          // Translate's has a toolbar of its own: the toolbar stays shut, and
-          // the selection is kept for the right-click menu and the keys.
-          if (!onPage && selectionSnapshot.textControl) {
-            setIsSelectionToolbarOpen(false)
-            return
-          }
-          if (selectionStartRef.current) {
-            // Get selection start and end positions
-            const startX = selectionStartRef.current.x
-            const startY = selectionStartRef.current.y
-            const endX = e.clientX
-            const endY = e.clientY
-
-            // Determine and store selection direction
-            selectionDirectionRef.current = getSelectionDirection(startX, startY, endX, endY)
-          } else {
-            selectionDirectionRef.current = SelectionDirection.BOTTOM_RIGHT
-          }
-
-          const selectionPosition = { x: e.clientX, y: e.clientY }
-          selectionPositionRef.current = selectionPosition
-          selectionAnchorTrackerRef.current = createSelectionAnchorTracker(
-            selectionSnapshot.ranges,
-            selectionPosition,
-          )
-          selectionBoundsRef.current = null
-          selectionScrollTargetsRef.current = collectSelectionScrollTargets(
-            selectionSnapshot.ranges,
-          )
-          setIsSelectionToolbarOpen(true)
+          openToolbar(selectionSnapshot, { x: e.clientX, y: e.clientY })
         }
       })
+    }
+
+    // After a finger's selection: with a handle dragged, the toolbar is open already, and takes
+    // the new selection.
+    const openForFinger = ({ isInTextBox, x, y }: SettledSelection) => {
+      const selectionSnapshot = readSelectionSnapshot(window.getSelection())
+      if (!selectionSnapshot) return
+      // By the ranges: Edge's own selection is in <body> for text in a shadow root. By both ends: a
+      // handle of our window's text can be dragged out onto the page.
+      const isInOurUi = isInTextBox
+        ? isInReadFrogUi(getDeepActiveElement())
+        : selectionSnapshot.ranges.some(
+            ({ startContainer, endContainer }) =>
+              isInReadFrogUi(startContainer) || isInReadFrogUi(endContainer),
+          )
+      if (isInOurUi) {
+        preserveSelectionStateRef.current = true
+        return
+      }
+      // The window of the last word would lie under the toolbar.
+      dismissSelectionPopover()
+      openToolbar(selectionSnapshot, { x, y }, true)
+      setSelectionTick((tick) => tick + 1)
     }
 
     const handleMouseDown = (e: MouseEvent) => {
@@ -535,7 +683,7 @@ export function SelectionToolbar() {
       }
 
       const overlayShadowRoot = getSelectionOverlayShadowRoot(tooltipContainerRef.current)
-      isPointerDownInsideOverlayRef.current = isMouseEventInsideSelectionOverlay(
+      isPointerDownInsideOverlayRef.current = isEventInsideSelectionOverlay(
         e,
         tooltipContainerRef.current,
         overlayShadowRoot,
@@ -568,7 +716,7 @@ export function SelectionToolbar() {
       }
 
       const overlayShadowRoot = getSelectionOverlayShadowRoot(tooltipContainerRef.current)
-      if (isMouseEventInsideSelectionOverlay(e, tooltipContainerRef.current, overlayShadowRoot)) {
+      if (isEventInsideSelectionOverlay(e, tooltipContainerRef.current, overlayShadowRoot)) {
         isPointerDownInsideOverlayRef.current = true
         preserveSelectionStateRef.current = true
       }
@@ -596,7 +744,7 @@ export function SelectionToolbar() {
         !selection ||
         (normalizeSelectedText(selection.toString()) === "" && !readSelectionSnapshot(selection))
       ) {
-        if (preserveSelectionStateRef.current) {
+        if (preserveSelectionStateRef.current || isFingerOnOverlay) {
           return
         }
 
@@ -621,9 +769,21 @@ export function SelectionToolbar() {
       )
         return
       if (window.getSelection()?.toString() !== detail.text) return
+      if (isPhone) {
+        fingerWatcher?.adopt()
+        openForFinger({ isInTextBox: false, x: detail.x, y: detail.y })
+        return
+      }
       handleMouseUp(new MouseEvent("mouseup", { clientX: detail.x, clientY: detail.y }))
     }
 
+    const fingerWatcher = isPhone ? watchFingerSelection(openForFinger) : undefined
+    if (isPhone) {
+      document.addEventListener("pointerdown", handlePointerDown, { capture: true })
+      document.addEventListener("touchstart", handleTouchStart, { capture: true, passive: true })
+      document.addEventListener("touchend", handleTouchEnd, { capture: true, passive: true })
+      document.addEventListener("touchcancel", handleTouchEnd, { capture: true, passive: true })
+    }
     document.addEventListener("mouseup", handleMouseUp)
     document.addEventListener("mousedown", handleMouseDown)
     document.addEventListener("mousedown", handleMouseDownCapture, { capture: true })
@@ -635,6 +795,11 @@ export function SelectionToolbar() {
     return () => {
       window.__READ_FROG_SELECTION_TOOLBAR_READY__ = false
       window.removeEventListener(DEFERRED_SELECTION_OPEN_EVENT, handleDeferredSelection)
+      fingerWatcher?.stop()
+      document.removeEventListener("pointerdown", handlePointerDown, { capture: true })
+      document.removeEventListener("touchstart", handleTouchStart, { capture: true })
+      document.removeEventListener("touchend", handleTouchEnd, { capture: true })
+      document.removeEventListener("touchcancel", handleTouchEnd, { capture: true })
       document.removeEventListener("mouseup", handleMouseUp)
       document.removeEventListener("mousedown", handleMouseDown)
       document.removeEventListener("mousedown", handleMouseDownCapture, { capture: true })
@@ -642,6 +807,7 @@ export function SelectionToolbar() {
     }
   }, [
     clearSelectionState,
+    isPhone,
     onPage,
     placeHostForSelection,
     setIsSelectionToolbarOpen,
@@ -682,6 +848,7 @@ export function SelectionToolbar() {
       selectionDirectionRef.current = EXTERNAL_SELECTION_DIRECTION_MAP[detail.direction]
       selectionPositionRef.current = detail.anchor
       selectionAnchorTrackerRef.current = null
+      readTextBoxBoundsRef.current = null
       // The reader sends the selection's box in this frame's viewport.
       selectionBoundsRef.current = {
         top: detail.rect.top,
@@ -691,7 +858,7 @@ export function SelectionToolbar() {
       setIsSelectionToolbarOpen(true)
       // Force a reposition: the toolbar may already be open, in which case the
       // updatePosition layout effect would not re-run on its own.
-      setExternalSelectionTick((tick) => tick + 1)
+      setSelectionTick((tick) => tick + 1)
     }
 
     const handleExternalSelectionClear = () => {
@@ -755,7 +922,7 @@ export function SelectionToolbar() {
               toolbar is measured and placed by the buttons alone. */}
           <div
             data-slot="selection-toolbar-surface"
-            className="relative"
+            className="relative touch-scale-140"
             style={{ opacity: "var(--rf-selection-opacity, 1)" }}
           >
             <div
@@ -778,14 +945,14 @@ export function SelectionToolbar() {
             >
               {annotation.enabled && (
                 <>
-                  <AnnotateButton onPointerEnter={reveal.openReveal} />
+                  <AnnotateButton onPointerEnter={isPhone ? undefined : reveal.openReveal} />
                   {/* Only with something after it: annotation can be all the bar has. */}
                   {(hasAnyPinnedItem || hasMoreMenu) && (
                     <div className="w-px shrink-0 self-stretch bg-border" />
                   )}
                 </>
               )}
-              <div className="no-scrollbar flex max-w-105 items-center overflow-x-auto overflow-y-hidden scroll-driven:scroll-fade-x">
+              <div className="no-scrollbar flex max-w-105 items-center overflow-x-auto overflow-y-hidden touch:max-w-[calc((var(--rf-shown-width,100vw)-16px)/var(--touch-scale)-64px)] scroll-driven:scroll-fade-x">
                 <SelectionToolbarPinnedItems />
               </div>
               {hasAnyPinnedItem && hasMoreMenu && (
@@ -797,9 +964,11 @@ export function SelectionToolbar() {
           {/* Outside the surface, which is positioned now, yet as faded as the
               bar: the wrapper is not positioned, so the button still sits
               against the toolbar. */}
-          <div style={{ opacity: "var(--rf-selection-opacity, 1)" }}>
-            <CloseButton />
-          </div>
+          {!isPhone && (
+            <div style={{ opacity: "var(--rf-selection-opacity, 1)" }}>
+              <CloseButton />
+            </div>
+          )}
         </div>
       )}
     </div>

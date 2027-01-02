@@ -36,7 +36,7 @@ export function isSkippedSubtree(element: Element): boolean {
 function createTextWalker(root: Node) {
   return document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (node instanceof Element) {
+      if (node instanceof Element && !(node instanceof HTMLBRElement)) {
         return isSkippedSubtree(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP
       }
       return NodeFilter.FILTER_ACCEPT
@@ -44,16 +44,21 @@ function createTextWalker(root: Node) {
   })
 }
 
-/** The block's text nodes, in order, as the offsets count them. */
-export function collectTextNodes(block: Node): Text[] {
-  const nodes: Text[] = []
+/** The block's text nodes and the line breaks among them, in order. The offsets count no break. */
+export function collectTextAndBreaks(block: Node): Array<Text | HTMLBRElement> {
+  const nodes: Array<Text | HTMLBRElement> = []
   const walker = createTextWalker(block)
   let node = walker.nextNode()
   while (node) {
-    nodes.push(node as Text)
+    nodes.push(node as Text | HTMLBRElement)
     node = walker.nextNode()
   }
   return nodes
+}
+
+/** The block's text nodes, in order, as the offsets count them. */
+export function collectTextNodes(block: Node): Text[] {
+  return collectTextAndBreaks(block).filter((node) => node instanceof Text)
 }
 
 export function firstTextNode(block: Node): Text | null {

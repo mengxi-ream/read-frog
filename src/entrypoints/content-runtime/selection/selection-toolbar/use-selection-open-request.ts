@@ -159,7 +159,7 @@ export function useSelectionOpenRequestResolver(selectionSession: SelectionSessi
   )
 
   // A shortcut acts on the selection it was pressed on (see useSelectionShortcuts), not the
-  // one recorded at the last mouseup.
+  // one the toolbar recorded last.
   const resolveShortcutOpenRequest = useCallback(
     (session: SelectionSession | null): SelectionOpenRequest | null =>
       session
