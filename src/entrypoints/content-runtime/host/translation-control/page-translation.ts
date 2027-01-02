@@ -1184,10 +1184,13 @@ export class PageTranslationManager implements IPageTranslationManager {
     const taken = watchFourFingerTapsTaken()
     const stopWatching = watchTaps({
       onTap: (fingers, { isSecond }) => {
-        if (fingers.length === 4) void toggle("fourFingerTap")
+        if (fingers.length === 4) {
+          taken.handleArrived()
+          void toggle("fourFingerTap")
+        }
         if (fingers.length === 2 && isSecond) void toggle("twoFingerDoubleTap")
       },
-      // The toasts are in the top frame.
+      // Most frames show no toasts, and the offer, which comes once, would go unseen there.
       onTaken: window === window.top ? taken.handleTaken : undefined,
     })
     return () => {

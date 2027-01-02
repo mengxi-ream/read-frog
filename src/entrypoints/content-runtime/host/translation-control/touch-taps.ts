@@ -32,7 +32,7 @@ export interface TapListeners {
   onTap?: (fingers: Point[], order: TapOrder) => void
   /** The phone's system took three fingers or more, which had just come down, for itself. */
   onTaken?: (fingerCount: number) => void
-  /** Whether a second tap at the same place counts as one gesture with the first. */
+  /** Whether a second tap with one finger at the same place counts as one gesture with the first. */
   takesDoubleTap?: () => boolean
   /** Says whether it did something with them. If not, the page gets its second tap. */
   onDoubleTap?: (point: Point) => boolean

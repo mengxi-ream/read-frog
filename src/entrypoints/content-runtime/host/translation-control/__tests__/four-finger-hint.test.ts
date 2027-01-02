@@ -8,8 +8,12 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig, setLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { isFourFingerTapTaken } from "@/utils/four-finger-tap"
-import { watchFourFingerTapsTaken } from "../four-finger-hint"
-import { watchTaps } from "../touch-taps"
+import { PageTranslationManager } from "../page-translation"
+
+vi.mock("@/utils/side-panel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/side-panel")>()),
+  isPhoneOrTabletBrowser: () => true,
+}))
 
 /**
  * Eight four-finger taps as Firefox told a page of them on a phone whose system has gestures with
@@ -37,7 +41,13 @@ function send(type: string, changedTouches: Touch[], touches: Touch[]) {
   document.body.dispatchEvent(Object.assign(event, { changedTouches, touches }))
 }
 
-describe("watchFourFingerTapsTaken", () => {
+function tapWithFour() {
+  const fingers = [0, 1, 2, 3].map((id) => toTouch(id))
+  send("touchstart", fingers, fingers)
+  send("touchend", fingers, [])
+}
+
+describe("the offer of another gesture for the page", () => {
   let stop: () => void
   let startedAt: number
   let add: MockInstance<typeof toastManager.add>
@@ -81,12 +91,9 @@ describe("watchFourFingerTapsTaken", () => {
     add = vi.spyOn(toastManager, "add")
     await useGesture("fourFingerTap")
     vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] })
-    const taken = watchFourFingerTapsTaken()
-    const stopWatching = watchTaps({ onTaken: taken.handleTaken })
-    stop = () => {
-      taken.stop()
-      stopWatching()
-    }
+    const manager = new PageTranslationManager()
+    vi.spyOn(manager, "start").mockResolvedValue()
+    stop = manager.registerPageTranslationTriggers()
   })
 
   afterEach(() => {
@@ -125,15 +132,29 @@ describe("watchFourFingerTapsTaken", () => {
     expect(add).not.toHaveBeenCalled()
   })
 
+  it("is not made once more after a four-finger tap has worked, and the settings know of that", async () => {
+    await replay(ON_SUCH_A_PHONE)
+    tapWithFour()
+    await wait()
+    expect(await isFourFingerTapTaken()).toBe(false)
+
+    await replay(ON_SUCH_A_PHONE)
+    expect(add).toHaveBeenCalledOnce()
+  })
+
+  it("is not made where the next four-finger tap works", async () => {
+    const fingers = [0, 1, 2, 3].map((id) => toTouch(id))
+    send("touchstart", fingers, fingers)
+    send("touchcancel", fingers, [])
+    await vi.advanceTimersByTimeAsync(600)
+    tapWithFour()
+    await wait()
+    expect(add).not.toHaveBeenCalled()
+    expect(await isFourFingerTapTaken()).toBe(false)
+  })
+
   it.each<[string, () => Promise<void> | void]>([
-    [
-      "four-finger taps that work",
-      () => {
-        const fingers = [0, 1, 2, 3].map((id) => toTouch(id))
-        send("touchstart", fingers, fingers)
-        send("touchend", fingers, [])
-      },
-    ],
+    ["four-finger taps that work", tapWithFour],
     [
       "two fingers that scroll or pinch, which the browser takes over",
       () => {

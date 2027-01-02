@@ -2,7 +2,11 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig, setLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { isFeatureOn } from "@/utils/features"
-import { isFourFingerTapTaken, keepFourFingerTapTaken } from "@/utils/four-finger-tap"
+import {
+  keepFourFingerTapTaken,
+  keepFourFingerTapWorks,
+  wasFourFingerTapTaken,
+} from "@/utils/four-finger-tap"
 import { i18n } from "@/utils/i18n"
 
 const TOAST_ID = "four-finger-tap-taken"
@@ -26,7 +30,7 @@ async function changeGesture() {
 }
 
 async function offerChange() {
-  if (document.visibilityState !== "visible" || (await isFourFingerTapTaken())) return
+  if (document.visibilityState !== "visible" || (await wasFourFingerTapTaken())) return
   const config = (await getLocalConfig()) ?? DEFAULT_CONFIG
   if (
     !isFeatureOn(config, "pageTranslation") ||
@@ -68,6 +72,13 @@ export function watchFourFingerTapsTaken() {
           timer = undefined
           void offerChange()
         }, WAIT_MS)
+    },
+    /** To be told of each four-finger tap that reached the page. */
+    handleArrived: () => {
+      clearTimeout(timer)
+      timer = undefined
+      lastAt = Number.NEGATIVE_INFINITY
+      void keepFourFingerTapWorks()
     },
     stop: () => clearTimeout(timer),
   }
