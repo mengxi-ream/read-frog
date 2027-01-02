@@ -1037,6 +1037,9 @@ options:
     subtitlesToggle:
       title: Altyazı çevirisi
       description: Videonun çevrilmiş altyazılarını açıp kapatır.
+    original:
+      title: "Basılı tutarken orijinali göster"
+      description: "Basılı tuttuğunuz sürece çevrilmiş manga sayfaları ve görseller orijinal hâliyle görünür."
     nodeTranslation:
       title: Üzerine gelme çevirisi
       description: Bir paragrafın üzerine gelin veya uzun basın; yalnızca o paragraf çevrilir.
@@ -2974,7 +2977,10 @@ manga:
     queued: "Sırada · yaklaşık $1 sn"
     failed: "Çevrilemedi"
     retry: "Tekrar dene"
-    holdToPeek: "Orijinali görmek için basılı tutun"
+    original: "Orijinali göster"
+    translation: "Çeviriye dön"
+    orHold: "Ya da $1 tuşlarını basılı tutun, bırakınca çeviri döner"
+    holdNextTime: "Bir dahaki sefere $1 tuşlarını basılı tutun, bırakınca çeviri döner"
     cancel: "Bu sayfayı çevirme"
     close: "Kapat"
     restore: "Bu sayfanın orijinalini göster"

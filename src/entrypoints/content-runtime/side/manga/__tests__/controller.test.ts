@@ -92,7 +92,6 @@ vi.mock("../overlay", () => ({
   MangaPageOverlay: class {
     readonly barSlot = document.createElement("div")
     hasResult = false
-    isPeeking = false
     trail = trailMock
     constructor(readonly element: Element) {}
     get screenRect() {
@@ -112,8 +111,8 @@ vi.mock("../overlay", () => ({
     setResult(prepared: unknown) {
       this.hasResult = prepared !== null
     }
-    setPeeking(peeking: boolean) {
-      this.isPeeking = peeking
+    showOriginal(original: boolean) {
+      this.element.toggleAttribute("data-original", original)
     }
     destroy() {}
   },
@@ -420,6 +419,14 @@ async function load() {
   controller.setConfig(CONFIG)
   await vi.advanceTimersByTimeAsync(0)
   return controller
+}
+
+/** Of each page, what its eye says and whether the site's own picture shows. */
+function originals(controller: Awaited<ReturnType<typeof load>>) {
+  return [
+    controller.getSnapshot().pages.map(({ original }) => original),
+    pages().map((page) => page.hasAttribute("data-original")),
+  ]
 }
 
 function statuses(controller: { getSnapshot: () => { pages: readonly { status: string }[] } }) {
@@ -2379,6 +2386,50 @@ describe.each([
     expect(translations()).toHaveLength(1)
   })
 
+  it("shows the original of a page the reader turned back to it, also on a new element, until they want the translation", async () => {
+    const controller = await translated()
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
+    expect(originals(controller)).toEqual([["kept"], [true]])
+
+    pages()[0]!.remove()
+    await vi.advanceTimersByTimeAsync(300)
+    reader.open()
+    await vi.advanceTimersByTimeAsync(300)
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(originals(controller)).toEqual([["kept"], [true]])
+
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, false)
+    expect(originals(controller)).toEqual([[null], [false]])
+    expect(translations()).toHaveLength(1)
+  })
+
+  it("shows every original while the shortcut is held, and then what was there before", async () => {
+    const controller = await translated()
+    controller.holdOriginals(true)
+    expect(originals(controller)).toEqual([["held"], [true]])
+    controller.holdOriginals(false)
+    expect(originals(controller)).toEqual([[null], [false]])
+
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
+    controller.holdOriginals(true)
+    controller.holdOriginals(false)
+    expect(originals(controller)).toEqual([["kept"], [true]])
+  })
+
+  it("shows a translation that comes while the shortcut is held once that is let go", async () => {
+    const controller = await translated()
+    controller.holdOriginals(true)
+    reader.show(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    answer({ type: "result", id: reader.job(2), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(statuses(controller)).toEqual(["done"])
+    expect(originals(controller)).toEqual([["held"], [true]])
+    controller.holdOriginals(false)
+    expect(originals(controller)).toEqual([[null], [false]])
+  })
+
   it("shows nothing over the pages the reader turns to with manga translation off", async () => {
     const controller = await translated()
     controller.onButtonClick()
@@ -2387,6 +2438,51 @@ describe.each([
     await vi.advanceTimersByTimeAsync(1_000)
     expect(statuses(controller)).toEqual([])
     expect(translations()).toHaveLength(1)
+  })
+})
+
+describe("the original of a page the reader turned back", () => {
+  it("gives way to the translation as manga is turned on again after the pages ran out", async () => {
+    chapter(1)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOf(1), result: PAGE_RESULT })
+    controller.keepOriginal(controller.getSnapshot().pages[0]!.id, true)
+    addPage(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    const data = { ...USAGE, remainingPages: 0, pages: 1 }
+    answer({ type: "failure", id: jobOf(2), failure: { kind: "quota", data } })
+    expect(controller.getSnapshot().enabled).toBe(false)
+    expect(originals(controller)).toEqual([["kept"], [true, false]])
+
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(originals(controller)).toEqual([
+      [null, null],
+      [false, false],
+    ])
+  })
+
+  it("shows on every element with that page's picture, as their eyes say", async () => {
+    canvasChapter(["a", "a"])
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    answer({ type: "result", id: jobOfKey("a"), result: PAGE_RESULT })
+    const [first, second] = controller.getSnapshot().pages
+    controller.keepOriginal(first!.id, true)
+    expect(originals(controller)).toEqual([
+      ["kept", "kept"],
+      [true, true],
+    ])
+    controller.keepOriginal(second!.id, false)
+    expect(originals(controller)).toEqual([
+      [null, null],
+      [false, false],
+    ])
   })
 })
 
