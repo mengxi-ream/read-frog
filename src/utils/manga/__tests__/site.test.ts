@@ -427,6 +427,15 @@ describe("the pages in a reader", () => {
       },
     },
     {
+      site: "Kindle, a shared sample on a localized reader",
+      chapter: "https://lesen.amazon.de/sample/B00F3HG7ES?clientId=share",
+      reader: `<div class="kg-full-page-img"><img data-page src="blob:https://lesen.amazon.de/page"></div><img src="/logo.png">`,
+      elsewhere: {
+        url: "https://www.amazon.de/dp/B00F3HG7ES",
+        html: `<div class="kg-full-page-img"><img src="/cover.jpg"></div>`,
+      },
+    },
+    {
       site: "page.kakao.com, an episode to scroll through",
       chapter: "https://page.kakao.com/content/1/viewer/2/",
       reader: `<div class="w-full"><div class="relative w-full"><div class="image-container"><canvas role="img" data-page></canvas></div></div>
@@ -483,6 +492,23 @@ describe("the pages in a reader", () => {
     expect(pagesIn("archive category")).toEqual([])
     document.body.className = ""
   })
+})
+
+it.each([
+  ["manga", "renderContainer", "kw-horizontal kw-rtl", true],
+  ["manga", "renderContainer", "kw-horizontal kw-ltr", false],
+  ["sample", "kr-scrubber-bar", "scrubber-bar rtl", true],
+  ["sample", "kr-scrubber-bar", "scrubber-bar ltr", false],
+] as const)("Kindle %s: reads the direction from #%s (%s)", (path, id, classes, expected) => {
+  const site = resolveMangaSite(
+    `https://read.amazon.co.jp/${path}/book`,
+    BUILT_IN_SITE_RULES,
+    [],
+    [],
+  )
+  const reader = document.createElement("div")
+  reader.innerHTML = `<div dir="ltr"><div id="${id}" class="${classes}"></div></div>`
+  expect(reader.querySelector(site!.rightToLeft!) !== null).toBe(expected)
 })
 
 // With two pages side by side, the site has a Japanese work's last pages first in the document. Its

@@ -76,7 +76,20 @@ describe("searchMangaSites", () => {
     [
       "the address of a page that isn't in its reader",
       "https://www.amazon.co.jp/dp/B00JGI56B0",
-      ["Kindle", "read.amazon.co.jp", "read.amazon.com"],
+      [
+        "Kindle",
+        "read.amazon.co.jp",
+        "read.amazon.com",
+        "read.amazon.co.uk",
+        "read.amazon.ca",
+        "read.amazon.com.au",
+        "read.amazon.in",
+        "lesen.amazon.de",
+        "lire.amazon.fr",
+        "leer.amazon.es",
+        "leggi.amazon.it",
+        "ler.amazon.com.br",
+      ],
     ],
   ])("finds a site by %s", (_, query, site) => {
     expect(search(query)).toEqual([site])

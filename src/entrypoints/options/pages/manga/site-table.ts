@@ -13,7 +13,20 @@ type SiteEntry = readonly [name: string | null, ...addresses: string[]]
 export const MANGA_SITES: Record<MangaSiteGroupId, readonly SiteEntry[]> = {
   ja: [
     ["アイマンガ", "a-i-manga.com"],
-    ["Kindle", "read.amazon.co.jp", "read.amazon.com"],
+    [
+      "Kindle",
+      "read.amazon.co.jp",
+      "read.amazon.com",
+      "read.amazon.co.uk",
+      "read.amazon.ca",
+      "read.amazon.com.au",
+      "read.amazon.in",
+      "lesen.amazon.de",
+      "lire.amazon.fr",
+      "leer.amazon.es",
+      "leggi.amazon.it",
+      "ler.amazon.com.br",
+    ],
     ["アニメイトブックストア", "animatebookstore.com"],
     ["BeLTOON", "beltoon.jp"],
     ["ブック放題", "viewer.bookhodai.jp"],
