@@ -1012,4 +1012,53 @@ describe("youtube subtitles fetcher", () => {
       { text: "It is true.", start: 500, end: 1000 },
     ])
   })
+
+  it("gives each caption whole, with its line breaks, to tell the languages by", async () => {
+    const fetcher = new YoutubeSubtitlesFetcher()
+    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
+      videoSubtitles: { aiSegmentation: false },
+    } as any)
+
+    await (fetcher as any).processRawEvents([
+      { tStartMs: 0, dDurationMs: 500, segs: [{ utf8: "你好\nHello" }] },
+      { tStartMs: 500, dDurationMs: 500, segs: [{ utf8: "[Music]" }] },
+      // Automatic captions come word by word.
+      {
+        tStartMs: 1000,
+        dDurationMs: 500,
+        segs: [
+          { utf8: "so" },
+          { utf8: " it", tOffsetMs: 100 },
+          { utf8: " begins", tOffsetMs: 200 },
+        ],
+      },
+    ])
+    expect(fetcher.getCaptionTexts()).toEqual(["你好\nHello", "so it begins"])
+
+    fetcher.cleanup()
+    expect(fetcher.getCaptionTexts()).toEqual([])
+  })
+
+  it("gives a karaoke line once, however many times the track draws it", async () => {
+    const fetcher = new YoutubeSubtitlesFetcher()
+    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
+      videoSubtitles: { aiSegmentation: false },
+    } as any)
+    const draw = (tStartMs: number, wpWinPosId: number, utf8: string) => ({
+      tStartMs,
+      dDurationMs: 500,
+      wpWinPosId,
+      segs: [{ utf8 }],
+    })
+
+    // The sung part over the whole line, twice at each step.
+    ;(fetcher as any).subtitles = await (fetcher as any).processRawEvents([
+      draw(0, 1, "きらきら"),
+      draw(0, 2, "きらきら光る"),
+      draw(500, 1, "きらきら光る"),
+      draw(500, 2, "きらきら光る"),
+    ])
+
+    expect(fetcher.getCaptionTexts()).toEqual(["きらきら光る"])
+  })
 })

@@ -147,6 +147,8 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "videoSubtitles.style.translation.fontWeight": [400],
   "videoSubtitles.style.container.backgroundOpacity": [75],
   "videoSubtitles.style.customCSS": [null],
+  "videoSubtitles.skipLanguages": [[]],
+  "videoSubtitles.preferTargetLanguageTrack": [false],
   "videoSubtitles.aiSegmentation": [false],
   "videoSubtitles.wordLookupActionId": ["default-dictionary"],
   "videoSubtitles.pauseOnHover": [false],

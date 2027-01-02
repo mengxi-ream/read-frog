@@ -70,6 +70,12 @@ function getDefaultTrack(playerData: PlayerData): CaptionTrack | null {
   return playerData.captionTracks[index] ?? null
 }
 
+function getEventTexts(events: YoutubeTimedText[]): string[] {
+  return events
+    .map((event) => (event.segs ?? []).map((segment) => segment.utf8).join(""))
+    .filter((text) => text.trim())
+}
+
 export async function requestPlayerData(videoId: string): Promise<{
   success: boolean
   error?: string
@@ -91,6 +97,8 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
   // single words where the rules get lines.
   private parsedForAiSegmentation = false
   private preSegmented: boolean = false
+  // `subtitles` have lost the captions' line breaks, or are single words; see `getCaptionTexts`.
+  private captionTexts: string[] | null = null
   // Bumped by cleanup() so a player lookup still waiting gives up.
   private lookupGeneration = 0
   // The video whose captions this fetcher turned on to be given them, until it turns them off, with
@@ -132,6 +140,10 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     return this.sourceLanguage
   }
 
+  getCaptionTexts(): string[] {
+    return this.captionTexts ?? this.subtitles.map((fragment) => fragment.text)
+  }
+
   isPreSegmented(): boolean {
     return this.preSegmented
   }
@@ -141,6 +153,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     this.sourceLanguage = ""
     this.cachedTrackHash = null
     this.preSegmented = false
+    this.captionTexts = null
     this.lookupGeneration++
     this.captionsTurnedOn = null
   }
@@ -536,6 +549,9 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     this.preSegmented = false
     const filteredEvents = filterNoiseFromEvents(events)
     const format = detectFormat(filteredEvents)
+    // The other formats draw one line over many events.
+    this.captionTexts =
+      format === "standard" || format === "scrolling-asr" ? getEventTexts(filteredEvents) : null
 
     if (format === "karaoke") {
       return parseKaraokeSubtitles(filteredEvents)

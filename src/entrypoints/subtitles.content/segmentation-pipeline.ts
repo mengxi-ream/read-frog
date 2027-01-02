@@ -5,6 +5,7 @@ import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
 import { aiSegmentBlock } from "@/utils/subtitles/processor/ai-segmentation"
 import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
 import { endChunkAtSentence } from "@/utils/subtitles/processor/segmentation-chunk"
+import { adPlayingAtom, subtitlesStore } from "./atoms"
 
 export type ChunkSegmentedHandler = (
   chunk: SubtitlesFragment[],
@@ -26,6 +27,7 @@ export class SegmentationPipeline {
   private preSegmented: boolean
   private recut: boolean
   private onChunkSegmented: ChunkSegmentedHandler | null
+  private unfollowPlayback: (() => void) | null = null
   /**
    * Resolved once per session by the adapter and narrowed to a promptable
    * ref, so segmentation neither pays a hostedAi.status round trip per block
@@ -73,6 +75,29 @@ export class SegmentationPipeline {
 
   stop() {
     this.stopped = true
+    this.unfollowPlayback?.()
+    this.unfollowPlayback = null
+  }
+
+  /**
+   * Starts, and keeps ahead of playback by itself: for captions that are not translated, which have
+   * no `TranslationCoordinator` to restart the pipeline as the video plays on.
+   */
+  followPlayback() {
+    const video = this.getVideoElement()
+    if (!video || this.unfollowPlayback) return
+    const advance = () => {
+      // An ad plays through the same element, on a clock of its own.
+      if (this.running || subtitlesStore.get(adPlayingAtom) || !this.hasUnprocessedChunks()) return
+      this.restart()
+    }
+    video.addEventListener("timeupdate", advance)
+    video.addEventListener("seeked", advance)
+    this.unfollowPlayback = () => {
+      video.removeEventListener("timeupdate", advance)
+      video.removeEventListener("seeked", advance)
+    }
+    this.start()
   }
 
   restart() {

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { storage } from "#imports"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   NAVIGATION_HANDLER_DELAY,
   SUBTITLES_SOURCE,
@@ -127,6 +129,25 @@ describe("universalVideoAdapter destroy", () => {
     vi.advanceTimersByTime(NAVIGATION_HANDLER_DELAY + 1)
     expect(native).toHaveBeenCalledTimes(fetcherBuilds)
     expect((adapter as any).player.subtitlesScheduler).toBeNull()
+  })
+
+  it("follows the language settings until then", async () => {
+    const { adapter } = createAdapter()
+    const { languageSettingsWatch, subtitlesSwitch } = adapter as any
+    const follow = vi.spyOn(subtitlesSwitch, "handleLanguageSettingsChanged")
+    const setTarget = (targetCode: string) =>
+      storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
+        ...DEFAULT_CONFIG,
+        language: { ...DEFAULT_CONFIG.language, targetCode },
+      })
+    await setTarget("en")
+    languageSettingsWatch.start()
+
+    await setTarget("fr")
+    expect(follow).toHaveBeenCalledOnce()
+    adapter.destroy()
+    await setTarget("ja")
+    expect(follow).toHaveBeenCalledOnce()
   })
 
   it("backs out of an initialize that resumes after destroy", async () => {

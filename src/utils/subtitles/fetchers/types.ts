@@ -10,6 +10,11 @@ export interface SubtitlesFetcher {
    */
   shouldUseSameTrack: (held?: SubtitlesFragment[]) => Promise<boolean>
   getSourceLanguage: () => string
+  /**
+   * The captions as the site has them, each with its line breaks: what the loaded track's languages
+   * are told from. For a fetcher whose `fetch` gives something else.
+   */
+  getCaptionTexts?: () => string[]
   hasAvailableSubtitles: () => Promise<boolean>
   hideNativeSubtitles?: () => void
   showNativeSubtitles?: () => void

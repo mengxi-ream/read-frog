@@ -7,6 +7,7 @@ import { VIDEO_SUMMARY_QUERY_SCOPE } from "@/utils/subtitles/video-summary"
 import { queryClient } from "@/utils/tanstack-query"
 import { AdPlaybackWatch } from "./adapter/ad-playback-watch"
 import { AdapterLifecycle } from "./adapter/adapter-context"
+import { LanguageSettingsWatch } from "./adapter/language-settings-watch"
 import { NativeCaptions } from "./adapter/native-captions"
 import { NavigationWatch } from "./adapter/navigation-watch"
 import { PlayerAttachment } from "./adapter/player-attachment"
@@ -40,6 +41,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
   private readonly adWatch: AdPlaybackWatch
   private readonly navigation: NavigationWatch
   private readonly videoSummary: VideoSummaryStream
+  private readonly languageSettingsWatch: LanguageSettingsWatch
 
   get embedded() {
     return this.config.embedded
@@ -126,6 +128,9 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
       },
     })
     this.videoSummary = new VideoSummaryStream({ ...context, sourceCache: this.sourceCache })
+    this.languageSettingsWatch = new LanguageSettingsWatch(() => {
+      void this.subtitlesSwitch.handleLanguageSettingsChanged()
+    })
   }
 
   async initialize() {
@@ -135,6 +140,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     await this.player.attachPlayer()
     if (this.lifecycle.destroyed) return
     this.navigation.setupNavigationListeners()
+    this.languageSettingsWatch.start()
   }
 
   /**
@@ -150,6 +156,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     this.lifecycle.switchGeneration.next()
     this.navigation.cancelPendingNavigationReset()
     this.navigation.stop()
+    this.languageSettingsWatch.stop()
     this.startRequests.cancelFirstPlayStart()
     this.videoSummary.prepareSummaryForNavigation()
     this.adWatch.teardownAdObserver()
@@ -255,8 +262,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     this.starter.dropRetryAfterAd()
     this.translatedSubtitlesDownloader?.dispose()
     this.player.destroyScheduler()
-    this.session.translationCoordinator?.stop()
-    this.session.segmentationPipeline?.stop()
+    this.session.pause()
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
     subtitlesStore.set(subtitlesSettingsPanelViewAtom, ROOT_VIEW)
     this.nativeCaptions.showNativeSubtitles()
