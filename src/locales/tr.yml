@@ -1359,6 +1359,10 @@ options:
             tooLong: Bu düzen $1 karakterden uzun ve kaydedilemez.
             fieldNotShown: '"$1" bu düzende gösterilmiyor.'
             reservedFieldName: '"$1" alan adı düzenlerde ayrılmıştır. Alanı yeniden adlandırın.'
+            unknownFunction: "“$1” adlı bir işlev yok."
+            functionWrongFilter: "“$1”, $2 filtresiyle çağrılır."
+            functionMissingParam: "“$1” için $2 gerekir; onsuz hiçbir şey yapmaz."
+            functionUnknownParam: "“$1”, “$2” almaz; yok sayılır."
           cssLimit:
             blockDepth: bloklar $1 düzeyden daha derin iç içe
             parenDepth: parantezler $1 düzeyden daha derin iç içe
