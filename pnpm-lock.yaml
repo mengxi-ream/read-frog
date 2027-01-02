@@ -266,8 +266,8 @@ importers:
         specifier: 0.14.0
         version: 0.14.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(dompurify@3.5.3)(liquidjs@10.31.2)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       '@read-frog/providers':
-        specifier: 0.9.0
-        version: 0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.23(zod@4.6.7))(dompurify@3.5.3)(liquidjs@10.31.2)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)
+        specifier: 0.10.0
+        version: 0.10.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.23(zod@4.6.7))(dompurify@3.5.3)(liquidjs@10.31.2)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.4)(react@19.3.1)
@@ -2127,8 +2127,8 @@ packages:
       temml:
         optional: true
 
-  '@read-frog/providers@0.9.0':
-    resolution: {integrity: sha512-15fugTKt8KM5/80WJN9NtIJPWKq2hyDKJkP2N1JLyNdgDSzAP+Tsw/EPbjo8Me7tNvrLBucfU+MNFspWvIbWCQ==}
+  '@read-frog/providers@0.10.0':
+    resolution: {integrity: sha512-HVngzgjIZffN6fwQdkyflYSdtPHXDATHTvPI169d2PFEsTuYi5AhFJ09Vjqm6exjSLjpgWYAP9VKkzli50oAlw==}
     peerDependencies:
       ai: ^7.1.4
       zod: ^4.6.7
@@ -8132,7 +8132,7 @@ snapshots:
       react: 19.3.1
       temml: 0.14.1
 
-  '@read-frog/providers@0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.23(zod@4.6.7))(dompurify@3.5.3)(liquidjs@10.31.2)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)':
+  '@read-frog/providers@0.10.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(ai@7.1.23(zod@4.6.7))(dompurify@3.5.3)(liquidjs@10.31.2)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/alibaba': 2.0.111(zod@4.6.7)
       '@ai-sdk/amazon-bedrock': 5.0.173(zod@4.6.7)
