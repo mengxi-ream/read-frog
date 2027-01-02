@@ -5,12 +5,14 @@ import type { SubtitlesSession } from "./subtitles-session"
 import type { SubtitlesStarter, SubtitlesStartOptions } from "./subtitles-starter"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
+import type { GetWantedLanguage } from "@/utils/subtitles/fetchers/wanted-tracks"
+import { getLocalConfig } from "@/utils/config/storage"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { sourceTrackAtom, subtitlesSourceAtom, subtitlesStore, translatedTrackAtom } from "../atoms"
 import { getLoadingMessage } from "./subtitles-starter"
 
 export type SubtitlesFetcherFactories = {
-  native: () => SubtitlesFetcher
+  native: (getWantedLanguage?: GetWantedLanguage) => SubtitlesFetcher
   ai?: () => SubtitlesFetcher
 }
 
@@ -19,11 +21,15 @@ type SubtitlesSwitchDeps = Pick<AdapterContext, "lifecycle" | "getScheduler"> & 
   nativeCaptions: Pick<NativeCaptions, "showNativeSubtitles" | "hideNativeSubtitles">
   sourceCache: Pick<
     SourceSubtitlesCache,
-    "getOrLoadSourceSubtitles" | "clearSourceCache" | "sourceProcessedSubtitles"
+    "getOrLoadSourceSubtitles" | "clearSourceCache" | "sourceSubtitles" | "sourceProcessedSubtitles"
   >
   session: Pick<
     SubtitlesSession,
-    "clearRuntimeSession" | "publishSourceTrack" | "translationCoordinator"
+    | "pause"
+    | "clearRuntimeSession"
+    | "publishSourceTrack"
+    | "canReadLoadedCaptions"
+    | "isPassthrough"
   >
   hasPendingNavigationReset: () => boolean
   startTranslation: SubtitlesStarter["startTranslation"]
@@ -94,6 +100,28 @@ export class SubtitlesSwitch {
   }
 
   /**
+   * The settings that say which captions need a translation, and which track to take, apply to the
+   * video on screen.
+   */
+  async handleLanguageSettingsChanged(): Promise<void> {
+    // One that began before the change went by the old settings.
+    await this.trackChangeRefreshPromise
+    const operationId = this.lifecycle.switchGeneration.current()
+    await this.handleSourceTrackChanged()
+
+    const isShown = this.getScheduler()?.isActive() && this.sourceCache.sourceSubtitles.length > 0
+    if (!isShown || this.isOvertaken(operationId)) return
+    const canRead = await this.session.canReadLoadedCaptions(await getLocalConfig())
+    if (this.isOvertaken(operationId) || canRead === this.session.isPassthrough) return
+    await this.switchSubtitlesFetcher(this.source)
+  }
+
+  /** A newer start, a navigation reset or a leave loads the current track itself. */
+  private isOvertaken(operationId: number): boolean {
+    return this.lifecycle.isSuperseded(operationId) || this.hasPendingNavigationReset()
+  }
+
+  /**
    * The transcript reads `sourceTrackAtom`, which only fills once a subtitles
    * session starts. Publishing it here does not put captions on the video:
    * rendering is gated on `subtitlesVisibleAtom`, which only the scheduler sets.
@@ -122,7 +150,7 @@ export class SubtitlesSwitch {
     } else {
       this.getScheduler()?.hide()
       this.nativeCaptions.showNativeSubtitles()
-      this.session.translationCoordinator?.stop()
+      this.session.pause()
       // Nothing waits on a start the reader turned off: it may never settle.
       this.pendingStart = null
       this.trackChangeRefreshPromise = null
@@ -155,7 +183,7 @@ export class SubtitlesSwitch {
       // Nobody asked for an automatic start, so one that cannot reach the video stays quiet too.
       const hasSubtitles = await this.fetcher.hasAvailableSubtitles().catch(() => false)
       // The check can wait seconds for cues; a toggle or a navigation since then starts its own.
-      if (this.lifecycle.isSuperseded(operationId) || this.hasPendingNavigationReset()) return
+      if (this.isOvertaken(operationId)) return
       if (!hasSubtitles) {
         this.handleToggleSubtitles(false)
         return
@@ -199,9 +227,7 @@ export class SubtitlesSwitch {
 
   private async refreshSourceTrackIfNeeded(): Promise<void> {
     const checkOperationId = this.lifecycle.switchGeneration.current()
-    // A newer start, navigation reset or leave loads the current track itself, so this check stops.
-    const isOvertaken = () =>
-      this.lifecycle.isSuperseded(checkOperationId) || this.hasPendingNavigationReset()
+    const isOvertaken = () => this.isOvertaken(checkOperationId)
     // A running start loads the current track, so a switch is checked against what it loaded.
     while (this.pendingStart && !isOvertaken()) await this.pendingStart
     if (isOvertaken()) return

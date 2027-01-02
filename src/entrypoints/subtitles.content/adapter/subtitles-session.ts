@@ -1,13 +1,15 @@
+import type { LanguageTag } from "@read-frog/definitions"
+import type { ChunkSegmentedHandler } from "../segmentation-pipeline"
 import type { AdapterContext } from "./adapter-context"
 import type { SourceSubtitlesCache } from "./source-subtitles-cache"
 import type { BuiltInAiPromptTrigger } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
+import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
-import { isSameLanguage } from "@read-frog/definitions"
+import { dequal } from "dequal"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
-import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
 import { promptForSubtitlesRefusal } from "@/utils/subtitles/built-in-ai-refusal"
 import {
@@ -18,6 +20,8 @@ import {
   shouldUseMachinePlaceholder,
 } from "@/utils/subtitles/processor/translator"
 import { getWordSeparator } from "@/utils/subtitles/utils"
+import { canReadCaptions } from "@/utils/text-languages/captions"
+import { resolveLanguageCodeFromLocale } from "@/utils/text-languages/language-list"
 import { currentTimeMsAtom, sourceLanguageAtom, sourceTrackAtom, subtitlesStore } from "../atoms"
 import { SegmentationPipeline } from "../segmentation-pipeline"
 import { TranslationCoordinator } from "../translation-coordinator"
@@ -26,11 +30,23 @@ type SubtitlesSessionDeps = Pick<
   AdapterContext,
   "config" | "lifecycle" | "getScheduler" | "getFetcher"
 > & {
-  sourceCache: Pick<SourceSubtitlesCache, "sourceProcessedSubtitles">
+  sourceCache: Pick<SourceSubtitlesCache, "sourceSubtitles" | "sourceProcessedSubtitles">
+}
+
+/** Whether some readers can read the loaded captions as they are. */
+interface ReadabilityCheck {
+  subtitles: SubtitlesFragment[]
+  readers: LanguageTag[]
+  canRead: Promise<boolean>
 }
 
 export function isAiSegmentationOn(config: Config | null): boolean {
   return !!config?.videoSubtitles?.aiSegmentation
+}
+
+/** Captions shown as they are count as translated into themselves, in every display mode. */
+function withoutTranslation(fragments: SubtitlesFragment[]): SubtitlesFragment[] {
+  return fragments.map((fragment) => ({ ...fragment, translation: fragment.text }))
 }
 
 export class SubtitlesSession {
@@ -46,6 +62,9 @@ export class SubtitlesSession {
   translationCoordinator: TranslationCoordinator | null = null
   /** What the switch said when this session cut its cues; see `videoSubtitles.aiSegmentation`. */
   aiSegmentation = false
+  /** The captions are shown without a translation: the person can read them. */
+  isPassthrough = false
+  private readabilityCheck: ReadabilityCheck | null = null
   // Whether the running translation was asked for or started on its own; analytics only.
   translationTrigger: BuiltInAiPromptTrigger = "user"
   private subtitlesSummaryContextHash: string | null = null
@@ -58,38 +77,71 @@ export class SubtitlesSession {
     this.sourceCache = sourceCache
   }
 
-  clearRuntimeSession() {
+  /** Sends nothing more until the session is resumed. */
+  pause() {
     this.translationCoordinator?.stop()
     this.segmentationPipeline?.stop()
+  }
+
+  clearRuntimeSession() {
+    this.pause()
     this.translationCoordinator = null
     this.segmentationPipeline = null
     this.sessionSubtitles = []
     this.sessionProcessedFragments = []
     this.sessionVideoId = null
+    this.isPassthrough = false
     this.subtitlesSummaryContextHash = null
     subtitlesStore.set(sourceTrackAtom, [])
   }
 
-  shouldSkipTranslationForCurrentTrack(config: Config | null): boolean {
-    const targetLanguage = config?.language.targetCode
-    const sourceLanguage = resolveLanguageCodeFromLocale(this.getFetcher().getSourceLanguage())
+  /**
+   * Whether the person reads the loaded captions already, in their target language or together with
+   * the languages on the subtitles' own list. These captions are not translated.
+   */
+  canReadLoadedCaptions(config: Config | null): Promise<boolean> {
+    if (!config) return Promise.resolve(false)
+    const subtitles = this.sourceCache.sourceSubtitles
+    const readers = [config.language.targetCode, ...config.videoSubtitles.skipLanguages]
+    const last = this.readabilityCheck
+    if (last?.subtitles === subtitles && dequal(last.readers, readers)) return last.canRead
 
-    if (!targetLanguage || !sourceLanguage) {
-      return false
-    }
-
-    // A `pt-PT` track is not translated for a `pt-BR` reader, as on pages.
-    return isSameLanguage(sourceLanguage, targetLanguage)
+    const fetcher = this.getFetcher()
+    const captions = fetcher.getCaptionTexts?.() ?? subtitles.map((fragment) => fragment.text)
+    const canRead = canReadCaptions(captions, fetcher.getSourceLanguage(), readers)
+    this.readabilityCheck = { subtitles, readers, canRead }
+    return canRead
   }
 
-  processPassthroughSubtitles() {
-    this.sessionProcessedFragments = this.sourceCache.sourceProcessedSubtitles.map((fragment) => ({
-      ...fragment,
-      translation: fragment.text,
-    }))
+  processPassthroughSubtitles(config: Config | null) {
+    this.isPassthrough = true
+    this.aiSegmentation = isAiSegmentationOn(config)
+    this.sessionProcessedFragments = withoutTranslation(this.sourceCache.sourceProcessedSubtitles)
     this.publishSourceTrack(this.sourceCache.sourceProcessedSubtitles)
     this.getScheduler()?.supplementSubtitles(this.sessionProcessedFragments)
     this.getScheduler()?.setState("idle")
+    if (config && this.aiSegmentation) void this.recutPassthroughSubtitles(config)
+  }
+
+  /** AI cuts captions into sentences whether or not they are translated. */
+  private async recutPassthroughSubtitles(config: Config) {
+    const fetcher = this.getFetcher()
+    if (fetcher.isPreSegmented?.() && !fetcher.isRecutByAi?.()) return
+
+    const shown = this.sessionProcessedFragments
+    const resolution = await resolveSubtitlesProvider(config, "segmentation")
+    // Quiet when no model can cut them: the captions are on screen all the same.
+    if (resolution.status !== "ok") return
+    // Another session has begun meanwhile.
+    if (this.sessionProcessedFragments !== shown) return
+
+    const pipeline = this.createSegmentationPipeline(resolution.ref, (chunk, nextFragments) => {
+      this.showRecutChunk(chunk, nextFragments)
+      this.getScheduler()?.supplementSubtitles(withoutTranslation(nextFragments))
+      this.sessionProcessedFragments = withoutTranslation(pipeline.processedFragments)
+    })
+    this.segmentationPipeline = pipeline
+    if (this.getScheduler()?.isActive()) pipeline.followPlayback()
   }
 
   publishSourceTrack(fragments: SubtitlesFragment[]) {
@@ -118,6 +170,31 @@ export class SubtitlesSession {
     )
     const next = [...kept, ...nextFragments].sort((a, b) => a.start - b.start)
     this.publishSourceTrack(next)
+  }
+
+  private createSegmentationPipeline(
+    providerRef: PromptableProviderRef | null,
+    onChunkSegmented: ChunkSegmentedHandler,
+  ): SegmentationPipeline {
+    return new SegmentationPipeline({
+      baselineFragments: this.sourceCache.sourceProcessedSubtitles,
+      rawFragments: this.sessionSubtitles,
+      getVideoElement: () => this.getScheduler()?.getVideoElement() ?? null,
+      getSourceLanguage: () => this.getFetcher().getSourceLanguage(),
+      providerRef,
+      preSegmented: this.getFetcher().isPreSegmented?.(),
+      recut: this.getFetcher().isRecutByAi?.(),
+      onChunkSegmented,
+    })
+  }
+
+  private showRecutChunk(chunk: SubtitlesFragment[], nextFragments: SubtitlesFragment[]) {
+    const chunkStart = chunk[0]!.start
+    const chunkEnd = chunk.at(-1)!.end
+    this.replaceSourceTrackWindow(chunkStart, chunkEnd, nextFragments)
+    // Drop identity-changed/spanning translations; keep translations for unchanged cues
+    // so preSegmented (and partial AI recuts) do not wipe work then skip re-translate.
+    this.getScheduler()?.reconcileTranslatedCuesAfterRecut(chunkStart, chunkEnd, nextFragments)
   }
 
   async processTranslatedSubtitles(config: Config | null) {
@@ -150,6 +227,7 @@ export class SubtitlesSession {
     // Superseded: the session stays unclaimed, or a newer start would resume it untranslated.
     if (this.lifecycle.isSuperseded(operationId)) return
     this.sessionProcessedFragments = sessionFragments
+    this.isPassthrough = false
     this.aiSegmentation = useAiSegmentation
     const promptableProviderRef =
       providerRef && canProviderRefGenerateText(providerRef) ? providerRef : null
@@ -164,28 +242,16 @@ export class SubtitlesSession {
     }
 
     if (useAiSegmentation) {
-      this.segmentationPipeline = new SegmentationPipeline({
-        baselineFragments: this.sourceCache.sourceProcessedSubtitles,
-        rawFragments: this.sessionSubtitles,
-        getVideoElement: () => this.getScheduler()?.getVideoElement() ?? null,
-        getSourceLanguage: () => this.getFetcher().getSourceLanguage(),
-        // The session ref covers segmentation too: both subtitle routes gate on
-        // the same hosted feature, and per-block re-resolution would cost a
-        // hostedAi.status round trip per look-ahead window.
-        providerRef: promptableProviderRef,
-        preSegmented: this.getFetcher().isPreSegmented?.(),
-        recut: this.getFetcher().isRecutByAi?.(),
-        onChunkSegmented: (chunk, nextFragments) => {
-          if (chunk.length === 0 || !chunk[0]) return
-          const chunkStart = chunk[0].start
-          const chunkEnd = chunk.at(-1)!.end
-          this.replaceSourceTrackWindow(chunkStart, chunkEnd, nextFragments)
-          // Drop identity-changed/spanning translations; keep translations for unchanged cues
-          // so preSegmented (and partial AI recuts) do not wipe work then skip re-translate.
-          scheduler.reconcileTranslatedCuesAfterRecut(chunkStart, chunkEnd, nextFragments)
+      // The session ref covers segmentation too: both subtitle routes gate on
+      // the same hosted feature, and per-block re-resolution would cost a
+      // hostedAi.status round trip per look-ahead window.
+      this.segmentationPipeline = this.createSegmentationPipeline(
+        promptableProviderRef,
+        (chunk, nextFragments) => {
+          this.showRecutChunk(chunk, nextFragments)
           this.translationCoordinator?.noteFragmentListChanged()
         },
-      })
+      )
     }
 
     this.translationCoordinator = new TranslationCoordinator({

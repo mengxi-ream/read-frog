@@ -1,3 +1,4 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { SubtitlesTrackSource } from ".."
 import { describe, expect, it, vi } from "vitest"
 import { NoSubtitlesError, OverlaySubtitlesError } from "@/utils/subtitles/errors"
@@ -30,7 +31,7 @@ describe("TrackSubtitlesFetcher", () => {
       { text: "first", start: 0, end: 1000 },
       { text: "second", start: 1000, end: 2000 },
     ])
-    expect(trackSource.load).toHaveBeenCalledWith("video:1")
+    expect(trackSource.load).toHaveBeenCalledWith("video:1", expect.anything())
     expect(fetcher.getSourceLanguage()).toBe("en")
   })
 
@@ -138,5 +139,22 @@ describe("TrackSubtitlesFetcher", () => {
 
     trackSource.key = "video:2"
     await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+  })
+
+  it("loads the track again once the reader wants another language", async () => {
+    let tag: LanguageTag | null = null
+    const trackSource = source()
+    const fetcher = new TrackSubtitlesFetcher(
+      trackSource,
+      async () => tag && { tag, isLanguageOf: async () => true },
+    )
+    await fetcher.fetch()
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+
+    tag = "zh-Hant"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await fetcher.fetch()
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    expect(trackSource.load).toHaveBeenCalledTimes(2)
   })
 })

@@ -232,7 +232,7 @@ describe("translationMessage", () => {
     tabsQueryMock.mockResolvedValue([{ id: 42 }])
 
     await getHandler("reportDetectedPageLanguage")({
-      data: { detectedCodeOrUnd: "zh-Hans", url: "https://zh.example.test" },
+      data: { languages: ["zh-Hans"], url: "https://zh.example.test" },
       sender: { tab: { id: 42 }, frameId: 0 },
     })
 
@@ -248,7 +248,7 @@ describe("translationMessage", () => {
     tabsQueryMock.mockResolvedValue([{ id: 7 }])
 
     await getHandler("reportDetectedPageLanguage")({
-      data: { detectedCodeOrUnd: "ja", url: "https://ja.example.test" },
+      data: { languages: ["ja"], url: "https://ja.example.test" },
       sender: { tab: { id: 42 }, frameId: 0 },
     })
 
@@ -267,7 +267,7 @@ describe("translationMessage", () => {
     tabsQueryMock.mockResolvedValue([])
 
     await getHandler("reportDetectedPageLanguage")({
-      data: { detectedCodeOrUnd: "ja", url: "https://ja.example.test" },
+      data: { languages: ["ja"], url: "https://ja.example.test" },
       sender: { tab: { id: 42 }, frameId: 0 },
     })
 
@@ -282,11 +282,11 @@ describe("translationMessage", () => {
     })
   })
 
-  it("normalizes undetected page language before caching", async () => {
+  it("caches the default language for a page whose language is not known", async () => {
     await setupSubject()
 
     await getHandler("reportDetectedPageLanguage")({
-      data: { detectedCodeOrUnd: "und", url: "https://example.test" },
+      data: { languages: [], url: "https://example.test" },
       sender: { tab: { id: 42 }, frameId: 0 },
     })
 
@@ -294,31 +294,13 @@ describe("translationMessage", () => {
       getDetectedCodeStateKey(42),
       DEFAULT_DETECTED_CODE,
     )
-  })
-
-  it("normalizes unsupported page language before caching and notifying", async () => {
-    await setupSubject()
-    tabsQueryMock.mockResolvedValue([{ id: 42 }])
-
-    await getHandler("reportDetectedPageLanguage")({
-      data: { detectedCodeOrUnd: "vmw", url: "https://example.test" },
-      sender: { tab: { id: 42 }, frameId: 0 },
-    })
-
-    expect(storageSetItemMock).toHaveBeenCalledWith(
-      getDetectedCodeStateKey(42),
-      DEFAULT_DETECTED_CODE,
-    )
-    expect(sendMessageMock).toHaveBeenCalledWith("detectedPageLanguageChanged", {
-      detectedCode: DEFAULT_DETECTED_CODE,
-    })
   })
 
   it("remembers each page's language once for read aloud's suggestions", async () => {
     await setupSubject()
-    const report = (detectedCodeOrUnd: string, url: string) =>
+    const report = (languages: string[], url: string) =>
       getHandler("reportDetectedPageLanguage")({
-        data: { detectedCodeOrUnd, url },
+        data: { languages, url },
         sender: { tab: { id: 77 }, frameId: 0 },
       })
     const recorded = () =>
@@ -326,11 +308,11 @@ describe("translationMessage", () => {
         .filter(([key]) => key === "local:readAloudRecentPageLanguages")
         .map(([, languages]) => languages)
 
-    await report("nl", "https://nl.example.test/a")
+    await report(["nl"], "https://nl.example.test/a")
     // Switching back to the tab detects its page again.
-    await report("nl", "https://nl.example.test/a")
-    await report("und", "https://nl.example.test/b")
-    await report("de", "https://de.example.test/")
+    await report(["nl"], "https://nl.example.test/a")
+    await report([], "https://nl.example.test/b")
+    await report(["de"], "https://de.example.test/")
 
     await vi.waitFor(() => expect(recorded()).toEqual([["nl"], ["de"]]))
   })
@@ -623,7 +605,7 @@ describe("translationMessage", () => {
       mockConfigAndState(USER_DISABLED_STATE)
 
       await getHandler("reportDetectedPageLanguage")({
-        data: { detectedCodeOrUnd: "en", url: "https://example.com/articles/2" },
+        data: { languages: ["en"], url: "https://example.com/articles/2" },
         sender: { tab: { id: 42 }, frameId: 0 },
       })
 
@@ -642,7 +624,7 @@ describe("translationMessage", () => {
       mockConfigAndState(USER_DISABLED_STATE)
 
       await getHandler("reportDetectedPageLanguage")({
-        data: { detectedCodeOrUnd: "en", url: "https://other.example.net/page" },
+        data: { languages: ["en"], url: "https://other.example.net/page" },
         sender: { tab: { id: 42 }, frameId: 0 },
       })
 
@@ -661,7 +643,7 @@ describe("translationMessage", () => {
       mockConfigAndState({ enabled: false })
 
       await getHandler("reportDetectedPageLanguage")({
-        data: { detectedCodeOrUnd: "en", url: "https://example.com/articles/2" },
+        data: { languages: ["en"], url: "https://example.com/articles/2" },
         sender: { tab: { id: 42 }, frameId: 0 },
       })
 

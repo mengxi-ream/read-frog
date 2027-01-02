@@ -282,11 +282,34 @@ describe("translatedSubtitlesDownloader", () => {
     expect(status()).toEqual({ phase: TranslatedDownloadPhase.Idle, progress: null })
   })
 
-  it("rejects export of a track in another region of the target language", async () => {
-    // A pt-PT track for a pt-BR reader: one language, as on pages.
+  it("exports a track in another region of the target language", async () => {
     mocks.getLocalConfig.mockResolvedValue(createConfig({ targetCode: "pt-BR" }))
 
     await createDownloader(lines(1), true, "pt-PT").downloader.download()
+
+    expect(mocks.translateSubtitles).toHaveBeenCalled()
+  })
+
+  it("exports captions in a language the player leaves untranslated", async () => {
+    const config = createConfig({ targetCode: "zh-Hans" })
+    mocks.getLocalConfig.mockResolvedValue({
+      ...config,
+      videoSubtitles: { ...config.videoSubtitles, skipLanguages: ["en"] },
+    })
+
+    await createDownloader(lines(1)).downloader.download()
+
+    expect(mocks.translateSubtitles).toHaveBeenCalled()
+  })
+
+  it("rejects captions in the target language that came without a name", async () => {
+    mocks.getLocalConfig.mockResolvedValue(createConfig({ targetCode: "zh-Hant" }))
+    const captions = [
+      { text: "天王星的亮度也是肉眼可見的，", start: 0, end: 1000 },
+      { text: "但由於較為黯淡而不被古代的觀測者認為是一顆行星。", start: 1000, end: 2000 },
+    ]
+
+    await createDownloader(captions, true, "").downloader.download()
 
     expect(mocks.translateSubtitles).not.toHaveBeenCalled()
     expect(mocks.toastAdd).toHaveBeenCalledWith({

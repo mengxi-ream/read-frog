@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { LanguageTag } from "@read-frog/definitions"
 import type { NetflixSubtitlesResponse } from ".."
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -34,6 +35,7 @@ function response(overrides: Partial<NetflixSubtitlesResponse> = {}): NetflixSub
     requestId: "1",
     movieId: 1,
     trackId: "T:en",
+    tracks: [],
     translatable: true,
     ttml: TTML,
     ...overrides,
@@ -222,5 +224,70 @@ describe("NetflixSubtitlesFetcher", () => {
       expect.objectContaining({ action: "restore" }),
       POST_MESSAGE_TIMEOUT_MS,
     )
+  })
+
+  describe("for a reader who wants the title's own subtitles in Traditional Chinese", () => {
+    const TRACKS = [
+      { trackId: "T:en", language: "en" },
+      { trackId: "T:zh", language: "zh-Hant" },
+    ]
+    let tag: LanguageTag | null
+    const createWantingFetcher = () =>
+      new NetflixSubtitlesFetcher(async () => tag && { tag, isLanguageOf: async () => true })
+
+    beforeEach(() => {
+      tag = "zh-Hant"
+      respondWith({
+        state: response({ tracks: TRACKS }),
+        load: response({ trackId: "T:zh", tracks: TRACKS }),
+      })
+    })
+
+    it("asks the player for them, and keeps them whatever the viewer picks there", async () => {
+      const fetcher = createWantingFetcher()
+      await fetcher.fetch()
+
+      expect(postMessageRequest).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ action: "load", wantedTrackId: "T:zh" }),
+        expect.any(Number),
+      )
+      await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    })
+
+    it("loads the viewer's own track again once they want none", async () => {
+      const fetcher = createWantingFetcher()
+      await fetcher.fetch()
+
+      tag = null
+      await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+      await fetcher.fetch()
+      expect(postMessageRequest).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ action: "load", wantedTrackId: null }),
+        expect.any(Number),
+      )
+    })
+
+    it("takes the track it would otherwise where the page script is from before an update", async () => {
+      const { tracks: _, ...older } = response()
+      respondWith({
+        state: older as NetflixSubtitlesResponse,
+        load: older as NetflixSubtitlesResponse,
+      })
+      const fetcher = createWantingFetcher()
+
+      await expect(fetcher.fetch()).resolves.toHaveLength(1)
+      await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    })
+
+    it("takes them after all when the player was not ready to say it had them", async () => {
+      respondWith({ state: response({ movieId: null, trackId: null }), load: response() })
+      const fetcher = createWantingFetcher()
+      await fetcher.fetch()
+
+      respondWith({ state: response({ tracks: TRACKS }) })
+      await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    })
   })
 })

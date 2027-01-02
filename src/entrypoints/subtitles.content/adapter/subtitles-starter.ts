@@ -55,8 +55,9 @@ type SubtitlesStarterDeps = Pick<
     | "translationCoordinator"
     | "translationTrigger"
     | "aiSegmentation"
+    | "isPassthrough"
     | "clearRuntimeSession"
-    | "shouldSkipTranslationForCurrentTrack"
+    | "canReadLoadedCaptions"
     | "processPassthroughSubtitles"
     | "processTranslatedSubtitles"
   >
@@ -171,21 +172,22 @@ export class SubtitlesStarter {
       )
       if (targetLanguage) attempt?.set({ ...providerAnalytics, target_language: targetLanguage })
       const currentVideoId = this.config.getVideoId?.() ?? ""
-      // Its cues and their translations are the other setting's once the switch has changed.
-      const isCutAsConfigured =
-        !this.session.translationCoordinator ||
-        this.session.aiSegmentation === isAiSegmentationOn(analyticsConfig)
       const hasCurrentSession =
         this.session.sessionProcessedFragments.length > 0 &&
         this.session.sessionVideoId === currentVideoId &&
-        isCutAsConfigured
+        // Its cues and their translations are the other setting's once the switch has changed.
+        this.session.aiSegmentation === isAiSegmentationOn(analyticsConfig)
       this.session.sessionVideoId = currentVideoId
 
-      // Only a running session can be resumed, so a fresh start skips the track check.
-      const useSameTrack = hasCurrentSession && (await this.getFetcher().shouldUseSameTrack())
+      // Only a running session can be resumed, so a fresh start skips these checks.
+      const canResume =
+        hasCurrentSession &&
+        (await this.getFetcher().shouldUseSameTrack()) &&
+        // The target language or the list may have changed while subtitles were off.
+        (await this.session.canReadLoadedCaptions(analyticsConfig)) === this.session.isPassthrough
 
-      if (useSameTrack && hasCurrentSession) {
-        // Translated sessions create a coordinator; passthrough sessions only cache rendered fragments.
+      if (canResume) {
+        // Only a translated session has a coordinator.
         if (this.session.translationCoordinator) {
           // A setting changed while subtitles were off, such as the provider, reached no watcher.
           if (analyticsConfig) {
@@ -198,6 +200,8 @@ export class SubtitlesStarter {
         } else {
           this.getScheduler()?.supplementSubtitles(this.session.sessionProcessedFragments)
           this.getScheduler()?.setState("idle")
+          this.session.segmentationPipeline?.clearFailedStarts()
+          this.session.segmentationPipeline?.followPlayback()
         }
         attempt?.succeed()
         return true
@@ -221,8 +225,10 @@ export class SubtitlesStarter {
       if (this.lifecycle.isSuperseded(operationId)) return endCancelled()
       this.session.sessionSubtitles = this.sourceCache.sourceSubtitles
 
-      if (this.session.shouldSkipTranslationForCurrentTrack(analyticsConfig)) {
-        this.session.processPassthroughSubtitles()
+      const canRead = await this.session.canReadLoadedCaptions(analyticsConfig)
+      if (this.lifecycle.isSuperseded(operationId)) return endCancelled()
+      if (canRead) {
+        this.session.processPassthroughSubtitles(analyticsConfig)
       } else {
         await this.session.processTranslatedSubtitles(analyticsConfig)
         if (this.lifecycle.isSuperseded(operationId)) return endCancelled()

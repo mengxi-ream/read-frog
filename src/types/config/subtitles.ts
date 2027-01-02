@@ -10,6 +10,7 @@ import {
   MIN_FONT_SCALE,
   MIN_FONT_WEIGHT,
 } from "@/utils/constants/subtitles"
+import { storedLanguageTagSchema } from "./language-tag"
 import { shortcutSchema } from "./shortcut"
 import {
   batchQueueConfigSchema,
@@ -98,6 +99,12 @@ export const videoSubtitlesSchema = z.object({
   toggleShortcut: shortcutSchema,
   providerId: storedProviderIdSchema,
   style: subtitlesStyleSchema,
+  // Captions in these languages are shown as they are, like those in the target language.
+  // `.default()`, here and below, lets a config stored before the v168 migration parse.
+  skipLanguages: z.array(storedLanguageTagSchema).default([]),
+  // Whether a video's own captions in the target language are shown, when people made them, in
+  // place of translating the ones chosen in the player.
+  preferTargetLanguageTrack: z.boolean().default(false),
   aiSegmentation: z.boolean(),
   // `.default()` is load-bearing: it lets configs stored before this field existed still
   // parse during the upgrade window, before the v115 migration runs.

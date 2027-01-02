@@ -6,6 +6,7 @@ import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import { NoSubtitlesError } from "@/utils/subtitles/errors"
 import { bilibiliTrackSource, watchBilibiliTrackChoices } from ".."
+import { TrackSubtitlesFetcher } from "../../track"
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("@/utils/sleep", () => ({ sleep: () => Promise.resolve() }))
@@ -225,5 +226,47 @@ describe("bilibiliTrackSource", () => {
     await expect(bilibiliTrackSource.load(PART_ID)).rejects.toThrow(
       "subtitles.errors.trackFileNotLoaded",
     )
+  })
+
+  describe("for a reader who wants the video's own subtitles in Traditional Chinese", () => {
+    const uploaded = (lan: string) => ({ lan, subtitle_url: `//i0.hdslb.com/${lan}.json` })
+    const fetcher = () =>
+      new TrackSubtitlesFetcher(bilibiliTrackSource, async () => ({
+        tag: "zh-Hant",
+        isLanguageOf: async (captions) => captions.includes("喜歡"),
+      }))
+    const loaded = async () => {
+      const captions = (await fetcher().fetch()).map((fragment) => fragment.text)
+      return { captions, lastFile: (fetchMock.mock.lastCall![0] as URL).href }
+    }
+
+    it("takes the uploader's over the one picked in the player, and never an AI one", async () => {
+      fetchMock.mockImplementation(async () => Response.json(FILE))
+      pickInPlayer("zh-CN")
+      postMessageRequest.mockResolvedValue(
+        response({ subtitles: [aiTrack("ai-zh-Hant", 1), HUMAN, uploaded("zh-TW")] }),
+      )
+      expect((await loaded()).lastFile).toContain("zh-TW")
+
+      postMessageRequest.mockResolvedValue(
+        response({ subtitles: [aiTrack("ai-zh-Hant", 1), HUMAN] }),
+      )
+      expect((await loaded()).lastFile).toContain("zh.json")
+    })
+
+    it("reads the one called only zh, and leaves it when it is Simplified", async () => {
+      postMessageRequest.mockResolvedValue(
+        response({ subtitles: [uploaded("en-US"), uploaded("zh")] }),
+      )
+      const words: Record<string, string> = { "en-US": "Likes", zh: "喜歡" }
+      fetchMock.mockImplementation(async (input) => {
+        const lan = /(?:en-US|zh)(?=\.json)/.exec((input as URL).href)![0]
+        return Response.json({ body: [{ from: 0, to: 1, content: words[lan] }] })
+      })
+      expect((await loaded()).captions).toEqual(["喜歡"])
+
+      words.zh = "喜欢"
+      expect((await loaded()).captions).toEqual(["Likes"])
+    })
   })
 })

@@ -114,6 +114,32 @@ describe("subtitle lines", () => {
     expect(line).not.toHaveAttribute("lang")
   })
 
+  // Such a track has each caption as its own translation, for "translation only".
+  it.each([
+    ["en", "ltr", "en"],
+    ["ja", "ltr", "ja"],
+    [null, "auto", null],
+  ] as const)(
+    "draws a caption that is not translated as the %s text it is",
+    (language, direction, lang) => {
+      const text = "Where are you going?"
+      const store = createStoreWithLanguage("ar")
+      store.set(sourceLanguageAtom, language)
+      store.set(currentTimeMsAtom, 500)
+      store.set(currentSubtitleAtom, { text, translation: text, start: 0, end: 1000 })
+
+      render(
+        <Provider store={store}>
+          <TranslationSubtitle />
+        </Provider>,
+      )
+
+      const line = screen.getByText(text)
+      expect(line).toHaveAttribute("dir", direction)
+      expect(line.getAttribute("lang")).toBe(lang)
+    },
+  )
+
   it("shows pending indicator when display cue has original but no translation", () => {
     const store = createStoreWithLanguage("en")
     store.set(currentTimeMsAtom, 500)

@@ -2210,6 +2210,11 @@ options:
           off: "Off"
           manual: "Manual"
           auto: "Automatic"
+      skipLanguages:
+        description: Shows subtitles in these languages as they are, without a translation
+      preferTargetLanguageTrack:
+        title: Use the video's own subtitles in your target language
+        description: When a video has human-made subtitles in your target language, shows them instead of translating. Automatic subtitles don't count.
       aiSegmentation:
         title: AI smart segmentation
         description: Lets AI re-cut the subtitles into sentences. Translations take longer. Needs a strong LLM; weaker models may drop or misalign lines.

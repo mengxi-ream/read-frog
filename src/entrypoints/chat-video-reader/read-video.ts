@@ -31,10 +31,11 @@ const AD_POLL_INTERVAL_MS = 500
 
 /**
  * The video's own captions as lines, in the language they are in: the track
- * the fetcher's rules pick with nothing remembered, which on Bilibili and X
- * can be another than the one the subtitles feature shows after the viewer
- * picked one. Merged into sentences as the feature's transcript and its
- * downloads are (`SourceSubtitlesCache`). Empty for a video with none.
+ * the fetcher's rules pick with nothing remembered and no language wanted. The
+ * subtitles feature can show another: one the viewer picked on Bilibili or X,
+ * or the one in their target language, if they prefer that. Merged into
+ * sentences as the feature's transcript and its downloads are
+ * (`SourceSubtitlesCache`). Empty for a video with none.
  */
 async function loadSourceLines(fetcher: SubtitlesFetcher): Promise<SubtitlesFragment[]> {
   if (!(await fetcher.hasAvailableSubtitles())) return []
@@ -61,8 +62,8 @@ type CaptionsRead =
  *
  * Gives the player back its captions: what loading turned on to be given them
  * goes back off, and the subtitles feature, if it runs here, is not told
- * anything. On Netflix that puts back the track the latest load in the tab
- * switched away from, the feature's own included (see `restorePlayerCaptions`).
+ * anything. On Netflix that puts back the viewer's own track, also where the
+ * feature had replaced it (see `restorePlayerCaptions`).
  */
 async function readCaptions(source: NativeSubtitlesSource): Promise<CaptionsRead> {
   const fetcher = source.createFetcher()

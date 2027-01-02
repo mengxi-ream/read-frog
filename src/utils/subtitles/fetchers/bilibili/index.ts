@@ -1,4 +1,5 @@
 import type { SubtitlesTrack, SubtitlesTrackSource } from "../track"
+import type { WantedTracks } from "../wanted-tracks"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { isSameLanguage } from "@read-frog/definitions"
@@ -11,13 +12,13 @@ import {
   BILIBILI_SUBTITLES_REQUEST_TYPE,
   BILIBILI_SUBTITLES_RESPONSE_TYPE,
 } from "@/utils/constants/subtitles"
-import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import {
   NoSubtitlesError,
   SubtitlesTimeoutError,
   TrackFileNotLoadedError,
 } from "@/utils/subtitles/errors"
 import { getBilibiliPartId } from "@/utils/subtitles/video-id"
+import { resolveLanguageCodeFromLocale } from "@/utils/text-languages/language-list"
 import { fetchWithRetry, readJson } from "../fetch-with-retry"
 import { postMessageRequest } from "../post-message-request"
 
@@ -186,13 +187,14 @@ async function downloadFragments(subtitle: SubtitleEntry): Promise<SubtitlesFrag
 }
 
 // Everything the pick depends on is in the key, so a change to any of them loads our track again.
+// The wanted language is not: `TrackSubtitlesFetcher` itself compares that one.
 function currentTrackKey(): string | null {
   const partId = getBilibiliPartId()
   if (partId === null) return null
   return [partId, getPlayerPickedLan(partId) ?? "", languagesRevision].join(TRACK_KEY_SEPARATOR)
 }
 
-async function loadTrack(trackKey: string): Promise<SubtitlesTrack> {
+async function loadTrack(trackKey: string, wantedTracks?: WantedTracks): Promise<SubtitlesTrack> {
   const [partId = "", playerPickedLan = ""] = trackKey.split(TRACK_KEY_SEPARATOR)
   const response = await requestBilibiliSubtitles(partId)
   // No reply, or a player that never reached this part: either way the wait ran out.
@@ -203,11 +205,18 @@ async function loadTrack(trackKey: string): Promise<SubtitlesTrack> {
 
   // Bilibili also sends an empty list to a signed-out viewer; signing in is theirs to do.
   const config = await getLocalConfig()
-  const subtitle = pickSubtitle(parseEntries(response.subtitles), {
-    playerPickedLan: playerPickedLan || null,
-    sourceCode: config?.language.sourceCode ?? null,
-    targetCode: config?.language.targetCode ?? null,
-  })
+  const entries = parseEntries(response.subtitles)
+  const wantedSubtitle = wantedTracks?.pick(
+    entries.filter((entry) => !isAiEntry(entry)),
+    { getLabel: entryLanguage, isPicked: (entry) => entry.lan === playerPickedLan },
+  )
+  const subtitle =
+    wantedSubtitle ??
+    pickSubtitle(entries, {
+      playerPickedLan: playerPickedLan || null,
+      sourceCode: config?.language.sourceCode ?? null,
+      targetCode: config?.language.targetCode ?? null,
+    })
   if (!subtitle) throw new NoSubtitlesError()
 
   return {

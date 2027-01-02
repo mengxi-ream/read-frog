@@ -177,6 +177,8 @@ const SETTINGS: readonly Setting[] = [
   at("videoSubtitles.style.translation.fontWeight"),
   at("videoSubtitles.style.container.backgroundOpacity"),
   at("videoSubtitles.style.customCSS"),
+  at("videoSubtitles.skipLanguages"),
+  at("videoSubtitles.preferTargetLanguageTrack"),
   at("videoSubtitles.aiSegmentation"),
   at("videoSubtitles.wordLookupActionId"),
   at("videoSubtitles.pauseOnHover"),

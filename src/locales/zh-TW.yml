@@ -2073,6 +2073,11 @@ options:
           off: "關閉"
           manual: "手動開啟"
           auto: "自動開啟"
+      skipLanguages:
+        description: 這些語言的字幕直接顯示原文，不翻譯
+      preferTargetLanguageTrack:
+        title: 優先使用影片自帶的目標語言字幕
+        description: 影片有人工製作的目標語言字幕時，直接顯示它，不翻譯。自動產生的字幕不算。
       aiSegmentation:
         title: AI 智慧斷句
         description: 讓 AI 把字幕重新切成完整句子，會增加翻譯回應時間。需要較強的 LLM，弱模型可能漏句或錯位。

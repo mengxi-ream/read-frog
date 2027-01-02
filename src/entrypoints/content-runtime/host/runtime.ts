@@ -7,14 +7,16 @@ import {
   getDetectedPageLanguage,
   setDetectedPageLanguage,
 } from "@/utils/content/detected-page-language"
-import { detectPageLanguageLightweight } from "@/utils/content/page-language"
+import { readPageLanguages } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
+import { shouldEnableAutoTranslation } from "@/utils/host/translate/auto-translation"
 import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import { ensurePresetStyles } from "@/utils/host/translate/ui/style-injector"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { clearEffectiveSiteControlUrl } from "@/utils/site-control"
-import { areSamePageTranslationOrigin } from "@/utils/url"
+import { getMainLanguages } from "@/utils/text-languages/language-profile"
+import { areSamePageTranslationOrigin, isSamePageUrl } from "@/utils/url"
 import { bindSidePanelSelectionForwarding } from "./bind-side-panel-selection"
 import { bindSidePanelShortcutKeys } from "./bind-side-panel-shortcuts"
 import { bindTranslationHubShortcutKey } from "./bind-translation-hub-shortcut"
@@ -26,6 +28,12 @@ import { registerNodeTranslationTriggers } from "./translation-control/node-tran
 import { PageTranslationManager } from "./translation-control/page-translation"
 
 const log = createLogger("content-runtime/host/runtime")
+
+/**
+ * When a new page is read a second time. An app's first screen, or the next one after a click, is
+ * often still empty or the old one at first.
+ */
+const SECOND_LOOK_MS = 1500
 
 export async function bootstrapHostContent(
   ctx: Pick<ContentScriptContext, "onInvalidated">,
@@ -50,7 +58,9 @@ export async function bootstrapHostContent(
 
   const preloadConfig =
     initialConfig?.pageTranslation.page.preload ?? DEFAULT_CONFIG.pageTranslation.page.preload
-  let detectionGeneration = 0
+  let secondLookTimer: ReturnType<typeof setTimeout> | undefined
+  // Kept up to date in the top frame only.
+  let currentConfig = initialConfig
   const manager = new PageTranslationManager(
     {
       root: null,
@@ -71,6 +81,7 @@ export async function bootstrapHostContent(
       ? storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
           if (config === null) return
           const parsedConfig = parseConfig(config).config
+          currentConfig = parsedConfig
           manager.setTitleTranslationEnabled(parsedConfig.pageTranslation.page.translateTitle)
           // Not only while active: stop() also cancels a start still awaiting its
           // checks, which would translate the page once they pass. On an idle page
@@ -91,14 +102,31 @@ export async function bootstrapHostContent(
 
   const cleanupSidePanelSelection = await bindSidePanelSelectionForwarding()
 
-  const detectAndReportPageLanguage = async (url: string) => {
-    const generation = ++detectionGeneration
-    setDetectedPageLanguage(undefined)
-    const { detectedCodeOrUnd } = await detectPageLanguageLightweight()
-    if (generation === detectionGeneration && url === window.location.href) {
-      setDetectedPageLanguage({ url, code: detectedCodeOrUnd })
-    }
-    void sendMessage("reportDetectedPageLanguage", { url, detectedCodeOrUnd })
+  /** Whether translation starts by itself on this page, or would if it were in a listed language. */
+  const mayTranslateByItself = (url: string) => {
+    if (!currentConfig) return false
+    const { autoTranslateLanguages } = currentConfig.pageTranslation.page
+    return shouldEnableAutoTranslation(url, autoTranslateLanguages, currentConfig)
+  }
+
+  const detectAndReportPageLanguage = async (url: string, { isSecondLook = false } = {}) => {
+    // It is the report that starts it.
+    const { profile } = await readPageLanguages({ isAwaited: mayTranslateByItself(url) })
+    const languages = getMainLanguages(profile)
+    if (!isSamePageUrl(url, window.location.href)) return
+    const code = languages[0] ?? "und"
+    if (isSecondLook && getDetectedPageLanguage(url) === code) return
+    setDetectedPageLanguage({ url, code })
+    void sendMessage("reportDetectedPageLanguage", { url, languages })
+  }
+
+  const detectLanguageOfNewPage = async (url: string) => {
+    clearTimeout(secondLookTimer)
+    const firstLook = detectAndReportPageLanguage(url)
+    const lookAgain = () => detectAndReportPageLanguage(url, { isSecondLook: true })
+    // On a busy page the first look can take longer than that.
+    secondLookTimer = setTimeout(() => void firstLook.then(lookAgain), SECOND_LOOK_MS)
+    await firstLook
   }
 
   // For late-loading iframes: check if translation is already enabled for this tab
@@ -115,7 +143,6 @@ export async function bootstrapHostContent(
 
   const handleUrlChange = async (from: string, to: string) => {
     if (from !== to) {
-      detectionGeneration += 1
       setDetectedPageLanguage(undefined)
       log.debug("URL changed", { from, to })
       if (manager.isActive) {
@@ -132,7 +159,7 @@ export async function bootstrapHostContent(
       }
       // Only the top frame should detect and set language to avoid race conditions from iframes
       if (window === window.top) {
-        await detectAndReportPageLanguage(to)
+        await detectLanguageOfNewPage(to)
       }
     }
   }
@@ -186,6 +213,7 @@ export async function bootstrapHostContent(
       : () => {}
 
   ctx.onInvalidated(() => {
+    clearTimeout(secondLookTimer)
     cleanupUrlListener()
     teardownNodeTranslation()
     cleanupPageTranslationTriggers()
@@ -207,6 +235,6 @@ export async function bootstrapHostContent(
 
   // Only the top frame should detect and set language to avoid race conditions from iframes
   if (window === window.top) {
-    await detectAndReportPageLanguage(window.location.href)
+    await detectLanguageOfNewPage(window.location.href)
   }
 }

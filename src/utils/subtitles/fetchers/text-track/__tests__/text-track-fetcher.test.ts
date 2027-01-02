@@ -107,6 +107,7 @@ describe("TextTrackFetcher", () => {
     const fetcher = createFetcher(videoWith(english, spanish))
     const check = fetcher.hasAvailableSubtitles()
 
+    await vi.advanceTimersByTimeAsync(0)
     english.mode = "disabled"
     spanish.mode = "showing"
     english.loadCues("hello")
@@ -126,6 +127,7 @@ describe("TextTrackFetcher", () => {
     const fetcher = createFetcher(videoWith(english, spanish))
     const check = fetcher.hasAvailableSubtitles()
 
+    await vi.advanceTimersByTimeAsync(0)
     english.mode = "disabled"
     spanish.mode = "showing"
     await vi.advanceTimersByTimeAsync(TEXT_TRACK_CUE_WAIT_TIMEOUT_MS)
@@ -139,6 +141,7 @@ describe("TextTrackFetcher", () => {
     const spanish = new FakeTrack("subtitles", "Español", "es", "disabled")
     const check = createFetcher(videoWith(english, spanish)).hasAvailableSubtitles()
 
+    await vi.advanceTimersByTimeAsync(0)
     english.mode = "disabled"
     spanish.mode = "showing"
     english.loadCues("hello")
@@ -375,5 +378,53 @@ describe("TextTrackFetcher", () => {
     await expect(createFetcher(null).hasAvailableSubtitles()).rejects.toThrow(
       "subtitles.errors.videoNotFound",
     )
+  })
+
+  describe("for a reader who wants the video's own subtitles in Traditional Chinese", () => {
+    const english = () => {
+      const track = new FakeTrack("subtitles", "English", "en", "showing")
+      track.loadCues("Likes")
+      return track
+    }
+    const chinese = (label: string, language: string, text: string) => {
+      const track = new FakeTrack("subtitles", label, language, "disabled")
+      track.loadCues(text)
+      return track
+    }
+    const createWantingFetcher = (...tracks: FakeTrack[]) => {
+      const video = videoWith(...tracks)
+      return new TextTrackFetcher({
+        resolveVideo: () => video,
+        getVideoId: () => "1",
+        isHumanMade: (track) => !track.label.includes("(auto-generated)"),
+        getWantedLanguage: async () => ({
+          tag: "zh-Hant",
+          isLanguageOf: async (captions) => captions.includes("喜歡"),
+        }),
+      })
+    }
+
+    it("reads them over the track the player shows", async () => {
+      const fetcher = createWantingFetcher(english(), chinese("中文", "zh-TW", "喜歡"))
+
+      await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "喜歡" }])
+      await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    })
+
+    it("leaves automatic ones alone", async () => {
+      const automatic = chinese("中文 (auto-generated)", "zh-TW", "喜歡")
+
+      await expect(createWantingFetcher(english(), automatic).fetch()).resolves.toMatchObject([
+        { text: "Likes" },
+      ])
+    })
+
+    it("leaves the ones called only zh that turn out to be Simplified", async () => {
+      const fetcher = createWantingFetcher(english(), chinese("中文", "zh", "喜欢"))
+
+      await expect(fetcher.hasAvailableSubtitles()).resolves.toBe(true)
+      await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "Likes" }])
+      await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    })
   })
 })

@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 
+import type { LanguageTag } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { NO_TRANSLATION_SENTINEL } from "@/utils/constants/prompt"
-import { detectLanguage } from "@/utils/content/language"
 import { Sha256Hex } from "@/utils/hash"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
-import {
-  MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION,
-  validateTranslationConfigAndToast,
-} from "@/utils/host/translate/translate-text"
+import { validateTranslationConfigAndToast } from "@/utils/host/translate/translate-text"
 import {
   translateTextForInput,
   translateTextForPage,
@@ -44,10 +41,6 @@ vi.mock("@/utils/prompts/translate", () => ({
   getTranslatePrompt: vi.fn<(...args: any[]) => any>(),
 }))
 
-vi.mock("@/utils/content/language", () => ({
-  detectLanguage: vi.fn<(...args: any[]) => any>(),
-}))
-
 vi.mock("@/utils/host/translate/webpage-context", () => ({
   getOrCreateWebPageContext: vi.fn<(...args: any[]) => any>(),
 }))
@@ -64,7 +57,6 @@ let mockGetConfigFromStorage: any
 let mockGetTranslatePrompt: any
 let mockGetOrCreateWebPageContext: any
 let mockGetOrGenerateWebPageSummary: any
-let mockDetectLanguage: any
 
 describe("translate-text", () => {
   beforeEach(async () => {
@@ -86,7 +78,6 @@ describe("translate-text", () => {
     mockGetOrGenerateWebPageSummary = vi.mocked(
       (await import("@/utils/host/translate/webpage-summary")).getOrGenerateWebPageSummary,
     )
-    mockDetectLanguage = vi.mocked(detectLanguage)
 
     // Mock getOrCreateWebPageContext to return stable webpage metadata
     mockGetOrCreateWebPageContext.mockImplementation(() =>
@@ -192,18 +183,6 @@ describe("translate-text", () => {
         expect(diagnosis.untranslated).toHaveBeenCalledExactlyOnceWith(reason)
       })
 
-      it("when the text is already in the target language", async () => {
-        mockDetectLanguage.mockResolvedValueOnce(DEFAULT_CONFIG.language.targetCode)
-        const diagnosis = createDiagnosis()
-
-        await translateTextForPage(
-          "这是一个已经使用目标语言写成的较长段落，用于触发翻译前目标语言检测并跳过请求，同时确保文本长度超过检测阈值。",
-          "plain",
-          { diagnosis },
-        )
-        expect(diagnosis.untranslated).toHaveBeenCalledExactlyOnceWith("targetLanguage")
-      })
-
       it("and says nothing about a real translation", async () => {
         mockSendMessage.mockResolvedValue("translated text")
         const diagnosis = createDiagnosis()
@@ -211,75 +190,6 @@ describe("translate-text", () => {
         await translateTextForPage("test text", "plain", { diagnosis })
         expect(diagnosis.untranslated).not.toHaveBeenCalled()
       })
-    })
-
-    it("skips target-language text before sending a translation request by default", async () => {
-      mockDetectLanguage.mockResolvedValueOnce(DEFAULT_CONFIG.language.targetCode)
-
-      const targetLanguageText =
-        "这是一个已经使用目标语言写成的较长段落，用于触发翻译前目标语言检测并跳过请求，同时确保文本长度超过检测阈值。"
-      const result = await translateTextForPage(targetLanguageText)
-
-      expect(result).toBe("")
-      expect(mockDetectLanguage).toHaveBeenCalledWith(targetLanguageText, {
-        enableLLM: false,
-      })
-      expect(mockSendMessage).not.toHaveBeenCalled()
-    })
-
-    it("sends the translation request when target-language precheck is disabled", async () => {
-      const config = {
-        ...DEFAULT_CONFIG,
-        pageTranslation: {
-          ...DEFAULT_CONFIG.pageTranslation,
-          page: {
-            ...DEFAULT_CONFIG.pageTranslation.page,
-            enableTargetLanguageSkip: false,
-          },
-        },
-      }
-      mockGetConfigFromStorage.mockResolvedValue(config)
-      mockSendMessage.mockResolvedValue("translated text")
-
-      const targetLanguageText =
-        "这是一个已经使用目标语言写成的较长段落，但关闭预检测后仍然应该发送翻译请求，同时确保文本长度超过检测阈值。"
-      const result = await translateTextForPage(targetLanguageText)
-
-      expect(result).toBe("translated text")
-      expect(mockDetectLanguage).not.toHaveBeenCalled()
-      expect(mockSendMessage).toHaveBeenCalledWith(
-        "enqueueTranslateRequest",
-        expect.objectContaining({
-          text: targetLanguageText,
-        }),
-      )
-    })
-
-    it("keeps explicit skipLanguages behavior when target-language precheck is disabled", async () => {
-      const config = {
-        ...DEFAULT_CONFIG,
-        pageTranslation: {
-          ...DEFAULT_CONFIG.pageTranslation,
-          page: {
-            ...DEFAULT_CONFIG.pageTranslation.page,
-            enableTargetLanguageSkip: false,
-            skipLanguages: ["ja"],
-          },
-        },
-      }
-      mockGetConfigFromStorage.mockResolvedValue(config)
-      mockDetectLanguage.mockResolvedValueOnce("ja")
-
-      const japaneseText =
-        "これは日本語で書かれた十分に長い段落で、明示的なスキップ言語の設定によって翻訳前にスキップされます。"
-      const result = await translateTextForPage(japaneseText)
-
-      expect(result).toBe("")
-      expect(mockDetectLanguage).toHaveBeenCalledWith(japaneseText, {
-        minLength: MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION,
-        enableLLM: false,
-      })
-      expect(mockSendMessage).not.toHaveBeenCalled()
     })
 
     // #1881: the session id is captured at pipeline ENTRY, but requests race
@@ -457,6 +367,17 @@ describe("translate-text", () => {
         }),
       )
     })
+  })
+
+  it("starts page translation from one Portuguese to the other, but not to itself", () => {
+    const startsFrom = (sourceCode: LanguageTag) =>
+      validateTranslationConfigAndToast({
+        ...DEFAULT_CONFIG,
+        language: { ...DEFAULT_CONFIG.language, sourceCode, targetCode: "pt-BR" },
+      })
+
+    expect(startsFrom("pt-PT")).toBe(true)
+    expect(startsFrom("pt-BR")).toBe(false)
   })
 
   describe("a chosen provider that is gone or turned off", () => {

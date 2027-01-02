@@ -1,7 +1,6 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
-import { resolveLanguage } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
@@ -66,9 +65,8 @@ function notifyDetectedCodeChanged(detectedCode: LanguageTag) {
 const recordedPageUrls = new Map<number, string>()
 
 // Read aloud suggests the languages of the pages read lately.
-function rememberPageLanguage(tabId: number, url: string, detectedCodeOrUnd: string) {
-  const language = resolveLanguage(detectedCodeOrUnd)
-  if (!language || recordedPageUrls.get(tabId) === url) return
+function rememberPageLanguage(tabId: number, url: string, language: LanguageTag) {
+  if (recordedPageUrls.get(tabId) === url) return
   recordedPageUrls.set(tabId, url)
   void recordPageLanguage(language).catch((error) =>
     log.debug("Failed to record the page language", { error }),
@@ -139,11 +137,12 @@ export function translationMessage() {
 
   onMessage("reportDetectedPageLanguage", async (msg) => {
     const tabId = msg.sender?.tab?.id
-    const { url, detectedCodeOrUnd } = msg.data
+    const { url, languages } = msg.data
     if (typeof tabId === "number") {
-      const detectedCode = normalizeDetectedCode(detectedCodeOrUnd)
+      const [pageLanguage] = languages
+      const detectedCode = pageLanguage ?? DEFAULT_DETECTED_CODE
       await storage.setItem<LanguageTag>(getDetectedCodeStateKey(tabId), detectedCode)
-      rememberPageLanguage(tabId, url, detectedCodeOrUnd)
+      if (pageLanguage) rememberPageLanguage(tabId, url, pageLanguage)
 
       if (await isActiveCurrentWindowTab(tabId)) {
         notifyDetectedCodeChanged(detectedCode)
@@ -152,7 +151,7 @@ export function translationMessage() {
       const config = await storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`)
       if (!config) return
 
-      const shouldEnable = await shouldEnableAutoTranslation(url, detectedCodeOrUnd, config)
+      const shouldEnable = shouldEnableAutoTranslation(url, languages, config)
       if (shouldEnable) {
         // Honor an explicit user refusal for this origin (#2011): language is
         // re-detected on every tab activation, so without this check a manual

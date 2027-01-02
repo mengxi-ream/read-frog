@@ -68,6 +68,7 @@ import {
   readOpposedWrapperDisplay,
   setTranslationDirAndLang,
 } from "../translation-attributes"
+import { getPageTranslationSessionId } from "../translation-session"
 import { createSpinnerInside, getTranslatedTextAndRemoveSpinner } from "../ui/spinner"
 import {
   createPageTranslationRequest,
@@ -137,9 +138,10 @@ async function filterVirtualParagraphUnits(
   units: VirtualParagraphUnit[],
   layoutSource: HTMLElement,
   config: Config,
+  isAskedFor: boolean,
 ): Promise<VirtualParagraphUnit[]> {
   const skipReasons = await Promise.all(
-    units.map((unit) => getPageTranslationSkipReason(unit.text, config)),
+    units.map((unit) => getPageTranslationSkipReason(unit.text, config, isAskedFor)),
   )
   const included: VirtualParagraphUnit[] = []
   units.forEach((unit, index) => {
@@ -218,7 +220,8 @@ async function translateVirtualParagraphs(
   walkId: string,
   config: Config,
   forceBlockTranslation: boolean,
-  forceRetranslation: boolean = false,
+  forceRetranslation: boolean,
+  isAskedFor: boolean,
 ): Promise<void> {
   const group: VirtualParagraphGroup = {
     id: `${walkId}:${virtualParagraphGroupSequence++}`,
@@ -236,7 +239,7 @@ async function translateVirtualParagraphs(
   const sourceTextSnapshot = collectSourceTextExcludingWrappers(layoutSource)
   let includedUnits: VirtualParagraphUnit[]
   try {
-    includedUnits = await filterVirtualParagraphUnits(units, layoutSource, config)
+    includedUnits = await filterVirtualParagraphUnits(units, layoutSource, config, isAskedFor)
   } catch (error) {
     disposeVirtualParagraphGroup(group)
     throw error
@@ -320,6 +323,7 @@ export async function translateNodes(
   }
 }
 
+/** `isAskedFor`: see `getPageTranslationSkipReason`. */
 export async function translateNodesBilingualMode(
   nodes: ChildNode[],
   walkId: string,
@@ -327,6 +331,7 @@ export async function translateNodesBilingualMode(
   toggle: boolean = false,
   forceBlockTranslation: boolean = false,
   forceRetranslation: boolean = false,
+  isAskedFor: boolean = toggle,
 ): Promise<void> {
   const transNodes = nodes.filter((node) => isTransNode(node))
   if (transNodes.length === 0) {
@@ -422,6 +427,7 @@ export async function translateNodesBilingualMode(
           config,
           forceBlockTranslation || isNaturalBlockTransNode(virtualLayoutSource),
           forceRetranslation,
+          isAskedFor,
         )
         return
       }
@@ -450,6 +456,7 @@ export async function translateNodesBilingualMode(
         toggle,
         forceBlockTranslation,
         forceRetranslation,
+        isAskedFor,
       )
       return
     }
@@ -522,11 +529,12 @@ export async function translateNodesBilingualMode(
       registerBilingualTranslationState(bilingualState)
     }
 
+    const sessionId = getPageTranslationSessionId()
     let skipReason: UntranslatedReason | null
     try {
       // Target-language skip runs here, BEFORE the wrapper/spinner is inserted,
       // so same-language paragraphs never touch the DOM.
-      skipReason = await getPageTranslationSkipReason(atomExtraction.filterText, config)
+      skipReason = await getPageTranslationSkipReason(atomExtraction.filterText, config, isAskedFor)
     } catch (error) {
       if (bilingualState) unregisterBilingualTranslationState(bilingualState)
       throw error
@@ -546,10 +554,13 @@ export async function translateNodesBilingualMode(
           toggle,
           forceBlockTranslation,
           forceRetranslation,
+          isAskedFor,
         )
       }
       return
     }
+    // Turned off in the meantime. Only a run that ends in loose text gets here then: it has no state.
+    if (sessionId && !getPageTranslationSessionId()) return
     if (skipReason) {
       diagnosis.untranslated(skipReason)
       if (bilingualState) unregisterBilingualTranslationState(bilingualState)
@@ -707,6 +718,7 @@ export async function translateNodeTranslationOnlyMode(
   config: Config,
   toggle: boolean = false,
   forceRetranslation: boolean = false,
+  isAskedFor: boolean = toggle,
 ): Promise<void> {
   const outerTransNodes = nodes.filter(isTransNode)
   if (outerTransNodes.length === 0) return
@@ -722,11 +734,12 @@ export async function translateNodeTranslationOnlyMode(
       config,
       toggle,
       forceRetranslation,
+      isAskedFor,
     )
     if (handled) return
   }
 
-  return translateTranslationOnlyRun(nodes, walkId, config, toggle, forceRetranslation)
+  return translateTranslationOnlyRun(nodes, walkId, config, toggle, forceRetranslation, isAskedFor)
 }
 
 /** A container taller than this is what the observer treats as a giant. */
@@ -761,6 +774,7 @@ async function translateNonMaterializableGiant(
   walkId: string,
   config: Config,
   forceRetranslation: boolean,
+  isAskedFor: boolean,
 ): Promise<boolean> {
   if (!isGiantParagraphUnit(layoutSource)) return false
   // Same content guard the observation gate applies: splitting into descendant
@@ -774,7 +788,14 @@ async function translateNonMaterializableGiant(
 
   await Promise.allSettled(
     paragraphs.map((paragraph) =>
-      translateTranslationOnlyRun([paragraph], walkId, config, false, forceRetranslation),
+      translateTranslationOnlyRun(
+        [paragraph],
+        walkId,
+        config,
+        false,
+        forceRetranslation,
+        isAskedFor,
+      ),
     ),
   )
   return true
@@ -797,6 +818,7 @@ async function maybeTranslateVirtualUnitRuns(
   config: Config,
   toggle: boolean,
   forceRetranslation: boolean,
+  isAskedFor: boolean,
 ): Promise<boolean> {
   const previousState = getTranslationOnlyAnchorState(layoutSource)
   const hasPreviousGeneration =
@@ -824,7 +846,13 @@ async function maybeTranslateVirtualUnitRuns(
   if (plan.units.length < 2) return false
 
   if (!canMaterializeVirtualParagraphUnits(layoutSource, plan, config)) {
-    return translateNonMaterializableGiant(layoutSource, walkId, config, forceRetranslation)
+    return translateNonMaterializableGiant(
+      layoutSource,
+      walkId,
+      config,
+      forceRetranslation,
+      isAskedFor,
+    )
   }
 
   if (nodes.every((node) => translatingNodes.has(node))) return true
@@ -862,6 +890,7 @@ async function maybeTranslateVirtualUnitRuns(
           config,
           false,
           forceRetranslation,
+          isAskedFor,
           isCurrent,
         ),
       ),
@@ -924,8 +953,9 @@ async function translateTranslationOnlyRun(
   nodes: ChildNode[],
   walkId: string,
   config: Config,
-  toggle: boolean = false,
-  forceRetranslation: boolean = false,
+  toggle: boolean,
+  forceRetranslation: boolean,
+  isAskedFor: boolean,
   isCurrent: () => boolean = () => true,
 ): Promise<void> {
   const isTransNodeAndNotTranslatedWrapper = (node: Node): node is TransNode => {
@@ -974,7 +1004,14 @@ async function translateTranslationOnlyRun(
     if (!toggle) {
       const retryNodes = restored.filter((node) => node.isConnected)
       if (retryNodes.length > 0) {
-        void translateTranslationOnlyRun(retryNodes, walkId, config, toggle, forceRetranslation)
+        void translateTranslationOnlyRun(
+          retryNodes,
+          walkId,
+          config,
+          toggle,
+          forceRetranslation,
+          isAskedFor,
+        )
       }
     }
     return
@@ -1036,7 +1073,14 @@ async function translateTranslationOnlyRun(
         ? nodes
         : restoredNodes.filter((node) => node.isConnected)
       if (retryNodes.length > 0) {
-        void translateTranslationOnlyRun(retryNodes, walkId, config, toggle, forceRetranslation)
+        void translateTranslationOnlyRun(
+          retryNodes,
+          walkId,
+          config,
+          toggle,
+          forceRetranslation,
+          isAskedFor,
+        )
       }
       return
     }
@@ -1051,7 +1095,10 @@ async function translateTranslationOnlyRun(
       return
     }
     const diagnosis = diagnoseParagraph(paragraphNodes, source.filterText)
-    const skipReason = await getPageTranslationSkipReason(source.filterText, config)
+    const sessionId = getPageTranslationSessionId()
+    const skipReason = await getPageTranslationSkipReason(source.filterText, config, isAskedFor)
+    // Turned off in the meantime: a request made now could not be cancelled any more.
+    if (sessionId && !getPageTranslationSessionId()) return
     if (skipReason) {
       diagnosis.untranslated(skipReason)
       return

@@ -2068,6 +2068,11 @@ options:
           off: "Desactivado"
           manual: "Manual"
           auto: "Automático"
+      skipLanguages:
+        description: Muestra los subtítulos en estos idiomas tal cual, sin traducirlos
+      preferTargetLanguageTrack:
+        title: Usar los subtítulos propios del video en tu idioma de destino
+        description: Si el video tiene subtítulos hechos por personas en tu idioma de destino, los muestra en lugar de traducir. Los subtítulos automáticos no cuentan.
       aiSegmentation:
         title: Segmentación inteligente de IA
         description: La IA vuelve a cortar los subtítulos en frases. Las traducciones tardan más. Requiere un LLM potente; los modelos más débiles pueden omitir o desalinear líneas.

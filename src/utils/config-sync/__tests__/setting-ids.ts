@@ -285,6 +285,8 @@ export const SETTING_IDS: readonly string[] = [
   "videoSubtitles.style.translation.fontWeight",
   "videoSubtitles.style.container.backgroundOpacity",
   "videoSubtitles.style.customCSS",
+  "videoSubtitles.skipLanguages",
+  "videoSubtitles.preferTargetLanguageTrack",
   "videoSubtitles.aiSegmentation",
   "videoSubtitles.wordLookupActionId",
   "videoSubtitles.pauseOnHover",

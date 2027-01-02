@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NoSubtitlesError } from "@/utils/subtitles/errors"
 import { udemyTrackSource, watchUdemyTrackChoices } from ".."
+import { TrackSubtitlesFetcher } from "../../track"
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("@/utils/sleep", () => ({ sleep: () => Promise.resolve() }))
@@ -236,5 +237,20 @@ describe("udemyTrackSource", () => {
 
     vttResponse = () => new Response("<html>Sign in</html>")
     await expect(load()).rejects.toThrow("subtitles.errors.trackFileNotLoaded")
+  })
+
+  it("takes an uploaded caption in the language the reader wants, and no automatic one", async () => {
+    const fetcher = new TrackSubtitlesFetcher(udemyTrackSource, async () => ({
+      tag: "zh-Hant",
+      isLanguageOf: async () => true,
+    }))
+    lecture = { asset: { captions: [caption("en_IN", "manual"), caption("zh_TW", "auto")] } }
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("en-IN")
+
+    fetcher.cleanup()
+    lecture = { asset: { captions: [caption("en_IN", "manual"), caption("zh_TW", "manual")] } }
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("zh-TW")
   })
 })

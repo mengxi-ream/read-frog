@@ -80,7 +80,7 @@ vi.mock("@/utils/subtitles/processor/translator", () => ({
 const CONFIG_WITH_TARGET_LANGUAGE = {
   language: { targetCode: "zh-CN" },
   providersConfig: [],
-  videoSubtitles: { aiSegmentation: false, providerId: null },
+  videoSubtitles: { aiSegmentation: false, providerId: null, skipLanguages: [] },
 }
 
 const ANALYTICS_CONTEXT = {
@@ -159,14 +159,7 @@ describe("universalVideoAdapter", () => {
       querySelector: vi.fn<(...args: any[]) => any>(() => null),
       getElementById: vi.fn<(...args: any[]) => any>(() => null),
     })
-    mocks.getLocalConfig.mockResolvedValue({
-      language: {},
-      providersConfig: [],
-      videoSubtitles: {
-        aiSegmentation: false,
-        providerId: null,
-      },
-    })
+    mocks.getLocalConfig.mockResolvedValue(CONFIG_WITH_TARGET_LANGUAGE)
   })
 
   afterEach(() => {
@@ -1004,9 +997,11 @@ describe("universalVideoAdapter", () => {
     ;(adapter as any).session.sessionProcessedFragments = [{ text: "hello", start: 0, end: 500 }]
     ;(adapter as any).session.sessionVideoId = ""
     const config = {
-      language: {},
-      providersConfig: [],
-      videoSubtitles: { aiSegmentation: false, providerId: "google-translate-default" },
+      ...CONFIG_WITH_TARGET_LANGUAGE,
+      videoSubtitles: {
+        ...CONFIG_WITH_TARGET_LANGUAGE.videoSubtitles,
+        providerId: "google-translate-default",
+      },
     }
     mocks.getLocalConfig.mockResolvedValue(config)
 
@@ -1038,9 +1033,8 @@ describe("universalVideoAdapter", () => {
       .spyOn(session, "processTranslatedSubtitles")
       .mockResolvedValue(undefined)
     mocks.getLocalConfig.mockResolvedValue({
-      language: {},
-      providersConfig: [],
-      videoSubtitles: { aiSegmentation: true, providerId: "google-translate-default" },
+      ...CONFIG_WITH_TARGET_LANGUAGE,
+      videoSubtitles: { ...CONFIG_WITH_TARGET_LANGUAGE.videoSubtitles, aiSegmentation: true },
     })
 
     await expect((adapter as any).starter.startTranslation()).resolves.toBe(true)
@@ -1548,15 +1542,6 @@ describe("universalVideoAdapter", () => {
     ]
     const { adapter } = createAdapter(subtitles)
     const subtitlesScheduler = attachScheduler(adapter, true)
-
-    mocks.getLocalConfig.mockResolvedValue({
-      language: { targetCode: "zh-CN" },
-      providersConfig: [],
-      videoSubtitles: {
-        aiSegmentation: false,
-        providerId: null,
-      },
-    })
 
     await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
     ;(adapter as any).session.sessionSubtitles = (adapter as any).sourceCache.sourceSubtitles

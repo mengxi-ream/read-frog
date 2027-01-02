@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { LanguageTag } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as configStorage from "@/utils/config/storage"
 import {
@@ -1011,5 +1012,160 @@ describe("youtube subtitles fetcher", () => {
       { text: "I agree.", start: 0, end: 500 },
       { text: "It is true.", start: 500, end: 1000 },
     ])
+  })
+
+  it("gives each caption whole, with its line breaks, to tell the languages by", async () => {
+    const fetcher = new YoutubeSubtitlesFetcher()
+    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
+      videoSubtitles: { aiSegmentation: false },
+    } as any)
+
+    await (fetcher as any).processRawEvents([
+      { tStartMs: 0, dDurationMs: 500, segs: [{ utf8: "你好\nHello" }] },
+      { tStartMs: 500, dDurationMs: 500, segs: [{ utf8: "[Music]" }] },
+      // Automatic captions come word by word.
+      {
+        tStartMs: 1000,
+        dDurationMs: 500,
+        segs: [
+          { utf8: "so" },
+          { utf8: " it", tOffsetMs: 100 },
+          { utf8: " begins", tOffsetMs: 200 },
+        ],
+      },
+    ])
+    expect(fetcher.getCaptionTexts()).toEqual(["你好\nHello", "so it begins"])
+
+    fetcher.cleanup()
+    expect(fetcher.getCaptionTexts()).toEqual([])
+  })
+
+  it("gives a karaoke line once, however many times the track draws it", async () => {
+    const fetcher = new YoutubeSubtitlesFetcher()
+    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
+      videoSubtitles: { aiSegmentation: false },
+    } as any)
+    const draw = (tStartMs: number, wpWinPosId: number, utf8: string) => ({
+      tStartMs,
+      dDurationMs: 500,
+      wpWinPosId,
+      segs: [{ utf8 }],
+    })
+
+    // The sung part over the whole line, twice at each step.
+    ;(fetcher as any).subtitles = await (fetcher as any).processRawEvents([
+      draw(0, 1, "きらきら"),
+      draw(0, 2, "きらきら光る"),
+      draw(500, 1, "きらきら光る"),
+      draw(500, 2, "きらきら光る"),
+    ])
+
+    expect(fetcher.getCaptionTexts()).toEqual(["きらきら光る"])
+  })
+})
+
+describe("youtube subtitles for a reader who wants the video's own in their language", () => {
+  const track = (languageCode: string, kind?: "asr") => ({
+    baseUrl: `https://www.youtube.com/api/timedtext?v=test123&lang=${languageCode}`,
+    languageCode,
+    kind,
+    vssId: `${kind ? "a" : ""}.${languageCode}`,
+  })
+
+  /** A video with some tracks, one of them selected in the player, each with a word of its own. */
+  function createFetcher(tracks: Array<ReturnType<typeof track>>, selected: string | null) {
+    const player = { selected, wanted: "zh-Hant" as LanguageTag | null }
+    const words: Record<string, string> = { zh: "喜歡" }
+    const fetcher = new YoutubeSubtitlesFetcher(
+      async () =>
+        player.wanted && {
+          tag: player.wanted,
+          isLanguageOf: async (captions) => captions.includes("喜歡"),
+        },
+    )
+    vi.spyOn(fetcher as any, "requestPlayerData").mockImplementation(async () => ({
+      success: true,
+      data: {
+        videoId: "test123",
+        captionTracks: tracks,
+        audioCaptionTracks: [],
+        device: null,
+        cver: null,
+        playerState: 1,
+        selectedTrackLanguageCode: null,
+        selectedTrackVssId: player.selected,
+        defaultCaptionTrackIndex: null,
+        cachedTimedtextUrl: null,
+      },
+    }))
+    const download = vi
+      .spyOn(fetcher as any, "fetchWithRetry")
+      .mockImplementation(async (...args: unknown[]) => {
+        const language = new URL(String(args[0])).searchParams.get("lang")!
+        const utf8 = words[language] ?? language
+        return [{ tStartMs: 0, dDurationMs: 500, segs: [{ utf8 }] }]
+      })
+    const turnOnCaptions = vi
+      .spyOn(fetcher as any, "ensureSubtitlesEnabled")
+      .mockResolvedValue(undefined)
+    return { fetcher, player, words, download, turnOnCaptions }
+  }
+
+  beforeEach(() => {
+    setWatchLocation("test123")
+    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue(null)
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it("takes it over the track selected in the player, whichever that is", async () => {
+    const { fetcher, player } = createFetcher([track("en"), track("zh-TW")], ".en")
+
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("zh-TW")
+
+    player.selected = ".fr"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+  })
+
+  it("leaves an automatic one alone", async () => {
+    const { fetcher } = createFetcher([track("en"), track("zh-TW", "asr")], ".en")
+
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("en")
+  })
+
+  it("does not turn the player's captions on to have one selected", async () => {
+    const { fetcher, turnOnCaptions } = createFetcher([track("en"), track("zh-TW")], null)
+
+    await fetcher.fetch()
+    expect(turnOnCaptions).not.toHaveBeenCalled()
+  })
+
+  it("goes back to the selected one once the reader wants none", async () => {
+    const { fetcher, player } = createFetcher([track("en"), track("zh-TW")], ".en")
+    await fetcher.fetch()
+
+    player.wanted = null
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await fetcher.fetch()
+    expect(fetcher.getSourceLanguage()).toBe("en")
+  })
+
+  it("reads the one YouTube calls only zh, and leaves it when it is Simplified", async () => {
+    const { fetcher, player, words, download } = createFetcher([track("en"), track("zh")], ".en")
+    await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "喜歡" }])
+
+    fetcher.cleanup()
+    words.zh = "喜欢"
+    download.mockClear()
+    await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "en" }])
+    expect(download).toHaveBeenCalledTimes(2)
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+
+    // Selected in the player, it is the track to take after all.
+    player.selected = ".zh"
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
+    await expect(fetcher.fetch()).resolves.toMatchObject([{ text: "喜欢" }])
   })
 })

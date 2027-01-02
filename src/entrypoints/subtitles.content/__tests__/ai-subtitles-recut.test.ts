@@ -1,3 +1,4 @@
+import type { Config } from "@/types/config/config"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   downloadSubtitlesAsSrt: vi.fn<(...args: any[]) => any>(),
   requestAiSubtitles: vi.fn<(...args: any[]) => any>(),
   sendMessage: vi.fn<(...args: any[]) => any>(),
+  targetCode: "zh-Hans" as Config["language"]["targetCode"],
   translateSubtitles: vi.fn<(...args: any[]) => any>(),
 }))
 
@@ -23,6 +25,7 @@ vi.mock("@/utils/subtitles/ai/request-ai-subtitles", () => ({
 vi.mock("@/utils/config/storage", () => ({
   getLocalConfig: async () => ({
     ...DEFAULT_CONFIG,
+    language: { ...DEFAULT_CONFIG.language, targetCode: mocks.targetCode },
     videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, aiSegmentation: mocks.aiSegmentation },
   }),
 }))
@@ -148,6 +151,7 @@ describe("AI subtitles with AI segmentation", () => {
       Object.assign(new EventTarget(), { title: "Test video", querySelector: () => null }),
     )
     mocks.aiSegmentation = true
+    mocks.targetCode = "zh-Hans"
     // The server names no language for a transcript, which arrives as "".
     mocks.requestAiSubtitles.mockResolvedValue({ segments: SERVER_CUES, detectedLanguage: "" })
     mocks.translateSubtitles.mockImplementation(async (cues: SubtitlesFragment[]) =>
@@ -165,6 +169,7 @@ describe("AI subtitles with AI segmentation", () => {
   })
 
   it("joins and limits Chinese lines without being told the language", async () => {
+    mocks.targetCode = "en"
     const head = "很多人在学习外语的时候总是觉得自己的听力跟不上，所以每天都要坚持"
     const tail = "花一点时间去听真正的对话，哪怕一开始只能听懂三成也没有关系。"
     mocks.requestAiSubtitles.mockResolvedValue({

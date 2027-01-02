@@ -2068,6 +2068,11 @@ options:
           off: "オフ"
           manual: "手動"
           auto: "自動"
+      skipLanguages:
+        description: これらの言語の字幕は、翻訳せずに原文のまま表示します
+      preferTargetLanguageTrack:
+        title: 動画に付いている翻訳先の言語の字幕を優先する
+        description: 人が作成した翻訳先の言語の字幕が動画にある場合は、翻訳せずにその字幕を表示します。自動生成の字幕は対象外です。
       aiSegmentation:
         title: AI スマート区切り
         description: AI が字幕を文単位に切り直します。翻訳の応答が遅くなります。高性能な LLM が必要です。性能の低いモデルでは字幕の欠落やずれが起きることがあります。
