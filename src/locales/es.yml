@@ -1354,6 +1354,10 @@ options:
             tooLong: Este diseño supera los $1 caracteres y no se puede guardar.
             fieldNotShown: «$1» no aparece en este diseño.
             reservedFieldName: El nombre de campo «$1» está reservado en los diseños. Cambia el nombre del campo.
+            unknownFunction: "No hay ninguna función llamada «$1»."
+            functionWrongFilter: "«$1» se usa con el filtro $2."
+            functionMissingParam: "«$1» necesita $2; sin eso no hace nada."
+            functionUnknownParam: "«$1» no admite «$2»; se ignora."
           cssLimit:
             blockDepth: hay bloques anidados a más de $1 niveles
             parenDepth: hay paréntesis anidados a más de $1 niveles

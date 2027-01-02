@@ -1354,6 +1354,10 @@ options:
             tooLong: このレイアウトは $1 文字を超えているため保存できません。
             fieldNotShown: 「$1」はこのレイアウトに表示されません。
             reservedFieldName: フィールド名「$1」はレイアウトの予約名です。フィールドの名前を変更してください。
+            unknownFunction: "「$1」という関数はありません。"
+            functionWrongFilter: "「$1」は $2 フィルターで呼び出します。"
+            functionMissingParam: "「$1」には $2 が必要です。このままでは何も起こりません。"
+            functionUnknownParam: "「$1」は「$2」を受け取りません。無視されます。"
           cssLimit:
             blockDepth: ブロックの入れ子が $1 段を超えています
             parenDepth: 括弧の入れ子が $1 段を超えています

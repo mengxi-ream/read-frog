@@ -1359,6 +1359,10 @@ options:
             tooLong: 版式超过 $1 个字符，无法保存。
             fieldNotShown: 「$1」未在此版式中显示。
             reservedFieldName: 字段名「$1」是版式保留名，请重命名该字段。
+            unknownFunction: "没有名为「$1」的函数。"
+            functionWrongFilter: "「$1」要用 $2 过滤器调用。"
+            functionMissingParam: "「$1」缺少 $2，这样写不会起作用。"
+            functionUnknownParam: "「$1」不接受「$2」，这一项会被忽略。"
           cssLimit:
             blockDepth: 块嵌套超过 $1 层
             parenDepth: 括号嵌套超过 $1 层

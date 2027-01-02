@@ -1354,6 +1354,10 @@ options:
             tooLong: 이 레이아웃은 $1자를 넘어 저장할 수 없습니다.
             fieldNotShown: "'$1'은(는) 이 레이아웃에 표시되지 않습니다."
             reservedFieldName: 필드 이름 '$1'은(는) 레이아웃 예약어입니다. 필드 이름을 바꾸세요.
+            unknownFunction: "“$1”(이)라는 함수가 없습니다."
+            functionWrongFilter: "“$1”은(는) $2 필터로 호출합니다."
+            functionMissingParam: "“$1”에는 $2이(가) 필요합니다. 없으면 아무 일도 일어나지 않습니다."
+            functionUnknownParam: "“$1”은(는) “$2”을(를) 받지 않습니다. 무시됩니다."
           cssLimit:
             blockDepth: 블록이 $1단계보다 깊게 중첩되어 있습니다
             parenDepth: 괄호가 $1단계보다 깊게 중첩되어 있습니다

@@ -1354,6 +1354,10 @@ options:
             tooLong: Bố cục này dài hơn $1 ký tự và không thể lưu.
             fieldNotShown: '"$1" không được hiển thị trong bố cục này.'
             reservedFieldName: Tên trường "$1" là tên dành riêng trong bố cục. Hãy đổi tên trường.
+            unknownFunction: "Không có hàm nào tên “$1”."
+            functionWrongFilter: "“$1” phải gọi bằng bộ lọc $2."
+            functionMissingParam: "“$1” cần $2; thiếu nó thì không làm gì cả."
+            functionUnknownParam: "“$1” không nhận “$2”; mục này bị bỏ qua."
           cssLimit:
             blockDepth: các khối lồng nhau sâu hơn $1 cấp
             parenDepth: các dấu ngoặc lồng nhau sâu hơn $1 cấp
