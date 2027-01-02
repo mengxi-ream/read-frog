@@ -15,7 +15,6 @@ import { URL_CHANGE_EVENT } from "../../host/listen"
 import { imageAddress } from "../manga/capture"
 import { getMangaController } from "../manga/controller"
 import { BUTTONS_MIN_SIZE, pictureAt, pictureClearOfText, POINTED_MIN_SIZE } from "./find-picture"
-import { findPageLanguage } from "./page-language"
 
 // The part of picture translation that is on every page: whether it is on here, and the first
 // sign that the reader wants it. All the rest is loaded then (./controller.ts, ./ui).
@@ -55,19 +54,11 @@ const lacksPictures = (plan: ImageTranslationPlan | null) =>
 const isOnIn = (state: PictureGateState | null): state is PictureGateState =>
   state !== null && !state.mangaOn && isFeatureOn(state.config, "imageTranslation")
 
-/** Whether a page's base language is one the reader reads, by their settings. */
-const isReadable = (pageLanguage: string | null, { language, pageTranslation }: Config) =>
-  [language.targetCode, ...pageTranslation.page.skipLanguages].some(
-    (read) => new Intl.Locale(read).language === pageLanguage,
-  )
-
 export class PictureGate {
   private state: PictureGateState | null = null
   private allowed = false
   /** The address of the last page whose pictures had the access asked for. */
   private askedFor: string | null = null
-  /** What `findPageLanguage` gave when the pointer last rested on a picture. */
-  private pageLanguage: string | null | undefined
   private stopWatching: (() => void) | null = null
   private hearing: AbortController | null = null
   private pointing: AbortController | null = null
@@ -155,17 +146,9 @@ export class PictureGate {
     return patterns.some((pattern) => urlMatchesPattern(window.location.href, pattern))
   }
 
-  /** Whether the page needs translating, as far as it was looked at. */
-  private get isPageForButtons(): boolean {
-    const { state, pageLanguage } = this
-    if (!state || !this.mayHaveButtons || this.isSiteHidden) return false
-    if (state.pageTranslated) return true
-    return pageLanguage !== undefined && !isReadable(pageLanguage, state.config)
-  }
-
   /** Whether the buttons come out by themselves over a picture. */
-  get hasButtons(): boolean {
-    return this.allowed && this.isPageForButtons
+  private get hasButtons(): boolean {
+    return this.allowed && this.mayHaveButtons && !this.isSiteHidden
   }
 
   private apply() {
@@ -200,7 +183,7 @@ export class PictureGate {
       clearTimeout(this.restTimer)
       this.restTimer = undefined
     }
-    this.controller?.gateChanged(this.isOn ? this.state!.config : null)
+    this.controller?.gateChanged(this.isOn ? this.state!.config : null, this.hasButtons)
     this.tellMenu()
     for (const listener of this.listeners) listener()
   }
@@ -266,28 +249,22 @@ export class PictureGate {
       return
     }
     // Nothing more to find out on this page for an account that isn't let in.
-    const isAsked = this.askedFor === window.location.href
+    const { href } = window.location
+    const isAsked = this.askedFor === href
     if ((!this.allowed && isAsked) || this.isSiteHidden) return
     const image = pictureAt(pointer, BUTTONS_MIN_SIZE)
     // Manga translation's own bar is where the buttons would be.
-    if (image && !getMangaController().isDone(image)) void this.onRestOver(image)
-  }
-
-  private async onRestOver(image: HTMLImageElement) {
-    const { pointer } = this
-    const { href } = window.location
-    // Each time anew: many sites show another page without loading one, its words after its address.
-    if (!this.state?.pageTranslated) this.pageLanguage = await findPageLanguage()
-    if (!this.isPageForButtons) return
-    if (this.askedFor !== href) {
+    if (!image || getMangaController().isDone(image)) return
+    if (!isAsked) {
       this.askedFor = href
       this.askAccess()
     }
     if (!this.allowed) return
-    const controller = await this.load()
-    // Somewhere else by now, as the first time the code is loaded.
-    if (this.pointer !== pointer || window.location.href !== href || !this.hasButtons) return
-    controller?.offer(image, "picture_buttons")
+    void this.load().then((controller) => {
+      // Somewhere else by now, as the first time the code is loaded.
+      if (this.pointer !== pointer || !this.hasButtons) return
+      controller?.offer(image, "picture_buttons")
+    })
   }
 
   // ---------------------------------------------------------------- the other ways in

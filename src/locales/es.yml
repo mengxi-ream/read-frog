@@ -1793,7 +1793,7 @@ options:
       title: "Imágenes"
       buttons:
         title: "Botones en las imágenes"
-        description: "En una página traducida o en otro idioma, deja el puntero sobre una imagen y aparecerán dos botones para traducirla."
+        description: "Deja el puntero sobre una imagen y aparecerán dos botones para traducirla."
       hiddenSites:
         title: "Sitios sin los botones"
         description: "La × junto a los botones añade aquí el sitio."

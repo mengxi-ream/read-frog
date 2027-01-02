@@ -217,6 +217,7 @@ const UNREADABLE: Record<
 
 export class PictureController {
   private config: Config | null = null
+  private hasButtons = false
   private pictures = new Map<HTMLImageElement, Picture>()
   private results = new Map<string, Kept>()
   private nextId = 0
@@ -283,7 +284,7 @@ export class PictureController {
         const narrow = image.getBoundingClientRect().width < NARROW_PX
         return { id, slot: overlay.barSlot, bar, barOut: this.isBarOut(picture), peeking, narrow }
       }),
-      hasButtons: this.gate.hasButtons,
+      hasButtons: this.hasButtons,
       surface: this.surface,
       plan: this.plan,
       dialog: this.dialog,
@@ -381,14 +382,15 @@ export class PictureController {
   // ---------------------------------------------------------------- what the gate says
 
   /** `config`: null once picture translation is off in the tab. */
-  gateChanged(config: Config | null) {
+  gateChanged(config: Config | null, hasButtons: boolean) {
     const previous = this.config
     this.config = config
+    this.hasButtons = hasButtons
     if (!config || (previous && previous.language.targetCode !== config.language.targetCode)) {
       this.reset()
       return
     }
-    if (this.gate.hasButtons) return
+    if (hasButtons) return
     for (const picture of [...this.pictures.values()]) {
       if (picture.offered && picture.wayIn === "picture_buttons") this.withdraw(picture)
     }
@@ -764,7 +766,7 @@ export class PictureController {
     picture.run.abort.abort()
     picture.run = null
     // Back to the two buttons, which go once the pointer leaves.
-    picture.offered = !picture.shown && this.gate.hasButtons && picture.hovered
+    picture.offered = !picture.shown && this.hasButtons && picture.hovered
     if (!picture.offered) this.withdraw(picture)
     this.emit()
   }

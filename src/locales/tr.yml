@@ -1793,7 +1793,7 @@ options:
       title: "Resimler"
       buttons:
         title: "Resimlerdeki düğmeler"
-        description: "Çevrilmiş veya yabancı dildeki bir sayfada imleci bir resmin üzerinde tutun, onu çevirmek için iki düğme çıkar."
+        description: "İmleci bir resmin üzerinde tutun, onu çevirmek için iki düğme çıkar."
       hiddenSites:
         title: "Düğmelerin çıkmadığı siteler"
         description: "Düğmelerin yanındaki × siteyi buraya ekler."

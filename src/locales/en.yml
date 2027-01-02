@@ -1935,7 +1935,7 @@ options:
       title: "Pictures"
       buttons:
         title: "Buttons on pictures"
-        description: "On a page that is translated or in a foreign language, rest the pointer on a picture and two buttons to translate it come out."
+        description: "Rest the pointer on a picture and two buttons to translate it come out."
       hiddenSites:
         title: "Sites without the buttons"
         description: "The × beside the buttons adds a site here."

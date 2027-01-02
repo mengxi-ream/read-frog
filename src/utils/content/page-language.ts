@@ -78,10 +78,8 @@ function getTextParentElement(node: Node): Element | null {
   return parent?.nodeType === Node.ELEMENT_NODE ? (parent as Element) : null
 }
 
-/** The first text in `root`. `isCounted`: whether that of an element is a part of it. */
-export function collectPageTextSample(
+function collectPageTextSample(
   root: Node | null | undefined,
-  isCounted: (element: Element) => boolean = () => true,
   maxLength = PAGE_LANGUAGE_TEXT_SAMPLE_LIMIT,
 ): string {
   if (!root || maxLength <= 0) return ""
@@ -97,9 +95,7 @@ export function collectPageTextSample(
       if (!parentElement || SKIPPED_TEXT_PARENT_TAGS.has(parentElement.tagName))
         return FILTER_REJECT
 
-      return normalizeTextSample(node.textContent ?? "") && isCounted(parentElement)
-        ? FILTER_ACCEPT
-        : FILTER_REJECT
+      return normalizeTextSample(node.textContent ?? "") ? FILTER_ACCEPT : FILTER_REJECT
     },
   })
 
@@ -135,7 +131,6 @@ function areCompatibleDetectedCodes(
 
 export async function detectPageLanguageLightweight(
   doc: Document = document,
-  bodyText = collectPageTextSample(doc.body),
 ): Promise<PageLanguageDetectionResult> {
   let metadataCode: LanguageTag | null = null
 
@@ -147,7 +142,7 @@ export async function detectPageLanguageLightweight(
     }
   }
 
-  const textForDetection = [doc.title, bodyText].filter(Boolean).join("\n\n")
+  const textForDetection = [doc.title, collectPageTextSample(doc.body)].filter(Boolean).join("\n\n")
 
   if (metadataCode && textForDetection.trim().length < MIN_TEXT_LENGTH_FOR_METADATA_VERIFICATION) {
     return {

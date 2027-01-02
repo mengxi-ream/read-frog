@@ -1793,7 +1793,7 @@ options:
       title: "이미지 번역"
       buttons:
         title: "이미지에 번역 버튼 표시"
-        description: "번역된 페이지나 외국어 페이지에서 이미지 위에 포인터를 올려 두면 번역 버튼 두 개가 나타납니다."
+        description: "이미지 위에 포인터를 올려 두면 번역 버튼 두 개가 나타납니다."
       hiddenSites:
         title: "버튼을 표시하지 않는 사이트"
         description: "버튼 옆의 ×를 누르면 그 사이트가 여기에 추가됩니다."

@@ -1793,7 +1793,7 @@ options:
       title: "画像翻訳"
       buttons:
         title: "画像に翻訳ボタンを表示"
-        description: "翻訳中のページや外国語のページで画像にポインターを置くと、翻訳ボタンが 2 つ出ます。"
+        description: "画像にポインターを置くと、翻訳ボタンが 2 つ出ます。"
       hiddenSites:
         title: "ボタンを表示しないサイト"
         description: "ボタンの横の × を押すと、そのサイトがここに追加されます。"

@@ -1798,7 +1798,7 @@ options:
       title: "图片翻译"
       buttons:
         title: "在图片上显示翻译按钮"
-        description: "看外语网页或打开网页翻译时，鼠标停在图片上，会出来两个翻译按钮。"
+        description: "鼠标停在图片上，会出来两个翻译按钮。"
       hiddenSites:
         title: "不显示按钮的网站"
         description: "点按钮旁边的 ×，那个网站就会加到这里。"

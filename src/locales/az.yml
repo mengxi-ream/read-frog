@@ -1793,7 +1793,7 @@ options:
       title: "Şəkillər"
       buttons:
         title: "Şəkillərdəki düymələr"
-        description: "Tərcümə olunmuş və ya xarici dildə olan səhifədə göstəricini şəklin üzərində saxlayın, onu tərcümə etmək üçün iki düymə çıxır."
+        description: "Göstəricini şəklin üzərində saxlayın, onu tərcümə etmək üçün iki düymə çıxır."
       hiddenSites:
         title: "Düymələrin çıxmadığı saytlar"
         description: "Düymələrin yanındakı × saytı bura əlavə edir."

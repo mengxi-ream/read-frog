@@ -1793,7 +1793,7 @@ options:
       title: "Ảnh"
       buttons:
         title: "Nút trên ảnh"
-        description: "Trên trang đã dịch hoặc trang tiếng nước ngoài, để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
+        description: "Để con trỏ trên một ảnh thì hai nút dịch ảnh sẽ hiện ra."
       hiddenSites:
         title: "Trang web không hiện nút"
         description: "Dấu × cạnh các nút sẽ thêm trang web vào đây."

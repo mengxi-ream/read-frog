@@ -221,49 +221,14 @@ it("brings the buttons out again once a site has moved on from the part they are
   expect(offerMock).toHaveBeenCalledOnce()
 })
 
-describe("the pointer at rest on a picture", () => {
-  const JAPANESE = "寒い夜が続いています。この毛布は軽くて厚く、洗濯機で洗えます。"
-  const CHINESE = "独自开车上班的人，每周少睡三个半小时以上，坐火车的人情况要好一些。"
-  const TRADITIONAL = "獨自開車上班的人，每週少睡三個半小時以上，坐火車的人情況會好一些。"
-  const ENGLISH = "People who drive to work alone lose hours of sleep every single week."
-  // A reader of Simplified Chinese who has pages in English left alone.
-  const { page } = DEFAULT_CONFIG.pageTranslation
-  const CONFIG = {
-    ...DEFAULT_CONFIG,
-    language: { ...DEFAULT_CONFIG.language, targetCode: "zh-Hans" as const },
-    pageTranslation: {
-      ...DEFAULT_CONFIG.pageTranslation,
-      page: { ...page, skipLanguages: ["en" as const] },
-    },
-  }
-  const text = document.createElement("p")
-  const write = (words: string) => {
-    text.textContent = words
-  }
-
+describe("the pointer at rest on a picture, on a page that isn't translated", () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    document.body.append(text)
     underMock.mockReturnValue(addPicture("https://site.example/a.png"))
   })
 
-  it.each([
-    ["in a language they don't read", JAPANESE, false, true],
-    ["in their own language", CHINESE, false, false],
-    ["in Chinese written the other way", TRADITIONAL, false, false],
-    ["in one they have left alone", ENGLISH, false, false],
-    ["without words", "", false, true],
-    ["in their own language, but translated", CHINESE, true, true],
-  ])("on a page %s", async (_name, words, translated, out) => {
-    write(words)
-    turnOn(CONFIG, translated)
-    await rest()
-    expect(offerMock).toHaveBeenCalledTimes(out ? 1 : 0)
-  })
-
   it("leaves a picture to manga translation's own bar, and no other", async () => {
-    write(JAPANESE)
-    turnOn(CONFIG, false)
+    turnOn(DEFAULT_CONFIG, false)
     const translated = addPicture("https://site.example/1.png")
     isMangaDoneMock.mockImplementation((image) => image === translated)
     underMock.mockReturnValue(translated)
@@ -275,30 +240,10 @@ describe("the pointer at rest on a picture", () => {
     expect(offerMock).toHaveBeenCalledExactlyOnceWith(other, "picture_buttons")
   })
 
-  it("goes by what the page shows by then, where a site changes its address first", async () => {
-    write(CHINESE)
-    turnOn(CONFIG, false)
-    const moveOn = async (address: string, words: string) => {
-      window.history.pushState(null, "", address)
-      window.dispatchEvent(new CustomEvent(URL_CHANGE_EVENT))
-      await vi.advanceTimersByTimeAsync(300)
-      write(words)
-      await rest()
-    }
-    await moveOn("/watch?v=ja", JAPANESE)
-    expect(offerMock).toHaveBeenCalledOnce()
-    await moveOn("/watch?v=zh", CHINESE)
-    expect(offerMock).toHaveBeenCalledOnce()
-  })
-
   it("has the access asked for once a page, and brings the buttons out with the answer", async () => {
     access.allowed = false
-    write(CHINESE)
-    turnOn(CONFIG, false)
-    await rest()
+    turnOn(DEFAULT_CONFIG, false)
     expect(askAccessMock).not.toHaveBeenCalled()
-
-    write(JAPANESE)
     await rest()
     await rest()
     expect(askAccessMock).toHaveBeenCalledOnce()
