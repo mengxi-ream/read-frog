@@ -126,7 +126,7 @@ export interface PicturePassages {
   texts: readonly ImageText[]
   /** Which way the translations run. */
   dir: "ltr" | "rtl"
-  /** The one with a frame around it in the picture, and that frame. */
+  /** The one the reader picked, and the frame around it in the picture. */
   picked: ImageText | null
   mark: HTMLElement
 }
@@ -186,6 +186,17 @@ interface Picture {
   /** The reader turned it back to the original. */
   keepsOriginal: boolean
   doneAt: number
+  /** Its passages are still to light up, once the reader can see that. */
+  flashes: boolean
+}
+
+/** The passage under the pointer. */
+interface Pointed {
+  picture: Picture
+  text: ImageText
+  /** The site's element there, which the browser takes the cursor from. */
+  element: Element
+  hand: Animation
 }
 
 const HAS_KIND: Record<ImageTranslationKind, readonly Plan[]> = {
@@ -257,6 +268,9 @@ export class PictureController {
   private trailFrame: number | null = null
   private stirredAt = 0
   private pointer: Point | null = null
+  /** False while it is out of the window. */
+  private isPointerHere = true
+  private pointed: Pointed | null = null
   /** Where the button went down. */
   private pressed: Point | null = null
   /** Where the finger or button came up: Firefox on phones moves a click to a link nearby. */
@@ -317,19 +331,30 @@ export class PictureController {
     for (const picture of this.pictures.values()) {
       const bar = barOf(picture)
       picture.overlay.setBar(!bar ? "none" : this.isBarOut(picture) ? "out" : "waiting")
+    }
+    this.updatePointed()
+    this.markPassages()
+    if (this.closeTop) window.addEventListener("keydown", this.onKeyDown, { capture: true })
+    else window.removeEventListener("keydown", this.onKeyDown, { capture: true })
+    this.snapshot = this.takeSnapshot()
+    for (const listener of this.listeners) listener()
+  }
+
+  /** Puts the frames around the passage the reader picked, and the one the pointer is on. */
+  private markPassages() {
+    for (const picture of this.pictures.values()) {
       const picked = [this.card, this.list].map((open) => {
         if (open?.picture !== picture) return null
         return "text" in open ? open.text : open.picked
       })
       const text = picked[0] ?? picked[1]
       const prepared = picture.shown?.prepared
-      const isMarked = text && prepared?.kind === "standard"
-      picture.overlay.markPassage(isMarked ? passageBox(prepared, text) : null)
+      const boxOf = (marked: ImageText | null | undefined) =>
+        marked && prepared?.kind === "standard" ? passageBox(prepared, marked) : null
+      picture.overlay.markPassage(boxOf(text))
+      const under = this.pointed?.picture === picture ? this.pointed.text : null
+      picture.overlay.pointAt(boxOf(under), under !== null && under === text)
     }
-    if (this.closeTop) window.addEventListener("keydown", this.onKeyDown, { capture: true })
-    else window.removeEventListener("keydown", this.onKeyDown, { capture: true })
-    this.snapshot = this.takeSnapshot()
-    for (const listener of this.listeners) listener()
   }
 
   /** What is opened next goes where this picture is seen. */
@@ -457,6 +482,7 @@ export class PictureController {
       hovered: true,
       keepsOriginal: false,
       doneAt: 0,
+      flashes: false,
     }
     this.pictures.set(image, picture)
     this.watch()
@@ -689,6 +715,9 @@ export class PictureController {
     picture.overlay.showOriginal(this.originalsHeld)
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
+    picture.flashes = true
+    // In a tab the reader has left, the next frame comes as they are back.
+    this.scheduleAlign(true)
     setTimeout(() => this.emit(), JUST_DONE_MS + 50)
     this.emit()
     return true
@@ -965,6 +994,34 @@ export class PictureController {
     return null
   }
 
+  /** Finds the passage a click would open where the pointer is, and shows a hand on it. */
+  private updatePointed() {
+    const { pointer, pointed } = this
+    const isOn = pointer && this.isPointerHere && !this.picking
+    const found = isOn ? this.passageUnder(pointer) : null
+    const element = found ? elementsAt(pointer!)[0] : undefined
+    if (!found || !element) {
+      pointed?.hand.cancel()
+      this.pointed = null
+      return
+    }
+    if (element === pointed?.element) {
+      this.pointed = { ...pointed, ...found }
+      return
+    }
+    pointed?.hand.cancel()
+    // Not a style of the site's element, which its scripts would hear of, and an editor save.
+    const hand = element.animate({ cursor: ["pointer", "pointer"] }, { fill: "forwards" })
+    this.pointed = { ...found, element, hand }
+  }
+
+  /** The pointer moved, or the page under it. */
+  private followPointer() {
+    const text = this.pointed?.text
+    this.updatePointed()
+    if (this.pointed?.text !== text) this.markPassages()
+  }
+
   private onClick = (event: MouseEvent) => {
     // A pick of the picture, whatever is on it.
     if (this.picking) return
@@ -1066,6 +1123,7 @@ export class PictureController {
     const passive = { capture: true, passive: true, signal }
     window.addEventListener("click", this.onClick, { capture: true, signal })
     window.addEventListener("pointermove", this.onPointerMove, passive)
+    window.addEventListener("pointerout", this.onPointerOut, passive)
     window.addEventListener(
       "pointerdown",
       ({ clientX, clientY }) => {
@@ -1155,7 +1213,20 @@ export class PictureController {
   private onPointerMove = ({ clientX, clientY, pointerType }: PointerEvent) => {
     if (pointerType === "touch") return
     this.pointer = { x: clientX, y: clientY }
+    this.isPointerHere = true
     this.updateHover()
+    this.followPointer()
+  }
+
+  /**
+   * Tells where the pointer is now too, with no move after it where that is in a frame, or where
+   * the page moved under a pointer that rests.
+   */
+  private onPointerOut = ({ clientX, clientY, pointerType, relatedTarget }: PointerEvent) => {
+    if (pointerType === "touch") return
+    this.pointer = { x: clientX, y: clientY }
+    this.isPointerHere = relatedTarget !== null
+    this.followPointer()
   }
 
   private updateHover() {
@@ -1187,7 +1258,19 @@ export class PictureController {
         if (all) overlay.align(true)
         else overlay.followScroll()
       }
+      for (const picture of this.pictures.values()) this.flash(picture)
+      this.followPointer()
     })
+  }
+
+  /** Shows that the passages can be clicked: on a phone, where no pointer finds that, too. */
+  private flash(picture: Picture) {
+    const { shown, overlay } = picture
+    if (!picture.flashes || !shown || this.originalOf(picture) || !overlay.isInView) return
+    picture.flashes = false
+    const { prepared } = shown
+    if (prepared.kind === "advanced") return
+    overlay.flashPassages(prepared.texts.map((text) => passageBox(prepared, text)))
   }
 
   /** Something on the page moves without a scroll, such as a slider: goes along until it is still. */
