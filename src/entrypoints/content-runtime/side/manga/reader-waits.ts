@@ -162,7 +162,10 @@ export class ReaderWaits {
       read.push(reading)
       if (reading.end) continue
       reading.end = endOf(page)
-      reading.askedAhead = page.askedAhead
+      // Only while it is asked for: a page that the reader turns back to may have its translation
+      // already, and no longer says how it was asked for.
+      if (page.status === "working" || page.status === "queued")
+        reading.askedAhead = page.askedAhead
       reading.wasQueued ||= page.status === "queued"
       reading.cached = page.result?.cached ?? false
     }

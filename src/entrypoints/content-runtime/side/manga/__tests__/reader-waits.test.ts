@@ -125,6 +125,24 @@ describe("what a page was waited for", () => {
     ])
   })
 
+  it("goes by how a page was asked for, not by what it says before or after", () => {
+    readOn()
+    // Nothing came of looking ahead, and it was asked for and answered from one look to the next.
+    const refused = turnTo("refused", { askedAhead: true })
+    pass(1000)
+    Object.assign(refused, SHOWN, { askedAhead: false })
+    pass(1000)
+    // The reader turned away from it, and back once it was done.
+    const back = turnTo("back", { status: "working", askedAhead: true })
+    pass(2000)
+    Object.assign(back, SHOWN, { askedAhead: false })
+    pass(1000)
+    expect(told()).toEqual([
+      ["late", 1, "translated"],
+      ["working", 2, "translated"],
+    ])
+  })
+
   it("names the line for the rate where a page stood in it before the reader", () => {
     readOn()
     const page = turnTo("page", { status: "queued", askedAhead: true })
@@ -133,7 +151,15 @@ describe("what a page was waited for", () => {
     pass(2000)
     Object.assign(page, SHOWN)
     pass(250)
-    expect(told()).toEqual([["queued", 6, "translated"]])
+    turnTo("left in the line", { status: "queued", askedAhead: true })
+    pass(1000)
+    turnTo("next", SHOWN)
+    pass(5000)
+    expect(told()).toEqual([
+      ["queued", 6, "translated"],
+      ["ready", 0, "translated"],
+      ["queued", 1, "left"],
+    ])
   })
 
   it("keeps those apart that were there as it came on, from the moment it was asked to", () => {

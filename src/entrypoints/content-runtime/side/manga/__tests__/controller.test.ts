@@ -2696,6 +2696,31 @@ describe("a reader that shows one page at a time", () => {
     ])
   })
 
+  it.each([
+    ["the same element", async (index: number) => show(index)],
+    ["another element", replace],
+  ])(
+    "tells of one as looked ahead at that was done while turned away from, in %s",
+    async (_, turnTo) => {
+      await open()
+      await vi.advanceTimersByTimeAsync(750)
+      finish(1)
+      await vi.advanceTimersByTimeAsync(1000)
+      await turnTo(2)
+      await vi.advanceTimersByTimeAsync(2000)
+      await turnTo(1)
+      await vi.advanceTimersByTimeAsync(500)
+      finish(2)
+      await vi.advanceTimersByTimeAsync(500)
+      await turnTo(2)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(toldReads()).toEqual([
+        ["opening", 1, "translated"],
+        ["working", 2, "translated"],
+      ])
+    },
+  )
+
   it("tells of both that come on screen together as asked for late, where they were", async () => {
     addPage(2)
     const controller = await load()
