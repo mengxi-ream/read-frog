@@ -4983,7 +4983,6 @@
   {
     "id": "manga-h-comic-canvas",
     "matches": [
-      "www.sukima.me",
       "piccoma.com",
       "jmcomic-zzz.one",
       "comix.to",
@@ -5803,14 +5802,6 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-firemanga",
-    "matches": "www.firemanga.com",
-    "manga": {
-      "images": [".imageChap img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-ganma",
     "matches": ["share.ganma.jp", "ganma.jp/web/reader/*"],
     "manga": {
@@ -6134,7 +6125,7 @@
   },
   {
     "id": "manga-kaijimanga",
-    "matches": ["w9.kaijimanga.com", "rawfree.*", "failurframe.com/comic/*"],
+    "matches": ["w9.kaijimanga.com", "rawfree.*"],
     "manga": {
       "images": [".entry-content img"]
     },
