@@ -3009,26 +3009,27 @@ manga:
   dialog:
     login:
       title: "Inicia sesión para traducir manga"
-      description: "Con una cuenta tienes páginas gratis de traducción de manga."
+      description: "$1 páginas gratis al mes."
+    offer: "Con $1 puedes traducir $2 páginas al mes."
     free:
-      title: "Se acabaron las páginas gratis de traducción de manga de este mes"
-      description: "Pásate a Pro y la traducción seguirá al instante."
-      benefit1: "$1 imágenes y páginas de manga al mes; el plan gratuito tiene $2 páginas de manga"
-      benefit2: "Unas 3000 páginas web y unas 200 horas de subtítulos de video al mes"
-      benefit3: "Notas y repasos de flashcards ilimitados"
-      note: "Cada página también gasta un poco de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
+      title: "Se acabaron las páginas gratis de manga de este mes"
+      resetsOn: "Tus $1 páginas gratis vuelven el $2"
     paid:
-      title: "Se acabaron las páginas de traducción de imágenes y manga de este mes"
-    pro:
-      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene $3 al mes: pásate y la traducción seguirá al instante."
+      title: "Se acabaron las $1 páginas de este mes"
+      resetsOn: "Vuelven el $1"
     ultra:
-      description: "Ultra tiene $1 páginas al mes, que vuelven el $2. Las páginas aún sin traducir se quedan como están."
+      description: "Las páginas aún sin traducir se quedan como están."
       ok: "Entendido"
     short:
       title: "No quedan páginas suficientes para esta imagen"
       description: "Páginas restantes: $1. Esta imagen larga cuenta como $2."
     credit:
       description: "Traducir imágenes y manga también gasta parte de ella. Podrás seguir cuando se restablezca."
+      upgrade: "Pásate a Pro y la traducción seguirá al instante."
+    compare:
+      original: "Original"
+      translation: "Traducción"
+      divider: "Línea entre el original y la traducción"
   adapt:
     question: "¿Son estas las páginas del manga?"
     cost: "Las páginas se traducen a medida que lees. Cada una con texto cuenta como al menos 1 página."
@@ -3100,12 +3101,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "Traducir imágenes requiere Pro"
-      description: "Pásate a Pro y esta imagen se podrá traducir al instante."
+      description: "Pone la traducción donde estaba el texto, en $1 imágenes al mes."
     advanced:
       title: "La traducción avanzada requiere Ultra"
-      description: "La traducción avanzada redibuja toda la imagen con sus mismas fuentes y colores, así los envases, carteles y menús se ven más naturales. La estándar viene con Pro."
-      descriptionForPro: "La traducción avanzada redibuja toda la imagen con sus mismas fuentes y colores, así los envases, carteles y menús se ven más naturales. La estándar ya la puedes usar."
-    pages: "$1 imágenes y páginas de manga al mes"
+      description: "Redibuja toda la imagen con sus mismas fuentes y colores."
     alreadySubscribed: "¿Ya tienes una suscripción?"
   toast:
     buttonsHidden:
