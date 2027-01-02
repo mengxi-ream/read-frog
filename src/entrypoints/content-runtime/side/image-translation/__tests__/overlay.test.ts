@@ -17,7 +17,7 @@ function translateIn(html: string) {
   for (const thing of document.querySelectorAll(".over")) {
     places.set(thing, new DOMRect(120, 60, 80, 30))
   }
-  const overlay = new ImageOverlay(image, () => {})
+  const overlay = new ImageOverlay(image)
   overlay.setResult(REDRAWN)
   overlay.align(true)
   return overlay
@@ -135,7 +135,7 @@ it("is drawn for a <picture> that is in nothing but a shadow root", () => {
   root.innerHTML = `<picture><img></picture> and more`
   const image = root.querySelector("img")!
   places.set(image, new DOMRect(...PICTURE))
-  const overlay = new ImageOverlay(image, () => {})
+  const overlay = new ImageOverlay(image)
   overlay.setResult(REDRAWN)
   overlay.align(true)
   expect(drawing().parentElement).toBe(document.body)
@@ -258,6 +258,64 @@ describe("the bar", () => {
     now.mockReturnValue(1400)
     expect(overlay.holds(beside)).toBe(false)
     expect(overlay.holds({ x: 150, y: 70 })).toBe(true)
+  })
+})
+
+describe("is in view", () => {
+  const [left, top, width, height] = PICTURE
+  const PANE = [0, 0, 600, 600] as const
+
+  /** A picture in a card of `pane` that shows `shown` of it. */
+  function showIn(pane: DOMRect, shown: DOMRect) {
+    const overlay = translateIn("<img>")
+    const card = document.querySelector<HTMLElement>("#card")!
+    card.style.overflow = "hidden"
+    places.set(card, pane)
+    places.set(overlay.barSlot.parentElement!, shown)
+    document.elementsFromPoint = () => [overlay.image, document.body]
+    overlay.setBar("out")
+    overlay.align(true)
+    return overlay
+  }
+
+  it.each([
+    ["not with a strip of it left in a scroll pane", PANE, [left, top, width, 30], false],
+    ["not with a strip of it in a slider", PANE, [left, top, 40, height], false],
+    ["with half of it left", PANE, [left, top, width, 150], true],
+    // As much as there ever is to see of it.
+    ["in a card that crops it", [left, top, width, 100], [left, top, width, 100], true],
+  ] as const)("%s", (_name, pane, shown, isInView) => {
+    expect(showIn(new DOMRect(...pane), new DOMRect(...shown)).isInView).toBe(isInView)
+  })
+
+  it("in a box that is much wider than the picture drawn in it", () => {
+    const overlay = translateIn(`<img style="object-fit: contain">`)
+    Object.defineProperties(overlay.image, {
+      naturalWidth: { value: 400 },
+      naturalHeight: { value: 300 },
+    })
+    places.set(overlay.image, new DOMRect(0, 0, 1200, 300))
+    places.set(overlay.barSlot.parentElement!, new DOMRect(400, 0, 400, 300))
+    document.elementsFromPoint = () => [overlay.image, document.body]
+    overlay.setBar("out")
+    overlay.align(true)
+    expect(overlay.isInView).toBe(true)
+  })
+
+  it("only once what the site laid over the page is gone", () => {
+    const overlay = showIn(new DOMRect(...PANE), new DOMRect(...PICTURE))
+    const lightbox = document.createElement("div")
+    lightbox.style.backgroundColor = "rgba(0, 0, 0, 0.9)"
+    places.set(lightbox, new DOMRect(0, 0, 1280, 800))
+    document.body.append(lightbox)
+    document.elementsFromPoint = () => [lightbox, overlay.image, document.body]
+    overlay.align(true)
+    expect(overlay.isInView).toBe(false)
+
+    lightbox.remove()
+    document.elementsFromPoint = () => [overlay.image, document.body]
+    overlay.align(true)
+    expect(overlay.isInView).toBe(true)
   })
 })
 
