@@ -162,8 +162,9 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   }
 
   markPassage(passage: PassageBox | null) {
+    // Not taken away: the card beside it still fades out there.
+    this.passageMark.style.visibility = passage ? "" : "hidden"
     if (passage) this.putMark(this.passageMark, passage)
-    else this.passageMark.remove()
   }
 
   /** `isPicked`: it has the other frame, and two over each other would be darker. */

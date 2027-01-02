@@ -327,3 +327,19 @@ it("stays hidden with a turned picture", () => {
   const frame = (overlay as unknown as { drawing: { frame: HTMLElement } }).drawing.frame
   expect(frame.style.display).toBe("none")
 })
+
+it("keeps the place of a passage's frame for the card that fades out beside it", () => {
+  const overlay = translateIn("<img>")
+  const passage = { cx: 200, cy: 150, left: -100, top: -75, right: 100, bottom: 75, angle: 0 }
+  const { passageMark } = overlay
+  overlay.markPassage(passage)
+  const { left, top, width, height } = passageMark.style
+  expect([left, top, width, height]).toEqual(["25%", "25%", "50%", "50%"])
+  expect(passageMark.style.visibility).toBe("")
+
+  overlay.markPassage(null)
+  expect(passageMark.isConnected).toBe(true)
+  expect(passageMark.style).toMatchObject({ left, top, width, height, visibility: "hidden" })
+  overlay.markPassage(passage)
+  expect(passageMark.style.visibility).toBe("")
+})

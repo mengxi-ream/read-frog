@@ -14,8 +14,11 @@ import { cn } from "@/utils/styles/utils"
 import { SELECTABLE_ATTRIBUTE } from "../../manga/overlay"
 import { useSurface } from "./use-surface"
 
-/** Hidden while what they are beside is: it has no place then, and they would go to the corner. */
-const POSITIONER_CLASS = "z-2147483647 data-anchor-hidden:invisible"
+/**
+ * Hidden while what they are beside is: it has no place then, and they would go to the corner. The
+ * popup's `duration-100` is for its animation, and would keep it in sight for as long.
+ */
+const POSITIONER_CLASS = "z-2147483647 data-anchor-hidden:invisible *:transition-none"
 
 /** On the button that opens the list. */
 export const LIST_BUTTON_ATTRIBUTE = "data-list-button"
