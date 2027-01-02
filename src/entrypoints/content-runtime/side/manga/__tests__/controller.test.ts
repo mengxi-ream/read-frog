@@ -4092,6 +4092,8 @@ describe("the allowance running out", () => {
     ])
     // Page 2 may still come, and be charged for. The others have no bar.
     expect(statuses(controller)).toEqual(["done", "working"])
+    const withBar = [...document.images].filter((image) => controller.hasBar(image))
+    expect(withBar).toEqual([...document.images].slice(0, 2))
     answer({ type: "result", id: jobOf(2), result: PAGE_RESULT })
     expect(statuses(controller)).toEqual(["done", "done"])
 

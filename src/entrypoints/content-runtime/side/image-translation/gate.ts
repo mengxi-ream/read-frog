@@ -254,7 +254,7 @@ export class PictureGate {
     if ((!this.allowed && isAsked) || this.isSiteHidden) return
     const image = pictureAt(pointer, BUTTONS_MIN_SIZE)
     // Manga translation's own bar is where the buttons would be.
-    if (!image || getMangaController().isDone(image)) return
+    if (!image || getMangaController().hasBar(image)) return
     if (!isAsked) {
       this.askedFor = href
       this.askAccess()

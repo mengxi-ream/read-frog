@@ -16,7 +16,7 @@ const {
   toggleMock,
   offerMock,
   underMock,
-  isMangaDoneMock,
+  hasMangaBarMock,
 } = vi.hoisted(() => ({
   planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
   /** What the background is told of manga translation in the page. */
@@ -29,7 +29,7 @@ const {
   toggleMock: vi.fn<PictureController["toggle"]>(),
   offerMock: vi.fn<PictureController["offer"]>(),
   underMock: vi.fn<() => HTMLImageElement | null>(),
-  isMangaDoneMock: vi.fn<(image: HTMLImageElement) => boolean>(),
+  hasMangaBarMock: vi.fn<(image: HTMLImageElement) => boolean>(),
 }))
 
 vi.mock("@/utils/message", () => ({
@@ -47,7 +47,7 @@ vi.mock("@/utils/manga/access", () => ({
   },
 }))
 vi.mock("../../manga/controller", () => ({
-  getMangaController: () => ({ isDone: isMangaDoneMock }),
+  getMangaController: () => ({ hasBar: hasMangaBarMock }),
 }))
 vi.mock("../controller", () => ({
   PictureController: class {
@@ -230,7 +230,7 @@ describe("the pointer at rest on a picture, on a page that isn't translated", ()
   it("leaves a picture to manga translation's own bar, and no other", async () => {
     turnOn(DEFAULT_CONFIG, false)
     const translated = addPicture("https://site.example/1.png")
-    isMangaDoneMock.mockImplementation((image) => image === translated)
+    hasMangaBarMock.mockImplementation((image) => image === translated)
     underMock.mockReturnValue(translated)
     await rest()
     expect(offerMock).not.toHaveBeenCalled()
