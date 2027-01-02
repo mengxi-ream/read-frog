@@ -1,11 +1,13 @@
 import type { Config } from "@/types/config/config"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser, storage } from "#imports"
+import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
   MENU_ID_SELECTION_READ_ALOUD,
   MENU_ID_SELECTION_TRANSLATE,
   MENU_ID_TRANSLATE,
+  PICTURE_CONTEXT_MENU_ITEMS,
 } from "@/utils/context-menu"
 import { i18n } from "@/utils/i18n"
 import { captureLogs, loggedError, logRecord } from "@/utils/logging/testing"
@@ -16,7 +18,7 @@ import { initializeContextMenu, registerContextMenuListeners } from "../context-
 const { sendMessageMock, ensureInitializedConfigMock, messageListeners } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
   ensureInitializedConfigMock: vi.fn<(...args: any[]) => any>(),
-  messageListeners: new Map<string, (message: { data: any }) => void>(),
+  messageListeners: new Map<string, (message: { data: any; sender?: any }) => unknown>(),
 }))
 const storageSetItemMock = vi.fn<(...args: any[]) => any>()
 const pushToInPagePanelMock = vi.fn<(...args: any[]) => any>()
@@ -29,7 +31,7 @@ const sessionStorageListeners: Array<
 vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
   onMessage: vi.fn<(...args: any[]) => any>(
-    (type: string, listener: (message: { data: any }) => void) => {
+    (type: string, listener: (message: { data: any; sender?: any }) => unknown) => {
       messageListeners.set(type, listener)
       return () => messageListeners.delete(type)
     },
@@ -238,8 +240,8 @@ describe("background context menu", () => {
 
   it("waits until the background is ready before rebuilding the menu on a config change", async () => {
     let configWatcher: ((config: Config) => Promise<void>) | undefined
-    storage.watch = vi.fn<(...args: any[]) => any>((_key, callback) => {
-      configWatcher = callback
+    storage.watch = vi.fn<(...args: any[]) => any>((key, callback) => {
+      if (key === `local:${CONFIG_STORAGE_KEY}`) configWatcher = callback
     })
     const { promise: ready, resolve: markReady } = Promise.withResolvers<void>()
     registerContextMenuListeners(() => ready, inPagePanels)
@@ -508,6 +510,40 @@ describe("background context menu", () => {
     )
   })
 
+  it("tells a page that still loads again of the picture picked in it, but not the next page", async () => {
+    vi.useFakeTimers()
+    try {
+      const tab = { id: 5, url: "https://site.example/" }
+      const nextUrl = vi.fn<() => string>(() => tab.url)
+      browser.tabs.get = vi.fn<(...args: any[]) => any>(async () => ({ ...tab, url: nextUrl() }))
+      sendMessageMock.mockRejectedValue(new Error("Receiving end does not exist."))
+      registerContextMenuListeners(async () => {}, inPagePanels)
+      const pick = () =>
+        contextMenuClickListeners[0]!(
+          { menuItemId: PICTURE_CONTEXT_MENU_ITEMS[0].id, srcUrl: "https://site.example/a.png" },
+          tab,
+        )
+      await pick()
+      await vi.advanceTimersByTimeAsync(600)
+      expect(sendMessageMock.mock.calls.length).toBeGreaterThan(1)
+      sendMessageMock.mockReset().mockResolvedValue(undefined)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith(
+        "translatePictureFromContextMenu",
+        { kind: "standard", address: "https://site.example/a.png", inFrame: false },
+        { tabId: 5, frameId: 0 },
+      )
+
+      sendMessageMock.mockReset().mockRejectedValue(new Error("Receiving end does not exist."))
+      await pick()
+      nextUrl.mockReturnValue("https://site.example/next")
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(sendMessageMock).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("logs a warning when the clicked tab has no content script to receive the action", async () => {
     const noReceiver = new Error("Could not establish connection. Receiving end does not exist.")
     sendMessageMock.mockRejectedValue(noReceiver)
@@ -538,6 +574,71 @@ describe("background context menu", () => {
       logRecord("warn", "Failed to deliver context menu action to the tab", {
         error: loggedError(noReceiver.message),
       }),
+    )
+  })
+
+  it("has the items for pictures follow the page in front, whichever tab an event is of", async () => {
+    vi.stubEnv("BROWSER", "chrome")
+    const config = createConfig(true)
+    Object.assign(config, { imageTranslation: { enabled: true } })
+    ensureInitializedConfigMock.mockResolvedValue(config)
+    const news = { id: 1, url: "https://news.example/" }
+    const reader = { id: 2, url: "https://manga.example/chapter" }
+    const kept = new Map<string, unknown>([
+      ["local:mangaAccess", { allowed: true, session: null, askedAt: 1 }],
+    ])
+    storage.getItem = vi.fn<(...args: any[]) => any>(async (key: string) => kept.get(key) ?? null)
+    storage.setItem = vi.fn<(...args: any[]) => any>(async (key: string, value: unknown) => {
+      kept.set(key, value)
+    })
+    storage.removeItem = vi.fn<(...args: any[]) => any>(async (key: string) => {
+      kept.delete(key)
+    })
+    browser.windows.onFocusChanged.addListener = vi.fn<(...args: any[]) => any>()
+    registerContextMenuListeners(async () => {}, inPagePanels)
+    const heard = (event: { addListener: unknown }) =>
+      (event.addListener as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (
+        ...args: unknown[]
+      ) => Promise<void>
+    const isShown = () =>
+      vi
+        .mocked(browser.contextMenus.update)
+        .mock.calls.findLast(([id]) => id === PICTURE_CONTEXT_MENU_ITEMS[0].id)?.[1].visible
+    /** The reader's page says whether manga translation is on in it. */
+    const say = async (on: boolean) => {
+      await messageListeners.get("mangaPageChanged")!({ data: { on }, sender: { tab: reader } })
+      await getSessionStorageListener()({ "mangaPage.2": {} })
+    }
+
+    browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([news])
+    await initializeContextMenu()
+    expect(isShown()).toBe(true)
+    await say(true)
+    expect(isShown()).toBe(true)
+
+    browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([reader])
+    await heard(browser.windows.onFocusChanged)(2)
+    expect(isShown()).toBe(false)
+    await heard(browser.tabs.onUpdated)(news.id, { status: "complete" }, news)
+    expect(isShown()).toBe(false)
+
+    // The tab went on to a page of the same site without a chapter in it. What is read of the tab
+    // before that is no news any more, however late it comes.
+    const { promise: late, resolve } = Promise.withResolvers<unknown[]>()
+    vi.mocked(browser.tabs.query).mockImplementationOnce(() => late as never)
+    const stale = heard(browser.windows.onFocusChanged)(2)
+    await say(false)
+    expect(isShown()).toBe(true)
+    kept.set("session:mangaPage.2", true)
+    resolve([reader])
+    await stale
+    expect(isShown()).toBe(true)
+
+    // Before Chrome 123 the browser gives no promise back.
+    vi.mocked(browser.contextMenus.update).mockClear().mockReturnValue(undefined)
+    await heard(browser.windows.onFocusChanged)(2)
+    expect(vi.mocked(browser.contextMenus.update).mock.calls.map(([id]) => id)).toEqual(
+      PICTURE_CONTEXT_MENU_ITEMS.map(({ id }) => id),
     )
   })
 

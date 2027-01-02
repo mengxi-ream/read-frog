@@ -28,11 +28,6 @@ function isXcomHost(): boolean {
   )
 }
 
-function getCurrentVideoContainer(): HTMLElement | null {
-  const video = getCurrentPrimaryXcomStatusVideo()
-  return video ? getXcomStatusVideoContainer(video) : null
-}
-
 function isPlayingIn(container: HTMLElement | null): boolean {
   return container?.querySelector("video")?.paused === false
 }
@@ -47,6 +42,13 @@ export function initXcomSubtitles(ctx: ContentScriptContext) {
   let initialized = false
   let lastVideoId: string | null = null
   let lastVideoContainer: HTMLElement | null = null
+
+  const getCurrentVideoContainer = () => {
+    // The reader asked for AI subtitles on this video, and moving on would throw them away.
+    const followAutoplay = !adapter?.isUsingAiSubtitles()
+    const video = getCurrentPrimaryXcomStatusVideo({ followAutoplay })
+    return video ? getXcomStatusVideoContainer(video) : null
+  }
 
   // Passing over another video keeps the AI subtitles a reader waits for; playing it instead lets go.
   // So does a player the media view hides or slides away, whose video no longer resolves.

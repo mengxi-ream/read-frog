@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { setPictureActions } from "@/utils/content-runtime/pictures"
 import {
   claimPageTranslationRequestFailure,
   reportPageTranslationRequestFailed,
@@ -54,6 +55,8 @@ function dispatchMouseEvent(type: "mousemove" | "mouseover", init: MouseEventIni
   document.dispatchEvent(new MouseEvent(type, { bubbles: true, ...init }))
 }
 
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 async function triggerBacktickNodeTranslation() {
   dispatchMouseEvent("mousemove", { clientX: 15, clientY: 25 })
   dispatchKeyboardEvent("keydown", "`")
@@ -68,6 +71,54 @@ describe("registerNodeTranslationTriggers", () => {
     teardown?.()
     teardown = null
     vi.clearAllMocks()
+  })
+
+  describe("over a picture", () => {
+    const picture = document.createElement("img")
+    const toggleByHotkey = vi.fn<(image: HTMLImageElement) => Promise<boolean>>()
+    const hotkeyPictureAt = vi.fn<() => HTMLImageElement | null>()
+
+    async function press() {
+      mocks.getLocalConfig.mockResolvedValue(createConfig())
+      mocks.removeOrShowNodeTranslation.mockResolvedValue(false)
+      setPictureActions({ hotkeyPictureAt, toggleByHotkey, openPictureMenuAt: () => false })
+      teardown = registerNodeTranslationTriggers()
+      await triggerBacktickNodeTranslation()
+    }
+
+    afterEach(() => {
+      setPictureActions(null)
+      mocks.block = document.createElement("p")
+    })
+
+    it("translates that, and not the text around it", async () => {
+      hotkeyPictureAt.mockReturnValue(picture)
+      toggleByHotkey.mockResolvedValue(true)
+      await press()
+      await vi.waitFor(() => expect(toggleByHotkey).toHaveBeenCalledExactlyOnceWith(picture))
+      await flushPromises()
+      expect(mocks.removeOrShowNodeTranslation).not.toHaveBeenCalled()
+    })
+
+    it("translates the block there for an account that turns out not to have it", async () => {
+      hotkeyPictureAt.mockReturnValue(picture)
+      toggleByHotkey.mockResolvedValue(false)
+      await press()
+      await vi.waitFor(() =>
+        expect(mocks.removeOrShowNodeTranslation).toHaveBeenCalledExactlyOnceWith(
+          mocks.block,
+          expect.anything(),
+        ),
+      )
+    })
+
+    it("sends no picture that is the block itself, as an emoji is", async () => {
+      hotkeyPictureAt.mockReturnValue(null)
+      mocks.block = picture
+      await press()
+      await vi.waitFor(() => expect(mocks.removeOrShowNodeTranslation).toHaveBeenCalledOnce())
+      expect(toggleByHotkey).not.toHaveBeenCalled()
+    })
   })
 
   it("requests current iframe injection after a successful top-frame node translation", async () => {

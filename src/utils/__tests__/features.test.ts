@@ -47,6 +47,7 @@ describe("feature tree", () => {
       "pageTranslation",
       "videoSubtitles",
       "manga",
+      "imageTranslation",
       "fileTranslation",
       "inputTranslation",
       "customActions",

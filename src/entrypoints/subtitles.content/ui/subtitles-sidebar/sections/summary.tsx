@@ -101,36 +101,34 @@ export function SummarySection() {
   }
 
   if (provider.data && provider.data.status !== "ok") {
-    return (
-      match(provider.data)
-        .with({ status: "needsModel" }, () => (
-          <StatusCard
-            icon={<IconFileTextAi />}
-            title={i18n.t("subtitles.sidebar.summary.needsModel")}
+    return match(provider.data)
+      .with({ status: "needsModel" }, () => (
+        <StatusCard
+          icon={<IconFileTextAi />}
+          title={i18n.t("subtitles.sidebar.summary.needsModel")}
+        >
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            onClick={() =>
+              void sendMessage("openPage", {
+                url: browser.runtime.getURL(
+                  "/options.html#/api-providers?section=feature-providers",
+                ),
+                active: true,
+              })
+            }
           >
-            <Button
-              type="button"
-              variant="accent"
-              size="sm"
-              onClick={() =>
-                void sendMessage("openPage", {
-                  url: browser.runtime.getURL(
-                    "/options.html#/api-providers?section=feature-providers",
-                  ),
-                  active: true,
-                })
-              }
-            >
-              {i18n.t("subtitles.sidebar.summary.openSettings")}
-            </Button>
-          </StatusCard>
-        ))
-        // Already actionable; a settings link would point away from it.
-        .with({ status: "hostedUnavailable" }, ({ message }) => (
-          <StatusCard icon={<IconFileTextAi />} title={message} />
-        ))
-        .exhaustive()
-    )
+            {i18n.t("subtitles.sidebar.summary.openSettings")}
+          </Button>
+        </StatusCard>
+      ))
+      // Already actionable; a settings link would point away from it.
+      .with({ status: "hostedUnavailable" }, ({ message }) => (
+        <StatusCard icon={<IconFileTextAi />} title={message} />
+      ))
+      .exhaustive()
   }
 
   return match(query)

@@ -209,21 +209,19 @@ export async function loadGlossaryEntries(
   const groups = await Promise.all(
     active.map(async (glossary) => {
       const terms = await db.glossaryTerm.where("glossaryId").equals(glossary.id).toArray()
-      return (
-        terms
-          .filter((term) => term.enabled && appliesToLanguage(term.targetLang, targetLang))
-          // Language-independent rows first, so the merge below — later wins —
-          // lets a wording written for THIS language override the one written for
-          // every language. Sorting inside the glossary's own group keeps the
-          // cross-glossary order (the later glossary wins) exactly as it was.
-          .sort((a, b) => targetLangPrecedence(a.targetLang) - targetLangPrecedence(b.targetLang))
-          .map((term): GlossaryEntry => ({
-            matchKey: term.matchKey,
-            source: term.source,
-            target: term.target,
-            caseSensitive: term.caseSensitive,
-          }))
-      )
+      return terms
+        .filter((term) => term.enabled && appliesToLanguage(term.targetLang, targetLang))
+        // Language-independent rows first, so the merge below — later wins —
+        // lets a wording written for THIS language override the one written for
+        // every language. Sorting inside the glossary's own group keeps the
+        // cross-glossary order (the later glossary wins) exactly as it was.
+        .sort((a, b) => targetLangPrecedence(a.targetLang) - targetLangPrecedence(b.targetLang))
+        .map((term): GlossaryEntry => ({
+          matchKey: term.matchKey,
+          source: term.source,
+          target: term.target,
+          caseSensitive: term.caseSensitive,
+        }))
     }),
   )
   return mergeGlossaryTerms(groups)

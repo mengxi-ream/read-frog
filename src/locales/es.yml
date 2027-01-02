@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: Traducir "%s"
   readAloudSelection: Leer en voz alta "%s"
   showOriginal: Mostrar original
+  translatePictureStandard: "Traducir imagen (estándar)"
+  translatePictureAdvanced: "Traducir imagen (avanzada)"
 sidePanel:
   tools:
     label: "Herramientas"
@@ -1137,6 +1139,7 @@ options:
         sidePanel: "Panel lateral"
         difficultWords: "Palabras difíciles"
         translate: "Traducir página"
+        imageTranslation: "Traducir una imagen"
       pin: "Fijar en la página"
       unpin: "Quitar de la página"
       keepOnScreen:
@@ -1786,6 +1789,14 @@ options:
       forceRetranslation:
         title: Solicitar siempre una traducción nueva
         description: La traducción al pasar el cursor omite la caché — vuelve a traducir aunque el texto ya esté en caché y sustituye el resultado guardado.
+    pictures:
+      title: "Imágenes"
+      buttons:
+        title: "Botones en las imágenes"
+        description: "En una página traducida, deja el puntero sobre una imagen y aparecerán dos botones para traducirla."
+      hiddenSites:
+        title: "Sitios sin los botones"
+        description: "La × junto a los botones añade aquí el sitio."
     translationStyle:
       title: Estilo de visualización de traducción
       description: Define cualquier estilo que quieras para distinguir los resultados de traducción del texto original
@@ -2205,6 +2216,9 @@ options:
       manga:
         title: "Traducción de manga"
         description: "Traduce el texto de las páginas de manga en sitios de manga"
+      imageTranslation:
+        title: "Traducción de imágenes"
+        description: "Traduce el texto de las imágenes de las páginas web"
       inputTranslation:
         title: "Traducción de entrada"
         description: "Pulsa la barra espaciadora tres veces seguidas, o el atajo que hayas configurado, en cualquier campo de entrada para traducir lo que has escrito"
@@ -2968,15 +2982,15 @@ manga:
       description: "Con una cuenta tienes páginas gratis de traducción de manga."
     free:
       title: "Se acabaron las páginas gratis de traducción de manga de este mes"
-      description: "Pásate a Pro y el manga seguirá traduciéndose al instante."
-      benefit1: "$1 páginas de manga al mes, $2 en el plan gratuito"
+      description: "Pásate a Pro y la traducción seguirá al instante."
+      benefit1: "$1 imágenes y páginas de manga al mes; el plan gratuito tiene $2 páginas de manga"
       benefit2: "Unas 3000 páginas web y unas 200 horas de subtítulos de video al mes"
       benefit3: "Notas y repasos de flashcards ilimitados"
       note: "Cada página también gasta un poco de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
     paid:
-      title: "Se acabaron las páginas de traducción de manga de este mes"
+      title: "Se acabaron las páginas de traducción de imágenes y manga de este mes"
     pro:
-      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene $3 al mes: pásate y el manga seguirá traduciéndose al instante."
+      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene $3 al mes: pásate y la traducción seguirá al instante."
     ultra:
       description: "Ultra tiene $1 páginas al mes, que vuelven el $2. Las páginas aún sin traducir se quedan como están."
       ok: "Entendido"
@@ -2984,7 +2998,7 @@ manga:
       title: "No quedan páginas suficientes para esta imagen"
       description: "Páginas restantes: $1. Esta imagen larga cuenta como $2."
     credit:
-      description: "Traducir manga también gasta parte de ella. Podrás seguir cuando se restablezca."
+      description: "Traducir imágenes y manga también gasta parte de ella. Podrás seguir cuando se restablezca."
   adapt:
     question: "¿Son estas las páginas del manga?"
     cost: "Las páginas se traducen a medida que lees. Cada una con texto cuenta como al menos 1 página."
@@ -3009,8 +3023,8 @@ manga:
       title: "La traducción de manga no está disponible ahora"
       description: "Se desactivó por ahora. Vuelve a activarla dentro de un rato."
   usage:
-    title: "Páginas de traducción de manga"
-    description: "Traduce páginas de manga en sitios de manga; se cuenta por página"
+    title: "Páginas de traducción de imágenes y manga"
+    description: "Las usan tanto las imágenes de páginas web como las páginas de manga; se cuenta por página"
     pools:
       free: "Páginas gratis"
       monthly: "Páginas del mes"
@@ -3020,3 +3034,52 @@ manga:
     resetsOn: "Se renueva el $1"
     expiresOn: "Caduca el $1"
     loadError: "No se pudo cargar tu cuota. Inténtalo de nuevo más tarde."
+imageTranslation:
+  kind:
+    standard:
+      name: "Estándar"
+      short: "Estándar"
+      does: "Pone la traducción donde estaba el texto; haz clic en ella para ver el original"
+      suits: "Ideal para gráficos, capturas y documentos"
+    advanced:
+      name: "Avanzada"
+      short: "Avanzada"
+      does: "Redibuja toda la imagen con sus mismas fuentes y colores"
+      suits: "Ideal para envases, carteles y menús"
+  working:
+    standard: "Traduciendo…"
+    advanced: "Traducción avanzada, unos 10 s"
+  hideButtons: "No mostrar estos botones"
+  cancel: "Cancelar"
+  restore: "Volver a la imagen original"
+  close: "Cerrar"
+  retry: "Reintentar"
+  list: "Comparar"
+  closeList: "Cerrar la lista"
+  useStandard: "Usar la estándar"
+  note:
+    nothing: "No hay texto que traducir en esta imagen"
+    unsupported: "Este tipo de imagen no se puede traducir"
+    refused: "El contenido de esta imagen no se puede traducir"
+    unreadable: "Este sitio no deja que las extensiones lean sus imágenes"
+    tooLong: "Esta imagen es demasiado larga para la traducción avanzada"
+    failed: "No se pudo traducir"
+  picking:
+    hint: "Haz clic en una imagen para traducirla"
+    stop: "Dejar de elegir una imagen"
+  upgrade:
+    standard:
+      title: "Traducir imágenes requiere Pro"
+      description: "Pásate a Pro y esta imagen se podrá traducir al instante."
+    advanced:
+      title: "La traducción avanzada requiere Ultra"
+      description: "La traducción avanzada redibuja toda la imagen con sus mismas fuentes y colores, así los envases, carteles y menús se ven más naturales. La estándar viene con Pro."
+      descriptionForPro: "La traducción avanzada redibuja toda la imagen con sus mismas fuentes y colores, así los envases, carteles y menús se ven más naturales. La estándar ya la puedes usar."
+    pages: "$1 imágenes y páginas de manga al mes"
+    alreadySubscribed: "¿Ya tienes una suscripción?"
+  toast:
+    notice: "Las imágenes que traduces se envían a Google para traducirlas"
+    buttonsHidden:
+      title: "Ya no habrá botones en las imágenes de este sitio"
+      description: "Actívalos de nuevo en Ajustes, en Páginas web. Con clic derecho en una imagen la puedes seguir traduciendo."
+    inFrame: "Esta imagen está en una página dentro de la página y todavía no se puede traducir"
