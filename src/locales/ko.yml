@@ -1037,6 +1037,9 @@ options:
     subtitlesToggle:
       title: 자막 번역
       description: 동영상의 번역 자막을 켜거나 끕니다.
+    original:
+      title: "누르고 있는 동안 원본 보기"
+      description: "누르고 있는 동안 번역된 만화와 이미지가 원본으로 보입니다. 손을 떼면 번역으로 돌아갑니다."
     nodeTranslation:
       title: 호버 번역
       description: 단락에 마우스를 올리거나 길게 누르면 그 단락만 번역합니다.
@@ -2974,7 +2977,10 @@ manga:
     queued: "대기 중 · 약 $1초"
     failed: "번역하지 못했습니다"
     retry: "다시 시도"
-    holdToPeek: "길게 눌러 원본 보기"
+    original: "원본 보기"
+    translation: "번역으로 돌아가기"
+    orHold: "또는 $1 키를 누르고 있는 동안만 보기"
+    holdNextTime: "다음에는 $1 키를 누르고 있으면 잠깐 볼 수 있습니다"
     cancel: "이 페이지는 번역하지 않기"
     close: "닫기"
     restore: "이 페이지 원본으로"
