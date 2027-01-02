@@ -222,6 +222,8 @@ export function createSpokenWords(queue: WordQueue, isReader = false) {
     const now = Date.now()
     const firstNew = saidAt.findIndex((at) => now - at < CORRECTABLE_MS)
     let settled = firstNew < 0 ? said.text.length : firstNew
+    // A space goes with the word after it, or it would be left as a word of its own.
+    if (said.text[settled - 1] === " ") settled--
     let rest = sliceHeard(next, settled)
     if (getCommonLength(said, next) < settled) {
       // What is there stays, and the rest goes on after it.
@@ -229,7 +231,8 @@ export function createSpokenWords(queue: WordQueue, isReader = false) {
       rest = sliceHeard(next, getSaidLength(said.text.slice(0, settled), next.text))
     }
 
-    const kept = settled + getCommonLength(sliceHeard(said, settled), rest)
+    let kept = settled + getCommonLength(sliceHeard(said, settled), rest)
+    if (kept > settled && kept < said.text.length && said.text[kept - 1] === " ") kept--
     if (kept < said.text.length) {
       queue.retract(said.text.length - kept, isReader)
       // Taken back to its start, it is still apart from the utterance before.
