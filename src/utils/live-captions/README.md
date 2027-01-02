@@ -153,7 +153,7 @@ while captions are off. A line is `{key, text, translation}`.
 
 - `words` takes the place of `lines` where the server translates: two lines of the original and two of the
   translation, which only grow. Words come out one at a time, and a full row moves up by a line.
-  A word of the original waits until the recognizer has left it alone for 500 ms. The first 2 s of an empty box do
+  A word of the original waits until the recognizer has left it alone for 200 ms. The first 2 s of an empty box do
   not wait, so a word there can still change.
 - `key` is `f<n>` while sentence `n` is forming and `c<n>` once it is final, so the box keeps its place.
 - A `c` line's `text` never changes. `translation` is empty until there is one.

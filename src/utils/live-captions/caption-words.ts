@@ -8,7 +8,7 @@ const MAX_WAIT_MS = 1_500
 const MAX_WORDS = 120
 
 /** The recognizer hardly ever changes its mind about text it has left alone this long. */
-export const SETTLE_MS = 500
+export const SETTLE_MS = 200
 /** How long after the first words of an empty box text is shown before it has settled. */
 export const OPENING_MS = 2_000
 
