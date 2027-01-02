@@ -1,6 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { SourceTextEdit } from "@/components/ui/selection-popover/source-text-edit"
 import type { ThinkingSnapshot } from "@/types/background-stream"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { IconLoader2 } from "@tabler/icons-react"
 import { Activity } from "react"
 import { Thinking } from "@/components/thinking"
@@ -33,6 +34,7 @@ export function TranslationContent({
       <div className="space-y-2">
         {thinking && <Thinking status={thinking.status} content={thinking.text} />}
         <p
+          dir={getLanguageDirection(targetLanguage)}
           className={cn(
             "text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap",
             targetLanguage === "ko" && "break-keep",

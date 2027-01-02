@@ -711,6 +711,19 @@ it("leaves no list or original behind as what is drawn goes somewhere else", asy
   Reflect.deleteProperty(document, "fullscreenElement")
 })
 
+it.each([
+  ["ar", "rtl"],
+  ["en", "ltr"],
+] as const)("says which way its translations into %s run", async (targetCode, dir) => {
+  const language = { ...DEFAULT_CONFIG.language, targetCode }
+  controller.gateChanged({ ...DEFAULT_CONFIG, language }, true)
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.start(addPicture(), "standard", "context_menu")
+  await settle()
+  controller.toggleList(controller.getSnapshot().pictures[0]!.id)
+  expect(controller.getSnapshot().list).toMatchObject({ texts: [TEXT], dir })
+})
+
 it("has a place for a dialog that comes after everything was taken off the page", async () => {
   const { promise, resolve } = Promise.withResolvers<boolean>()
   buyableMock.mockReturnValueOnce(promise)

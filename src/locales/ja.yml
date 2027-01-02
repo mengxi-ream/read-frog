@@ -90,6 +90,7 @@ sidePanel:
     stop: "停止"
     retry: "再試行"
     stopped: "この回答を停止しました"
+    scrollLeft: "左へスクロール"
     scrollRight: "右へスクロール"
     plusMenu: "画像とウェブアクセス"
     model: "モデル"
@@ -626,6 +627,7 @@ options:
         languageDetection: 言語検出
         pdfTranslation: PDF 翻訳
         mangaTranslation: 漫画翻訳
+        imageTranslation: 画像翻訳
         chat: チャット
     sponsorCta: 高速で高コスパのAIを入手
     sponsorCtaIfapi: 初回チャージ +10%・コード READFROG

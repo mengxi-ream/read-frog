@@ -1,4 +1,5 @@
 import type { ChatCard, ChatCardRun } from "@/utils/chat/types"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
 import { use, useMemo } from "react"
 import { Icon } from "@/components/icon"
@@ -56,7 +57,7 @@ function ActionAnswer({ card, actionId }: { card: ChatCard; actionId: string }) 
     () => card.design ?? findSelectionToolbarAction(selectionToolbar, actionId),
     [card.design, selectionToolbar, actionId],
   )
-  if (!design || typeof card.answer === "string") return <AnswerText text={cardAnswerText(card)} />
+  if (!design || typeof card.answer === "string") return <AnswerText card={card} />
   return (
     <CustomActionLayoutView
       source={resolveActionLayout(design)}
@@ -71,8 +72,15 @@ function ActionAnswer({ card, actionId }: { card: ChatCard; actionId: string }) 
   )
 }
 
-function AnswerText({ text }: { text: string }) {
-  return <p className="text-base leading-relaxed wrap-break-word whitespace-pre-wrap">{text}</p>
+function AnswerText({ card }: { card: ChatCard }) {
+  return (
+    <p
+      dir={getLanguageDirection(card.targetCode)}
+      className="text-base leading-relaxed wrap-break-word whitespace-pre-wrap"
+    >
+      {cardAnswerText(card)}
+    </p>
+  )
 }
 
 /** The card's answer, as the conversation's first answer. */
@@ -83,7 +91,7 @@ export function CardAnswer({ card }: { card: ChatCard }) {
       {card.source.kind === "action" ? (
         <ActionAnswer card={card} actionId={card.source.actionId} />
       ) : (
-        <AnswerText text={cardAnswerText(card)} />
+        <AnswerText card={card} />
       )}
       {/* Pulled left, so the first icon starts on the text's edge. */}
       <MessageFooter className="-ml-1.5 gap-0.5 px-0">

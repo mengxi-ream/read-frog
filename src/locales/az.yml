@@ -90,6 +90,7 @@ sidePanel:
     stop: "Dayandır"
     retry: "Yenidən cəhd et"
     stopped: "Bu cavabı dayandırdınız"
+    scrollLeft: "Sola sürüşdür"
     scrollRight: "Sağa sürüşdür"
     plusMenu: "Şəkillər və veb girişi"
     model: "Model"
@@ -626,6 +627,7 @@ options:
         languageDetection: Dilin aşkarlanması
         pdfTranslation: PDF tərcüməsi
         mangaTranslation: Manqa tərcüməsi
+        imageTranslation: Şəkil tərcüməsi
         chat: Söhbət
     sponsorCta: Sürətli və sərfəli süni intellekt əldə et
     sponsorCtaIfapi: READFROG kodu ilə +10% balans
