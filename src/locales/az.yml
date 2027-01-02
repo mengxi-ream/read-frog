@@ -1289,6 +1289,62 @@ options:
           confirm: Sil
           cancel: Ləğv et
         layout:
+          calls:
+            menu: "Funksiyalar"
+            menuSave: "Saxla"
+            menuRead: "Oxu"
+            fnFollowAction: "Başqa əməliyyat saxladığı kimi"
+            fnLevel: "Dil səviyyəsi"
+            fnSavedBefore: "Əvvəl saxlanılan"
+            maimemoHint: "Dəftərin ID-sini notepad-dən sonra yazın. Əvvəlcə istənilən əməliyyat üçün “Saxla” bölməsində dəftər seçsəniz, bura özü doldurulacaq."
+            levelLabel: "Səviyyəniz:"
+            dialogAddTitle: "Saxla düyməsi əlavə et"
+            dialogFindTitle: "Əvvəl saxlanılanı əlavə et"
+            repickTitle: "Notebase-i yenidən seç"
+            repickDescription: "Bu tərtibat hesabınızda olmayan Notebase istifadə edir. Özünüzünkülərdən birini seçin, sonra hər sütunu uyğunlaşdırın."
+            saveWhat: "Nə saxlanılsın"
+            findWhat: "Nə axtarılsın"
+            eachOf: "“$1” daxilindəki hər element"
+            wholeResult: "Bütün nəticə"
+            toNotebase: "Notebase-də saxla"
+            inNotebase: "Notebase-də axtar"
+            mapping: "Sahə uyğunluğu"
+            mappingSummary: "Saxlanılır $1 · Saxlanılmır $2"
+            findSummary: "İstifadə olunur $1 · İstifadə olunmur $2"
+            notUsed: "İstifadə etmə"
+            itemContent: "Hər elementdəki məzmun"
+            resultContent: "Nəticədəki məzmun"
+            layoutContent: "Tərtibatın saxladığı məzmun"
+            notebaseField: "Notebase sahəsi"
+            selection: "Mənbə mətn"
+            selectionExample: "seçilmiş mətn"
+            markSaved: "Əvvəl saxlanılanı işarələ"
+            markSavedDescription: "Düymənin yanında o vaxtkı “$1” göstərilir; yenə də saxlamaq olar"
+            markSavedPlain: "Düymənin yanında qeyd edilir; yenə də saxlamaq olar"
+            saveAll: "“Hamısını saxla” düyməsi əlavə et"
+            saveAllDescription: "Siyahının sonunda: hələ saxlanılmayanları bir dəfəyə saxlayır"
+            insert: "Əlavə et"
+            apply: "Tətbiq et"
+            findColumn: "Axtarılacaq sütun"
+            showColumn: "Göstəriləcək sütun"
+            savedBeforeLabel: "Əvvəl saxlanılıb:"
+            signInFirst: "Notebase seçmək üçün daxil olun"
+            loadFailed: "Notebase-ləriniz və ya sahələri yüklənmədi"
+            retry: "Yenidən cəhd et"
+            uses: "Bu tərtibat bunlardan istifadə edir:"
+            useLevel: "$1 səviyyənizi oxuyur"
+            useFind: "“$1” daxilində bu sözlərin “$2” sahəsini oxuyur"
+            useFindPlain: "“$1” daxilində bu sözlərin olub-olmadığını oxuyur"
+            useAdd: "Kliklədikdə “$1” daxilində saxlayır"
+            useFollow: "Kliklədikdə “$1” əməliyyatının ayarları ilə saxlayır"
+            useAnki: "Kliklədikdə Anki dəstəsi “$1” daxilində saxlayır"
+            useMaimemo: "Kliklədikdə Maimemo dəftərində saxlayır"
+            useComputedRead: "Başqa məzmun da oxuyur, burada göstərilə bilmir: funksiyanın adını tərtibat özü qurur"
+            useComputedSave: "Kliklədikdə başqa yerə də saxlayır, burada göstərilə bilmir: funksiyanın adını tərtibat özü qurur"
+            notebaseMissing: "Oxuma və saxlama · bu Notebase tapılmır"
+            notebaseMissingRead: "Oxuma · bu Notebase tapılmır"
+            notebaseMissingSave: "Saxlama · bu Notebase tapılmır"
+            pickAgain: "Yenidən seç"
           title: Tərtibat
           description: Nəticənin açılan pəncərədə necə göründüyü. Liquid ilə HTML; cavab axdıqca sahələr doldurulur.
           reset: Defolta qaytar
@@ -1522,6 +1578,10 @@ options:
           fieldMemoryTipsDescription: "Sözü yadda saxlamağın yolları: ən çox 3 məsləhət, hər sətirdə bir, hər biri üsulun adı və iki nöqtə ilə başlayır (məsələn, Söz quruluşu: …); həqiqətən kömək edən heç nə yoxdursa, boş sətir."
           fieldDifficulty: Çətinlik
           fieldDifficultyDescription: Təxmini CEFR çətinlik səviyyəsi A1, A2, B1, B2, C1 və ya C2.
+        sentenceAnalysisWords:
+          name: "Cümlə təhlili (sözlərlə)"
+          description: "Tərcümənin altında yeni sözləri sadalayır; Lüğət hara saxlayırsa, ora tək-tək və ya birlikdə saxlayın"
+          fieldWords: "Sözlər"
         sentenceAnalysis:
           name: "Cümlə təhlili"
           description: "Uzun cümləni müəllim kimi işarələyir: əsası, hər budaq cümləni və çətin yerləri"
@@ -2496,6 +2556,7 @@ action:
   saveToNotebaseSaving: Yadda saxlanılır...
   saveToNotebaseSuccess: Notebase daxilində yadda saxlanıldı
   saveToNotebaseFailed: Notebase daxilində yadda saxlamaq mümkün olmadı
+  saveToNotebaseNoAnswer: "Server cavab vermədi. Yenə də saxlanmış ola bilər: yenidən cəhd edin."
   saveToNotebaseLoginRequired: Notebase daxilində yadda saxlamaq üçün readfrog.app saytında daxil olun
   saveToNotebaseAccessDenied: Bu hesabın seçilmiş Notebase üçün giriş icazəsi yoxdur
   saveToNotebaseLimitExceeded: Daha çox Notebase qeydi saxlamaq üçün abunəliyi yüksəltmək lazımdır
@@ -2874,6 +2935,7 @@ connectedApps:
       emptyFieldDescription: "“$1” boşdur."
       rejectedMessage: "Yadda saxlanılmadı. Maimemo-nun cavabı: $1"
       unknownWord: "Maimemo lüğətində “$1” yoxdur"
+      partlySaved: "Maimemo-da saxlanılmayan söz: $1. Qalanları saxlanıldı"
       notepadMissing: "“$1” siyahısında saxlamaq olmur"
       notepadMissingDescription: "Saxlanılmadı. Siyahı silinmiş və ya hazırda qoşulmuş Maimemo hesabında olmaya bilər. Ayarlarda başqa siyahı seçin."
   settings:
@@ -3107,3 +3169,24 @@ imageTranslation:
       title: "Bu saytın şəkillərində daha düymə olmayacaq"
       description: "Ayarların Veb səhifələr bölməsində yenidən aça bilərsiniz. Şəklə sağ klikləməklə yenə tərcümə edə bilərsiniz."
     inFrame: "Bu şəkil səhifənin içindəki başqa bir səhifədədir, hələ tərcümə oluna bilmir"
+layoutCalls:
+  save: "Saxla"
+  saved: "Saxlanıldı"
+  saveAllTo: "Hamısını $1 daxilində saxla"
+  savePickedTo: "Seçilənləri $1 daxilində saxla"
+  withCount: "$1 · $2"
+  namedPlace: "“$1”"
+  unknownWord: "Maimemo lüğətində yoxdur"
+  actionMissing: "Bu tərtibatın izlədiyi əməliyyat tapılmır"
+  noFields: "Tərtibatın sahələri bu əməliyyatın sahələri ilə uyğun gəlmir"
+  invalidContent: "Sütun bu məzmunu qəbul etmir"
+  notSavedToNotebase: "$1 qeyd Notebase-də saxlanılmadı"
+  previewSaved: "Nümunə: əvvəl saxlanılan"
+  signIn:
+    title: "Notebase-də saxlamaq üçün daxil olun"
+    description: "Sonra Saxla düyməsini yenidən basın."
+    action: "Daxil ol"
+  notebaseMissing:
+    title: "Bu tərtibatın saxladığı Notebase tapılmır"
+    description: "Heç nə saxlanılmadı. Notebase-i yenidən seçin."
+    action: "Yenidən seç"

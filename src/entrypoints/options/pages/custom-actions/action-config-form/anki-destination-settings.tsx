@@ -1,4 +1,4 @@
-import type { ActionAnkiSettings, AnkiFieldMapping } from "@/types/config/connected-apps"
+import type { ActionAnkiSettings } from "@/types/config/connected-apps"
 import { IconChevronsRight } from "@tabler/icons-react"
 import {
   Select,
@@ -12,9 +12,10 @@ import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
 import {
   getAnkiSetupProblem,
   getAnkiSourceFieldIds,
+  getAnkiSourceFieldName,
   getUndecidedAnkiFieldIds,
+  matchAnkiFieldsByName,
 } from "@/utils/connected-apps/action-settings"
-import { isAnnotationField } from "@/utils/layout-host/slots"
 import { sendMessage } from "@/utils/message"
 import { cn } from "@/utils/styles/utils"
 import {
@@ -29,26 +30,6 @@ const SKIP = "@skip"
 
 function unique(names: readonly string[]) {
   return [...new Set(names.filter(Boolean))]
-}
-
-/**
- * Mappings for a note type of the reader's own: each field, annotations
- * included, into the Anki field of the same name, ignoring case. A field with
- * no namesake is left: an annotation not saved, any other undecided.
- */
-function matchByName(
-  sources: Array<{ id: string; name: string; annotation: boolean }>,
-  modelFields: readonly string[],
-): Pick<ActionAnkiSettings, "mappings" | "skippedFieldIds"> {
-  const byLowerName = new Map(modelFields.map((field) => [field.toLowerCase(), field]))
-  const mappings: AnkiFieldMapping[] = []
-  const skipped: string[] = []
-  for (const source of sources) {
-    const match = byLowerName.get(source.name.trim().toLowerCase())
-    if (match) mappings.push({ fieldId: source.id, ankiField: match })
-    else if (source.annotation) skipped.push(source.id)
-  }
-  return { mappings, ...(skipped.length > 0 && { skippedFieldIds: skipped }) }
 }
 
 function MappingRow({
@@ -122,14 +103,10 @@ export function AnkiDestinationSettings({
   const createName = anki.createdModelFields ? anki.modelName : defaults.modelName
   const offline = decks.isError || models.isError
 
-  const sources = getAnkiSourceFieldIds(values).map((id) => {
-    const field = values.outputSchema.find((item) => item.id === id)
-    return {
-      id,
-      name: field?.name ?? defaults.originFieldName,
-      annotation: field ? isAnnotationField(field) : false,
-    }
-  })
+  const sources = getAnkiSourceFieldIds(values).map((id) => ({
+    id,
+    name: getAnkiSourceFieldName(values, id, defaults.originFieldName),
+  }))
   // The note type's fields, once known. A mapping into one it doesn't have
   // shows as undecided, to be mapped again.
   const noteTypeFields = anki.createdModelFields ?? modelFields.data ?? null
@@ -163,7 +140,7 @@ export function AnkiDestinationSettings({
       enabled: true,
       deckName: anki.deckName,
       modelName: value,
-      ...matchByName(sources, fields),
+      ...matchAnkiFieldsByName(values, defaults.originFieldName, fields),
     })
   }
 

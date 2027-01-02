@@ -306,6 +306,51 @@ describe("createLayoutSampleData", () => {
     })
   })
 
+  it("gives a field asked for as a JSON list of objects three items with its keys", () => {
+    const description =
+      'A compact JSON array serialized as a string. Each item has "word" and "meaning" ("word" in its dictionary form).'
+    const { values } = createLayoutSampleData(
+      [
+        field("a", "Words", { description }),
+        // No JSON, or no key named: the field's name, as before.
+        field("b", "Quote", { description: 'What the writer said, in "double quotes".' }),
+        field("c", "Tags", { description: "A JSON array of strings." }),
+      ],
+      "en",
+    )
+
+    expect(JSON.parse(values.a!)).toEqual([
+      { word: "word 1", meaning: "meaning 1" },
+      { word: "word 2", meaning: "meaning 2" },
+      { word: "word 3", meaning: "meaning 3" },
+    ])
+    expect(values).toMatchObject({ b: "Quote", c: "Tags" })
+  })
+
+  it("lists words of the sample sentence for Sentence Analysis (with Vocabulary)", () => {
+    const action = CUSTOM_ACTION_TEMPLATES.find(
+      (template) => template.id === "sentence-analysis-words",
+    )!.createAction("provider")
+    const words = action.outputSchema.at(-1)!
+
+    for (const locale of SUPPORTED_UI_LOCALES) {
+      const sample = createLayoutSampleData(action.outputSchema, langCodeOfLocale(locale))
+      const items = JSON.parse(sample.values[words.id]!) as Array<Record<string, string>>
+
+      expect(items).toHaveLength(3)
+      for (const item of items) {
+        expect(Object.keys(item)).toEqual(["word", "pos", "meaning"])
+        // A word of the sentence the card above it analyzes.
+        expect(sample.selection).toContain(item.word)
+        expect(item.pos).not.toBe("")
+        expect(item.meaning).not.toBe("")
+      }
+    }
+    // A copy of the built-in with the same field keeps the list.
+    const copied = [{ ...words, id: `default-${words.id}` }]
+    expect(JSON.parse(createLayoutSampleData(copied, "ja").values[copied[0]!.id]!)).toHaveLength(3)
+  })
+
   it("gives other string fields their name and number fields 3, as text", () => {
     expect(
       createLayoutSampleData(

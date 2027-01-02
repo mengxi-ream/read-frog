@@ -231,6 +231,71 @@ describe("saving words to a Maimemo notepad", () => {
     ).toMatchObject({ kind: "needs_setup", reason: "notepad_missing", status: 404 })
   })
 
+  it("leaves out the words Maimemo's dictionary lacks, saves the rest and says which", async () => {
+    const maimemo = savingMaimemo(["cite", "hastily"], ok({ notepad: notepad() }))
+
+    const result = await saveMaimemoWords(
+      { fetch: maimemo.fetch },
+      access(),
+      { ...payload, words: ["zzzq", "Cite", "hastily", "qqqz"] },
+      { now },
+    )
+
+    expect(result).toEqual({
+      ok: true,
+      saved: 2,
+      duplicates: 0,
+      notepadTitle: "陪读蛙",
+      notSaved: {
+        noteIndexes: [0, 3],
+        words: ["zzzq", "qqqz"],
+        error: { kind: "rejected", reason: "unknown_word", word: "zzzq" },
+      },
+    })
+    const [write] = writes(maimemo.calls)
+    expect(write!.body.notepad.content).toContain("cite")
+    expect(write!.body.notepad.content).toContain("hastily")
+    expect(write!.body.notepad.content).not.toContain("zzzq")
+  })
+
+  it("says which words it lacks when the notepad already has the others", async () => {
+    const maimemo = savingMaimemo(
+      ["apple"],
+      ok({ notepad: notepad({ list: [{ type: "WORD", word: "apple" }] }) }),
+    )
+
+    const result = await saveMaimemoWords(
+      { fetch: maimemo.fetch },
+      access(),
+      { ...payload, words: ["apple", "zzzq"] },
+      { now },
+    )
+
+    expect(result).toMatchObject({
+      saved: 0,
+      duplicates: 1,
+      notSaved: { noteIndexes: [1], words: ["zzzq"] },
+    })
+    expect(writes(maimemo.calls)).toEqual([])
+  })
+
+  // What a notice names: as they were sent, so a capital is kept, and no word twice.
+  it("names the words it lacks once each, in the order they were sent", async () => {
+    const maimemo = savingMaimemo(["cite"], ok({ notepad: notepad() }))
+
+    const result = await saveMaimemoWords(
+      { fetch: maimemo.fetch },
+      access(),
+      { ...payload, words: ["Qwzx", "cite", "zzzq", "qwzx", "Qwzx"] },
+      { now },
+    )
+
+    expect(result.notSaved).toMatchObject({
+      noteIndexes: [0, 2, 3, 4],
+      words: ["Qwzx", "zzzq", "qwzx"],
+    })
+  })
+
   it("tells the word lookup's failure over the notepad's", async () => {
     const unknownWord = savingMaimemo([], { status: 404, body: {} })
     expect(

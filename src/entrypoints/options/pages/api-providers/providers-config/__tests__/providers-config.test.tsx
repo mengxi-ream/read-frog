@@ -478,8 +478,10 @@ describe("ProvidersConfig", () => {
       throw new Error("Built-in provider card not rendered")
     }
 
+    // Language detection and the four built-in actions, the one that starts
+    // off too: an action counts whether it is on or not.
     expect(
-      within(freeCard).getByText("options.apiProviders.badges.featureCount:4"),
+      within(freeCard).getByText("options.apiProviders.badges.featureCount:5"),
     ).toBeInTheDocument()
   })
 

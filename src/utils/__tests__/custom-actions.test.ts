@@ -30,6 +30,7 @@ describe("selection toolbar built-in actions", () => {
     expect(getSelectionToolbarActions(selectionToolbar).map((action) => action.id)).toEqual([
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
       "custom-action",
     ])
@@ -106,6 +107,7 @@ describe("selection toolbar built-in actions", () => {
         notebaseConnection: undefined,
         shortcut: "Alt+Shift+G",
       },
+      sentenceAnalysisWords: selectionToolbar.builtInActions.sentenceAnalysisWords,
       improveWriting: selectionToolbar.builtInActions.improveWriting,
     })
     expect(next.customActions).toBe(selectionToolbar.customActions)

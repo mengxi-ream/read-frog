@@ -1289,6 +1289,62 @@ options:
           confirm: Удалить
           cancel: Отмена
         layout:
+          calls:
+            menu: "Функции"
+            menuSave: "Сохранить в"
+            menuRead: "Чтение"
+            fnFollowAction: "Как сохраняет другое действие"
+            fnLevel: "Уровень языка"
+            fnSavedBefore: "Сохранённое раньше"
+            maimemoHint: "Впишите id словаря после notepad. Сначала выберите словарь для любого действия в разделе «Сохранить в», и он подставится сюда сам."
+            levelLabel: "Ваш уровень:"
+            dialogAddTitle: "Вставить кнопку сохранения"
+            dialogFindTitle: "Вставить «сохранённое раньше»"
+            repickTitle: "Выбрать Notebase заново"
+            repickDescription: "Этот макет использует Notebase, которого нет в вашем аккаунте. Выберите свой и сопоставьте каждый столбец."
+            saveWhat: "Что сохранять"
+            findWhat: "Что искать"
+            eachOf: "Каждый элемент «$1»"
+            wholeResult: "Весь результат"
+            toNotebase: "Сохранять в Notebase"
+            inNotebase: "Искать в Notebase"
+            mapping: "Сопоставление полей"
+            mappingSummary: "Сохраняется $1 · Не сохраняется $2"
+            findSummary: "Используется $1 · Не используется $2"
+            notUsed: "Не использовать"
+            itemContent: "В каждом элементе"
+            resultContent: "В результате"
+            layoutContent: "Что сохраняет макет"
+            notebaseField: "Поле Notebase"
+            selection: "Исходный текст"
+            selectionExample: "выделенный текст"
+            markSaved: "Отмечать сохранённое раньше"
+            markSavedDescription: "Рядом с кнопкой показывает «$1», с которым слово было сохранено; сохранить можно ещё раз"
+            markSavedPlain: "Рядом с кнопкой говорит об этом; сохранить можно ещё раз"
+            saveAll: "Добавить кнопку «Сохранить всё»"
+            saveAllDescription: "В конце списка: разом сохраняет всё, что ещё не сохранено"
+            insert: "Вставить"
+            apply: "Применить"
+            findColumn: "Столбец для поиска"
+            showColumn: "Столбец для показа"
+            savedBeforeLabel: "Сохранено раньше:"
+            signInFirst: "Войдите, чтобы выбрать Notebase"
+            loadFailed: "Не удалось загрузить ваши Notebase или их поля"
+            retry: "Повторить"
+            uses: "Этот макет использует:"
+            useLevel: "Читает ваш уровень: $1"
+            useFind: "Читает «$2» этих слов в «$1»"
+            useFindPlain: "Читает, есть ли эти слова в «$1»"
+            useAdd: "По нажатию сохраняет в «$1»"
+            useFollow: "По нажатию сохраняет как «$1»"
+            useAnki: "По нажатию сохраняет в колоду Anki «$1»"
+            useMaimemo: "По нажатию сохраняет в словарь Maimemo"
+            useComputedRead: "Читает что-то ещё, чего нельзя показать здесь: макет сам составляет имя функции"
+            useComputedSave: "По нажатию сохраняет куда-то ещё, чего нельзя показать здесь: макет сам составляет имя функции"
+            notebaseMissing: "Чтение и сохранение · этот Notebase не найден"
+            notebaseMissingRead: "Чтение · этот Notebase не найден"
+            notebaseMissingSave: "Сохранение · этот Notebase не найден"
+            pickAgain: "Выбрать заново"
           title: Макет
           description: Как результат выглядит во всплывающем окне. HTML с Liquid; поля заполняются по мере поступления ответа.
           reset: Восстановить по умолчанию
@@ -1522,6 +1578,10 @@ options:
           fieldMemoryTipsDescription: "Способы запомнить слово: не больше 3 подсказок, по одной на строку, каждая начинается с названия приёма и двоеточия (например, Состав слова: …); пустая строка, если ничего действительно не помогает."
           fieldDifficulty: "Сложность"
           fieldDifficultyDescription: "Оценка уровня сложности CEFR: A1, A2, B1, B2, C1 или C2."
+        sentenceAnalysisWords:
+          name: "Разбор предложения (со словами)"
+          description: "Под переводом перечисляет новые слова; сохраняйте их по одному или все сразу туда же, куда сохраняет Словарь"
+          fieldWords: "Слова"
         sentenceAnalysis:
           name: "Разбор предложения"
           description: "Размечает длинное предложение, как учитель: основа, все придаточные и трудные места"
@@ -2496,6 +2556,7 @@ action:
   saveToNotebaseSaving: Сохранение...
   saveToNotebaseSuccess: Сохранено в Notebase
   saveToNotebaseFailed: Не удалось сохранить в Notebase
+  saveToNotebaseNoAnswer: "Сервер не ответил. Возможно, сохранение прошло: попробуйте ещё раз."
   saveToNotebaseLoginRequired: Войдите на readfrog.app, чтобы сохранить в Notebase
   saveToNotebaseAccessDenied: Этот аккаунт не может открыть выбранную Notebase
   saveToNotebaseLimitExceeded: Для сохранения большего числа заметок Notebase требуется апгрейд
@@ -2881,6 +2942,7 @@ connectedApps:
       emptyFieldDescription: "Поле «$1» пустое."
       rejectedMessage: "Не сохранено. Ответ Maimemo: $1"
       unknownWord: "В словаре Maimemo нет «$1»"
+      partlySaved: "Не сохранено в Maimemo: $1. Остальное сохранено"
       notepadMissing: "Не удаётся сохранить в список «$1»"
       notepadMissingDescription: "Не сохранено. Возможно, список удалён или его нет в подключённом сейчас аккаунте Maimemo. Выберите другой в настройках."
   settings:
@@ -3114,3 +3176,24 @@ imageTranslation:
       title: "На картинках этого сайта больше не будет кнопок"
       description: "Вернуть их можно в настройках, раздел «Веб-страницы». Перевести картинку по-прежнему можно через правый клик."
     inFrame: "Эта картинка находится на странице внутри страницы, её пока нельзя перевести"
+layoutCalls:
+  save: "Сохранить"
+  saved: "Сохранено"
+  saveAllTo: "Сохранить всё в $1"
+  savePickedTo: "Сохранить выбранное в $1"
+  withCount: "$1 · $2"
+  namedPlace: "«$1»"
+  unknownWord: "Нет в словаре Maimemo"
+  actionMissing: "Действие, которому следует этот макет, не найдено"
+  noFields: "Поля макета не совпадают с полями этого действия"
+  invalidContent: "Столбец не принимает такое содержимое"
+  notSavedToNotebase: "Не сохранено в Notebase: $1"
+  previewSaved: "Пример: что было сохранено"
+  signIn:
+    title: "Войдите, чтобы сохранять в Notebase"
+    description: "Затем нажмите «Сохранить» ещё раз."
+    action: "Войти"
+  notebaseMissing:
+    title: "Notebase, в который сохраняет этот макет, не найден"
+    description: "Ничего не сохранено. Выберите Notebase заново."
+    action: "Выбрать заново"

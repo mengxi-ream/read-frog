@@ -113,6 +113,14 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
       "default-sentence-analysis",
       "default-improve-writing",
     ],
+    [
+      "translate",
+      "speak",
+      "default-dictionary",
+      "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
+      "default-improve-writing",
+    ],
   ],
   // Empty for a user who had Improve Writing on before the "more" menu (v106).
   "selectionToolbar.unpinned": [[], ["default-improve-writing"]],

@@ -15,9 +15,12 @@ import {
   getDictionarySlots,
   getImproveWritingSlots,
   getSentenceAnalysisSlots,
+  isAnnotationField,
+  isCardJsonField,
   isDictionaryShaped,
   isImproveWritingShaped,
   isSentenceAnalysisShaped,
+  isWordListField,
 } from "../slots"
 
 type Field = SelectionToolbarCustomActionOutputField
@@ -248,6 +251,34 @@ describe("buildSentenceAnalysisActionLayout", () => {
     )
     expect(html).toContain('data-rf-key="sentence-analysis-structure"')
     expect(html).toContain("Main clause first.")
+  })
+})
+
+describe("the fields that hold JSON a card draws", () => {
+  const words = [
+    "sentence-analysis-words",
+    "default-sentence-analysis-words",
+    "copy-sentence-analysis-words",
+  ]
+  const marks = [
+    "default-dictionary-context-term",
+    "sentence-analysis-annotations",
+    "default-improve-writing-annotations",
+  ]
+  const text = ["default-sentence-analysis-translation", "words", "sentence-analysis-words-2", "w"]
+
+  it("knows the words of Sentence Analysis (with Vocabulary), its copies' too, apart from the marks", () => {
+    expect(words.map((id) => isWordListField({ id }))).toEqual([true, true, true])
+    expect([...marks, ...text].some((id) => isWordListField({ id }))).toBe(false)
+    // The marks' own format is checked as marks: a list of words is none.
+    expect(words.some((id) => isAnnotationField({ id }))).toBe(false)
+  })
+
+  it("takes both for JSON that reads raw anywhere but on their card", () => {
+    expect([...words, ...marks].map((id) => isCardJsonField({ id }))).toEqual(
+      [...words, ...marks].map(() => true),
+    )
+    expect(text.some((id) => isCardJsonField({ id }))).toBe(false)
   })
 })
 

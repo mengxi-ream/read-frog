@@ -1289,6 +1289,62 @@ options:
           confirm: Eliminar
           cancel: Cancelar
         layout:
+          calls:
+            menu: "Funciones"
+            menuSave: "Guardar en"
+            menuRead: "Leer"
+            fnFollowAction: "Como guarda otra acción"
+            fnLevel: "Nivel del idioma"
+            fnSavedBefore: "Guardado antes"
+            maimemoHint: "Escribe el id de la libreta después de notepad. Elige antes una libreta para cualquier acción en «Guardar en» y aquí se rellenará sola."
+            levelLabel: "Tu nivel:"
+            dialogAddTitle: "Insertar un botón de guardar"
+            dialogFindTitle: "Insertar lo guardado antes"
+            repickTitle: "Elegir de nuevo el Notebase"
+            repickDescription: "Este diseño usa un Notebase que no está en tu cuenta. Elige uno tuyo y haz corresponder cada columna."
+            saveWhat: "Qué guardar"
+            findWhat: "Qué buscar"
+            eachOf: "Cada elemento de «$1»"
+            wholeResult: "El resultado completo"
+            toNotebase: "Guardar en el Notebase"
+            inNotebase: "Buscar en el Notebase"
+            mapping: "Correspondencia de campos"
+            mappingSummary: "Se guardan $1 · No se guardan $2"
+            findSummary: "Se usan $1 · No se usan $2"
+            notUsed: "No usar"
+            itemContent: "En cada elemento"
+            resultContent: "En el resultado"
+            layoutContent: "Lo que guarda el diseño"
+            notebaseField: "Campo del Notebase"
+            selection: "Texto original"
+            selectionExample: "el texto seleccionado"
+            markSaved: "Marcar lo guardado antes"
+            markSavedDescription: "Muestra junto al botón el «$1» con que se guardó; se puede volver a guardar"
+            markSavedPlain: "Lo indica junto al botón; se puede volver a guardar"
+            saveAll: "Añadir un botón «Guardar todo»"
+            saveAllDescription: "Al final de la lista: guarda de una vez lo que falta"
+            insert: "Insertar"
+            apply: "Aplicar"
+            findColumn: "Columna donde buscar"
+            showColumn: "Columna que mostrar"
+            savedBeforeLabel: "Guardado antes:"
+            signInFirst: "Inicia sesión para elegir un Notebase"
+            loadFailed: "No se pudieron cargar tus Notebases o sus campos"
+            retry: "Reintentar"
+            uses: "Este diseño usa:"
+            useLevel: "Lee tu nivel de $1"
+            useFind: "Lee el «$2» de estas palabras en «$1»"
+            useFindPlain: "Lee si «$1» tiene estas palabras"
+            useAdd: "Guarda en «$1» al pulsar"
+            useFollow: "Guarda como «$1» al pulsar"
+            useAnki: "Guarda en el mazo de Anki «$1» al pulsar"
+            useMaimemo: "Guarda en una libreta de Maimemo al pulsar"
+            useComputedRead: "Lee algo más que no se puede listar: el diseño compone el nombre de la función"
+            useComputedSave: "Guarda en otro lugar al pulsar, que no se puede listar: el diseño compone el nombre de la función"
+            notebaseMissing: "Lee y guarda · no se encuentra este Notebase"
+            notebaseMissingRead: "Lee · no se encuentra este Notebase"
+            notebaseMissingSave: "Guarda · no se encuentra este Notebase"
+            pickAgain: "Elegir de nuevo"
           title: Diseño
           description: Cómo se muestra el resultado en la ventana emergente. HTML con Liquid; los campos se rellenan a medida que llega la respuesta.
           reset: Restaurar predeterminado
@@ -1522,6 +1578,10 @@ options:
           fieldMemoryTipsDescription: "Formas de recordar el término: hasta 3 trucos, uno por línea, cada uno empieza con su técnica y dos puntos (p. ej., Formación: …); una cadena vacía si nada ayuda de verdad."
           fieldDifficulty: Dificultad
           fieldDifficultyDescription: Nivel de dificultad CEFR estimado A1, A2, B1, B2, C1 o C2.
+        sentenceAnalysisWords:
+          name: "Análisis de oraciones (con vocabulario)"
+          description: "Lista las palabras nuevas bajo la traducción; guárdalas una a una o todas juntas, donde guarde el Diccionario"
+          fieldWords: "Palabras"
         sentenceAnalysis:
           name: "Análisis de oraciones"
           description: "Marca una oración larga como un profesor: su núcleo, cada cláusula y lo que la hace difícil"
@@ -2496,6 +2556,7 @@ action:
   saveToNotebaseSaving: Guardando...
   saveToNotebaseSuccess: Guardado en Notebase
   saveToNotebaseFailed: No se pudo guardar en Notebase
+  saveToNotebaseNoAnswer: "El servidor no respondió. Puede que se haya guardado: inténtalo de nuevo."
   saveToNotebaseLoginRequired: Inicia sesión en readfrog.app para guardar en Notebase
   saveToNotebaseAccessDenied: Esta cuenta no puede acceder a la Notebase seleccionada
   saveToNotebaseLimitExceeded: Se requiere una mejora para guardar más notas de Notebase
@@ -2881,6 +2942,7 @@ connectedApps:
       emptyFieldDescription: "«$1» está vacío."
       rejectedMessage: "No se guardó. Maimemo dijo: $1"
       unknownWord: "El diccionario de Maimemo no tiene «$1»"
+      partlySaved: "$1 no se guardaron en Maimemo; el resto sí"
       notepadMissing: "No se puede guardar en la lista «$1»"
       notepadMissingDescription: "No se guardó. Puede que la hayan eliminado o que no esté en la cuenta de Maimemo conectada ahora. Elige otra en los ajustes."
   settings:
@@ -3114,3 +3176,24 @@ imageTranslation:
       title: "Ya no habrá botones en las imágenes de este sitio"
       description: "Actívalos de nuevo en Ajustes, en Páginas web. Con clic derecho en una imagen la puedes seguir traduciendo."
     inFrame: "Esta imagen está en una página dentro de la página y todavía no se puede traducir"
+layoutCalls:
+  save: "Guardar"
+  saved: "Guardado"
+  saveAllTo: "Guardar todo en $1"
+  savePickedTo: "Guardar lo seleccionado en $1"
+  withCount: "$1 · $2"
+  namedPlace: "«$1»"
+  unknownWord: "No está en el diccionario de Maimemo"
+  actionMissing: "No se encuentra la acción que sigue este diseño"
+  noFields: "Los campos del diseño no coinciden con los de esta acción"
+  invalidContent: "La columna no admite este contenido"
+  notSavedToNotebase: "$1 sin guardar en el Notebase"
+  previewSaved: "Ejemplo: lo que se guardó"
+  signIn:
+    title: "Inicia sesión para guardar en el Notebase"
+    description: "Después, pulsa Guardar otra vez."
+    action: "Iniciar sesión"
+  notebaseMissing:
+    title: "No se encuentra el Notebase donde guarda este diseño"
+    description: "No se guardó nada. Elige de nuevo un Notebase."
+    action: "Elegir de nuevo"

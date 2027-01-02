@@ -1289,6 +1289,62 @@ options:
           confirm: 삭제
           cancel: 취소
         layout:
+          calls:
+            menu: "기능"
+            menuSave: "저장 위치"
+            menuRead: "읽기"
+            fnFollowAction: "다른 액션과 같은 곳에 저장"
+            fnLevel: "언어 수준"
+            fnSavedBefore: "이전에 저장한 것"
+            maimemoHint: "notepad 뒤에 단어장 ID를 적으세요. 먼저 아무 액션의 '저장 위치'에서 단어장을 고르면 여기에 자동으로 채워집니다."
+            levelLabel: "내 수준:"
+            dialogAddTitle: "저장 버튼 삽입"
+            dialogFindTitle: "'이전에 저장한 것' 삽입"
+            repickTitle: "Notebase 다시 선택"
+            repickDescription: "이 레이아웃이 쓰는 Notebase가 내 계정에 없습니다. 내 Notebase를 고른 뒤 각 열을 맞춰 주세요."
+            saveWhat: "저장할 내용"
+            findWhat: "찾을 내용"
+            eachOf: "“$1”의 각 항목"
+            wholeResult: "결과 전체"
+            toNotebase: "저장할 Notebase"
+            inNotebase: "찾아볼 Notebase"
+            mapping: "필드 매핑"
+            mappingSummary: "저장 $1 · 저장 안 함 $2"
+            findSummary: "사용 $1 · 사용 안 함 $2"
+            notUsed: "사용 안 함"
+            itemContent: "각 항목의 내용"
+            resultContent: "결과의 내용"
+            layoutContent: "레이아웃이 저장하는 내용"
+            notebaseField: "Notebase 필드"
+            selection: "원문"
+            selectionExample: "선택한 텍스트"
+            markSaved: "이전에 저장한 것 표시"
+            markSavedDescription: "버튼 옆에 당시의 “$1”을(를) 보여 줍니다. 다시 저장할 수도 있습니다"
+            markSavedPlain: "버튼 옆에 표시합니다. 다시 저장할 수도 있습니다"
+            saveAll: "'모두 저장' 버튼 추가"
+            saveAllDescription: "목록 끝에 두고, 아직 저장하지 않은 것을 한 번에 저장합니다"
+            insert: "삽입"
+            apply: "적용"
+            findColumn: "찾을 열"
+            showColumn: "보여 줄 열"
+            savedBeforeLabel: "이전 저장:"
+            signInFirst: "Notebase를 고르려면 로그인하세요"
+            loadFailed: "Notebase 또는 그 필드를 불러오지 못했습니다"
+            retry: "다시 시도"
+            uses: "이 레이아웃이 사용하는 것:"
+            useLevel: "$1 수준 읽기"
+            useFind: "“$1”에서 이 단어들의 “$2” 읽기"
+            useFindPlain: "“$1”에 이 단어들이 있는지 읽기"
+            useAdd: "클릭하면 “$1”에 저장"
+            useFollow: "클릭하면 “$1”의 설정대로 저장"
+            useAnki: "클릭하면 Anki 덱 “$1”에 저장"
+            useMaimemo: "클릭하면 Maimemo 단어장에 저장"
+            useComputedRead: "다른 내용도 읽습니다. 레이아웃이 함수 이름을 조합하므로 여기에 표시할 수 없습니다"
+            useComputedSave: "클릭하면 다른 곳에도 저장합니다. 레이아웃이 함수 이름을 조합하므로 여기에 표시할 수 없습니다"
+            notebaseMissing: "읽기 및 저장 · 이 Notebase를 찾을 수 없습니다"
+            notebaseMissingRead: "읽기 · 이 Notebase를 찾을 수 없습니다"
+            notebaseMissingSave: "저장 · 이 Notebase를 찾을 수 없습니다"
+            pickAgain: "다시 선택"
           title: 레이아웃
           description: 팝업에서 결과가 표시되는 방식입니다. HTML과 Liquid로 작성하며, 응답이 스트리밍되는 동안 필드가 채워집니다.
           reset: 기본값으로 복원
@@ -1522,6 +1578,10 @@ options:
           fieldMemoryTipsDescription: "단어를 기억하는 방법: 최대 3개, 한 줄에 하나씩, 각각 기법 이름과 콜론으로 시작합니다(예: 단어 구성: …). 정말 도움이 되는 것이 없으면 빈 문자열."
           fieldDifficulty: "난이도"
           fieldDifficultyDescription: "추정 CEFR 난이도: A1, A2, B1, B2, C1 또는 C2."
+        sentenceAnalysisWords:
+          name: "문장 구조 분석 (단어 포함)"
+          description: "번역문 아래에 단어를 나열하고, 사전이 저장하는 곳에 하나씩 또는 한꺼번에 저장합니다"
+          fieldWords: "단어"
         sentenceAnalysis:
           name: "문장 구조 분석"
           description: "긴 문장을 선생님처럼 표시해 뼈대, 절, 어려운 부분을 한눈에 보여 줍니다"
@@ -2496,6 +2556,7 @@ action:
   saveToNotebaseSaving: 저장 중...
   saveToNotebaseSuccess: Notebase에 저장했습니다
   saveToNotebaseFailed: Notebase에 저장하지 못했습니다
+  saveToNotebaseNoAnswer: "서버가 응답하지 않습니다. 이미 저장되었을 수 있습니다. 다시 시도해 주세요."
   saveToNotebaseLoginRequired: Notebase에 저장하려면 readfrog.app에 로그인하세요
   saveToNotebaseAccessDenied: 이 계정은 선택한 Notebase에 접근할 수 없습니다
   saveToNotebaseLimitExceeded: 더 많은 Notebase 노트를 저장하려면 업그레이드가 필요합니다
@@ -2881,6 +2942,7 @@ connectedApps:
       emptyFieldDescription: "“$1”이(가) 비어 있습니다."
       rejectedMessage: "저장되지 않았습니다. Maimemo 메시지: $1"
       unknownWord: "Maimemo 사전에 “$1”이(가) 없습니다"
+      partlySaved: "$1개 단어는 Maimemo에 저장되지 않았습니다. 나머지는 저장되었습니다"
       notepadMissing: "단어장 “$1”에 저장할 수 없습니다"
       notepadMissingDescription: "저장되지 않았습니다. 삭제되었거나 지금 연결된 Maimemo 계정에 없는 단어장일 수 있습니다. 설정에서 다른 단어장을 고르세요."
   settings:
@@ -3114,3 +3176,24 @@ imageTranslation:
       title: "이 사이트의 이미지에는 버튼을 표시하지 않습니다"
       description: "설정의 '웹 페이지'에 있는 '이미지 번역'에서 다시 켤 수 있습니다. 이미지를 마우스 오른쪽 버튼으로 클릭하면 계속 번역할 수 있습니다."
     inFrame: "이 이미지는 페이지 안에 삽입된 다른 페이지에 있어 아직 번역할 수 없습니다"
+layoutCalls:
+  save: "저장"
+  saved: "저장됨"
+  saveAllTo: "$1에 모두 저장"
+  savePickedTo: "선택한 항목을 $1에 저장"
+  withCount: "$1 · $2개"
+  namedPlace: "“$1”"
+  unknownWord: "Maimemo 사전에 없음"
+  actionMissing: "이 레이아웃이 따르는 액션을 찾을 수 없습니다"
+  noFields: "레이아웃의 필드가 이 액션과 맞지 않습니다"
+  invalidContent: "이 열에는 이 내용을 저장할 수 없습니다"
+  notSavedToNotebase: "$1개를 Notebase에 저장하지 못했습니다"
+  previewSaved: "예시: 이전에 저장한 내용"
+  signIn:
+    title: "Notebase에 저장하려면 로그인하세요"
+    description: "로그인한 뒤 저장을 다시 누르세요."
+    action: "로그인"
+  notebaseMissing:
+    title: "이 레이아웃이 저장할 Notebase를 찾을 수 없습니다"
+    description: "저장되지 않았습니다. Notebase를 다시 선택하세요."
+    action: "다시 선택"

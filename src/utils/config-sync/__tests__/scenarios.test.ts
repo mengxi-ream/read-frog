@@ -3734,26 +3734,29 @@ describe("a parked record and later changes from elsewhere", () => {
 describe("fields whose value needs a newer format", () => {
   const AUDIO_LAYOUT = "{{ fields.word }} {% audio fields.word %}"
   const OLD_LAYOUT = "{{ fields.word }}"
-  /** Marks an AI action's layout that uses the `{% audio %}` tag as needing format 2. */
+  const NEXT_FORMAT = CONFIG_SYNC_FORMAT + 1
+  /** Marks an AI action's layout that uses the `{% audio %}` tag as needing the next format. */
   const markAudio = (kinds: SyncFormatContext["kinds"]) =>
     kinds.map((kind) =>
       kind.kind === "ai_action"
         ? {
             ...kind,
             minFormatOf: (field: string, value: unknown) =>
-              field === "layout" && typeof value === "string" && value.includes("{% audio") ? 2 : 1,
+              field === "layout" && typeof value === "string" && value.includes("{% audio")
+                ? NEXT_FORMAT
+                : 1,
           }
         : kind,
     )
-  /** A build of format 2, whose layouts may use a tag older builds render wrong. */
-  const FORMAT_2: SyncFormatContext = {
+  /** A build of the next format, whose layouts may use a tag this one renders wrong. */
+  const NEXT_BUILD: SyncFormatContext = {
     ...DEFAULT_FORMAT_CONTEXT,
-    format: 2,
+    format: NEXT_FORMAT,
     kinds: markAudio(DEFAULT_FORMAT_CONTEXT.kinds),
   }
 
   async function setUp() {
-    const newer = new Device("Newer", cloud, { context: FORMAT_2 })
+    const newer = new Device("Newer", cloud, { context: NEXT_BUILD })
     const older = new Device("Older", cloud)
     await withAction(newer, "x", "Explain")
     await settle(newer, older)
@@ -3780,10 +3783,10 @@ describe("fields whose value needs a newer format", () => {
     await newer.sync()
 
     expect(markedFields(pushedChanges(newer, "ai_action", "x", since).at(-1)!)).toEqual([
-      "layout:2",
+      `layout:${NEXT_FORMAT}`,
     ])
     expect(markedFields(pushedChanges(newer, "ai_action", "plain", since).at(-1)!)).toEqual([])
-    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(NEXT_FORMAT)
 
     await older.sync()
     expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
@@ -3832,7 +3835,7 @@ describe("fields whose value needs a newer format", () => {
     // A later change of the user's on the older device, to another action.
     await withAction(older, "made-here", "Made on the older device")
 
-    older.restart(FORMAT_2)
+    older.restart(NEXT_BUILD)
     const since = older.server().requests.length
     expect((await older.sync()).status).toBe("synced")
 
@@ -3865,11 +3868,11 @@ describe("fields whose value needs a newer format", () => {
       findAction(config, "x")!.layout = AUDIO_LAYOUT
     })
 
-    older.restart(FORMAT_2)
+    older.restart(NEXT_BUILD)
     const since = older.server().requests.length
     expect((await older.sync()).status).toBe("synced")
 
-    expect(isLockedRecord(older.state, "ai_action/x", FORMAT_2)).toBe(false)
+    expect(isLockedRecord(older.state, "ai_action/x", NEXT_BUILD)).toBe(false)
     expect(pushedKeys(older, since)).toEqual([])
   })
 
@@ -3882,7 +3885,7 @@ describe("fields whose value needs a newer format", () => {
     })
     await newer.sync()
 
-    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(NEXT_FORMAT)
     await older.sync()
     expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
     expect(findAction(older.config, "x")!.name).toBe("Explain")
@@ -3898,12 +3901,12 @@ describe("fields whose value needs a newer format", () => {
     await newer.sync()
     const change = pushedChanges(newer, "ai_action", "x", since).at(-1)!
     expect(change.baseRev).toBeUndefined()
-    expect(markedFields(change)).toEqual(["layout:2"])
-    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+    expect(markedFields(change)).toEqual([`layout:${NEXT_FORMAT}`])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(NEXT_FORMAT)
   })
 
   it("parks a record whose value is marked past this build's own format", async () => {
-    // A build of format 1 whose code marks a value 2 by mistake.
+    // A build that marks a value past its own format by mistake.
     const device = new Device("D", cloud, {
       context: { ...DEFAULT_FORMAT_CONTEXT, kinds: markAudio(DEFAULT_FORMAT_CONTEXT.kinds) },
     })

@@ -23,6 +23,7 @@ import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-ov
 import { patchSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
+import { layoutQueries } from "@/utils/layout-calls/queries"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { buildCustomActionOptionsRoute } from "@/utils/navigation"
@@ -43,14 +44,25 @@ import {
   getNotebaseDetailUrl,
   getPendingNotebaseSaveContext,
   getPendingNoteSaveAnalyticsSurface,
+  recoverCreatedNotebase,
   setPendingNotebaseSave,
 } from "@/utils/notebase/pending-save"
 import { orpc, orpcClient } from "@/utils/orpc/client"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { showNotebaseLimitExceededToast } from "./notebase-toasts"
-import { saveToNotebaseDialogAtom } from "./save-to-notebase-dialog-atom"
+import {
+  saveToNotebaseDialogAtom,
+  unsettledCreateKey,
+  unsettledCreates,
+} from "./save-to-notebase-dialog-atom"
 
 const log = createLogger("custom-action/save-to-notebase-dialog-host")
+
+// How long "Create and save" waits for each answer of the server. The dialog
+// cannot be closed while it saves, and nothing else ends a request in good
+// time: the background passes it on without a time limit. Past this, what
+// became of the save is not known.
+const SAVE_WAIT_MS = 30_000
 
 function getAccountFallback(account: SelectionToolbarCustomActionNotebaseAccount | undefined) {
   const label = formatNotebaseConnectedAccountLabel(account)
@@ -78,6 +90,13 @@ function ConnectedAccountDisplay({
       </Avatar>
       <span>{label}</span>
     </span>
+  )
+}
+
+/** The server said no, and why: the Notebase was not made, and asking again as it is will not help. */
+function isRefusedOutright(error: unknown) {
+  return (
+    isORPCUnauthorizedError(error) || isORPCForbiddenError(error) || isORPCValidationError(error)
   )
 }
 
@@ -167,19 +186,96 @@ export function SaveToNotebaseDialogHost() {
     },
     mutationFn: async ({
       pendingNotebaseSave: pendingCreateSave,
+      connectedAccount,
     }: {
       pendingNotebaseSave: PendingCreateNotebaseSave
       connectedAccount: SelectionToolbarCustomActionNotebaseAccount
     }) => {
-      await orpcClient.notebase.create(buildNotebaseCreateInputFromPending(pendingCreateSave), {
-        context: { analytics: getPendingNotebaseSaveContext(pendingCreateSave) },
+      const context = { analytics: getPendingNotebaseSaveContext(pendingCreateSave) }
+      const key = unsettledCreateKey(connectedAccount.id, pendingCreateSave.actionId)
+      // False once the wait is over: what the requests still answer after
+      // that changes nothing here, and the next try finds out by asking.
+      let isWaiting = true
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let stopWaiting!: (error: Error) => void
+      const noAnswer = new Promise<never>((_resolve, reject) => {
+        stopWaiting = reject
       })
-      return pendingCreateSave
+      const startWait = () => {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          isWaiting = false
+          // The server may have made it, or may yet: asked for again, it is found there.
+          unsettledCreates.set(key, pendingCreateSave)
+          stopWaiting(new Error(i18n.t("action.saveToNotebaseNoAnswer")))
+        }, SAVE_WAIT_MS)
+      }
+      // The wait is each request's own. After a lost answer the notes are
+      // asked for one at a time (createNotesOnce), and fifty of them on a slow
+      // connection take longer than one wait: a wait for the whole try would
+      // end every try, and the Notebase would never be linked to the action.
+      const answered = async <Answer,>(request: Promise<Answer>) => {
+        try {
+          return await request
+        } finally {
+          if (isWaiting) startWait()
+        }
+      }
+      const createAndSave = async () => {
+        try {
+          await answered(
+            orpcClient.notebase.create(buildNotebaseCreateInputFromPending(pendingCreateSave), {
+              context,
+            }),
+          )
+        } catch (error) {
+          // Refused outright, the Notebase was not made. Anything else may be
+          // the answer of a create that went through getting lost: now, or on
+          // the try before this one, which the server then calls a duplicate.
+          if (!isWaiting || isRefusedOutright(error)) throw error
+          unsettledCreates.set(key, pendingCreateSave)
+          const recovery = await recoverCreatedNotebase(
+            {
+              getSchema: (id) => answered(orpcClient.notebase.getSchema({ id })),
+              notes: {
+                create: (input) => answered(orpcClient.notebaseRow.create(input, { context })),
+                createMany: (input) =>
+                  answered(orpcClient.notebaseRow.createMany(input, { context })),
+              },
+            },
+            pendingCreateSave,
+          )
+          if (!isWaiting) throw error
+          if (recovery.notebase === "gone") unsettledCreates.delete(key)
+          if (recovery.notebase !== "found") throw error
+          if (recovery.error !== undefined) {
+            // The Notebase is there, and some of the notes are in: a card shows those as saved.
+            layoutQueries.noteSaved(
+              pendingCreateSave.notebaseId,
+              pendingCreateSave.rows.slice(0, recovery.saved).map((row) => row.id),
+            )
+            throw recovery.error
+          }
+        }
+        if (isWaiting) unsettledCreates.delete(key)
+        return pendingCreateSave
+      }
+
+      startWait()
+      try {
+        return await Promise.race([createAndSave(), noAnswer])
+      } finally {
+        clearTimeout(timer)
+      }
     },
     onSuccess: async (createdPendingSave, variables) => {
       // Reported before the config write: the notes are on the server now, and
       // a write that fails below reaches onError, which must not undo that.
       trackCreateAndSaveCompleted(createdPendingSave)
+      layoutQueries.noteSaved(
+        createdPendingSave.notebaseId,
+        createdPendingSave.rows.map((row) => row.id),
+      )
       // The new notebase and its cards join the combined review's count.
       void queryClient.invalidateQueries({ queryKey: orpc.notebase.list.key() })
       void queryClient.invalidateQueries({
@@ -352,7 +448,9 @@ export function SaveToNotebaseDialogHost() {
     <Dialog
       open={dialogState.open}
       onOpenChange={(open) => {
-        if (!open) {
+        // Not while it saves (SAVE_WAIT_MS at most): closed then, the card
+        // that asked would never hear that its notes went in.
+        if (!open && !isCreateFlowBusy) {
           trackLeftWithoutSaving()
           closeDialog()
         }

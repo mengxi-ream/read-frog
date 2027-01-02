@@ -25,6 +25,7 @@ import { getEffectiveSaveDestination } from "@/utils/connected-apps/action-setti
 import { getConnectedAppPlace, saveResultsToConnectedApp } from "@/utils/connected-apps/save"
 import { getBuiltInDictionaryAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
+import { layoutQueries } from "@/utils/layout-calls/queries"
 import { createLimiter } from "@/utils/limiter"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
@@ -163,7 +164,10 @@ class NotebaseDestination implements NoteDestination {
       if (!isInNewNotebase) await this.addNote(word, answer)
     } catch (error) {
       // The note has the word's id: it is there from a save whose answer got lost.
-      if (isORPCPublicAppError(error, "RESOURCE_ALREADY_EXISTS")) return
+      if (isORPCPublicAppError(error, "RESOURCE_ALREADY_EXISTS")) {
+        if (this.linked) this.tellCards(this.linked.action.notebaseConnection.notebaseId, word)
+        return
+      }
       // Deleted meanwhile: the next word finds that out, and makes a new one.
       if (isORPCNotFoundError(error)) this.linked = null
       throw toNotebaseError(error)
@@ -174,11 +178,17 @@ class NotebaseDestination implements NoteDestination {
     return getBuiltInDictionaryAction(this.store.get(configFieldsAtomMap.selectionToolbar))
   }
 
+  /** A card on the page may have looked the Notebase up: it asks again (queries.ts). */
+  private tellCards(notebaseId: string, word: PageWord) {
+    layoutQueries.noteSaved(notebaseId, [word.id])
+  }
+
   private async addNote(word: PageWord, answer: DictionaryAnswer) {
     const { action, schema } = this.linked!
+    const { notebaseId } = action.notebaseConnection
     await orpcClient.notebaseRow.create(
       {
-        notebaseId: action.notebaseConnection.notebaseId,
+        notebaseId,
         data: {
           id: word.id,
           cells: buildNotebaseRowCells(action, schema, answer).cells,
@@ -187,6 +197,7 @@ class NotebaseDestination implements NoteDestination {
       },
       { context: SAVE_CONTEXT },
     )
+    this.tellCards(notebaseId, word)
   }
 
   /** Whether it made one, with this word's note in it. */
@@ -207,6 +218,7 @@ class NotebaseDestination implements NoteDestination {
     await orpcClient.notebase.create(buildNotebaseCreateInputFromPending(pending), {
       context: SAVE_CONTEXT,
     })
+    this.tellCards(pending.notebaseId, word)
     this.madeNotebase = true
     this.place = pending.actionName
     // The next word opens it by this link, as one of another request does.

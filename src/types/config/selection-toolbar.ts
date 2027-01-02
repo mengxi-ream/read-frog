@@ -1,5 +1,9 @@
 import { HostedAiOutputFieldTypeSchema } from "@read-frog/api-contract"
-import { LEGACY_BUILT_IN_AI_PROVIDER_ID, storedProviderIdSchema } from "@read-frog/providers"
+import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  LEGACY_BUILT_IN_AI_PROVIDER_ID,
+  storedProviderIdSchema,
+} from "@read-frog/providers"
 import { z } from "zod"
 import { isBuiltInActionId } from "@/utils/constants/custom-action"
 import {
@@ -116,6 +120,12 @@ export const selectionToolbarBuiltInActionsSchema = z.object({
   sentenceAnalysis: selectionToolbarBuiltInActionStateSchema.default(() => ({
     enabled: true,
     providerId: LEGACY_BUILT_IN_AI_PROVIDER_ID,
+  })),
+  // For the same reason, for a config stored before v168. Off, as the action
+  // is until the reader turns it on.
+  sentenceAnalysisWords: selectionToolbarBuiltInActionStateSchema.default(() => ({
+    enabled: false,
+    providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
   })),
   // For the same reason as above. Off: a config stored before v105 has not
   // been through v106 either, which turns it on and unpins it, so it must not

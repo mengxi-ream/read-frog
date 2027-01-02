@@ -1,5 +1,6 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { LayoutStatus } from "@read-frog/layout-engine/contract"
+import type { LayoutCallsOptions } from "@read-frog/layout-engine/dom"
 import type { ReactNode } from "react"
 import type { SourceTextEdit } from "@/components/ui/selection-popover/source-text-edit"
 import type { SurfaceByFeature } from "@/types/analytics"
@@ -32,6 +33,8 @@ interface CustomActionContentProps {
   autoplay?: boolean
   /** Shown in the card's place while the reader edits what will be saved. */
   noteEditor?: ReactNode
+  /** Runs the functions the action's layout calls. */
+  calls?: LayoutCallsOptions
 }
 
 export function CustomActionContent({
@@ -44,6 +47,7 @@ export function CustomActionContent({
   thinking,
   speakSurface,
   noteEditor,
+  calls,
   showSource = true,
   autoplay = true,
 }: CustomActionContentProps) {
@@ -84,6 +88,7 @@ export function CustomActionContent({
                 theme={theme}
                 speakSurface={speakSurface}
                 autoplay={autoplay}
+                calls={calls}
                 onRenderInfo={(info) => setLayoutFellBack(info.fellBack)}
               />
             </div>

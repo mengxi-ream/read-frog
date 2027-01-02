@@ -281,16 +281,16 @@ export async function createMaimemoNotepad(
 }
 
 /**
- * The spellings Maimemo knows for `words`, in order. Its lookup is
+ * The spelling Maimemo knows for each of `words`, in order. Its lookup is
  * case-sensitive, so a word capitalized at the start of a sentence is looked
- * up in lowercase too; the exact spelling wins. A word it knows in neither
- * way is rejected.
+ * up in lowercase too; the exact spelling wins. Null for a word it knows in
+ * neither way.
  */
 async function resolveSpellings(
   deps: ConnectedAppRequestDeps,
   access: MaimemoAccess,
   words: readonly string[],
-): Promise<string[]> {
+): Promise<Array<string | null>> {
   const spellings = [...new Set(words.flatMap((word) => [word, word.toLowerCase()]))]
   const data = await callMaimemo(deps, access, "POST", "/memo/vocabulary/query", { spellings })
   const known = new Set(
@@ -299,15 +299,8 @@ async function resolveSpellings(
       .filter((spelling) => spelling !== null),
   )
   return words.map((word) => {
-    const spelling = known.has(word)
-      ? word
-      : known.has(word.toLowerCase())
-        ? word.toLowerCase()
-        : null
-    if (spelling === null) {
-      throw new ConnectedAppRequestError({ kind: "rejected", reason: "unknown_word", word })
-    }
-    return spelling
+    if (known.has(word)) return word
+    return known.has(word.toLowerCase()) ? word.toLowerCase() : null
   })
 }
 
@@ -361,6 +354,9 @@ async function readNotepad(
  * at a time. The word lookup and the read go out together; when both fail,
  * the lookup's failure is the one told, as it says whether Maimemo takes
  * Read Frog's calls at all.
+ *
+ * A word Maimemo's dictionary lacks is left out and the rest are saved; the
+ * result says which. Only when it has none of them does the save fail.
  */
 export async function saveMaimemoWords(
   deps: ConnectedAppRequestDeps,
@@ -373,15 +369,32 @@ export async function saveMaimemoWords(
     readNotepad(deps, access, payload.notepadId),
   ])
   if (lookup.status === "rejected") throw lookup.reason
+  const unknown = lookup.value.flatMap((spelling, index) => (spelling === null ? [index] : []))
+  const unknownWord: ConnectedAppError = {
+    kind: "rejected",
+    reason: "unknown_word",
+    word: payload.words[unknown[0] ?? 0],
+  }
+  if (unknown.length === payload.words.length) throw new ConnectedAppRequestError(unknownWord)
   if (read.status === "rejected") throw read.reason
-  const spellings = [...new Set(lookup.value)]
+  const spellings = [...new Set(lookup.value.filter((spelling) => spelling !== null))]
   const notepad = read.value
 
   const listed = new Set(
     notepad.list.flatMap((item) => (item.type === "WORD" && item.word ? [item.word] : [])),
   )
   const added = spellings.filter((spelling) => !listed.has(spelling))
-  const found = { duplicates: spellings.length - added.length, notepadTitle: notepad.title }
+  const found = {
+    duplicates: spellings.length - added.length,
+    notepadTitle: notepad.title,
+    ...(unknown.length > 0 && {
+      notSaved: {
+        noteIndexes: unknown,
+        words: [...new Set(unknown.flatMap((index) => payload.words[index] ?? []))],
+        error: unknownWord,
+      },
+    }),
+  }
   if (added.length === 0) return { ok: true, saved: 0, ...found }
 
   const answer = await requestMaimemo(

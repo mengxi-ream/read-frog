@@ -27,11 +27,14 @@ import {
   BUILT_IN_DICTIONARY_ACTION_ID,
   BUILT_IN_IMPROVE_WRITING_ACTION_ID,
   BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+  BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID,
 } from "./custom-action"
 import {
+  buildSentenceAnalysisWordsActionLayout,
   createDictionaryDefinition,
   createImproveWritingDefinition,
   createSentenceAnalysisDefinition,
+  createSentenceAnalysisWordsDefinition,
 } from "./custom-action-templates"
 import { DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY } from "./difficult-words"
 import { DEFAULT_GLOSSARY_CONFIG } from "./glossary"
@@ -85,21 +88,22 @@ export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 167
+export const CONFIG_SCHEMA_VERSION = 168
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
 
 type OutputSchema = SelectionToolbarCustomActionOutputField[]
 
-// A built-in action's card, rebuilt only when its fields' ids change: it is
-// resolved on every read of the action. Cards place fields by id and hold no
-// words of their own (the sentence analysis card's come from ctx), so nothing
-// else about the language or the names goes into one.
+// A built-in action's card, rebuilt only when its fields' ids or names change:
+// it is resolved on every read of the action. Cards place fields by id and
+// hold no words of their own (the sentence analysis card's come from ctx); the
+// word list alone names its field, so nothing else about the language goes
+// into one.
 function memoizeBuiltInLayout(build: (outputSchema: OutputSchema) => string | null) {
   let memo: { key: string; layout: string } | null = null
   return (outputSchema: OutputSchema): string => {
-    const key = JSON.stringify(outputSchema.map((field) => field.id))
+    const key = JSON.stringify(outputSchema.map((field) => [field.id, field.name]))
     if (memo?.key !== key) memo = { key, layout: build(outputSchema) ?? DEFAULT_LAYOUT }
     return memo.layout
   }
@@ -107,6 +111,9 @@ function memoizeBuiltInLayout(build: (outputSchema: OutputSchema) => string | nu
 
 const getBuiltInDictionaryLayout = memoizeBuiltInLayout(buildDictionaryActionLayout)
 const getBuiltInSentenceAnalysisLayout = memoizeBuiltInLayout(buildSentenceAnalysisActionLayout)
+const getBuiltInSentenceAnalysisWordsLayout = memoizeBuiltInLayout(
+  buildSentenceAnalysisWordsActionLayout,
+)
 const getBuiltInImproveWritingLayout = memoizeBuiltInLayout(buildImproveWritingActionLayout)
 
 /**
@@ -151,6 +158,26 @@ export function createDefaultSentenceAnalysisAction(): SelectionToolbarCustomAct
     id: BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
     outputSchema,
     layout: getBuiltInSentenceAnalysisLayout(outputSchema),
+  }
+}
+
+/**
+ * The code-owned Sentence Analysis (with Vocabulary), built like Sentence
+ * Analysis, from the preset its template offers. It starts turned off
+ * (`isBuiltInActionOnByDefault`).
+ */
+export function createDefaultSentenceAnalysisWordsAction(): SelectionToolbarCustomAction {
+  const action = createSentenceAnalysisWordsDefinition(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
+  const outputSchema = action.outputSchema.map((field) => ({
+    ...field,
+    id: `default-${field.id}`,
+  }))
+  return {
+    ...action,
+    id: BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID,
+    enabled: false,
+    outputSchema,
+    layout: getBuiltInSentenceAnalysisWordsLayout(outputSchema),
   }
 }
 
@@ -277,6 +304,10 @@ export const DEFAULT_CONFIG: Config = {
         enabled: true,
         providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
         shortcut: BUILT_IN_ACTION_DEFAULT_SHORTCUTS[BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID],
+      },
+      sentenceAnalysisWords: {
+        enabled: false,
+        providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
       },
       improveWriting: {
         enabled: true,
@@ -458,6 +489,10 @@ export function buildFreshDefaultConfig(): Config {
         },
         sentenceAnalysis: {
           enabled: true,
+          providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+        },
+        sentenceAnalysisWords: {
+          enabled: false,
           providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
         },
         improveWriting: {

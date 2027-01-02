@@ -23,6 +23,7 @@ const FACTORY = [
   "speak",
   "default-dictionary",
   "default-sentence-analysis",
+  "default-sentence-analysis-with-words",
   "default-improve-writing",
 ]
 
@@ -96,8 +97,8 @@ describe("a device's first sync", () => {
       "translate",
       ...FACTORY.slice(2),
     ])
-    expect(orderOf(a).slice(0, 5)).toEqual(["speak", "translate", ...FACTORY.slice(2)])
-    expect(orderOf(b).slice(0, 5)).toEqual(orderOf(a).slice(0, 5))
+    expect(orderOf(a).slice(0, FACTORY.length)).toEqual(["speak", "translate", ...FACTORY.slice(2)])
+    expect(orderOf(b).slice(0, FACTORY.length)).toEqual(orderOf(a).slice(0, FACTORY.length))
     expect(a.backups).toContainEqual(before)
 
     const since = a.server().requests.length

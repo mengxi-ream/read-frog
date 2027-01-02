@@ -5,6 +5,7 @@ import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
+import { layoutQueries, vocabProfilesQuery } from "@/utils/layout-calls/queries"
 import { DifficultWords } from "../index"
 
 const mocks = vi.hoisted(() => ({
@@ -153,6 +154,33 @@ describe("DifficultWords", () => {
     })
     expect(difficultWordsTab.getState().enabled).toBe(false)
     expect(mocks.keys).toEqual(new Set())
+    unmount()
+  })
+
+  // A layout's cards show the reader's level (the vocab.profile function),
+  // whether the page is marking or not.
+  it("has the page's cards read the levels again once one is set, or a language is no longer learned", async () => {
+    const load = vi.fn<() => Promise<string>>(async () => "levels")
+    const read = () =>
+      layoutQueries.client.query({ ...vocabProfilesQuery("reader"), queryFn: load })
+    const told = (data: unknown) => mocks.handlers.get("difficultWordsThresholdChanged")!({ data })
+    const { unmount } = render(marking(createStore()))
+    await read()
+
+    // A threshold an answer moved: the levels are as they were.
+    told({ kind: "versions", versions: [{ lang: "en", v: 2 }] })
+    await read()
+    expect(load).toHaveBeenCalledTimes(1)
+
+    told({ kind: "level", lang: "en", v: 3 })
+    await read()
+    expect(load).toHaveBeenCalledTimes(2)
+
+    told({ kind: "notLearning", lang: "en", skipped: true })
+    await read()
+    told({ kind: "notLearning", lang: "en", skipped: false })
+    await read()
+    expect(load).toHaveBeenCalledTimes(4)
     unmount()
   })
 

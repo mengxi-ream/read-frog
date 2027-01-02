@@ -14,11 +14,11 @@ import {
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
-import { buildDictionaryCard, isAnnotationField } from "@/utils/layout-host/slots"
+import { buildDictionaryCard, isAnnotationField, isCardJsonField } from "@/utils/layout-host/slots"
 import {
   CARD_PLACES,
   describeCard,
-  drawsMarks,
+  drawsJson,
   findMarkedCard,
   isNamedIn,
   MARKED_CARDS,
@@ -397,9 +397,10 @@ function buildCard(
       problems.push(`card: there is no part named ${quote(name)} for \`${place}\`.`)
       continue
     }
-    if (isAnnotationField(field)) {
+    if (isCardJsonField(field)) {
+      const held = isAnnotationField(field) ? "marks" : "list of words"
       problems.push(
-        `card: ${quote(field.name)} is the JSON of a card's marks, which \`${place}\` can't show. Name another part.`,
+        `card: ${quote(field.name)} is the JSON of a card's ${held}, which \`${place}\` can't show. Name another part.`,
       )
       continue
     }
@@ -549,13 +550,14 @@ export function applyActionDraft(
   const parts = changeParts(base.outputSchema, records(args.parts), history, problems)
   const { layout, fields } = changeLook(base, args, parts, history, problems)
 
-  // Marks are JSON, which any other card would show as it is: they go with the
-  // card that drew them. Where the user had them in a list before, they stay.
+  // Marks and a list of words are JSON, which any other card would show as it
+  // is: they go with the card that drew them. Where the user had them in a
+  // list before, they stay.
   const dropped = fields.filter(
     (field) =>
-      isAnnotationField(field) &&
-      !drawsMarks(layout, field.id) &&
-      (drawsMarks(base.layout, field.id) || !base.outputSchema.some(({ id }) => id === field.id)),
+      isCardJsonField(field) &&
+      !drawsJson(layout, field.id) &&
+      (drawsJson(base.layout, field.id) || !base.outputSchema.some(({ id }) => id === field.id)),
   )
   const outputSchema = fields.filter((field) => !dropped.includes(field))
   if (getModelOutputFields(outputSchema).length === 0) {

@@ -15,6 +15,7 @@ import {
 import { dequal } from "dequal"
 import { useAtomValue } from "jotai"
 import { useEffect, useMemo, useState } from "react"
+import { useLayoutCalls } from "@/components/custom-action/layout-calls/use-layout-calls"
 import { LanguageCombobox } from "@/components/language-combobox"
 import { getTargetLanguageItems } from "@/components/language-combobox-options"
 import { CustomActionLayoutView } from "@/components/layout-host/custom-action-layout-view"
@@ -297,6 +298,12 @@ export function LayoutPreview({
   const theme = pickedTheme ?? appTheme
   const [replayFrame, setReplayFrame] = useState<number | null>(null)
   const [renderInfo, setRenderInfo] = useState<CustomActionLayoutRenderInfo | null>(null)
+  const calls = useLayoutCalls({
+    actionId: "",
+    surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+    getNoteOrigin: () => null,
+    preview: true,
+  })
 
   // A new sample is written for the reader's target language, like the answers the
   // popup shows; saved sample data keeps the language it was written for.
@@ -380,6 +387,7 @@ export function LayoutPreview({
               status={status}
               theme={theme}
               speakSurface={ANALYTICS_SURFACE.TTS_SETTINGS}
+              calls={calls}
               onRenderInfo={setRenderInfo}
             />
           </div>

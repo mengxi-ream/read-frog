@@ -27,6 +27,16 @@ vi.mock("@/utils/host/translate/ui/style-injector", async (importOriginal) => ({
   ensureSubtitlesCustomCSS: async () => {},
 }))
 
+// The AI action cards measure whether a name is cut short, which jsdom has nothing for.
+vi.stubGlobal(
+  "ResizeObserver",
+  class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+)
+
 const SEARCHABLE_KEYS = new Set(
   SEARCH_ITEMS.flatMap((item) => [item.titleKey, item.pageKey, item.sectionKey]),
 )

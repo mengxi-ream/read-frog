@@ -1289,6 +1289,62 @@ options:
           confirm: Xóa
           cancel: Hủy
         layout:
+          calls:
+            menu: "Chức năng"
+            menuSave: "Lưu vào"
+            menuRead: "Đọc"
+            fnFollowAction: "Lưu như một lệnh khác"
+            fnLevel: "Trình độ ngôn ngữ"
+            fnSavedBefore: "Đã lưu trước đây"
+            maimemoHint: "Điền ID sổ từ sau notepad. Hãy chọn trước một sổ từ cho bất kỳ lệnh nào trong “Lưu vào”, ID sẽ được điền sẵn ở đây."
+            levelLabel: "Trình độ của bạn:"
+            dialogAddTitle: "Chèn nút lưu"
+            dialogFindTitle: "Chèn “đã lưu trước đây”"
+            repickTitle: "Chọn lại Notebase"
+            repickDescription: "Bố cục này dùng một Notebase không có trong tài khoản của bạn. Hãy chọn một Notebase của bạn rồi ghép từng cột."
+            saveWhat: "Lưu gì"
+            findWhat: "Tra gì"
+            eachOf: "Từng mục của “$1”"
+            wholeResult: "Toàn bộ kết quả"
+            toNotebase: "Lưu vào Notebase"
+            inNotebase: "Tra trong Notebase"
+            mapping: "Ánh xạ trường"
+            mappingSummary: "Lưu $1 · Không lưu $2"
+            findSummary: "Dùng $1 · Không dùng $2"
+            notUsed: "Không dùng"
+            itemContent: "Nội dung trong mỗi mục"
+            resultContent: "Nội dung trong kết quả"
+            layoutContent: "Nội dung bố cục lưu"
+            notebaseField: "Trường của Notebase"
+            selection: "Nguyên văn"
+            selectionExample: "văn bản đã chọn"
+            markSaved: "Đánh dấu mục đã lưu trước đây"
+            markSavedDescription: "Hiển thị “$1” lúc lưu, ở cạnh nút; vẫn có thể lưu lại"
+            markSavedPlain: "Ghi chú ở cạnh nút; vẫn có thể lưu lại"
+            saveAll: "Thêm nút “Lưu tất cả”"
+            saveAllDescription: "Đặt cuối danh sách: lưu một lần mọi mục chưa lưu"
+            insert: "Chèn"
+            apply: "Áp dụng"
+            findColumn: "Cột để tra"
+            showColumn: "Cột để hiển thị"
+            savedBeforeLabel: "Đã lưu trước đây:"
+            signInFirst: "Đăng nhập để chọn Notebase"
+            loadFailed: "Không tải được Notebase của bạn hoặc các trường của chúng"
+            retry: "Thử lại"
+            uses: "Bố cục này sẽ dùng:"
+            useLevel: "Đọc trình độ $1 của bạn"
+            useFind: "Đọc “$2” của các từ này trong “$1”"
+            useFindPlain: "Đọc xem “$1” có các từ này không"
+            useAdd: "Bấm để lưu vào “$1”"
+            useFollow: "Bấm để lưu theo cài đặt của “$1”"
+            useAnki: "Bấm để lưu vào bộ thẻ Anki “$1”"
+            useMaimemo: "Bấm để lưu vào sổ từ Maimemo"
+            useComputedRead: "Còn đọc nội dung khác, không liệt kê được ở đây: bố cục tự ghép tên hàm"
+            useComputedSave: "Bấm còn lưu vào nơi khác, không liệt kê được ở đây: bố cục tự ghép tên hàm"
+            notebaseMissing: "Đọc và lưu · không tìm thấy Notebase này"
+            notebaseMissingRead: "Đọc · không tìm thấy Notebase này"
+            notebaseMissingSave: "Lưu · không tìm thấy Notebase này"
+            pickAgain: "Chọn lại"
           title: Bố cục
           description: Cách kết quả hiển thị trong cửa sổ bật lên. HTML kèm Liquid; các trường được điền dần khi câu trả lời được truyền về.
           reset: Khôi phục mặc định
@@ -1522,6 +1578,10 @@ options:
           fieldMemoryTipsDescription: "Cách ghi nhớ từ: tối đa 3 mẹo, mỗi mẹo một dòng, mỗi dòng bắt đầu bằng tên kỹ thuật và dấu hai chấm (ví dụ: Cấu tạo từ: …); chuỗi rỗng nếu không có gì thật sự hữu ích."
           fieldDifficulty: "Độ khó"
           fieldDifficultyDescription: "Cấp độ khó CEFR ước tính: A1, A2, B1, B2, C1 hoặc C2."
+        sentenceAnalysisWords:
+          name: "Phân tích câu (kèm từ mới)"
+          description: "Liệt kê từ mới dưới bản dịch; lưu từng từ hoặc tất cả vào nơi Từ điển lưu"
+          fieldWords: "Từ mới"
         sentenceAnalysis:
           name: "Phân tích câu"
           description: "Đánh dấu câu dài như giáo viên: nòng cốt, từng mệnh đề và chỗ khó"
@@ -2496,6 +2556,7 @@ action:
   saveToNotebaseSaving: Đang lưu...
   saveToNotebaseSuccess: Đã lưu vào Notebase
   saveToNotebaseFailed: Không thể lưu vào Notebase
+  saveToNotebaseNoAnswer: "Máy chủ không phản hồi. Có thể đã lưu rồi: hãy thử lại."
   saveToNotebaseLoginRequired: Hãy đăng nhập trên readfrog.app để lưu vào Notebase
   saveToNotebaseAccessDenied: Tài khoản này không thể truy cập Notebase đã chọn
   saveToNotebaseLimitExceeded: Cần nâng cấp để lưu thêm ghi chú Notebase
@@ -2881,6 +2942,7 @@ connectedApps:
       emptyFieldDescription: "“$1” đang trống."
       rejectedMessage: "Chưa lưu được. Maimemo trả lời: $1"
       unknownWord: "Từ điển Maimemo không có “$1”"
+      partlySaved: "$1 từ chưa lưu vào Maimemo; số còn lại đã lưu"
       notepadMissing: "Không lưu được vào sổ từ “$1”"
       notepadMissingDescription: "Chưa lưu. Sổ từ có thể đã bị xóa, hoặc không có trong tài khoản Maimemo đang kết nối. Hãy chọn sổ khác trong cài đặt."
   settings:
@@ -3114,3 +3176,24 @@ imageTranslation:
       title: "Ảnh trên trang web này sẽ không còn hiện nút"
       description: "Bật lại trong Cài đặt, mục Trang web. Bạn vẫn dịch được ảnh bằng cách nhấp chuột phải."
     inFrame: "Ảnh này nằm trong một trang được nhúng vào trang web nên chưa dịch được"
+layoutCalls:
+  save: "Lưu"
+  saved: "Đã lưu"
+  saveAllTo: "Lưu tất cả vào $1"
+  savePickedTo: "Lưu mục đã chọn vào $1"
+  withCount: "$1 · $2"
+  namedPlace: "“$1”"
+  unknownWord: "Không có trong từ điển Maimemo"
+  actionMissing: "Không tìm thấy lệnh mà bố cục này lưu theo"
+  noFields: "Các trường trong bố cục không khớp với lệnh này"
+  invalidContent: "Cột không nhận nội dung này"
+  notSavedToNotebase: "$1 mục chưa lưu vào Notebase"
+  previewSaved: "Ví dụ: nội dung đã lưu"
+  signIn:
+    title: "Đăng nhập để lưu vào Notebase"
+    description: "Sau đó bấm Lưu lần nữa."
+    action: "Đăng nhập"
+  notebaseMissing:
+    title: "Không tìm thấy Notebase mà bố cục này lưu vào"
+    description: "Chưa lưu gì. Hãy chọn lại một Notebase."
+    action: "Chọn lại"

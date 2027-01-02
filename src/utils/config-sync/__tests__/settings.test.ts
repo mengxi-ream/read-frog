@@ -489,10 +489,11 @@ describe("a setting's value from the cloud", () => {
     expect(landed.taken).toBe(true)
     expect(landed.config.selectionToolbar.order).toEqual([
       "speak",
-      "translate",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
+      "translate",
     ])
     expect(configSchema.parse(landed.config).selectionToolbar.order).toEqual(
       landed.config.selectionToolbar.order,

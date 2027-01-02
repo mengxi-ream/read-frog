@@ -205,6 +205,11 @@ function rejectedText(app: ConnectedAppId, error: ConnectedAppError) {
   }
 }
 
+/** A failed save in the reader's words: what happened, and what to do about it. */
+export function getConnectedAppErrorText(app: ConnectedAppId, error: ConnectedAppError) {
+  return errorText(app, error)
+}
+
 function errorText(app: ConnectedAppId, error: ConnectedAppError) {
   if (error.kind === "unavailable") return unavailableText(app, error)
   if (error.kind === "needs_setup") {
@@ -279,22 +284,28 @@ export function showConnectedAppFailedToast(
 }
 
 /**
- * After a save to Anki that went in for some notes, or found them there
- * already, but not for all: says how many didn't, and why. The actions given
- * here are for those notes only, so none ends up saved twice.
+ * After a save that went in for some notes, or found them there already, but
+ * not for all: says how many didn't, and why. For Maimemo the why is the
+ * words its dictionary lacks (`words`). The actions given here are for those
+ * notes only, so none ends up saved twice.
  */
-export function showAnkiPartlySavedToast(
+export function showPartlySavedToast(
+  app: ConnectedAppId,
   notSavedCount: number,
   error: ConnectedAppError,
   actions: ConnectedAppToastActions,
+  words: readonly string[] = [],
 ) {
   addToastWithButtons(
     "warning",
     {
-      title: i18n.t("connectedApps.toast.anki.partlySaved", [String(notSavedCount)]),
-      description: errorText("anki", error).description,
+      title: i18n.t(`connectedApps.toast.${app}.partlySaved`, [String(notSavedCount)]),
+      description:
+        app === "maimemo" && error.reason === "unknown_word"
+          ? i18n.t("connectedApps.toast.maimemo.unknownWord", [formatUiList(words)])
+          : errorText(app, error).description,
     },
-    errorButtons("anki", error, actions),
+    errorButtons(app, error, actions),
   )
 }
 

@@ -27,8 +27,10 @@ import { cn } from "@/utils/styles/utils"
 import {
   layoutLengthLimit,
   liquidLayoutFieldPills,
+  liquidLayoutIdPills,
   liquidLayoutLanguage,
   liquidLayoutLinter,
+  refreshLayoutIdPills,
 } from "./liquid-code-editor-extensions"
 
 export type { LiquidEditorField } from "./liquid-code-editor-extensions"
@@ -56,6 +58,11 @@ interface LiquidCodeEditorProps {
   /** Rejected edit: it would have taken the text past `maxLength`. */
   onTooLong?: () => void
   fields: readonly LiquidEditorField[]
+  /**
+   * Names for the ids the layout spells (a Notebase's, a column's): each id
+   * with one shows as a pill with that name.
+   */
+  idNames?: ReadonlyMap<string, string>
   maxLength: number
   readOnly?: boolean
   hasError?: boolean
@@ -69,6 +76,7 @@ interface LiquidCodeEditorProps {
 
 interface EditorBridge {
   fields: readonly LiquidEditorField[]
+  idNames: ReadonlyMap<string, string>
   onChange?: (value: string) => void
   onCompositionStart?: () => void
   onCompositionEnd?: (value: string) => void
@@ -94,6 +102,7 @@ function createEditorExtensions(
     liquidLayoutLinter({ getFields, maxLength: options.maxLength }),
     lintGutter(),
     liquidLayoutFieldPills(getFields),
+    liquidLayoutIdPills(() => bridge.current.idNames),
     layoutLengthLimit(options.maxLength, () => bridge.current.onTooLong?.()),
     EditorView.lineWrapping,
     // IME: autosave waits for the composition to end. The DOM events are the
@@ -132,6 +141,8 @@ const READ_ONLY_SETUP = {
   highlightActiveLine: false,
 }
 
+const NO_ID_NAMES: ReadonlyMap<string, string> = new Map()
+
 export function LiquidCodeEditor({
   value,
   onChange,
@@ -140,6 +151,7 @@ export function LiquidCodeEditor({
   onCompositionEnd,
   onTooLong,
   fields,
+  idNames = NO_ID_NAMES,
   maxLength,
   readOnly = false,
   hasError,
@@ -157,6 +169,7 @@ export function LiquidCodeEditor({
   // ref, so a re-render never reconfigures (and re-lints) the editor.
   const latest = useRef<EditorBridge>({
     fields,
+    idNames,
     onChange,
     onCompositionStart,
     onCompositionEnd,
@@ -166,6 +179,7 @@ export function LiquidCodeEditor({
   useLayoutEffect(() => {
     Object.assign(latest.current, {
       fields,
+      idNames,
       onChange,
       onCompositionStart,
       onCompositionEnd,
@@ -189,6 +203,12 @@ export function LiquidCodeEditor({
     forceLinting(view)
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the key is a refresh trigger, not a value the effect reads
   }, [fieldKey])
+
+  useEffect(() => {
+    const view = editorRef.current?.view
+    if (view) refreshLayoutIdPills(view)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the names are a refresh trigger: the pills read them through the bridge
+  }, [idNames])
 
   useImperativeHandle(
     handleRef,

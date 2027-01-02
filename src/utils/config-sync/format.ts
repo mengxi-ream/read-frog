@@ -21,16 +21,20 @@ import {
   BUILT_IN_ACTION_DEFAULT_SHORTCUTS,
   BUILT_IN_ACTION_KEYS,
   isBuiltInActionId,
+  isBuiltInActionOnByDefault,
 } from "@/utils/constants/custom-action"
+import { layoutUsesCalls } from "@/utils/layout-calls/detect"
 import { defaultProviderDescriptions } from "./default-descriptions"
 import { builtInAiModelKind, pagePromptKind, siteRuleKind, subtitlePromptKind } from "./item-kinds"
 import { settingKind } from "./settings"
 
-// The sync format, version 1 (`CONFIG_SYNC_FORMAT`). It is defined here, by
+// The sync format, version 2 (`CONFIG_SYNC_FORMAT`). It is defined here, by
 // the extension, and only grows: a kind, a field or a way of writing a value
 // is never changed or taken away, since devices of every older version read
-// what this one writes. How the local config stores a setting can change
-// freely; only the conversion below (local ↔ sync) follows it.
+// what this one writes. Version 2 came with layouts that call functions
+// (`aiActionKind`); every other value is still of version 1. How the local
+// config stores a setting can change freely; only the conversion below
+// (local ↔ sync) follows it.
 //
 // A record is one item of a list the user keeps (an AI action, a built-in
 // action, an API provider, a custom prompt, a site rule, what is set for a
@@ -297,6 +301,11 @@ const aiActionKind: RecordKind = {
     const parsed = selectionToolbarCustomActionSchema.safeParse({ ...structuredClone(rest), id })
     return parsed.success ? toSyncFields(parsed.data, [field])[field] : undefined
   },
+  // A build of format 1 takes any text for a layout, but has no functions. One
+  // that calls them shows there as the plain list of fields, or without its
+  // buttons, and a change made there would replace the layout here.
+  minFormatOf: (field, value) =>
+    field === "layout" && typeof value === "string" && layoutUsesCalls(value) ? 2 : 1,
   isFixed: () => false,
   fixedIds: () => [],
   isDefault: () => false,
@@ -404,7 +413,7 @@ const builtInActionKind: RecordKind = {
   isDefault: (id, field, value) => {
     switch (field) {
       case "enabled":
-        return value === true
+        return value === isBuiltInActionOnByDefault(id)
       case "providerId":
         return value === DEFAULT_BUILT_IN_AI_PROVIDER_ID
       case "shortcut":
@@ -417,17 +426,20 @@ const builtInActionKind: RecordKind = {
         return value === undefined
     }
   },
-  defaultValue: (_id, field) => {
+  defaultValue: (id, field) => {
     switch (field) {
       case "enabled":
-        return true
+        return isBuiltInActionOnByDefault(id)
       case "providerId":
         return DEFAULT_BUILT_IN_AI_PROVIDER_ID
       default:
         return undefined
     }
   },
-  defaultFields: () => ({ enabled: true, providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID }),
+  defaultFields: (id) => ({
+    enabled: isBuiltInActionOnByDefault(id),
+    providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  }),
   canRemove: () => false,
   label: () => undefined,
   write: (config, records, context) => {

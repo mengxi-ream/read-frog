@@ -2,6 +2,7 @@ import type { DictionarySlot } from "@read-frog/layout-engine/presets"
 import type { ActionDefinition } from "./action-version"
 import { formatFieldRef } from "@read-frog/layout-engine/contract"
 import { DEFAULT_LAYOUT, DICTIONARY_SLOTS } from "@read-frog/layout-engine/presets"
+import { buildSentenceAnalysisWordsActionLayout } from "@/utils/constants/custom-action-templates"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import {
   buildDictionaryCard,
@@ -113,8 +114,11 @@ export function isNamedIn(layout: string, name: string): boolean {
   const code = Array.from(layout.matchAll(/\{[{%]-?(.*?)-?[%}]\}/gs), ([, inside]) => inside).join(
     "\n",
   )
-  // With its dot, so that a key of something else, as in `f.name`, is not the part "name".
-  const words: readonly string[] = code.match(/\.?[\w?\u0080-\uFFFF-]+/g) ?? []
+  // With its dot, so that a key of something else, as in `f.name`, is not the
+  // part "name". Not a word before a colon either: that is a filter's name or
+  // one of its arguments' (`| default: x`, `| call: lang: "en"`), no part.
+  const words: readonly string[] =
+    code.match(/\.?[\w?\u0080-\uFFFF-]+(?![\w?\u0080-\uFFFF-])(?!\s*:)/g) ?? []
   return (
     words.includes(name) ||
     [formatFieldRef(name), `"${name}"`, `'${name}'`].some((quoted) => code.includes(quoted))
@@ -154,8 +158,16 @@ export function describeCard({ layout, outputSchema }: Look): string {
   }`
 }
 
-/** The cards of Sentence Analysis and Improve Writing, which mark up the text. */
-export const MARKED_CARDS = [buildSentenceAnalysisActionLayout, buildImproveWritingActionLayout]
+/**
+ * The cards of Sentence Analysis and Improve Writing, which mark up the text.
+ * The one that lists the sentence's words too comes first: it is the card for
+ * parts that have the words, which Sentence Analysis's own would show as JSON.
+ */
+export const MARKED_CARDS = [
+  buildSentenceAnalysisWordsActionLayout,
+  buildSentenceAnalysisActionLayout,
+  buildImproveWritingActionLayout,
+]
 
 /** Which of `MARKED_CARDS` an action has; -1 for none of them. */
 export function findMarkedCard({ layout, outputSchema }: Look): number {
@@ -175,10 +187,11 @@ export function currentLayout({ layout, outputSchema }: Look): string {
 }
 
 /**
- * Whether a card draws the marks an annotation field holds (`isAnnotationField`),
- * where another would show the user their JSON. One the user wrote may.
+ * Whether a card draws what a field of JSON holds (`isCardJsonField`: a card's
+ * marks, a list of words), where another would show the user the JSON. One the
+ * user wrote may.
  */
-export function drawsMarks(layout: string | undefined, fieldId: string): boolean {
+export function drawsJson(layout: string | undefined, fieldId: string): boolean {
   const source = resolveActionLayout({ layout })
   if (source === DEFAULT_LAYOUT) return false
   const slots = readCardSlots(source)

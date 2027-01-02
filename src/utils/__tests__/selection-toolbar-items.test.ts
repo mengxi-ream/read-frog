@@ -44,6 +44,7 @@ describe("getSelectionToolbarItems", () => {
       "speak",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
       "a",
       "b",
@@ -55,26 +56,29 @@ describe("getSelectionToolbarItems", () => {
       ["a", "b"],
       ["b", "speak", "default-sentence-analysis", "translate", "a", "default-dictionary"],
     )
+    // The two built-in actions it does not name follow the one before them.
     expect(idsOf(selectionToolbar)).toEqual([
       "b",
       "speak",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
+      "default-improve-writing",
       "translate",
       "a",
       "default-dictionary",
-      "default-improve-writing",
     ])
   })
 
-  it("puts items the order does not name after it, and skips ids no item has", () => {
+  it("gives the items the order does not name a place, and skips ids no item has", () => {
     const selectionToolbar = toolbarWith(["a", "new"], ["a", "gone", "speak", "a"])
     expect(idsOf(selectionToolbar)).toEqual([
       "a",
       "speak",
-      "translate",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
+      "translate",
       "new",
     ])
   })
@@ -90,6 +94,7 @@ describe("getSelectionToolbarItems", () => {
       speak: [false, false],
       "default-dictionary": [true, true],
       "default-sentence-analysis": [false, true],
+      "default-sentence-analysis-with-words": [false, true],
       "default-improve-writing": [true, true],
       a: [false, true],
       b: [true, false],
@@ -104,6 +109,7 @@ describe("getSelectionToolbarItems", () => {
       speak: [true, true],
       "default-dictionary": [false, true],
       "default-sentence-analysis": [false, true],
+      "default-sentence-analysis-with-words": [false, true],
       "default-improve-writing": [false, false],
       a: [false, true],
     })
@@ -142,6 +148,7 @@ describe("reorderSelectionToolbarItems", () => {
       "speak",
       "default-improve-writing",
       "default-dictionary",
+      "default-sentence-analysis-with-words",
       "b",
       "default-sentence-analysis",
     ]
@@ -160,7 +167,8 @@ describe("reorderSelectionToolbarItems for the enabled items only", () => {
     const selectionToolbar = toolbarWith(["a", "b"])
     selectionToolbar.features.speak.enabled = false
     selectionToolbar.customActions[0]!.enabled = false
-    // The menu lists translate, the three built-in actions and b; b goes first.
+    // The menu lists translate, the three built-in actions that are on and b;
+    // b goes first.
     const next = reorderSelectionToolbarItems(selectionToolbar, [
       "b",
       "translate",
@@ -174,6 +182,7 @@ describe("reorderSelectionToolbarItems for the enabled items only", () => {
       "speak",
       "translate",
       "default-dictionary",
+      "default-sentence-analysis-with-words",
       "default-sentence-analysis",
       "a",
       "default-improve-writing",
@@ -200,6 +209,7 @@ describe("setSelectionToolbarCustomActions", () => {
       "b",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
     ])
   })

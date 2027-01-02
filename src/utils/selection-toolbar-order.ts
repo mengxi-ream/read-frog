@@ -18,6 +18,11 @@ interface SelectionToolbarLists {
 // actions as listed. Ids no item has (an action deleted since) and repeats
 // are dropped, from `unpinned` too.
 //
+// But a built-in action the order does not name goes right after the item
+// before it in the default order: an order that another of the user's
+// browsers wrote on an older build never names a newer built-in action, which
+// would end behind the user's own actions each time such an order landed here.
+//
 // The config schema applies it on every parse, so every reader gets both
 // lists in step and every write stores them that way: code that adds or
 // deletes an action touches them only to give it a place of its own.
@@ -32,11 +37,18 @@ export function normalizeSelectionToolbarLists<T extends SelectionToolbarLists>(
     ]),
   ]
   const exists = new Set(itemIds)
-  const saved = [...new Set(selectionToolbar.order ?? [])].filter((id) => exists.has(id))
-  const savedIds = new Set(saved)
+  const order = [...new Set(selectionToolbar.order ?? [])].filter((id) => exists.has(id))
+  const builtInIds: readonly string[] = BUILT_IN_ACTION_IDS
+  for (const id of itemIds) {
+    if (order.includes(id)) continue
+    // In the list by now: the items are taken in the default order.
+    const before = builtInIds.includes(id) ? itemIds[itemIds.indexOf(id) - 1] : undefined
+    if (before === undefined) order.push(id)
+    else order.splice(order.indexOf(before) + 1, 0, id)
+  }
   return {
     ...selectionToolbar,
-    order: [...saved, ...itemIds.filter((id) => !savedIds.has(id))],
+    order,
     unpinned: [...new Set(selectionToolbar.unpinned ?? [])].filter((id) => exists.has(id)),
   }
 }

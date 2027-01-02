@@ -7,12 +7,17 @@ import {
   buildDictionaryActionLayout,
   buildImproveWritingActionLayout,
   buildSentenceAnalysisActionLayout,
+  isWordListField,
 } from "@/utils/layout-host/slots"
+import { buildWordListLayout } from "@/utils/layout-host/words-layout"
 import { createOutputSchemaField, createSelectionOutputField } from "./custom-action"
 
 const T_PREFIX = "options.selectionToolbar.customActions.templates"
 const SA_PREFIX = `${T_PREFIX}.sentenceAnalysis`
+const SAW_PREFIX = `${T_PREFIX}.sentenceAnalysisWords`
 const IW_PREFIX = `${T_PREFIX}.improveWriting`
+// Not Sentence Analysis's own: the two stand side by side on the toolbar.
+const SENTENCE_ANALYSIS_WORDS_ICON = "streamline-color:definition-search-book-flat"
 const IMPROVE_WRITING_ICON = "streamline-color:ai-edit-spark-flat"
 type I18nKey = keyof GeneratedI18nStructure
 
@@ -150,6 +155,41 @@ export function createSentenceAnalysisDefinition(providerId: string): CustomActi
   }
 }
 
+// Sentence Analysis with one more field: the words of the sentence a learner
+// may not know, as a JSON list in a string field like the annotations. Its
+// part of the prompt is English in every UI language, like the rest.
+export function createSentenceAnalysisWordsDefinition(providerId: string): CustomActionDefinition {
+  const analysis = createSentenceAnalysisDefinition(providerId)
+  const words = i18n.t(`${SAW_PREFIX}.fieldWords`)
+  return {
+    ...analysis,
+    name: i18n.t(`${SAW_PREFIX}.name`),
+    icon: SENTENCE_ANALYSIS_WORDS_ICON,
+    systemPrompt: `${analysis.systemPrompt}\n\n${i18n.t(`${SAW_PREFIX}.systemPromptWords`, [words])}`,
+    outputSchema: [
+      ...analysis.outputSchema,
+      createOutputSchemaField(
+        words,
+        "string",
+        i18n.t(`${SAW_PREFIX}.fieldWordsDescription`),
+        "sentence-analysis-words",
+      ),
+    ],
+  }
+}
+
+// Its card: the Sentence Analysis card without the words field among its
+// rows, then the word list. For the template's action and the built-in one,
+// whose field ids differ. Null without the words field, or the annotations
+// the card is made for.
+export function buildSentenceAnalysisWordsActionLayout(
+  outputSchema: CustomActionDefinition["outputSchema"],
+): string | null {
+  const words = outputSchema.find(isWordListField)
+  const card = words && buildSentenceAnalysisActionLayout(outputSchema, [words.id])
+  return card ? `${card}${buildWordListLayout(words.name, words.name)}` : null
+}
+
 // Like Sentence Analysis, the prompt and the field descriptions are English in
 // every UI language, and name the fields, whose names are localized. The model
 // judges the setting first (the first field it writes), then marks the
@@ -231,6 +271,19 @@ export const CUSTOM_ACTION_TEMPLATES: CustomActionTemplate[] = [
       return {
         ...action,
         layout: buildSentenceAnalysisActionLayout(action.outputSchema) ?? DEFAULT_LAYOUT,
+      }
+    },
+  },
+  {
+    id: "sentence-analysis-words",
+    nameKey: `${SAW_PREFIX}.name`,
+    descriptionKey: `${SAW_PREFIX}.description`,
+    icon: SENTENCE_ANALYSIS_WORDS_ICON,
+    createAction: (providerId: string): SelectionToolbarCustomAction => {
+      const action = createSentenceAnalysisWordsDefinition(providerId)
+      return {
+        ...action,
+        layout: buildSentenceAnalysisWordsActionLayout(action.outputSchema) ?? DEFAULT_LAYOUT,
       }
     },
   },

@@ -1,6 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { SupportedUiLocale } from "@/utils/i18n/locales"
+import type { CustomActionFunctionName } from "@/utils/layout-host/functions"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import {
   LAYOUT_ALLOWED_TAGS,
@@ -25,6 +26,7 @@ import {
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
 import { i18n, translateIn } from "@/utils/i18n"
+import { CUSTOM_ACTION_FUNCTIONS } from "@/utils/layout-host/functions"
 import { CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS } from "@/utils/layout-host/host"
 import { langCodeOfLocale } from "@/utils/layout-host/labels"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
@@ -37,7 +39,9 @@ import { resolveActionLayout } from "@/utils/layout-host/resolve"
 // purpose, like the built-in prompts: the assistant talks to the user in their
 // UI language.
 //
-// Holds no secrets: the provider and the Notebase account stay out.
+// Holds no secrets: the provider and the Notebase account stay out. It does
+// name my Notebases and their columns, with their ids, when I am signed in:
+// a layout that reads or saves to one spells those ids.
 
 // What Read Frog's built-in AI accepts (the api-contract's hosted structured
 // object input). Bring-your-own providers take any size.
@@ -101,9 +105,40 @@ export const EXAMPLE_LAYOUT = `<style>
 {%- endif %}
 `
 
+// The layout the prompt's Functions part shows, for a field `Words`; the
+// ids are placeholders. Checked by the tests like EXAMPLE_LAYOUT. A row is one
+// line that cuts what does not fit, so the mark a read brings, after the card
+// looks finished, adds no line and leaves the button where it is.
+export const EXAMPLE_FUNCTIONS_LAYOUT = `<style>
+.row{display:flex;align-items:center;gap:8px}
+.row>b,.row>span,.row>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row>b{flex:none;max-width:45%}
+.row>span{flex:1}
+.row>small{max-width:45%;color:var(--rf-muted-foreground)}
+</style>
+{%- assign items = ["Words"] | parse_json -%}
+{%- assign words = items | map: "word" -%}
+{%- assign found = "notebase.find" | call: notebase: "NOTEBASE_ID", column: "WORD_COLUMN_ID", values: words, show: "MEANING_COLUMN_ID" -%}
+{%- for item in items %}
+{%- assign old = found | where: "value", item.word | first -%}
+{%- assign save = "notebase.add" | action: notebase: "NOTEBASE_ID", WORD_COLUMN_ID: item.word, MEANING_COLUMN_ID: item.meaning -%}
+<div class="row"><b dir="auto">{{ item.word }}</b><span dir="{{ ctx.targetDir }}">{{ item.meaning }}</span>{% if old %}<small dir="{{ ctx.targetDir }}">saved before: {{ old.show }}</small>{% endif %}
+  <button type="button" data-call="{{ save }}" data-call-group="words"></button></div>
+{%- endfor %}
+<button type="button" data-call-all="words"></button>`
+
+// One of my Notebases, with the columns a layout can look up or save to.
+export interface AiConfigHelperNotebase {
+  id: string
+  name: string
+  columns: ReadonlyArray<{ id: string; name: string; type: string }>
+}
+
 export interface AiConfigHelperPromptInput {
   // The action being edited, as the form holds it (unsaved edits included).
   action: SelectionToolbarCustomAction
+  // My Notebases; null when they could not be read (signed out, offline).
+  notebases: readonly AiConfigHelperNotebase[] | null
   // Names the action's name must not repeat.
   otherActionNames: readonly string[]
   uiLocale: SupportedUiLocale
@@ -128,6 +163,54 @@ const CUSTOM_ACTION_LAYOUT_FILTERS = LAYOUT_FILTER_NAMES.filter(
   (name) => !CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS.has(name),
 )
 
+// What each function is for, in the assistant's words. How it is written (its
+// filter and its arguments) is read from its declaration, so the two cannot
+// disagree; a function declared without a note here does not compile.
+const FUNCTION_NOTES: Record<CustomActionFunctionName, string> = {
+  "vocab.profile":
+    'My level in a language (`lang`, a code such as "en"): `{ level }`, A1 to C2, with `testedWords` (how many of the most common words I know) when I took the vocabulary test. Nil when I have no level in that language, or said I am not learning it.',
+  "notebase.find":
+    "Which of `values` (one value or a list) I saved before: each is looked up in the column `column` of the Notebase `notebase` (its first column when left out). The same text once case and the spaces at both ends are ignored, so `run` does not find `running`; text and number columns only. Gives a list of `{ value, show }`, one per note found: `value` as it was asked for, `show` what that note has in the column `show`. At most the 5 newest notes of a value; an empty list when none.",
+  "notebase.add":
+    "Adds a note to the Notebase `notebase`. Every other argument is a column: its id, then the value. A word saved before can be saved again.",
+  "action.save":
+    'Saves the way one of my actions saves. `action` is that action\'s id, and every other argument is one of its output fields: the field\'s id, then the value. It goes where that action saves by default (a Notebase, Anki or Maimemo), or to `to` ("notebase", "anki" or "maimemo"). `default-dictionary` is the built-in Dictionary, whose fields include `default-dictionary-term`, `default-dictionary-part-of-speech`, `default-dictionary-definition` and `default-dictionary-context` (the sentence).',
+  "anki.add":
+    "Adds a note of the type `type` to the Anki deck `deck`, both by name. Every other argument is one of the note type's fields: its name, then the value. Anki must be open with the AnkiConnect add-on; a note the deck already has is left as it is.",
+  "maimemo.add":
+    "Adds `word` to the Maimemo notepad `notepad` (its id). Maimemo takes only the words its own dictionary has, and keeps a word once.",
+}
+
+// One line per function: how a layout writes it, then what it does.
+function buildFunctionList() {
+  return Object.entries(CUSTOM_ACTION_FUNCTIONS)
+    .map(([name, spec]) => {
+      const optional: readonly string[] = "optional" in spec ? spec.optional : []
+      const params = [...spec.params, ...optional.map((param) => `${param}?`)]
+      const fields = "fields" in spec && spec.fields ? [...params, "…fields"] : params
+      const filter = spec.kind === "query" ? "call" : "action"
+      return `- \`"${name}" | ${filter}: ${fields.join(", ")}\`: ${FUNCTION_NOTES[name as CustomActionFunctionName]}`
+    })
+    .join("\n")
+}
+
+// My Notebases and their columns, by id, for the assistant to write into a layout.
+function buildNotebaseList(
+  notebases: readonly AiConfigHelperNotebase[] | null,
+  functionsMenu: string,
+) {
+  if (notebases === null || notebases.length === 0) {
+    return `You don't have the ids of my Notebases${notebases === null ? " (I'm not signed in to readfrog.app, or they could not be read)" : " (I have none yet)"}. For a layout that reads or saves to one, write the rest and tell me to add that part with ${functionsMenu} in the layout editor, which asks me for the Notebase and its columns and writes the ids.`
+  }
+  const rows = notebases.map((notebase) => {
+    const columns = notebase.columns.map(
+      (column) => `  - \`${column.id}\`: ${column.name} (${column.type})`,
+    )
+    return [`- \`${notebase.id}\`: ${notebase.name}`, ...columns].join("\n")
+  })
+  return `My Notebases, each with the columns a layout can look up or save to. Write these ids exactly; never invent one.\n${rows.join("\n")}`
+}
+
 const FORM = "options.selectionToolbar.customActions.form"
 const TEMPLATES = "options.selectionToolbar.customActions.templates"
 
@@ -137,6 +220,7 @@ const UI_LABEL_KEYS = [
   `${TEMPLATES}.blank.name`,
   `${TEMPLATES}.dictionary.name`,
   `${TEMPLATES}.sentenceAnalysis.name`,
+  `${TEMPLATES}.sentenceAnalysisWords.name`,
   `${TEMPLATES}.improveWriting.name`,
   "options.selectionToolbar.customActions.tabs.config",
   "options.selectionToolbar.customActions.tabs.saveTo",
@@ -157,6 +241,7 @@ const UI_LABEL_KEYS = [
   `${FORM}.layout.title`,
   `${FORM}.layout.edit`,
   `${FORM}.layout.reset`,
+  `${FORM}.layout.calls.menu`,
 ] as const
 
 type UiLabelKey = (typeof UI_LABEL_KEYS)[number]
@@ -239,6 +324,7 @@ ${others}
 
 export function buildAiConfigHelperPrompt({
   action,
+  notebases,
   otherActionNames,
   uiLocale,
   targetCode,
@@ -259,9 +345,11 @@ export function buildAiConfigHelperPrompt({
   const defaultField = label(`${FORM}.defaultFieldName`)
   const edit = label(`${FORM}.layout.edit`)
   const reset = label(`${FORM}.layout.reset`)
+  const functionsMenu = label(`${FORM}.layout.calls.menu`)
   const templateNames = [
     label(`${TEMPLATES}.dictionary.name`),
     label(`${TEMPLATES}.sentenceAnalysis.name`),
+    label(`${TEMPLATES}.sentenceAnalysisWords.name`),
     label(`${TEMPLATES}.improveWriting.name`),
   ].join(", ")
 
@@ -364,7 +452,7 @@ A layout is HTML with Liquid (the liquidjs flavor of Shopify's template language
 
 ### HTML
 - Allowed: common text, heading, list and table elements (\`div\`, \`span\`, \`p\`, \`b\`, \`strong\`, \`em\`, \`mark\`, \`code\`, \`blockquote\`, \`ul\`, \`li\`, \`dl\`, \`table\`, \`h1\`–\`h6\`, \`section\`, \`ruby\`/\`rt\`, …), \`details\`/\`summary\`, \`button\`, \`a\`, \`img\`, and basic SVG (\`svg\`, \`path\`, \`circle\`, \`rect\`, \`line\`, gradients). Attributes: \`class\`, \`style\`, \`title\`, \`lang\`, \`dir\`, \`role\`, \`hidden\`, \`open\`, \`colspan\`/\`rowspan\`, sizes, SVG presentation attributes, and any \`data-*\` or \`aria-*\`.
-- Removed: scripts and event handlers (\`onclick\`…), forms and inputs, iframes, \`id\`s, and anything that loads a resource. \`<a href>\` must be http(s) (it opens in a new tab); \`<img src>\` must be a \`data:image/…\` URI.
+- Removed: scripts and event handlers (\`onclick\`…), forms and inputs (but the \`data-call-pick\` checkbox, see Functions), iframes, \`id\`s, and anything that loads a resource. \`<a href>\` must be http(s) (it opens in a new tab); \`<img src>\` must be a \`data:image/…\` URI.
 - There is no JavaScript. Interactivity comes from \`<details>\`, CSS (\`:hover\`) and the attributes below.
 - Text may run right to left (Arabic, Hebrew). A block with no \`dir\` of its own goes by its first letter, which is right for most text. Put \`dir="{{ ctx.targetDir }}"\` on text that is always in the target language, and in CSS say start and end, never left and right (\`margin-inline-start\`, \`text-align: start\`).
 - Whitespace between tags is text. Under \`white-space: pre-wrap\` every line break and indent in the markup shows up in the result, so trim it with \`{%-\` / \`-%}\` or keep that markup on one line, and put \`pre-wrap\` only on an element that holds a value directly.
@@ -382,6 +470,22 @@ A layout is HTML with Liquid (the liquidjs flavor of Shopify's template language
 - **Tips**: an element with \`data-tip="text"\` shows a bubble while hovered, focused or tapped. For rich content, put a hidden child \`<span data-tip-body>…</span>\` in it instead of the value. With \`data-tip-link="k"\` on it and \`data-tip-key="k"\` on other elements, arrows point from it to them while its tip shows; \`:host([data-tip-active])\` and \`[data-tip-state=active]\` / \`[data-tip-state=linked]\` let CSS dim everything else.
 - **Toggles**: pressing an element with \`data-toggle="name"\` switches \`name\` on and off in the host's \`data-toggles\`; style with \`:host([data-toggles~=name]) .more{display:block}\`. The toggle gets \`aria-pressed\`.
 - \`data-rf-key="unique-key"\` on larger blocks keeps them steady across streaming re-renders. Keys must be unique.
+
+### Functions: my data, and save buttons
+A layout can have Read Frog read some of my data, or save something when I press a button. Only the functions listed here exist, with the arguments shown (\`?\` marks one that may be left out); a layout can call nothing else and reach no network.
+- **Reading** is the \`call\` filter in an \`assign\`: \`{% assign me = "vocab.profile" | call: lang: "en" %}\`. Reads run once the answer is done, never while it streams, and the layout renders again when the value arrives. The value is nil until then, and when there is none (I'm signed out, nothing was found): guard with \`{% if me %}\` and let the rest of the card show without it. What a read brings arrives after the card looks finished, maybe as I am about to press a button, so keep room for it: put it on a line that is already there and cut what doesn't fit (\`overflow:hidden; text-overflow:ellipsis; white-space:nowrap\`, as the example below does), or keep a line of its own from the start (\`<p>{% if me.level %}…{% else %}&nbsp;{% endif %}</p>\`). It must never add a line, and never move or wrap a button.
+- **Saving** is the \`action\` filter, which saves nothing by itself: it gives an id for a button. \`{% assign save = "notebase.add" | action: notebase: "…", …: item.word %}\`, then \`<button type="button" data-call="{{ save }}"></button>\`. A press saves, once.
+- Leave the button empty: Read Frog writes the icon of where it saves and the words (Save, Saving…, Saved, Retry) in my language. It also sets \`data-call-state\` on it (\`idle\`, \`busy\`, \`done\`, \`error\`, \`refused\`) for CSS.
+- For a list, give each row's button \`data-call-group="name"\` and add one \`<button type="button" data-call-all="name"></button>\`: it saves every row not saved yet and says how many. \`<input data-call-pick="{{ save }}" data-call-group="name">\` is a checkbox for a row, in the same group; when some are ticked, that button saves only those. A row may have the checkbox and no button of its own.
+- Arguments are named, \`key: value\`, separated by commas. A value is a quoted string, a field, or a local. A key that is not a plain word is quoted: \`"Example sentence": item.example\`. Ids are written exactly as given. A list argument takes a list (\`{% assign words = items | map: "word" %}\`) or one value.
+- These work only in Read Frog's popup. The layout editor's preview answers with sample data and saves nothing.
+
+${buildFunctionList()}
+
+${buildNotebaseList(notebases, functionsMenu)}
+
+A list of words with a save button each, marking what I saved before (\`Words\` holds a JSON array of \`{"word", "meaning"}\`; the ids stand for a Notebase and two of its columns):
+${fence(EXAMPLE_FUNCTIONS_LAYOUT, "html")}
 
 ### Streaming, errors and limits
 - The layout renders many times while the answer streams: fields arrive in schema order and strings grow. Guard every field with \`{% if %}\`, show a placeholder or skeleton for what hasn't arrived (\`f.pending\`, \`ctx.status\`, \`:host([data-status=streaming])\`), and never assume a later field exists yet.
@@ -404,7 +508,7 @@ I copy each setting into the editor by hand, so:
 - **Output schema**: list the fields in order, each with its name, its type and its description (the description in its own code block). Then compare them with the fields the action has now and say exactly what to do in the editor: which fields to rename (from what to what), which to add, which to delete, and in which order they should end up. Output schema changes come before the layout, which refers to fields by name.
 - **Layout**: the whole layout in one \`html\` code block, and tell me to click ${edit} under Layout, replace everything in the editor with it, and check the preview. If the default field list is enough, say so and leave the layout out.
 - **New action**: tell me to click ${addAction} and pick ${blank} (or ${templateNames}, if one is a closer start), then fill in the settings. The ${blank} template starts with one field named ${defaultField}; tell me to rename or delete it.
-- Don't invent features that aren't described here: actions can't call other actions, fetch web pages, remember earlier runs or run JavaScript.
+- Don't invent features that aren't described here: actions can't run other actions, fetch web pages, remember earlier runs or run JavaScript, and a layout can call only the functions listed under Functions.
 
 ${buildCurrentAction(action, otherActionNames)}`
 }

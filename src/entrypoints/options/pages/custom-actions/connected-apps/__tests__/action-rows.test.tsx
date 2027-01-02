@@ -10,8 +10,10 @@ import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { createDefaultAnkiSettings } from "@/utils/connected-apps/action-settings"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
+  BUILT_IN_ACTION_IDS,
   BUILT_IN_DICTIONARY_ACTION_ID,
   BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+  BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID,
 } from "@/utils/constants/custom-action"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import { formatUiList, i18n } from "@/utils/i18n"
@@ -152,7 +154,7 @@ describe("connected app action rows", () => {
     const { rowOf } = await renderRows("anki", () => {})
 
     expect(rowOf(BUILT_IN_DICTIONARY_ACTION_ID).className).not.toContain("bg-muted")
-    expect(screen.getAllByRole("switch")).toHaveLength(3)
+    expect(screen.getAllByRole("switch")).toHaveLength(BUILT_IN_ACTION_IDS.length)
   })
 
   it("says which field won't reach Anki, and leaves it out for good from the menu", async () => {
@@ -321,6 +323,22 @@ describe("connected app action rows", () => {
       ).toMatchObject({ enabled: true, wordFieldId: firstField.id, notepadId: "np-1" }),
     )
     await waitFor(() => expect(within(row).queryByRole("combobox")).toBeNull())
+  })
+
+  it("does not offer a list of words as the field that holds the word", async () => {
+    answerMaimemo([])
+    const { config, rowOf } = await renderRows("maimemo", () => {})
+    const row = rowOf(BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID)
+    const fields = actionOf(config, BUILT_IN_SENTENCE_ANALYSIS_WORDS_ACTION_ID).outputSchema
+
+    fireEvent.click(within(row).getByRole("switch"))
+    fireEvent.click(await within(row).findByRole("combobox", { name: t("maimemo.pickWordField") }))
+
+    const options = await screen.findAllByRole("option")
+    expect(options.map((option) => option.textContent)).toEqual(
+      fields.slice(0, 3).map((field) => field.name),
+    )
+    expect(fields[3]!.id).toBe("default-sentence-analysis-words")
   })
 
   it("shows a row a link turned on as off once Maimemo is turned off elsewhere", async () => {

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { HostedAiStreamStructuredObjectInputSchema } from "@read-frog/api-contract"
-import { compileLayout } from "@read-frog/layout-engine/core"
+import { compileLayout, renderLayoutHtml } from "@read-frog/layout-engine/core"
 import { lintLayout } from "@read-frog/layout-engine/editor"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
@@ -11,12 +11,13 @@ import {
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { SUPPORTED_UI_LOCALES } from "@/utils/i18n/locales"
-import { CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
+import { buildCustomActionLayoutScope, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
 import {
   buildDictionaryActionLayout,
   buildImproveWritingActionLayout,
   buildSentenceAnalysisActionLayout,
 } from "@/utils/layout-host/slots"
+import { buildWordListLayout } from "@/utils/layout-host/words-layout"
 import { createDefaultDictionaryAction, createDefaultSentenceAnalysisAction } from "../config"
 import { getSelectionToolbarCustomActionTokenCellText } from "../custom-action"
 import { CUSTOM_ACTION_TEMPLATES } from "../custom-action-templates"
@@ -187,6 +188,60 @@ describe("custom action template layouts", () => {
     expect(compileLayout(layout).ok).toBe(true)
     const diagnostics = lintLayout(layout, CUSTOM_ACTION_LAYOUT_HOST, action.outputSchema)
     expect(diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([])
+  })
+
+  it("gives the sentence analysis + words preset the analysis card, then its word list", () => {
+    const analysis = createFromTemplate("sentence-analysis")
+    const action = createFromTemplate("sentence-analysis-words")
+    const prefix = "options.selectionToolbar.customActions.templates.sentenceAnalysisWords"
+    const words = action.outputSchema.at(-1)!
+
+    // An icon of its own: the two stand side by side on the toolbar.
+    expect(action.icon).toBe("streamline-color:definition-search-book-flat")
+    expect(analysis.icon).toBe("streamline-color:search-visual-flat")
+    expect(action.name).toBe(`${prefix}.name`)
+    expect(action.prompt).toBe(analysis.prompt)
+    // The analysis as it is, and one more field for the model to write.
+    expect(action.outputSchema.slice(0, -1)).toEqual(analysis.outputSchema)
+    expect(words).toEqual({
+      id: "sentence-analysis-words",
+      name: `${prefix}.fieldWords`,
+      type: "string",
+      description: `${prefix}.fieldWordsDescription`,
+    })
+    expect(action.systemPrompt).toBe(`${analysis.systemPrompt}\n\n${prefix}.systemPromptWords`)
+
+    const layout = action.layout ?? ""
+    const card = buildSentenceAnalysisActionLayout(action.outputSchema, [words.id]) ?? ""
+    expect(layout).toBe(`${card}${buildWordListLayout(words.name, words.name)}`)
+    expect(lintLayout(layout, CUSTOM_ACTION_LAYOUT_HOST, action.outputSchema)).toEqual([])
+
+    // The words are drawn once, by the list: not as text among the card's own
+    // rows too, where the card alone would put a field it does not know.
+    const value = Object.fromEntries(
+      action.outputSchema.map((field) => [
+        field.name,
+        field.id === words.id ? '[{"word":"plane","pos":"n.","meaning":"aircraft"}]' : "",
+      ]),
+    )
+    const render = (source: string) => {
+      const compiled = compileLayout(source)
+      if (!compiled.ok) throw compiled.error
+      return renderLayoutHtml(
+        compiled.compiled,
+        buildCustomActionLayoutScope({
+          outputSchema: action.outputSchema,
+          value,
+          selection: "The plane took off.",
+          targetCode: "en",
+          status: "done",
+        }),
+        { calls: { query: () => undefined, mutation: () => "save-1" } },
+      )
+    }
+    const fieldRow = '<section class="rf-field" data-rf-key="sentence-analysis-words">'
+    expect(render(buildSentenceAnalysisActionLayout(action.outputSchema) ?? "")).toContain(fieldRow)
+    expect(render(layout)).not.toContain(fieldRow)
   })
 
   it("creates schema-valid actions", () => {

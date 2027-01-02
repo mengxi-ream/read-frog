@@ -44,6 +44,7 @@ import { uuidv7 } from "@/utils/difficult-words/uuid"
 import { getEbookReaderBookId } from "@/utils/ebook-section"
 import { logInUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
+import { layoutQueries } from "@/utils/layout-calls/queries"
 import { sendMessage } from "@/utils/message"
 import { getEbookReaderNoteOrigin, getPageNoteOrigin } from "@/utils/note-origin"
 import { orpcClient } from "@/utils/orpc/client"
@@ -498,6 +499,9 @@ export class DifficultWordsSession {
       showSaveFailedNotice(error, i18n.t("difficultWords.level.notSaved"))
       throw error
     }
+    // The broadcast leaves out the tab it comes from, and this page's cards
+    // show the levels too (a layout's vocab.profile function).
+    layoutQueries.levelsChanged()
     void sendMessage("broadcastDifficultWordsNotLearning", { lang, skipped })
   }
 

@@ -14,6 +14,7 @@ const DEFAULT_ORDER = [
   "speak",
   "default-dictionary",
   "default-sentence-analysis",
+  "default-sentence-analysis-with-words",
   "default-improve-writing",
 ]
 
@@ -43,20 +44,57 @@ describe("normalizeSelectionToolbarLists", () => {
     })
 
   it("keeps a saved order that names every item as it is", () => {
-    const order = ["b", "speak", "default-improve-writing", "translate", "a"]
-    const next = lists(["a", "b"], [...order, "default-dictionary", "default-sentence-analysis"])
-    expect(next.order).toEqual([...order, "default-dictionary", "default-sentence-analysis"])
+    const order = [
+      "b",
+      "speak",
+      "default-improve-writing",
+      "translate",
+      "default-sentence-analysis-with-words",
+      "a",
+      "default-dictionary",
+      "default-sentence-analysis",
+    ]
+    expect(lists(["a", "b"], order).order).toEqual(order)
   })
 
-  it("adds the items the order does not name after it, in the default order", () => {
-    // A custom action added since, and whatever else the order lacks.
+  // An order another browser's older build wrote has no such action. It does
+  // not go last, behind the user's own actions, each time that order lands.
+  it("puts a built-in action the order does not name after the one before it", () => {
+    const older = ["a", "default-sentence-analysis", "speak", "default-improve-writing"]
+    expect(lists(["a", "b"], [...older, "translate", "b", "default-dictionary"]).order).toEqual([
+      "a",
+      "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
+      "speak",
+      "default-improve-writing",
+      "translate",
+      "b",
+      "default-dictionary",
+    ])
+    // Each after the one before it, as they come: the last two here.
+    expect(
+      lists([], ["default-sentence-analysis", "translate", "speak", "default-dictionary"]).order,
+    ).toEqual([
+      "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
+      "default-improve-writing",
+      "translate",
+      "speak",
+      "default-dictionary",
+    ])
+  })
+
+  it("adds what else the order does not name after it, in the default order", () => {
+    // A custom action added since, and a button of the toolbar's own. The
+    // built-in actions follow the speak button, the item before the first.
     expect(lists(["a", "new"], ["a", "speak"]).order).toEqual([
       "a",
       "speak",
-      "translate",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
+      "translate",
       "new",
     ])
     expect(lists([], undefined).order).toEqual(DEFAULT_ORDER)
@@ -80,10 +118,11 @@ describe("the config schema", () => {
     expect(parsed.selectionToolbar.order).toEqual([
       "b",
       "speak",
-      "translate",
       "default-dictionary",
       "default-sentence-analysis",
+      "default-sentence-analysis-with-words",
       "default-improve-writing",
+      "translate",
     ])
     expect(parsed.selectionToolbar.unpinned).toEqual(["b"])
   })

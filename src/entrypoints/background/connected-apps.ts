@@ -50,6 +50,40 @@ const log = createLogger("connected-apps")
 const deps: ConnectedAppRequestDeps = { fetch: (...args) => globalThis.fetch(...args) }
 const ankiSaveDeps: ConnectedAppRequestDeps = { ...deps, timeoutMs: ANKI_SAVE_REQUEST_TIMEOUT_MS }
 
+// Maimemo refuses calls past its limits (client.ts) for the rest of the
+// window, so a save that would cross one is not started: the reader hears now
+// that it must wait, instead of after a lookup that used up three more calls.
+// Counted here, where every call goes out, for all tabs together. The count is
+// lost when the worker stops; Maimemo's own 429 says the same thing then.
+const MAIMEMO_CALL_LIMITS = [
+  { windowMs: 10_000, calls: 20 },
+  { windowMs: 60_000, calls: 40 },
+]
+// The word lookup, the notepad's read and its write.
+const MAIMEMO_CALLS_PER_SAVE = 3
+let maimemoCallTimes: number[] = []
+
+const maimemoDeps: ConnectedAppRequestDeps = {
+  fetch: (...args) => {
+    maimemoCallTimes.push(Date.now())
+    return globalThis.fetch(...args)
+  },
+}
+
+function hasMaimemoRoomFor(calls: number): boolean {
+  const now = Date.now()
+  maimemoCallTimes = maimemoCallTimes.filter((time) => now - time < 60_000)
+  return MAIMEMO_CALL_LIMITS.every(
+    (limit) =>
+      maimemoCallTimes.filter((time) => now - time < limit.windowMs).length + calls <= limit.calls,
+  )
+}
+
+/** Forgets the calls counted against Maimemo's limits, for tests. */
+export function resetMaimemoCallCount() {
+  maimemoCallTimes = []
+}
+
 // A notepad's update writes its whole content, so two saves to one notepad
 // at once would lose a word: they go one after the other, by notepad id.
 const maimemoNotepadQueues = new Map<string, Promise<unknown>>()
@@ -200,9 +234,13 @@ export async function saveToConnectedApp(
     if (payload.words.length === 0) {
       return { ok: false, error: { kind: "rejected", reason: "empty_field" } }
     }
-    return await inNotepadQueue(payload.notepadId, () =>
-      saveMaimemoWords(deps, maimemoAccess(), payload, { now: new Date() }),
-    )
+    return await inNotepadQueue(payload.notepadId, async () => {
+      // Asked when the save's turn comes: the saves before it have gone out.
+      if (!hasMaimemoRoomFor(MAIMEMO_CALLS_PER_SAVE)) {
+        throw new ConnectedAppRequestError({ kind: "unavailable", reason: "rate_limited" })
+      }
+      return await saveMaimemoWords(maimemoDeps, maimemoAccess(), payload, { now: new Date() })
+    })
   } catch (error) {
     const failure = payload.app === "maimemo" ? maimemoCallError(error) : toError(error)
     // Not the word or the field: what the reader saved stays out of the log.
@@ -262,7 +300,7 @@ export async function queryConnectedApp(
 /** The notepads in the connected Maimemo account. */
 export async function listNotepadsInMaimemo(): Promise<MaimemoNotepadsResult> {
   try {
-    return { ok: true, notepads: await listMaimemoNotepads(deps, maimemoAccess()) }
+    return { ok: true, notepads: await listMaimemoNotepads(maimemoDeps, maimemoAccess()) }
   } catch (error) {
     return { ok: false, error: maimemoCallError(error) }
   }
@@ -276,7 +314,10 @@ export async function createNotepadInMaimemo(notepad: {
   try {
     return {
       ok: true,
-      notepad: await createMaimemoNotepad(deps, maimemoAccess(), { ...notepad, now: new Date() }),
+      notepad: await createMaimemoNotepad(maimemoDeps, maimemoAccess(), {
+        ...notepad,
+        now: new Date(),
+      }),
     }
   } catch (error) {
     return { ok: false, error: maimemoCallError(error) }

@@ -178,17 +178,26 @@ function withCopyAdded(config: Config, version: ChatActionVersion): Partial<Conf
 /**
  * Read Frog's own action back in the place its copy has, with the AI, the key
  * and the ways to save the user has set for the copy since.
+ *
+ * Its Notebase link is the copy's. A copy without one had it taken away by the
+ * user, and so has the original. Unless there was none to take, as far as is
+ * kept: the original had no link when Chat wrote the version (`version.from`;
+ * how it was when the copy was saved is not kept). One it has now it got
+ * since, as it can while off: a layout that follows it saves through it, and
+ * the dialog that makes its Notebase links it. That one stays.
  */
 function withOriginalBack(config: Config, version: ChatActionVersion): Partial<Config> {
   const { selectionToolbar } = config
   const original = findSelectionToolbarAction(selectionToolbar, version.replaces!)!
   const copy = findSelectionToolbarAction(selectionToolbar, version.action.id)!
+  const linkedSince = version.from?.notebaseConnection ? undefined : original.notebaseConnection
   const restored = sanitizeSelectionToolbarCustomAction({
     ...original,
     enabled: version.from?.enabled !== false,
     providerId: copy.providerId,
     shortcut: copy.shortcut || original.shortcut,
-    notebaseConnection: withPartsBack(copy, original.outputSchema, [original]).notebaseConnection,
+    notebaseConnection:
+      withPartsBack(copy, original.outputSchema, [original]).notebaseConnection ?? linkedSince,
     saveDestination: copy.saveDestination ?? original.saveDestination,
     anki: copy.anki ?? original.anki,
     maimemo: copy.maimemo ?? original.maimemo,

@@ -10,6 +10,7 @@ import {
   buildImproveWritingLayout,
   buildSentenceAnalysisLayout,
 } from "@read-frog/layout-engine/presets"
+import { SENTENCE_ANALYSIS_WORDS_ID_RE } from "./words-layout"
 
 // Which output fields of a custom action fill the slots of a generated card.
 // Slots are recognized by the field ids the presets create, which copies of
@@ -149,12 +150,18 @@ function cardSource(
 
 // The sentence analysis card for this action's fields, annotating and
 // speaking the selection; null when it has no annotations field.
-export function buildSentenceAnalysisActionLayout(outputSchema: readonly Field[]): string | null {
+// `placedFieldIds`: fields drawn after the card, which it then leaves out of
+// the rows it appends.
+export function buildSentenceAnalysisActionLayout(
+  outputSchema: readonly Field[],
+  placedFieldIds?: readonly string[],
+): string | null {
   return buildSentenceAnalysisLayout({
     slots: slotIds(getSentenceAnalysisSlots(outputSchema)),
     labels: { ctxKey: SENTENCE_ANALYSIS_LABELS_CTX_KEY },
     source: cardSource(outputSchema, SENTENCE_ANALYSIS_SOURCE_ID_RE),
     targetDir,
+    ...(placedFieldIds && { placedFieldIds }),
   })
 }
 
@@ -183,4 +190,18 @@ export function isAnnotationField(field: Pick<Field, "id">): boolean {
     SENTENCE_ANALYSIS_SLOT_ID_RE.exec(field.id)?.[1] === "annotations" ||
     IMPROVE_WRITING_SLOT_ID_RE.exec(field.id)?.[1] === "annotations"
   )
+}
+
+/**
+ * Whether the field holds the words of Sentence Analysis (with Vocabulary): a
+ * JSON list its card lists. No annotations: what checks their format as marks
+ * (`isAnnotationField`) must not take it for them.
+ */
+export function isWordListField(field: Pick<Field, "id">): boolean {
+  return SENTENCE_ANALYSIS_WORDS_ID_RE.test(field.id)
+}
+
+/** Whether the field holds JSON only its card draws, which reads as raw JSON anywhere else. */
+export function isCardJsonField(field: Pick<Field, "id">): boolean {
+  return isAnnotationField(field) || isWordListField(field)
 }

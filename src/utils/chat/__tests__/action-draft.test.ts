@@ -1,13 +1,16 @@
 import type { ActionDefinition } from "../action-version"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import { analyzeLayout } from "@read-frog/layout-engine/editor"
+import { analyzeLayout, lintLayout } from "@read-frog/layout-engine/editor"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { describe, expect, it } from "vitest"
 import {
   createDefaultDictionaryAction,
   createDefaultImproveWritingAction,
   createDefaultSentenceAnalysisAction,
+  createDefaultSentenceAnalysisWordsAction,
 } from "@/utils/constants/config"
+import { buildSentenceAnalysisWordsActionLayout } from "@/utils/constants/custom-action-templates"
+import { CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
 import { isAnnotationField } from "@/utils/layout-host/slots"
 import { applyActionDraft, describeAction } from "../action-draft"
 import { describeCard, isNamedIn, isSameLook, partsNotShown, readCardSlots } from "../action-look"
@@ -402,6 +405,59 @@ describe("an action's card after a change of its parts", () => {
     )
   })
 
+  // Chat neither reads nor writes a layout, so what one calls and the ids it
+  // names (a Notebase's, its columns') come through every change but a new look.
+  it("leaves a design that reads and saves through Read Frog's functions as it is", () => {
+    const notebase = "0b1f6a54-8a3e-4c57-9d1b-2f4e6a7c8d90"
+    const layout = `{% assign items = Words | parse_json %}
+{% assign me = "vocab.profile" | call: lang: "en" %}
+{% assign found = "notebase.find" | call: notebase: "${notebase}", column: "c-word", values: items, show: "c-meaning" %}
+{% for item in items %}
+  {% assign save = "notebase.add" | action: notebase: "${notebase}", c-word: item.word, c-meaning: item.meaning %}
+  <button data-call="{{ save }}" data-call-group="words"></button>
+{% endfor %}
+<button data-call-all="words"></button>{{ Explanation }}`
+    const own: ActionDefinition = {
+      ...explain,
+      outputSchema: [
+        ...explain.outputSchema,
+        { id: "w", name: "Words", type: "string", description: "The words, as JSON." },
+      ],
+      layout,
+    }
+
+    const changed = drafts(
+      own,
+      { instructions: "Explain the text in one line." },
+      { parts: [{ name: "Tone", description: "Its tone." }] },
+      { parts: [{ name: "Origin", remove: true }] },
+      { name: "Explain briefly" },
+    )
+    expect(changed.layout).toBe(layout)
+    // The layout editor finds nothing wrong with its calls: only that the new part has no place.
+    expect(
+      lintLayout(layout, CUSTOM_ACTION_LAYOUT_HOST, changed.outputSchema).map(
+        ({ code, params }) => [code, ...(params ?? [])],
+      ),
+    ).toEqual([["fieldNotShown", "Tone"]])
+    expect(partsNotShown(changed)).toEqual(["Tone"])
+    // A part with the name of one of a call's arguments (`values:`) is not
+    // taken for one the design shows: it has no place, and may be renamed.
+    const withValues: ActionDefinition = {
+      ...changed,
+      outputSchema: [
+        ...changed.outputSchema,
+        { id: "v", name: "values", type: "string", description: "What the text holds dear." },
+      ],
+    }
+    expect(partsNotShown(withValues)).toEqual(["Tone", "values"])
+    expect(names(draft(withValues, { parts: [{ name: "values", new_name: "Ideals" }] }))).toContain(
+      "Ideals",
+    )
+    // Only a ready-made look takes its place, and that is asked for.
+    expect(draft(own, { list: true }).layout).toBe(DEFAULT_LAYOUT)
+  })
+
   it.each([
     ["Tips", "<b>{{ Tips }}</b>"],
     ["Tips", "{%- if Tips != blank -%}<b>…</b>{%- endif -%}"],
@@ -412,6 +468,12 @@ describe("an action's card after a change of its parts", () => {
     ["例句", "<b>{{ 例句翻译 }}</b>"],
     ["note", '<style>.note { color: red }</style><p class="note">A note: {{ Origin }}</p>'],
     ["name", "{% for f in ctx.other %}{{ f.name }}{% endfor %}"],
+    // A word before a colon is a filter's or one of its arguments' names, as
+    // those of the functions a layout calls: no part is read there.
+    ["word", '{% assign save = "maimemo.add" | action: notepad: "p", word: item.text %}'],
+    ["values", '{% assign found = "notebase.find" | call: notebase: "n", values: Tips %}'],
+    ["Tips", '{% assign found = "notebase.find" | call: notebase: "n", values: Tips %}'],
+    ["default", "{{ Origin | default: Tips }}"],
   ])("shows %j where the layout engine finds it: %s", (name, layout) => {
     const isRead = analyzeLayout(layout).refs.some((ref) => ref.name === name)
     expect(isNamedIn(layout, name)).toBe(isRead)
@@ -451,6 +513,65 @@ describe("the marks on a card, which are JSON", () => {
 
   it("stay where the user has them in a list", () => {
     const own = { ...sentenceAnalysis, layout: DEFAULT_LAYOUT }
+    expect(names(draft(own, { name: "Sentences" }))).toEqual(names(own))
+  })
+})
+
+describe("the words of Sentence Analysis (with Vocabulary), which are JSON", () => {
+  // The word list reads its field by name, so the card is built for the names the parts have here.
+  const named = builtIn(createDefaultSentenceAnalysisWordsAction())
+  const withWords: ActionDefinition = {
+    ...named,
+    layout: buildSentenceAnalysisWordsActionLayout(named.outputSchema) ?? undefined,
+  }
+
+  it.each([
+    ["a list", { list: true }, DEFAULT_LAYOUT],
+    [
+      "a list, once the marks its card was made for are gone",
+      remove("Annotations"),
+      DEFAULT_LAYOUT,
+    ],
+  ])("go with their card when the action becomes %s", (_, change, layout) => {
+    const result = applyActionDraft(withWords, change)
+    expect(result).toMatchObject({ ok: true })
+    const { action, dropped } = result as { action: ActionDefinition; dropped: string[] }
+    expect(action.layout).toBe(layout)
+    expect(names(action)).toEqual(["Sentence", "Translation"])
+    expect(dropped).toContain("Words")
+  })
+
+  it("go when the action becomes a card with places for text", () => {
+    const card = draft(withWords, { card: { heading: "Sentence", main: "Translation" } })
+    expect(readCardSlots(card.layout)).not.toBeNull()
+    expect(names(card)).toEqual(["Sentence", "Translation"])
+  })
+
+  it("can't be put in a place for text", () => {
+    const card = { heading: "Sentence", main: "Words" }
+    expect(problems(withWords, { card })).toMatch(/"Words" is .*JSON.*`main`/)
+  })
+
+  it("stay on their card through a change of its other parts, and are listed by their new name", () => {
+    const changed = draft(withWords, {
+      parts: [
+        { name: "Tone", description: "Its tone." },
+        { name: "Words", new_name: "Vocabulary" },
+      ],
+    })
+    expect(names(changed)).toEqual(["Sentence", "Annotations", "Translation", "Vocabulary", "Tone"])
+    expect(changed.layout).toBe(buildSentenceAnalysisWordsActionLayout(changed.outputSchema))
+    expect(partsNotShown(changed)).toEqual([])
+  })
+
+  it("come back with the marks, on the card that lists them", () => {
+    const again = drafts(withWords, { list: true }, bringBack("Annotations", "Words"))
+    expect(names(again)).toEqual(expect.arrayContaining(["Annotations", "Words"]))
+    expect(again.layout).toBe(buildSentenceAnalysisWordsActionLayout(again.outputSchema))
+  })
+
+  it("stay where the user has them in a list", () => {
+    const own = { ...withWords, layout: DEFAULT_LAYOUT }
     expect(names(draft(own, { name: "Sentences" }))).toEqual(names(own))
   })
 })

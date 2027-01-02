@@ -44,8 +44,10 @@ import {
 import {
   layoutLengthLimit,
   liquidLayoutFieldPills,
+  liquidLayoutIdPills,
   liquidLayoutLanguage,
   liquidLayoutLinter,
+  refreshLayoutIdPills,
 } from "../liquid-code-editor-extensions"
 
 describe("codeMirror extension sets resolve with a single @codemirror/state instance", () => {
@@ -171,6 +173,13 @@ describe("liquid layout language", () => {
     expect(labels).toEqual(expect.arrayContaining(["upcase", "newline_to_br", "math"]))
   })
 
+  it("offers the filters that call Read Frog's functions", () => {
+    const labels = (text: string) => complete(text)?.options.map((option) => option.label) ?? []
+
+    expect(labels('{% assign me = "vocab.profile" | ca')).toContain("call")
+    expect(labels('{% assign save = "notebase.add" | ac')).toContain("action")
+  })
+
   it("rejects typing past the length cap but lets an oversized text shrink", () => {
     let rejected = 0
     const state = EditorState.create({
@@ -221,6 +230,87 @@ describe("liquid layout field pills", () => {
   })
 })
 
+describe("liquid layout id pills", () => {
+  let view: EditorView | null = null
+
+  afterEach(() => {
+    view?.destroy()
+    view = null
+  })
+
+  const pills = () =>
+    [...view!.dom.querySelectorAll<HTMLElement>(".cm-rf-id-pill")].map((pill) => [
+      pill.textContent,
+      pill.title,
+    ])
+
+  function mount(doc: string, getNames: () => ReadonlyMap<string, string>) {
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc, extensions: [liquidLayoutIdPills(getNames)] }),
+    })
+    return view
+  }
+
+  const DOC =
+    '{% assign found = "notebase.find" | call: notebase: "nb-1", column: "col-1", values: Term %}' +
+    '{% assign save = "notebase.add" | action: notebase: "nb-1", col-1: Term, "col 2": Term %}' +
+    '<p title="nb-1">col-1</p>'
+
+  it("shows the ids a call names as their names, and keeps the ids in the text", () => {
+    let names = new Map([
+      ["nb-1", "Vocabulary"],
+      ["col-1", "Word"],
+    ])
+    const editor = mount(DOC, () => names)
+
+    // Where a call spells them only: not the same text elsewhere in the layout.
+    expect(pills()).toEqual([
+      ["Vocabulary", "nb-1"],
+      ["Word", "col-1"],
+      ["Vocabulary", "nb-1"],
+      ["Word", "col-1"],
+    ])
+    expect(editor.state.doc.toString()).toBe(DOC)
+
+    // Names that arrive later show once the editor is told.
+    names = new Map([...names, ["col 2", "Meaning"]])
+    expect(pills()).toHaveLength(4)
+    refreshLayoutIdPills(editor)
+    expect(pills().at(-1)).toEqual(["Meaning", "col 2"])
+    expect(pills()).toHaveLength(5)
+  })
+
+  it("leaves an id it has no name for as written", () => {
+    mount(DOC, () => new Map([["col-1", "Word"]]))
+
+    expect(pills()).toEqual([
+      ["Word", "col-1"],
+      ["Word", "col-1"],
+    ])
+  })
+
+  it("keeps the pills while the text does not parse, but for an id that was edited", () => {
+    const names = new Map([
+      ["nb-1", "Vocabulary"],
+      ["col-1", "Word"],
+    ])
+    const editor = mount(DOC, () => names)
+
+    // An unclosed tag at the end: nothing can be analyzed until it is closed.
+    editor.dispatch({ changes: { from: DOC.length, insert: "{% if" } })
+    expect(pills()).toHaveLength(4)
+
+    const at = DOC.indexOf("nb-1")
+    editor.dispatch({ changes: { from: at, to: at + 4, insert: "nb-2" } })
+    expect(pills()).toEqual([
+      ["Word", "col-1"],
+      ["Vocabulary", "nb-1"],
+      ["Word", "col-1"],
+    ])
+  })
+})
+
 describe("liquid layout linter messages", () => {
   const LINT_KEY = "options.selectionToolbar.customActions.form.layout.lint"
   const CSS_LIMIT_KEY = "options.selectionToolbar.customActions.form.layout.cssLimit"
@@ -254,8 +344,8 @@ describe("liquid layout linter messages", () => {
     return messages
   }
 
-  // The codes layout-engine 0.10.0 and 0.15.0 added, each in a layout that reports it. Three more
-  // of 0.15.0 are only for a host with functions.
+  // The codes layout-engine 0.10.0 added, and the ones for calls, each in a
+  // layout that reports it.
   const cases = [
     {
       code: "cssTooComplex",
@@ -277,10 +367,26 @@ describe("liquid layout linter messages", () => {
       doc: '{{ "word" | type_answer }}{{ Term }}',
       message: `${LINT_KEY}.typeAnswerUnsupported`,
     },
+    // A call that does nothing: each says which function, and what is wrong.
     {
       code: "unknownFunction",
-      doc: '{{ "notebase.find" | call: word: Term }}{{ Term }}',
-      message: `${LINT_KEY}.unknownFunction(notebase.find)`,
+      doc: '{% assign me = "vocab.level" | call: lang: "en" %}{{ Term }}',
+      message: `${LINT_KEY}.unknownFunction(vocab.level)`,
+    },
+    {
+      code: "functionWrongFilter",
+      doc: '{% assign save = "notebase.add" | call: notebase: "nb-1" %}{{ Term }}',
+      message: `${LINT_KEY}.functionWrongFilter(notebase.add, action)`,
+    },
+    {
+      code: "functionMissingParam",
+      doc: '{% assign save = "maimemo.add" | action: word: Term %}{{ Term }}',
+      message: `${LINT_KEY}.functionMissingParam(maimemo.add, notepad)`,
+    },
+    {
+      code: "functionUnknownParam",
+      doc: '{% assign me = "vocab.profile" | call: lang: "en", level: "B2" %}{{ Term }}',
+      message: `${LINT_KEY}.functionUnknownParam(vocab.profile, level)`,
     },
   ]
 
