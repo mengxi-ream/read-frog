@@ -162,7 +162,10 @@ export class LoadedPictures {
   private observer: PerformanceObserver | null = null
   private watching = new AbortController()
 
-  /** `onCome`: a picture that may be a page has loaded, or its size is known. */
+  /**
+   * `onCome`: a picture that may be a page has loaded, or its size is known, or the site's list of its
+   * pages has been read.
+   */
   constructor(private readonly onCome: () => void) {}
 
   /** `pageList`: what the address of the site's list has in it, if its rule says so (`listedAfter`). */

@@ -3200,7 +3200,7 @@ describe("a reader that has the next pages ready out of the document", () => {
   /** Those that were in the document: the recorder has them for no page to come from then on. */
   let shownBefore: WeakSet<HTMLElement>
 
-  /** What the recorder knows of no other way than the pages' order. */
+  /** Answers for the recorder: with those of the next pages that are ready and weren't shown yet. */
   const reply = (event: Event) => {
     const count = Number((event as CustomEvent<string>).detail)
     const shown = made.indexOf(event.target as HTMLElement)

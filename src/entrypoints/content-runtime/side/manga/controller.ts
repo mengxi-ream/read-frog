@@ -850,11 +850,14 @@ export class MangaController {
     else this.onLoadedAhead()
   }
 
-  /** A picture that may be one of the next pages has loaded, or another page may be asked for. */
+  /**
+   * A picture that may be one of the next pages has loaded, or the site's reader has made one ready out
+   * of the document; or the site's list of its pages has been read, or another page may be asked for.
+   */
   private onLoadedAhead() {
     if (!this.looksPast) return
-    // Or it is on the page that comes in now. Until a scan finds that page, the picture counts as
-    // one the site shows besides, and what is under way for it would be let go of.
+    // Or the picture is on the page that comes in now. Until a scan finds that page, the picture
+    // counts as one the site shows besides, and what is under way for it would be let go of.
     this.scan()
     this.lookAgain()
   }
@@ -2642,7 +2645,7 @@ export class MangaController {
   }
 
   /**
-   * The picture couldn't be had by its address, ahead of the reader, or isn't as large as a page.
+   * The picture couldn't be had ahead of the reader, or isn't as large as a page.
    * That says nothing of the site, and isn't tried again: the page that shows it will, and has more
    * ways. One of those lets the site's scripts read the picture too (./read-leave.ts), so none is
    * for a picture not shown yet.

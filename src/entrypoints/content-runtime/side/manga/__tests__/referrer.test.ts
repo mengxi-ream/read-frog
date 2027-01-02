@@ -90,7 +90,7 @@ describe("the page's whole address", () => {
     expect(from(SECURE, OTHER, policy)).toBe(whole)
   })
 
-  // As Chrome, Edge and Brave do with each.
+  // As Chrome and Edge do with each.
   it.each([
     ["Always", WHOLE],
     ["Unsafe-URL", WHOLE],

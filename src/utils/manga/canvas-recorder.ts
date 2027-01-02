@@ -728,8 +728,8 @@ export function installMangaCanvasRecorder(): void {
   }
 
   /**
-   * Tells the reader's own observers of `boxes` that the window is near: once for one `target`, until
-   * that is drawn.
+   * Tells the reader's own observers of `boxes` that the window is near: for a place once, for a canvas
+   * once until it is drawn, and again after its reader emptied it.
    */
   function tellReader(target: Element, boxes: Element[]) {
     const watching = boxes.flatMap((box) =>
