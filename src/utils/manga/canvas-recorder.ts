@@ -56,7 +56,10 @@ interface Picture {
 
 /** What a canvas shows. */
 interface Recording extends Picture {
-  /** Goes up from one canvas to the next: a reader makes those of its pages in their order. */
+  /**
+   * Goes up from one canvas to the next, as a script first sizes each or draws on it. A reader is
+   * taken to do that in the order of its pages.
+   */
   serial: number
   /** What was drawn on it last was this kind of thing: an `<img>`, or another canvas, say. */
   from: string | null
@@ -767,7 +770,7 @@ export function installMangaCanvasRecorder(): void {
     document.dispatchEvent(new CustomEvent(MANGA_PAGE_READIED_EVENT))
   }
 
-  /** How many canvases were made from `shown` to `other`; null where the two aren't drawn alike. */
+  /** How many canvases `other` comes after `shown` (`serial`); null if they aren't drawn alike. */
   function canvasesApart(shown: HTMLCanvasElement, other: HTMLCanvasElement): number | null {
     const [one, next] = [recordings.get(shown), recordings.get(other)]
     // A reader may put its pages together on one canvas, and draw that on the one it shows.

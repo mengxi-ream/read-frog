@@ -4,7 +4,8 @@ import { ownSize } from "./page-geometry"
 // A reader that shows one page at a time holds no more than that one in the document, or keeps the
 // others hidden there. Many have the pictures of the next pages loaded all the same, so that a turn
 // shows them at once: with `new Image()`, which only the browser's list of what the page has loaded
-// tells of. The numbers in the files' names say which comes next.
+// tells of. The numbers in the files' names say which comes next. On a site whose rule has
+// `loadsInOrder`, the order in which it asked for the files does.
 
 const PICTURE_FILE = /\.(?:avif|gif|jpe?g|png|webp)$/i
 /**
@@ -222,7 +223,10 @@ export class LoadedPictures {
     return null
   }
 
-  /** The reader came to the picture of `key`: it is none of the next ones (`inOrder`). */
+  /**
+   * The reader came to the picture of `key`. `inOrder` leaves it out where the site asked for it at
+   * the same moment as for the page on screen: the times don't tell there which comes first.
+   */
   pass(key: string | null) {
     if (key && this.loadsInOrder) this.passed.add(key.slice("img:".length))
   }

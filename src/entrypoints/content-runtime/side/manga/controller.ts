@@ -1864,7 +1864,10 @@ export class MangaController {
       })
   }
 
-  /** The pictures of the next pages that the site has loaded, in the document or out of it. */
+  /**
+   * The pictures of the next pages that the site has loaded, in the document or out of it, or that
+   * `nextPages` has, where the site's rule says so.
+   */
   private imagesAhead(known: Page[], site: MangaSite): HTMLImageElement[] {
     // Of two pages side by side, the later one may be the first in the document.
     const last = known.reduce(
