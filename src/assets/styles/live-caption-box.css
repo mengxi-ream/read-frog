@@ -10,10 +10,20 @@
  * injected later, still wins.
  */
 
+/*
+ * Smaller than video subtitles, which show a line and go: this box is four lines high all the
+ * time. Not in a small player, where they are small already.
+ */
+.rf-live-caption-view {
+  font-size: max(0.8em, min(1em, 14px));
+}
+
 .rf-live-caption-box {
   width: 86%;
+  /* Longer lines are hard to read, and the box would cover the picture from side to side. */
+  max-width: 36em;
   margin: 0 auto;
-  padding: 0.5em 0.8em;
+  padding: 0.35em 0.7em;
   border-radius: 0.5em;
   text-align: left;
   color: #fff;
@@ -27,11 +37,6 @@
   opacity: 0;
   pointer-events: none;
   transition-duration: 380ms;
-}
-
-/* Over a page the frame is the whole window; lines that wide are hard to read. */
-.rf-live-caption-over-page .rf-live-caption-box {
-  max-width: 44em;
 }
 
 .rf-live-caption-line {
@@ -76,7 +81,7 @@
 }
 
 .rf-live-caption-box[data-rolling] .rf-live-caption-line {
-  gap: 0.35em;
+  gap: 0.2em;
 }
 
 .rf-live-caption-box[data-rolling] .rf-live-caption-host {

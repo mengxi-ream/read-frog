@@ -15,7 +15,7 @@ export function findPlayers(root: ParentNode = document): HTMLMediaElement[] {
 }
 
 export const isPlaying = (player: HTMLMediaElement) => !player.paused && !player.ended
-const isAudible = (player: HTMLMediaElement) =>
+export const isAudible = (player: HTMLMediaElement) =>
   isPlaying(player) && !player.muted && player.volume > 0
 const area = (player: HTMLMediaElement) => player.clientWidth * player.clientHeight
 const largest = (players: HTMLMediaElement[]) => players.toSorted((a, b) => area(b) - area(a))[0]

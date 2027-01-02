@@ -162,6 +162,10 @@ while captions are off. A line is `{key, text, translation}`.
 - Stopping is possible in the popup and over the captions, where the controls show as the pointer moves.
 - `layer` is `player` where the page has a video subtitles layer to see, otherwise `page`. The top frame alone
   shows captions, so a tab never has two boxes.
+- The layer over the page lies over the largest video that is heard (`page-layer/page-frame.ts`), and follows it.
+  It covers the window where there is none, where the video is mostly out of view, and in calls.
+- The box is sized by the height of the video, smaller than video subtitles as it is four lines high, and at most
+  36 em wide. Over a window its text stops growing at a height of 800 px.
 - `notice` takes the translation's row while translations fail. Minutes are in the popup only.
 - Font, colours and position are the video subtitles' settings. While the original has the
   default size and colour, it is shown smaller and dimmer than its translation. What is shown and
