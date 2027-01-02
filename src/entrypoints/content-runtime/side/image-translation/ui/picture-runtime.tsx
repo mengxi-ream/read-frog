@@ -39,7 +39,8 @@ export function PictureRuntime() {
     setPictureActions({
       hotkeyPictureAt: gate.hotkeyPictureAt,
       toggleByHotkey: gate.toggleByHotkey,
-      openPictureMenuAt: gate.openMenuAt,
+      tappedPictureAt: gate.tappedPictureAt,
+      openPictureMenu: gate.openMenu,
     })
     return () => {
       removePickListener()

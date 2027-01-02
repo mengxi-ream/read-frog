@@ -110,7 +110,11 @@ describe("ResetConfigItem", () => {
       .spyOn(navigator, "userAgent", "get")
       .mockReturnValue("Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0")
     const hidden = { visible: false, hiddenSites: ["*.example.com"] }
-    await writePhoneVisibility({ floatingButton: hidden, selectionToolbar: hidden })
+    await writePhoneVisibility({
+      floatingButton: hidden,
+      selectionToolbar: hidden,
+      floatingButtonLocked: false,
+    })
     const { confirm } = await reset()
 
     fireEvent.click(confirm)
@@ -120,6 +124,7 @@ describe("ResetConfigItem", () => {
       expect(await readPhoneVisibility()).toEqual({
         floatingButton: shown,
         selectionToolbar: shown,
+        floatingButtonLocked: true,
       }),
     )
     userAgent.mockRestore()

@@ -15,8 +15,10 @@ const {
   startMock,
   toggleMock,
   offerMock,
+  openMenuMock,
   underMock,
   isMangaAtMock,
+  device,
 } = vi.hoisted(() => ({
   planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
   /** What the background is told of manga translation in the page. */
@@ -28,6 +30,8 @@ const {
   startMock: vi.fn<PictureController["start"]>(),
   toggleMock: vi.fn<PictureController["toggle"]>(),
   offerMock: vi.fn<PictureController["offer"]>(),
+  openMenuMock: vi.fn<PictureController["openMenu"]>(),
+  device: { isPhone: false },
   underMock: vi.fn<() => HTMLImageElement | null>(),
   isMangaAtMock: vi.fn<(image: HTMLImageElement) => boolean>(),
 }))
@@ -46,6 +50,10 @@ vi.mock("@/utils/manga/access", () => ({
     return () => {}
   },
 }))
+vi.mock("@/utils/side-panel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/side-panel")>()),
+  isPhoneOrTabletBrowser: () => device.isPhone,
+}))
 vi.mock("../../manga/controller", () => ({
   getMangaController: () => ({ isAt: isMangaAtMock }),
 }))
@@ -55,6 +63,7 @@ vi.mock("../controller", () => ({
     toggle = toggleMock
     isTaken = takenMock
     offer = offerMock
+    openMenu = openMenuMock
     gateChanged = () => {}
   },
 }))
@@ -92,6 +101,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   underMock.mockReturnValue(null)
   access.allowed = true
+  device.isPhone = false
   gate = new PictureGate()
 })
 
@@ -264,5 +274,34 @@ describe("the pointer at rest on a picture, on a page that isn't translated", ()
     document.dispatchEvent(new Event("visibilitychange"))
     await rest()
     expect(askAccessMock).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe("a phone's gesture on a picture", () => {
+  const POINT = { x: 1, y: 1 }
+
+  beforeEach(() => {
+    device.isPhone = true
+    underMock.mockReturnValue(addPicture("https://site.example/a.png"))
+  })
+
+  it("finds the access asked for, on a page that isn't translated", async () => {
+    access.allowed = false
+    turnOn(DEFAULT_CONFIG, false)
+    turnOn(DEFAULT_CONFIG, false)
+    expect(askAccessMock).toHaveBeenCalledOnce()
+    expect(gate.tappedPictureAt(POINT, null)).toBeNull()
+
+    access.hear(true)
+    const picture = gate.tappedPictureAt(POINT, null)!
+    gate.openMenu(picture, POINT)
+    await vi.waitFor(() =>
+      expect(openMenuMock).toHaveBeenCalledExactlyOnceWith(picture, POINT, "touch_gesture"),
+    )
+  })
+
+  it("leaves a page's pictures to manga translation while that is on", () => {
+    gate.update({ config: DEFAULT_CONFIG, pageTranslated: false, mangaOn: true })
+    expect(gate.tappedPictureAt(POINT, null)).toBeNull()
   })
 })

@@ -1,13 +1,10 @@
-import type { Setter } from "jotai"
-import type {
-  ControlVisibility,
-  PageControl,
-  PageControlsVisibility,
-} from "@/utils/control-visibility"
+import type { Getter, Setter } from "jotai"
+import type { ControlVisibility, PageControl, PhoneVisibility } from "@/utils/control-visibility"
 import { atom } from "jotai"
 import {
   getConfigVisibility,
   getPhoneStart,
+  PHONE_STARTS_LOCKED,
   readPhoneVisibility,
   watchPhoneVisibility,
   writePhoneVisibility,
@@ -16,7 +13,7 @@ import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { configAtom, configFieldsAtomMap } from "./config"
 
 /** Undefined until it is read, null where the background has not started it off. */
-const phoneVisibilityAtom = atom<PageControlsVisibility | null | undefined>(undefined)
+const phoneVisibilityAtom = atom<PhoneVisibility | null | undefined>(undefined)
 /** Goes up with each change, also this page's own: one made while the answer is read is newer. */
 let version = 0
 phoneVisibilityAtom.onMount = (set) => {
@@ -43,6 +40,19 @@ phoneVisibilityAtom.onMount = (set) => {
     unwatch()
     document.removeEventListener("visibilitychange", readOnReturn)
   }
+}
+
+/** From what is stored: a page kept for Back can have an old answer. */
+async function updatePhone(
+  get: Getter,
+  set: Setter,
+  update: (stored: PhoneVisibility) => Partial<PhoneVisibility>,
+) {
+  const stored = (await readPhoneVisibility()) ?? getPhoneStart(get(configAtom))
+  const next = { ...stored, ...update(stored) }
+  version++
+  set(phoneVisibilityAtom, next)
+  await writePhoneVisibility(next)
 }
 
 type VisibilityPatch =
@@ -73,11 +83,9 @@ function createControlVisibilityAtom(
         await writeToConfig(set, patchOf(getConfigVisibility(get(configAtom), control)))
         return
       }
-      const stored = (await readPhoneVisibility()) ?? getPhoneStart(get(configAtom))
-      const next = { ...stored, [control]: { ...stored[control], ...patchOf(stored[control]) } }
-      version++
-      set(phoneVisibilityAtom, next)
-      await writePhoneVisibility(next)
+      await updatePhone(get, set, (stored) => ({
+        [control]: { ...stored[control], ...patchOf(stored[control]) },
+      }))
     },
   )
 }
@@ -103,3 +111,21 @@ export const controlVisibilityAtoms = {
       }),
   ),
 }
+
+/**
+ * Whether the floating button stays out instead of hiding at the edge: on a computer in the config,
+ * which syncs, on a phone in what it keeps for itself. Read this and not the config's own `locked`.
+ */
+export const floatingButtonLockedAtom = atom(
+  (get): boolean =>
+    isPhoneOrTabletBrowser()
+      ? (get(phoneVisibilityAtom)?.floatingButtonLocked ?? PHONE_STARTS_LOCKED)
+      : get(configFieldsAtomMap.floatingButton).locked,
+  async (get, set, locked: boolean) => {
+    if (isPhoneOrTabletBrowser()) {
+      await updatePhone(get, set, () => ({ floatingButtonLocked: locked }))
+    } else {
+      await set(configFieldsAtomMap.floatingButton, { locked })
+    }
+  },
+)

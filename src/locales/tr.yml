@@ -1799,13 +1799,19 @@ options:
       paragraph:
         title: "Paragrafı çevir"
         description: "Yalnızca o paragrafı çevirmek için bu hareketi paragrafın üzerinde yapın. Orijinaline dönmek için tekrarlayın."
+        onPicture: "Bir görselin üzerinde, görseli çevirme menüsünü açar."
       page:
         title: "Tüm sayfayı çevir"
         description: "Bu hareketi sayfanın herhangi bir yerinde yapın. Orijinaline dönmek için tekrarlayın."
+        mayBeTaken: "Bazı telefonlar üç veya daha fazla parmaklı hareketleri kendisi kullanır. Bir şey olmazsa başka birini seçin."
+        isTaken: "Bu telefon üç veya daha fazla parmaklı hareketleri kendisi kullandığı için dört parmakla dokunma çalışmıyor."
+        change: "İki parmakla çift dokunmayı kullan"
+        changed: "Artık iki parmakla çift dokunma tüm sayfayı çeviriyor"
       choices:
         none: "Kapalı"
         twoFingerTap: "İki parmakla dokunma"
         doubleTap: "Çift dokunma"
+        twoFingerDoubleTap: "İki parmakla çift dokunma"
         fourFingerTap: "Dört parmakla dokunma"
     hoverTranslation:
       title: Üzerine gelme çevirisi

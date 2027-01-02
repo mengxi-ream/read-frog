@@ -1799,13 +1799,19 @@ options:
       paragraph:
         title: "Abzası tərcümə et"
         description: "Yalnız həmin abzası tərcümə etmək üçün bu jesti abzasın üzərində edin. Orijinala qayıtmaq üçün təkrarlayın."
+        onPicture: "Şəklin üzərində isə şəkli tərcümə etmək üçün menyunu açır."
       page:
         title: "Bütün səhifəni tərcümə et"
         description: "Bu jesti səhifənin istənilən yerində edin. Orijinala qayıtmaq üçün təkrarlayın."
+        mayBeTaken: "Bəzi telefonlar üç və daha çox barmaqla edilən jestlərdən özləri istifadə edir. Heç nə baş verməsə, başqasını seçin."
+        isTaken: "Bu telefon üç və daha çox barmaqla edilən jestlərdən özü istifadə edir, ona görə dörd barmaqla toxunma işləmir."
+        change: "İki barmaqla iki dəfə toxunmaya keç"
+        changed: "İndi iki barmaqla iki dəfə toxunma bütün səhifəni tərcümə edir"
       choices:
         none: "Söndürülüb"
         twoFingerTap: "İki barmaqla toxunma"
         doubleTap: "İki dəfə toxunma"
+        twoFingerDoubleTap: "İki barmaqla iki dəfə toxunma"
         fourFingerTap: "Dörd barmaqla toxunma"
     hoverTranslation:
       title: Kursorla tərcümə

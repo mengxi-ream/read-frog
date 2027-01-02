@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { configAtom } from "@/utils/atoms/config"
-import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
+import { controlVisibilityAtoms, floatingButtonLockedAtom } from "@/utils/atoms/control-visibility"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
+  getPhoneStart,
   readControlVisibility,
   readPhoneVisibility,
   startPhoneVisibility,
@@ -73,6 +74,7 @@ describe("what a phone hides", () => {
     expect(await readPhoneVisibility()).toEqual({
       floatingButton: { visible: false, hiddenSites: [] },
       selectionToolbar: { visible: true, hiddenSites: ["*.example.com"] },
+      floatingButtonLocked: true,
     })
   })
 
@@ -114,6 +116,7 @@ describe("what a phone hides", () => {
     await writePhoneVisibility({
       floatingButton: { visible: false, hiddenSites: [] },
       selectionToolbar: { visible: true, hiddenSites: [] },
+      floatingButtonLocked: true,
     })
     const store = createStore()
 
@@ -137,5 +140,58 @@ describe("what a computer hides", () => {
     expect(await storage.getItem(CONFIG_ITEM)).toMatchObject({
       floatingButton: { visible: true, disabledFloatingButtonPatterns: ["*.example.com"] },
     })
+  })
+})
+
+describe("whether the floating button stays on screen", () => {
+  const withLocked = (locked: boolean) => ({
+    ...DEFAULT_CONFIG,
+    floatingButton: { ...DEFAULT_CONFIG.floatingButton, locked },
+  })
+
+  it("is not what the account says on a phone, also on one that kept its answers before", async () => {
+    const { floatingButton, selectionToolbar } = getPhoneStart(DEFAULT_CONFIG)
+    await storage.setItem("local:phoneControlVisibility", { floatingButton, selectionToolbar })
+    const store = await mountedStore(withLocked(false))
+
+    expect(store.get(floatingButtonLockedAtom)).toBe(true)
+    store.set(configAtom, withLocked(true))
+    store.set(configAtom, withLocked(false))
+    expect(store.get(floatingButtonLockedAtom)).toBe(true)
+  })
+
+  it("changes on a phone for that phone alone, and keeps what it hides", async () => {
+    await startPhoneVisibility(HIDDEN_IN_CONFIG)
+    const store = await mountedStore()
+
+    await store.set(floatingButtonLockedAtom, false)
+
+    expect(store.get(floatingButtonLockedAtom)).toBe(false)
+    expect(await storage.getItem(CONFIG_ITEM)).toEqual(DEFAULT_CONFIG)
+    expect(await readPhoneVisibility()).toEqual({
+      ...getPhoneStart(HIDDEN_IN_CONFIG),
+      floatingButtonLocked: false,
+    })
+  })
+
+  it("is read again on a phone by a page that was kept for Back", async () => {
+    await startPhoneVisibility(DEFAULT_CONFIG)
+    const watch = vi.spyOn(storage, "watch").mockReturnValue(() => {})
+    const store = await mountedStore()
+    watch.mockRestore()
+
+    await writePhoneVisibility({ ...getPhoneStart(DEFAULT_CONFIG), floatingButtonLocked: false })
+    document.dispatchEvent(new Event("visibilitychange"))
+    await vi.waitFor(() => expect(store.get(floatingButtonLockedAtom)).toBe(false))
+  })
+
+  it("is the config's on a computer, where it syncs", async () => {
+    device.isPhone = false
+    const store = await mountedStore(withLocked(false))
+    expect(store.get(floatingButtonLockedAtom)).toBe(false)
+
+    await store.set(floatingButtonLockedAtom, true)
+    expect(await storage.getItem(CONFIG_ITEM)).toMatchObject(withLocked(true))
+    expect(await readPhoneVisibility()).toBeNull()
   })
 })

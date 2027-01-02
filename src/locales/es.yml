@@ -1799,13 +1799,19 @@ options:
       paragraph:
         title: "Traducir un párrafo"
         description: "Haz este gesto sobre un párrafo para traducir solo ese. Repítelo para volver al original."
+        onPicture: "Sobre una imagen, abre el menú para traducirla."
       page:
         title: "Traducir toda la página"
         description: "Haz este gesto en cualquier parte de la página. Repítelo para volver al original."
+        mayBeTaken: "Algunos teléfonos usan ellos mismos los gestos con tres dedos o más. Si no pasa nada, elige otro."
+        isTaken: "Este teléfono usa él mismo los gestos con tres dedos o más, así que el toque con cuatro dedos no funciona en él."
+        change: "Usar doble toque con dos dedos"
+        changed: "Ahora un doble toque con dos dedos traduce toda la página"
       choices:
         none: "Desactivado"
         twoFingerTap: "Toque con dos dedos"
         doubleTap: "Doble toque"
+        twoFingerDoubleTap: "Doble toque con dos dedos"
         fourFingerTap: "Toque con cuatro dedos"
     hoverTranslation:
       title: Traducción al pasar el cursor

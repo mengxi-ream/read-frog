@@ -10,6 +10,7 @@ import { useAtomValue } from "jotai"
 import readFrogLogo from "@/assets/icons/read-frog.png"
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { floatingButtonLockedAtom } from "@/utils/atoms/control-visibility"
 import { i18n } from "@/utils/i18n"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
@@ -32,7 +33,8 @@ const CONTROL_CLASS_NAME =
  * as after a tap or with the lock on: the Toolkit and the frog.
  */
 export function FloatingButtonPreview() {
-  const { side, locked } = useAtomValue(configFieldsAtomMap.floatingButton)
+  const { side } = useAtomValue(configFieldsAtomMap.floatingButton)
+  const locked = useAtomValue(floatingButtonLockedAtom)
   const onRight = side === "right"
   const hiddenButtonClassName = cn(HIDDEN_BUTTON_CLASS_NAME, onRight ? "mr-2" : "ml-2")
   const controlClassName = cn(CONTROL_CLASS_NAME, onRight ? "-left-6" : "-right-6")

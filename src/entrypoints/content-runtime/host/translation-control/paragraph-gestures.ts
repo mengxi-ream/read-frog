@@ -1,8 +1,10 @@
+import type { TapOrder } from "./touch-taps"
 import type { Config } from "@/types/config/config"
 import type { ParagraphGesture } from "@/types/config/translate"
 import type { Point } from "@/types/dom"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
+import { getPictureActions } from "@/utils/content-runtime/pictures"
 import { isFeatureOn } from "@/utils/features"
 import {
   isEditable,
@@ -118,17 +120,19 @@ function findParagraphNear(
 }
 
 /**
- * The paragraph a tap is on, or the nearest to it. A finger between two paragraphs, or in the
+ * The paragraph a finger is on, or the nearest to it. A finger between two paragraphs, or in the
  * margin, is on what holds them, which can be the whole article.
  */
+function findParagraphAt(point: Point, config: Config): NearParagraph | null {
+  const block = findNearestAncestorBlockNodeAt(point, config)
+  if (!block) return null
+  const { own, blocks } = readBlock(block, config)
+  if (blocks.length > 0) return findParagraphNear(block, point, config)
+  return own.length > 0 && !isPartOfEditor(block) ? { block, distance: 0 } : null
+}
+
 function findTappedParagraph(points: readonly Point[], config: Config): TappedParagraph | null {
-  const found = points.flatMap((point): NearParagraph | [] => {
-    const block = findNearestAncestorBlockNodeAt(point, config)
-    if (!block) return []
-    const { own, blocks } = readBlock(block, config)
-    if (blocks.length > 0) return findParagraphNear(block, point, config) ?? []
-    return own.length > 0 && !isPartOfEditor(block) ? { block, distance: 0 } : []
-  })
+  const found = points.flatMap((point) => findParagraphAt(point, config) ?? [])
   const nearest = Math.min(...found.map(({ distance }) => distance))
   const [first, ...rest] = found.filter(({ distance }) => distance === nearest)
   if (!first) return null
@@ -138,7 +142,41 @@ function findTappedParagraph(points: readonly Point[], config: Config): TappedPa
   )
 }
 
-/** Translates one paragraph, or takes its translation off, with a gesture on it: phones only. */
+interface TappedPicture {
+  image: HTMLImageElement
+  point: Point
+}
+
+/**
+ * The picture a tap is on. With one finger on it and the other on text, the text is meant: a
+ * picture that is worth translating has room for both, and a line under it has not.
+ */
+function findTappedPicture(points: readonly Point[], config: Config): TappedPicture | null {
+  const pictures = getPictureActions()
+  if (!pictures) return null
+  const fingers = points.map((point) => ({
+    point,
+    image: pictures.tappedPictureAt(point, findNearestAncestorBlockNodeAt(point, config)),
+  }))
+  const isOnText = fingers.some(
+    ({ point, image }) => !image && findParagraphAt(point, config)?.distance === 0,
+  )
+  if (isOnText) return null
+  for (const { point, image } of fingers) if (image) return { point, image }
+  return null
+}
+
+/** Two taps in a row are the whole page's where that is its gesture. */
+async function isForPage({ isSecond, hasSecond }: TapOrder, config: Config): Promise<boolean> {
+  return (
+    config.pageTranslation.gestures.page === "twoFingerDoubleTap" && (isSecond || (await hasSecond))
+  )
+}
+
+/**
+ * Translates one paragraph, or takes its translation off, with a gesture on it, and opens the menu
+ * of a picture: phones only.
+ */
 export function registerParagraphGestures({
   getConfig,
   onTrigger,
@@ -164,28 +202,40 @@ export function registerParagraphGestures({
   const unwatchConfig = storage.watch(`local:${CONFIG_STORAGE_KEY}`, () => void refresh())
   document.addEventListener("visibilitychange", refreshOnReturn)
 
-  const trigger = async (
-    gesture: ParagraphGesture,
-    find: (config: Config) => TappedParagraph | null,
-  ) => {
+  /** What a tap does, by where the fingers are now: the page may move under them later. */
+  const findAction = (
+    points: readonly Point[],
+    config: Config,
+  ): ((config: Config) => void) | null => {
+    const picture = findTappedPicture(points, config)
+    if (picture) return () => getPictureActions()?.openPictureMenu(picture.image, picture.point)
+    const paragraph = findTappedParagraph(points, config)
+    return paragraph && ((current) => onTrigger(paragraph, current))
+  }
+  const readConfigFor = async (gesture: ParagraphGesture) => {
     const config = await getConfig()
-    if (!config || readGesture(config) !== gesture) return
-    const paragraph = find(config)
-    if (paragraph) onTrigger(paragraph, config)
+    return config && readGesture(config) === gesture ? config : null
+  }
+  const handleTwoFingerTap = async (fingers: readonly Point[], order: TapOrder) => {
+    const config = await readConfigFor("twoFingerTap")
+    const act = config && findAction(fingers, config)
+    if (act && !(await isForPage(order, config))) act(config)
+  }
+  const handleDoubleTap = async (act: (config: Config) => void) => {
+    const config = await readConfigFor("doubleTap")
+    if (config) act(config)
   }
 
   const stopWatching = watchTaps({
-    onTap: (fingers) => {
-      if (fingers.length === 2) {
-        void trigger("twoFingerTap", (config) => findTappedParagraph(fingers, config))
-      }
+    onTap: (fingers, order) => {
+      if (fingers.length === 2) void handleTwoFingerTap(fingers, order)
     },
     // In annotation mode they are two words to mark.
     takesDoubleTap: () => readGesture(latest) === "doubleTap" && !isPagePanelOpen("annotationMode"),
     onDoubleTap: (point) => {
-      const paragraph = latest && findTappedParagraph([point], latest)
-      if (paragraph) void trigger("doubleTap", () => paragraph)
-      return paragraph !== null
+      const act = latest && findAction([point], latest)
+      if (act) void handleDoubleTap(act)
+      return act !== null
     },
   })
 

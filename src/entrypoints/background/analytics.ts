@@ -127,7 +127,14 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
   word_annotation: ["selection_toolbar", "shortcut", "annotation_mode", "website"],
   difficult_words: ["popup", "floating_button", "shortcut", "website"],
   chat: ["side_panel"],
-  image_translation: ["picture_buttons", "context_menu", "floating_button", "popup", "shortcut"],
+  image_translation: [
+    "picture_buttons",
+    "context_menu",
+    "floating_button",
+    "popup",
+    "shortcut",
+    "touch_gesture",
+  ],
 })
 
 /** The tab a feature was used in, as reported by the message sender. */

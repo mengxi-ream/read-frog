@@ -1799,13 +1799,19 @@ options:
       paragraph:
         title: "단락 번역"
         description: "단락 위에서 이 제스처를 하면 그 단락만 번역합니다. 다시 하면 원문으로 돌아갑니다."
+        onPicture: "이미지 위에서 하면 이미지를 번역하는 메뉴가 열립니다."
       page:
         title: "페이지 전체 번역"
         description: "페이지 어디에서나 할 수 있습니다. 다시 하면 원문으로 돌아갑니다."
+        mayBeTaken: "일부 휴대폰은 세 손가락 이상의 제스처를 시스템에서 사용합니다. 반응이 없으면 다른 제스처를 선택하세요."
+        isTaken: "이 휴대폰은 세 손가락 이상의 제스처를 시스템에서 사용하므로 네 손가락 탭을 쓸 수 없습니다."
+        change: "두 손가락 두 번 탭으로 변경"
+        changed: "이제 두 손가락으로 두 번 탭하면 페이지 전체를 번역합니다"
       choices:
         none: "끔"
         twoFingerTap: "두 손가락 탭"
         doubleTap: "두 번 탭"
+        twoFingerDoubleTap: "두 손가락 두 번 탭"
         fourFingerTap: "네 손가락 탭"
     hoverTranslation:
       title: 호버 번역

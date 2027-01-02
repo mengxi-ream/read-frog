@@ -15,7 +15,7 @@ import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
+import { controlVisibilityAtoms, floatingButtonLockedAtom } from "@/utils/atoms/control-visibility"
 import { APP_NAME } from "@/utils/constants/app"
 import { isUnderFinger } from "@/utils/dom/under-finger"
 import { isFeatureOn } from "@/utils/features"
@@ -171,7 +171,7 @@ export default function FloatingButton() {
   const pendingDragRef = useRef<PendingDragState | null>(null)
   const isTapWithoutPointerRef = useRef(false)
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
-  const isFloatingButtonLocked = floatingButton.locked
+  const isFloatingButtonLocked = useAtomValue(floatingButtonLockedAtom)
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
   const isFloatingButtonExpanded =
     isHitAreaExpanded || isDropdownOpen || isToolkitOpen || isSettingsOpen
@@ -870,13 +870,12 @@ interface FloatingButtonLockControlProps {
 }
 
 function FloatingButtonLockControl({ expanded, tabOut, side }: FloatingButtonLockControlProps) {
-  const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
-  const locked = floatingButton.locked
+  const [locked, setLocked] = useAtom(floatingButtonLockedAtom)
   const controlOffsetClassName =
     floatingButtonControlOffsetClassNames[side][tabOut ? "tabOut" : "tabTucked"]
 
   const handleToggleLocked = () => {
-    void setFloatingButton({ ...floatingButton, locked: !locked })
+    void setLocked(!locked)
   }
   const label = locked
     ? i18n.t("options.floatingButton.tooltips.unlockPosition")

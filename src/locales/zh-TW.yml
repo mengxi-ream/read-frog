@@ -1804,13 +1804,19 @@ options:
       paragraph:
         title: "翻譯一段"
         description: "在一段文字上做這個手勢，只翻譯這一段。再做一次恢復原文。"
+        onPicture: "在圖片上做，會打開翻譯這張圖片的選單。"
       page:
         title: "翻譯整頁"
         description: "在網頁任意位置做這個手勢。再做一次恢復原文。"
+        mayBeTaken: "有些手機的系統會佔用三指以上的手勢，沒反應就換一個。"
+        isTaken: "這支手機的系統佔用了三指以上的手勢，四指輕點用不了。"
+        change: "改用雙指點兩下"
+        changed: "已改用雙指點兩下翻譯整頁"
       choices:
         none: "關閉"
         twoFingerTap: "雙指輕點"
         doubleTap: "點兩下"
+        twoFingerDoubleTap: "雙指點兩下"
         fourFingerTap: "四指輕點"
     hoverTranslation:
       title: 滑鼠停留翻譯

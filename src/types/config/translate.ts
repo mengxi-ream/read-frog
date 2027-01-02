@@ -56,7 +56,7 @@ export type PageTranslateRange = z.infer<typeof pageTranslateRangeSchema>
 
 export const PARAGRAPH_GESTURES = ["none", "twoFingerTap", "doubleTap"] as const
 export type ParagraphGesture = (typeof PARAGRAPH_GESTURES)[number]
-export const PAGE_GESTURES = ["none", "fourFingerTap"] as const
+export const PAGE_GESTURES = ["none", "twoFingerDoubleTap", "fourFingerTap"] as const
 export type PageGesture = (typeof PAGE_GESTURES)[number]
 
 export const preloadConfigSchema = z.object({

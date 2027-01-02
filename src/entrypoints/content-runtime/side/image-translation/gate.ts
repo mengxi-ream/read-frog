@@ -89,12 +89,14 @@ export class PictureGate {
   }
 
   update(state: PictureGateState) {
+    const isNew = this.state === null
     const wasTranslated = this.state?.pageTranslated ?? false
     this.state = state
     this.stopWatching ??= this.startWatching()
-    if (state.pageTranslated && !wasTranslated && isFeatureOn(state.config, "imageTranslation")) {
-      this.askAccess()
-    }
+    // A computer asks once the pointer rests on a picture. A phone's gesture needs the answer at once.
+    const isComingUp =
+      (state.pageTranslated && !wasTranslated) || (isNew && isPhoneOrTabletBrowser())
+    if (isComingUp && isFeatureOn(state.config, "imageTranslation")) this.askAccess()
     this.apply()
   }
 
@@ -325,11 +327,13 @@ export class PictureGate {
     controller?.togglePicking(wayIn)
   }
 
-  openMenuAt = (point: Point): boolean => {
-    const image = this.isOn ? pictureAt(point, POINTED_MIN_SIZE) : null
-    if (!image) return false
-    void this.load().then((controller) => controller?.openMenu(image, point, "picture_buttons"))
-    return true
+  // ---------------------------------------------------------------- a phone's gesture
+
+  tappedPictureAt = (point: Point, block: Element | null): HTMLImageElement | null =>
+    this.isOn ? pictureClearOfText(point, POINTED_MIN_SIZE, block) : null
+
+  openMenu = (image: HTMLImageElement, point: Point) => {
+    void this.load().then((controller) => controller?.openMenu(image, point, "touch_gesture"))
   }
 
   // ---------------------------------------------------------------- the hover translation hotkey

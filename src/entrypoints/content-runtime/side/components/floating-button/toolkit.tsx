@@ -52,7 +52,7 @@ import { Separator } from "@/components/ui/base-ui/separator"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
+import { controlVisibilityAtoms, floatingButtonLockedAtom } from "@/utils/atoms/control-visibility"
 import {
   reorderFloatingButtonTools,
   setFloatingButtonToolPinned,
@@ -210,6 +210,7 @@ function ToolkitPanel({
   onOpenSettings: () => void
 }) {
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
+  const [locked, setLocked] = useAtom(floatingButtonLockedAtom)
   const [isHiding, setIsHiding] = useState(false)
 
   if (isHiding) return <HideFloatingButtonView onBack={() => setIsHiding(false)} />
@@ -257,9 +258,9 @@ function ToolkitPanel({
         <Switch
           size="sm"
           className="mt-0.5"
-          checked={floatingButton.locked}
-          onCheckedChange={(locked) => {
-            void setFloatingButton({ ...floatingButton, locked })
+          checked={locked}
+          onCheckedChange={(checked) => {
+            void setLocked(checked)
           }}
         />
       </label>

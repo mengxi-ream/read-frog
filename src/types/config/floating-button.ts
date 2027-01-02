@@ -31,6 +31,8 @@ export const floatingButtonSchema = z.object({
   side: floatingButtonSideSchema,
   disabledFloatingButtonPatterns: z.array(z.string()),
   clickAction: floatingButtonClickActionSchema,
+  // Whether the button stays out instead of hiding at the edge. A phone keeps its own answer and
+  // doesn't read this one (utils/control-visibility.ts).
   locked: z.boolean(),
   // The tools' order above the frog, and the ones taken off it, which the
   // Toolkit panel sets. `.default()` lets a config stored before they existed

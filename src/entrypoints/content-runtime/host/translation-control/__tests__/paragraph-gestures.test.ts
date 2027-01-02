@@ -1,10 +1,12 @@
+import type { TapOrder } from "../touch-taps"
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
-import type { ParagraphGesture } from "@/types/config/translate"
+import type { PageGesture, ParagraphGesture } from "@/types/config/translate"
 import type { Point } from "@/types/dom"
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { setPictureActions } from "@/utils/content-runtime/pictures"
 import { markPagePanelOpen } from "@/utils/page-panels"
 import { registerParagraphGestures, type TappedParagraph } from "../paragraph-gestures"
 
@@ -21,17 +23,18 @@ vi.mock("../touch-taps", () => ({
   },
 }))
 
-function configWith(paragraph: ParagraphGesture): Config {
+function configWith(paragraph: ParagraphGesture, page: PageGesture = "fourFingerTap"): Config {
   const { pageTranslation } = DEFAULT_CONFIG
   return {
     ...DEFAULT_CONFIG,
     pageTranslation: {
       ...pageTranslation,
-      gestures: { ...pageTranslation.gestures, paragraph },
+      gestures: { paragraph, page },
     },
   }
 }
 
+const ALONE: TapOrder = { isSecond: false, hasSecond: Promise.resolve(false) }
 const ON_PARAGRAPH: Point = { x: 10, y: 10 }
 const IN_MARGIN: Point = { x: 10, y: 60 }
 
@@ -44,13 +47,13 @@ describe("registerParagraphGestures", () => {
     document.body.replaceChildren()
   })
 
-  function setUp(gesture: ParagraphGesture) {
+  function setUp(gesture: ParagraphGesture, page?: PageGesture) {
     document.body.innerHTML = "<article><p>One.</p><p>Two.</p></article>"
     const article = document.querySelector("article")!
     const paragraph = document.querySelector("p")!
     mocks.blockAt.mockImplementation((point) => (point === ON_PARAGRAPH ? paragraph : article))
     const onTrigger = vi.fn<(paragraph: TappedParagraph, config: Config) => void>()
-    let config = configWith(gesture)
+    let config = configWith(gesture, page)
     stop = registerParagraphGestures({ getConfig: async () => config, onTrigger })
     return {
       paragraph,
@@ -67,7 +70,7 @@ describe("registerParagraphGestures", () => {
     ["second", [ON_PARAGRAPH, IN_MARGIN]],
   ])("translates the paragraph when the %s finger is in the margin beside it", async (_, taps) => {
     const { paragraph, onTrigger } = setUp("twoFingerTap")
-    mocks.taps.onTap!(taps)
+    mocks.taps.onTap!(taps, ALONE)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
     const [tapped] = onTrigger.mock.calls[0]!
     expect([tapped.block, tapped.text]).toEqual([paragraph, undefined])
@@ -89,7 +92,7 @@ describe("registerParagraphGestures", () => {
         getConfig: async () => configWith("twoFingerTap"),
         onTrigger,
       })
-      mocks.taps.onTap!(points)
+      mocks.taps.onTap!(points, ALONE)
       await new Promise((resolve) => setTimeout(resolve))
       return onTrigger.mock.calls.map(([{ block, text }]) => text?.textContent ?? block.id)
     }
@@ -195,7 +198,7 @@ describe("registerParagraphGestures", () => {
     document.dispatchEvent(new Event("visibilitychange"))
     await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(true))
 
-    mocks.taps.onTap!([ON_PARAGRAPH, ON_PARAGRAPH])
+    mocks.taps.onTap!([ON_PARAGRAPH, ON_PARAGRAPH], ALONE)
     mocks.taps.onDoubleTap!(ON_PARAGRAPH)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalled())
     expect(onTrigger).toHaveBeenCalledOnce()
@@ -246,8 +249,8 @@ describe("registerParagraphGestures", () => {
     document.body.innerHTML = html
     const tapped = document.querySelector("#tapped")
     mocks.blockAt.mockImplementation((point) => (point === ON_PARAGRAPH ? paragraph : tapped))
-    mocks.taps.onTap!([IN_MARGIN, IN_MARGIN])
-    mocks.taps.onTap!([ON_PARAGRAPH, ON_PARAGRAPH])
+    mocks.taps.onTap!([IN_MARGIN, IN_MARGIN], ALONE)
+    mocks.taps.onTap!([ON_PARAGRAPH, ON_PARAGRAPH], ALONE)
     await vi.waitFor(() => expect(onTrigger).toHaveBeenCalled())
     expect(onTrigger.mock.calls.map(([{ block }]) => block)).toEqual([paragraph])
   })
@@ -261,5 +264,92 @@ describe("registerParagraphGestures", () => {
     page[turnOff]("twoFingerTap")
     await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, { changedAt: turnOff })
     await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(false))
+  })
+
+  describe("two taps in a row", () => {
+    const FINGERS = [ON_PARAGRAPH, ON_PARAGRAPH]
+    const settle = async () => new Promise((resolve) => setTimeout(resolve))
+
+    it("are the whole page's where that is its gesture, and one is the paragraph's", async () => {
+      const { onTrigger } = setUp("twoFingerTap", "twoFingerDoubleTap")
+      mocks.taps.onTap!(FINGERS, { isSecond: false, hasSecond: Promise.resolve(true) })
+      mocks.taps.onTap!(FINGERS, { isSecond: true, hasSecond: Promise.resolve(false) })
+      await settle()
+      expect(onTrigger).not.toHaveBeenCalled()
+
+      mocks.taps.onTap!(FINGERS, ALONE)
+      await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
+    })
+
+    it("are two taps with any other gesture for the page, neither waiting for a next one", async () => {
+      const { onTrigger } = setUp("twoFingerTap", "fourFingerTap")
+      const hasSecond = new Promise<boolean>(() => {})
+      mocks.taps.onTap!(FINGERS, { isSecond: false, hasSecond })
+      await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
+      mocks.taps.onTap!(FINGERS, { isSecond: true, hasSecond })
+      await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledTimes(2))
+    })
+
+    it("mean what was under the first, though the page has moved since", async () => {
+      const { paragraph, onTrigger } = setUp("twoFingerTap", "twoFingerDoubleTap")
+      let tell = (_hasSecond: boolean) => {}
+      const hasSecond = new Promise<boolean>((resolve) => (tell = resolve))
+      mocks.taps.onTap!(FINGERS, { isSecond: false, hasSecond })
+      await settle()
+      mocks.blockAt.mockReturnValue(document.querySelectorAll("p")[1]!)
+      tell(false)
+      await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
+      expect(onTrigger.mock.calls[0]![0].block).toBe(paragraph)
+    })
+  })
+
+  describe("on a picture", () => {
+    const ON_PICTURE: Point = { x: 10, y: 200 }
+    const openPictureMenu = vi.fn<(image: HTMLImageElement, point: Point) => void>()
+
+    function setUpPicture(gesture: ParagraphGesture, areTranslated = true) {
+      const page = setUp(gesture)
+      const image = document.querySelector("article")!.appendChild(document.createElement("img"))
+      setPictureActions({
+        hotkeyPictureAt: () => null,
+        toggleByHotkey: async () => false,
+        tappedPictureAt: (point) => (areTranslated && point === ON_PICTURE ? image : null),
+        openPictureMenu,
+      })
+      onTestFinished(() => setPictureActions(null))
+      return { ...page, image }
+    }
+
+    it.each([
+      ["both fingers on it", [ON_PICTURE, ON_PICTURE], "menu"],
+      ["one on it and one in the margin", [IN_MARGIN, ON_PICTURE], "menu"],
+      ["one on it and one on a text", [ON_PICTURE, ON_PARAGRAPH], "One."],
+    ])("opens its menu or translates the text, with %s", async (_, fingers, done) => {
+      const { onTrigger } = setUpPicture("twoFingerTap")
+      mocks.taps.onTap!(fingers, ALONE)
+      await vi.waitFor(() =>
+        expect([
+          ...openPictureMenu.mock.calls.map(() => "menu"),
+          ...onTrigger.mock.calls.map(([{ block }]) => block.textContent),
+        ]).toEqual([done]),
+      )
+    })
+
+    it("means the text there where pictures aren't translated", async () => {
+      const { paragraph, onTrigger } = setUpPicture("twoFingerTap", false)
+      mocks.blockAt.mockReturnValue(paragraph)
+      mocks.taps.onTap!([ON_PICTURE, ON_PICTURE], ALONE)
+      await vi.waitFor(() => expect(onTrigger).toHaveBeenCalledOnce())
+      expect(openPictureMenu).not.toHaveBeenCalled()
+    })
+
+    it("takes a double tap, which would zoom in, where that is the gesture", async () => {
+      const { image } = setUpPicture("doubleTap")
+      await vi.waitFor(() => expect(mocks.taps.takesDoubleTap!()).toBe(true))
+      expect(mocks.taps.onDoubleTap!(ON_PICTURE)).toBe(true)
+      await vi.waitFor(() =>
+        expect(openPictureMenu).toHaveBeenCalledExactlyOnceWith(image, ON_PICTURE),
+      )
+    })
   })
 })

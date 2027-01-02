@@ -86,7 +86,12 @@ describe("registerNodeTranslationTriggers", () => {
     async function press() {
       mocks.getLocalConfig.mockResolvedValue(createConfig())
       mocks.removeOrShowNodeTranslation.mockResolvedValue(false)
-      setPictureActions({ hotkeyPictureAt, toggleByHotkey, openPictureMenuAt: () => false })
+      setPictureActions({
+        hotkeyPictureAt,
+        toggleByHotkey,
+        tappedPictureAt: () => null,
+        openPictureMenu: () => {},
+      })
       teardown = registerNodeTranslationTriggers()
       await triggerBacktickNodeTranslation()
     }
