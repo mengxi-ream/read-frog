@@ -17,7 +17,6 @@ import type {
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
 import { getLanguageDirection } from "@read-frog/definitions"
-import { storage } from "#imports"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackFeatureUsed } from "@/utils/analytics"
@@ -46,10 +45,7 @@ const log = createLogger("image-translation")
 
 export type WayIn = SurfaceByFeature["image_translation"]
 
-const NOTICE_SHOWN_KEY = "local:imageTranslationNoticeShown" as const
-
 export const PICTURE_CONTROLLER_TOAST_IDS = {
-  notice: "picture-notice",
   buttonsHidden: "picture-buttons-hidden",
 } as const
 
@@ -637,7 +633,6 @@ export class PictureController {
       this.refuse(picture, run, kind, plan)
       return
     }
-    void this.showNoticeOnce()
 
     const answer: PictureAnswer = await translateImage(
       picture.image,
@@ -831,18 +826,6 @@ export class PictureController {
   private originalOf({ keepsOriginal }: Picture): Original {
     if (keepsOriginal) return "kept"
     return this.originalsHeld ? "held" : null
-  }
-
-  private async showNoticeOnce() {
-    // Toasts are on the page: over a site's dialog, it is for the next picture.
-    if (this.surface?.holder) return
-    if (await storage.getItem<boolean>(NOTICE_SHOWN_KEY)) return
-    await storage.setItem(NOTICE_SHOWN_KEY, true)
-    toastManager.add({
-      id: PICTURE_CONTROLLER_TOAST_IDS.notice,
-      type: "info",
-      title: i18n.t("imageTranslation.toast.notice"),
-    })
   }
 
   // ---------------------------------------------------------------- the plan and the dialogs
