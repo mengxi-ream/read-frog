@@ -23,6 +23,7 @@ const serverMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("ready"),
     remainingSec,
     translates: z.literal(true).optional().catch(undefined),
+    microphone: z.literal(true).optional().catch(undefined),
   }),
   z.object({ type: z.literal("partial"), ...transcript }),
   z.object({ type: z.literal("final"), ...transcript }),

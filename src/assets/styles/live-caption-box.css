@@ -134,7 +134,7 @@
 }
 
 .rf-live-caption-box[data-speakers] .rf-lc-speaker[data-long] {
-  --rf-lc-mark: 0.5;
+  --rf-lc-mark: 0.56;
 }
 
 @keyframes rf-lc-fade-in {

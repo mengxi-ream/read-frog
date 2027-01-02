@@ -74,8 +74,11 @@ export type ServerEndReason =
 
 /** What the server sends, as JSON text frames. `ended` is the last one. */
 export type ServerMessage =
-  /** `translates`: `translation` follows the transcript, in the language asked for. */
-  | { type: "ready"; remainingSec: number; translates?: true }
+  /**
+   * `translates`: `translation` follows the transcript, in the language asked for. `microphone`:
+   * frames begin with what they hold. A server that leaves it out takes the tab's audio alone.
+   */
+  | { type: "ready"; remainingSec: number; translates?: true; microphone?: true }
   | TranscriptMessage
   /** What the translation goes on with, with its spaces. Never taken back. */
   | { type: "translation"; text: string; speaker?: string; source?: LiveCaptionsSource }

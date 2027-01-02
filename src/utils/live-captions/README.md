@@ -49,7 +49,7 @@ what this version does not know.
 
 | Server sends                                                         |                                                                                                  |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `ready {remainingSec, translates?}`                                  | audio is taken from now on; whether `translation` will follow                                    |
+| `ready {remainingSec, translates?, microphone?}`                     | audio is taken from now on; whether `translation` will follow                                    |
 | `translation {text, speaker?}`                                       | what the translation goes on with; never taken back                                              |
 | `partial`, `final` `{text, offsetMs, durationMs, language?, turns?}` | see 3; `turns` is `{speaker, text}[]`, the same text by who says it, where the server translates |
 | `usage {audioMs, remainingSec}`                                      | minutes as they are used                                                                         |
@@ -65,6 +65,7 @@ what this version does not know.
   the tab's audio first and then as much of the microphone's. The server recognizes the two apart, and puts
   `source: "microphone"` on the `partial`, `final` and `translation` of what the reader says. Each source has an
   utterance of its own in progress. What is heard in both at once counts once towards the minutes.
+  A server that does not put `microphone` in `ready` gets the tab's audio alone, without that byte.
 - Connecting takes a second or more, so the popup has it done while the reader looks for the button
   (`liveCaptionsWarm`): only on a tab that plays, for an account that can start, and for 30 s. A start takes that
   connection over, with what came on it. No audio is sent before, so it uses no minutes.
@@ -116,7 +117,8 @@ players are mixed, and a muted one is read when nothing is heard. Safari has nei
 
 `partial`, `final` and `translation` carry `source: "microphone"` for what the reader says; "the current utterance" is
 that of the same source. `microphone {state}` says `on`, `muted` or `unavailable` after `listening` and at every change,
-where the reader asked for it. Muted, nothing of it is sent.
+where the reader asked for it. Muted, nothing of it is sent but the silence
+that ends a sentence, and it stays muted in a run that replaces this one.
 
 A recognizer that tells settled words from unsettled ones can add that to `partial` as an optional field once the
 server sends it: older versions ignore fields they do not know.

@@ -21,7 +21,7 @@ export function createSpeakerTurn(speaker: string | undefined) {
     mark = document.createElement("span")
     mark.className = "rf-lc-speaker"
     mark.textContent = speaker === READER_SPEAKER ? i18n.t("liveCaptions.microphone.me") : speaker
-    if (mark.textContent.length > 2) mark.dataset.long = ""
+    if (speaker === READER_SPEAKER && mark.textContent.length > 1) mark.dataset.long = ""
     mark.style.backgroundColor = getMarkColor(speaker)
     node.append(mark)
   }

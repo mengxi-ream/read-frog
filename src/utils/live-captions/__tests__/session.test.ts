@@ -399,7 +399,7 @@ describe("createLiveCaptionsSession", () => {
     const withMicrophone = async () => {
       const all = setup(undefined, true)
       await all.session.start()
-      all.sockets[0]!.say({ type: "ready", remainingSec: 600, translates: true })
+      all.sockets[0]!.say({ type: "ready", remainingSec: 600, translates: true, microphone: true })
       const holds = () => all.sockets[0]!.audio().map((frame) => new Uint8Array(frame)[0])
       return { ...all, holds }
     }
@@ -432,6 +432,17 @@ describe("createLiveCaptionsSession", () => {
       expect(states(events)).toEqual(["on", "muted", "on"])
     })
 
+    it("lets the recognizer hear the pause after a word cut off by muting", async () => {
+      const { holds, hear, session, sockets } = await withMicrophone()
+      hear(silence(), sound())
+      session.muteMicrophone(true)
+      for (let i = 0; i < 50; i++) hear(silence(), sound())
+      expect(holds()).toEqual(Array.from({ length: 16 }, () => 2))
+      const [, ...after] = sockets[0]!.audio()
+      for (const frame of after) expect(frame.slice(1)).toEqual(silence())
+      expect(session.state().silent).toBe(true)
+    })
+
     it("goes on with the tab where there is no microphone, and says so", async () => {
       const { holds, hear, session, events, hasMicrophone } = await withMicrophone()
       hasMicrophone(false)
@@ -441,12 +452,15 @@ describe("createLiveCaptionsSession", () => {
       expect(session.state().microphone).toBe("unavailable")
     })
 
-    it("does not listen to the reader where the server does not translate", async () => {
+    it("sends the tab's audio as ever to a server that knows no microphone", async () => {
       const { session, sockets, hear } = setup(undefined, true)
       await session.start()
-      sockets[0]!.ready()
-      hear(silence(), sound())
-      expect(sockets[0]!.audio()).toEqual([])
+      const held = sound()
+      hear(held, sound())
+      sockets[0]!.say({ type: "ready", remainingSec: 600, translates: true })
+      for (let i = 0; i < 50; i++) hear(silence(), sound())
+      expect(sockets[0]!.audio()).toHaveLength(16)
+      expect(sockets[0]!.audio()[0]).toBe(held)
       expect(session.state().microphone).toBe("unavailable")
     })
 

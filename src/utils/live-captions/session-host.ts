@@ -107,6 +107,8 @@ export function createLiveCaptionsHost(
 ): LiveCaptionsHost {
   let running: { tabId: number; session: LiveCaptionsSession } | null = null
   const warmSocket = createWarmSocket()
+  /** Outlives a session that another replaces: a reader who muted it expects it to stay so. */
+  let isMicrophoneMuted = false
 
   async function startSession({ tabId, ...start }: LiveCaptionsCapture, source: AudioSource) {
     // Debug level: it stays in this page's console and wakes no service worker.
@@ -123,6 +125,7 @@ export function createLiveCaptionsHost(
         if (event.kind === "ended") {
           log.debug("ended", { reason: event.reason, ...session.stats() })
           release()
+          if (event.reason === "stopped") isMicrophoneMuted = false
         }
         onEvent(tabId, event)
       },
@@ -130,6 +133,7 @@ export function createLiveCaptionsHost(
     // From here on a stop reaches it, though it has yet to get its audio.
     running?.session.stop("replaced")
     running = { tabId, session }
+    if (isMicrophoneMuted) session.muteMicrophone(true)
     try {
       await session.start()
     } catch (error) {
@@ -152,7 +156,10 @@ export function createLiveCaptionsHost(
       }
     },
     stop: (reason) => running?.session.stop(reason),
-    muteMicrophone: (isMuted) => running?.session.muteMicrophone(isMuted),
+    muteMicrophone(isMuted) {
+      isMicrophoneMuted = isMuted
+      running?.session.muteMicrophone(isMuted)
+    },
     state: () => (running ? { tabId: running.tabId, ...running.session.state() } : null),
   }
 }

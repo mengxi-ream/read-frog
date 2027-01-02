@@ -37,18 +37,17 @@ export const RESUME_UNSENT_BYTES = BYTES_PER_SECOND
 
 /** What goes out together. */
 interface Frame {
-  data: ArrayBuffer
-  hasTab: boolean
+  tab: ArrayBuffer | null
+  microphone: ArrayBuffer | null
 }
 
 /** Both ran up to now, so they are paired from the end. */
 function toFrames(tab: ArrayBuffer[], microphone: ArrayBuffer[]): Frame[] {
   const length = Math.max(tab.length, microphone.length)
-  return Array.from({ length }, (_, index) => {
-    const heard = tab[index - length + tab.length] ?? null
-    const said = microphone[index - length + microphone.length] ?? null
-    return { data: encodeAudioFrame(heard, said), hasTab: heard !== null }
-  })
+  return Array.from({ length }, (_, index) => ({
+    tab: tab[index - length + tab.length] ?? null,
+    microphone: microphone[index - length + microphone.length] ?? null,
+  }))
 }
 
 export interface LiveCaptionsSession {
@@ -99,7 +98,8 @@ export function createLiveCaptionsSession({
   >()
   let isMicrophoneHeard = true
   let isMicrophoneMuted = false
-  let isTranslated = true
+  /** Until the server is ready, what the reader says is held like the rest. */
+  let takesMicrophone = true
   let timer: ReturnType<typeof setTimeout> | undefined
   let skipped = false
   let ended = false
@@ -118,7 +118,7 @@ export function createLiveCaptionsSession({
 
   const getMicrophone = (): LiveCaptionsMicrophone | undefined => {
     if (!hasMicrophone) return undefined
-    if (!isMicrophoneHeard || !isTranslated) return "unavailable"
+    if (!isMicrophoneHeard || !takesMicrophone) return "unavailable"
     return isMicrophoneMuted ? "muted" : "on"
   }
   const tellMicrophone = () => {
@@ -157,13 +157,18 @@ export function createLiveCaptionsSession({
     timer = setTimeout(open, delay)
   }
 
+  const sendFrame = ({ tab, microphone }: Frame) => {
+    if (hasMicrophone && takesMicrophone) socket?.send(encodeAudioFrame(tab, microphone))
+    else if (tab) socket?.send(tab)
+  }
+
   const sendHeld = () => {
     sending = true
     if (held.length > 0) {
       mark("first-sent")
-      clock.track(held.filter(({ hasTab }) => hasTab).length, true)
+      clock.track(held.filter(({ tab }) => tab).length, true)
     }
-    for (const { data } of held) socket?.send(data)
+    for (const frame of held) sendFrame(frame)
     held = []
   }
 
@@ -181,7 +186,7 @@ export function createLiveCaptionsSession({
           ...(ready.translates && { translates: true }),
         })
         wasReady = true
-        isTranslated = ready.translates ?? false
+        takesMicrophone = (ready.translates && ready.microphone) ?? false
         tellMicrophone()
         sendHeld()
       })
@@ -230,10 +235,9 @@ export function createLiveCaptionsSession({
     if (ended || phase === "stopping") return
     const afterGap = gate.isSilent() || skipped
     const chunks = gate.push(chunk)
-    const saidChunks = said && getMicrophone() === "on" ? microphoneGate.push(said) : []
-    const frames = hasMicrophone
-      ? toFrames(chunks, saidChunks)
-      : chunks.map((data) => ({ data, hasTab: true }))
+    // Muted in the middle of a sentence, the recognizer still has to hear the pause that ends it.
+    const audible = getMicrophone() === "on" ? said : new ArrayBuffer(chunk.byteLength)
+    const frames = toFrames(chunks, hasMicrophone && audible ? microphoneGate.push(audible) : [])
     if (frames.length === 0) return
     hasHeard = true
     mark("first-sound")
@@ -245,12 +249,12 @@ export function createLiveCaptionsSession({
     if (skipped) return
     mark("first-sent")
     if (chunks.length > 0) clock.track(chunks.length, afterGap || clock.sentMs() === 0)
-    for (const { data } of frames) socket.send(data)
+    for (const frame of frames) sendFrame(frame)
   }
 
   const isSilent = () =>
     gate.isSilent() &&
-    (microphoneGate.isSilent() || getMicrophone() !== "on") &&
+    microphoneGate.isSilent() &&
     (hasHeard || (readyAt !== null && Date.now() - readyAt >= FIRST_SOUND_WAIT_MS))
 
   return {
