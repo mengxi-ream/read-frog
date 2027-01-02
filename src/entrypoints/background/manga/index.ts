@@ -37,6 +37,7 @@ import { recordTab, setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
 import { dispatchMangaReadPort } from "./read-leave"
+import { reportAdaptation, reportPageRead } from "./reports"
 import { dropLeftoverRules } from "./session-rules"
 import { classifyMangaError, requestMangaPage } from "./translate"
 import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from "./upload-queue"
@@ -435,17 +436,8 @@ export function setupMangaHandlers(): void {
     await keepAdaptedSite(data.shapes)
   })
   onMessage("forgetAdaptedMangaSite", ({ data }) => forgetAdaptedSite(data.shape))
-  onMessage("reportMangaAdaptation", async ({ data }) => {
-    await captureMangaEventInBackground({
-      event: "manga_adaptation",
-      properties: { result: data.result },
-    })
-    if (data.result !== "translated" || data.ruleId === null) return
-    await captureMangaEventInBackground({
-      event: "manga_rule_found_nothing",
-      properties: { rule_id: data.ruleId },
-    })
-  })
+  onMessage("reportMangaAdaptation", ({ data, sender }) => reportAdaptation(sender, data))
+  onMessage("reportMangaPageRead", ({ data, sender }) => reportPageRead(sender, data))
   browser.tabs.onRemoved.addListener((tabId) => {
     void changeTabMemories((memories) => {
       delete memories[String(tabId)]

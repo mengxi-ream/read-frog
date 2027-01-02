@@ -4,14 +4,13 @@ import { readAdaptedSites } from "@/utils/manga/adapted-sites"
 
 type Handler = (message: { data: unknown; sender: unknown }) => unknown
 
-const { onMessageMock, captureMock } = vi.hoisted(() => ({
+const { onMessageMock } = vi.hoisted(() => ({
   onMessageMock: vi.fn<(type: string, handler: Handler) => void>(),
-  captureMock: vi.fn<(...args: unknown[]) => Promise<void>>(),
 }))
 
 vi.mock("@/utils/orpc/background-client", () => ({ backgroundOrpcClient: {} }))
 vi.mock("@/utils/message", () => ({ onMessage: onMessageMock }))
-vi.mock("../../analytics", () => ({ captureMangaEventInBackground: captureMock }))
+vi.mock("../../analytics", () => ({ captureMangaEventInBackground: vi.fn<() => void>() }))
 vi.mock("../canvas-recorder", () => ({ setupMangaCanvasRecorder: () => {} }))
 
 const { setupMangaHandlers } = await import("../index")
@@ -29,7 +28,6 @@ const forget = (shape: string, tab: unknown = TAB) => tell("forgetAdaptedMangaSi
 
 beforeEach(() => {
   fakeBrowser.reset()
-  captureMock.mockReset()
   setupMangaHandlers()
 })
 
@@ -61,25 +59,5 @@ describe("the sites manga translation adapted to", () => {
     await expect(readAdaptedSites()).resolves.toEqual(["one.example/*"])
     await forget("one.example/*", privateTab)
     await expect(readAdaptedSites()).resolves.toEqual([])
-  })
-})
-
-describe("what is reported of it", () => {
-  // The tab would have the event say which site someone reads.
-  it("says what came of it, and never where", async () => {
-    await tell("reportMangaAdaptation", { result: "translated", ruleId: null })
-    expect(captureMock.mock.calls).toEqual([
-      [{ event: "manga_adaptation", properties: { result: "translated" } }],
-    ])
-  })
-
-  it("names the rule that found nothing once pages were translated without it", async () => {
-    await tell("reportMangaAdaptation", { result: "started", ruleId: "manga-one" })
-    await tell("reportMangaAdaptation", { result: "translated", ruleId: "manga-one" })
-    expect(captureMock.mock.calls).toEqual([
-      [{ event: "manga_adaptation", properties: { result: "started" } }],
-      [{ event: "manga_adaptation", properties: { result: "translated" } }],
-      [{ event: "manga_rule_found_nothing", properties: { rule_id: "manga-one" } }],
-    ])
   })
 })
