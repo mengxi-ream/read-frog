@@ -1,4 +1,7 @@
-const SCROLLS = /auto|scroll/
+/** A text box always does, though Firefox says its overflow is `visible`. */
+function scrolls(element: Element, overflow: string): boolean {
+  return /auto|scroll/.test(overflow) || element instanceof HTMLTextAreaElement
+}
 
 /** Whether something around `target` has more to show the way the finger goes. */
 function hasRoomToScroll(target: EventTarget | null, sideways: boolean): boolean {
@@ -6,8 +9,8 @@ function hasRoomToScroll(target: EventTarget | null, sideways: boolean): boolean
   while (element) {
     const { overflowX, overflowY } = getComputedStyle(element)
     const hasRoom = sideways
-      ? SCROLLS.test(overflowX) && element.scrollWidth > element.clientWidth
-      : SCROLLS.test(overflowY) && element.scrollHeight > element.clientHeight
+      ? scrolls(element, overflowX) && element.scrollWidth > element.clientWidth
+      : scrolls(element, overflowY) && element.scrollHeight > element.clientHeight
     if (hasRoom) return true
     element = element.parentElement
   }

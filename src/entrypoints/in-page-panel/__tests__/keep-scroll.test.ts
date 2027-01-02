@@ -24,9 +24,11 @@ describe("a finger on a phone's panel, with the page behind it", () => {
     document.body.innerHTML = `
       <div id="talk" style="overflow-y: auto"><p>An answer</p></div>
       <div id="new" style="overflow-y: auto"><h2>What are you reading?</h2></div>
+      <textarea style="overflow: visible"></textarea>
       <nav>Chat</nav>`
     sized(document.querySelector("#talk")!, { scrollHeight: 900, clientHeight: 500 })
     sized(document.querySelector("#new")!, { scrollHeight: 500, clientHeight: 500 })
+    sized(document.querySelector("textarea")!, { scrollHeight: 700, clientHeight: 160 })
   })
   const find = (selector: string) => document.querySelector(selector)!
 
@@ -35,6 +37,11 @@ describe("a finger on a phone's panel, with the page behind it", () => {
     expect(lets(find("#talk p"), [200, 400], [180, 402])).toBe(false)
     expect(lets(find("#new h2"), [200, 400], [200, 380])).toBe(false)
     expect(lets(find("nav"), [200, 40], [200, 60])).toBe(false)
+  })
+
+  // Firefox says `visible` of any.
+  it("scrolls a text box with more text than room", () => {
+    expect(lets(find("textarea"), [200, 400], [203, 380])).toBe(true)
   })
 
   it("doesn't zoom the page with two", () => {

@@ -76,8 +76,8 @@ export const FEATURE_PROVIDER_DEFS = {
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
 
 /**
- * The features this browser and config have, their `feature` switched on or not: the ones a
- * provider can be assigned to.
+ * The features this config has, their `feature` switched on or not: the ones a provider can be
+ * assigned to.
  */
 export function getAvailableFeatureKeys(config: Config): FeatureKey[] {
   return FEATURE_KEYS.filter(

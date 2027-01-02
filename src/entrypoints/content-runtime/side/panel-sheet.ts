@@ -103,6 +103,9 @@ export function layOutSheet({
   let hostTop = 0
   const place = () => {
     const { left, top, zoom, width, height, strip, below } = readSheetPlace()
+    // Takes off the page's own CSS `zoom`, which the host is in otherwise.
+    const pageZoom = document.documentElement.currentCSSZoom || 1
+    host.style.setProperty("zoom", `${1 / pageZoom}`, "important")
     const now = host.getBoundingClientRect()
     hostLeft += left - now.left
     hostTop += top - now.top

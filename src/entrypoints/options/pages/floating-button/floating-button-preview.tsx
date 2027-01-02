@@ -1,6 +1,7 @@
 import {
   IconCheck,
   IconLayoutGrid,
+  IconLayoutSidebarRight,
   IconLock,
   IconLockOpen,
   IconSettings,
@@ -9,7 +10,8 @@ import {
 import { useAtomValue } from "jotai"
 import readFrogLogo from "@/assets/icons/read-frog.png"
 import { TranslateIcon } from "@/components/icons/translate-icon"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { configAtom } from "@/utils/atoms/config"
+import { getFloatingButtonTools } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
@@ -29,15 +31,19 @@ const CONTROL_CLASS_NAME =
 
 /**
  * A web page with the floating button on it, on the side the settings put it. On a phone it is out,
- * as after a tap or with the lock on: the Toolkit and the frog.
+ * as after a tap or with the lock on: Translate or the side panel, whichever the frog doesn't do, the
+ * Toolkit and the frog.
  */
 export function FloatingButtonPreview() {
-  const { side, locked } = useAtomValue(configFieldsAtomMap.floatingButton)
+  const config = useAtomValue(configAtom)
+  const { side, locked } = config.floatingButton
   const onRight = side === "right"
   const hiddenButtonClassName = cn(HIDDEN_BUTTON_CLASS_NAME, onRight ? "mr-2" : "ml-2")
   const controlClassName = cn(CONTROL_CLASS_NAME, onRight ? "-left-6" : "-right-6")
   const LockIcon = locked ? IconLock : IconLockOpen
   const isPhone = isPhoneOrTabletBrowser()
+  const shows = (id: "translate" | "sidePanel") =>
+    getFloatingButtonTools(config).some((tool) => tool.id === id && tool.pinned)
 
   return (
     <PreviewBackdrop role="img" aria-label={i18n.t("options.floatingButton.demoImageAlt")}>
@@ -54,16 +60,22 @@ export function FloatingButtonPreview() {
               onRight ? "right-0 items-end" : "left-0 items-start",
             )}
           >
-            <span className={hiddenButtonClassName}>
-              {isPhone ? (
+            {(!isPhone || shows("translate")) && (
+              <span className={hiddenButtonClassName}>
+                <TranslateIcon className="size-5" />
+                <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
+              </span>
+            )}
+            {isPhone && shows("sidePanel") && (
+              <span className={hiddenButtonClassName}>
+                <IconLayoutSidebarRight className="size-5" />
+              </span>
+            )}
+            {isPhone && (
+              <span className={hiddenButtonClassName}>
                 <IconLayoutGrid className="size-5" />
-              ) : (
-                <>
-                  <TranslateIcon className="size-5" />
-                  <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
-                </>
-              )}
-            </span>
+              </span>
+            )}
             <div className="relative">
               <div
                 className={cn(

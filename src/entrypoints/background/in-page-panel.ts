@@ -12,14 +12,14 @@ import { createTabTurns } from "./tab-turns"
 const log = createLogger("background/in-page-panel")
 
 /**
- * In `storage.session` while the tab's panel is open, and as the tab moves on to another page,
- * whose shell opens it again: the token the shell says hello to the panel with.
+ * In `storage.session` while the tab's panel is open, and until the shell of the tab's next page
+ * asks whether to open it again (`reopenToken`): the token the shell says hello to the panel with.
  */
 function openPanelKey(tabId: number) {
   return `session:inPagePanel:${tabId}` as const
 }
 
-/** In `storage.session`, on a phone: the page the tab's panel was open on last. */
+/** In `storage.session`, on a phone: the address of the page the tab's panel last loaded on. */
 function panelPageKey(tabId: number) {
   return `session:inPagePanelPage:${tabId}` as const
 }

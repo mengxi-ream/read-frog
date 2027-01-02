@@ -9,15 +9,27 @@ interface CloseWatcherLike {
   destroy: () => void
 }
 
-/** Of Firefox 147 and Chrome 102. */
+interface HistoryEntryLike {
+  key: string
+  url: string | null
+  index: number
+}
+
 interface NavigationLike extends EventTarget {
-  currentEntry: { key: string; url: string | null; index: number } | null
-  entries: () => Array<{ key: string; url: string | null }>
+  currentEntry: HistoryEntryLike | null
+  entries: () => HistoryEntryLike[]
+  traverseTo: (key: string) => unknown
 }
 
 interface NavigateEventLike extends Event {
   navigationType: string
-  destination?: { key: string }
+  destination: { key: string }
+}
+
+interface EntryChangeEventLike extends Event {
+  /** Null where only what the page keeps on its entry changed. */
+  navigationType: string | null
+  from: HistoryEntryLike
 }
 
 /**
@@ -48,12 +60,8 @@ export function takeBack(onBack: () => void, { reopened = false } = {}): () => v
 
 interface HistoryTaker {
   onBack: () => void
-  /** The entry Back goes to from ours. Null while ours is not there yet. */
-  below: string | null
-  /** What the page had set for that entry, which must not scroll it as Back reaches it. */
-  scrollRestoration: ScrollRestoration
-  /** `history.length` with ours on top: where there is no `navigation`, another says the page went on. */
-  length: number
+  /** The key of our entry, and of the page's under it, where Back goes. Null until ours is in. */
+  entry: { ours: string; below: string } | null
   /** What the page made of ours with `replaceState`, taking it for its own. */
   replaced: { url: string; state: unknown } | null
 }
@@ -61,18 +69,29 @@ interface HistoryTaker {
 let taker: HistoryTaker | null = null
 /** Gave the button up unused: its entry is on its way out, with nobody having pressed Back. */
 let leaving: HistoryTaker | null = null
+/** Whose entry just came off, between the two events that tell of it. */
+let cameOff: HistoryTaker | null = null
 /** The entries the user has touched the page on. */
 const touchedEntries = new Set<string>()
 /** While the history is written to by us, not the page. */
 let isWriting = false
 let isListening = false
 
+/**
+ * Of Firefox 147 and Chrome 102. Without it nothing says which entry the page is on, ours or one of
+ * its own, and taking ours off could take the page somewhere else. Back is left alone there.
+ */
 function getNavigation(): NavigationLike | undefined {
   return (window as { navigation?: NavigationLike }).navigation
 }
 
-function getCurrentEntry(): string {
-  return getNavigation()?.currentEntry?.key ?? "unnamed"
+function getCurrentKey(): string | undefined {
+  return getNavigation()?.currentEntry?.key
+}
+
+/** Who put the entry in, if it is one of ours. */
+function findTaker(key: string | undefined): HistoryTaker | undefined {
+  return [leaving, taker].find((one) => one?.entry && one.entry.ours === key) ?? undefined
 }
 
 function write(change: () => void) {
@@ -85,99 +104,96 @@ function write(change: () => void) {
 }
 
 /**
+ * Leaves the page scrolled as it is when our entry comes off: right after its `popstate` the browser
+ * takes the page back to where it was as ours went in. A frame callback still comes before the paint.
+ */
+function keepScrolled() {
+  const { scrollX: left, scrollY: top } = window
+  requestAnimationFrame(() => {
+    if (window.scrollX === left && window.scrollY === top) return
+    window.scrollTo({ left, top, behavior: "instant" })
+  })
+}
+
+/**
  * Puts our entry in, once the user has touched the page on its own. Firefox's Back passes over an
  * entry nobody touched, so from ours it would leave the page: where the panel was opened from the
  * popup, on a page only scrolled so far.
  */
 function pushEntry() {
-  if (taker?.below !== null || leaving || !touchedEntries.has(getCurrentEntry())) return
-  taker.below = getCurrentEntry()
-  taker.scrollRestoration = history.scrollRestoration
-  taker.replaced = null
-  history.scrollRestoration = "manual"
+  const below = getCurrentKey()
+  if (!taker || !below || !touchedEntries.has(below) || findTaker(below)) return
   write(() => history.pushState(history.state, ""))
-  history.scrollRestoration = taker.scrollRestoration
-  taker.length = history.length
-}
-
-/** Finds a push of the page's where no event tells of it: Firefox before 147. */
-function noticePush() {
-  if (!getNavigation() && taker && history.length !== taker.length) taker.below = null
+  taker.entry = { ours: getCurrentKey()!, below }
+  taker.replaced = null
 }
 
 /** Says the user touched the page, or what we have open over it, which counts as the page. */
 export function noteTouch() {
-  noticePush()
-  touchedEntries.add(getCurrentEntry())
+  const key = getCurrentKey()
+  if (!key) return
+  touchedEntries.add(key)
   pushEntry()
-}
-
-/** Whether going to `entry` is only our entry coming off. */
-function comesOff(entry: string | undefined): boolean {
-  return leaving !== null || (taker !== null && taker.below === entry)
 }
 
 // The page never made our entry, and must not hear of it come or go: it would load or draw itself
 // again for what is the same page. It listens on `window`, or its router on `navigation`.
 
-function handlePopState(event: Event) {
-  noticePush()
-  if (!comesOff(getCurrentEntry())) return
-  event.stopImmediatePropagation()
-  const off = leaving ?? taker!
-  history.scrollRestoration = off.scrollRestoration
-  const { replaced } = off
-  if (replaced) write(() => history.replaceState(replaced.state, "", replaced.url))
-  if (leaving) {
-    leaving = null
-    // Taken again meanwhile.
-    pushEntry()
-    return
-  }
-  taker = null
-  off.onBack()
-}
-
 function handleNavigate(event: Event) {
   const { navigationType, destination } = event as NavigateEventLike
-  if (isWriting || (navigationType === "traverse" && comesOff(destination?.key))) {
-    event.stopImmediatePropagation()
-  }
+  const isOursComingOff =
+    navigationType === "traverse" && findTaker(getCurrentKey())?.entry?.below === destination.key
+  if (isWriting || isOursComingOff) event.stopImmediatePropagation()
 }
 
 function handleEntryChange(event: Event) {
-  const { navigationType } = event as NavigateEventLike
-  if (isWriting || (navigationType === "traverse" && comesOff(getCurrentEntry()))) {
+  const { navigationType, from } = event as EntryChangeEventLike
+  if (isWriting) {
     event.stopImmediatePropagation()
-    return
+  } else if (navigationType === "traverse") {
+    const left = findTaker(from.key)
+    if (!left || left.entry?.below !== getCurrentKey()) return
+    event.stopImmediatePropagation()
+    cameOff = left
+  } else if (navigationType === "replace") {
+    const ours = findTaker(getCurrentKey())
+    if (ours) ours.replaced = { url: location.href, state: history.state }
   }
-  const ours = leaving ?? taker
-  if (!ours || ours.below === null) return
-  if (navigationType === "replace") ours.replaced = { url: location.href, state: history.state }
-  // The page went on by itself, as a video site does to the next video, or back past ours. Back is
-  // still ours first, from the next touch on.
-  else ours.below = null
+}
+
+function handlePopState(event: Event) {
+  const off = cameOff
+  cameOff = null
+  leaving = null
+  if (!off) return
+  event.stopImmediatePropagation()
+  keepScrolled()
+  const { replaced } = off
+  if (replaced) write(() => history.replaceState(replaced.state, "", replaced.url))
+  if (off === taker) {
+    taker = null
+    off.onBack()
+  } else {
+    // Taken again meanwhile.
+    pushEntry()
+  }
 }
 
 function takeBackByHistory(onBack: () => void, reopened: boolean): () => void {
+  const navigation = getNavigation()
+  if (!navigation) return () => {}
   if (!isListening) {
     isListening = true
     window.addEventListener("popstate", handlePopState, true)
-    getNavigation()?.addEventListener("navigate", handleNavigate, true)
-    getNavigation()?.addEventListener("currententrychange", handleEntryChange, true)
+    navigation.addEventListener("navigate", handleNavigate, true)
+    navigation.addEventListener("currententrychange", handleEntryChange, true)
   }
-  const ours: HistoryTaker = {
-    onBack,
-    below: null,
-    scrollRestoration: history.scrollRestoration,
-    length: history.length,
-    replaced: null,
-  }
+  const ours: HistoryTaker = { onBack, entry: null, replaced: null }
   taker = ours
-  const current = getNavigation()?.currentEntry
-  const previous = reopened && current ? getNavigation()?.entries()[current.index - 1] : undefined
-  if (previous && previous.url === current?.url) {
-    ours.below = previous.key
+  const current = navigation.currentEntry
+  const previous = reopened && current ? navigation.entries()[current.index - 1] : undefined
+  if (current && previous && previous.url === current.url) {
+    ours.entry = { ours: current.key, below: previous.key }
     // Ours went in on a touch there.
     touchedEntries.add(previous.key)
   } else {
@@ -186,10 +202,11 @@ function takeBackByHistory(onBack: () => void, reopened: boolean): () => void {
 
   return () => {
     if (taker !== ours) return
-    noticePush()
     taker = null
-    if (ours.below === null) return
+    // The page may have gone on from it, or be back from the browser's cache on the one below.
+    if (!ours.entry || ours.entry.ours !== getCurrentKey()) return
     leaving = ours
-    history.back()
+    // Not `history.back()`, which takes back a frame of the page's that went on meanwhile.
+    navigation.traverseTo(ours.entry.below)
   }
 }

@@ -100,10 +100,18 @@ function spaceCss(selector: "html" | "body", width: number): string {
 /**
  * The page's selection, kept for the panel to read (`readPageState`) and taken off the page: on
  * a phone the system draws the selection's handles and menu over everything, the panel included.
+ * A site that moves on by itself takes the selected text away, and the selection with it: the range
+ * is empty then, as the one of a text box is from the start.
  */
 function handOverSelection() {
-  const frameGlobal = globalThis as Record<string, unknown>
-  frameGlobal[PANEL_SELECTION_WINDOW_KEY] = window.getSelection()?.toString()
+  const selection = window.getSelection()
+  const text = selection?.toString() ?? ""
+  const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null
+  const wasEmpty = range?.collapsed
+  Object.defineProperty(globalThis, PANEL_SELECTION_WINDOW_KEY, {
+    configurable: true,
+    get: () => (range?.collapsed === wasEmpty ? text : ""),
+  })
   clearPageSelection()
 }
 
@@ -291,7 +299,7 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
         if (token && panel) {
           panel.token = token
         } else if (token && !isSandboxedPage()) {
-          // On a page it can't show in, the tab keeps its panel for the next page.
+          // A page it can't show in doesn't close the tab's panel.
           open(token, { reopened: true })
         } else if (panel && panel === asked) {
           remove()
@@ -399,10 +407,10 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     remove()
   })
 
-  // Open again after the tab moved on from a page with it open. A page back from the
-  // back/forward cache asks again: the tab's panel may have been opened or closed on the pages
-  // in between. So does a page Chrome prerendered, once it is shown: until then the tab doesn't
-  // count it as its page.
+  // The tab may have had it open on the page before, or as this one was reloaded: the background
+  // says whether it opens again. A page back from the back/forward cache asks again: the tab's
+  // panel may have been opened or closed on the pages in between. So does a page Chrome
+  // prerendered, once it is shown: until then the tab doesn't count it as its page.
   if ((document as Document & { prerendering?: boolean }).prerendering === true) {
     document.addEventListener("prerenderingchange", () => matchTab(), { once: true })
   } else {

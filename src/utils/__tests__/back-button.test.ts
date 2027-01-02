@@ -5,18 +5,26 @@ interface Entry {
   key: string
   url: string
   state: unknown
-  scrollRestoration: ScrollRestoration
+  /** Where the page was scrolled as it left this entry. */
+  top: number
 }
 
 /**
  * The window's history with the names Firefox gives its entries, which jsdom's has none of. As in
- * a browser, `back()` comes later, and a push is heard of at once.
+ * Firefox, `traverseTo()` comes later, a push is heard of at once, and the page is scrolled to where
+ * an entry was left after its `popstate`.
  */
 class FakeHistory {
-  entries: Entry[] = [{ key: "e0", url: "/", state: null, scrollRestoration: "auto" }]
+  entries: Entry[] = [{ key: "e0", url: "/", state: null, top: 0 }]
   index = 0
+  scrollTop = 0
   private made = 0
-  readonly navigation = Object.assign(new EventTarget(), { entries: () => this.entries })
+  readonly navigation = Object.assign(new EventTarget(), {
+    entries: () => this.entries,
+    traverseTo: (key: string) => {
+      setTimeout(() => this.goBack(this.index - this.entries.findIndex((one) => one.key === key)))
+    },
+  })
 
   constructor() {
     Object.defineProperty(this.navigation, "currentEntry", {
@@ -32,51 +40,38 @@ class FakeHistory {
     return this.current.state
   }
 
-  get length() {
-    return this.entries.length
-  }
-
-  get scrollRestoration() {
-    return this.current.scrollRestoration
-  }
-
-  set scrollRestoration(value: ScrollRestoration) {
-    this.current.scrollRestoration = value
-  }
-
-  private fire(type: string, detail: object) {
+  fire(type: string, detail: object) {
     this.navigation.dispatchEvent(Object.assign(new Event(type), detail))
   }
 
   pushState(state: unknown, _title: string, url = this.current.url) {
     this.made += 1
-    const { scrollRestoration } = this.current
-    const entry: Entry = { key: `e${this.made}`, url, state, scrollRestoration }
+    const from = this.current
+    from.top = this.scrollTop
+    const entry: Entry = { key: `e${this.made}`, url, state, top: 0 }
     this.fire("navigate", { navigationType: "push", destination: entry })
     this.entries = [...this.entries.slice(0, this.index + 1), entry]
     this.index += 1
-    this.fire("currententrychange", { navigationType: "push" })
+    this.fire("currententrychange", { navigationType: "push", from })
   }
 
   replaceState(state: unknown, _title: string, url = this.current.url) {
     this.fire("navigate", { navigationType: "replace", destination: this.current })
     this.entries[this.index] = { ...this.current, url, state }
-    this.fire("currententrychange", { navigationType: "replace" })
+    this.fire("currententrychange", { navigationType: "replace", from: this.current })
   }
 
   /** The user's Back, or a script's once it comes. */
   goBack(steps = 1) {
+    const from = this.current
     this.fire("navigate", {
       navigationType: "traverse",
       destination: this.entries[this.index - steps],
     })
     this.index -= steps
-    this.fire("currententrychange", { navigationType: "traverse" })
+    this.fire("currententrychange", { navigationType: "traverse", from })
     window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }))
-  }
-
-  back() {
-    setTimeout(() => this.goBack())
+    this.scrollTop = this.current.top
   }
 }
 
@@ -120,6 +115,11 @@ beforeEach(() => {
     },
   })
   vi.stubGlobal("navigation", fake.navigation)
+  vi.spyOn(window, "scrollX", "get").mockReturnValue(0)
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => fake.scrollTop)
+  vi.spyOn(window, "scrollTo").mockImplementation(((to: ScrollToOptions) => {
+    fake.scrollTop = to.top!
+  }) as typeof window.scrollTo)
   heard = []
   hearAsPage()
 })
@@ -180,14 +180,24 @@ describe("Back in a browser without", () => {
     takeBack(onBack)
     expect(fake.entries).toHaveLength(2)
     expect(fake.current).toMatchObject({ url: "/", state: { route: "article" } })
-    // Back must not put the page where it was scrolled as the panel opened.
-    expect(fake.entries[0]!.scrollRestoration).toBe("manual")
 
     fake.goBack()
     expect(onBack).toHaveBeenCalledOnce()
     expect(fake.index).toBe(0)
-    expect(fake.current.scrollRestoration).toBe("auto")
     expect(heard).toEqual([])
+  })
+
+  it("leaves the page where it is, and not where it was as the panel opened", async () => {
+    const { noteTouch, takeBack } = await load()
+    fake.scrollTop = 1000
+    noteTouch()
+    takeBack(() => {})
+    fake.scrollTop = 1600
+
+    fake.goBack()
+    expect(fake.scrollTop).toBe(1000)
+    await new Promise(requestAnimationFrame)
+    expect(fake.scrollTop).toBe(1600)
   })
 
   it("takes the entry off again when it is given up unused, for the next Back to leave the page", async () => {
@@ -199,7 +209,6 @@ describe("Back in a browser without", () => {
     await settle()
 
     expect(fake.index).toBe(0)
-    expect(fake.current.scrollRestoration).toBe("auto")
     expect(onBack).not.toHaveBeenCalled()
     expect(heard).toEqual([])
   })
@@ -321,24 +330,76 @@ describe("Back in a browser without", () => {
     expect(fake.index).toBe(1)
   })
 
+  it("still has Back once the page has only kept something on the entry", async () => {
+    const { noteTouch, takeBack } = await load()
+    const onBack = vi.fn<() => void>()
+    noteTouch()
+    takeBack(onBack)
+
+    fake.fire("currententrychange", { navigationType: null, from: fake.current })
+    fake.goBack()
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+
+  it("has Back again when the page went on and came back to our entry", async () => {
+    const { noteTouch, takeBack } = await load()
+    const onBack = vi.fn<() => void>()
+    noteTouch()
+    takeBack(onBack)
+
+    fake.pushState({ video: 2 }, "", "/video-2")
+    fake.goBack()
+    expect(heard).toContain("popstate")
+    expect(onBack).not.toHaveBeenCalled()
+
+    heard = []
+    fake.goBack()
+    expect(onBack).toHaveBeenCalledOnce()
+    expect(heard).toEqual([])
+  })
+
+  // Firefox's Back passes over our entry when nobody touched the panel, and the page's own comes
+  // back from the cache as it was, the panel with it.
+  it("goes nowhere when it is given up on the page's entry under ours", async () => {
+    fake.pushState(null, "", "/a")
+    const { noteTouch, takeBack } = await load()
+    noteTouch()
+    const release = takeBack(() => {})
+    fake.index -= 1
+
+    release()
+    await settle()
+    expect(fake.current.url).toBe("/a")
+  })
+
+  it("lets the page hear of its own Back after a push that crossed the closing", async () => {
+    const { noteTouch, takeBack } = await load()
+    const onBack = vi.fn<() => void>()
+    noteTouch()
+
+    takeBack(onBack)()
+    fake.pushState({ video: 2 }, "", "/video-2")
+    await settle()
+    expect(fake.current.url).toBe("/")
+    expect(heard).toContain("popstate")
+
+    takeBack(onBack)
+    fake.goBack()
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+
   // Firefox before 147.
-  it("leaves a page alone that went on, where no event tells of it", async () => {
+  it("leaves Back alone where nothing says which entry the page is on", async () => {
     vi.stubGlobal("navigation", undefined)
     const { noteTouch, takeBack } = await load()
     const onBack = vi.fn<() => void>()
     noteTouch()
 
     const release = takeBack(onBack)
-    fake.pushState({ video: 2 }, "", "/video-2")
+    noteTouch()
+    expect(fake.entries).toHaveLength(1)
     release()
     await settle()
-    expect(fake.current.url).toBe("/video-2")
-
-    takeBack(onBack)
-    fake.pushState({ video: 3 }, "", "/video-3")
-    noteTouch()
-    fake.goBack()
-    expect(onBack).toHaveBeenCalledOnce()
-    expect(fake.current.url).toBe("/video-3")
+    expect(fake.index).toBe(0)
   })
 })

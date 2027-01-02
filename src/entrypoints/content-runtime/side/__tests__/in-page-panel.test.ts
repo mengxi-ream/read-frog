@@ -425,6 +425,24 @@ describe("the panel on a phone", () => {
     expect(PANEL_SELECTION_WINDOW_KEY in frameGlobal).toBe(false)
   })
 
+  it.each([
+    ["takes the text away", (paragraph: HTMLElement) => paragraph.remove()],
+    [
+      "writes another text over it",
+      (paragraph: HTMLElement) => ((paragraph.firstChild as Text).data = "The next page"),
+    ],
+  ])("drops that selection once the site %s, as the page would", async (_, moveOn) => {
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "Memory is the faculty of the mind"
+    document.body.append(paragraph)
+    const text = paragraph.firstChild as Text
+    window.getSelection()?.setBaseAndExtent(text, 0, text, text.length)
+    await open()
+
+    moveOn(paragraph)
+    expect((globalThis as Record<string, unknown>)[PANEL_SELECTION_WINDOW_KEY]).toBe("")
+  })
+
   it("asks the panel at Back, which may have something open to close first", async () => {
     const { panel } = await open()
     // Held until the panel is ready, then handed over: once it is, the shell has taken the ready.
