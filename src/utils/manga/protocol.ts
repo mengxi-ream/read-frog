@@ -84,8 +84,10 @@ export interface MangaPictureAddress {
   url: string
   /** The page's origin, or `file://` for a local page. */
   page: string
-  /** The Referer the page's own request goes with; "" for none. */
+  /** The Referer to ask with; "" for none. */
   referrer: string
+  /** The page's whole address, for a server that refuses the picture without it. */
+  wholeReferrer?: string
 }
 
 /**

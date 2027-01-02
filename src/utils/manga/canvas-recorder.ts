@@ -14,6 +14,10 @@ import {
   MANGA_CANVAS_MAX_SIDE_PX,
   MANGA_CANVAS_READ_EVENT,
   MANGA_CANVAS_REPLY_EVENT,
+  MANGA_PAGE_READIED_EVENT,
+  MANGA_PLACE_HURRY_EVENT,
+  MANGA_READY_PAGE_EVENT,
+  MANGA_READY_PAGES_ASK_EVENT,
 } from "./canvas-protocol"
 import { fetchPageImage } from "./fetch-page-image"
 
@@ -52,6 +56,13 @@ interface Picture {
 
 /** What a canvas shows. */
 interface Recording extends Picture {
+  /**
+   * Goes up from one canvas to the next, as a script first sizes each or draws on it. A reader is
+   * taken to do that in the order of its pages.
+   */
+  serial: number
+  /** What was drawn on it last was this kind of thing: an `<img>`, or another canvas, say. */
+  from: string | null
   drawnAt: number
   /** When the drawing began that is still going on. */
   beganAt: number
@@ -75,6 +86,7 @@ interface Clipping {
 
 type RecordedCanvas = HTMLCanvasElement | OffscreenCanvas
 type RecordedContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+type ReadyPage = HTMLCanvasElement | HTMLImageElement
 
 /** A canvas is drawn once it gets nothing new for this long. */
 const SETTLE_MS = 300
@@ -94,6 +106,8 @@ const KEPT_REVOKED_URLS = 16
 const KEPT_BLOBS = 16
 /** Pictures whose number is remembered: turned back to after more than this, one gets a new one. */
 const KEPT_PICTURES = 512
+/** More pages than a reader has ready at a time. */
+const KEPT_READY = 64
 
 /** A picture is drawn into this much of a canvas to see whether it is see-through. */
 const PROBE = [0, 0, 300, 150] as const
@@ -266,12 +280,27 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 /**
  * Whether an observer tells of what is still outside the window. One without a margin there tells
- * what the reader sees, which a site may count.
+ * what the reader sees, and one that leaves a part of the window out how far they are: a site may
+ * count either.
  */
 function looksAhead({ rootMargin, scrollMargin }: IntersectionObserver): boolean {
   // Not every browser has `scrollMargin`.
-  const sides = `${rootMargin} ${scrollMargin ?? ""}`.split(" ")
-  return sides.some((side) => Number.parseFloat(side) > 0)
+  const sides = `${rootMargin} ${scrollMargin ?? ""}`.split(" ").map(Number.parseFloat)
+  return sides.some((side) => side > 0) && !sides.some((side) => side < 0)
+}
+
+/** Attributes that tell of a picture's size, and not which page it is. */
+const SIZES = ["width", "height"]
+
+/** How many pages `other` comes after `page`, by the number their reader gave each of them. */
+function numbersApart(page: Element, other: Element): number | null {
+  for (const { name, value } of page.attributes) {
+    const numbers = [value, other.getAttribute(name) ?? ""]
+    if (SIZES.includes(name) || !numbers.every((number) => /^\d+$/.test(number))) continue
+    const steps = Number(numbers[1]) - Number(numbers[0])
+    if (steps !== 0) return steps
+  }
+  return null
 }
 
 /** Has `note` told of every call of a method, right before the browser does what it says. */
@@ -289,6 +318,30 @@ function onCall<Self>(
       // Recording never gets in the reader's way.
     }
     return Reflect.apply(own, this, args)
+  })
+}
+
+/** Has `note` told of every change of a property, right after the browser made it. */
+function onSet<Self extends object>(
+  prototype: Self | undefined,
+  key: keyof Self & string,
+  note: (self: Self) => void,
+) {
+  const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, key)
+  const get: unknown = Reflect.get(descriptor ?? {}, "get")
+  const set: unknown = Reflect.get(descriptor ?? {}, "set")
+  if (!descriptor || typeof get !== "function" || typeof set !== "function") return
+  Object.defineProperty(prototype, key, {
+    ...descriptor,
+    set(this: Self, value: unknown) {
+      Reflect.apply(set, this, [value])
+      try {
+        note(this)
+      } catch {}
+    },
+    get(this: Self): unknown {
+      return Reflect.apply(get, this, [])
+    },
   })
 }
 
@@ -324,11 +377,25 @@ export function installMangaCanvasRecorder(): void {
   const callbacks = new WeakMap<IntersectionObserver, IntersectionObserverCallback>()
   const watchedBy = new WeakMap<IntersectionObserver, WeakSet<Element>>()
   const observersOf = new WeakMap<Element, Set<IntersectionObserver>>()
-  /** The canvases whose reader was told to draw them, and hasn't yet. */
-  const hurried = new WeakSet<HTMLCanvasElement>()
+  /**
+   * The canvases whose reader was told to draw them, and hasn't yet, and the places where it was
+   * told to put a picture.
+   */
+  const hurried = new WeakSet<Element>()
 
   const clippings = new WeakMap<RecordedCanvas, Clipping>()
   const seeThrough = new WeakMap<Source, boolean>()
+
+  /**
+   * The pages its reader has ready out of the document, to put there as they are turned to. It lets
+   * go of some that are never shown, and those aren't held here either.
+   */
+  const readyPages = new Set<WeakRef<ReadyPage>>()
+  /** Those that were done once, in the document or out of it. */
+  const donePages = new WeakSet<ReadyPage>()
+  /** What the content script may ask of a canvas. */
+  const answers: [event: string, listener: (request: Event) => void][] = []
+  let nextSerial = 0
 
   URL.createObjectURL = function (object: Blob | MediaSource) {
     const url = originalCreate(object)
@@ -421,6 +488,8 @@ export function installMangaCanvasRecorder(): void {
       recording = {
         width,
         height,
+        serial: nextSerial++,
+        from: null,
         draws: seen ? [] : whole(unknownSource(), width, height).draws,
         drawnAt: 0,
         beganAt: 0,
@@ -530,6 +599,7 @@ export function installMangaCanvasRecorder(): void {
     canvas.dispatchEvent(
       new CustomEvent(MANGA_CANVAS_DRAWN_EVENT, { bubbles: true, composed: true }),
     )
+    if (recording.settled !== null) keepReady(canvas)
   }
 
   /** `added` comes over what `canvas` shows; what is wholly under a part of it is gone. */
@@ -643,18 +713,34 @@ export function installMangaCanvasRecorder(): void {
    * its own observers of the canvas, or of a box around it alone, are told that it did.
    */
   function hurry(canvas: HTMLCanvasElement) {
-    if (hasPicture(recordings.get(canvas)?.draws ?? []) || hurried.has(canvas)) return
-    const watching: [IntersectionObserver, Element][] = []
+    if (hasPicture(recordings.get(canvas)?.draws ?? [])) return
+    const boxes: Element[] = []
     for (let box: Element | null = canvas; box; box = box.parentElement) {
       if (box.querySelectorAll("canvas").length > 1) break
-      for (const observer of observersOf.get(box) ?? []) {
-        if (watchedBy.get(observer)?.has(box)) watching.push([observer, box])
-      }
+      boxes.push(box)
     }
+    tellReader(canvas, boxes)
+  }
+
+  /** Has the reader put a page's picture in `place`, if it does as the window comes near it. */
+  function hurryPlace(place: Element) {
+    tellReader(place, [place])
+  }
+
+  /**
+   * Tells the reader's own observers of `boxes` that the window is near: for a place once, for a canvas
+   * once until it is drawn, and again after its reader emptied it.
+   */
+  function tellReader(target: Element, boxes: Element[]) {
+    const watching = boxes.flatMap((box) =>
+      [...(observersOf.get(box) ?? [])]
+        .filter((observer) => watchedBy.get(observer)?.has(box))
+        .map((observer) => ({ observer, box })),
+    )
     // Its reader may only watch it later.
-    if (watching.length === 0) return
-    hurried.add(canvas)
-    for (const [observer, box] of watching) tellNear(observer, box)
+    if (watching.length === 0 || hurried.has(target)) return
+    hurried.add(target)
+    for (const { observer, box } of watching) tellNear(observer, box)
   }
 
   function tellNear(observer: IntersectionObserver, target: Element) {
@@ -669,6 +755,55 @@ export function installMangaCanvasRecorder(): void {
       time: performance.now(),
     } as IntersectionObserverEntry
     callbacks.get(observer)?.call(observer, [entry], observer)
+  }
+
+  /** `done` shows its page: kept in mind where it isn't in the document, in which it would be found. */
+  function keepReady(done: ReadyPage) {
+    if (donePages.has(done)) return
+    donePages.add(done)
+    if (done.isConnected) return
+    readyPages.add(new WeakRef(done))
+    if (readyPages.size > KEPT_READY) readyPages.delete(readyPages.values().next().value!)
+    // What is asked of a canvas comes by way of the document, and this one has no way to it yet.
+    for (const [event, listener] of done instanceof HTMLCanvasElement ? answers : []) {
+      done.addEventListener(event, (request) => {
+        if (!done.isConnected) listener(request)
+      })
+    }
+    document.dispatchEvent(new CustomEvent(MANGA_PAGE_READIED_EVENT))
+  }
+
+  /** How many canvases `other` comes after `shown` (`serial`); null if they aren't drawn alike. */
+  function canvasesApart(shown: HTMLCanvasElement, other: HTMLCanvasElement): number | null {
+    const [one, next] = [recordings.get(shown), recordings.get(other)]
+    // A reader may put its pages together on one canvas, and draw that on the one it shows.
+    return one && next && one.from === next.from ? next.serial - one.serial : null
+  }
+
+  /** The next pages after `shown` that are ready, `count` at most. */
+  function readyAfter(shown: Element, count: number): ReadyPage[] {
+    const after: { ready: ReadyPage; steps: number }[] = []
+    for (const ref of readyPages) {
+      const ready = ref.deref()
+      // One that was shown is no page to come, though its reader takes it out again.
+      if (!ready || ready.isConnected) {
+        readyPages.delete(ref)
+        continue
+      }
+      let steps: number | null = null
+      if (shown instanceof HTMLCanvasElement && ready instanceof HTMLCanvasElement) {
+        steps = canvasesApart(shown, ready)
+      } else if (shown instanceof HTMLImageElement && ready instanceof HTMLImageElement) {
+        steps = numbersApart(shown, ready)
+        // After a jump back, the pages further on may still be there.
+        if (steps !== null && steps > count) steps = null
+      }
+      if (steps !== null && steps > 0) after.push({ ready, steps })
+    }
+    return after
+      .sort((one, two) => one.steps - two.steps)
+      .slice(0, count)
+      .map(({ ready }) => ready)
   }
 
   const contexts = [
@@ -703,6 +838,7 @@ export function installMangaCanvasRecorder(): void {
       if (draws.length === 1 && !isCanvas(image) && isOverPage(canvas, draw!)) {
         draw!.seeThrough = isSeeThrough(image, draw!.source)
       }
+      recordingOf(canvas).from = Object.prototype.toString.call(image)
       drawOver(canvas, draws)
     })
     onCall(
@@ -795,24 +931,15 @@ export function installMangaCanvasRecorder(): void {
   for (const prototype of [HTMLCanvasElement.prototype, OffscreenCanvas?.prototype]) {
     // Setting a canvas's size, even to the size it has, clears it.
     for (const key of ["width", "height"] as const) {
-      const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, key)
-      const get: unknown = Reflect.get(descriptor ?? {}, "get")
-      const set: unknown = Reflect.get(descriptor ?? {}, "set")
-      if (!descriptor || typeof get !== "function" || typeof set !== "function") continue
-      Object.defineProperty(prototype, key, {
-        ...descriptor,
-        set(this: RecordedCanvas, value: number) {
-          Reflect.apply(set, this, [value])
-          try {
-            startOver(this)
-          } catch {}
-        },
-        get(this: RecordedCanvas): number {
-          return Reflect.apply(get, this, []) as number
-        },
-      })
+      onSet<RecordedCanvas>(prototype, key, startOver)
     }
   }
+
+  // A reader may make a file of each page it put together, and show that in an `<img>`.
+  onSet<HTMLImageElement>(HTMLImageElement.prototype, "src", (image) => {
+    if (!image.src.startsWith("blob:")) return
+    image.addEventListener("load", () => keepReady(image), { once: true })
+  })
 
   /** What `createImageBitmap(image, …)` makes, once it made it. */
   function pictureOfBitmap(
@@ -931,16 +1058,22 @@ export function installMangaCanvasRecorder(): void {
     return { width, height, sources: await Promise.all(sources.map(readSource)), draws }
   }
 
+  /** Has `act` done for what the content script dispatches `event` on, with the detail. */
+  function hear(event: string, act: (element: Element, detail: string) => void) {
+    const listener = (request: Event) => {
+      const element = request.composedPath()[0]
+      const { detail } = request as CustomEvent<unknown>
+      if (element instanceof Element && typeof detail === "string") act(element, detail)
+    }
+    document.addEventListener(event, listener, true)
+    return listener
+  }
+
   function answer(event: string, reply: (canvas: HTMLCanvasElement, id: string) => void) {
-    document.addEventListener(
-      event,
-      (request) => {
-        const canvas = request.composedPath()[0]
-        const id = (request as CustomEvent<unknown>).detail
-        if (canvas instanceof HTMLCanvasElement && typeof id === "string") reply(canvas, id)
-      },
-      true,
-    )
+    const listener = hear(event, (canvas, id) => {
+      if (canvas instanceof HTMLCanvasElement) reply(canvas, id)
+    })
+    answers.push([event, listener])
   }
 
   function send(reply: MangaCanvasReply) {
@@ -955,5 +1088,11 @@ export function installMangaCanvasRecorder(): void {
     void recipeOf(canvas)
       .catch(() => null)
       .then((recipe) => send({ id, recipe }))
+  })
+  hear(MANGA_PLACE_HURRY_EVENT, hurryPlace)
+  hear(MANGA_READY_PAGES_ASK_EVENT, (shown, count) => {
+    for (const ready of readyAfter(shown, Number(count))) {
+      document.dispatchEvent(new MouseEvent(MANGA_READY_PAGE_EVENT, { relatedTarget: ready }))
+    }
   })
 }

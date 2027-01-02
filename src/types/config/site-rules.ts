@@ -34,6 +34,9 @@ export const mangaSiteRuleSchema = z.object({
   // link to the next page. The site is then asked for the pages ahead, each once more than the reader
   // asks for it.
   nextPage: z.string().optional(),
+  // For a reader that loads the pictures of the next pages by itself, from files whose names don't
+  // tell which comes next: this is in the address of the answer that lists those names in order.
+  pageList: z.string().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),
@@ -47,8 +50,8 @@ export type MangaSiteRule = z.infer<typeof mangaSiteRuleSchema>
  * config; every rule whose `matches` hits the current URL applies.
  * Array fields are unioned across matching rules; scalar fields are last-wins
  * (user rules come after built-in rules, so user values take precedence), but
- * for those of `manga`: a switch is on once any rule sets it, and every rule's
- * selectors count.
+ * in `manga` a switch is on once any rule sets it, and every rule's selectors
+ * count.
  *
  * URL patterns accept bare hostnames ("github.com"), subdomain wildcards
  * ("*.example.com"), path wildcards (e.g. "github.com/<user>/settings"), and

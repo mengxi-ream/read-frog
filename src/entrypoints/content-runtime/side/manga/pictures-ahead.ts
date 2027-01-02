@@ -1,10 +1,14 @@
 import type { Size } from "./page-geometry"
+import type { PageList } from "./page-list"
 import { ownSize } from "./page-geometry"
+import { readPageList } from "./page-list"
+import { writtenPolicy } from "./referrer"
 
 // A reader that shows one page at a time holds no more than that one in the document, or keeps the
 // others hidden there. Many have the pictures of the next pages loaded all the same, so that a turn
 // shows them at once: with `new Image()`, which only the browser's list of what the page has loaded
-// tells of. The numbers in the files' names say which comes next.
+// tells of. The numbers in the files' names say which comes next. On a site whose rule has a
+// `pageList`, the site's own list does (./page-list.ts).
 
 const PICTURE_FILE = /\.(?:avif|gif|jpe?g|png|webp)$/i
 /**
@@ -98,6 +102,11 @@ export function pagesAfter(key: string | null, other: string | null): number | n
   return from && to && pagesBetween(from, to)
 }
 
+/** Whether a picture's key has the address of a file, and not of what its reader made in the page. */
+export function hasAddress(key: string): boolean {
+  return /^img:https?:/.test(key)
+}
+
 /** Whether the files of two pictures lie in one folder, as most sites have those of a chapter. */
 export function areTogether(key: string | null, other: string | null): boolean {
   const folder = addressIn(key)?.folder
@@ -120,28 +129,54 @@ export function areAlike(key: string | null, other: string | null): boolean {
   return one !== null && one === two
 }
 
+/**
+ * What tells two addresses, or keys, of files that a site names alike apart: the one part in which they
+ * differ, be it the name of the file or of the folder it is in. Null where more than one does, or none.
+ */
+export function namesApart(one: string, other: string): [string, string] | null {
+  const [parts, others] = [one, other].map((address) => address.split(/[?#]/)[0]!.split("/"))
+  if (parts!.length !== others!.length) return null
+  const names = parts!.flatMap((part, place): [string, string][] =>
+    part === others![place] ? [] : [[part, others![place]!]],
+  )
+  return names.length === 1 ? names[0]! : null
+}
+
 /** The pictures the site has loaded, in the document or out of it. */
 export class LoadedPictures {
   private readonly names = new Map<string, PictureName>()
+  /** Where the site has a `pageList`: the address of each picture, also without a number in it. */
+  private readonly addresses = new Set<string>()
+  /**
+   * The lists that the site got, by the address of each: null until `read` asks for it, and empty until
+   * it comes.
+   */
+  private readonly lists = new Map<string, PageList | null>()
   /** By address, for as long as the site is watched: zero where no picture came. */
   private readonly sizes = new Map<string, Size>()
   private readonly held = new Map<string, HTMLImageElement>()
   private shown: PictureName | null = null
   /** Which number in the names counts the pages, by its place: null before a turn has told. */
   private pageNumber: number | null = null
+  private pageList: string | null = null
   private observer: PerformanceObserver | null = null
   private watching = new AbortController()
 
-  /** `onCome`: a picture that may be a page has loaded, or its size is known. */
+  /**
+   * `onCome`: a picture that may be a page has loaded, or its size is known, or the site's list of its
+   * pages has been read.
+   */
   constructor(private readonly onCome: () => void) {}
 
-  watch() {
+  /** `pageList`: what the address of the site's list has in it, if its rule says so (`listedAfter`). */
+  watch(pageList: string | null = null) {
+    this.pageList = pageList
     if (this.observer) return
     // The browser's own list ends at 250 entries, and the site may empty it.
     this.observer = new PerformanceObserver((list) => {
-      const known = this.names.size
+      const known = this.count()
       for (const entry of list.getEntries()) this.add(entry as PerformanceResourceTiming)
-      if (this.names.size > known) this.onCome()
+      if (this.count() > known) this.onCome()
     })
     this.watching = new AbortController()
     this.observer.observe({ type: "resource", buffered: true })
@@ -152,13 +187,26 @@ export class LoadedPictures {
     this.observer = null
     this.watching.abort()
     this.names.clear()
+    this.addresses.clear()
+    this.lists.clear()
     this.sizes.clear()
     this.held.clear()
   }
 
+  /** How many pictures there are that may be found. */
+  private count(): number {
+    return this.pageList ? this.addresses.size : this.names.size
+  }
+
   private add({ name: address, initiatorType }: PerformanceResourceTiming) {
+    if (this.pageList && address.includes(this.pageList)) {
+      // It may come up here once more, as `read` asks for it.
+      if (!this.lists.has(address)) this.lists.set(address, null)
+      return
+    }
     const [path] = address.split(/[?#]/)
     if (initiatorType !== "img" && !PICTURE_FILE.test(path!)) return
+    if (this.pageList) this.addresses.add(address)
     const name = nameOf(`img:${address}`)
     if (name) this.names.set(`img:${address}`, name)
   }
@@ -177,23 +225,81 @@ export class LoadedPictures {
     const from = nameOf(key)
     if (!from) return null
     this.noteTurn(from)
-    const isRight = (address: string, size: Size) => size.width > 0 && fits(address, size)
     const addresses = [...this.names]
       .filter(([, name]) => pagesBetween(from, name) === pages)
       // The last here is tried first.
       .toSorted(([, one], [, other]) => this.likeness(from, one) - this.likeness(from, other))
       .map(([other]) => other.slice("img:".length))
     for (const address of addresses.slice(-MAX_TRIED).toReversed()) {
-      const known = this.sizes.get(address)
-      if (known && !isRight(address, known)) continue
-      const image = this.hold(address, beside.referrerPolicy)
-      if (!image.complete) return null
-      const size = ownSize(image)
-      this.sizes.set(address, size)
-      if (isRight(address, size)) return image
-      // Held, it would push out a page that is.
-      this.held.delete(address)
+      const image = this.look(address, beside, fits)
+      if (image !== null) return image === "loading" ? null : image
     }
+    return null
+  }
+
+  /**
+   * The next `count` pictures after those of `keys`, as far as they are there, by the site's own list
+   * of its pages: none before that is read.
+   */
+  listedAfter(
+    keys: readonly string[],
+    count: number,
+    beside: HTMLImageElement,
+    fits: (address: string, size: Size) => boolean,
+  ): HTMLImageElement[] {
+    for (const [address, list] of this.lists) if (!list) void this.read(address)
+    const shown = keys.map((key) => key.slice("img:".length))
+    if (shown.length === 0) return []
+    const last = shown.reduce((page, other) => (this.stepsBetween(page, other) > 0 ? other : page))
+    const after = [...this.addresses]
+      .map((address) => ({ address, steps: this.stepsBetween(last, address) }))
+      .filter(({ steps }) => steps > 0)
+      .toSorted((one, other) => one.steps - other.steps)
+    const found: HTMLImageElement[] = []
+    for (const { address } of after) {
+      if (found.length === count) break
+      const image = this.look(address, beside, fits)
+      if (image === "loading") break
+      if (image) found.push(image)
+    }
+    return found
+  }
+
+  /** How far `other` is behind `one` in a list of the site's: zero where none has both. */
+  private stepsBetween(one: string, other: string): number {
+    const names = namesApart(one, other)
+    if (!names) return 0
+    for (const list of this.lists.values()) {
+      const [from, to] = names.map((name) => list?.get(name))
+      if (from !== undefined && to !== undefined) return to - from
+    }
+    return 0
+  }
+
+  private async read(address: string) {
+    this.lists.set(address, new Map())
+    const list = await readPageList(address, this.watching.signal)
+    if (!list) return
+    this.lists.set(address, list)
+    this.onCome()
+  }
+
+  /** The picture at `address`, once it is there: null if `fits` doesn't take it. */
+  private look(
+    address: string,
+    beside: HTMLImageElement,
+    fits: (address: string, size: Size) => boolean,
+  ): HTMLImageElement | "loading" | null {
+    const isRight = (size: Size) => size.width > 0 && fits(address, size)
+    const known = this.sizes.get(address)
+    if (known && !isRight(known)) return null
+    const image = this.hold(address, writtenPolicy(beside))
+    if (!image.complete) return "loading"
+    const size = ownSize(image)
+    this.sizes.set(address, size)
+    if (isRight(size)) return image
+    // Held, it would push out a page that is.
+    this.held.delete(address)
     return null
   }
 

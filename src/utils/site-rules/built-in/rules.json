@@ -4993,7 +4993,6 @@
   {
     "id": "manga-h-comic-canvas",
     "matches": [
-      "www.sukima.me",
       "piccoma.com",
       "jmcomic-zzz.one",
       "comix.to",
@@ -5311,7 +5310,8 @@
     "matches": ["globalcomix.com/read/*", "globalcomix.com/c/*/chapters/*/*/*"],
     "excludeMatches": ["globalcomix.com/c/*/chapters/*/*/"],
     "manga": {
-      "images": ["#root img"]
+      "images": ["#root img"],
+      "pageList": "api.globalcomix.com/v1/readV3/"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5504,7 +5504,8 @@
     "id": "manga-yamibo",
     "matches": "www.yamibo.com",
     "manga": {
-      "images": [".img-responsive", ".needsclick img"]
+      "images": [".img-responsive", ".needsclick img"],
+      "nextPage": ".pagination .next a[href*='view-chapter']"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5732,7 +5733,8 @@
     "manga": {
       "images": [".react-swipe-container canvas", "[role=\"presentation\"] canvas"],
       "canvas": true,
-      "ignoreSources": ["placeholder.png"]
+      "ignoreSources": ["placeholder.png"],
+      "rightToLeft": "main[role=\"presentation\"]"
     },
     "minExtensionVersion": "1.71.3"
   },
@@ -5810,14 +5812,6 @@
     "minExtensionVersion": "1.71.3"
   },
   {
-    "id": "manga-firemanga",
-    "matches": "www.firemanga.com",
-    "manga": {
-      "images": [".imageChap img"]
-    },
-    "minExtensionVersion": "1.71.3"
-  },
-  {
     "id": "manga-ganma",
     "matches": ["share.ganma.jp", "ganma.jp/web/reader/*"],
     "manga": {
@@ -5851,6 +5845,15 @@
       "images": ["#img"],
       "nextPage": "#next",
       "ignoreSources": ["/509.gif"]
+    },
+    "minExtensionVersion": "1.72.4"
+  },
+  {
+    "id": "manga-ctccomic",
+    "matches": "www.ctccomic.com/comic/*",
+    "manga": {
+      "images": ["#cc-comic"],
+      "nextPage": "a.cc-next"
     },
     "minExtensionVersion": "1.72.4"
   },
@@ -6132,7 +6135,7 @@
   },
   {
     "id": "manga-kaijimanga",
-    "matches": ["w9.kaijimanga.com", "rawfree.*", "failurframe.com/comic/*"],
+    "matches": ["w9.kaijimanga.com", "rawfree.*"],
     "manga": {
       "images": [".entry-content img"]
     },

@@ -1,6 +1,6 @@
 import type { Browser } from "#imports"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { browser } from "#imports"
+import { browser, storage } from "#imports"
 import { fetchMangaImage, MangaImageFetchError } from "../fetch-image"
 
 const PICTURE = "https://img.manga.example/c1/1.jpg"
@@ -11,13 +11,20 @@ const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
 /** What happened, in order: the header rules set and removed, and the requests made. */
 let log: string[] = []
 
+/** The Referer that the rule now set gives a request; null without one. */
+let refererSet: string | null = null
+
+interface HeaderRule {
+  id: number
+  condition: object
+  action: { requestHeaders: { value: string }[] }
+}
+
 const updateSessionRules = vi.fn<
-  (update: {
-    removeRuleIds?: number[]
-    addRules?: { id: number; condition: object; action: object }[]
-  }) => Promise<void>
+  (update: { removeRuleIds?: number[]; addRules?: HeaderRule[] }) => Promise<void>
 >(async ({ addRules }) => {
   log.push(addRules ? "rule set" : "rule removed")
+  refererSet = addRules?.[0]?.action.requestHeaders[0]!.value ?? null
 })
 
 /** What the browser gives for a redirect that it was told not to follow. */
@@ -229,6 +236,73 @@ describe("the Referer", () => {
     await expect(fetchFor(PICTURE, PAGE, "")).rejects.toMatchObject({ status: 403 })
     expect(updateSessionRules).not.toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe("of a server that wants to know which page it is for", () => {
+    /** The Referer without which it refuses. */
+    const WHOLE = "https://manga.example/c1?page=2"
+    const ADDRESS = {
+      url: PICTURE,
+      page: "https://manga.example",
+      referrer: "https://manga.example/",
+      wholeReferrer: WHOLE,
+    }
+
+    /** The Referer of each request made, null for none. */
+    let referers: (string | null)[] = []
+
+    beforeEach(async () => {
+      await storage.removeItem("session:mangaWholeReferrerWanted")
+      referers = []
+      fetchMock.mockImplementation(async () => {
+        referers.push(refererSet)
+        return new Response("the picture", { status: refererSet === WHOLE ? 200 : 403 })
+      })
+    })
+
+    it("is the page's whole address last, where the browser tells it that itself", async () => {
+      await fetchMangaImage(ADDRESS, undefined)
+      expect(referers).toEqual(["https://manga.example/", null, WHOLE])
+    })
+
+    it("is that first from then on, also from a background that started anew", async () => {
+      await fetchMangaImage(ADDRESS, undefined)
+      referers = []
+      vi.resetModules()
+      const { fetchMangaImage: fetchAnew } = await import("../fetch-image")
+      await fetchAnew({ ...ADDRESS, url: "https://img2.manga.example/c1/2.jpg" }, undefined)
+      expect(referers).toEqual([WHOLE])
+      // Another site's pages may have another policy, and another server.
+      referers = []
+      const other = {
+        ...ADDRESS,
+        page: "https://other.example",
+        referrer: "https://other.example/",
+      }
+      await fetchAnew(other, undefined)
+      expect(referers).toEqual(["https://other.example/", null, WHOLE])
+    })
+
+    it("is never that where the browser tells it less", async () => {
+      await fetchMangaImage(ADDRESS, undefined)
+      referers = []
+      const { wholeReferrer: _, ...address } = ADDRESS
+      await expect(fetchMangaImage(address, undefined)).rejects.toMatchObject({ status: 403 })
+      expect(referers).toEqual(["https://manga.example/", null])
+    })
+
+    it("is all three where none helps, and the whole address isn't kept", async () => {
+      fetchMock.mockResolvedValue(new Response("", { status: 404 }))
+      await expect(fetchMangaImage(ADDRESS, undefined)).rejects.toMatchObject({ status: 404 })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(await storage.getItem("session:mangaWholeReferrerWanted")).toBeNull()
+    })
+
+    it("is asked with no other once it is in trouble", async () => {
+      fetchMock.mockResolvedValue(new Response("", { status: 503 }))
+      await expect(fetchMangaImage(ADDRESS, undefined)).rejects.toMatchObject({ status: 503 })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
   })
 
   it("is let go of when the request fails", async () => {

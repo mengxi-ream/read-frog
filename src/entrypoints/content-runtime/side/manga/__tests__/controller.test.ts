@@ -14,7 +14,14 @@ import type {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { MANGA_CANVAS_DRAWN_EVENT, MANGA_CANVAS_HURRY_EVENT } from "@/utils/manga/canvas-protocol"
+import {
+  MANGA_CANVAS_DRAWN_EVENT,
+  MANGA_CANVAS_HURRY_EVENT,
+  MANGA_PAGE_READIED_EVENT,
+  MANGA_PLACE_HURRY_EVENT,
+  MANGA_READY_PAGE_EVENT,
+  MANGA_READY_PAGES_ASK_EVENT,
+} from "@/utils/manga/canvas-protocol"
 import { changeMangaTabMemory, EMPTY_MANGA_TAB_MEMORY } from "@/utils/manga/tab-memory"
 import { setupUrlChangeListener } from "../../../host/listen"
 
@@ -63,6 +70,8 @@ let rightToLeft: string | null = null
 let curtain: string | null = null
 /** The site's rule: its link to the next page. */
 let nextPage: string | null = null
+/** The site's rule: what is in the address of its list of pages. */
+let pageList: string | null = null
 /** The site's rule: what is in the address of a picture that is no page. */
 let ignoreSources: string[] = []
 /** The site's rule: its pages are drawn on canvases, or cut into strips. */
@@ -85,6 +94,7 @@ vi.mock("@/utils/manga/site", async (importOriginal) => ({
           holder: null,
           curtain,
           nextPage,
+          pageList,
           ignoreSources,
         },
 }))
@@ -94,12 +104,19 @@ const hasPicture = (element: Element) =>
   !element.hasAttribute("data-loading") &&
   (!(element instanceof HTMLImageElement) || element.hasAttribute("src"))
 
-vi.mock("../capture", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../capture")>()),
-  isLoaded: (element: Element) => hasPicture(element),
-  lookAtPage: lookMock,
-  captureMangaPage: captureMock,
-}))
+vi.mock("../capture", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../capture")>()
+  return {
+    ...original,
+    isLoaded: (element: Element) => hasPicture(element),
+    lookAtPage: lookMock,
+    shownKey: (element: HTMLElement) =>
+      element instanceof HTMLCanvasElement
+        ? (lookMock(element)?.key ?? null)
+        : original.pageKey(element),
+    captureMangaPage: captureMock,
+  }
+})
 
 vi.mock("../overlay", () => ({
   MangaPageOverlay: class {
@@ -506,6 +523,7 @@ beforeEach(() => {
   rightToLeft = null
   curtain = null
   nextPage = null
+  pageList = null
   ignoreSources = []
   isDrawn = false
   listedAs = () => []
@@ -2183,6 +2201,27 @@ describe("a page whose picture the site leaves to the browser", () => {
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
   })
 
+  it("has the next four where a small picture, which is no page, lies after each page", async () => {
+    leaveToBrowser(3)
+    const icons: HTMLElement[] = pages().map((page) => {
+      const icon = document.createElement("img")
+      icon.className = "page"
+      icon.setAttribute("src", "https://manga.example/icon.gif")
+      page.after(icon)
+      return icon
+    })
+    const small = { width: 50, height: 50 }
+    measuringOwn((image, size) => (icons.includes(image) ? small : size))
+    measuring((element, rect) =>
+      icons.includes(element) ? new DOMRect(rect.x, rect.y, small.width, small.height) : rect,
+    )
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(leftToBrowser()).toEqual([6, 7, 8, 9, 10])
+  })
+
   // The room a site keeps for a picture doesn't tell how long that is: the strip before it does.
   it("has only the next of a chapter's long strips, and sends no later one that loads first", async () => {
     chapter(10, STRIP_HEIGHT)
@@ -3011,6 +3050,461 @@ describe("a page whose picture the site's own script puts in as the reader comes
   })
 })
 
+// manwa.me: the file is of no use before the site has decrypted it, which its lazy loader starts.
+describe("a page whose picture only the site can put in, as the reader comes near", () => {
+  const PLACEHOLDER = "https://manga.example/loading.jpg"
+  /** The pages whose loader was told that the reader is near. */
+  let told: number[]
+
+  /** The site puts the picture of page `index` in, which it made itself. */
+  function putIn(index: number) {
+    const page = pages()[index - 1]!
+    page.setAttribute("src", `blob:https://manga.example/${index}.jpg`)
+    page.dispatchEvent(new Event("load"))
+  }
+
+  beforeEach(() => {
+    ignoreSources = ["loading.jpg"]
+    told = []
+    for (const [position, page] of pages().entries()) {
+      page.setAttribute("data-src", `https://manga.example/sealed/${position + 1}.jpg`)
+      page.setAttribute("src", PLACEHOLDER)
+      page.addEventListener("appear", () => told.push(position + 1))
+    }
+    for (const index of [1, 2]) putIn(index)
+  })
+
+  async function read() {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1_000)
+    return controller
+  }
+
+  it("has the site's loader put in those of the next four, each asked for once", async () => {
+    await read()
+    expect(told).toEqual([3, 4, 5])
+    expect(sentPages()).toEqual([1, 2])
+    for (const index of [3, 4, 5]) putIn(index)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5])
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(told).toEqual([3, 4, 5, 6])
+  })
+
+  it.each([
+    ["there", false],
+    ["still to load", true],
+  ])("has it told of them where the browser is to load them late too, with %s", async (_, late) => {
+    for (const page of pages().slice(2)) {
+      // jsdom has no `loading`.
+      Object.assign(page, { loading: "lazy" })
+      page.toggleAttribute("data-loading", late)
+    }
+    await read()
+    expect(told).toEqual([3, 4, 5])
+  })
+
+  it("has no more of them put in where the first ones turn out to be no pages", async () => {
+    await read()
+    const covers = pages().slice(2)
+    const small = { width: 120, height: 180 }
+    measuringOwn((image, size) => (covers.includes(image) ? small : size))
+    measuring((element, rect) =>
+      covers.includes(element) ? new DOMRect(rect.x, rect.y, small.width, small.height) : rect,
+    )
+    for (const index of [3, 4, 5]) putIn(index)
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(told).toEqual([3, 4, 5])
+  })
+
+  it("counts one that is still to come as long as the page before it", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(STRIP_HEIGHT)
+    await read()
+    expect(told).toEqual([])
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(told).toEqual([3])
+  })
+
+  it("doesn't go by the size of what is there till then", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src === PLACEHOLDER ? STRIP_HEIGHT : PAGE_HEIGHT
+    })
+    await read()
+    expect(told).toEqual([3, 4, 5])
+  })
+
+  it("asks for none while manga translation is off, nor before a page shows its picture", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(told).toEqual([])
+
+    for (const page of pages()) page.setAttribute("src", PLACEHOLDER)
+    await vi.advanceTimersByTimeAsync(250)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(told).toEqual([])
+  })
+
+  it("asks for none that tells where its picture is, known to be got by that or not", async () => {
+    for (const index of [1, 2]) {
+      pages()[index - 1]!.setAttribute("src", `https://manga.example/sealed/${index}.jpg`)
+    }
+    await read()
+    expect(sentPages()).toEqual([1, 2])
+    expect(told).toEqual([])
+  })
+
+  it("asks for none till a page is there to tell by what the others say", async () => {
+    const [first, second] = pages()
+    first!.setAttribute("src", "https://manga.example/sealed/1.jpg")
+    first!.setAttribute("data-loading", "")
+    second!.setAttribute("src", PLACEHOLDER)
+    await read()
+    first!.removeAttribute("data-loading")
+    first!.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1])
+    expect(told).toEqual([])
+  })
+
+  it("asks for no cover or advert, which leads elsewhere", async () => {
+    const link = document.createElement("a")
+    link.href = "https://manga.example/other"
+    pages()[2]!.replaceWith(link)
+    const advert = document.createElement("img")
+    advert.className = "page"
+    advert.setAttribute("src", PLACEHOLDER)
+    advert.addEventListener("appear", () => told.push(0))
+    link.append(advert)
+    await read()
+    expect(told).toEqual([4, 5, 6])
+  })
+})
+
+// Bilibili Manga draws the next two pages on canvases of their own, and mangaz has the next eight
+// in an `<img>` each, all out of the document. The recorder hands them over.
+describe("a reader that has the next pages ready out of the document", () => {
+  const KINDS = ["canvas", "img"]
+  /** The chapter's pages, those in the document too: each is ready once it has its `data-name`. */
+  let made: HTMLElement[]
+  /** What their names begin with. */
+  let chapterName: string
+
+  /** Those that were in the document: the recorder has them for no page to come from then on. */
+  let shownBefore: WeakSet<HTMLElement>
+
+  /** Answers for the recorder: with those of the next pages that are ready and weren't shown yet. */
+  const reply = (event: Event) => {
+    const count = Number((event as CustomEvent<string>).detail)
+    const shown = made.indexOf(event.target as HTMLElement)
+    const after = made.filter(
+      (page, index) =>
+        index > shown &&
+        index <= shown + count &&
+        !shownBefore.has(page) &&
+        page.hasAttribute("data-name"),
+    )
+    for (const page of after) {
+      document.dispatchEvent(new MouseEvent(MANGA_READY_PAGE_EVENT, { relatedTarget: page }))
+    }
+  }
+
+  beforeEach(() => {
+    isDrawn = true
+    chapterName = "p"
+    shownBefore = new WeakSet()
+    document.addEventListener(MANGA_READY_PAGES_ASK_EVENT, reply, true)
+    captureMock.mockImplementation(async (element) => ({
+      kind: "source",
+      method: "pixels",
+      source: { kind: "bytes", base64: element.getAttribute("data-name") },
+    }))
+  })
+
+  afterEach(() => document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, reply, true))
+
+  /** A chapter of `count` pages, of which the first `done` are ready. */
+  function make(kind: string, count: number, done = count) {
+    made = Array.from({ length: count }, () => {
+      const page = document.createElement(kind) as HTMLCanvasElement | HTMLImageElement
+      page.className = "page"
+      if (page instanceof HTMLCanvasElement) Object.assign(page, { width: 800, height: 1200 })
+      return page
+    })
+    made.slice(0, done).forEach(finishPage)
+  }
+
+  /** Its reader is done with a page: an `<img>` shows a file made in the page. */
+  function finishPage(page: HTMLElement) {
+    const name = `${chapterName}${made.indexOf(page) + 1}`
+    page.setAttribute("data-name", name)
+    if (page instanceof HTMLImageElement) page.src = `blob:https://manga.example/${name}`
+    else page.setAttribute("data-key", name)
+  }
+
+  /** The reader turns to these pages, which takes the last ones out. */
+  async function turnTo(...numbers: number[]) {
+    const shown = numbers.map((number) => made[number - 1]!)
+    for (const page of shown) shownBefore.add(page)
+    document.body.replaceChildren(...shown)
+    // The browser tells of a change in the document at once, and of what is in the window soon after.
+    await vi.advanceTimersByTimeAsync(0)
+    seeOnly("all")
+  }
+
+  /** They come to a page that wasn't found before: it takes the next look at the document. */
+  async function jumpTo(number: number) {
+    await turnTo(number)
+    await vi.advanceTimersByTimeAsync(250)
+    seeOnly("all")
+  }
+
+  async function open(...numbers: number[]) {
+    await turnTo(...numbers)
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+    return controller
+  }
+
+  function finish(...keys: string[]) {
+    for (const key of keys) answer({ type: "result", id: jobOfKey(key), result: PAGE_RESULT })
+  }
+
+  it.each(KINDS)(
+    "has the next four translated, each there as it is turned to: %s",
+    async (kind) => {
+      make(kind, 7)
+      const controller = await open(1)
+      expect(sentKeys()).toEqual(["p1", "p2", "p3", "p4", "p5"])
+      finish("p1", "p2", "p3", "p4", "p5")
+      expect(statuses(controller)).toEqual(["done"])
+
+      await turnTo(2)
+      expect(statuses(controller)).toEqual(["done"])
+      await vi.advanceTimersByTimeAsync(500)
+      await turnTo(3)
+      expect(statuses(controller)).toEqual(["done"])
+      await vi.advanceTimersByTimeAsync(500)
+      expect(sentKeys()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "p7"])
+    },
+  )
+
+  it.each(KINDS)("sends one as soon as it is ready: %s", async (kind) => {
+    make(kind, 3, 1)
+    await open(1)
+    expect(sentKeys()).toEqual(["p1"])
+    finishPage(made[2]!)
+    document.dispatchEvent(new Event(MANGA_PAGE_READIED_EVENT))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentKeys()).toEqual(["p1", "p3"])
+  })
+
+  const ADDRESSES: [string, (number: number) => string][] = [
+    ["one address for all pages", () => "/mc30124/595886"],
+    ["an address for each page", (number) => `/view/444501/i:${number}`],
+  ]
+
+  it.each(
+    KINDS.flatMap((kind) => ADDRESSES.map(([name, address]) => [kind, name, address] as const)),
+  )("goes on with the same request as they turn on and back: %s, %s", async (kind, _, address) => {
+    make(kind, 4)
+    window.history.replaceState(null, "", address(1))
+    const controller = await open(1)
+    for (const key of ["p1", "p2", "p3", "p4"]) answer({ type: "working", id: jobOfKey(key) })
+    for (const number of [2, 3, 2, 1]) {
+      window.history.replaceState(null, "", address(number))
+      await turnTo(number)
+      await vi.advanceTimersByTimeAsync(600)
+      expect(statuses(controller)).toEqual(["working"])
+    }
+    expect(sentKeys()).toEqual(["p1", "p2", "p3", "p4"])
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", force: true }))
+    finish("p2", "p1")
+    expect(statuses(controller)).toEqual(["done"])
+    await turnTo(2)
+    expect(statuses(controller)).toEqual(["done"])
+  })
+
+  it("goes on with those under way as they turn back from the page it was turned on at", async () => {
+    const address = ADDRESSES[1]![1]
+    make("img", 12)
+    window.history.replaceState(null, "", address(5))
+    await open(5)
+    for (const key of ["p5", "p6", "p7", "p8", "p9"]) answer({ type: "working", id: jobOfKey(key) })
+    for (const number of [4, 3]) {
+      window.history.replaceState(null, "", address(number))
+      await jumpTo(number)
+      await vi.advanceTimersByTimeAsync(1_000)
+      answer({ type: "working", id: jobOfKey(`p${number}`) })
+    }
+    expect(sentKeys()).toEqual(["p5", "p6", "p7", "p8", "p9", "p4", "p3"])
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", force: true }))
+  })
+
+  // mangaz lets go of a page that is two turns back, and makes another file of it for the next time.
+  it("goes on with those under way as they turn back to a page that is made anew", async () => {
+    const address = ADDRESSES[1]![1]
+    make("img", 8)
+    window.history.replaceState(null, "", address(1))
+    await open(1)
+    for (const number of [2, 3, 4]) {
+      window.history.replaceState(null, "", address(number))
+      await turnTo(number)
+      await vi.advanceTimersByTimeAsync(600)
+    }
+    finish("p1", "p2", "p3", "p4")
+    for (const key of ["p5", "p6", "p7", "p8"]) answer({ type: "working", id: jobOfKey(key) })
+    posted = []
+    made[1]!.setAttribute("src", "blob:https://manga.example/p2-again")
+    window.history.replaceState(null, "", address(2))
+    await jumpTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", force: true }))
+  })
+
+  it.each(KINDS)("ends those of a chapter that they leave for another: %s", async (kind) => {
+    window.history.replaceState(null, "", "/mc30124/595886")
+    make(kind, 4)
+    await open(1)
+    const requests = ["p1", "p2", "p3", "p4"].map(jobOfKey)
+    for (const id of requests) answer({ type: "working", id })
+
+    // The address changes only as the next chapter shows.
+    document.body.replaceChildren()
+    await vi.advanceTimersByTimeAsync(1_000)
+    chapterName = "q"
+    make(kind, 3)
+    window.history.replaceState(null, "", "/mc30124/595899")
+    await jumpTo(1)
+    await vi.advanceTimersByTimeAsync(500)
+    for (const id of requests) expect(posted).toContainEqual({ type: "cancel", id, force: true })
+    expect(sentKeys().slice(4)).toEqual(["q1", "q2", "q3"])
+  })
+
+  it("ends those of a chapter that they leave for another where one `<img>` shows each page", async () => {
+    window.history.replaceState(null, "", "/mc30124/595886")
+    make("img", 4)
+    await open(1)
+    const requests = ["p1", "p2", "p3", "p4"].map(jobOfKey)
+    for (const id of requests) answer({ type: "working", id })
+    made.splice(1)
+    chapterName = "q"
+    window.history.replaceState(null, "", "/mc30124/595899")
+    finishPage(made[0]!)
+    await vi.advanceTimersByTimeAsync(1_000)
+    for (const id of requests) expect(posted).toContainEqual({ type: "cancel", id, force: true })
+  })
+
+  it.each(KINDS)("goes on with those under way as they jump within a chapter: %s", async (kind) => {
+    window.history.replaceState(null, "", "/mc30124/595886")
+    make(kind, 30, 4)
+    await open(1)
+    for (const key of ["p1", "p2", "p3", "p4"]) answer({ type: "working", id: jobOfKey(key) })
+    finishPage(made[19]!)
+    await jumpTo(20)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentKeys()).toEqual(["p1", "p2", "p3", "p4", "p20"])
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", force: true }))
+  })
+
+  // mangaz numbers its pages: after the left one of two come more of them than after the right one.
+  it.each([
+    [1, 2],
+    [2, 1],
+  ])(
+    "looks past the later of two pages side by side: %i, %i in the document",
+    async (...turnedTo) => {
+      make("img", 7)
+      document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, reply, true)
+      const within = (event: Event) => {
+        const shown = made.indexOf(event.target as HTMLElement)
+        const most = Number((event as CustomEvent<string>).detail)
+        for (const page of made.slice(shown + 1, shown + 1 + most)) {
+          if (page.isConnected) continue
+          document.dispatchEvent(new MouseEvent(MANGA_READY_PAGE_EVENT, { relatedTarget: page }))
+        }
+      }
+      document.addEventListener(MANGA_READY_PAGES_ASK_EVENT, within, true)
+      await open(...turnedTo)
+      document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, within, true)
+      expect(sentKeys().slice(2)).toEqual(["p3", "p4", "p5", "p6"])
+    },
+  )
+
+  // A reader may put the page it shows together on another canvas first.
+  it("sends none that shows what a page does, nor what is too small for one", async () => {
+    make("canvas", 4)
+    made[1]!.setAttribute("data-key", "p1")
+    Object.assign(made[2]!, { width: 80, height: 120 })
+    await open(1)
+    expect(sentKeys()).toEqual(["p1", "p4"])
+  })
+
+  it("asks for none where the site has no recorder", async () => {
+    isDrawn = false
+    make("canvas", 3)
+    await open(1)
+    expect(sentKeys()).toEqual(["p1"])
+  })
+})
+
+// Lezhin has a box for each strip, and puts the picture in a window before it is seen.
+describe("the empty boxes of the pages to come", () => {
+  let told: Element[]
+  const hear = (event: Event) => told.push(event.target as Element)
+
+  beforeEach(() => {
+    isDrawn = true
+    told = []
+    document.addEventListener(MANGA_PLACE_HURRY_EVENT, hear, true)
+    const boxes = Array.from({ length: 8 }, () => document.createElement("div"))
+    boxes[0]!.append(pages()[0]!)
+    boxes[1]!.append(pages()[1]!)
+    document.body.replaceChildren(...boxes)
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = boxes.findIndex((box) => box.contains(this))
+      return index === -1
+        ? new DOMRect()
+        : new DOMRect(0, index * PAGE_HEIGHT - scrollTop, 800, PAGE_HEIGHT)
+    })
+  })
+
+  afterEach(() => document.removeEventListener(MANGA_PLACE_HURRY_EVENT, hear, true))
+
+  it("are told to the site's reader, as far as the next four pages", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(told).toEqual([])
+    await controller.turnOn("button")
+    const boxes = [...document.body.children]
+    expect(new Set(told)).toEqual(new Set(boxes.slice(2, 5)))
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(new Set(told)).toEqual(new Set(boxes.slice(2, 6)))
+  })
+
+  it("aren't where the site has no recorder that could tell it", async () => {
+    isDrawn = false
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(told).toEqual([])
+  })
+})
+
 describe("a canvas page", () => {
   it("is sent again when its reader drew the rest of it", async () => {
     canvasChapter(["half of a"])
@@ -3306,7 +3800,7 @@ describe("the original of a page the reader turned back", () => {
 
 // The document holds the page on screen alone, or hides the others; the site has the next ones loaded.
 describe("a reader that shows one page at a time", () => {
-  /** The browser tells of these pages' pictures as loaded. */
+  /** The browser tells of these pages' pictures as loaded: asked for all at once, after the last ones. */
   let hearOf: (...addresses: string[]) => void = () => {}
 
   beforeEach(() => {
@@ -3314,10 +3808,14 @@ describe("a reader that shows one page at a time", () => {
       "PerformanceObserver",
       class {
         constructor(callback: (list: { getEntries: () => unknown[] }) => void) {
-          hearOf = (...addresses) =>
+          let startTime = 0
+          hearOf = (...addresses) => {
+            startTime++
             callback({
-              getEntries: () => addresses.map((name) => ({ name, initiatorType: "img" })),
+              getEntries: () =>
+                addresses.map((name) => ({ name, initiatorType: "img", startTime })),
             })
+          }
         }
         observe() {}
         disconnect() {}
@@ -3430,6 +3928,16 @@ describe("a reader that shows one page at a time", () => {
       expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6])
     },
   )
+
+  it("keeps a page that they turn to in the line while its picture is slow to come", async () => {
+    await open()
+    const id = jobOf(2)
+    answer({ type: "queued", id, startsAt: Date.now() + 60_000 })
+    pages()[0]!.setAttribute("data-loading", "")
+    pages()[0]!.setAttribute("src", file(2))
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", id }))
+  })
 
   it("shows them at once in one that has a new element for each page", async () => {
     const controller = await open()
@@ -3787,6 +4295,74 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages().filter((page) => page! <= 2)).toEqual([1, 2])
   })
 
+  // GlobalComix: each file is in a folder of its own, named with a hash, and loaded with others at once.
+  describe("under names that only the site's list puts in order", () => {
+    const FOLDERS = ["", "c7f", "0ab", "e41", "9d5", "3bc", "71a", "f08", "5e2"]
+    const LIST = "https://api.example/pages/1"
+    const named = (index: number) => `https://manga.example/p/${FOLDERS[index]}/page.jpg`
+    const sent = () =>
+      translations().map(({ source }) =>
+        source.kind === "url" ? FOLDERS.findIndex((_, index) => named(index) === source.url) : null,
+      )
+    const job = (index: number) => translations()[sent().lastIndexOf(index)]!.id
+
+    beforeEach(() => {
+      pageList = "api.example/pages/"
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ keys: FOLDERS })))
+    })
+
+    /** The reader opens the chapter at a page; `loaded` is what the site has loaded by then. */
+    async function openAt(index: number, loaded: number[]) {
+      show(index, named)
+      const controller = await load()
+      hearOf(LIST)
+      hearOf(...loaded.map(named))
+      scrollTo(1)
+      await controller.turnOn("button")
+      await vi.advanceTimersByTimeAsync(0)
+      return controller
+    }
+
+    it("has the next four translated, each there as it is turned to", async () => {
+      const controller = await openAt(1, [1, 4, 2, 6, 5, 3])
+      expect(sent()).toEqual([1, 2, 3, 4, 5])
+      for (const index of [1, 2]) {
+        answer({ type: "result", id: job(index), result: PAGE_RESULT })
+      }
+      show(2, named)
+      expect(statuses(controller)).toEqual(["done"])
+      await vi.advanceTimersByTimeAsync(500)
+      expect(sent()).toEqual([1, 2, 3, 4, 5, 6])
+    })
+
+    it("has none translated that come before the page that the chapter is opened at", async () => {
+      await openAt(3, [3, 1, 2, 6, 4, 5, 8, 7])
+      expect(sent()).toEqual([3, 4, 5, 6, 7])
+    })
+
+    it("goes on with the same request as the reader turns past a page and back", async () => {
+      const controller = await openAt(1, [1, 2, 3, 4, 5])
+      for (const index of sent()) answer({ type: "working", id: job(index!) })
+      for (const index of [2, 3, 2, 1]) {
+        show(index, named)
+        await vi.advanceTimersByTimeAsync(600)
+        expect(statuses(controller)).toEqual(["working"])
+      }
+      expect(sent()).toEqual([1, 2, 3, 4, 5])
+      expect(posted).not.toContainEqual(expect.objectContaining({ type: "cancel", force: true }))
+    })
+
+    it("ends those of a chapter that the reader leaves for another", async () => {
+      await openAt(1, [1, 2, 3, 4, 5])
+      const requests = sent().map((index) => job(index!))
+      for (const id of requests) answer({ type: "working", id })
+      show(1, () => "https://manga.example/two/2d8/page.jpg")
+      await vi.advanceTimersByTimeAsync(500)
+      expect(requests).toHaveLength(5)
+      for (const id of requests) expect(posted).toContainEqual({ type: "cancel", id, force: true })
+    })
+  })
+
   describe("and keeps the others hidden", () => {
     async function openHidden(index = 1) {
       measureHidden()
@@ -3857,11 +4433,25 @@ describe("a reader that shows one page at a time", () => {
       ],
       ["a folder of its own", (index: number) => `https://manga.example/${index}f3a/${index}.jpg`],
     ])("under names that can't be compared: %s", (_, address) => {
+      /** The site has a page's picture in two sizes, which its key names both. */
+      function addSizes(page: HTMLElement) {
+        const source = page.getAttribute("src")!
+        const sizes = `${source} 1x, ${source}?size=2 2x`
+        page.setAttribute("srcset", sizes)
+        page.setAttribute("data-key", `img:${source} ${sizes}`)
+      }
+
       /** Pages 1 to 5, and the `copies` of some of them behind. */
-      async function openNamed(copies: number[] = []) {
+      async function openNamed(
+        copies: number[] = [],
+        addMore: (page: HTMLElement) => void = () => {},
+      ) {
         chapter(5)
         copies.forEach(addPage)
-        for (const page of pages()) page.setAttribute("src", address(numberOf(page)))
+        for (const page of pages()) {
+          page.setAttribute("src", address(numberOf(page)))
+          addMore(page)
+        }
         measureHidden()
         for (const [at, page] of pages().entries()) page.style.display = at === 0 ? "" : "none"
         const controller = await load()
@@ -3913,19 +4503,26 @@ describe("a reader that shows one page at a time", () => {
         expect(sentPages()).toEqual([1, 2, 3, 4, 5])
       })
 
-      it("ends those of a chapter that the site takes out of the document", async () => {
-        await openNamed()
-        working(1, 2)
-        const requests = [1, 2].map(jobOf)
-        await turnHidden(2)
-        for (const page of pages()) {
-          page.setAttribute("src", address(numberOf(page)).replace(".example/", ".example/two/"))
-        }
-        await vi.advanceTimersByTimeAsync(1_000)
-        for (const id of requests) {
-          expect(posted).toContainEqual({ type: "cancel", id, force: true })
-        }
-      })
+      it.each([
+        ["one size", () => {}],
+        ["two sizes", addSizes],
+      ])(
+        "ends those of a chapter that the site takes out of the document: %s",
+        async (_sizes, addMore) => {
+          await openNamed([], addMore)
+          working(1, 2)
+          const requests = [1, 2].map(jobOf)
+          await turnHidden(2)
+          for (const page of pages()) {
+            page.setAttribute("src", address(numberOf(page)).replace(".example/", ".example/two/"))
+            addMore(page)
+          }
+          await vi.advanceTimersByTimeAsync(1_000)
+          for (const id of requests) {
+            expect(posted).toContainEqual({ type: "cancel", id, force: true })
+          }
+        },
+      )
     })
 
     // As batcave.biz does: only the pages around the one on screen have an address.
@@ -4109,11 +4706,14 @@ describe("a reader that shows one page at a time", () => {
     expect(posted.at(-1)).toEqual({ type: "cancel", id: jobOf(2), force: true })
   })
 
-  it("ends those of another chapter, which the reader won't see", async () => {
+  it.each([
+    ["at its first page", 1],
+    ["at one whose file has the same name", 2],
+  ])("ends those of another chapter, which the reader won't see: %s", async (_, page) => {
     await open()
     working(1, 2)
     const second = jobOf(2)
-    show(1, (index) => `https://manga.example/c2/${index}.jpg`)
+    show(page, (index) => `https://manga.example/c2/${index}.jpg`)
     await vi.advanceTimersByTimeAsync(500)
     expect(posted).toContainEqual({ type: "cancel", id: second, force: true })
   })

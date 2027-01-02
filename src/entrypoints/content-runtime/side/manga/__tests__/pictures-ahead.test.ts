@@ -461,3 +461,246 @@ describe("looking for the next pages among many files", () => {
     expect(made).toHaveLength(4 + 24)
   })
 })
+
+// GlobalComix names its files with hashes, and gets the list of them from its own server. Around the page
+// that the reader opens it loads the two before and the next five, all at one moment.
+describe("the pictures of a site that has a list of its pages", () => {
+  const PAGE = { width: 1000, height: 1500 }
+  const fileOf = (page: string, file = "desktop.webp") =>
+    `https://cdn.example/r/book/p/${page}/${file}`
+  const listOf = (book: string) => `https://api.example/pages/${book}?v=2`
+  const pagesFrom = (first: number, last: number) =>
+    Array.from({ length: last - first + 1 }, (_, index) => `x${first + index}`)
+  const answerWith = (pages: string[]) =>
+    JSON.stringify({
+      results: {
+        id: 7,
+        title: "A book",
+        file: "{page}/desktop.webp",
+        keys: Object.fromEntries(pages.map((page, index) => [index + 1, page])),
+      },
+    })
+
+  function setUp({ pageList = "api.example/pages/" }: { pageList?: string | null } = {}) {
+    let hear: (list: { getEntries: () => object[] }) => void = () => {}
+    vi.stubGlobal(
+      "PerformanceObserver",
+      class {
+        constructor(callback: typeof hear) {
+          hear = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    /** What the browser has a copy of, by address. */
+    const copies = new Map([[listOf("book"), answerWith(pagesFrom(1, 40))]])
+    const fetched = vi.fn<(address: string, init: RequestInit) => Promise<Response>>(
+      async (address) => new Response(copies.get(address)),
+    )
+    vi.stubGlobal("fetch", fetched)
+    /** What still comes of the pictures of our own. */
+    const coming: (() => void)[] = []
+    const made: string[] = []
+    const policies: string[] = []
+    vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+      this: HTMLImageElement,
+      address,
+    ) {
+      made.push(address)
+      policies.push(this.referrerPolicy)
+      let complete = false
+      const side = (length: number) => ({ get: () => (complete ? length : 0) })
+      const isSmall = address.includes("small")
+      Object.defineProperties(this, {
+        complete: { get: () => complete },
+        currentSrc: { value: address },
+        naturalWidth: side(isSmall ? 100 : PAGE.width),
+        naturalHeight: side(isSmall ? 150 : PAGE.height),
+      })
+      coming.push(() => {
+        complete = true
+        this.dispatchEvent(new Event("load"))
+      })
+    })
+    const onCome = vi.fn<() => void>()
+    const loaded = new LoadedPictures(onCome)
+    loaded.watch(pageList)
+    const beside = document.createElement("img")
+    /** `pages`: those on screen. */
+    const look = (pages: string, count = 4) =>
+      loaded
+        .listedAfter(
+          pages.split("+").map((page) => `img:${fileOf(page)}`),
+          count,
+          beside,
+          (_, size) => size.width === PAGE.width,
+        )
+        .map((image) => image.currentSrc.split("/").at(-2))
+    const load = (...addresses: string[]) => {
+      hear({ getEntries: () => addresses.map((name) => ({ name, initiatorType: "img" })) })
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve))
+    return {
+      loaded,
+      onCome,
+      beside,
+      copies,
+      fetched,
+      made,
+      /** By which policy each of those is asked for. */
+      policies,
+      look,
+      settle,
+      /** The site gets these, at one moment. */
+      load,
+      loadPages: (...pages: string[]) => load(...pages.map((page) => fileOf(page))),
+      /** The site gets the list of a book. */
+      getList: (book = "book") =>
+        hear({ getEntries: () => [{ name: listOf(book), initiatorType: "xmlhttprequest" }] }),
+      /** The pages after those, once all that is looked at has come. */
+      after: async (pages: string, count = 4) => {
+        look(pages, count)
+        await settle()
+        for (;;) {
+          const found = look(pages, count)
+          if (coming.length === 0) return found
+          for (const arrive of coming.splice(0)) arrive()
+        }
+      },
+    }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    [
+      "opens the chapter in the middle",
+      "x10",
+      ["x10", "x13", "x8", "x9", "x11", "x15", "x12", "x14"],
+    ],
+    ["comes to a page that is loaded after them", "x10", ["x12", "x11", "x9", "x14", "x13", "x10"]],
+    ["comes back from far ahead", "x10", [...pagesFrom(8, 13), ...pagesFrom(28, 35), "x14"]],
+  ])("are the next ones in that list as the reader %s", async (_, page, loaded) => {
+    const { getList, loadPages, after } = setUp()
+    getList()
+    loadPages(...loaded)
+    expect(await after(page)).toEqual(["x11", "x12", "x13", "x14"])
+  })
+
+  it("come after both of two side by side, whichever is first in the document", async () => {
+    const { getList, loadPages, after } = setUp()
+    getList()
+    loadPages(...pagesFrom(1, 8))
+    expect(await after("x3+x4")).toEqual(["x5", "x6", "x7", "x8"])
+    expect(await after("x4+x3")).toEqual(["x5", "x6", "x7", "x8"])
+  })
+
+  it("are none before the list is read, which it tells of", async () => {
+    const { getList, loadPages, look, settle, onCome, made } = setUp()
+    getList()
+    loadPages(...pagesFrom(1, 6))
+    onCome.mockClear()
+    expect(look("x1")).toEqual([])
+    expect(made).toEqual([])
+    await settle()
+    expect(onCome).toHaveBeenCalledTimes(1)
+    look("x1")
+    expect(made).toEqual([fileOf("x2")])
+  })
+
+  it("go by the browser's copy of the list, read once as the site had asked for it", async () => {
+    const { getList, loadPages, look, after, fetched } = setUp()
+    getList()
+    loadPages(...pagesFrom(1, 6))
+    look("x1")
+    await after("x1")
+    // The browser tells of our own request as of the site's.
+    getList()
+    await after("x2")
+    expect(fetched.mock.calls).toEqual([
+      [listOf("book"), expect.objectContaining({ cache: "force-cache", credentials: "include" })],
+    ])
+  })
+
+  it("go by the list of the book that the page is in", async () => {
+    const { getList, load, loadPages, after, copies } = setUp()
+    getList()
+    loadPages(...pagesFrom(1, 6))
+    expect(await after("x1")).toEqual(["x2", "x3", "x4", "x5"])
+    copies.set(listOf("next"), answerWith(["y1", "y2", "y3"]))
+    getList("next")
+    load(...["y3", "y1", "y2"].map((page) => fileOf(page)))
+    expect(await after("y1")).toEqual(["y2", "y3"])
+    expect(await after("x1")).toEqual(["x2", "x3", "x4", "x5"])
+  })
+
+  it.each([
+    ["the site refuses it", async () => new Response("no client", { status: 400 })],
+    ["it never comes", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("are none where %s, and it isn't asked for again", async (_, answer) => {
+    const { getList, loadPages, after, fetched } = setUp()
+    fetched.mockImplementation(answer)
+    getList()
+    loadPages(...pagesFrom(1, 6))
+    expect(await after("x1")).toEqual([])
+    expect(await after("x1")).toEqual([])
+    expect(fetched).toHaveBeenCalledTimes(1)
+  })
+
+  it("are none in Safari, which keeps no copy and would ask the site again", async () => {
+    vi.stubEnv("BROWSER", "safari")
+    const { getList, loadPages, after, fetched } = setUp()
+    getList()
+    loadPages(...pagesFrom(1, 6))
+    expect(await after("x1")).toEqual([])
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it("are of the same kind as the page, and as large", async () => {
+    const { getList, load, loadPages, after, made, copies } = setUp()
+    copies.set(listOf("book"), answerWith(["x1", "x2", "small", "x3"]))
+    getList()
+    load(fileOf("x2", "thumb.webp"), "https://cdn.example/r/other/p/x2/desktop.webp")
+    load("https://ads.example/r/book/p/x2/desktop.webp", "https://cdn.example/r/book/cover.webp")
+    load(fileOf("x2", "desktop.webp/large.webp"))
+    loadPages("x1", "x3", "small")
+    expect(await after("x1")).toEqual(["x3"])
+    // None of the others is looked at, and the small one is once.
+    await after("x1")
+    expect(made).toEqual([fileOf("small"), fileOf("x3")])
+  })
+
+  it("are asked for by the policy written on the page, be it an old name for one", async () => {
+    const { getList, loadPages, after, beside, policies } = setUp()
+    beside.setAttribute("referrerpolicy", "always")
+    getList()
+    loadPages("x1", "x2")
+    await after("x1")
+    expect(policies).toEqual(["always"])
+  })
+
+  it("wait for one that is still to come, and are told of as it does", async () => {
+    const { getList, loadPages, look, settle, made, onCome } = setUp()
+    getList()
+    for (const page of ["x1", "x2", "x3"]) loadPages(page)
+    expect(onCome).toHaveBeenCalledTimes(3)
+    look("x1")
+    await settle()
+    expect(look("x1")).toEqual([])
+    // None after it goes first.
+    expect(made).toEqual([fileOf("x2")])
+  })
+
+  // Another site's files without numbers tell nothing.
+  it("are no news on a site that has no such list", () => {
+    const { getList, loadPages, onCome } = setUp({ pageList: null })
+    getList()
+    loadPages("x1")
+    expect(onCome).not.toHaveBeenCalled()
+  })
+})

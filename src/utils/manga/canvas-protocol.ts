@@ -2,7 +2,8 @@ import type { MangaCanvasDraw } from "@read-frog/api-contract"
 
 // How the content script and the canvas recorder in the page (./canvas-recorder.ts) talk: DOM
 // events with string details, the one kind of detail that passes between the page's world and
-// the content script's in every browser.
+// the content script's in every browser. An element that isn't in the document passes as the
+// `relatedTarget` of a mouse event.
 
 /**
  * Dispatched by the content script on a canvas; the detail is the request's id. The recorder
@@ -31,6 +32,25 @@ export const MANGA_CANVAS_DRAWN_EVENT = "read-frog-manga-canvas-drawn"
  * window yet; the detail is empty.
  */
 export const MANGA_CANVAS_HURRY_EVENT = "read-frog-manga-canvas-hurry"
+
+/**
+ * Dispatched by the content script on the empty box of a page whose picture the site's reader is to
+ * put in now, though the window isn't near yet; the detail is empty.
+ */
+export const MANGA_PLACE_HURRY_EVENT = "read-frog-manga-place-hurry"
+
+/**
+ * Dispatched by the content script on a page; the detail is how many of the next ones are wanted.
+ * The recorder replies with those that the site's reader has ready out of the document, the next
+ * one first: a `MANGA_READY_PAGE_EVENT` each, before the dispatch returns.
+ */
+export const MANGA_READY_PAGES_ASK_EVENT = "read-frog-manga-ready-pages-ask"
+
+/** Dispatched by the recorder on the document; `relatedTarget` is a page that isn't in there yet. */
+export const MANGA_READY_PAGE_EVENT = "read-frog-manga-ready-page"
+
+/** Dispatched by the recorder on the document: the site's reader has another page ready. */
+export const MANGA_PAGE_READIED_EVENT = "read-frog-manga-page-readied"
 
 /**
  * The largest page a request may carry: the contract's `MANGA_MAX_SIDE_PX` and

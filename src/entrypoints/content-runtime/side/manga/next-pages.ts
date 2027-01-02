@@ -2,6 +2,7 @@ import type { MangaSite } from "@/utils/manga/site"
 import { imageAddress, isLoaded } from "./capture"
 import { ownSize } from "./page-geometry"
 import { picturesForPages } from "./reading-page"
+import { writtenPolicy } from "./referrer"
 
 // A reader that has an address for each page may load nothing of the next ones: only their own
 // documents tell what they show. Where a rule finds the link to the next page, the site is asked for
@@ -145,7 +146,7 @@ export class NextPages {
     const source = picture.getAttribute("src")
     if (!source || !URL.canParse(source, address)) return []
     const image = new Image()
-    image.referrerPolicy = picture.referrerPolicy
+    image.referrerPolicy = writtenPolicy(picture)
     image.addEventListener("load", this.onCome, { signal })
     image.src = new URL(source, address).href
     return [image]
