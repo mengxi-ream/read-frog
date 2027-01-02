@@ -136,7 +136,10 @@ export interface PicturePassages {
 
 export interface PictureSnapshot {
   pictures: readonly PictureView[]
-  /** A picture shows its translation, be it while another is made or after that failed. */
+  /**
+   * A picture has a translation, be it while another is made, after that failed, or while the
+   * original shows: the shortcut is bound on it, and a hold ends as it turns false.
+   */
   isTranslated: boolean
   /** The two buttons come out by themselves on this page. */
   hasButtons: boolean
