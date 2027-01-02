@@ -13,6 +13,7 @@ export interface LiveCaptionsBackend {
   /** Connects to the server ahead of a start that is likely. */
   warm: (start: LiveCaptionsStart) => Promise<void>
   stop: (reason: LiveCaptionsEndReason) => Promise<void>
+  muteMicrophone: (isMuted: boolean) => Promise<void>
   state: () => Promise<LiveCaptionsState | null>
 }
 

@@ -17,6 +17,15 @@ dataTypes:
   number: 数値
 liveCaptionsCommand: "ライブ字幕を開始または停止"
 liveCaptions:
+  microphone:
+    me: "私"
+    listen: "自分のマイクも聞き取る"
+    mute: "マイクをミュート"
+    unmute: "マイクのミュートを解除"
+    unavailable: "マイクを使用できません"
+    allow: "ブラウザの確認でマイクを許可してください。ライブ字幕の実行中だけ聞き取り、音声は保存しません。"
+    refused: "マイクを使用できませんでした。アドレスバー左のアイコンからマイクを許可し、接続を確認してから、もう一度お試しください。"
+    tryAgain: "もう一度試す"
   action:
     restart: "もう一度開始"
     moveHere: "このタブに移す"

@@ -3,6 +3,7 @@ import type { CaptionLine, TranslateCaption } from "@/utils/live-captions/captio
 import type {
   LiveCaptionsEvent,
   LiveCaptionsLanguage,
+  LiveCaptionsMicrophone,
   LiveCaptionsNotice,
 } from "@/utils/live-captions/protocol"
 import { subtitlesPositionAtom, subtitlesStore } from "@/entrypoints/subtitles.content/atoms"
@@ -11,7 +12,12 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
 import { createCaptionPipeline } from "@/utils/live-captions/caption-pipeline"
-import { createSpokenWords, createWordQueue } from "@/utils/live-captions/caption-words"
+import {
+  createSpokenWords,
+  createWordQueue,
+  READER_SPEAKER,
+} from "@/utils/live-captions/caption-words"
+import { createFloor } from "@/utils/live-captions/floor"
 import { getNoticeAction } from "@/utils/live-captions/notice-action"
 import { translateCaption } from "@/utils/live-captions/translate-caption"
 import { createLogger } from "@/utils/logging/logger"
@@ -71,6 +77,7 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   /** The server translates, so the words come in `words` and nothing goes to the pipeline. */
   let isTranslated = false
+  let microphone: LiveCaptionsMicrophone | undefined
 
   // The layer is chosen again on every caption: a player can come, go or hide meanwhile.
   const render = () => {
@@ -91,6 +98,7 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
       notice,
       end: ended,
       language,
+      microphone,
     })
   }
   const show = (next: LiveCaption["lines"], nextFailing = false) => {
@@ -142,6 +150,13 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
   const original = createWordQueue(showWords)
   const translation = createWordQueue(showWords)
   let spoken = createSpokenWords(original)
+  let spokenByReader = createSpokenWords(original, true)
+  const originalFloor = createFloor<Extract<LiveCaptionsEvent, { kind: "partial" | "final" }>>(
+    (event) => (event.source ? spokenByReader : spoken).handleEvent(event),
+  )
+  const translationFloor = createFloor<Extract<LiveCaptionsEvent, { kind: "translation" }>>(
+    ({ text, speaker, source }) => translation.append(text, source ? READER_SPEAKER : speaker),
+  )
   const clearWords = () => {
     original.clear()
     translation.clear()
@@ -149,9 +164,13 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
 
   const reset = () => {
     pipeline.reset()
+    originalFloor.clear()
+    translationFloor.clear()
     spoken = createSpokenWords(original)
+    spokenByReader = createSpokenWords(original, true)
     clearWords()
     isTranslated = false
+    microphone = undefined
     firstUnseen = 0
   }
   const begin = (next: LiveCaptionStatus) => {
@@ -211,6 +230,7 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
           }
           // What was still to be translated is lost, so the next words do not go on from it.
           translation.separate()
+          translation.separate(true)
           // The server may have come back without its translator, or with one.
           isTranslated = event.translates ?? false
           status = undefined
@@ -226,15 +246,19 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
         case "translation":
           // Also for a page that missed the start.
           isTranslated = true
-          translation.append(event.text, event.speaker)
+          translationFloor.hear(event)
+          return
+        case "microphone":
+          microphone = event.state
+          render()
           return
         default:
           // Words also mean a page that missed the start, as after the extension updates.
           running = true
           if (status === "connecting" || status === "listening") status = undefined
-          if (event.text && event.language) language = event.language
-          if (isTranslated) spoken.handleEvent(event)
-          else pipeline.handleEvent(event)
+          if (event.text && event.language && !event.source) language = event.language
+          if (isTranslated) originalFloor.hear(event)
+          else if (!event.source) pipeline.handleEvent(event)
       }
     },
     showNotice,

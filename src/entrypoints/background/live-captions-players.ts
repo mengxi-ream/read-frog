@@ -20,6 +20,7 @@ export function createPlayersBackend(
     },
     warm: async (start) => host.warm(start),
     stop: async (reason) => host.stop(reason),
+    muteMicrophone: async (isMuted) => host.muteMicrophone(isMuted),
     state: async () => host.state(),
   }
 }

@@ -289,4 +289,19 @@ describe("live captions session", () => {
     await act(async () => session.showNotice("failed"))
     expect(caption()?.end).toBeUndefined()
   })
+
+  it("shows what the reader says beside the tab, under a speaker of its own", () => {
+    send({ kind: "listening", resumed: false, translates: true })
+    send({ kind: "microphone", state: "on" })
+    expect(caption()?.microphone).toBe("on")
+    send({ kind: "final", text: "Shall we", turns: [{ speaker: "1", text: "Shall we" }] })
+    send({ kind: "final", text: "Yes", source: "microphone" })
+    send({ kind: "translation", text: "好", source: "microphone" })
+    act(() => void vi.advanceTimersByTime(500))
+    expect(caption()?.words?.original.map(({ speaker }) => speaker)).toEqual(["1", "1", "me"])
+    expect(caption()?.words?.translation).toMatchObject([{ text: "好", speaker: "me" }])
+
+    send({ kind: "listening", resumed: false })
+    expect(caption()?.microphone).toBeUndefined()
+  })
 })

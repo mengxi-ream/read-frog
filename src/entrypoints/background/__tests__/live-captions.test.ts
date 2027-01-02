@@ -98,6 +98,20 @@ describe("live captions in the background", () => {
     expect(await ask("liveCaptionsState")).toMatchObject({ tabId: 1, phase: "listening" })
   })
 
+  it("has the reader heard too once that is turned on, and passes a mute on", async () => {
+    const { isMicrophoneWanted } = await import("@/utils/live-captions/microphone")
+    await isMicrophoneWanted.setValue(true)
+    await start(1)
+    expect(mocks.send).toHaveBeenCalledWith(
+      "liveCaptionsOffscreenStart",
+      expect.objectContaining({ tabId: 1, microphone: true }),
+    )
+    await ask("liveCaptionsMuteMicrophone", { isMuted: true })
+    expect(mocks.send).toHaveBeenCalledWith("liveCaptionsOffscreenMuteMicrophone", {
+      isMuted: true,
+    })
+  })
+
   it("connects ahead of a start on a tab that plays, and only with nothing running", async () => {
     const warmed = () =>
       mocks.send.mock.calls.filter(([type]) => type === "liveCaptionsOffscreenWarm")

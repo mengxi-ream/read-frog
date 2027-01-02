@@ -98,7 +98,7 @@
   animation: rf-lc-fade-in 0.26s ease-out backwards;
 }
 
-/* Each speaker starts a line. Numbers show only once there are two to tell apart. */
+/* Each speaker starts a line. Numbers show only once there are two to tell apart, or the reader. */
 .rf-lc-speaker {
   display: none;
 }
@@ -110,21 +110,31 @@
   text-align: start;
 }
 
+/* Also beside no mark, where the server does not tell the others apart. */
+.rf-live-caption-box[data-speakers] .rf-lc-turn-words {
+  grid-column: 2;
+}
+
 /* With its margins as tall as a line. */
 .rf-live-caption-box[data-speakers] .rf-lc-speaker {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: calc(1.15em / 0.78);
-  height: calc(1.15em / 0.78);
-  margin-block: calc(0.075em / 0.78);
+  --rf-lc-mark: 0.78;
+  width: calc(1.15em / var(--rf-lc-mark));
+  height: calc(1.15em / var(--rf-lc-mark));
+  margin-block: calc(0.075em / var(--rf-lc-mark));
   border-radius: 50%;
   color: #111;
-  font-size: 0.78em;
+  font-size: calc(var(--rf-lc-mark) * 1em);
   font-weight: 600;
   line-height: 1;
   /* With the row, so that it seems to stay while the words move up. */
   transition: transform 360ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.rf-live-caption-box[data-speakers] .rf-lc-speaker[data-long] {
+  --rf-lc-mark: 0.56;
 }
 
 @keyframes rf-lc-fade-in {

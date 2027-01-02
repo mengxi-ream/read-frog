@@ -12,7 +12,7 @@ translates and shows them. Change an interface below here first, then in the cod
 | Transport and session | One session: silence, connection, reconnecting, minutes, stopping | `session.ts`, `silence-gate.ts`, `server-messages.ts`, `metrics.ts`                                                                             | protocol, the capture **interface**     |
 | Control               | Which tab runs, one at a time; start, stop, page changes, notices | `background/live-captions.ts`, `background/live-captions-backend.ts` (one per browser), `session-host.ts`, `messages.ts`                        | all of the above                        |
 | Translation           | Splits words into sentences and translates them                   | `caption-pipeline.ts`, `sentence-splitter.ts`, `translate-caption.ts`                                                                           | protocol                                |
-| Word by word          | Lets words out evenly where the server translates, and keeps them | `caption-words.ts`, `translation-target.ts`                                                                                                     | protocol                                |
+| Word by word          | Lets words out evenly where the server translates, and keeps them | `caption-words.ts`, `floor.ts`, `translation-target.ts`                                                                                         | protocol                                |
 | Display               | The caption box, on any page                                      | `content-runtime/live-captions/`, `caption-display.ts`                                                                                          | protocol, the translation module's view |
 
 ```
@@ -37,7 +37,8 @@ Connecting and opening the audio run at the same time.
 ## 1. Extension and server
 
 `wss://<API>/live-transcription?translateTo=zh`. `translateTo` is the reader's target language as a plain code,
-left out where the server has none that is right, as for traditional Chinese. The types are
+left out where the server has none that is right, as for traditional Chinese. `microphone=1` adds the reader's
+microphone, see below. The types are
 `ServerMessage` and `ServerEndReason` in `protocol.ts`; `parseServerMessage` checks what arrives and ignores
 what this version does not know.
 
@@ -48,7 +49,7 @@ what this version does not know.
 
 | Server sends                                                         |                                                                                                  |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `ready {remainingSec, translates?}`                                  | audio is taken from now on; whether `translation` will follow                                    |
+| `ready {remainingSec, translates?, microphone?}`                     | audio is taken from now on; whether `translation` will follow                                    |
 | `translation {text, speaker?}`                                       | what the translation goes on with; never taken back                                              |
 | `partial`, `final` `{text, offsetMs, durationMs, language?, turns?}` | see 3; `turns` is `{speaker, text}[]`, the same text by who says it, where the server translates |
 | `usage {audioMs, remainingSec}`                                      | minutes as they are used                                                                         |
@@ -60,6 +61,12 @@ what this version does not know.
   URL, which servers log.
 - Nobody picks the language: the server tells English, Japanese and Chinese apart, also when it changes within a
   connection, and names it in `language` (`en`, `ja` or `zh`) once it is sure.
+- With `microphone=1` a binary frame begins with a byte that says what it holds: 1 the tab, 2 the microphone, 3 both,
+  the tab's audio first and then as much of the microphone's. The server recognizes the two apart, and puts
+  `source: "microphone"` on the `partial`, `final` and `translation` of what the reader says. Each source has an
+  utterance of its own in progress. What is heard in both at once counts once towards the minutes.
+  A server that does not put `microphone` in `ready` gets the tab's audio alone, without that byte. One that
+  puts it there and does not translate gets the tab's audio alone too, with it.
 - Connecting takes a second or more, so the popup has it done while the reader looks for the button
   (`liveCaptionsWarm`): only on a tab that plays, for an account that can start, and for 30 s. A start takes that
   connection over, with what came on it. No audio is sent before, so it uses no minutes.
@@ -73,11 +80,14 @@ what this version does not know.
 
 ## 2. Audio source
 
-`AudioSource` in `audio-source.ts`: `start({onChunk, onEnded})` and `stop()`.
+`AudioSource` in `audio-source.ts`: `start({onChunk, onEnded, onMicrophone})` and `stop()`.
 
 - A source hands over every chunk, silent ones too. The session decides what to send.
 - Playing the sound back, if capturing silences the tab, is the source's job. So is following a player that
   swaps its media.
+- The reader's microphone comes beside the tab's chunks, and is never played back. Without it the tab is captioned all
+  the same, and `onMicrophone(false)` says so. Only Chromium has it, and only where the server translates: the switch
+  is in the popup, and `microphone.html` asks for the permission. Each has its own silence gate.
 - It fails with an `AudioSourceError`: `no_player`, `protected` or `silent_source`.
 - A browser gets live captions when it has a source: `support.ts` is the one switch every entry follows.
 
@@ -105,6 +115,11 @@ players are mixed, and a muted one is read when nothing is heard. Safari has nei
 | `partial {text, language?, turns?}` | The current utterance from its start; the next event replaces it                         |
 | `final {text, language?, turns?}`   | The utterance as it stays. The next event begins another                                 |
 | `ended {reason}`                    | Once, last                                                                               |
+
+`partial`, `final` and `translation` carry `source: "microphone"` for what the reader says; "the current utterance" is
+that of the same source. `microphone {state}` says `on`, `muted` or `unavailable` after `listening` and at every change,
+where the reader asked for it. Muted, nothing of it is sent but the silence
+that ends a sentence, and it stays muted in a run that replaces this one.
 
 A recognizer that tells settled words from unsettled ones can add that to `partial` as an optional field once the
 server sends it: older versions ignore fields they do not know.
@@ -155,12 +170,14 @@ while captions are off. A line is `{key, text, translation}`.
   translation. Words come out one at a time, and a full row moves up by a line.
   A word of the original is shown as soon as it is heard, and may still be corrected for 1.5 s.
   Another speaker starts another line. Once two have spoken, each has a disc with their number.
+  The reader's own words always have one that says so. When the tab and the reader talk at once, one is shown until
+  they pause or end, for 4 s at most, and then the other (`floor.ts`).
 - `key` is `f<n>` while sentence `n` is forming and `c<n>` once it is final, so the box keeps its place.
 - A `c` line's `text` never changes. `translation` is empty until there is one.
 - `status` is `connecting`, then `listening` until the first words, and `reconnecting` over the caption that was there.
 - `end` says why captions stopped or did not start, with the one thing to do about it (`notice-action.ts`). The popup
   says the same for its tab, and before a start what the account lacks.
-- Stopping is possible in the popup and over the captions, where the controls show as the pointer moves.
+- Stopping is possible in the popup and over the captions, and muting the microphone over the captions, where the controls show as the pointer moves.
 - `layer` is `player` where the page has a video subtitles layer to see, otherwise `page`. The top frame alone
   shows captions, so a tab never has two boxes.
 - The layer over the page lies over the largest video that is heard (`page-layer/page-frame.ts`), and follows it.

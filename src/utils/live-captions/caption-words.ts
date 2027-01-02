@@ -11,6 +11,9 @@ const MAX_WORDS = 120
 /** How long a word may still be corrected. The recognizer hardly ever changes its mind after a second. */
 export const CORRECTABLE_MS = 1_500
 
+/** The speaker of what the reader's own microphone hears. The server's are numbers. */
+export const READER_SPEAKER = "me"
+
 export interface CaptionWord {
   /** Higher than that of every word before it, and never used again. */
   id: number
@@ -24,13 +27,15 @@ export interface WordQueue {
   words: () => CaptionWord[]
   /** Adds to the end. The text brings its own spaces. */
   append: (text: string, speaker?: string) => void
-  /** Begins what is appended next apart from what is there. */
-  separate: () => void
-  /** Takes back that many of the last characters appended. */
-  retract: (length: number) => void
+  /** Begins what is appended next, for the reader or for others, apart from what is there. */
+  separate: (isReader?: boolean) => void
+  /** Takes back that many of the last characters appended for the reader, or for all others. */
+  retract: (length: number, isReader?: boolean) => void
   /** Does not say so through `onChange`. */
   clear: () => void
 }
+
+const isReaders = (speaker: string | undefined) => speaker === READER_SPEAKER
 
 /** With the marks that go with them, which are as wide and need no space either. */
 const WIDE = "\\u3000-\\u30ff\\u3400-\\u9fff\\uff00-\\uffef"
@@ -46,9 +51,10 @@ export function createWordQueue(onChange: () => void): WordQueue {
   let nextId = 0
   let releasedAt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
-  let isApart = false
-  /** The word whose first space came from `separate`, and so is not among the characters appended. */
-  let apartId: number | undefined
+  /** Whose next words begin apart: the reader's, or the others'. */
+  const apart = new Set<boolean>()
+  /** The words whose first space came from `separate`, and so is not among the characters appended. */
+  const apartIds = new Set<number>()
 
   const release = () => {
     clearTimeout(timer)
@@ -75,13 +81,12 @@ export function createWordQueue(onChange: () => void): WordQueue {
       const startsWide = STARTS_WIDE_PATTERN.test(trimmed)
       const endsWide = ENDS_WIDE_PATTERN.test(before)
       // Soniox puts a space before each phrase, also in Chinese, which has none.
-      const wasApart = isApart
+      const wasApart = apart.delete(isReaders(speaker))
       const hasGap = wasApart ? !startsWide && !endsWide : text !== text.trimStart()
-      isApart = false
       const pieces = splitIntoWords(trimmed.replace(SPACE_BETWEEN_WIDE_PATTERN, ""))
       if (before && hasGap && before === before.trimEnd() && !(startsWide && endsWide)) {
         pieces[0] = ` ${pieces[0]}`
-        if (wasApart) apartId = nextId
+        if (wasApart) apartIds.add(nextId)
       }
       // A queue that was empty lets its first word out at once, not two.
       if (shown === words.length) {
@@ -91,34 +96,38 @@ export function createWordQueue(onChange: () => void): WordQueue {
       release()
       const surplus = shown - MAX_WORDS
       if (surplus > 0) {
+        for (const { id } of words.slice(0, surplus)) apartIds.delete(id)
         words = words.slice(surplus)
         shown -= surplus
       }
     },
-    separate() {
-      isApart = true
+    separate(isReader = false) {
+      apart.add(isReader)
     },
-    retract(length) {
+    retract(length, isReader = false) {
+      const before = shown
       let left = length
-      while (left > 0) {
-        const last = words.pop()
-        if (!last) break
-        const ownLength = last.text.length - (last.id === apartId ? 1 : 0)
+      for (let index = words.length - 1; index >= 0 && left > 0; index--) {
+        const word = words[index]!
+        if (isReaders(word.speaker) !== isReader) continue
+        words.splice(index, 1)
+        if (index < shown) shown--
+        const wasApart = apartIds.delete(word.id)
+        const ownLength = word.text.length - (wasApart ? 1 : 0)
         if (ownLength > left) {
-          if (last.id === apartId) apartId = nextId
-          words.push({ ...last, id: nextId++, text: last.text.slice(0, -left) })
+          // To the end, where its new id belongs and what replaces the rest comes.
+          if (wasApart) apartIds.add(nextId)
+          words.push({ ...word, id: nextId++, text: word.text.slice(0, -left) })
         }
         left -= ownLength
       }
-      if (shown > words.length) {
-        shown = words.length
-        onChange()
-      }
+      if (shown !== before) onChange()
     },
     clear() {
       clearTimeout(timer)
       words = []
       shown = 0
+      apartIds.clear()
     },
   }
 }
@@ -194,7 +203,7 @@ function getSaidLength(said: string, next: string): number {
  * Turns what a recognizer hears, which it rewrites as it goes, into words on screen. They are shown
  * as soon as they are heard and corrected while they are new; older ones stay as they are.
  */
-export function createSpokenWords(queue: WordQueue) {
+export function createSpokenWords(queue: WordQueue, isReader = false) {
   /** The utterance as it is in the queue, and when each character of it got there. */
   let said: Heard = { text: "", speakers: [] }
   let saidAt: number[] = []
@@ -225,9 +234,9 @@ export function createSpokenWords(queue: WordQueue) {
     let kept = settled + getCommonLength(sliceHeard(said, settled), rest)
     if (kept > settled && kept < said.text.length && said.text[kept - 1] === " ") kept--
     if (kept < said.text.length) {
-      queue.retract(said.text.length - kept)
+      queue.retract(said.text.length - kept, isReader)
       // Taken back to its start, it is still apart from the utterance before.
-      if (kept === 0) queue.separate()
+      if (kept === 0) queue.separate(isReader)
     }
     append(sliceHeard(rest, kept - settled))
     said = {
@@ -250,11 +259,11 @@ export function createSpokenWords(queue: WordQueue) {
       text: string
       turns?: SpeakerTurn[]
     }) {
-      hear(toHeard(turns ?? [{ text }]))
+      hear(toHeard(isReader ? [{ speaker: READER_SPEAKER, text }] : (turns ?? [{ text }])))
       if (kind === "partial") return
       said = { text: "", speakers: [] }
       saidAt = []
-      queue.separate()
+      queue.separate(isReader)
     },
   }
 }

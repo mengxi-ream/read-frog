@@ -14,6 +14,27 @@ export const PCM_WORKLET = {
   },
 } as const
 
+/**
+ * What a binary frame holds, in its first byte, on a connection with `microphone` in its address.
+ * Where it holds both, the microphone's audio, heard at the same time, comes after the tab's.
+ */
+const FRAME_HOLDS = { tab: 1, microphone: 2, both: 3 } as const
+
+export function encodeAudioFrame(tab: ArrayBuffer | null, microphone: ArrayBuffer | null) {
+  const tabBytes = tab?.byteLength ?? 0
+  const frame = new Uint8Array(1 + tabBytes + (microphone?.byteLength ?? 0))
+  frame[0] = tab && microphone ? FRAME_HOLDS.both : tab ? FRAME_HOLDS.tab : FRAME_HOLDS.microphone
+  if (tab) frame.set(new Uint8Array(tab), 1)
+  if (microphone) frame.set(new Uint8Array(microphone), 1 + tabBytes)
+  return frame.buffer
+}
+
+/**
+ * Who a word or a sentence is from: the reader's own microphone, or, left out, the tab. Each has
+ * a sentence in progress of its own.
+ */
+export type LiveCaptionsSource = "microphone"
+
 /** What the server tells apart by ear, as plain codes: nobody picks the language spoken. */
 export const LIVE_CAPTIONS_LANGUAGES = ["en", "ja", "zh"] as const
 export type LiveCaptionsLanguage = (typeof LIVE_CAPTIONS_LANGUAGES)[number]
@@ -36,6 +57,7 @@ export interface TranscriptMessage {
   language?: LiveCaptionsLanguage
   /** `text` again, by speaker. Left out where the server does not tell them apart. */
   turns?: SpeakerTurn[]
+  source?: LiveCaptionsSource
 }
 
 /** Why the server ended a session. */
@@ -52,11 +74,14 @@ export type ServerEndReason =
 
 /** What the server sends, as JSON text frames. `ended` is the last one. */
 export type ServerMessage =
-  /** `translates`: `translation` follows the transcript, in the language asked for. */
-  | { type: "ready"; remainingSec: number; translates?: true }
+  /**
+   * `translates`: `translation` follows the transcript, in the language asked for. `microphone`:
+   * frames begin with what they hold. A server that leaves it out takes the tab's audio alone.
+   */
+  | { type: "ready"; remainingSec: number; translates?: true; microphone?: true }
   | TranscriptMessage
   /** What the translation goes on with, with its spaces. Never taken back. */
-  | { type: "translation"; text: string; speaker?: string }
+  | { type: "translation"; text: string; speaker?: string; source?: LiveCaptionsSource }
   | { type: "usage"; audioMs: number; remainingSec: number }
   | { type: "ended"; reason: ServerEndReason; remainingSec: number | null }
 
@@ -94,7 +119,12 @@ export interface LiveCaptionsStart {
   sessionTokens: string[]
   /** The language to ask the server for, as a plain code. Left out where it has none for it. */
   translateTo?: string
+  /** Listens to the reader too. Only with `translateTo`: other captions have no place for it. */
+  microphone?: true
 }
+
+/** `unavailable`: asked for, but the browser gives none, or the server does not translate. */
+export type LiveCaptionsMicrophone = "on" | "muted" | "unavailable"
 
 export interface LiveCaptionsCapture extends LiveCaptionsStart {
   tabId: number
@@ -126,8 +156,11 @@ export type LiveCaptionsEvent =
       text: string
       language?: LiveCaptionsLanguage
       turns?: SpeakerTurn[]
+      source?: LiveCaptionsSource
     }
-  | { kind: "translation"; text: string; speaker?: string }
+  | { kind: "translation"; text: string; speaker?: string; source?: LiveCaptionsSource }
+  /** Follows every `listening` of a session that was to hear it, and every change. */
+  | { kind: "microphone"; state: LiveCaptionsMicrophone }
   | { kind: "ended"; reason: LiveCaptionsEndReason }
 
 export interface LiveCaptionsState {
@@ -136,6 +169,8 @@ export interface LiveCaptionsState {
   phase: "connecting" | "listening" | "reconnecting" | "stopping"
   /** Nothing is sent because the tab is silent. Not said until a new run had time to hear it. */
   silent: boolean
+  /** Left out where it was not asked for. */
+  microphone?: LiveCaptionsMicrophone
   /** Null until the server has said. */
   remainingSec: number | null
 }

@@ -17,6 +17,15 @@ dataTypes:
   number: Number
 liveCaptionsCommand: "Start or stop live captions"
 liveCaptions:
+  microphone:
+    me: "Me"
+    listen: "Also listen to my microphone"
+    mute: "Mute microphone"
+    unmute: "Unmute microphone"
+    unavailable: "Microphone unavailable"
+    allow: "Allow the microphone when your browser asks. It is heard only while live captions run, and the sound is never stored."
+    refused: "No microphone to listen to. Allow it with the icon left of the address, check that it is connected, then try again."
+    tryAgain: "Try again"
   action:
     restart: "Start again"
     moveHere: "Move here"

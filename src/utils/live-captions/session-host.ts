@@ -21,18 +21,19 @@ const STATS_LOG_INTERVAL_MS = 10_000
 /** How long a connection made ahead of a start waits for it. */
 export const WARM_MS = 30_000
 
-function liveTranscriptionUrl(translateTo: string | undefined): URL {
+function liveTranscriptionUrl({ translateTo, microphone }: LiveCaptionsStart): URL {
   const url = new URL(
     env.WXT_LIVE_TRANSCRIPTION_URL ?? `${env.WXT_API_URL}${LIVE_TRANSCRIPTION_PATH}`,
   )
   url.protocol = url.protocol.replace("http", "ws")
   if (translateTo) url.searchParams.set("translateTo", translateTo)
+  if (microphone) url.searchParams.set("microphone", "1")
   return url
 }
 
-function openSocket({ sessionTokens, translateTo }: LiveCaptionsStart): WebSocket {
-  const socket = new WebSocket(liveTranscriptionUrl(translateTo))
-  socket.addEventListener("open", () => socket.send(authFrame(sessionTokens)))
+function openSocket(start: LiveCaptionsStart): WebSocket {
+  const socket = new WebSocket(liveTranscriptionUrl(start))
+  socket.addEventListener("open", () => socket.send(authFrame(start.sessionTokens)))
   return socket
 }
 
@@ -44,8 +45,8 @@ function createWarmSocket() {
     received: unknown[]
     release: () => void
   } | null = null
-  const getPurpose = ({ sessionTokens, translateTo }: LiveCaptionsStart) =>
-    JSON.stringify([sessionTokens, translateTo])
+  const getPurpose = ({ sessionTokens, translateTo, microphone }: LiveCaptionsStart) =>
+    JSON.stringify([sessionTokens, translateTo, microphone])
 
   const drop = () => {
     const dropped = warm
@@ -96,6 +97,7 @@ export interface LiveCaptionsHost {
   /** Ends the running session, if any, once there is a new one for a stop to reach. */
   start: (capture: LiveCaptionsCapture, source: AudioSource) => Promise<LiveCaptionsStartResponse>
   stop: (reason: LiveCaptionsEndReason) => void
+  muteMicrophone: (isMuted: boolean) => void
   state: () => LiveCaptionsState | null
 }
 
@@ -105,6 +107,8 @@ export function createLiveCaptionsHost(
 ): LiveCaptionsHost {
   let running: { tabId: number; session: LiveCaptionsSession } | null = null
   const warmSocket = createWarmSocket()
+  /** Outlives a session that another replaces: a reader who muted it expects it to stay so. */
+  let isMicrophoneMuted = false
 
   async function startSession({ tabId, ...start }: LiveCaptionsCapture, source: AudioSource) {
     // Debug level: it stays in this page's console and wakes no service worker.
@@ -115,11 +119,13 @@ export function createLiveCaptionsHost(
     }
     const session: LiveCaptionsSession = createLiveCaptionsSession({
       source,
+      microphone: start.microphone,
       connect: () => warmSocket.take(start) ?? openSocket(start),
       onEvent: (event) => {
         if (event.kind === "ended") {
           log.debug("ended", { reason: event.reason, ...session.stats() })
           release()
+          if (event.reason === "stopped") isMicrophoneMuted = false
         }
         onEvent(tabId, event)
       },
@@ -127,6 +133,7 @@ export function createLiveCaptionsHost(
     // From here on a stop reaches it, though it has yet to get its audio.
     running?.session.stop("replaced")
     running = { tabId, session }
+    if (isMicrophoneMuted) session.muteMicrophone(true)
     try {
       await session.start()
     } catch (error) {
@@ -149,6 +156,10 @@ export function createLiveCaptionsHost(
       }
     },
     stop: (reason) => running?.session.stop(reason),
+    muteMicrophone(isMuted) {
+      isMicrophoneMuted = isMuted
+      running?.session.muteMicrophone(isMuted)
+    },
     state: () => (running ? { tabId: running.tabId, ...running.session.state() } : null),
   }
 }

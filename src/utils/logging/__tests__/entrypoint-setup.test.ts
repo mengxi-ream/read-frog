@@ -16,6 +16,7 @@ const EXTENSION_PAGES = [
   "popup",
   "sidepanel",
   "translation-hub",
+  "microphone",
 ]
 
 // Bootstraps injected into a great many frames, kept as small as they can be.

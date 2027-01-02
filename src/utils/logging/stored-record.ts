@@ -14,6 +14,7 @@ export const FORWARDING_LOG_CONTEXTS = [
   "popup",
   "sidepanel",
   "translation-hub",
+  "microphone",
 ] as const
 export type ForwardingLogContext = (typeof FORWARDING_LOG_CONTEXTS)[number]
 

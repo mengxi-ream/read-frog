@@ -46,6 +46,29 @@ describe("createLiveCaptionsHost", () => {
     host.stop("replaced")
   })
 
+  it("asks for the microphone to be recognized too", async () => {
+    const host = createLiveCaptionsHost(() => {})
+    const source = { start: async () => {}, stop: () => {} }
+    await host.start({ tabId: 1, sessionTokens: [], translateTo: "zh", microphone: true }, source)
+    expect(FakeSocket.opened[0]!.url.search).toBe("?translateTo=zh&microphone=1")
+    host.stop("replaced")
+  })
+
+  it("stays muted in captions that replace the muted ones, and not after a stop", async () => {
+    const host = createLiveCaptionsHost(() => {})
+    const source = { start: async () => {}, stop: () => {} }
+    const start = (tabId: number) =>
+      host.start({ tabId, sessionTokens: [], translateTo: "zh", microphone: true }, source)
+    await start(1)
+    host.muteMicrophone(true)
+    await start(2)
+    expect(host.state()?.microphone).toBe("muted")
+    host.stop("stopped")
+    await start(1)
+    expect(host.state()?.microphone).toBe("on")
+    host.stop("replaced")
+  })
+
   describe("ahead of a start", () => {
     const source = { start: async () => {}, stop: () => {} }
     const start = { sessionTokens: ["a.b"], translateTo: "zh" }

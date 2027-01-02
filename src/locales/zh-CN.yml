@@ -17,6 +17,15 @@ dataTypes:
   number: 数字
 liveCaptionsCommand: "开启或停止实时字幕"
 liveCaptions:
+  microphone:
+    me: "我"
+    listen: "同时听我的麦克风"
+    mute: "静音麦克风"
+    unmute: "打开麦克风"
+    unavailable: "麦克风不可用"
+    allow: "请在浏览器弹出的提示里允许使用麦克风。只有实时字幕运行时才会听，声音不会保存。"
+    refused: "没有拿到麦克风。请点地址栏左侧的图标允许麦克风，并确认麦克风已接好，然后再试。"
+    tryAgain: "再试一次"
   action:
     restart: "重新开始"
     moveHere: "换到这页"
