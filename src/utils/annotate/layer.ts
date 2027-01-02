@@ -250,6 +250,8 @@ export class AnnotationLayer {
   private listeners: AbortController | null = null
   /** Whose button the last finger came down on, if that was out then. Undefined after a mouse. */
   private pressedOf: LayerEntry | null | undefined
+  /** What that finger was on as it lifted. */
+  private liftedFrom: LayerEntry[] = []
 
   constructor(private readonly options: AnnotationLayerOptions) {}
 
@@ -541,7 +543,7 @@ export class AnnotationLayer {
   // for a moment after it leaves: CSS :hover alone drops the instant the
   // pointer is in the gap between the gloss and the button.
   private bindHover(entry: LayerEntry, element: HTMLElement) {
-    // A finger enters as it lands and leaves as it lifts: for one, the button follows taps (tapAt).
+    // A finger enters as it lands and leaves as it lifts: for one, the button follows taps, see `tap`.
     element.addEventListener("pointerenter", (event) => {
       if (event.pointerType !== "touch") this.showRemove(entry)
     })
@@ -584,38 +586,44 @@ export class AnnotationLayer {
     }
   }
 
-  /**
-   * A finger rests on nothing, so a tap on an annotation brings its button out, and it stays until
-   * a tap somewhere else, as on our own toolbar or window over it. By the finger's place, not the
-   * event's target: Firefox gives a tap to the nearest thing it takes for a button.
-   */
-  private tapAt(event: PointerEvent) {
-    if (event.pointerType !== "touch") return
-    const point = { x: event.clientX, y: event.clientY }
-    const ours = findOverlayHost(event)
-    const isCovered = ours !== undefined && isUnderFinger(ours, point.x, point.y)
-    for (const entry of this.entries.values()) {
-      const isOut = isRemoveOut(entry)
-      const isOnIt =
-        !isCovered &&
-        ((isOut && isPointIn(entry.remove, point)) ||
-          (entry.gloss !== null && isPointIn(entry.gloss, point)) ||
-          isOnText(entry, point))
-      if (isOnIt) this.showRemove(entry)
-      else if (isOut) this.hideRemoveSoon(entry)
-    }
-  }
-
-  private pressAt(event: PointerEvent) {
-    if (event.pointerType !== "touch") {
-      this.pressedOf = undefined
-      return
-    }
-    const point = { x: event.clientX, y: event.clientY }
+  private press({ changedTouches: [touch] }: TouchEvent) {
+    if (!touch) return
+    const point = { x: touch.clientX, y: touch.clientY }
     this.pressedOf =
       [...this.entries.values()].find(
         (entry) => isRemoveOut(entry) && isPointIn(entry.remove, point),
       ) ?? null
+  }
+
+  /**
+   * By the finger's place, not the event's target: Firefox gives a tap to the nearest thing it
+   * takes for a button.
+   */
+  private lift(event: TouchEvent) {
+    const [touch] = event.changedTouches
+    if (!touch) return
+    const point = { x: touch.clientX, y: touch.clientY }
+    const ours = findOverlayHost(event)
+    const isCovered = ours !== undefined && isUnderFinger(ours, point.x, point.y)
+    this.liftedFrom = [...this.entries.values()].filter(
+      (entry) =>
+        !isCovered &&
+        ((isRemoveOut(entry) && isPointIn(entry.remove, point)) ||
+          (entry.gloss !== null && isPointIn(entry.gloss, point)) ||
+          isOnText(entry, point)),
+    )
+  }
+
+  /**
+   * A finger rests on nothing, so a tap on an annotation brings its button out, and it stays until
+   * a tap somewhere else, as on our own toolbar or window over it.
+   */
+  private tap() {
+    if (this.pressedOf === undefined) return
+    for (const entry of this.entries.values()) {
+      if (this.liftedFrom.includes(entry)) this.showRemove(entry)
+      else if (isRemoveOut(entry)) this.hideRemoveSoon(entry)
+    }
   }
 
   /**
@@ -732,24 +740,23 @@ export class AnnotationLayer {
     if (this.listeners) return
     const controller = new AbortController()
     const { signal } = controller
+    const passive = { capture: true, passive: true, signal }
     const relayout = () => this.scheduleRelayout()
     window.addEventListener("resize", relayout, { signal })
-    document.addEventListener("scroll", relayout, { capture: true, passive: true, signal })
-    document.addEventListener("pointermove", (event) => this.hoverAt(event), {
-      capture: true,
-      passive: true,
-      signal,
-    })
-    document.addEventListener("pointerdown", (event) => this.pressAt(event), {
-      capture: true,
-      passive: true,
-      signal,
-    })
-    document.addEventListener("pointerup", (event) => this.tapAt(event), {
-      capture: true,
-      passive: true,
-      signal,
-    })
+    document.addEventListener("scroll", relayout, passive)
+    document.addEventListener("pointermove", (event) => this.hoverAt(event), passive)
+    document.addEventListener(
+      "pointerdown",
+      ({ pointerType }) => {
+        if (pointerType !== "touch") this.pressedOf = undefined
+      },
+      passive,
+    )
+    // Not a finger's pointer events, which Edge for Android can leave out (see fingers-down.ts). A
+    // scroll and a hold have a touchend too: only after a tap does a mouseup come.
+    document.addEventListener("touchstart", (event) => this.press(event), passive)
+    document.addEventListener("touchend", (event) => this.lift(event), passive)
+    document.addEventListener("mouseup", () => this.tap(), passive)
     document.fonts?.ready.then(relayout, () => {})
     // Text moves when the page reflows above it without its own block
     // changing: page translation inserting translations, an image loading,

@@ -183,6 +183,7 @@ export class DocumentLayer implements DifficultWordsLayer {
     this.scanner.start()
     window.addEventListener("pointermove", this.onPointerMove, { capture: true, passive: true })
     window.addEventListener("pointerdown", this.onPointerDown, { capture: true, passive: true })
+    window.addEventListener("touchstart", this.onTouchStart, { capture: true, passive: true })
     window.addEventListener("click", this.onClick, true)
     window.addEventListener("scroll", this.onScroll, { capture: true, passive: true })
     document.addEventListener("pointerout", this.onPointerOut, { passive: true })
@@ -193,6 +194,7 @@ export class DocumentLayer implements DifficultWordsLayer {
     this.disposed = true
     window.removeEventListener("pointermove", this.onPointerMove, true)
     window.removeEventListener("pointerdown", this.onPointerDown, true)
+    window.removeEventListener("touchstart", this.onTouchStart, true)
     window.removeEventListener("click", this.onClick, true)
     window.removeEventListener("scroll", this.onScroll, true)
     document.removeEventListener("pointerout", this.onPointerOut)
@@ -425,17 +427,26 @@ export class DocumentLayer implements DifficultWordsLayer {
   }
 
   private onPointerDown = (event: PointerEvent) => {
-    const { clientX: x, clientY: y } = event
+    const { clientX: x, clientY: y, button, pointerType } = event
+    this.isMouse = pointerType === "mouse"
+    if (pointerType === "touch") this.pressWithFinger(event)
+    else this.down = button === 0 ? { x, y } : null
+  }
+
+  // Edge for Android can send a finger's touch events alone: see fingers-down.ts.
+  private onTouchStart = ({ changedTouches: [touch] }: TouchEvent) => {
+    if (!touch) return
+    this.isMouse = false
+    this.pressWithFinger(touch)
+  }
+
+  private pressWithFinger({ clientX: x, clientY: y }: Pick<Touch, "clientX" | "clientY">) {
     // The second tap of a double tap. No click comes of it where it translates the paragraph. A
     // finger further off, as to scroll on, leaves the word its card.
-    if (
-      event.pointerType === "touch" &&
-      Math.hypot(x - this.clicked.x, y - this.clicked.y) < DOUBLE_TAP_DISTANCE_PX
-    ) {
+    if (Math.hypot(x - this.clicked.x, y - this.clicked.y) < DOUBLE_TAP_DISTANCE_PX) {
       this.clearTimer("openTimer")
     }
-    this.down = event.button === 0 ? { x, y } : null
-    this.isMouse = event.pointerType === "mouse"
+    this.down = { x, y }
   }
 
   // A click on a marked word opens its card, once it is clear it was one

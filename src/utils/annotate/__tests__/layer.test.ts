@@ -24,6 +24,12 @@ function rect(left: number, top: number, width: number, height: number) {
   return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect
 }
 
+/** jsdom has no `Touch`. */
+function touch(type: string, clientX: number, clientY: number, target: EventTarget = document) {
+  const changedTouches = [{ identifier: 1, clientX, clientY }]
+  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches }))
+}
+
 describe("mergeLineRects", () => {
   it("merges the fragments of one line and keeps lines apart", () => {
     const lines = mergeLineRects([
@@ -293,20 +299,22 @@ describe("AnnotationLayer", () => {
       const remove = root.querySelector<HTMLElement>(".x")!
       vi.spyOn(remove, "getBoundingClientRect").mockReturnValue(rect(90, 80, 30, 30))
       const isOut = () => root.querySelector(".a")!.classList.contains("hover")
-      const point = (type: string, x: number, y: number, target: EventTarget = document) =>
-        target.dispatchEvent(
-          Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), {
-            pointerType: "touch",
-          }),
-        )
-      /** Its click goes to the button, as it does where that came out under the finger. */
+      /**
+       * With touch events alone, all that Edge for Android sends after a zoom. Its click goes to the
+       * button, as it does where that came out under the finger.
+       */
       const tap = (x: number, y: number) => {
-        point("pointerdown", x, y)
-        point("pointerenter", x, y, root.querySelector(".g")!)
-        point("pointerup", x, y)
+        touch("touchstart", x, y)
+        touch("touchend", x, y)
+        document.dispatchEvent(new MouseEvent("mouseup", { clientX: x, clientY: y }))
         remove.dispatchEvent(new MouseEvent("click", { detail: 1 }))
         vi.advanceTimersByTime(1000)
       }
+
+      // A scroll or a hold that ends on the word.
+      touch("touchstart", 60, 300)
+      touch("touchend", 60, 60)
+      expect(isOut()).toBe(false)
 
       tap(60, 60)
       expect(isOut()).toBe(true)
@@ -330,11 +338,9 @@ describe("AnnotationLayer", () => {
       ours.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
       const tapIt = (on: Element) => {
         document.elementFromPoint = () => on
-        ours.dispatchEvent(
-          Object.assign(new MouseEvent("pointerup", { clientX: 60, clientY: 60, bubbles: true }), {
-            pointerType: "touch",
-          }),
-        )
+        touch("touchstart", 60, 60, ours)
+        touch("touchend", 60, 60, ours)
+        ours.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
         return root.querySelector(".a")!.classList.contains("hover")
       }
       onTestFinished(() => {
@@ -345,16 +351,21 @@ describe("AnnotationLayer", () => {
       expect(tapIt(document.body)).toBe(true)
     })
 
-    it("removes for a key too, after a finger was elsewhere on the page", () => {
+    it("removes for a key and a mouse too, after a finger was elsewhere on the page", () => {
       const onRemove = vi.fn<(id: string) => void>()
       const root = layOut(1, (block) => [block], onRemove)
-      document.dispatchEvent(
-        Object.assign(new MouseEvent("pointerdown", { clientX: 400, clientY: 400 }), {
-          pointerType: "touch",
-        }),
-      )
-      root.querySelector(".x")!.dispatchEvent(new MouseEvent("click", { detail: 0 }))
+      touch("touchstart", 400, 400)
+      const click = (detail: number) =>
+        root.querySelector(".x")!.dispatchEvent(new MouseEvent("click", { detail }))
+      click(0)
       expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
+
+      // And for a tablet's mouse, which has no touch of its own.
+      click(1)
+      expect(onRemove).toHaveBeenCalledOnce()
+      document.dispatchEvent(Object.assign(new MouseEvent("pointerdown"), { pointerType: "mouse" }))
+      click(1)
+      expect(onRemove).toHaveBeenCalledTimes(2)
     })
 
     it("keeps a finger's button within the page, which it would widen", () => {

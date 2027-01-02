@@ -230,6 +230,20 @@ describe("DocumentLayer", () => {
     expect(pageClick.mock.calls[0]![0].defaultPrevented).toBe(false)
   })
 
+  it("opens a word's card for a finger with touch events alone, as in Edge after a zoom", async () => {
+    const created = createLayer()
+    layer = created.layer
+    mocks.markAt = mark()
+    const block = document.querySelector("#a")!
+    const at = { clientX: 20, clientY: 20 }
+    block.dispatchEvent(
+      Object.assign(new Event("touchstart", { bubbles: true }), { changedTouches: [at] }),
+    )
+    block.dispatchEvent(new MouseEvent("click", { ...at, bubbles: true, detail: 1 }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(created.host.onOpen).toHaveBeenCalledOnce()
+  })
+
   it("opens no card for a double tap whose second click the paragraph gesture took", async () => {
     const created = createLayer()
     layer = created.layer

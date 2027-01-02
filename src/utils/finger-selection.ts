@@ -188,21 +188,33 @@ export function watchFingerSelection(
       capture,
     )
   }
+  const press = ({ clientX, clientY }: Pick<Touch, "clientX" | "clientY">) => {
+    finger = { x: clientX, y: clientY, liftedAt: null }
+  }
   document.addEventListener(
     "pointerdown",
-    ({ pointerType, clientX, clientY }) => {
-      if (pointerType === "mouse") {
+    (event) => {
+      if (event.pointerType === "mouse") {
         finger = null
         readers = null
-      } else finger = { x: clientX, y: clientY, liftedAt: null }
+      } else press(event)
     },
     capture,
   )
-  for (const type of ["pointerup", "pointercancel"] as const) {
+  // Edge for Android can send a finger's touch events alone: see fingers-down.ts.
+  document.addEventListener(
+    "touchstart",
+    ({ changedTouches: [touch] }) => {
+      if (touch) press(touch)
+    },
+    capture,
+  )
+  // The first of them counts: a finger that scrolls has its pointercancel long before it lifts.
+  for (const type of ["pointerup", "pointercancel", "touchend", "touchcancel"] as const) {
     document.addEventListener(
       type,
       () => {
-        if (finger) finger.liftedAt = performance.now()
+        if (finger) finger.liftedAt ??= performance.now()
       },
       capture,
     )

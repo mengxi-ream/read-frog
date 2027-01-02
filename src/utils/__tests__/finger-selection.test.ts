@@ -80,6 +80,22 @@ describe("watchFingerSelection", () => {
     expect(onSettled).toHaveBeenCalledOnce()
   })
 
+  it("knows a finger by its touch events alone, as in Edge after a zoom", () => {
+    const touch = (type: string) =>
+      document.dispatchEvent(Object.assign(new Event(type), { changedTouches: [ON_TEXT] }))
+    touch("touchstart")
+    select(3, 7)
+    touch("touchcancel")
+    vi.advanceTimersByTime(SELECTION_SETTLE_MS)
+    expect(onSettled).toHaveBeenCalledOnce()
+
+    // It has lifted: what comes now is the page's.
+    vi.advanceTimersByTime(1000)
+    select(12, 18)
+    vi.advanceTimersByTime(1000)
+    expect(onSettled).toHaveBeenCalledOnce()
+  })
+
   it("leaves out what a page selects itself as its button is tapped", () => {
     byId("copy").addEventListener("click", () => select(0, 10))
     byId("copy").click()

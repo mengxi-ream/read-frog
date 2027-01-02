@@ -1809,7 +1809,8 @@ describe("selectionToolbar - on a phone", () => {
     const button = () => document.querySelector(".absolute.z-2147483647 button")!
     const pressAndDrop = (target: Element) =>
       act(async () => {
-        target.dispatchEvent(new Event("touchstart", { bubbles: true }))
+        const press = new Event("touchstart", { bubbles: true })
+        target.dispatchEvent(Object.assign(press, { changedTouches: [] }))
         browserGetSelection()!.removeAllRanges()
         document.dispatchEvent(new Event("selectionchange"))
       })
