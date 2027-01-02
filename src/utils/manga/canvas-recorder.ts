@@ -8,6 +8,7 @@ import type {
 import { Sha256Hex } from "@/utils/hash"
 import {
   MANGA_CANVAS_DRAWN_EVENT,
+  MANGA_CANVAS_HURRY_EVENT,
   MANGA_CANVAS_LOOK_EVENT,
   MANGA_CANVAS_MAX_PIXELS,
   MANGA_CANVAS_MAX_SIDE_PX,
@@ -99,6 +100,11 @@ const PROBE = [0, 0, 300, 150] as const
 
 /** One opaque colour: it goes along with a work canvas, to hide what that one is drawn over. */
 const PAPER: Source = { id: -1, url: null, blob: null }
+
+/** Whether more than paper is drawn. */
+function hasPicture(draws: readonly Draw[]): boolean {
+  return draws.some(({ source }) => source !== PAPER)
+}
 
 /** What makes a path something else than the one box that `rect` made of it. */
 const OTHER_SHAPES = ["lineTo", "arc", "arcTo", "ellipse", "bezierCurveTo", "quadraticCurveTo"]
@@ -258,6 +264,16 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
+/**
+ * Whether an observer tells of what is still outside the window. One without a margin there tells
+ * what the reader sees, which a site may count.
+ */
+function looksAhead({ rootMargin, scrollMargin }: IntersectionObserver): boolean {
+  // Not every browser has `scrollMargin`.
+  const sides = `${rootMargin} ${scrollMargin ?? ""}`.split(" ")
+  return sides.some((side) => Number.parseFloat(side) > 0)
+}
+
 /** Has `note` told of every call of a method, right before the browser does what it says. */
 function onCall<Self>(
   prototype: Self | undefined,
@@ -303,6 +319,13 @@ export function installMangaCanvasRecorder(): void {
   const originalRevoke = URL.revokeObjectURL.bind(URL)
   const originalFetch = window.fetch.bind(window)
   const originalDraw = Reflect.get(CanvasRenderingContext2D.prototype, "drawImage") as Function
+
+  /** The observers that look ahead (`looksAhead`), and what each of them watches. */
+  const callbacks = new WeakMap<IntersectionObserver, IntersectionObserverCallback>()
+  const watchedBy = new WeakMap<IntersectionObserver, WeakSet<Element>>()
+  const observersOf = new WeakMap<Element, Set<IntersectionObserver>>()
+  /** The canvases whose reader was told to draw them, and hasn't yet. */
+  const hurried = new WeakSet<HTMLCanvasElement>()
 
   const clippings = new WeakMap<RecordedCanvas, Clipping>()
   const seeThrough = new WeakMap<Source, boolean>()
@@ -446,7 +469,7 @@ export function installMangaCanvasRecorder(): void {
    */
   function isOverPage(canvas: RecordedCanvas, { dw, dh }: Draw): boolean {
     const isMost = dw * dh > (canvas.width * canvas.height) / 2
-    return isMost && recordingOf(canvas).draws.some(({ source }) => source !== PAPER)
+    return isMost && hasPicture(recordingOf(canvas).draws)
   }
 
   /**
@@ -474,6 +497,7 @@ export function installMangaCanvasRecorder(): void {
     recording.draws = draws
     recording.picture = undefined
     if (!(canvas instanceof HTMLCanvasElement)) return
+    if (hasPicture(draws)) hurried.delete(canvas)
     recording.drawnAt = performance.now()
     if (recording.timer !== undefined) return
     recording.beganAt = recording.drawnAt
@@ -590,6 +614,61 @@ export function installMangaCanvasRecorder(): void {
     }
     recording.picture = picture
     return picture
+  }
+
+  const { IntersectionObserver: Observer } = window as Partial<typeof globalThis>
+  if (Observer) {
+    window.IntersectionObserver = new Proxy(Observer, {
+      construct(target, args: [IntersectionObserverCallback], newTarget) {
+        const observer = Reflect.construct(target, args, newTarget) as IntersectionObserver
+        if (looksAhead(observer)) callbacks.set(observer, args[0])
+        return observer
+      },
+    })
+  }
+  onCall(Observer?.prototype, "observe", (observer, [element]: [Element]) => {
+    if (!callbacks.has(observer)) return
+    watchedBy.set(observer, (watchedBy.get(observer) ?? new WeakSet()).add(element))
+    observersOf.set(element, (observersOf.get(element) ?? new Set()).add(observer))
+  })
+  onCall(Observer?.prototype, "unobserve", (observer, [element]: [Element]) => {
+    watchedBy.get(observer)?.delete(element)
+  })
+  onCall(Observer?.prototype, "disconnect", (observer) => {
+    watchedBy.delete(observer)
+  })
+
+  /**
+   * Has the reader draw `canvas` now, if it is one that draws a page as the window comes near it:
+   * its own observers of the canvas, or of a box around it alone, are told that it did.
+   */
+  function hurry(canvas: HTMLCanvasElement) {
+    if (hasPicture(recordings.get(canvas)?.draws ?? []) || hurried.has(canvas)) return
+    const watching: [IntersectionObserver, Element][] = []
+    for (let box: Element | null = canvas; box; box = box.parentElement) {
+      if (box.querySelectorAll("canvas").length > 1) break
+      for (const observer of observersOf.get(box) ?? []) {
+        if (watchedBy.get(observer)?.has(box)) watching.push([observer, box])
+      }
+    }
+    // Its reader may only watch it later.
+    if (watching.length === 0) return
+    hurried.add(canvas)
+    for (const [observer, box] of watching) tellNear(observer, box)
+  }
+
+  function tellNear(observer: IntersectionObserver, target: Element) {
+    const rect = target.getBoundingClientRect()
+    const entry = {
+      target,
+      isIntersecting: true,
+      intersectionRatio: 1,
+      boundingClientRect: rect,
+      intersectionRect: rect,
+      rootBounds: null,
+      time: performance.now(),
+    } as IntersectionObserverEntry
+    callbacks.get(observer)?.call(observer, [entry], observer)
   }
 
   const contexts = [
@@ -871,6 +950,7 @@ export function installMangaCanvasRecorder(): void {
   }
 
   answer(MANGA_CANVAS_LOOK_EVENT, (canvas, id) => send({ id, state: stateOf(canvas) }))
+  answer(MANGA_CANVAS_HURRY_EVENT, hurry)
   answer(MANGA_CANVAS_READ_EVENT, (canvas, id) => {
     void recipeOf(canvas)
       .catch(() => null)
