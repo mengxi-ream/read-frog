@@ -38,25 +38,38 @@ function CallRows({ preview }: { preview: ChatCallPreview }) {
       {preview.notes?.map((note, index) => (
         // Two notes can read the same.
         // oxlint-disable-next-line react/no-array-index-key
-        <li key={`note-${index}`} className="flex min-w-0 flex-col">
-          <span className="text-base font-medium break-words">{note.term}</span>
-          {note.detail && <span className="truncate text-muted-foreground">{note.detail}</span>}
+        <li key={`note-${index}`} className="flex min-w-0 flex-col items-start">
+          <span dir="auto" className="max-w-full text-base font-medium break-words">
+            {note.term}
+          </span>
+          {note.detail && (
+            <span dir="auto" className="max-w-full truncate text-muted-foreground">
+              {note.detail}
+            </span>
+          )}
         </li>
       ))}
       {preview.changes?.map((change, index) => (
         // A note can change one field the same way twice.
         // oxlint-disable-next-line react/no-array-index-key
-        <li key={`change-${index}`} className="flex min-w-0 flex-col gap-0.5">
-          <span className="break-words">
-            <span className="text-base font-medium">{change.term}</span>
+        <li key={`change-${index}`} className="flex min-w-0 flex-col items-start gap-0.5">
+          <span className="max-w-full break-words">
+            <span dir="auto" className="text-base font-medium">
+              {change.term}
+            </span>
             <span className="text-muted-foreground">{` · ${change.field}`}</span>
           </span>
           {change.before && (
-            <span className="break-words text-muted-foreground line-through decoration-muted-foreground/60">
+            <span
+              dir="auto"
+              className="max-w-full break-words text-muted-foreground line-through decoration-muted-foreground/60"
+            >
               {change.before}
             </span>
           )}
-          <span className="text-base break-words">{change.after}</span>
+          <span dir="auto" className="max-w-full text-base break-words">
+            {change.after}
+          </span>
         </li>
       ))}
       {preview.args && preview.args.length > 0 && (
@@ -65,7 +78,9 @@ function CallRows({ preview }: { preview: ChatCallPreview }) {
             {preview.args.map((arg) => (
               <div key={arg.name} className="contents">
                 <dt className="text-muted-foreground">{arg.name}</dt>
-                <dd className="truncate font-mono">{arg.value}</dd>
+                <dd dir="auto" className="max-w-full justify-self-start truncate font-mono">
+                  {arg.value}
+                </dd>
               </div>
             ))}
           </dl>

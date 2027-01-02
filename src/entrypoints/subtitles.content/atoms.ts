@@ -4,6 +4,7 @@ import type { SectionId } from "./ui/subtitles-sidebar/sections"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { AiSubtitlesWaitStart, LoadedAiSubtitles } from "@/utils/subtitles/fetchers"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { atom, createStore } from "jotai"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_SUBTITLE_POSITION, SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
@@ -38,6 +39,12 @@ export const aiSubtitlesLoadedAtom = atom<LoadedAiSubtitles | null>(null)
 export const currentSubtitleAtom = atom<SubtitlesFragment | null>(null)
 
 export const sourceLanguageAtom = atom<LanguageTag | null>(null)
+
+/** How the captions themselves run. A track whose language we can't tell goes by its first letter. */
+export const sourceDirectionAtom = atom((get) => {
+  const language = get(sourceLanguageAtom)
+  return language ? getLanguageDirection(language) : "auto"
+})
 
 /** Best original track (baseline or AI-segmented). Read-only for display/coordinator consumers. */
 export const sourceTrackAtom = atom<SubtitlesFragment[]>([])

@@ -40,7 +40,7 @@ class ImageCallError extends Error {
   }
 }
 
-/** The contract this build is made with doesn't have the procedure yet. */
+/** The procedure as `contract.ts` has it: a copy of the package's own, still to be replaced by it. */
 interface ImageTranslationClient {
   imageTranslation: {
     translate: (
