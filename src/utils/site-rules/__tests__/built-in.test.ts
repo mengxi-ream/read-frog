@@ -314,19 +314,9 @@ describe("built-in site rules", () => {
     expect(resolved.injectedCss).toContain("max-height: unset !important")
   })
 
-  // Both clamps belong to the page's own design, so they are lifted only once a
-  // translation lands inside the clamped element (issue #2483).
-  it("lifts X web app line clamps and GitHub repo-list truncation only after translation", () => {
-    const x = resolveSiteRule(
-      "https://x.com/superalesha/status/2119911942227959883",
-      BUILT_IN_SITE_RULES,
-      [],
-      [],
-    )
-    expect(x.injectedCss).toContain(
-      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
-    )
-
+  // The truncation belongs to the page's own design, so it is lifted only once a
+  // translation lands inside the truncated element (issue #2483).
+  it("lifts GitHub repo-list truncation only after translation", () => {
     const github = resolveSiteRule(
       "https://github.com/orgs/facebookresearch/repositories",
       BUILT_IN_SITE_RULES,
@@ -338,16 +328,102 @@ describe("built-in site rules", () => {
     )
   })
 
+  // X shows 5 lines of a quoted post. The clamp stays while there are only
+  // spinners: the whole original can need more lines than its translation, so
+  // the post would grow and then shrink. A post with blank lines is translated
+  // in parts, and the first part to arrive has to show while others still load.
+  // A translation-only swap leaves no wrapper, and marks the post or a span in it.
+  it("unclamps X web app quoted posts once the first translation or error shows", () => {
+    const x = resolveSiteRule("https://x.com/paulg", BUILT_IN_SITE_RULES, [], [])
+    const wrapper = (content: string) => `<span class="${CONTENT_WRAPPER_CLASS}">${content}</span>`
+    const loading = wrapper(`<span class="${SPINNER_CLASS}"></span>`)
+    const translated = wrapper(`<br><span class="${BLOCK_CONTENT_CLASS}">译文</span>`)
+    const failed = wrapper(`<span class="${TRANSLATION_ERROR_CONTAINER_CLASS}"></span>`)
+    const style = document.createElement("style")
+    style.textContent = `.line-clamp-5 { -webkit-line-clamp: 5; } ${x.injectedCss}`
+    const main = document.createElement("main")
+    const post = (id: string, content: string, attributes = 'dir="auto"') =>
+      `<div class="line-clamp-5 whitespace-pre-wrap" id="${id}" ${attributes}>${content}</div>`
+    main.innerHTML = [
+      post("original", "<span>Text</span>"),
+      post("loading", `<span>Text${loading}</span>`),
+      post("loadingInParts", `<span>One${loading}Two${loading}</span>`),
+      post("loadingMarked", `One${loading}`, `dir="ltr" ${TRANSLATION_ONLY_ATTRIBUTE}`),
+      post("bilingual", `<span>Text${translated}</span>`),
+      post("partTranslated", `<span>One${translated}Two${loading}</span>`),
+      post("failed", `<span>Text${failed}</span>`),
+      post("partFailed", `<span>One${failed}Two${loading}</span>`),
+      post("swappedInside", `<span dir="ltr" ${TRANSLATION_ONLY_ATTRIBUTE}>译文</span>`),
+      post("swapped", "<span>译</span><a>文</a>", `dir="ltr" ${TRANSLATION_ONLY_ATTRIBUTE}`),
+      post("replaced", wrapper("译文")),
+    ].join("")
+    document.head.append(style)
+    document.body.append(main)
+
+    try {
+      const clamps = Object.fromEntries(
+        [...main.children].map((element) => [
+          element.id,
+          window.getComputedStyle(element).getPropertyValue("-webkit-line-clamp"),
+        ]),
+      )
+      expect(clamps).toEqual({
+        original: "5",
+        loading: "5",
+        loadingInParts: "5",
+        loadingMarked: "5",
+        bilingual: "none",
+        partTranslated: "none",
+        failed: "none",
+        partFailed: "none",
+        swappedInside: "none",
+        swapped: "none",
+        replaced: "none",
+      })
+    } finally {
+      main.remove()
+      style.remove()
+    }
+  })
+
   // The headline sits on one nowrap line in a dark pill with a fixed 20px
   // height, so without both rules the translation is clipped out of sight.
   it("lets translated X link-card headlines wrap inside their pill", () => {
     const x = resolveSiteRule("https://x.com/nytimes", BUILT_IN_SITE_RULES, [], [])
-    expect(x.injectedCss).toContain(
-      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
-    )
-    expect(x.injectedCss).toContain(
-      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}",
-    )
+    const style = document.createElement("style")
+    style.textContent = `.headline { white-space: nowrap; } .pill { height: 20px; } ${x.injectedCss}`
+    const card = document.createElement("div")
+    card.dataset.testid = "card.layoutLarge.media"
+    const pill = (id: string, content: string) =>
+      `<div class="pill" id="${id}"><div dir="ltr" class="headline">${content}</div></div>`
+    card.innerHTML = `<a role="link">${[
+      pill("original", "<span>Headline</span>"),
+      pill("bilingual", `<span>Headline<span class="${CONTENT_WRAPPER_CLASS}">标题</span></span>`),
+      pill("swapped", `<span dir="ltr" ${TRANSLATION_ONLY_ATTRIBUTE}>标题</span>`),
+    ].join("")}</a>`
+    document.head.append(style)
+    document.body.append(card)
+
+    try {
+      const layouts = Object.fromEntries(
+        [...card.querySelectorAll(".pill")].map((element) => [
+          element.id,
+          [
+            window.getComputedStyle(element.firstElementChild!).whiteSpace,
+            window.getComputedStyle(element).height,
+            window.getComputedStyle(element).minHeight,
+          ],
+        ]),
+      )
+      expect(layouts).toEqual({
+        original: ["nowrap", "20px", "auto"],
+        bilingual: ["normal", "auto", "20px"],
+        swapped: ["normal", "auto", "20px"],
+      })
+    } finally {
+      card.remove()
+      style.remove()
+    }
   })
 
   // The card clamps its title to 3 lines and its description to 2, which cuts
