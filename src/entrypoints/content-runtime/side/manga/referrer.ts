@@ -1,5 +1,7 @@
 /** The policies by which a browser tells every server the page's whole address. */
 const TELLS_ALL = /^(?:unsafe-url|always|no-referrer-when-downgrade)$/
+/** These tell another site no more than the page's origin, whatever the policy. */
+const BROWSERS_THAT_TELL_LESS = ["firefox", "safari"]
 /** A browser cuts an address longer than this down to its origin. */
 const MAX_REFERRER_LENGTH = 4096
 
@@ -37,6 +39,7 @@ export function refererFor(url: string, image?: HTMLImageElement): string {
  * Undefined where it is told less.
  */
 export function wholeReferrerFor(url: string, image?: HTMLImageElement): string | undefined {
+  if (BROWSERS_THAT_TELL_LESS.includes(import.meta.env.BROWSER)) return undefined
   const { origin, pathname, protocol, search } = window.location
   const picture = new URL(url)
   const isInTheOpen = protocol === "https:" && picture.protocol !== "https:"

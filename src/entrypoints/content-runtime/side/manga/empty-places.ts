@@ -16,7 +16,7 @@ function makeOf(box: Element): string {
 /** The boxes after the one that holds `page`, `count` at most, as long as they are made like it. */
 function placesAfter(page: MangaPageElement, count: number): Element[] {
   const { height } = page.getBoundingClientRect()
-  for (let box: Element | null = page; box; box = box.parentElement) {
+  for (let box: Element | null = page; box && box !== document.body; box = box.parentElement) {
     if (box.getBoundingClientRect().height > height * MORE_THAN_A_PAGE) return []
     const make = makeOf(box)
     const { previousElementSibling: before, nextElementSibling: after } = box

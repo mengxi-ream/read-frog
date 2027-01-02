@@ -109,6 +109,12 @@ describe("the page's whole address", () => {
     expect(from(page, url, "unsafe-url")).toBeUndefined()
   })
 
+  it.each(["firefox", "safari"])("isn't told in %s, which tells no more than the site", (name) => {
+    vi.stubEnv("BROWSER", name)
+    expect(from(SECURE, OTHER, "unsafe-url")).toBeUndefined()
+    vi.unstubAllEnvs()
+  })
+
   it("goes over http from a page that came so", () => {
     const page = new URL("http://manga.example/c/21")
     const picture = "http://img.pictures.example/1.jpg"

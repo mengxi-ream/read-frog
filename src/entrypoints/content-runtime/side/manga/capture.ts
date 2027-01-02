@@ -224,6 +224,16 @@ function picturesOf(element: MangaPageElement): HTMLImageElement[] {
   return element instanceof HTMLImageElement ? [element] : stripsOf(element)
 }
 
+/**
+ * Names the picture a page shows, as `pageKey` does, and for a canvas as the recorder does: null where
+ * there is none, or none that is all drawn.
+ */
+export function shownKey(element: MangaPageElement): string | null {
+  if (!(element instanceof HTMLCanvasElement)) return pageKey(element)
+  const state = recordedState(element)
+  return state && !state.drawing && state.picture !== null ? `canvas:${state.picture}` : null
+}
+
 /** Whether the pictures of a page are all there. A canvas has none to wait for. */
 export function isLoaded(element: MangaPageElement): boolean {
   if (element instanceof HTMLCanvasElement) return true
@@ -231,7 +241,7 @@ export function isLoaded(element: MangaPageElement): boolean {
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
 }
 
-/** The pictures that were `loading="lazy"` until `hurryPictures` had them load. */
+/** The pictures that `hurryPictures` had load, `loading="lazy"` till then, or `hurryLoader`. */
 const hurried = new WeakSet<HTMLImageElement>()
 
 export function wasHurried(element: MangaPageElement): boolean {
@@ -254,6 +264,17 @@ export function hurryPictures(element: MangaPageElement) {
     hurried.add(image)
     image.loading = "eager"
   }
+}
+
+/**
+ * Has the site's own loader put the picture in `image`, where it has something else there until the
+ * reader comes near: once. That of many sites, jquery.lazyload, waits for an event on each picture that
+ * it sends itself. Some decrypt the picture then, so that its address alone would be of no use.
+ */
+export function hurryLoader(image: HTMLImageElement) {
+  if (hurried.has(image)) return
+  hurried.add(image)
+  image.dispatchEvent(new Event("appear"))
 }
 
 /** Looks at a page: null while its picture isn't there, still loading or not all drawn. */

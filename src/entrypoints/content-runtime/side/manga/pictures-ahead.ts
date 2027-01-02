@@ -98,6 +98,11 @@ export function pagesAfter(key: string | null, other: string | null): number | n
   return from && to && pagesBetween(from, to)
 }
 
+/** Whether a picture's key has the address of a file, and not of what its reader made in the page. */
+export function hasAddress(key: string): boolean {
+  return addressIn(key) !== null
+}
+
 /** Whether the files of two pictures lie in one folder, as most sites have those of a chapter. */
 export function areTogether(key: string | null, other: string | null): boolean {
   const folder = addressIn(key)?.folder
@@ -137,8 +142,8 @@ export class LoadedPictures {
   private readonly names = new Map<string, PictureName>()
   /** When the site first asked for each of its pictures, by address. */
   private readonly asked = new Map<string, number>()
-  /** The addresses of those that the reader came to (`inOrder`). */
-  private readonly seen = new Set<string>()
+  /** The addresses of those that the reader came to, where `loadsInOrder`. */
+  private readonly passed = new Set<string>()
   /** By address, for as long as the site is watched: zero where no picture came. */
   private readonly sizes = new Map<string, Size>()
   private readonly held = new Map<string, HTMLImageElement>()
@@ -172,7 +177,7 @@ export class LoadedPictures {
     this.watching.abort()
     this.names.clear()
     this.asked.clear()
-    this.seen.clear()
+    this.passed.clear()
     this.sizes.clear()
     this.held.clear()
   }
@@ -217,24 +222,32 @@ export class LoadedPictures {
     return null
   }
 
+  /** The reader came to the picture of `key`: it is none of the next ones (`inOrder`). */
+  pass(key: string | null) {
+    if (key && this.loadsInOrder) this.passed.add(key.slice("img:".length))
+  }
+
   /**
-   * The next `count` pictures after that of `key`, as far as they are there, of a site that asks for
-   * its pages in their order. What it asked for before is left out: the reader has passed it, or jumped
-   * away from it. Asked for at the same moment, as its first few are, they may come in another order.
+   * The next `count` pictures after those of `keys`, as far as they are there, of a site that asks for
+   * its pages in their order. What it asked for before those is left out: the reader has passed it, or
+   * jumped away from it. What it asks for at one moment, as its first few, may be in another order.
    */
   inOrder(
-    key: string,
+    keys: readonly string[],
     count: number,
     beside: HTMLImageElement,
     fits: (address: string, size: Size) => boolean,
   ): HTMLImageElement[] {
-    const shown = key.slice("img:".length)
-    const since = this.asked.get(shown)
-    this.seen.add(shown)
-    if (since === undefined) return []
+    const askedAt = (address: string) => this.asked.get(address) ?? Number.NEGATIVE_INFINITY
+    const last = keys
+      .map((key) => key.slice("img:".length))
+      .toSorted((one, other) => askedAt(one) - askedAt(other))
+      .at(-1)
+    if (last === undefined || !this.asked.has(last)) return []
+    const since = askedAt(last)
     const later = [...this.asked]
-      .filter(([address, at]) => at > since || (at === since && !this.seen.has(address)))
-      .filter(([address]) => differInOnePart(address, shown))
+      .filter(([address, at]) => at > since || (at === since && !this.passed.has(address)))
+      .filter(([address]) => differInOnePart(address, last))
       .toSorted(([, one], [, other]) => one - other)
     const found: HTMLImageElement[] = []
     for (const [address] of later) {

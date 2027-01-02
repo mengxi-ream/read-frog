@@ -9,7 +9,7 @@ import {
 } from "@/utils/manga/canvas-protocol"
 import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
-import { captureMangaPage, hurryPictures, lookAtPage } from "../capture"
+import { captureMangaPage, hurryPictures, lookAtPage, shownKey } from "../capture"
 import { hurryPlacesAfter } from "../empty-places"
 import { readyPagesAfter } from "../ready-pages"
 
@@ -1197,6 +1197,16 @@ describe("a page its reader has ready out of the document", () => {
     expect(told).toHaveBeenCalledTimes(1)
     expect(readyPagesAfter(shownNow!, 4)).toEqual([next])
     document.removeEventListener(MANGA_PAGE_READIED_EVENT, told)
+  })
+
+  it("has its name at once as it is shown, if it is all drawn", async () => {
+    const [drawn, half] = canvasesOf(2)
+    drawFile(drawn!, 1)
+    await settle()
+    drawFile(half!, 2)
+    show(drawn!, half!)
+    expect(shownKey(drawn!)).toBe(lookAtPage(drawn!)!.key)
+    expect(shownKey(half!)).toBeNull()
   })
 
   it("is none that was shown, though its reader takes it out again", async () => {

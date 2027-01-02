@@ -505,10 +505,14 @@ describe("the pictures of a site that asks for its pages in their order", () => 
     const loaded = new LoadedPictures(onCome)
     loaded.watch(loadsInOrder)
     const beside = document.createElement("img")
-    const look = (page: string, count: number) =>
-      loaded
-        .inOrder(`img:${fileOf(page)}`, count, beside, (_, size) => size.width === PAGE.width)
+    /** `pages`: those on screen, which the reader came to. */
+    const look = (pages: string, count: number) => {
+      const keys = pages.split("+").map((page) => `img:${fileOf(page)}`)
+      for (const key of keys) loaded.pass(key)
+      return loaded
+        .inOrder(keys, count, beside, (_, size) => size.width === PAGE.width)
         .map((image) => image.currentSrc)
+    }
     return {
       onCome,
       made,
@@ -518,10 +522,10 @@ describe("the pictures of a site that asks for its pages in their order", () => 
         const entries = addresses.map((name) => ({ name, initiatorType: "img", startTime }))
         hear({ getEntries: () => entries })
       },
-      /** The pages after `page`, once all that is looked at has come. */
-      after: (page: string, count = 4) => {
+      /** The pages after those, once all that is looked at has come. */
+      after: (pages: string, count = 4) => {
         for (;;) {
-          const found = look(page, count)
+          const found = look(pages, count)
           if (coming.length === 0) return found.map((address) => address.split("/").at(-2))
           for (const come of coming.splice(0)) come()
         }
@@ -556,6 +560,16 @@ describe("the pictures of a site that asks for its pages in their order", () => 
     expect(after("c7")).toEqual(["0a", "41"])
     expect(after("0a")).toEqual(["41"])
     expect(after("41")).toEqual([])
+  })
+
+  it("come after both of two side by side, whichever it asked for first", () => {
+    const { ask, after } = setUp()
+    ask(100, fileOf("f3"), fileOf("c7"))
+    ask(120, fileOf("0a"))
+    ask(130, fileOf("41"))
+    ask(140, fileOf("9e"))
+    expect(after("c7+f3")).toEqual(["0a", "41", "9e"])
+    expect(after("41+0a")).toEqual(["9e"])
   })
 
   it("are none that it had asked for before the reader jumped away", () => {
