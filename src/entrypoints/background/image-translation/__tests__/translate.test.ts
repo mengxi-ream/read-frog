@@ -1,4 +1,4 @@
-import type { ImageTranslationInput } from "@/utils/image-translation/contract"
+import type { ImageTranslationInput } from "@read-frog/api-contract"
 import type { ImageTranslationPortRequest } from "@/utils/image-translation/protocol"
 import { createHash } from "node:crypto"
 import { ORPCError } from "@orpc/client"
@@ -193,7 +193,7 @@ describe("what comes of an error", () => {
   })
 
   it("passes over a part it doesn't know", async () => {
-    translateMock.mockImplementation(async () => answer({ type: "newer" }, RESULT, DONE))
+    translateMock.mockImplementation(async () => answer(RESULT, { type: "newer" }, DONE))
     expect(await ask(pngFile(800, 500))).toEqual(ANSWER)
   })
 

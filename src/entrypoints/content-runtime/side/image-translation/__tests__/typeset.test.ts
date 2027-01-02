@@ -1,4 +1,4 @@
-import type { ImageText } from "@/utils/image-translation/contract"
+import type { ImageText } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
 import { typesetTexts } from "../typeset"
 
