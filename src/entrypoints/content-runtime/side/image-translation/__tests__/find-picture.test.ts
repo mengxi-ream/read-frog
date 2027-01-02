@@ -57,21 +57,38 @@ describe("the picture at a point", () => {
     expect(layOut(html, LETS_THROUGH)).toBe(document.querySelector("img"))
   })
 
-  // As X has the pictures of its posts for a visitor who isn't signed in.
-  it("is found where the site makes it inert, under a link over it", () => {
-    const html = `<div id="card"><div class="inert"><div><img alt="Image"></div></div>
-      <a id="link">View media</a></div>`
-    layOut(html)
+  const WINDOW = new DOMRect(0, 0, 1280, 900)
+  const SHADE = `#over { position: fixed; background-color: rgba(0, 0, 0, 0.4) }`
+  // X's new web app has the pictures of its posts so for a visitor who isn't signed in.
+  it.each([
+    ["is found", "under a link over it", "", {}, true],
+    ["is found", "under a shade of its own", SHADE.replace("fixed", "absolute"), {}, true],
+    ["isn't found", "under a dialog's backdrop", SHADE, { over: WINDOW }, false],
+    [
+      "isn't found",
+      "where its slider cuts it off",
+      `.slider { overflow: hidden }`,
+      { slider: new DOMRect(200, 0, 400, 300) },
+      false,
+    ],
+  ])("%s where the site makes it inert, %s", (_name, _where, css, boxes, isFound) => {
+    const html = `<div id="card"><div id="slider" class="slider"><div class="inert"><img alt="Image">
+      </div></div><a id="over">View media</a></div>`
+    layOut(html, css, boxes)
     document.querySelector<HTMLElement>(".inert")!.inert = true
-    expect(pictureAt(POINT, BUTTONS_MIN_SIZE)).toBe(document.querySelector("img"))
+    const image = document.querySelector("img")!
+    expect(pictureAt(POINT, BUTTONS_MIN_SIZE)).toBe(isFound ? image : null)
+    expect(isClickOn(image, POINT)).toBe(isFound)
   })
 
   // react-native-web draws a picture as a background, and lays a see-through `<img>` over that.
   it.each([
-    ["has", "https://site.example/a.png", true],
-    ["hasn't", "https://site.example/other.png", false],
-  ])("is one no one sees where what is beside it %s the same picture", (_name, url, isFound) => {
-    const html = `<div><div id="background" style='background-image: url("${url}")'></div>
+    ["is found over the same picture", "a.png", "cover", true],
+    ["isn't found over another one", "other.png", "cover", false],
+    ["isn't found over one sized as we can't follow", "a.png", "100px 75px", false],
+  ])("%s, where no one sees the `<img>` itself", (_name, file, size, isFound) => {
+    const html = `<div><div id="background" style='background-size: ${size};
+      background-image: url("https://site.example/${file}")'></div>
       <img id="picture" style="opacity: 0"></div>`
     expect(layOut(html)).toBe(isFound ? document.querySelector("img") : null)
   })

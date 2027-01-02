@@ -7,7 +7,6 @@ import { BAR_GAP } from "../manga/bar-place"
 import { PictureOverlay, setBox } from "../manga/overlay"
 import {
   drawnRect,
-  isFixedIn,
   isolates,
   isShown,
   layoutParent,
@@ -15,7 +14,7 @@ import {
   paneBox,
   sharedBox,
 } from "../manga/page-geometry"
-import { isOpaque } from "./find-picture"
+import { isForPicture, isOpaque } from "./find-picture"
 import { drawPictureBand } from "./render"
 import { seenOn } from "./seen-on"
 
@@ -74,20 +73,6 @@ function isHidden(element: Element): boolean {
   )
 }
 
-const area = ({ width, height }: { width: number; height: number }) => width * height
-
-/**
- * Whether the picture shows through something the site has over that picture, such as a card's
- * shade. What dims the page around it too is a dialog's backdrop.
- */
-function isShade(over: Element, image: HTMLImageElement): boolean {
-  if (isOpaque(over)) return false
-  const box = over.getBoundingClientRect()
-  const shared = sharedBox([box, image.getBoundingClientRect()])
-  if (!shared || area(shared) < area(box) / 2) return false
-  return isFixedIn(image, document.body) || !isFixedIn(over, document.body)
-}
-
 /** Whether an element is painted after all that has no position, and what is in it along with it. */
 function isLayered(style: CSSStyleDeclaration): boolean {
   return style.position !== "static" || isolates(style)
@@ -118,7 +103,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   private fadedAt = 0
 
   constructor(readonly image: HTMLImageElement) {
-    super(image, (over) => isShade(over, image), null, drawPictureBand)
+    super(image, (over) => !isOpaque(over) && isForPicture(over, image), null, drawPictureBand)
     this.bar.frame.classList.add("rf-wide-bar")
     this.passageMark.className = "rf-passage"
     this.pointedMark.className = "rf-passage rf-pointed"

@@ -19,7 +19,6 @@ const {
   planMock,
   placeMock,
   clickOnMock,
-  seenMock,
   holdsMock,
   pointerMock,
   buyableMock,
@@ -44,7 +43,6 @@ const {
   /** Where a point of the window is in a picture. */
   placeMock: vi.fn<(point: Point) => Point | null>(),
   clickOnMock: vi.fn<() => boolean>(),
-  seenMock: vi.fn<() => boolean>(),
   holdsMock: vi.fn<(image: HTMLImageElement, point: Point) => boolean>(),
   /** Where the gate last heard the pointer. */
   pointerMock: vi.fn<() => Point | null>(),
@@ -67,7 +65,6 @@ vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
 vi.mock("../find-picture", () => ({
   isClickOn: clickOnMock,
   isOpaque: () => false,
-  isSeen: seenMock,
   pickableAt: () => document.querySelector("img"),
 }))
 // jsdom has no layout and no canvas: what is over the picture is taken at its word.
@@ -187,7 +184,6 @@ beforeEach(() => {
   trackMock.mockReset().mockResolvedValue()
   toastMock.mockReset()
   clickOnMock.mockReset().mockReturnValue(true)
-  seenMock.mockReset().mockReturnValue(true)
   placeMock.mockReset().mockImplementation((point) => point)
   holdsMock.mockReset().mockReturnValue(true)
   pointerMock.mockReset().mockReturnValue(null)
@@ -461,14 +457,6 @@ describe("what comes of a failure", () => {
 })
 
 describe("what is known before anything is sent", () => {
-  it("says so of a picture no one sees, over which nothing would show, and sends nothing", () => {
-    seenMock.mockReturnValue(false)
-    controller.start(addPicture(), "standard", "context_menu")
-    expect(toastMock).toHaveBeenCalledOnce()
-    expect(controller.getSnapshot().pictures).toEqual([])
-    expect(planMock).not.toHaveBeenCalled()
-  })
-
   it("asks nothing of the API for a kind the plan lacks", async () => {
     for (const [plan, kind] of [
       [null, "standard"],

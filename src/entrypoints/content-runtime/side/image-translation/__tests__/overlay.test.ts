@@ -141,8 +141,8 @@ it("is drawn for a <picture> that is in nothing but a shadow root", () => {
   expect(drawing().parentElement).toBe(document.body)
 })
 
-// As react-native-web draws every picture, on X's pages too.
-describe("a picture that is the background of what is beside its see-through <img>", () => {
+// As react-native-web draws every picture, in X's old web app too.
+describe("a picture that is the background of what is under its see-through <img>", () => {
   const ADDRESS = "https://site.example/a.png"
   const html = (size: string) => `<div style='background-image: url("${ADDRESS}");
     background-size: ${size}; background-position: center'></div>

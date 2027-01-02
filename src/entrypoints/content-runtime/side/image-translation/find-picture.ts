@@ -1,12 +1,17 @@
+import type { Box } from "../manga/page-geometry"
 import type { Point } from "@/types/dom"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { pageKey } from "../manga/capture"
 import {
   alphaOf,
+  clippingAncestors,
+  DIM_ALPHA,
   elementsAt,
   hasBackdrop,
   holdersOf,
+  isFixedIn,
   isShown,
+  paneBox,
   pseudoLayers,
   sharedBox,
 } from "../manga/page-geometry"
@@ -35,14 +40,17 @@ export function isTranslatable(image: HTMLImageElement, min: MinSize): boolean {
   return width >= min.width && height >= min.height && isSeen(image)
 }
 
-/** Whether the reader sees a picture, on its `<img>` or beside that. */
+/** Whether the reader sees a picture, on its `<img>` or on what is under that. */
 export function isSeen(image: HTMLImageElement): boolean {
   return isShown(seenOn(image).element)
 }
 
-function isOver({ x, y }: Point, element: Element): boolean {
-  const { left, top, right, bottom } = element.getBoundingClientRect()
-  return x >= left && x < right && y >= top && y < bottom
+function isIn({ x, y }: Point, { left, top, width, height }: Box): boolean {
+  return x >= left && x < left + width && y >= top && y < top + height
+}
+
+function isOver(point: Point, element: Element): boolean {
+  return isIn(point, element.getBoundingClientRect())
 }
 
 /** Whether nothing under an element shows through it. */
@@ -54,9 +62,25 @@ export function isOpaque(element: Element): boolean {
   return alphaOf(backgroundColor) >= OPAQUE_ALPHA
 }
 
-/** Whether nothing under an element shows at a point where the browser finds that. */
-function isOpaqueAt(point: Point, element: Element): boolean {
-  return isOver(point, element) ? isOpaque(element) : hasBackdrop(element)
+const area = ({ width, height }: { width: number; height: number }) => width * height
+
+/**
+ * Whether what the site has over a picture is for that picture, such as a card's shade. What is over
+ * the page around it too is a dialog's backdrop.
+ */
+export function isForPicture(over: Element, image: HTMLImageElement): boolean {
+  const box = over.getBoundingClientRect()
+  const shared = sharedBox([box, image.getBoundingClientRect()])
+  if (!shared || area(shared) < area(box) / 2) return false
+  return isFixedIn(image, document.body) || !isFixedIn(over, document.body)
+}
+
+/** Whether what the browser finds at a point keeps the reader from a picture under it there. */
+function covers(over: Element, image: HTMLImageElement, point: Point): boolean {
+  if (!isOver(point, over)) return hasBackdrop(over)
+  if (isOpaque(over)) return true
+  const { backgroundColor, opacity } = getComputedStyle(over)
+  return alphaOf(backgroundColor) * Number(opacity || 1) >= DIM_ALPHA && !isForPicture(over, image)
 }
 
 interface LetThrough {
@@ -91,6 +115,12 @@ function isShownBy(
   return shared !== null && shared.width * shared.height >= box.width * box.height * FILLS
 }
 
+/** Whether an element shows at a point, as far as what it scrolls in, or is cut off by, goes. */
+function isUnclippedAt(point: Point, element: Element): boolean {
+  const box = element.getBoundingClientRect()
+  return clippingAncestors(element, document.body).every((pane) => isIn(point, paneBox(pane, box)))
+}
+
 /**
  * The pictures at a point that let the pointer through: the browser doesn't find those there. An
  * `inert` one is such too, whatever its `pointer-events` say.
@@ -103,8 +133,9 @@ function picturesLettingThrough(hits: readonly Element[], point: Point): LetThro
     .map((image) => ({ image, holders: holdersOf(image) }))
     .filter(
       ({ image, holders }) =>
-        getComputedStyle(image).pointerEvents === "none" ||
-        [image, ...holders].some((element) => (element as HTMLElement).inert),
+        (getComputedStyle(image).pointerEvents === "none" ||
+          [image, ...holders].some((element) => (element as HTMLElement).inert)) &&
+        isUnclippedAt(point, image),
     )
 }
 
@@ -140,7 +171,7 @@ function findAt(
       // another picture that isn't one, and is see-through.
       const isCovered = over.some(
         (each) =>
-          !holders.has(each) && !(each instanceof HTMLImageElement) && isOpaqueAt(point, each),
+          !holders.has(each) && !(each instanceof HTMLImageElement) && covers(each, image, point),
       )
       return isCovered ? null : { image, over }
     }
