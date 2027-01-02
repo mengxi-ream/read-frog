@@ -241,11 +241,17 @@ export function isLoaded(element: MangaPageElement): boolean {
   return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
 }
 
-/** The pictures that were told to load ahead of the reader, by `hurryPictures` or `hurryLoader`. */
+/** The pictures that were told to load ahead of the reader (`hurryPictures`). */
 const hurried = new WeakSet<HTMLImageElement>()
+/** Those that the site's own loader was told to put in (`hurryLoader`). */
+const loaderTold = new WeakSet<MangaPageElement>()
 
 export function wasHurried(element: MangaPageElement): boolean {
   return picturesOf(element).some((image) => hurried.has(image))
+}
+
+export function wasLoaderTold(element: MangaPageElement): boolean {
+  return loaderTold.has(element)
 }
 
 /**
@@ -272,8 +278,8 @@ export function hurryPictures(element: MangaPageElement) {
  * it sends itself. Some decrypt the picture then, so that its address alone would be of no use.
  */
 export function hurryLoader(image: HTMLImageElement) {
-  if (hurried.has(image)) return
-  hurried.add(image)
+  if (loaderTold.has(image)) return
+  loaderTold.add(image)
   image.dispatchEvent(new Event("appear"))
 }
 

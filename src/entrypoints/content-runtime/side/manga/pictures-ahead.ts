@@ -1,5 +1,6 @@
 import type { Size } from "./page-geometry"
 import { ownSize } from "./page-geometry"
+import { writtenPolicy } from "./referrer"
 
 // A reader that shows one page at a time holds no more than that one in the document, or keeps the
 // others hidden there. Many have the pictures of the next pages loaded all the same, so that a turn
@@ -24,6 +25,8 @@ const MAX_HELD = 24
  * chapter.
  */
 const MAX_TRIED = 24
+/** What a site asks for within this of a page, it asks for together with it. */
+const ONE_MOMENT_MS = 100
 
 interface PictureName {
   /** Where the file is, on any of the servers a site numbers. */
@@ -101,7 +104,7 @@ export function pagesAfter(key: string | null, other: string | null): number | n
 
 /** Whether a picture's key has the address of a file, and not of what its reader made in the page. */
 export function hasAddress(key: string): boolean {
-  return addressIn(key) !== null
+  return /^img:https?:/.test(key)
 }
 
 /** Whether the files of two pictures lie in one folder, as most sites have those of a chapter. */
@@ -127,10 +130,10 @@ export function areAlike(key: string | null, other: string | null): boolean {
 }
 
 /**
- * Whether two addresses are of files that a site names alike: the one part that differs is of the
- * picture, be it the name of the file or of the folder it is in.
+ * Whether two addresses, or keys, are of files that a site names alike: the one part that differs is
+ * of the picture, be it the name of the file or of the folder it is in.
  */
-function differInOnePart(one: string, other: string): boolean {
+export function differInOnePart(one: string, other: string): boolean {
   const [parts, others] = [one, other].map((address) => address.split(/[?#]/)[0]!.split("/"))
   return (
     parts!.length === others!.length &&
@@ -143,8 +146,8 @@ export class LoadedPictures {
   private readonly names = new Map<string, PictureName>()
   /** When the site first asked for each of its pictures, by address. */
   private readonly asked = new Map<string, number>()
-  /** The addresses of those that the reader came to, where `loadsInOrder`. */
-  private readonly passed = new Set<string>()
+  /** When the reader first came to each of its pages, by address, where `loadsInOrder`. */
+  private readonly passed = new Map<string, number>()
   /** By address, for as long as the site is watched: zero where no picture came. */
   private readonly sizes = new Map<string, Size>()
   private readonly held = new Map<string, HTMLImageElement>()
@@ -224,17 +227,20 @@ export class LoadedPictures {
   }
 
   /**
-   * The reader came to the picture of `key`. `inOrder` leaves it out where the site asked for it at
-   * the same moment as for the page on screen: the times don't tell there which comes first.
+   * The reader came to the picture of `key`. `inOrder` goes by that where the times the site asked at
+   * don't tell what comes next: of those it asked for at one moment, and where the reader had jumped.
    */
   pass(key: string | null) {
-    if (key && this.loadsInOrder) this.passed.add(key.slice("img:".length))
+    if (!key || !this.loadsInOrder) return
+    const address = key.slice("img:".length)
+    if (!this.passed.has(address)) this.passed.set(address, performance.now())
   }
 
   /**
    * The next `count` pictures after those of `keys`, as far as they are there, of a site that asks for
    * its pages in their order. What it asked for before those is left out: the reader has passed it, or
-   * jumped away from it. What it asks for at one moment, as its first few, may be in another order.
+   * jumped away from it. So is what it asked for where they had jumped to, and came back from. What it
+   * asks for at one moment, as its first few, may be in another order.
    */
   inOrder(
     keys: readonly string[],
@@ -242,15 +248,16 @@ export class LoadedPictures {
     beside: HTMLImageElement,
     fits: (address: string, size: Size) => boolean,
   ): HTMLImageElement[] {
-    const askedAt = (address: string) => this.asked.get(address) ?? Number.NEGATIVE_INFINITY
     const last = keys
       .map((key) => key.slice("img:".length))
-      .toSorted((one, other) => askedAt(one) - askedAt(other))
+      .toSorted((one, other) => this.askedAt(one) - this.askedAt(other))
       .at(-1)
     if (last === undefined || !this.asked.has(last)) return []
-    const since = askedAt(last)
+    const since = this.askedAt(last)
+    const jumps = this.jumpsBefore(last)
     const later = [...this.asked]
       .filter(([address, at]) => at > since || (at === since && !this.passed.has(address)))
+      .filter(([, at]) => !jumps.some(({ from, to }) => from <= at && at <= to))
       .filter(([address]) => differInOnePart(address, last))
       .toSorted(([, one], [, other]) => one - other)
     const found: HTMLImageElement[] = []
@@ -263,6 +270,36 @@ export class LoadedPictures {
     return found
   }
 
+  private askedAt(address: string): number {
+    return this.asked.get(address) ?? Number.NEGATIVE_INFINITY
+  }
+
+  /**
+   * From when till when the site asked for pages further on, for each time that the reader had jumped
+   * there, and may have read on, before they first came to `page`. It asks for the page they jump to
+   * and those beside it at one moment. Where it has asked for more by the time they come to one, they
+   * only turned the pages faster than each is noticed here.
+   */
+  private jumpsBefore(page: string): { from: number; to: number }[] {
+    const since = this.askedAt(page)
+    const times = [...this.asked.values()]
+    const jumps: { from: number; to: number }[] = []
+    let jump: { from: number; to: number } | null = null
+    for (const [address, cameAt] of this.passed) {
+      if (address === page) break
+      const at = this.askedAt(address)
+      if (at - since <= ONE_MOMENT_MS) {
+        jump = null
+      } else if (jump) {
+        jump.to = cameAt
+      } else if (!times.some((other) => other - at > ONE_MOMENT_MS && other <= cameAt)) {
+        jump = { from: at - ONE_MOMENT_MS, to: Math.max(cameAt, at + ONE_MOMENT_MS) }
+        jumps.push(jump)
+      }
+    }
+    return jumps
+  }
+
   /** The picture at `address`, once it is there: null if `fits` doesn't take it. */
   private look(
     address: string,
@@ -272,7 +309,7 @@ export class LoadedPictures {
     const isRight = (size: Size) => size.width > 0 && fits(address, size)
     const known = this.sizes.get(address)
     if (known && !isRight(known)) return null
-    const image = this.hold(address, beside.referrerPolicy)
+    const image = this.hold(address, writtenPolicy(beside))
     if (!image.complete) return "loading"
     const size = ownSize(image)
     this.sizes.set(address, size)

@@ -74,6 +74,14 @@ describe("the empty boxes after a page", () => {
     expect(told).toEqual([next])
   })
 
+  // The site's reader would draw each again, whenever it is told.
+  it.each(["canvas", "img"])("are no pages that have no box of their own: %s", (kind) => {
+    const pages = Array.from({ length: 4 }, () => sized(document.createElement(kind), WIDTH, WIDTH))
+    column.append(...pages)
+    hurryPlacesAfter(pages[0] as HTMLCanvasElement | HTMLImageElement, 4)
+    expect(told).toEqual([])
+  })
+
   // What a site puts there has the next chapter load as the reader comes near.
   it("end where a site has something else after its pages", () => {
     const page = pageOf()

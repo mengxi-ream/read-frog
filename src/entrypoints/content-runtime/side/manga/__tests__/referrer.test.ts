@@ -47,7 +47,7 @@ describe("the Referer a page's picture is asked for with", () => {
   it("goes by the picture's policy before the page's, and by the last of the page's", () => {
     // What browsers still read "never" as.
     document.head.innerHTML =
-      '<meta name="referrer" content="origin"><meta name="referrer" content="never">'
+      '<meta name="referrer" content="origin"><meta name="referrer" content="Never">'
     const image = document.createElement("img")
     expect(refererFor(OTHER, image)).toBe("")
     image.referrerPolicy = "origin"
@@ -63,7 +63,8 @@ describe("the page's whole address", () => {
   function from(page: URL, url: string, policy: string) {
     vi.stubGlobal("location", page)
     const image = document.createElement("img")
-    image.referrerPolicy = policy
+    // jsdom doesn't make this of `referrerPolicy`.
+    image.setAttribute("referrerpolicy", policy)
     const byPicture = wholeReferrerFor(url, image)
     document.head.innerHTML = `<meta name="referrer" content="${policy}">`
     expect(wholeReferrerFor(url)).toBe(byPicture)
@@ -89,10 +90,28 @@ describe("the page's whole address", () => {
     expect(from(SECURE, OTHER, policy)).toBe(whole)
   })
 
-  it("is for what browsers read as such a policy", () => {
+  // As Chrome, Edge and Brave do with each.
+  it.each([
+    ["Always", WHOLE],
+    ["Unsafe-URL", WHOLE],
+    ["default", undefined],
+    ["never", undefined],
+    ["origin-when-crossorigin", undefined],
+    [" unsafe-url", undefined],
+    ["unsafe-url\n", undefined],
+  ])("is for what browsers read as such a policy: %j", (policy, whole) => {
+    expect(from(SECURE, OTHER, policy)).toBe(whole)
+  })
+
+  it("isn't told where the picture has a policy of its own, be it by an old name", () => {
     vi.stubGlobal("location", SECURE)
-    document.head.innerHTML = '<meta name="referrer" content=" Always ">'
-    expect(wholeReferrerFor(OTHER)).toBe(WHOLE)
+    document.head.innerHTML = '<meta name="referrer" content="unsafe-url">'
+    const image = document.createElement("img")
+    expect(wholeReferrerFor(OTHER, image)).toBe(WHOLE)
+    for (const policy of ["origin", "never", "default", "origin-when-crossorigin"]) {
+      image.setAttribute("referrerpolicy", policy)
+      expect(wholeReferrerFor(OTHER, image)).toBeUndefined()
+    }
   })
 
   it("has nothing in it that a browser leaves out", () => {
@@ -113,6 +132,11 @@ describe("the page's whole address", () => {
     vi.stubEnv("BROWSER", name)
     expect(from(SECURE, OTHER, "unsafe-url")).toBeUndefined()
     vi.unstubAllEnvs()
+  })
+
+  it("isn't told in Brave either, which has Chrome's build", () => {
+    vi.stubGlobal("navigator", { brave: {} })
+    expect(from(SECURE, OTHER, "unsafe-url")).toBeUndefined()
   })
 
   it("goes over http from a page that came so", () => {

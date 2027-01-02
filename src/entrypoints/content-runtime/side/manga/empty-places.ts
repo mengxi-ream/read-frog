@@ -43,7 +43,8 @@ export function hurryPlacesAfter(page: MangaPageElement, pages: number) {
   const unknown = sizes.findIndex(({ width, height }) => width === 0 || height === 0)
   const known = unknown === -1 ? sizes : sizes.slice(0, unknown)
   for (const place of places.slice(0, picturesForPages(known, pages))) {
-    if (place.querySelector("img, canvas")) continue
+    // Pages that have no box of their own are each other's next elements: no place to fill.
+    if (place.matches("img, canvas") || place.querySelector("img, canvas")) continue
     place.dispatchEvent(new CustomEvent(MANGA_PLACE_HURRY_EVENT, { detail: "", composed: true }))
   }
 }

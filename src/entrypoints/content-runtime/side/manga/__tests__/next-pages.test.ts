@@ -104,6 +104,13 @@ afterEach(() => {
 })
 
 describe("the pages after the one on screen", () => {
+  it("have their pictures asked for by the policy written there, be it an old name for one", async () => {
+    markup = (number) => documentOf(number).replace('id="img"', 'id="img" referrerpolicy="always"')
+    const shown = show(1)
+    await follow(shown, 1_000)
+    expect(next.after(shown, SITE, 4).map((image) => image.referrerPolicy)).toEqual(["always"])
+  })
+
   it("are the next one only in a document that the reader hasn't turned in", async () => {
     expect(await follow(show(1), 10_000)).toEqual(["2.webp"])
     expect(asked.map(({ number }) => number)).toEqual([2])

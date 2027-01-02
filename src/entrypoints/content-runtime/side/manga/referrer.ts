@@ -1,19 +1,31 @@
 /** The policies by which a browser tells every server the page's whole address. */
-const TELLS_ALL = /^(?:unsafe-url|always|no-referrer-when-downgrade)$/
-/** These tell another site no more than the page's origin, whatever the policy. */
-const BROWSERS_THAT_TELL_LESS = ["firefox", "safari"]
+const TELLS_ALL = /^(?:unsafe-url|always|no-referrer-when-downgrade)$/i
 /** A browser cuts an address longer than this down to its origin. */
 const MAX_REFERRER_LENGTH = 4096
+
+/** Whether the browser tells another site no more than the page's origin, whatever the policy. */
+function tellsLess(): boolean {
+  // Brave has the build for Chrome.
+  return ["firefox", "safari"].includes(import.meta.env.BROWSER) || "brave" in navigator
+}
 
 /** The policy the page's markup sets, if any; one a site sends as a header can't be read. */
 function pagePolicy(): string {
   const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="referrer" i]')
-  return [...metas].at(-1)?.content.trim().toLowerCase() ?? ""
+  return [...metas].at(-1)?.content ?? ""
+}
+
+/**
+ * The policy of an `<img>` as it is written: `referrerPolicy` is empty for the old name of one, by
+ * which some browsers still go.
+ */
+export function writtenPolicy(image?: HTMLImageElement): string {
+  return image?.getAttribute("referrerpolicy") ?? ""
 }
 
 /** The policy the browser's own request for a picture goes by. */
 function policyFor(image?: HTMLImageElement): string {
-  return image?.referrerPolicy || pagePolicy()
+  return image?.referrerPolicy || pagePolicy().trim().toLowerCase()
 }
 
 /**
@@ -39,12 +51,14 @@ export function refererFor(url: string, image?: HTMLImageElement): string {
  * Undefined where it is told less.
  */
 export function wholeReferrerFor(url: string, image?: HTMLImageElement): string | undefined {
-  if (BROWSERS_THAT_TELL_LESS.includes(import.meta.env.BROWSER)) return undefined
+  if (tellsLess()) return undefined
   const { origin, pathname, protocol, search } = window.location
   const picture = new URL(url)
   const isInTheOpen = protocol === "https:" && picture.protocol !== "https:"
   if (protocol === "file:" || picture.origin === origin || isInTheOpen) return undefined
   const whole = origin + pathname + search
-  const isTold = TELLS_ALL.test(policyFor(image)) && whole.length <= MAX_REFERRER_LENGTH
+  // Nothing is trimmed: with a space beside it, the name is none to a browser.
+  const policy = writtenPolicy(image) || pagePolicy()
+  const isTold = TELLS_ALL.test(policy) && whole.length <= MAX_REFERRER_LENGTH
   return isTold ? whole : undefined
 }

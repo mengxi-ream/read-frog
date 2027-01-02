@@ -483,11 +483,13 @@ describe("the pictures of a site that asks for its pages in their order", () => 
     /** What still comes of the pictures of our own. */
     const coming: (() => void)[] = []
     const made: string[] = []
+    const policies: string[] = []
     vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
       this: HTMLImageElement,
       address,
     ) {
       made.push(address)
+      policies.push(this.referrerPolicy)
       let complete = false
       const side = (length: number) => ({ get: () => (complete ? length : 0) })
       const isSmall = address.includes("small")
@@ -502,24 +504,36 @@ describe("the pictures of a site that asks for its pages in their order", () => 
         this.dispatchEvent(new Event("load"))
       })
     })
+    let now = 0
+    vi.spyOn(performance, "now").mockImplementation(() => now)
     const onCome = vi.fn<() => void>()
     const loaded = new LoadedPictures(onCome)
     loaded.watch(loadsInOrder)
     const beside = document.createElement("img")
+    const keysOf = (pages: string) => pages.split("+").map((page) => `img:${fileOf(page)}`)
+    const come = (pages: string) => {
+      for (const key of keysOf(pages)) loaded.pass(key)
+    }
     /** `pages`: those on screen, which the reader came to. */
     const look = (pages: string, count: number) => {
-      const keys = pages.split("+").map((page) => `img:${fileOf(page)}`)
-      for (const key of keys) loaded.pass(key)
+      const keys = keysOf(pages)
+      come(pages)
       return loaded
         .inOrder(keys, count, beside, (_, size) => size.width === PAGE.width)
         .map((image) => image.currentSrc)
     }
     return {
       onCome,
+      beside,
       made,
+      /** By which policy each of those is asked for. */
+      policies,
       look,
+      /** The reader comes to these, a moment after the site asked for what it did last. */
+      come,
       /** The site asks for these, each at a time of its own, or at the same one. */
       ask: (startTime: number, ...addresses: string[]) => {
+        now = Math.max(now, startTime + 50)
         const entries = addresses.map((name) => ({ name, initiatorType: "img", startTime }))
         hear({ getEntries: () => entries })
       },
@@ -528,7 +542,7 @@ describe("the pictures of a site that asks for its pages in their order", () => 
         for (;;) {
           const found = look(pages, count)
           if (coming.length === 0) return found.map((address) => address.split("/").at(-2))
-          for (const come of coming.splice(0)) come()
+          for (const arrive of coming.splice(0)) arrive()
         }
       },
     }
@@ -574,15 +588,94 @@ describe("the pictures of a site that asks for its pages in their order", () => 
     expect(after("0a+41")).toEqual(["9e"])
   })
 
-  it("are none that it had asked for before the reader jumped away", () => {
-    const { ask, after } = setUp()
-    ask(100, fileOf("f3"))
-    ask(120, fileOf("c7"), fileOf("0a"))
-    ask(900, fileOf("50"))
-    ask(910, fileOf("51"))
-    expect(after("50")).toEqual(["51"])
-    // Back again, they are the next ones after all.
-    expect(after("f3")).toEqual(["c7", "0a", "50", "51"])
+  // As globalcomix.com does: for a page that the reader jumps to with those beside it, and then for
+  // one more a turn.
+  describe("where the reader jumps far ahead", () => {
+    /** At page 1 of a chapter, the first five pages of which are there. */
+    function open() {
+      const site = setUp()
+      site.ask(100, ...["p1", "p2", "p3", "p4", "p5"].map((page) => fileOf(page)))
+      site.come("p1")
+      return site
+    }
+
+    it("are none that it had asked for before", () => {
+      const { ask, after } = open()
+      ask(5_000, fileOf("p30"), fileOf("p31"), fileOf("p32"))
+      expect(after("p30")).toEqual(["p31", "p32"])
+    })
+
+    it.each([
+      ["at once", []],
+      ["after they read on there", ["p31", "p32"]],
+    ])("are those at the first place as they come back %s", (_, turnedTo) => {
+      const { ask, after, come } = open()
+      ask(5_000, fileOf("p29"), fileOf("p31"), fileOf("p32"))
+      ask(5_012, fileOf("p30"))
+      come("p30")
+      for (const [index, page] of turnedTo.entries()) {
+        ask(6_000 + index * 1_000, fileOf(`p${33 + index}`))
+        come(page)
+      }
+      expect(after("p1")).toEqual(["p2", "p3", "p4", "p5"])
+      for (const index of [2, 3, 4]) {
+        ask(9_000 + index * 1_000, fileOf(`p${index + 4}`))
+        const next = Array.from({ length: 4 }, (_page, step) => `p${index + 1 + step}`)
+        expect(after(`p${index}`)).toEqual(next)
+      }
+    })
+
+    it("are none beside the page they jump to, be they asked for after it", () => {
+      const { ask, after, come } = open()
+      ask(5_000, fileOf("p30"))
+      come("p30")
+      ask(5_060, fileOf("p31"), fileOf("p32"))
+      ask(9_000, fileOf("p6"))
+      expect(after("p2")).toEqual(["p3", "p4", "p5", "p6"])
+    })
+
+    it("are also those it asks for as they come back to a page further on", () => {
+      const { ask, after, come } = open()
+      come("p2")
+      ask(5_000, fileOf("p30"), fileOf("p31"), fileOf("p32"))
+      come("p30")
+      ask(8_000, fileOf("p6"), fileOf("p7"))
+      expect(after("p3")).toEqual(["p4", "p5", "p6", "p7"])
+    })
+
+    it("are those at each place as they go to and fro", () => {
+      const { ask, after, come } = open()
+      ask(5_000, fileOf("p30"), fileOf("p31"))
+      come("p30")
+      ask(8_000, fileOf("p6"))
+      come("p2")
+      ask(9_000, fileOf("p60"), fileOf("p61"))
+      come("p60")
+      ask(12_000, fileOf("p7"))
+      come("p30")
+      expect(after("p3")).toEqual(["p4", "p5", "p6", "p7"])
+    })
+
+    it("are the last ones too as they turn back from the chapter's end", () => {
+      const { ask, after, come } = open()
+      for (const index of [2, 3]) {
+        ask(index * 1_000, fileOf(`p${index + 4}`))
+        come(`p${index}`)
+      }
+      for (const index of [4, 5, 6, 7]) come(`p${index}`)
+      expect(after("p5")).toEqual(["p6", "p7"])
+    })
+
+    // Too fast for each page to be noticed, it asks for one more with every turn.
+    it("are those after a page they turned past, where they turned too far", () => {
+      const { ask, after, come } = open()
+      for (let index = 2; index <= 9; index++) {
+        ask(5_000 + index * 150, fileOf(`p${index + 4}`))
+        if (index === 9) come("p9")
+      }
+      expect(after("p7")).toEqual(["p8", "p9", "p10", "p11"])
+      expect(after("p8")).toEqual(["p9", "p10", "p11", "p12"])
+    })
   })
 
   it("are asked for the first time where Safari lists ours too", () => {
@@ -609,6 +702,15 @@ describe("the pictures of a site that asks for its pages in their order", () => 
     // None of the others is looked at, and the small one is once.
     after("f3")
     expect(made).toEqual([fileOf("small"), fileOf("0a")])
+  })
+
+  it("are asked for by the policy written on the page, be it an old name for one", () => {
+    const { ask, look, beside, policies } = setUp()
+    beside.setAttribute("referrerpolicy", "always")
+    ask(100, fileOf("f3"))
+    ask(120, fileOf("c7"))
+    look("f3", 4)
+    expect(policies).toEqual(["always"])
   })
 
   it("are none where the page itself wasn't asked for, as in Firefox one it has at hand", () => {
