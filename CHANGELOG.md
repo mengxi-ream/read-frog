@@ -1,5 +1,11 @@
 # @read-frog/extension
 
+## 1.72.5
+
+### Patch Changes
+
+- [#2925](https://github.com/mengxi-ream/read-frog/pull/2925) [`670664b`](https://github.com/mengxi-ream/read-frog/commit/670664bc30f82561b03b8e5df37c931c2c62532e) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(translation): show why a translation failed when the error icon is tapped
+
 ## 1.72.4
 
 ### Patch Changes
