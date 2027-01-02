@@ -133,49 +133,6 @@ it.each([
   surface.remove()
 })
 
-it.each(["card", "list"])("has the %s fade out where it was", async (kind) => {
-  phoneMock.mockReturnValue(false)
-  const slot = document.createElement("div")
-  const beside = document.createElement("button")
-  beside.toggleAttribute("data-list-button", true)
-  beside.getBoundingClientRect = () =>
-    beside.isConnected ? new DOMRect(300, 400, 100, 20) : new DOMRect()
-  slot.append(beside)
-  document.body.append(slot)
-  const text = { id: 0, source: "Word", text: "词" }
-  const passages = { id: "picture-0", slot, texts: [text], picked: text, mark: beside }
-  const surface = createSurface(null, () => {})
-  const closed = { pictures: [], surface, dialog: null, card: null, list: null, picking: false }
-  let snapshot = { ...closed, [kind]: passages }
-  let changed = () => {}
-  const controller = {
-    subscribe: (listener: () => void) => {
-      changed = listener
-      return () => {}
-    },
-    getSnapshot: () => snapshot,
-  }
-  render(<PictureUi controller={controller as unknown as PictureController} />)
-  const popup = await waitFor(() => {
-    const found = surface.root.querySelector("[data-slot=popover-content]")
-    expect(found?.parentElement?.style.transform).toContain("300px")
-    return found!
-  })
-  const place = popup.parentElement!.style.transform
-  // jsdom has no animations: without one, it would be gone at once.
-  popup.getAnimations = () => [{ finished: new Promise(() => {}) } as unknown as Animation]
-
-  // The frame around the passage goes, or the picture's whole bar.
-  beside.remove()
-  snapshot = closed
-  act(changed)
-  await act(async () => window.dispatchEvent(new Event("resize")))
-  expect(popup.isConnected).toBe(true)
-  expect(popup.hasAttribute("data-closed")).toBe(true)
-  expect(popup.parentElement!.style.transform).toBe(place)
-  surface.remove()
-})
-
 it("has a phone's list take the place of a window, and give it up to what opens after", async () => {
   phoneMock.mockReturnValue(true)
   render(

@@ -1,6 +1,6 @@
 import type { ImageText } from "@read-frog/api-contract"
 import type { PictureController, PicturePassages } from "../controller"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { dismissSelectionPopover } from "@/components/ui/selection-popover"
 import { i18n } from "@/utils/i18n"
@@ -14,8 +14,11 @@ import { cn } from "@/utils/styles/utils"
 import { SELECTABLE_ATTRIBUTE } from "../../manga/overlay"
 import { useSurface } from "./use-surface"
 
-/** Hidden while what they are beside is: it has no place then, and they would go to the corner. */
-const POSITIONER_CLASS = "z-2147483647 data-anchor-hidden:invisible"
+/**
+ * Hidden while what they are beside is: it has no place then, and they would go to the corner. The
+ * popup's `duration-100` is for its animation, and would keep it in sight for as long.
+ */
+const POSITIONER_CLASS = "z-2147483647 data-anchor-hidden:invisible *:transition-none"
 
 /** On the button that opens the list. */
 export const LIST_BUTTON_ATTRIBUTE = "data-list-button"
@@ -25,18 +28,6 @@ function useLast<T>(value: T | null): T | null {
   const [last, setLast] = useState(value)
   if (value !== null && value !== last) setLast(value)
   return value ?? last
-}
-
-/** Where an element is, or was last: it may be gone before what is beside it has faded out. */
-function placeOf(element: Element) {
-  let last = new DOMRect()
-  return {
-    contextElement: element,
-    getBoundingClientRect: () => {
-      if (element.isConnected) last = element.getBoundingClientRect()
-      return last
-    },
-  }
 }
 
 /** Beside the passage the reader clicked: its original, and what it was translated to. */
@@ -50,8 +41,6 @@ export function PassageCard({
   const shown = useLast(card)
   const surface = useSurface()
   const text = shown?.picked
-  const mark = shown?.mark
-  const anchor = useMemo(() => mark && placeOf(mark), [mark])
   return (
     <Popover
       open={card !== null}
@@ -60,7 +49,7 @@ export function PassageCard({
       }}
     >
       <PopoverContent
-        anchor={anchor}
+        anchor={shown?.mark}
         container={surface}
         positionerClassName={POSITIONER_CLASS}
         align="start"
@@ -102,10 +91,7 @@ export function PassageList({
       }}
     >
       <PopoverContent
-        anchor={() => {
-          const button = shown?.slot.querySelector(`[${LIST_BUTTON_ATTRIBUTE}]`)
-          return button ? placeOf(button) : null
-        }}
+        anchor={() => shown?.slot.querySelector(`[${LIST_BUTTON_ATTRIBUTE}]`) ?? null}
         container={surface}
         positionerClassName={POSITIONER_CLASS}
         align="start"
