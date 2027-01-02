@@ -2,6 +2,7 @@
 import type { MangaBlock, MangaUsage } from "@read-frog/api-contract"
 import type { Config } from "@/types/config/config"
 import type {
+  MangaPageRead,
   MangaPageResult,
   MangaPortRequest,
   MangaPortResponse,
@@ -161,6 +162,7 @@ const PAGE_RESULT: MangaPageResult = {
     },
   ],
   blocks: [BLOCK],
+  cached: false,
 }
 
 const PICTURE_SOURCE = {
@@ -409,6 +411,14 @@ function answerAccess(allowed: () => boolean | Promise<boolean>) {
   sendMessageMock.mockImplementation(async (type, data) =>
     type === "getMangaAccess" ? await allowed() : await other(type, data),
   )
+}
+
+/** What was told of the pages read: what each was waited for, and for how long. */
+function toldReads() {
+  return sendMessageMock.mock.calls
+    .filter(([type]) => type === "reportMangaPageRead")
+    .map(([, data]) => data as MangaPageRead)
+    .map(({ why, seconds, end }) => [why, seconds, end])
 }
 
 const controllers: { dispose: () => void }[] = []
@@ -2506,6 +2516,54 @@ describe("a reader that shows one page at a time", () => {
     expect(sentPages()).toEqual([1, 2, 3, 4])
   })
 
+  it("tells of them as looked ahead at, wherever the reader turns to them", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1, 2)
+    await vi.advanceTimersByTimeAsync(1000)
+    show(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    // On a new element too, with the background still at it.
+    working(3)
+    await replace(3)
+    await vi.advanceTimersByTimeAsync(2000)
+    finish(3)
+    await vi.advanceTimersByTimeAsync(1000)
+    // The site had nothing of it before.
+    show(9)
+    await vi.advanceTimersByTimeAsync(3000)
+    finish(9)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["ready", 0, "translated"],
+      ["working", 2, "translated"],
+      ["late", 3, "translated"],
+    ])
+  })
+
+  it("tells of both that come on screen together as asked for late, where they were", async () => {
+    addPage(2)
+    const controller = await load()
+    scrollTo(1)
+    seeOnly("all")
+    // The end of one, and the start of the other.
+    scrollTop = 800
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    for (const [at, index] of [11, 12].entries()) {
+      pages()[at]!.setAttribute("src", file(index))
+      pages()[at]!.dispatchEvent(new Event("load"))
+    }
+    await vi.advanceTimersByTimeAsync(3000)
+    finish(11, 12)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["late", 3, "translated"],
+      ["late", 3, "translated"],
+    ])
+  })
+
   it("has no more than four ahead, and only one of long strips", async () => {
     await open(8)
     expect(sentPages()).toEqual([1, 2, 3, 4, 5])
@@ -3421,6 +3479,22 @@ describe("a reader that has an address for each page, and loads none of the next
     expect(asked).toEqual([2, 3, 4, 5, 6, 7])
   })
 
+  it("says of each page read that the site has an address for it", async () => {
+    await open()
+    await vi.advanceTimersByTimeAsync(750)
+    finish(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sendMessageMock).toHaveBeenCalledWith("reportMangaPageRead", {
+      ruleId: "manga-test",
+      adapted: false,
+      pagePerAddress: true,
+      why: "opening",
+      seconds: 2,
+      end: "translated",
+      cached: false,
+    })
+  })
+
   it("asks for none before it is on, once it is off, or while the reader only turns past", async () => {
     const controller = await load()
     scrollTo(1)
@@ -3574,6 +3648,48 @@ describe("a reader that has an address for each page, and loads none of the next
     finish(3)
     await turnTo(3)
     expect(statuses(controller)).toEqual(["done"])
+  })
+})
+
+describe("what is told of the pages read", () => {
+  it("has one that is still in the line as it comes on screen, and one that fails", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(750)
+    for (const index of [1, 2]) {
+      answer({ type: "result", id: jobOf(index), result: PAGE_RESULT })
+    }
+    answer({ type: "queued", id: jobOf(3), startsAt: Date.now() + 9_000 })
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(3)
+    await vi.advanceTimersByTimeAsync(2000)
+    answer({ type: "working", id: jobOf(3) })
+    await vi.advanceTimersByTimeAsync(1000)
+    answer({ type: "result", id: jobOf(3), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(4)
+    answer({ type: "failure", id: jobOf(4), failure: { kind: "rejected" } })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads()).toEqual([
+      ["opening", 1, "translated"],
+      ["queued", 3, "translated"],
+      ["ready", 0, "failed"],
+    ])
+  })
+
+  it("has a page left that the reader closed, and none with manga translation off", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.dismiss(controller.getSnapshot().pages[0]!.id)
+    await vi.advanceTimersByTimeAsync(10_000)
+    controller.turnOff("off")
+    scrollTo(2)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(toldReads()).toEqual([["opening", 1.3, "left"]])
   })
 })
 

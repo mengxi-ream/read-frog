@@ -75,6 +75,7 @@ import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type {
   MangaAdaptation,
+  MangaPageRead,
   MangaPictureAddress,
   MangaPrepareResult,
   MangaReadFailure,
@@ -234,6 +235,8 @@ interface ProtocolMap {
   forgetAdaptedMangaSite: (data: { shape: string }) => void
   /** `ruleId`: the built-in rule for the site, which found no page there. */
   reportMangaAdaptation: (data: { result: MangaAdaptation; ruleId: string | null }) => void
+  /** How long the reader had a page before them without its translation (side/manga/reader-waits.ts). */
+  reportMangaPageRead: (data: MangaPageRead) => void
   /** Puts the canvas recorder into the sender's page, where the site is one that has it. */
   recordMangaCanvases: () => void
   /** A canvas page's source file the page may not fetch, as base64. */

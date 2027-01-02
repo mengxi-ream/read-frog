@@ -3,6 +3,7 @@ import type { Browser } from "#imports"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./page-geometry"
 import type { PickedPages } from "./pick-pages"
+import type { ReaderView } from "./reader-waits"
 import type { PreparedMangaPage } from "./render"
 import type { Config } from "@/types/config/config"
 import type {
@@ -62,6 +63,7 @@ import {
   withoutDoubles,
 } from "./pick-pages"
 import { areTogether, LoadedPictures, pagesAfter, pictureId } from "./pictures-ahead"
+import { ReaderWaits } from "./reader-waits"
 import {
   isNextPageSize,
   isPageFile,
@@ -180,6 +182,8 @@ interface Picture {
   sent: boolean
   method: MangaCaptureMethod | null
   attempts: number
+  /** It was asked for before the reader had it on screen. */
+  askedAhead: boolean
   /** The background left it alone: it is animated, or no page. */
   skipped: boolean
   /** It is no page, and may lie over one. */
@@ -222,6 +226,7 @@ function newPicture(element: MangaPageElement, key: string | null): Picture {
     sent: false,
     method: null,
     attempts: 0,
+    askedAhead: false,
     skipped: false,
     isLayer: false,
     leftForReader: false,
@@ -233,10 +238,10 @@ function newPicture(element: MangaPageElement, key: string | null): Picture {
 
 /** How far a picture is, as it goes from an element that shows it to one that does next. */
 function progressOf(picture: Picture) {
-  const { startsAt, job, sent, method, attempts, skipped, isLayer, priority } = picture
+  const { startsAt, job, sent, method, attempts, askedAhead, skipped, isLayer, priority } = picture
   // Without a job it is still being read, from the element it leaves.
   const status = picture.status === "working" && job === null ? "idle" : picture.status
-  return { status, startsAt, job, sent, method, attempts, skipped, isLayer, priority }
+  return { status, startsAt, job, sent, method, attempts, askedAhead, skipped, isLayer, priority }
 }
 
 /** Whether something was done for a picture that isn't to be done again. Its result is kept apart. */
@@ -441,6 +446,7 @@ export class MangaController {
   private readonly ahead = new Map<string, Picture>()
   private readonly loaded = new LoadedPictures(() => this.onLoadedAhead())
   private readonly nextPages = new NextPages(() => this.onLoadedAhead())
+  private readonly waits = new ReaderWaits(() => this.readerView())
   /** The next pages are looked for past those in the document: too few are there. */
   private looksPast = false
   /**
@@ -1211,6 +1217,7 @@ export class MangaController {
     page.waitingSince = null
     page.startsAt = null
     page.attempts = 0
+    page.askedAhead = false
     page.skipped = false
     page.isLayer = false
     page.needsReload = false
@@ -1342,6 +1349,7 @@ export class MangaController {
     if (!this.starting || !isByItself(trigger)) this.trigger = trigger
     if (this.starting) return
     const ask = ++this.asks
+    const askedAt = performance.now()
     this.starting = true
     this.untold = null
     this.emit()
@@ -1398,6 +1406,7 @@ export class MangaController {
     if (this.arriving) this.awaitStay()
     else this.followNow()
     this.justTurnedOn = !isByItself(this.trigger)
+    this.waits.start(askedAt)
   }
 
   /** There is a translation for the reader now, or they ask for one. */
@@ -1456,6 +1465,7 @@ export class MangaController {
 
   private goOff() {
     this.enabled = false
+    this.waits.stop()
     clearTimeout(this.followTimer)
     this.followTimer = undefined
     clearTimeout(this.notFoundTimer)
@@ -2009,6 +2019,8 @@ export class MangaController {
     // After the allowance or the credit ran out, the pages kept from before still show.
     if (!this.enabled) return
     if (isOnPage(picture)) picture.needsReload = false
+    // 0 and 1 are on screen (`wantedPages`).
+    picture.askedAhead ||= (picture.priority ?? 0) > 1
     picture.status = "working"
     this.emit()
     await this.submit(picture, null)
@@ -2513,7 +2525,7 @@ export class MangaController {
   }
 
   private tellUnreadable(why: "strips" | "canvas") {
-    this.reportAdaptation("unreadable")
+    this.reportAdaptation(why)
     toastManager.add({
       id: MANGA_TOAST_IDS.adapt,
       type: "warning",
@@ -2601,6 +2613,18 @@ export class MangaController {
   private reportAdaptation(result: MangaAdaptation) {
     const ruleId = this.site?.ruleIds[0] ?? null
     void sendMessage("reportMangaAdaptation", { result, ruleId }).catch(() => {})
+  }
+
+  /** What `ReaderWaits` times. A page the reader closed stays as it is, and is waited for no more. */
+  private readerView(): ReaderView {
+    const pages = new Map<string, Page>()
+    for (const page of this.pages.values()) {
+      if (!page.onScreen || page.key === null || this.isClosed(page)) continue
+      pages.set(this.keptAs(page.key), page)
+    }
+    const ruleId = this.site?.ruleIds[0] ?? null
+    const pagePerAddress = !!this.site?.nextPage
+    return { site: { ruleId, adapted: this.picked !== null, pagePerAddress }, pages }
   }
 
   // ---------------------------------------------------------------- the popup

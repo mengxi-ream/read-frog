@@ -109,7 +109,13 @@ const USAGE: MangaUsage = {
   rate: { burst: 4, refillMs: 5_000 },
 }
 
-const TEXTLESS: MangaPageResult = { width: 800, height: 1200, patches: [], blocks: [] }
+const TEXTLESS: MangaPageResult = {
+  width: 800,
+  height: 1200,
+  patches: [],
+  blocks: [],
+  cached: false,
+}
 const TRANSLATED: MangaPageResult = {
   ...TEXTLESS,
   patches: [
@@ -536,12 +542,23 @@ describe("the question", () => {
     await ask()
     expect(question()!.title).toBe("manga.adapt.unreadable.title")
     expect(framed.size).toBe(0)
-    expect(reported()).toEqual(["unreadable"])
+    expect(reported()).toEqual(["canvas"])
     question()!.actionProps!.onClick()
     // The site isn't in the link: the reader says which one it is, if they like.
     expect(messages("openPage")).toEqual([
       { url: expect.not.stringContaining(window.location.host), active: true },
     ])
+  })
+
+  it("says it of pages that are cut into strips too, and reports those apart", async () => {
+    const reader = chapter("1a.jpg", "1b.jpg", "1c.jpg")
+    for (const strip of reader.children) {
+      strip.setAttribute("data-box", "800x380")
+      strip.setAttribute("style", "position: absolute")
+    }
+    await ask()
+    expect(question()!.title).toBe("manga.adapt.unreadable.title")
+    expect(reported()).toEqual(["strips"])
   })
 
   it("says so only on the page where they can't", async () => {
@@ -565,6 +582,14 @@ describe("keeping a site", () => {
       { result: "started", ruleId: null },
       { result: "translated", ruleId: null },
     ])
+  })
+
+  it("tells of the pages read there as ones that no rule found", async () => {
+    await adapt()
+    await vi.advanceTimersByTimeAsync(1000)
+    window.dispatchEvent(new Event("pagehide"))
+    const read = { ruleId: null, adapted: true, pagePerAddress: false, end: "left" }
+    expect(messages("reportMangaPageRead")).toMatchObject([read])
   })
 
   it("keeps the chapter too where the reader said so at a later page of it", async () => {
