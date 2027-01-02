@@ -32,6 +32,10 @@ class FakeHistory {
     return this.current.state
   }
 
+  get length() {
+    return this.entries.length
+  }
+
   get scrollRestoration() {
     return this.current.scrollRestoration
   }
@@ -54,13 +58,19 @@ class FakeHistory {
     this.fire("currententrychange", { navigationType: "push" })
   }
 
+  replaceState(state: unknown, _title: string, url = this.current.url) {
+    this.fire("navigate", { navigationType: "replace", destination: this.current })
+    this.entries[this.index] = { ...this.current, url, state }
+    this.fire("currententrychange", { navigationType: "replace" })
+  }
+
   /** The user's Back, or a script's once it comes. */
-  goBack() {
+  goBack(steps = 1) {
     this.fire("navigate", {
       navigationType: "traverse",
-      destination: this.entries[this.index - 1],
+      destination: this.entries[this.index - steps],
     })
-    this.index -= 1
+    this.index -= steps
     this.fire("currententrychange", { navigationType: "traverse" })
     window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }))
   }
@@ -104,6 +114,11 @@ beforeEach(() => {
   vi.stubEnv("BROWSER", "firefox")
   fake = new FakeHistory()
   vi.stubGlobal("history", fake)
+  vi.stubGlobal("location", {
+    get href() {
+      return fake.current.url
+    },
+  })
   vi.stubGlobal("navigation", fake.navigation)
   heard = []
   hearAsPage()
@@ -252,6 +267,42 @@ describe("Back in a browser without", () => {
     expect(heard).toContain("popstate")
   })
 
+  it("leaves the page what it made of our entry, which it took for its own", async () => {
+    const { noteTouch, takeBack } = await load()
+    noteTouch()
+
+    const release = takeBack(() => {})
+    fake.replaceState({ page: 2 }, "", "/?page=2")
+    release()
+    await settle()
+    expect(fake.index).toBe(0)
+    expect(fake.current).toMatchObject({ url: "/?page=2", state: { page: 2 } })
+
+    takeBack(() => {})
+    fake.replaceState({ page: 3 }, "", "/?page=3")
+    fake.goBack()
+    expect(fake.index).toBe(0)
+    expect(fake.current).toMatchObject({ url: "/?page=3", state: { page: 3 } })
+    // Only its own.
+    expect(heard).toEqual([
+      ...["navigate replace", "currententrychange"],
+      ...["navigate replace", "currententrychange"],
+    ])
+  })
+
+  it("goes nowhere when it is given up after the page went back past our entry", async () => {
+    fake.pushState(null, "", "/b")
+    const { noteTouch, takeBack } = await load()
+    noteTouch()
+
+    const release = takeBack(() => {})
+    fake.goBack(2)
+    release()
+    await settle()
+
+    expect(fake.index).toBe(0)
+  })
+
   it("finds its entry there when the page was reloaded with it", async () => {
     fake.pushState(null, "")
     heard = []
@@ -264,5 +315,30 @@ describe("Back in a browser without", () => {
 
     expect(onBack).toHaveBeenCalledOnce()
     expect(heard).toEqual([])
+
+    // Back closed something in the panel, which stays: the next Back is ours too, untouched.
+    takeBack(onBack)
+    expect(fake.index).toBe(1)
+  })
+
+  // Firefox before 147.
+  it("leaves a page alone that went on, where no event tells of it", async () => {
+    vi.stubGlobal("navigation", undefined)
+    const { noteTouch, takeBack } = await load()
+    const onBack = vi.fn<() => void>()
+    noteTouch()
+
+    const release = takeBack(onBack)
+    fake.pushState({ video: 2 }, "", "/video-2")
+    release()
+    await settle()
+    expect(fake.current.url).toBe("/video-2")
+
+    takeBack(onBack)
+    fake.pushState({ video: 3 }, "", "/video-3")
+    noteTouch()
+    fake.goBack()
+    expect(onBack).toHaveBeenCalledOnce()
+    expect(fake.current.url).toBe("/video-3")
   })
 })

@@ -155,7 +155,7 @@ vi.mock("@/utils/config/helpers", () => ({
     providers.find((provider) => provider.id === id),
 }))
 
-// Chat is a feature only where there is a side panel and it is switched on;
+// Chat is a feature only while the side panel is switched on;
 // tests set this per case (default: off, so Chat is in no list). Its model is
 // in the config either way; a test sets the one a new config has.
 const { sidePanelState, chatModelState } = vi.hoisted(() => ({

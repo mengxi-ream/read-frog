@@ -18,7 +18,7 @@ import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
 import { AutoFitTextarea, focusAtEnd, textEditKeyHandlers } from "./text-edit"
 
 /** What a selection card gives its footer so that a question about it can go to Chat. */
@@ -67,7 +67,8 @@ const KEYS_MARK = "\uE000"
 function WaitingInSidebarNote() {
   const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
   const shortcut = getSidePanelShortcuts(sidePanel).panel
-  const keys = isShortcutEmpty(shortcut) ? [] : formatHotkeyParts(shortcut)
+  const hasKeys = !isPhoneOrTabletBrowser() && !isShortcutEmpty(shortcut)
+  const keys = hasKeys ? formatHotkeyParts(shortcut) : []
   const [before, after] =
     keys.length > 0
       ? i18n.t("action.followUpWaitingShortcut", [KEYS_MARK]).split(KEYS_MARK)

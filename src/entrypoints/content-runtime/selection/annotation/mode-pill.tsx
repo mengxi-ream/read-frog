@@ -18,7 +18,7 @@ import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { formatHotkey } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
 import { useAnnotation } from "./provider"
 
 /**
@@ -29,7 +29,7 @@ import { useAnnotation } from "./provider"
 function AskChatButton({ count }: { count: number }) {
   const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
   const key = getSidePanelShortcuts(sidePanel).panel
-  const shortcut = isShortcutEmpty(key) ? "" : formatHotkey(key)
+  const shortcut = isPhoneOrTabletBrowser() || isShortcutEmpty(key) ? "" : formatHotkey(key)
 
   const ask = () => {
     const failed = () => {

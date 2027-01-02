@@ -284,9 +284,9 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
    * Opens or takes off the panel, as the background has the tab's open or closed. A panel opened
    * while the background was asked is the user's latest, and stays.
    */
-  function matchTab() {
+  function matchTab({ reloaded = isReload() } = {}) {
     const asked = panel
-    sendMessage("getInPagePanelToReopen", { reloaded: isReload() }).then(
+    sendMessage("getInPagePanelToReopen", { reloaded }).then(
       (token) => {
         if (token && panel) {
           panel.token = token
@@ -404,11 +404,12 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   // in between. So does a page Chrome prerendered, once it is shown: until then the tab doesn't
   // count it as its page.
   if ((document as Document & { prerendering?: boolean }).prerendering === true) {
-    document.addEventListener("prerenderingchange", matchTab, { once: true })
+    document.addEventListener("prerenderingchange", () => matchTab(), { once: true })
   } else {
     matchTab()
   }
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) matchTab()
+    // Back from the cache, not loaded again, though Edge still says "reload" of one that was once.
+    if (event.persisted) matchTab({ reloaded: false })
   })
 }

@@ -466,5 +466,9 @@ describe("the panel on a phone", () => {
     await settle()
 
     expect(sendMessage).toHaveBeenCalledWith("getInPagePanelToReopen", { reloaded: true })
+
+    // Edge still says "reload" of it.
+    showFromCache()
+    expect(sendMessage).toHaveBeenLastCalledWith("getInPagePanelToReopen", { reloaded: false })
   })
 })

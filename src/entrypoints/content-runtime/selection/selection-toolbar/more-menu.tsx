@@ -55,6 +55,7 @@ import {
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { useAnnotation } from "../annotation/provider"
+import { useSelectionSurface } from "../selection-surface"
 import { hideSelectionToolbarUntilReloadAtom, isSelectionToolbarOpenAtom } from "./atoms"
 import { DropEvent } from "./close-button"
 import { useSelectionCustomActionPopover } from "./custom-action-button/context"
@@ -242,21 +243,31 @@ function PhoneRows({ onDone, onHide }: { onDone: () => void; onHide: () => void 
 function HideToolbarView({ onBack, onHide }: { onBack: () => void; onHide: () => void }) {
   const setVisibility = useSetAtom(controlVisibilityAtoms.selectionToolbar)
   const hideUntilReload = useSetAtom(hideSelectionToolbarUntilReloadAtom)
+  // The side panel has no page to reload, nor a site of its own.
+  const onPage = useSelectionSurface().kind === "page"
 
   return (
     <HideView
       title={i18n.t("options.selectionToolbar.closeMenu.title")}
       settingsLocation={getThisPhoneLocation()}
-      onHideUntilReload={() => {
-        onHide()
-        hideUntilReload()
-      }}
-      onHideOnSite={(hostname) => {
-        onHide()
-        void setVisibility((current) => ({
-          hiddenSites: addSitePattern(current.hiddenSites, hostname),
-        }))
-      }}
+      onHideUntilReload={
+        onPage
+          ? () => {
+              onHide()
+              hideUntilReload()
+            }
+          : undefined
+      }
+      onHideOnSite={
+        onPage
+          ? (hostname) => {
+              onHide()
+              void setVisibility((current) => ({
+                hiddenSites: addSitePattern(current.hiddenSites, hostname),
+              }))
+            }
+          : undefined
+      }
       onHideOnAllSites={() => {
         onHide()
         void setVisibility({ visible: false })

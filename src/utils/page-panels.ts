@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
+import { isInPageFrame } from "@/utils/in-page-frame"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 
 /**
@@ -87,7 +88,8 @@ function subscribe(listener: () => void): () => void {
 let ownName: string | undefined
 
 function tellTopPage(isOpen: boolean) {
-  if (window.top === window || !isPhoneOrTabletBrowser()) return
+  // Our own page in a frame must never post to the page it is in (utils/in-page-frame.ts).
+  if (window.top === window || isInPageFrame() || !isPhoneOrTabletBrowser()) return
   ownName ??= getRandomUUID()
   window.top?.postMessage({ ...FRAME_MESSAGE, frame: ownName, isOpen }, "*")
 }
