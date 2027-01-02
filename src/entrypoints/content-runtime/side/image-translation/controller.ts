@@ -1,4 +1,4 @@
-import type { MangaUsage } from "@read-frog/api-contract"
+import type { ImageText, ImageTranslationKind, MangaUsage } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { MangaDialog } from "../manga/controller"
 import type { Original } from "../original"
@@ -10,12 +10,11 @@ import type { AnalyticsFailureReason, SurfaceByFeature } from "@/types/analytics
 import type { Config } from "@/types/config/config"
 import type { Point } from "@/types/dom"
 import type {
-  ImageText,
-  ImageTranslationKind,
+  ImageTranslationFailure,
   ImageTranslationResult,
-} from "@/utils/image-translation/contract"
-import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
+} from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
+import { IMAGE_REDRAW_MAX_ASPECT } from "@read-frog/api-contract"
 import { getLanguageDirection } from "@read-frog/definitions"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -26,7 +25,6 @@ import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { canBuyCreditPack } from "@/utils/credit-packs"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
-import { IMAGE_REDRAW_MAX_ASPECT } from "@/utils/image-translation/contract"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"

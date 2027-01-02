@@ -1,13 +1,11 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { MangaCaptureMethod } from "../manga/capture"
-import type {
-  ImageTranslationKind,
-  ImageTranslationResult,
-} from "@/utils/image-translation/contract"
 import type {
   ImageTranslationFailure,
   ImageTranslationPortRequest,
   ImageTranslationPortResponse,
+  ImageTranslationResult,
 } from "@/utils/image-translation/protocol"
 import { browser } from "#imports"
 import { IMAGE_TRANSLATION_PORT_NAME } from "@/utils/image-translation/protocol"
