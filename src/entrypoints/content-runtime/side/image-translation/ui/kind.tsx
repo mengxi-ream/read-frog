@@ -1,10 +1,10 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { Plan } from "../controller"
-import type { ImageTranslationKind } from "@/utils/image-translation/contract"
+import { ImageTranslationKindSchema } from "@read-frog/api-contract"
 import { IconBrush } from "@tabler/icons-react"
 import { PlanBadge } from "@/components/badges/plan-badge"
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { i18n } from "@/utils/i18n"
-import { ImageTranslationKindSchema } from "@/utils/image-translation/contract"
 
 export const KINDS = ImageTranslationKindSchema.options
 

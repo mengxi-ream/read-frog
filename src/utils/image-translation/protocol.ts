@@ -1,5 +1,9 @@
-import type { MangaQuotaExceededData, MangaUsage } from "@read-frog/api-contract"
-import type { ImageTranslationKind, ImageTranslationResult } from "./contract"
+import type {
+  ImageTranslationKind,
+  ImageTranslationPart,
+  MangaQuotaExceededData,
+  MangaUsage,
+} from "@read-frog/api-contract"
 import type { MangaReadFailure, MangaSourceRequest } from "@/utils/manga/protocol"
 
 /**
@@ -39,6 +43,9 @@ export type ImageTranslationFailure =
   | { kind: "busy" }
   | { kind: "timeout" }
   | { kind: "failed" }
+
+/** What a picture's translation is: its passages, or the whole picture drawn again. */
+export type ImageTranslationResult = Exclude<ImageTranslationPart, { type: "done" }>
 
 export type ImageTranslationPortResponse =
   /** `isSeeThrough`: it is a translation of the picture on the colours behind it. */
