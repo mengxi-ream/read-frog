@@ -2532,10 +2532,10 @@ describe("models dropped from the lists (v164-to-v165)", () => {
 })
 
 describe("Tensdaq providers becoming Custom Chat Complete ones (v165-to-v166)", () => {
-  // Once @read-frog/providers drops Tensdaq, no config here can hold one. So the build before is
-  // played with SiliconFlow in its config, which has the same fields and, as Tensdaq did, takes
-  // only the models on its list. Its provider kind reads and writes each one as a Tensdaq
-  // provider, so the cloud, the base and the pushes hold what that build made of it.
+  // @read-frog/providers has no Tensdaq type any more, so no config here can hold one. The build
+  // before is played with SiliconFlow in its config, which has the same fields and, as Tensdaq
+  // did, takes only the models on its list. Its provider kind reads and writes each one as a
+  // Tensdaq provider, so the cloud, the base and the pushes hold what that build made of it.
   const LISTED = "Qwen/Qwen3-Next-80B-A3B-Instruct"
   const STAND_INS = [
     { standIn: "siliconflow", real: "tensdaq" },

@@ -9,7 +9,8 @@
  * - A Custom Chat Complete provider has no model list, so the model its
  *   requests go to becomes its custom model: the typed one only while
  *   `isCustomModel` is on, as a typed model stays stored after the user goes
- *   back to the list.
+ *   back to the list. With it on and nothing typed, requests had no model and
+ *   failed: that one gets the model on the list.
  * - An empty `baseURL`, which no request can go to, becomes Tensdaq's.
  *
  * IMPORTANT: This is a frozen snapshot. All values are hardcoded inline; it
