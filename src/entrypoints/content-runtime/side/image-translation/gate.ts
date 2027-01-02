@@ -1,10 +1,8 @@
-import type { LanguageTag } from "@read-frog/definitions"
 import type { PictureController, WayIn } from "./controller"
 import type { Config } from "@/types/config/config"
 import type { Point } from "@/types/dom"
 import type { ImageTranslationKind } from "@/utils/image-translation/contract"
 import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
-import { isSameLanguage } from "@read-frog/definitions"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -56,11 +54,10 @@ const lacksPictures = (plan: ImageTranslationPlan | null) =>
 const isOnIn = (state: PictureGateState | null): state is PictureGateState =>
   state !== null && !state.mangaOn && isFeatureOn(state.config, "imageTranslation")
 
-/** Whether a page is in a language the reader reads, by their settings; null: it isn't known. */
-const isReadable = (pageLanguage: LanguageTag | null, { language, pageTranslation }: Config) =>
-  pageLanguage !== null &&
-  [language.targetCode, ...pageTranslation.page.skipLanguages].some((read) =>
-    isSameLanguage(read, pageLanguage),
+/** Whether a page's base language is one the reader reads, by their settings. */
+const isReadable = (pageLanguage: string | null, { language, pageTranslation }: Config) =>
+  [language.targetCode, ...pageTranslation.page.skipLanguages].some(
+    (read) => new Intl.Locale(read).language === pageLanguage,
   )
 
 export class PictureGate {
@@ -68,8 +65,8 @@ export class PictureGate {
   private allowed = false
   /** The address of the last page whose pictures had the access asked for. */
   private askedFor: string | null = null
-  /** The page's language when the pointer last rested on a picture; undefined before it did. */
-  private pageLanguage: LanguageTag | null | undefined
+  /** What `findPageLanguage` gave when the pointer last rested on a picture. */
+  private pageLanguage: string | null | undefined
   private stopWatching: (() => void) | null = null
   private hearing: AbortController | null = null
   private pointing: AbortController | null = null

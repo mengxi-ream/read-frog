@@ -219,6 +219,7 @@ it("brings the buttons out again once a site has moved on from the part they are
 describe("the pointer at rest on a picture", () => {
   const JAPANESE = "寒い夜が続いています。この毛布は軽くて厚く、洗濯機で洗えます。"
   const CHINESE = "独自开车上班的人，每周少睡三个半小时以上，坐火车的人情况要好一些。"
+  const TRADITIONAL = "獨自開車上班的人，每週少睡三個半小時以上，坐火車的人情況會好一些。"
   const ENGLISH = "People who drive to work alone lose hours of sleep every single week."
   // A reader of Simplified Chinese who has pages in English left alone.
   const { page } = DEFAULT_CONFIG.pageTranslation
@@ -244,6 +245,7 @@ describe("the pointer at rest on a picture", () => {
   it.each([
     ["in a language they don't read", JAPANESE, false, true],
     ["in their own language", CHINESE, false, false],
+    ["in Chinese written the other way", TRADITIONAL, false, false],
     ["in one they have left alone", ENGLISH, false, false],
     ["without words", "", false, true],
     ["in their own language, but translated", CHINESE, true, true],

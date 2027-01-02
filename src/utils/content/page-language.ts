@@ -5,7 +5,7 @@ import { truncateText } from "@/utils/truncate-text"
 import { detectLanguageWithSource } from "./language"
 
 export const PAGE_LANGUAGE_TEXT_SAMPLE_LIMIT = 3000
-export const MIN_TEXT_LENGTH_FOR_METADATA_VERIFICATION = 80
+const MIN_TEXT_LENGTH_FOR_METADATA_VERIFICATION = 80
 
 const SHOW_TEXT = 4
 const FILTER_ACCEPT = 1
@@ -133,20 +133,20 @@ function areCompatibleDetectedCodes(
   )
 }
 
-/** The language a page says it is in. */
-export function getDeclaredPageLanguage(doc: Document): LanguageTag | null {
-  for (const candidate of getMetaLanguageCandidates(doc)) {
-    const code = resolveLanguageCodeFromLocale(candidate)
-    if (code) return code
-  }
-  return null
-}
-
 export async function detectPageLanguageLightweight(
   doc: Document = document,
   bodyText = collectPageTextSample(doc.body),
 ): Promise<PageLanguageDetectionResult> {
-  const metadataCode = getDeclaredPageLanguage(doc)
+  let metadataCode: LanguageTag | null = null
+
+  for (const candidate of getMetaLanguageCandidates(doc)) {
+    const code = resolveLanguageCodeFromLocale(candidate)
+    if (code) {
+      metadataCode = code
+      break
+    }
+  }
+
   const textForDetection = [doc.title, bodyText].filter(Boolean).join("\n\n")
 
   if (metadataCode && textForDetection.trim().length < MIN_TEXT_LENGTH_FOR_METADATA_VERIFICATION) {
