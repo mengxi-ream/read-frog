@@ -10,12 +10,14 @@ import {
   ImageTranslationPartSchema,
   ImageTranslationPlanRequiredDataSchema,
 } from "@read-frog/api-contract"
+import { base64ToBytes } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { toReadFailure } from "../manga"
 import { keepMangaRefusal } from "../manga/access"
-import { MangaSkippedPageError, preparePicture } from "../manga/page-source"
+import { decode, MangaSkippedPageError, preparePicture } from "../manga/page-source"
 import { classifyMangaError, SLOWEST_UPLOAD_BYTES_PER_S } from "../manga/translate"
+import { withBars } from "./bars"
 
 const log = createLogger("background/image-translation")
 
@@ -140,7 +142,13 @@ export async function translatePicture(
   let deadline: number | null = null
   for (;;) {
     try {
-      const result = await ask(withImage ? { ...asked, image: page.data } : asked, signal)
+      const answer = await ask(withImage ? { ...asked, image: page.data } : asked, signal)
+      const result = await withBars(answer, () => decode(base64ToBytes(page.data))).catch(
+        (error: unknown) => {
+          log.warn("Could not look for bars in a picture", { error })
+          return answer
+        },
+      )
       return { result, isSeeThrough }
     } catch (error) {
       if (!(error instanceof ImageCallError)) throw error
