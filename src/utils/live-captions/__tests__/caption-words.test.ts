@@ -135,6 +135,36 @@ describe("createSpokenWords", () => {
     expect(text()).toBe("one tue three for five.")
   })
 
+  it.each([
+    ["I want to go home", "I really want to go home now", "I want to go home now"],
+    ["I really want to go home", "I want to go home now", "I really want to go home now"],
+    ["we saw it, then", "We see it, then left", "we saw it, then left"],
+    ["我想回家", "我真的想回家了", "我想回家了"],
+    ["one two three", "one too", "one two three"],
+  ])("goes on after old words that are heard anew: %s", (before, after, shown) => {
+    const { text, hear } = speak()
+    hear(before)
+    pass(CORRECTABLE_MS)
+    hear(after)
+    pass(1_000)
+    expect(text()).toBe(shown)
+  })
+
+  it("corrects new words after old ones that are heard anew", () => {
+    const { text, hear, finish } = speak()
+    finish("Hello.")
+    hear("I want to go")
+    pass(CORRECTABLE_MS)
+    hear("I really want to go home")
+    pass(200)
+    hear("I rarely want to go hone")
+    pass(200)
+    expect(text()).toBe("Hello. I want to go hone")
+    finish("I want to go home.")
+    pass(200)
+    expect(text()).toBe("Hello. I want to go home.")
+  })
+
   it("leaves the utterances before as they are", () => {
     const { text, hear, finish } = speak()
     finish("Hello.")
@@ -216,6 +246,8 @@ describe("createSpokenWords", () => {
     const others = createSpokenWords(queue)
     const reader = createSpokenWords(queue, true)
     const says = (text: string) => reader.handleEvent({ kind: "partial", text })
+    others.handleEvent({ kind: "final", text: "Hi.", turns: [{ speaker: "1", text: "Hi." }] })
+    reader.handleEvent({ kind: "final", text: "Yes." })
     others.handleEvent({ kind: "partial", text: "so we", turns: [{ speaker: "1", text: "so we" }] })
     says("I thing")
     others.handleEvent({
@@ -231,9 +263,24 @@ describe("createSpokenWords", () => {
         .filter(({ speaker }) => (speaker === READER_SPEAKER) === isReader)
         .map(({ text }) => text)
         .join("")
-    expect(bySpeaker(false)).toBe("so we go")
-    expect(bySpeaker(true).trim()).toBe("I think so")
+    expect(bySpeaker(false)).toBe("Hi. so we go")
+    expect(bySpeaker(true).trim()).toBe("Yes. I think so")
     const ids = queue.words().map(({ id }) => id)
     expect(ids).toEqual(ids.toSorted((a, b) => a - b))
+  })
+
+  it("leaves nothing of a first word whose speaker is corrected", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (kind: "partial" | "final", speaker: string, text: string) => {
+      spoken.handleEvent({ kind, text, turns: [{ speaker, text }] })
+      pass(500)
+    }
+    hear("final", "2", "Hello there.")
+    hear("partial", "1", "One")
+    hear("partial", "2", "One two")
+    const words = queue.words()
+    expect(words.map(({ text }) => text).join("")).toBe("Hello there. One two")
+    expect(new Set(words.map(({ speaker }) => speaker))).toEqual(new Set(["2"]))
   })
 })

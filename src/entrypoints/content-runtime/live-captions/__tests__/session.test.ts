@@ -236,6 +236,22 @@ describe("live captions session", () => {
     expect(caption()?.lines).toHaveLength(1)
   })
 
+  it("goes by what the server can do after a reconnect", async () => {
+    send({ kind: "listening", resumed: false, translates: true })
+    send({ kind: "reconnecting" })
+    send({ kind: "listening", resumed: true })
+    send({ kind: "final", text: "The first sentence is over." })
+    await act(async () => {})
+    expect(caption()?.words).toBeUndefined()
+    expect(caption()?.lines).toHaveLength(1)
+    expect(translator.translate).toHaveBeenCalled()
+
+    send({ kind: "reconnecting" })
+    send({ kind: "listening", resumed: true, translates: true })
+    send({ kind: "partial", text: "hello" })
+    expect(caption()?.words?.original.map(({ text }) => text)).toEqual(["hello"])
+  })
+
   it("says it connects and listens until the first words, and keeps the caption over a reconnect", () => {
     send({ kind: "connecting" })
     expect(caption()?.status).toBe("connecting")
