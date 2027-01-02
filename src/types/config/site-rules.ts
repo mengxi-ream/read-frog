@@ -34,6 +34,9 @@ export const mangaSiteRuleSchema = z.object({
   // link to the next page. The site is then asked for the pages ahead, each once more than the reader
   // asks for it.
   nextPage: z.string().optional(),
+  // For a reader that loads the pictures of the next pages by itself, from files whose names don't
+  // tell which comes next: they come in the order it asks for them.
+  loadsInOrder: z.boolean().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),

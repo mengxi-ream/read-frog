@@ -592,6 +592,7 @@ describe("resolveMangaSite", () => {
       holder: "#reader",
       curtain: ".curtain",
       nextPage: "a.next",
+      loadsInOrder: true,
     },
   }
   const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
@@ -613,6 +614,7 @@ describe("resolveMangaSite", () => {
       holder: ".row,#reader",
       curtain: ".curtain",
       nextPage: "a.next",
+      loadsInOrder: true,
       ignoreSources: ["loading.gif"],
     })
   })

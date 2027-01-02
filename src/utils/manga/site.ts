@@ -29,6 +29,8 @@ export interface MangaSite {
   curtain: string | null
   /** Finds the link to the next page, where the site is to be asked for the pages ahead. */
   nextPage: string | null
+  /** Whether the order in which the site asks for its pictures is that of the pages. */
+  loadsInOrder: boolean
   /** A picture whose address contains one of these is a placeholder. */
   ignoreSources: string[]
 }
@@ -64,6 +66,7 @@ export function resolveMangaSite(
   const ignoreSources = new Set<string>()
   let canvas = false
   let strips = false
+  let loadsInOrder = false
   const add = (selector: string, to: Set<string>) => {
     const trimmed = selector.trim()
     if (trimmed && isValidSelector(trimmed)) to.add(trimmed)
@@ -79,6 +82,7 @@ export function resolveMangaSite(
     }
     canvas ||= rule.manga!.canvas === true
     strips ||= rule.manga!.strips === true
+    loadsInOrder ||= rule.manga!.loadsInOrder === true
   }
   if (selectors.size === 0) return null
   return {
@@ -90,6 +94,7 @@ export function resolveMangaSite(
     holder: [...holder].join(",") || null,
     curtain: [...curtain].join(",") || null,
     nextPage: [...nextPage].join(",") || null,
+    loadsInOrder,
     ignoreSources: [...ignoreSources],
   }
 }

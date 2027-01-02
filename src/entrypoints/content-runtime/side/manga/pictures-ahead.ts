@@ -98,28 +98,47 @@ export function areTogether(key: string | null, other: string | null): boolean {
   return folder !== undefined && folder === addressIn(other)?.folder
 }
 
+/**
+ * Whether two addresses are of files that a site names alike: the one part that differs is of the
+ * picture, be it the name of the file or of the folder it is in.
+ */
+function differInOnePart(one: string, other: string): boolean {
+  const [parts, others] = [one, other].map((address) => address.split(/[?#]/)[0]!.split("/"))
+  return (
+    parts!.length === others!.length &&
+    parts!.filter((part, place) => part !== others![place]).length === 1
+  )
+}
+
 /** The pictures the site has loaded, in the document or out of it. */
 export class LoadedPictures {
   private readonly names = new Map<string, PictureName>()
+  /** When the site first asked for each of its pictures, by address. */
+  private readonly asked = new Map<string, number>()
+  /** The addresses of those that the reader came to (`inOrder`). */
+  private readonly seen = new Set<string>()
   /** By address, for as long as the site is watched: zero where no picture came. */
   private readonly sizes = new Map<string, Size>()
   private readonly held = new Map<string, HTMLImageElement>()
   private shown: PictureName | null = null
   /** Which number in the names counts the pages, by its place: null before a turn has told. */
   private pageNumber: number | null = null
+  private loadsInOrder = false
   private observer: PerformanceObserver | null = null
   private watching = new AbortController()
 
   /** `onCome`: a picture that may be a page has loaded, or its size is known. */
   constructor(private readonly onCome: () => void) {}
 
-  watch() {
+  /** `loadsInOrder`: the site's pictures are looked for by `inOrder`. */
+  watch(loadsInOrder = false) {
+    this.loadsInOrder = loadsInOrder
     if (this.observer) return
     // The browser's own list ends at 250 entries, and the site may empty it.
     this.observer = new PerformanceObserver((list) => {
-      const known = this.names.size
+      const known = this.count()
       for (const entry of list.getEntries()) this.add(entry as PerformanceResourceTiming)
-      if (this.names.size > known) this.onCome()
+      if (this.count() > known) this.onCome()
     })
     this.watching = new AbortController()
     this.observer.observe({ type: "resource", buffered: true })
@@ -130,13 +149,22 @@ export class LoadedPictures {
     this.observer = null
     this.watching.abort()
     this.names.clear()
+    this.asked.clear()
+    this.seen.clear()
     this.sizes.clear()
     this.held.clear()
   }
 
-  private add({ name: address, initiatorType }: PerformanceResourceTiming) {
+  /** How many pictures there are that may be found. */
+  private count(): number {
+    return this.loadsInOrder ? this.asked.size : this.names.size
+  }
+
+  private add({ name: address, initiatorType, startTime }: PerformanceResourceTiming) {
     const [path] = address.split(/[?#]/)
     if (initiatorType !== "img" && !PICTURE_FILE.test(path!)) return
+    // Safari lists what `hold` loads too, later than the site did.
+    if (!this.asked.has(address)) this.asked.set(address, startTime)
     const name = nameOf(`img:${address}`)
     if (name) this.names.set(`img:${address}`, name)
   }
@@ -155,23 +183,63 @@ export class LoadedPictures {
     const from = nameOf(key)
     if (!from) return null
     this.noteTurn(from)
-    const isRight = (address: string, size: Size) => size.width > 0 && fits(address, size)
     const addresses = [...this.names]
       .filter(([, name]) => pagesBetween(from, name) === pages)
       // The last here is tried first.
       .toSorted(([, one], [, other]) => this.likeness(from, one) - this.likeness(from, other))
       .map(([other]) => other.slice("img:".length))
     for (const address of addresses.slice(-MAX_TRIED).toReversed()) {
-      const known = this.sizes.get(address)
-      if (known && !isRight(address, known)) continue
-      const image = this.hold(address, beside.referrerPolicy)
-      if (!image.complete) return null
-      const size = ownSize(image)
-      this.sizes.set(address, size)
-      if (isRight(address, size)) return image
-      // Held, it would push out a page that is.
-      this.held.delete(address)
+      const image = this.look(address, beside, fits)
+      if (image !== null) return image === "loading" ? null : image
     }
+    return null
+  }
+
+  /**
+   * The next `count` pictures after that of `key`, as far as they are there, of a site that asks for
+   * its pages in their order. What it asked for before is left out: the reader has passed it, or jumped
+   * away from it. Asked for at the same moment, as its first few are, they may come in another order.
+   */
+  inOrder(
+    key: string,
+    count: number,
+    beside: HTMLImageElement,
+    fits: (address: string, size: Size) => boolean,
+  ): HTMLImageElement[] {
+    const shown = key.slice("img:".length)
+    const since = this.asked.get(shown)
+    this.seen.add(shown)
+    if (since === undefined) return []
+    const later = [...this.asked]
+      .filter(([address, at]) => at > since || (at === since && !this.seen.has(address)))
+      .filter(([address]) => differInOnePart(address, shown))
+      .toSorted(([, one], [, other]) => one - other)
+    const found: HTMLImageElement[] = []
+    for (const [address] of later) {
+      if (found.length === count) break
+      const image = this.look(address, beside, fits)
+      if (image === "loading") break
+      if (image) found.push(image)
+    }
+    return found
+  }
+
+  /** The picture at `address`, once it is there: null if `fits` doesn't take it. */
+  private look(
+    address: string,
+    beside: HTMLImageElement,
+    fits: (address: string, size: Size) => boolean,
+  ): HTMLImageElement | "loading" | null {
+    const isRight = (size: Size) => size.width > 0 && fits(address, size)
+    const known = this.sizes.get(address)
+    if (known && !isRight(known)) return null
+    const image = this.hold(address, beside.referrerPolicy)
+    if (!image.complete) return "loading"
+    const size = ownSize(image)
+    this.sizes.set(address, size)
+    if (isRight(size)) return image
+    // Held, it would push out a page that is.
+    this.held.delete(address)
     return null
   }
 

@@ -435,3 +435,159 @@ describe("looking for the next pages among many files", () => {
     expect(made).toHaveLength(4 + 24)
   })
 })
+
+// GlobalComix names its files with hashes, and asks for the next five.
+describe("the pictures of a site that asks for its pages in their order", () => {
+  const PAGE = { width: 1000, height: 1500 }
+  const fileOf = (page: string, file = "desktop.webp") =>
+    `https://cdn.example/r/book/p/${page}/${file}`
+
+  function setUp({ loadsInOrder = true } = {}) {
+    let hear: (list: { getEntries: () => object[] }) => void = () => {}
+    vi.stubGlobal(
+      "PerformanceObserver",
+      class {
+        constructor(callback: typeof hear) {
+          hear = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    /** What still comes of the pictures of our own. */
+    const coming: (() => void)[] = []
+    const made: string[] = []
+    vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+      this: HTMLImageElement,
+      address,
+    ) {
+      made.push(address)
+      let complete = false
+      const side = (length: number) => ({ get: () => (complete ? length : 0) })
+      const isSmall = address.includes("small")
+      Object.defineProperties(this, {
+        complete: { get: () => complete },
+        currentSrc: { value: address },
+        naturalWidth: side(isSmall ? 100 : PAGE.width),
+        naturalHeight: side(isSmall ? 150 : PAGE.height),
+      })
+      coming.push(() => {
+        complete = true
+        this.dispatchEvent(new Event("load"))
+      })
+    })
+    const onCome = vi.fn<() => void>()
+    const loaded = new LoadedPictures(onCome)
+    loaded.watch(loadsInOrder)
+    const beside = document.createElement("img")
+    const look = (page: string, count: number) =>
+      loaded
+        .inOrder(`img:${fileOf(page)}`, count, beside, (_, size) => size.width === PAGE.width)
+        .map((image) => image.currentSrc)
+    return {
+      onCome,
+      made,
+      look,
+      /** The site asks for these, each at a time of its own, or at the same one. */
+      ask: (startTime: number, ...addresses: string[]) => {
+        const entries = addresses.map((name) => ({ name, initiatorType: "img", startTime }))
+        hear({ getEntries: () => entries })
+      },
+      /** The pages after `page`, once all that is looked at has come. */
+      after: (page: string, count = 4) => {
+        for (;;) {
+          const found = look(page, count)
+          if (coming.length === 0) return found.map((address) => address.split("/").at(-2))
+          for (const come of coming.splice(0)) come()
+        }
+      },
+    }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("are its next pages in the order it asked for them", () => {
+    const { ask, after } = setUp()
+    ask(100, fileOf("f3"))
+    // Told of as they come, and not as they were asked for.
+    ask(140, fileOf("0a"))
+    ask(120, fileOf("c7"))
+    ask(130, fileOf("41"))
+    ask(150, fileOf("9e"))
+    ask(160, fileOf("b2"))
+    expect(after("f3")).toEqual(["c7", "41", "0a", "9e"])
+    expect(after("c7")).toEqual(["41", "0a", "9e", "b2"])
+    expect(after("41", 2)).toEqual(["0a", "9e"])
+  })
+
+  it("are none that the reader passed, of those it asked for at one moment", () => {
+    const { ask, after } = setUp()
+    ask(100, fileOf("f3"))
+    ask(120, fileOf("c7"), fileOf("0a"), fileOf("41"))
+    expect(after("f3")).toEqual(["c7", "0a", "41"])
+    expect(after("c7")).toEqual(["0a", "41"])
+    expect(after("0a")).toEqual(["41"])
+    expect(after("41")).toEqual([])
+  })
+
+  it("are none that it had asked for before the reader jumped away", () => {
+    const { ask, after } = setUp()
+    ask(100, fileOf("f3"))
+    ask(120, fileOf("c7"), fileOf("0a"))
+    ask(900, fileOf("50"))
+    ask(910, fileOf("51"))
+    expect(after("50")).toEqual(["51"])
+    // Back again, they are the next ones after all.
+    expect(after("f3")).toEqual(["c7", "0a", "50", "51"])
+  })
+
+  it("are asked for the first time where Safari lists ours too", () => {
+    const { ask, after } = setUp()
+    ask(100, fileOf("f3"))
+    ask(120, fileOf("c7"))
+    ask(130, fileOf("0a"))
+    ask(500, fileOf("c7"))
+    expect(after("f3")).toEqual(["c7", "0a"])
+  })
+
+  it("are of the same kind as the page, and as large", () => {
+    const { ask, after, made } = setUp()
+    ask(100, fileOf("f3"))
+    ask(110, fileOf("c7", "thumb.webp"), "https://cdn.example/r/other/p/c7/desktop.webp")
+    ask(
+      115,
+      "https://ads.example/r/book/p/c7/desktop.webp",
+      "https://cdn.example/r/book/cover.webp",
+    )
+    ask(120, fileOf("small"))
+    ask(130, fileOf("0a"))
+    expect(after("f3")).toEqual(["0a"])
+    // None of the others is looked at, and the small one is once.
+    after("f3")
+    expect(made).toEqual([fileOf("small"), fileOf("0a")])
+  })
+
+  it("are none where the page itself wasn't asked for, as in Firefox one it has at hand", () => {
+    const { ask, after } = setUp()
+    ask(120, fileOf("c7"))
+    expect(after("f3")).toEqual([])
+  })
+
+  it("wait for one that is still to come, and are told of as it does", () => {
+    const { ask, look, onCome } = setUp()
+    ask(100, fileOf("f3"))
+    ask(120, fileOf("c7"))
+    expect(onCome).toHaveBeenCalledTimes(2)
+    expect(look("f3", 4)).toEqual([])
+  })
+
+  // Another site's files without numbers tell nothing.
+  it("are no news on a site that has no such order", () => {
+    const { ask, onCome } = setUp({ loadsInOrder: false })
+    ask(100, fileOf("f3"))
+    expect(onCome).not.toHaveBeenCalled()
+  })
+})

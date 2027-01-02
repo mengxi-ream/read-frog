@@ -5301,7 +5301,8 @@
     "matches": ["globalcomix.com/read/*", "globalcomix.com/c/*/chapters/*/*/*"],
     "excludeMatches": ["globalcomix.com/c/*/chapters/*/*/"],
     "manga": {
-      "images": ["#root img"]
+      "images": ["#root img"],
+      "loadsInOrder": true
     },
     "minExtensionVersion": "1.71.3"
   },
