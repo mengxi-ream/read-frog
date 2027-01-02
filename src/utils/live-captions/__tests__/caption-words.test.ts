@@ -209,4 +209,19 @@ describe("createSpokenWords", () => {
       ["2", " way"],
     ])
   })
+
+  it("leaves nothing of a first word whose speaker is corrected", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (kind: "partial" | "final", speaker: string, text: string) => {
+      spoken.handleEvent({ kind, text, turns: [{ speaker, text }] })
+      pass(500)
+    }
+    hear("final", "2", "Hello there.")
+    hear("partial", "1", "One")
+    hear("partial", "2", "One two")
+    const words = queue.words()
+    expect(words.map(({ text }) => text).join("")).toBe("Hello there. One two")
+    expect(new Set(words.map(({ speaker }) => speaker))).toEqual(new Set(["2"]))
+  })
 })

@@ -218,12 +218,14 @@ export function LiveCaptionBox() {
         original: createRowRoller(srcHostRef.current, srcRowRef.current, isReduced),
         translation: createRowRoller(zhHostRef.current, zhRowRef.current, isReduced),
       }
-      const all = [...words.original, ...words.translation]
+      const isShown = words.original.length > 0 || words.translation.length > 0
+      const all = [...words.original, ...words.translation].filter(
+        ({ speaker }) => speaker !== undefined,
+      )
       const [first] = all
       // One voice needs no number, and the words keep the room it would take.
       hasSpeakersRef.current =
-        all.length > 0 &&
-        (hasSpeakersRef.current || all.some(({ speaker }) => speaker !== first?.speaker))
+        isShown && (hasSpeakersRef.current || all.some(({ speaker }) => speaker !== first?.speaker))
       boxRef.current?.toggleAttribute("data-speakers", hasSpeakersRef.current)
       const original = displayMode === "bilingual" ? words.original : []
       rollers.current.original.sync(original)

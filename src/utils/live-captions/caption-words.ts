@@ -47,6 +47,8 @@ export function createWordQueue(onChange: () => void): WordQueue {
   let releasedAt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let isApart = false
+  /** The word whose first space came from `separate`, and so is not among the characters appended. */
+  let apartId: number | undefined
 
   const release = () => {
     clearTimeout(timer)
@@ -73,11 +75,14 @@ export function createWordQueue(onChange: () => void): WordQueue {
       const startsWide = STARTS_WIDE_PATTERN.test(trimmed)
       const endsWide = ENDS_WIDE_PATTERN.test(before)
       // Soniox puts a space before each phrase, also in Chinese, which has none.
-      const hasGap = isApart ? !startsWide && !endsWide : text !== text.trimStart()
+      const wasApart = isApart
+      const hasGap = wasApart ? !startsWide && !endsWide : text !== text.trimStart()
       isApart = false
       const pieces = splitIntoWords(trimmed.replace(SPACE_BETWEEN_WIDE_PATTERN, ""))
-      if (before && hasGap && before === before.trimEnd() && !(startsWide && endsWide))
+      if (before && hasGap && before === before.trimEnd() && !(startsWide && endsWide)) {
         pieces[0] = ` ${pieces[0]}`
+        if (wasApart) apartId = nextId
+      }
       // A queue that was empty lets its first word out at once, not two.
       if (shown === words.length) {
         releasedAt = Math.max(releasedAt, Date.now() - WORD_INTERVAL_MS)
@@ -98,10 +103,12 @@ export function createWordQueue(onChange: () => void): WordQueue {
       while (left > 0) {
         const last = words.pop()
         if (!last) break
-        if (last.text.length > left) {
+        const ownLength = last.text.length - (last.id === apartId ? 1 : 0)
+        if (ownLength > left) {
+          if (last.id === apartId) apartId = nextId
           words.push({ ...last, id: nextId++, text: last.text.slice(0, -left) })
         }
-        left -= last.text.length
+        left -= ownLength
       }
       if (shown > words.length) {
         shown = words.length
