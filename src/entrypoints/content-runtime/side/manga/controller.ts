@@ -1800,6 +1800,11 @@ export class MangaController {
     if (found) this.firstKeys.set(pictureId(key), this.keptAs(pageKey(found)!))
   }
 
+  /** Whether our translation is up on a picture: it stays there when the month's pages run out. */
+  isDone(picture: HTMLImageElement): boolean {
+    return this.pages.get(picture)?.status === "done"
+  }
+
   private everyPicture(): Picture[] {
     return [...this.pages.values(), ...this.ahead.values()]
   }

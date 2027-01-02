@@ -17,19 +17,22 @@ const isOfPage = (element: Element) =>
   !element.closest(`.${CONTENT_WRAPPER_CLASS},[${TRANSLATION_ONLY_ATTRIBUTE}]`) && isShown(element)
 
 /**
- * The base language (`zh`) of the page as it is now; null where it can't be told. It is a guess:
- * in doubt the buttons come out, so a page taken for a foreign one is fine, and the reverse isn't.
+ * The base language (`zh`) of the page as it is now; null where it can't be told, and the buttons
+ * come out. It is a guess: where it is wrong, the right-click menu and the Toolkit are there.
  */
 export async function findPageLanguage(): Promise<string | null> {
   const text = collectPageTextSample(document.body, isOfPage)
-  // The detection goes by the script most letters are in, and an English word has more of them
-  // than a Chinese one. Foreign posts under a Chinese interface mostly stay below a third.
-  const third = count(text, LETTER) / 3
+  const letters = count(text, LETTER)
+  // A third is a lot, as an English word has more letters than a Chinese one. Few characters may
+  // be no more than the site's own menus around foreign posts: those take half.
+  const isWrittenIn = (characters: number) => characters > letters / (characters < 200 ? 2 : 3)
   const kana = count(text, KANA)
   const kanaAndHan = kana + count(text, HAN)
-  if (kanaAndHan > third) return kana > kanaAndHan * JAPANESE_KANA_SHARE ? "ja" : "zh"
-  if (count(text, HANGUL) > third) return "ko"
+  if (isWrittenIn(kanaAndHan)) return kana > kanaAndHan * JAPANESE_KANA_SHARE ? "ja" : "zh"
+  if (isWrittenIn(count(text, HANGUL))) return "ko"
 
-  const { detectedCodeOrUnd: code } = await detectPageLanguageLightweight(document, text)
-  return code === "und" ? null : new Intl.Locale(code).language
+  const { detectedCodeOrUnd } = await detectPageLanguageLightweight(document, text)
+  const { language } = new Intl.Locale(detectedCodeOrUnd)
+  // By the count it is in none of the three: the detection has them from what the site declares.
+  return ["und", "zh", "ja", "ko"].includes(language) ? null : language
 }

@@ -11,6 +11,8 @@ const JAPANESE =
   "寒い夜が続いています。この冬いちばん売れている毛布は、軽くて厚く、洗濯機で洗えます。"
 const KOREAN =
   "혼자 운전해서 출근하는 사람은 매주 세 시간 넘게 잠을 덜 자고, 기차를 타는 사람은 길에서 조금 더 잡니다."
+const NAMES =
+  "nasa NASA Making the seemingly impossible, possible. Stennis Space Center Andrew McCarthy national archaeology National Geographic Society Van Gogh Museum"
 const ENGLISH = "People who drive to work alone lose more than three hours of sleep every week. "
 
 afterEach(() => {
@@ -19,11 +21,14 @@ afterEach(() => {
 })
 
 it.each([
-  ["Chinese with as much English in it", "en", `${SIMPLIFIED} ${ENGLISH}`.repeat(5), "zh"],
+  ["Chinese with as much English in it", "en", `${SIMPLIFIED} ${ENGLISH}`.repeat(6), "zh"],
   ["Chinese that names something Japanese", "", `${TRADITIONAL.repeat(3)}「となりのトトロ」`, "zh"],
-  ["Japanese", "en", `${JAPANESE} ${ENGLISH}`.repeat(5), "ja"],
-  ["Korean", "en", `${KOREAN} ${ENGLISH}`.repeat(5), "ko"],
+  ["Japanese", "en", `${JAPANESE} ${ENGLISH}`.repeat(6), "ja"],
+  ["Korean", "en", `${KOREAN} ${ENGLISH}`.repeat(6), "ko"],
   ["English under a Chinese interface", "zh-CN", `${SIMPLIFIED} ${ENGLISH.repeat(5)}`, "en"],
+  ["a few English words under a Chinese interface", "zh-CN", `${SIMPLIFIED} ${ENGLISH}`, "en"],
+  // Franc takes it for Scots, which isn't one of our languages.
+  ["no language from the interface's", "zh-CN", `登录 注册 ${NAMES}`, null],
 ])("tells %s", async (_name, lang, words, language) => {
   document.documentElement.lang = lang
   document.body.textContent = words

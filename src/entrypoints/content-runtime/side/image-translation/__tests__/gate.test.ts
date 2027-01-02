@@ -16,6 +16,7 @@ const {
   toggleMock,
   offerMock,
   underMock,
+  isMangaDoneMock,
 } = vi.hoisted(() => ({
   planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
   /** What the background is told of manga translation in the page. */
@@ -28,6 +29,7 @@ const {
   toggleMock: vi.fn<PictureController["toggle"]>(),
   offerMock: vi.fn<PictureController["offer"]>(),
   underMock: vi.fn<() => HTMLImageElement | null>(),
+  isMangaDoneMock: vi.fn<(image: HTMLImageElement) => boolean>(),
 }))
 
 vi.mock("@/utils/message", () => ({
@@ -43,6 +45,9 @@ vi.mock("@/utils/manga/access", () => ({
     hear(access.allowed)
     return () => {}
   },
+}))
+vi.mock("../../manga/controller", () => ({
+  getMangaController: () => ({ isDone: isMangaDoneMock }),
 }))
 vi.mock("../controller", () => ({
   PictureController: class {
@@ -254,6 +259,20 @@ describe("the pointer at rest on a picture", () => {
     turnOn(CONFIG, translated)
     await rest()
     expect(offerMock).toHaveBeenCalledTimes(out ? 1 : 0)
+  })
+
+  it("leaves a picture to manga translation's own bar, and no other", async () => {
+    write(JAPANESE)
+    turnOn(CONFIG, false)
+    const translated = addPicture("https://site.example/1.png")
+    isMangaDoneMock.mockImplementation((image) => image === translated)
+    underMock.mockReturnValue(translated)
+    await rest()
+    expect(offerMock).not.toHaveBeenCalled()
+    const other = addPicture("https://site.example/2.png")
+    underMock.mockReturnValue(other)
+    await rest()
+    expect(offerMock).toHaveBeenCalledExactlyOnceWith(other, "picture_buttons")
   })
 
   it("goes by what the page shows by then, where a site changes its address first", async () => {

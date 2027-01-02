@@ -13,6 +13,7 @@ import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import { URL_CHANGE_EVENT } from "../../host/listen"
 import { imageAddress } from "../manga/capture"
+import { getMangaController } from "../manga/controller"
 import { BUTTONS_MIN_SIZE, pictureAt, pictureClearOfText, POINTED_MIN_SIZE } from "./find-picture"
 import { findPageLanguage } from "./page-language"
 
@@ -268,7 +269,8 @@ export class PictureGate {
     const isAsked = this.askedFor === window.location.href
     if ((!this.allowed && isAsked) || this.isSiteHidden) return
     const image = pictureAt(pointer, BUTTONS_MIN_SIZE)
-    if (image) void this.onRestOver(image)
+    // Manga translation's own bar is where the buttons would be.
+    if (image && !getMangaController().isDone(image)) void this.onRestOver(image)
   }
 
   private async onRestOver(image: HTMLImageElement) {
