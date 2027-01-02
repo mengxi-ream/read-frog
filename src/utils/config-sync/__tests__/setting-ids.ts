@@ -315,6 +315,7 @@ export const SETTING_IDS: readonly string[] = [
   "fileTranslation.enabled",
   "manga.enabled",
   "manga.autoTranslatePatterns",
+  "manga.originalShortcut",
   "imageTranslation.enabled",
   "imageTranslation.buttonsVisible",
   "imageTranslation.buttonsHiddenPatterns",

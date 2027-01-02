@@ -5,8 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v163 would
  * silently change what v164 asserts.
  *
- * Delta from v163: `pageTranslation.gestures`, what a phone or a tablet
- * translates a paragraph and the page with.
+ * Delta from v163: `manga.originalShortcut`, the key that shows the originals
+ * while it is held.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -141,10 +141,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -550,6 +546,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -662,10 +659,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -1063,6 +1056,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -1175,10 +1169,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -1679,6 +1669,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -1790,10 +1781,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -2191,6 +2178,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,
@@ -2303,10 +2291,6 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
-        },
-        gestures: {
-          paragraph: "twoFingerTap",
-          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -2759,6 +2743,7 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+        originalShortcut: "Alt+W",
       },
       imageTranslation: {
         enabled: true,

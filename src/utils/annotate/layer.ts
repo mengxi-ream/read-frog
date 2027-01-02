@@ -458,8 +458,8 @@ export class AnnotationLayer {
         )
         // Beside the text itself, not the box: the box is at least the word's
         // width and the text sits centred in it, so a short meaning would
-        // otherwise leave the button a long way off. A clipped text starts at
-        // the box's left edge and fills it; the skeleton fills it too.
+        // otherwise leave the button a long way off. A clipped text fills the
+        // box, as the skeleton does.
         const textWidth = entry.record.status === "loading" ? width : Math.min(frame.natural, width)
         const textLeft = left + Math.max(0, (width - textWidth) / 2)
         removeX = toX(textLeft + textWidth) + 2
@@ -493,6 +493,7 @@ export class AnnotationLayer {
     if (record.glossFits) {
       gloss = document.createElement("div")
       gloss.className = "g"
+      gloss.dir = "auto"
       text = document.createElement("span")
       text.className = "t"
       const skeleton = document.createElement("span")

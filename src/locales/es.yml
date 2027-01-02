@@ -90,6 +90,7 @@ sidePanel:
     stop: "Detener"
     retry: "Reintentar"
     stopped: "Detuviste esta respuesta"
+    scrollLeft: "Desplazar a la izquierda"
     scrollRight: "Desplazar a la derecha"
     plusMenu: "Imágenes y acceso a la web"
     model: "Modelo"
@@ -626,6 +627,7 @@ options:
         languageDetection: Detección de idioma
         pdfTranslation: Traducción de PDF
         mangaTranslation: Traducción de manga
+        imageTranslation: Traducción de imágenes
         chat: Chat
     sponsorCta: Obtén IA rápida y rentable
     sponsorCtaIfapi: "+10 % de saldo con el código READFROG"
@@ -1040,6 +1042,9 @@ options:
     subtitlesToggle:
       title: Traducción de subtítulos
       description: Activa o desactiva los subtítulos traducidos del vídeo.
+    original:
+      title: "Mantener pulsado para ver el original"
+      description: "Mientras lo mantienes pulsado, las páginas de manga y las imágenes traducidas muestran su original."
     nodeTranslation:
       title: Traducción al pasar el cursor
       description: Pasa el cursor o mantén pulsado un párrafo para traducir solo ese.
@@ -2994,7 +2999,10 @@ manga:
     queued: "En cola · unos $1 s"
     failed: "No se tradujo"
     retry: "Reintentar"
-    holdToPeek: "Mantén pulsado para ver el original"
+    original: "Ver el original"
+    translation: "Volver a la traducción"
+    orHold: "O mantén pulsado $1 y suelta para volver"
+    holdNextTime: "La próxima vez, mantén pulsado $1 y suelta para volver"
     cancel: "No traducir esta página"
     close: "Cerrar"
     restore: "Ver el original de esta página"

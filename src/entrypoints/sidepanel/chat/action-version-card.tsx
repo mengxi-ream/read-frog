@@ -95,16 +95,22 @@ function VersionChanges({
             {worded.map((change) => (
               <div
                 key={`${change.kind}-${change.what}-${change.part}`}
-                className="flex flex-col gap-0.5"
+                className="flex flex-col items-start gap-0.5"
               >
                 <span className="font-medium text-foreground">{changeName(change)}</span>
                 {change.before && (
-                  <span className="break-words whitespace-pre-wrap line-through decoration-muted-foreground/60">
+                  <span
+                    dir="auto"
+                    className="max-w-full break-words whitespace-pre-wrap line-through decoration-muted-foreground/60"
+                  >
                     {change.before}
                   </span>
                 )}
                 {change.after && (
-                  <span className="break-words whitespace-pre-wrap text-foreground">
+                  <span
+                    dir="auto"
+                    className="max-w-full break-words whitespace-pre-wrap text-foreground"
+                  >
                     {change.after}
                   </span>
                 )}

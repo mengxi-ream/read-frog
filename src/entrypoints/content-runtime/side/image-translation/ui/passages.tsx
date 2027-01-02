@@ -59,7 +59,7 @@ export function PassageCard({
         <span dir="auto" className="text-[13px] leading-5">
           {text?.source}
         </span>
-        <span dir="auto" className="text-[13px] leading-5 text-muted-foreground">
+        <span dir={shown?.dir} className="text-[13px] leading-5 text-muted-foreground">
           {text?.text}
         </span>
       </PopoverContent>
@@ -100,7 +100,7 @@ export function PassageList({
       >
         {shown?.texts.map((text) => (
           <div key={text.id} className="flex flex-col gap-0.5 rounded-md px-2 py-1.5">
-            <span dir="auto" className="text-[13px] leading-5">
+            <span dir={shown.dir} className="text-[13px] leading-5">
               {text.text}
             </span>
             <span dir="auto" className="text-xs leading-4 text-muted-foreground">
@@ -174,6 +174,7 @@ export function PassageSheet({
           <PassageRow
             key={text.id}
             text={text}
+            dir={list.dir}
             isPicked={text.id === picked}
             onPick={() => controller.pickRow(text)}
           />
@@ -185,10 +186,12 @@ export function PassageSheet({
 
 function PassageRow({
   text,
+  dir,
   isPicked,
   onPick,
 }: {
   text: ImageText
+  dir: PicturePassages["dir"]
   isPicked: boolean
   onPick: () => void
 }) {
@@ -204,7 +207,7 @@ function PassageRow({
       )}
       onClick={onPick}
     >
-      <span dir="auto" className="text-[15px] leading-6">
+      <span dir={dir} className="text-[15px] leading-6">
         {text.text}
       </span>
       <span dir="auto" className="text-[13px] leading-5 text-muted-foreground">

@@ -29,6 +29,7 @@ const FEATURE_LABEL_I18N_KEYS = {
   languageDetection: "options.apiProviders.builtInAiUsage.features.languageDetection",
   pdfTranslation: "options.apiProviders.builtInAiUsage.features.pdfTranslation",
   mangaTranslation: "options.apiProviders.builtInAiUsage.features.mangaTranslation",
+  imageTranslation: "options.apiProviders.builtInAiUsage.features.imageTranslation",
   chat: "options.apiProviders.builtInAiUsage.features.chat",
 } as const satisfies Record<HostedAiFeature, string>
 

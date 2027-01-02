@@ -90,6 +90,7 @@ sidePanel:
     stop: "停止"
     retry: "再試行"
     stopped: "この回答を停止しました"
+    scrollLeft: "左へスクロール"
     scrollRight: "右へスクロール"
     plusMenu: "画像とウェブアクセス"
     model: "モデル"
@@ -626,6 +627,7 @@ options:
         languageDetection: 言語検出
         pdfTranslation: PDF 翻訳
         mangaTranslation: 漫画翻訳
+        imageTranslation: 画像翻訳
         chat: チャット
     sponsorCta: 高速で高コスパのAIを入手
     sponsorCtaIfapi: 初回チャージ +10%・コード READFROG
@@ -1040,6 +1042,9 @@ options:
     subtitlesToggle:
       title: 字幕翻訳
       description: 動画の翻訳字幕をオンまたはオフにします。
+    original:
+      title: "押している間、元の画像を表示"
+      description: "押している間、翻訳済みの漫画と画像が元の画像になります。離すと翻訳に戻ります。"
     nodeTranslation:
       title: ホバー翻訳
       description: 段落にホバーまたは長押しすると、その段落だけ翻訳します。
@@ -2994,7 +2999,10 @@ manga:
     queued: "順番待ち · 約 $1 秒"
     failed: "翻訳できませんでした"
     retry: "再試行"
-    holdToPeek: "長押しで元の画像を表示"
+    original: "元の画像を表示"
+    translation: "翻訳に戻す"
+    orHold: "または $1 を押している間だけ表示"
+    holdNextTime: "次からは $1 を押している間だけ表示できます"
     cancel: "このページは翻訳しない"
     close: "閉じる"
     restore: "このページを元に戻す"

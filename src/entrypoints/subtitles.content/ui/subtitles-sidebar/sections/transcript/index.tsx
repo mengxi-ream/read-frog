@@ -1,9 +1,13 @@
+import { getLanguageDirection } from "@read-frog/definitions"
 import { IconArrowDown, IconArrowUp, IconFileText } from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
 import { useRef, useState } from "react"
 import { match } from "ts-pattern"
 import { Button } from "@/components/ui/base-ui/button"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { sourceDirectionAtom } from "../../../../atoms"
 import { useSubtitlesUI } from "../../../subtitles-ui-context"
 import { StatusCard } from "../status-card"
 import { TranscriptRow } from "./row"
@@ -47,6 +51,8 @@ function TranscriptSkeleton() {
 export function TranscriptSection() {
   const { seekTo } = useSubtitlesUI()
   const { lines, activeIndex, videoId, query } = useTranscriptLines()
+  const sourceDirection = useAtomValue(sourceDirectionAtom)
+  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
 
   const rootRef = useRef<HTMLDivElement>(null)
   const [activeRow, setActiveRow] = useState<HTMLButtonElement | null>(null)
@@ -100,6 +106,8 @@ export function TranscriptSection() {
           <TranscriptRow
             key={line.start}
             line={line}
+            textDirection={sourceDirection}
+            translationDirection={getLanguageDirection(targetCode)}
             isActive={index === activeIndex}
             activeRowRef={index === activeIndex ? setActiveRow : undefined}
             onSeek={seekTo}

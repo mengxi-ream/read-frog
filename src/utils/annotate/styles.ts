@@ -164,6 +164,10 @@ export const LAYER_CSS = `
   mask-image: linear-gradient(to right, #000 calc(100% - 10px), transparent);
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 10px), transparent);
 }
+.g.clip:dir(rtl) {
+  mask-image: linear-gradient(to left, #000 calc(100% - 10px), transparent);
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 10px), transparent);
+}
 .g.swap {
   transition: width 0.18s ease-out, transform 0.18s ease-out;
 }

@@ -219,7 +219,7 @@ export const translateConfigSchema = z.object({
   }),
   // What a phone or a tablet translates with. Computers neither read nor show it. Not picked in
   // `node`, which syncs too: a gesture there would take a computer's hotkey away. `.default()`:
-  // pre-v164 config must still parse before the migration.
+  // pre-v166 config must still parse before the migration.
   gestures: z
     .object({
       paragraph: z.enum(PARAGRAPH_GESTURES),

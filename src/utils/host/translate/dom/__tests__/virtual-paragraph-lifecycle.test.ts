@@ -38,6 +38,8 @@ import {
   materializeVirtualParagraphUnitRuns,
 } from "../virtual-paragraph-insertion"
 
+const AS_THE_PAGE_RUNS = { opposed: false, alignStart: false }
+
 function unit(id: number, source: Text, offset: number): VirtualParagraphUnit {
   return {
     id,
@@ -480,6 +482,7 @@ describe("virtual paragraph lifecycle", () => {
         layoutSource,
         DEFAULT_CONFIG,
         getTranslationOnlyAnchorState,
+        AS_THE_PAGE_RUNS,
       )
       state.splitRecords = []
       state.virtualGeneration = 1
@@ -507,6 +510,7 @@ describe("virtual paragraph lifecycle", () => {
         walkId,
         DEFAULT_CONFIG,
         getTranslationOnlyAnchorState,
+        AS_THE_PAGE_RUNS,
       )
     }
 
@@ -558,6 +562,7 @@ describe("virtual paragraph lifecycle", () => {
         layoutSource,
         DEFAULT_CONFIG,
         getTranslationOnlyAnchorState,
+        AS_THE_PAGE_RUNS,
       )
       state.virtualGeneration = 1
 
@@ -573,6 +578,7 @@ describe("virtual paragraph lifecycle", () => {
         "generation-1",
         DEFAULT_CONFIG,
         getTranslationOnlyAnchorState,
+        AS_THE_PAGE_RUNS,
       )
       expect(secondSpan).toHaveAttribute(TRANSLATION_ONLY_ATTRIBUTE)
 

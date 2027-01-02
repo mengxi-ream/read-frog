@@ -4,6 +4,7 @@ import type { TranslationMode } from "@/types/config/translate"
 import type { TransNode } from "@/types/dom"
 import { createLogger } from "@/utils/logging/logger"
 import {
+  ALIGN_START_ATTRIBUTE,
   CONTENT_WRAPPER_CLASS,
   NOTRANSLATE_CLASS,
   PARAGRAPH_ATTRIBUTE,
@@ -61,7 +62,12 @@ import {
 } from "../dom/virtual-paragraph-insertion"
 import { diagnoseParagraph, settleDisplayedTranslation } from "../paragraph-diagnosis"
 import { translateTextForPage } from "../translate-variants"
-import { setTranslationDirAndLang } from "../translation-attributes"
+import {
+  readDirectionAround,
+  readDirectionInPlace,
+  readOpposedWrapperDisplay,
+  setTranslationDirAndLang,
+} from "../translation-attributes"
 import { createSpinnerInside, getTranslatedTextAndRemoveSpinner } from "../ui/spinner"
 import {
   createPageTranslationRequest,
@@ -831,6 +837,7 @@ async function maybeTranslateVirtualUnitRuns(
       layoutSource,
       config,
       getTranslationOnlyAnchorState,
+      readDirectionAround(layoutSource, config),
     )
     state.splitRecords ??= []
     virtualTranslationOnlyGenerationSequence += 1
@@ -1065,6 +1072,15 @@ async function translateTranslationOnlyRun(
       return
     }
 
+    const aroundSwap = swapAnchor && getTranslationOnlyAnchorState(swapAnchor)?.directionAround
+    const directionAround =
+      aroundSwap?.alignStart && swapAnchor === parentNode
+        ? aroundSwap
+        : readDirectionInPlace(parentNode, allChildNodes, config, aroundSwap?.opposed)
+    const wrapperDisplay = directionAround.opposed
+      ? readOpposedWrapperDisplay(parentNode, allChildNodes)
+      : "contents"
+
     // Taken before the provider request; the response handler compares against
     // it to detect host mutations that happened while the request was in
     // flight (never swap over content the host has since rewritten).
@@ -1142,6 +1158,7 @@ async function translateTranslationOnlyRun(
           walkId,
           config,
           getTranslationOnlyAnchorState,
+          directionAround,
         )
         diagnosis.translated()
       })
@@ -1169,6 +1186,15 @@ async function translateTranslationOnlyRun(
       // retranslation) would reference displaced nodes and read as
       // permanently stale — drop them.
       if (swapAnchor) dropTranslationOnlySwapRecordsForNodes(swapAnchor, transNodes)
+      translatedWrapperNode.style.display = wrapperDisplay
+      if (wrapperDisplay === "block") {
+        // Some site rules say `auto` for the wrapper: a block off screen has no height then, and
+        // is cut at its edges.
+        translatedWrapperNode.style.setProperty("content-visibility", "visible")
+        if (directionAround.alignStart) {
+          translatedWrapperNode.setAttribute(ALIGN_START_ATTRIBUTE, "")
+        }
+      }
       diagnosis.translated()
     })
   } finally {
