@@ -187,6 +187,7 @@ async function downloadFragments(subtitle: SubtitleEntry): Promise<SubtitlesFrag
 }
 
 // Everything the pick depends on is in the key, so a change to any of them loads our track again.
+// The wanted language is not: `TrackSubtitlesFetcher` itself compares that one.
 function currentTrackKey(): string | null {
   const partId = getBilibiliPartId()
   if (partId === null) return null

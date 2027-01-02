@@ -130,7 +130,8 @@ function pickCaption(
   )
 }
 
-// The pick is in the key, so picking another caption in the player's menu loads that one.
+// The pick is in the key, so picking another caption in the player's menu loads that one, unless
+// there is one in the wanted language.
 function currentTrackKey(): string | null {
   const lecture = getUdemyLectureId()
   if (lecture === null) return null

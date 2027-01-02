@@ -131,7 +131,8 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
     return true
   }
 
-  // Netflix's track poll asks this every second, so only a change on the page should start a load.
+  // Netflix's track poll asks this every second, so only a change should start a load: on the page,
+  // or in the language the subtitles are wanted in.
   async shouldUseSameTrack(): Promise<boolean> {
     // Starting another load now would only throw away the one still running.
     if (this.loadsInFlight > 0) {
@@ -147,7 +148,7 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
     }
     await this.wantedTracks.update()
     // A failed load counts too: the same failure is not retried every second, but a new episode,
-    // a new track, or a player that is finally ready still reloads.
+    // another track to take, or a player that is finally ready still reloads.
     if (response.movieId !== lastLoad.movieId || this.wantedTracks.language !== lastLoad.wantedIn) {
       return false
     }
@@ -169,8 +170,8 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
     void requestNetflixSubtitles("restore")
   }
 
-  // Puts back the track the latest load in this tab switched away from, the subtitles
-  // feature's load included: the page keeps one such record a tab.
+  // Puts back the viewer's own track, also where the subtitles feature's load replaced it: the page
+  // keeps one such record a tab.
   async restorePlayerCaptions(): Promise<void> {
     await requestNetflixSubtitles("restore")
   }

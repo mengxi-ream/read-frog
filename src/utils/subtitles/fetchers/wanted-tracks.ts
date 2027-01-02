@@ -9,8 +9,8 @@ export interface WantedLanguage {
 }
 
 /**
- * Null while the reader wants none. The subtitles feature passes it in: Chat reads the captions in
- * the language spoken, in a script that is not to carry what tells a language by its words.
+ * Null while the reader wants none. Only the subtitles feature passes it in: Chat does without, in a
+ * script that is not to carry what tells a language by its words.
  */
 export type GetWantedLanguage = () => Promise<WantedLanguage | null>
 

@@ -45,10 +45,12 @@ import { resolveYoutubeMode } from "./youtube/mode"
  * Where a platform's own subtitles come from: the player's video and the
  * fetcher that loads its captions. The subtitles feature builds its "native"
  * fetcher from here, and so does Chat's transcript reader, so the two find the
- * video and pick its track by the same rules. What the feature's running
- * fetcher remembers is not shared: the track picked in Bilibili's menu, or the
- * one an X player showed before it was hidden. A read, in a script of its own,
- * takes what the fetcher's rules pick with nothing remembered there.
+ * video and pick its track by the same rules. Only the feature asks for the
+ * track in the viewer's language first (`getWantedLanguage`), and what its
+ * running fetcher remembers is not shared: the track picked in Bilibili's
+ * menu, or the one an X player showed before it was hidden. A read, in a
+ * script of its own, takes what the fetcher's rules pick with nothing
+ * remembered there.
  */
 export interface NativeSubtitlesSource {
   /** Marks, on a page with several players, the one the platform's lookups go by. */
