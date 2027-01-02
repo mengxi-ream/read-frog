@@ -2046,6 +2046,11 @@ options:
           off: "Söndürülüb"
           manual: "Əl ilə"
           auto: "Avtomatik"
+      skipLanguages:
+        description: Bu dillərdəki subtitrləri tərcümə etmədən olduğu kimi göstərir
+      preferTargetLanguageTrack:
+        title: Videonun hədəf dilindəki öz subtitrlərindən istifadə et
+        description: Videoda insanların hazırladığı hədəf dilində subtitrlər varsa, tərcümə əvəzinə onları göstərir. Avtomatik subtitrlər sayılmır.
       aiSegmentation:
         title: Süni intellektlə ağıllı seqmentləşdirmə
         description: Süni intellekt subtitrləri cümlələrə yenidən bölür. Tərcümələr daha gec gəlir. Güclü LLM tələb olunur; zəif modellər sətirləri buraxa və ya sürüşdürə bilər.

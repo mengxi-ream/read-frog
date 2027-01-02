@@ -2046,6 +2046,11 @@ options:
           off: "Kapalı"
           manual: "Elle"
           auto: "Otomatik"
+      skipLanguages:
+        description: Bu dillerdeki altyazıları çevirmeden olduğu gibi gösterir
+      preferTargetLanguageTrack:
+        title: Videonun hedef dildeki kendi altyazılarını kullan
+        description: Videoda insanların hazırladığı hedef dilde altyazılar varsa çeviri yerine onları gösterir. Otomatik altyazılar sayılmaz.
       aiSegmentation:
         title: AI akıllı bölümlendirme
         description: Yapay zekâ altyazıları cümlelere yeniden böler. Çeviriler daha geç gelir. Güçlü bir LLM gerekir; zayıf modeller satırları atlayabilir veya kaydırabilir.

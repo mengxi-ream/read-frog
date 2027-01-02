@@ -838,6 +838,22 @@ const SETTING_ITEMS = [
     sectionKey: "options.videoSubtitles.preference.title",
   },
   {
+    sectionId: "subtitles-skip-languages",
+    route: "/video-subtitles",
+    titleKey: "options.translation.translationControl.skipLanguages.title",
+    descriptionKey: "options.videoSubtitles.preference.skipLanguages.description",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.preference.title",
+  },
+  {
+    sectionId: "subtitles-prefer-target-language-track",
+    route: "/video-subtitles",
+    titleKey: "options.videoSubtitles.preference.preferTargetLanguageTrack.title",
+    descriptionKey: "options.videoSubtitles.preference.preferTargetLanguageTrack.description",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.preference.title",
+  },
+  {
     sectionId: "subtitles-ai-segmentation",
     route: "/video-subtitles",
     titleKey: "options.videoSubtitles.preference.aiSegmentation.title",

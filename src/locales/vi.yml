@@ -2046,6 +2046,11 @@ options:
           off: "Tắt"
           manual: "Thủ công"
           auto: "Tự động"
+      skipLanguages:
+        description: Hiển thị nguyên văn phụ đề ở các ngôn ngữ này, không dịch
+      preferTargetLanguageTrack:
+        title: Ưu tiên phụ đề có sẵn của video ở ngôn ngữ đích
+        description: Khi video có phụ đề do người làm ở ngôn ngữ đích, hiển thị phụ đề đó thay vì dịch. Phụ đề tự động không được tính.
       aiSegmentation:
         title: AI phân đoạn thông minh
         description: AI cắt lại phụ đề thành từng câu. Bản dịch sẽ phản hồi chậm hơn. Cần LLM mạnh; mô hình yếu có thể bỏ sót hoặc lệch dòng.
