@@ -2,6 +2,7 @@ import type { SubtitlesState } from "@/utils/subtitles/types"
 import { CopyBuiltInAiRequestIdButton } from "@/components/built-in-ai-request-id"
 import { STATE_MESSAGE_CLASS } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
 
 const STATE_CONFIG: Record<
   Exclude<SubtitlesState, "idle">,
@@ -21,9 +22,11 @@ interface StateMessageProps {
   state?: Exclude<SubtitlesState, "idle">
   message?: string
   requestId?: string
+  /** For a phone's player, where a tap anywhere brings the controls. */
+  letsTapsThrough?: boolean
 }
 
-export function StateMessage({ state, message, requestId }: StateMessageProps) {
+export function StateMessage({ state, message, requestId, letsTapsThrough }: StateMessageProps) {
   if (!state) return null
 
   const { color, getText } = STATE_CONFIG[state]
@@ -37,7 +40,11 @@ export function StateMessage({ state, message, requestId }: StateMessageProps) {
     // provider's error can be longer than the player is wide. The whole text is the tooltip,
     // and a failed Built-in AI call's id too, beside a button that copies it.
     <div
-      className={`${STATE_MESSAGE_CLASS} pointer-events-auto absolute bottom-18 left-4 max-w-[calc(100%-2rem)]`}
+      className={cn(
+        STATE_MESSAGE_CLASS,
+        "absolute bottom-18 left-4 max-w-[calc(100%-2rem)]",
+        !letsTapsThrough && "pointer-events-auto",
+      )}
       style={{
         fontFamily:
           'Roboto, "Arial Unicode Ms", Arial, Helvetica, Verdana, "PT Sans Caption", sans-serif',
@@ -59,7 +66,7 @@ export function StateMessage({ state, message, requestId }: StateMessageProps) {
             // the one copied.
             key={requestId}
             requestId={requestId}
-            className="-my-1 -mr-1.5 ml-1.5 shrink-0 text-white/70 hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
+            className="pointer-events-auto -my-1 -mr-1.5 ml-1.5 shrink-0 text-white/70 hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
           />
         )}
       </div>

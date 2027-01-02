@@ -64,7 +64,8 @@ export class SubtitlesStartRequests {
 
     if (!autoStart && !learningOpen) return
 
-    if (this.config.embedded) {
+    // These can wait for the reader to press play, and a phone's has no captions to give until then.
+    if (this.config.embedded || this.config.phonePlayer) {
       const video = this.getScheduler()?.getVideoElement()
       if (!video) return
 

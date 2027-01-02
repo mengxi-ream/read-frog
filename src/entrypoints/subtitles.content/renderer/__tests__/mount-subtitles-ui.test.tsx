@@ -91,24 +91,25 @@ describe("mountSubtitlesUI", () => {
       config: {
         selectors: { video: "video", playerContainer: "#player" },
         phonePlayer: { controlsLayer: "#controls", minFontSize: 14 },
+        subtitlesZIndex: 3,
         controls: { measureHeight: () => 0, checkVisibility: isShown },
       },
     })
     const host = hosts()[0] as HTMLElement
     expect(host.nextElementSibling).toBe(controlsLayer)
-    expect(host.style.zIndex).toBe("1")
+    expect(host.style.zIndex).toBe("3")
 
     // Drawn anew for the next video, not only shown and hidden.
     controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
     await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
     controlsLayer.querySelector(".overlay")!.classList.remove("fadein")
-    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("3"))
 
     // A paused video keeps its controls up, and the prompt has a button to press.
     controlsLayer.querySelector(".overlay")!.classList.add("fadein")
     await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
     subtitlesStore.set(noSubtitlesPromptAtom, document.createElement("div"))
-    expect(host.style.zIndex).toBe("1")
+    expect(host.style.zIndex).toBe("3")
     subtitlesStore.set(noSubtitlesPromptAtom, null)
     expect(host.style.zIndex).toBe("0")
   })

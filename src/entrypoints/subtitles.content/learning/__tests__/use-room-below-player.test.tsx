@@ -74,8 +74,12 @@ describe("useRoomBelowPlayer", () => {
     expect(renderRoom().current).toBe(500)
   })
 
-  it("leaves the window its own height in fullscreen and on other players", () => {
+  it("leaves the window its own height in fullscreen, on other players and with the player out of sight", () => {
     playerBottom = 780
+    expect(renderRoom().current).toBeUndefined()
+
+    // Scrolled away, on a phone on its side: the page doesn't keep the player in sight there.
+    playerBottom = -139
     expect(renderRoom().current).toBeUndefined()
 
     playerBottom = 280

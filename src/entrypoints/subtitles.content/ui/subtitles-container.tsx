@@ -44,6 +44,7 @@ export function SubtitlesContainer() {
                 state={showState}
                 message={aiWaitMessage ?? stateData?.message}
                 requestId={stateData?.requestId}
+                letsTapsThrough={!!phonePlayer}
               />
             )}
           </>

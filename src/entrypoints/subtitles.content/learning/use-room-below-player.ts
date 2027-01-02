@@ -17,7 +17,8 @@ function getSeenBottom(): number {
 
 /**
  * How tall a window that comes up from the bottom of a phone can be without covering the player,
- * in px. Undefined with too little room for that, and on other players.
+ * in px. Undefined with too little room for that, with the player scrolled away, and on other
+ * players.
  */
 export function useRoomBelowPlayer(): number | undefined {
   const { phonePlayer } = useSubtitlesUI()
@@ -47,7 +48,8 @@ export function useRoomBelowPlayer(): number | undefined {
 
   return useSyncExternalStore(subscribe, () => {
     if (!player) return undefined
-    const room = Math.floor(getSeenBottom() - player.getBoundingClientRect().bottom)
-    return room >= LEAST_ROOM_PX ? room : undefined
+    const { bottom } = player.getBoundingClientRect()
+    const room = Math.floor(getSeenBottom() - bottom)
+    return bottom > 0 && room >= LEAST_ROOM_PX ? room : undefined
   })
 }

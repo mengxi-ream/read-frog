@@ -49,9 +49,10 @@ function stackWithControlsLayer(
   controlsLayer: Element,
   isShowingControls: () => boolean,
 ): () => void {
+  const over = shadowHost.style.zIndex
   const restack = () => {
     const isUnder = isShowingControls() && !subtitlesStore.get(noSubtitlesPromptAtom)
-    shadowHost.style.zIndex = isUnder ? "0" : "1"
+    shadowHost.style.zIndex = isUnder ? "0" : over
   }
   restack()
   const stopWatchingPrompt = subtitlesStore.sub(noSubtitlesPromptAtom, restack)

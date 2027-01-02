@@ -33,11 +33,11 @@ function swallowClickReleasedOutside(host: HTMLElement, isInsidePlayer: () => bo
       }
     }
 
-    window.addEventListener("click", swallow, { capture: true, once: true })
-    window.addEventListener(
-      "pointerup",
-      () => setTimeout(() => window.removeEventListener("click", swallow, { capture: true })),
-      { capture: true, once: true },
-    )
+    const press = new AbortController()
+    const options = { capture: true, once: true, signal: press.signal }
+    window.addEventListener("click", swallow, options)
+    window.addEventListener("pointerup", () => setTimeout(() => press.abort()), options)
+    // A finger that scrolls the page: no click comes, and the next one is another press's.
+    window.addEventListener("pointercancel", () => press.abort(), options)
   }
 }
