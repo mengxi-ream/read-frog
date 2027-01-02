@@ -692,8 +692,8 @@ function movedApart(
 /**
  * Two texts that meet, set apart. Their originals were, so as long as either is larger than its
  * original, the larger of those gets smaller. Then they move, and go on getting smaller until their
- * boxes have room for that. Where they would get too small to read, they stay at about the size of
- * the originals, where they often only just touch.
+ * boxes have room for that, down to `readableSize` or half the original's size, whichever is less.
+ * Where that isn't enough, they stay at about the size of the originals.
  */
 function setApart(
   pair: [SetBlock, SetBlock],
