@@ -63,6 +63,7 @@ export function SettingsSearch() {
       }
       if (item.gate === "pdfViewerButton" && !hasPdfViewerButton()) continue
       if (item.gate === "manga" && !mangaAllowed) continue
+      if (item.gate === "pictureButtons" && (!mangaAllowed || isPhoneOrTabletBrowser())) continue
       if (item.gate === "phone" && !isPhoneOrTabletBrowser()) continue
       if (item.gate === "computer" && isPhoneOrTabletBrowser()) continue
       if (item.gate === "googleDrive" && !hasGoogleDriveSyncSetting()) continue

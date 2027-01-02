@@ -33,10 +33,17 @@ export interface SearchItem {
   /**
    * Found only where its section can show. sidePanel: in a browser with a side panel.
    * pdfViewerButton: in browsers whose own PDF viewer can show the button. manga: for an account
-   * the server lets use manga translation. googleDrive: where the settings have Drive sync. phone
-   * and computer: on that kind of device.
+   * the server lets use manga translation. pictureButtons: for such an account on a computer.
+   * googleDrive: where the settings have Drive sync. phone and computer: on that kind of device.
    */
-  gate?: "sidePanel" | "pdfViewerButton" | "manga" | "googleDrive" | "phone" | "computer"
+  gate?:
+    | "sidePanel"
+    | "pdfViewerButton"
+    | "manga"
+    | "pictureButtons"
+    | "googleDrive"
+    | "phone"
+    | "computer"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -482,7 +489,7 @@ const SETTING_ITEMS = [
     sectionId: "picture-buttons",
     route: "/page-translation",
     feature: "imageTranslation",
-    gate: "manga",
+    gate: "pictureButtons",
     titleKey: "options.translation.pictures.buttons.title",
     descriptionKey: "options.translation.pictures.buttons.description",
     pageKey: "options.translation.title",
@@ -492,7 +499,7 @@ const SETTING_ITEMS = [
     sectionId: "picture-buttons-hidden-sites",
     route: "/page-translation",
     feature: "imageTranslation",
-    gate: "manga",
+    gate: "pictureButtons",
     titleKey: "options.translation.pictures.hiddenSites.title",
     descriptionKey: "options.translation.pictures.hiddenSites.description",
     pageKey: "options.translation.title",

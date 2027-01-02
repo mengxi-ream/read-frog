@@ -19,8 +19,14 @@ export function TranslationPage() {
       innerClassName="flex flex-col gap-10"
     >
       <PreferenceSection />
-      {isPhoneOrTabletBrowser() ? <GesturesSection /> : <HoverTranslationSection />}
-      <PicturesSection />
+      {isPhoneOrTabletBrowser() ? (
+        <GesturesSection />
+      ) : (
+        <>
+          <HoverTranslationSection />
+          <PicturesSection />
+        </>
+      )}
       <TranslationStyleSection />
       <PersonalizedPromptsSection />
       <TranslationControlSection />
