@@ -474,8 +474,9 @@ export class MangaController {
   /** The `<img>`s that the site is still to put a picture in, where nothing tells where it is. */
   private unknownLate: ReadonlySet<MangaPageElement> = new Set()
   /**
-   * By `pictureId`, the key by which each picture that `picturesAhead` found, and each page it found
-   * them for, was first known, also where the page shows it by another address (`recognize`).
+   * By `pictureId`, the key by which each picture found ahead of the reader, and each page that
+   * `picturesAhead` found them for, was first known, also where the page shows it by another address
+   * (`recognize`).
    */
   private readonly firstKeys = new Map<string, string>()
   /**
@@ -2066,8 +2067,8 @@ export class MangaController {
   }
 
   /**
-   * Lets the pictures go that the reader has no use for any more. One that `picturesAhead` could
-   * find again stays, or a skipped one would be asked for without end.
+   * Lets the pictures go that the reader has no use for any more. One that could be found again
+   * stays, or a skipped one would be asked for without end.
    */
   private tidyAhead() {
     const rest = [...this.ahead].filter(([, { priority }]) => priority === null)
@@ -2520,9 +2521,10 @@ export class MangaController {
   }
 
   /**
-   * The picture couldn't be had by its address, ahead of the reader. That says nothing of the site,
-   * and isn't tried again: the page that shows it will, and has more ways. One of those lets the
-   * site's scripts read the picture too (./read-leave.ts), so none is for a picture not shown yet.
+   * The picture couldn't be had by its address, ahead of the reader, or isn't as large as a page.
+   * That says nothing of the site, and isn't tried again: the page that shows it will, and has more
+   * ways. One of those lets the site's scripts read the picture too (./read-leave.ts), so none is
+   * for a picture not shown yet.
    */
   private leaveForReader(picture: Picture) {
     this.cancelJob(picture, true)
