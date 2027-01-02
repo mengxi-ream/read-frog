@@ -38,6 +38,14 @@ const TRADITIONAL = [
   "咖啡是用經過烘焙的咖啡豆製作出來的飲料，是世界上流行範圍最為廣泛的飲料之一。",
   "咖啡樹原產於非洲，現在在許多熱帶國家種植，這裡的人們每天都會喝。",
 ]
+const JAPANESE = [
+  "コーヒーは、焙煎したコーヒー豆を挽いて淹れる飲み物です。",
+  "人々を目覚めさせる効果があるのは、主に含まれているカフェインのためです。",
+]
+const JAPANESE_WITHOUT_KANA = [
+  "北海道青森県岩手県宮城県秋田県山形県福島県茨城県栃木県群馬県埼玉県千葉県",
+  "東京都神奈川県新潟県富山県石川県福井県山梨県長野県岐阜県静岡県愛知県三重県",
+]
 const MAORI = [
   "Ko te kawhe he inu ka mahia mai i nga pini kawhe kua tunua.",
   "He nui nga whenua e whakatipu ana i tenei rakau i roto i te ao.",
@@ -80,6 +88,13 @@ describe("profileLanguages", () => {
     expect(shares.es).toBeGreaterThan(35)
   })
 
+  it("counts text without kana with the rest of a Japanese page", async () => {
+    expect(await getShares([...JAPANESE, ...JAPANESE_WITHOUT_KANA])).toEqual({ ja: 100 })
+    // Nothing else on the page: then the label says it.
+    expect(await getShares(JAPANESE_WITHOUT_KANA, "ja")).toEqual({ ja: 100 })
+    expect(await getShares(JAPANESE_WITHOUT_KANA, "zh-TW")).toEqual({ "zh-Hant": 100 })
+  })
+
   it("leaves out a language that is only a stray line", async () => {
     const shares = await getShares([...ENGLISH, ...ENGLISH, ...ENGLISH, "只有这一行中文"])
     expect(Object.keys(shares)).toEqual(["en"])
@@ -102,8 +117,10 @@ describe("getMainLanguages", () => {
 })
 
 describe("canRead", () => {
-  const canReadParagraph = (text: string, readers: LanguageTag[], page: LanguageProfile) =>
-    canRead([nameParts(cutIntoParts(text), { profile: page, readers })], readers)
+  const canReadParagraph = (text: string, readers: LanguageTag[], page: LanguageProfile) => {
+    const context = { profile: page, readers, trustsSurroundings: page.hasEnoughText }
+    return canRead([nameParts(cutIntoParts(text), context)], readers)
+  }
 
   it.each([
     ["设置", ["zh-Hans"], true],
@@ -117,6 +134,7 @@ describe("canRead", () => {
     [`${SIMPLIFIED[1]} ${ENGLISH[1]}`, ["en"], true],
     [`她引用了一句话：${ENGLISH[1]}`, ["zh-Hans"], false],
     ["用 Photoshop 修图的方法", ["en"], false],
+    ["《The Legend of Zelda》新作评测", ["en"], false],
   ] as [string, LanguageTag[], boolean][])(
     "%s, read by %s on a Chinese page",
     async (text, readers, expected) => {
@@ -128,6 +146,23 @@ describe("canRead", () => {
     const line = "Plus d'informations"
     expect(canReadParagraph(line, ["fr"], await profile(FRENCH))).toBe(true)
     expect(canReadParagraph(line, ["en"], await profile(FRENCH))).toBe(false)
+  })
+
+  it("doubts the text around a short line where that is too little to show a second language", async () => {
+    const post = "Nobody told me the coffee here was this good"
+    const label = "Configuración y privacidad"
+    const menu = await profile(SPANISH)
+    expect(canReadParagraph(post, ["es"], menu)).toBe(false)
+    expect(canReadParagraph(label, ["es"], menu)).toBe(true)
+
+    const longPage = await profile(Array.from({ length: 8 }, () => SPANISH).flat())
+    expect(canReadParagraph(post, ["es"], longPage)).toBe(true)
+  })
+
+  it("reads a label without kana on a Japanese page as Japanese", async () => {
+    const page = await profile([...JAPANESE, ...JAPANESE_WITHOUT_KANA])
+    expect(canReadParagraph("会社概要", ["zh-Hans", "zh-Hant"], page)).toBe(false)
+    expect(canReadParagraph("会社概要", ["ja"], page)).toBe(true)
   })
 
   it("believes a lone line to be in a language the person reads, unless it speaks against it", async () => {
@@ -145,17 +180,14 @@ describe("canRead", () => {
   it("does not take a text that changes language halfway for a bilingual one", async () => {
     const pieces = [...SIMPLIFIED, ...ENGLISH]
     const page = await profile(pieces)
-    const named = pieces.map((piece) =>
-      nameParts(cutIntoParts(piece), { profile: page, readers: ["zh-Hans"] }),
-    )
-    expect(canRead(named, ["zh-Hans"])).toBe(false)
+    const readers: LanguageTag[] = ["zh-Hans"]
+    const context = { profile: page, readers, trustsSurroundings: true }
+    const named = pieces.map((piece) => nameParts(cutIntoParts(piece), context))
+    expect(canRead(named, readers)).toBe(false)
 
     const bilingual = SIMPLIFIED.map((piece, index) =>
-      nameParts(cutIntoParts(`${piece}\n${ENGLISH[index]}`), {
-        profile: page,
-        readers: ["zh-Hans"],
-      }),
+      nameParts(cutIntoParts(`${piece}\n${ENGLISH[index]}`), context),
     )
-    expect(canRead(bilingual, ["zh-Hans"])).toBe(true)
+    expect(canRead(bilingual, readers)).toBe(true)
   })
 })

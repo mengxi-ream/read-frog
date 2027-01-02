@@ -1,4 +1,5 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { CjkReading } from "./chinese"
 import type { DeclaredLanguage, WritingSystem } from "./language-list"
 import type { LanguageRanking, RankedText } from "./language-ranking"
 import type { TextPart } from "./text-parts"
@@ -23,9 +24,9 @@ export interface LanguageProfile {
   shares: ReadonlyMap<LanguageTag, number>
   /** The regional entry the page or track itself names; see `DeclaredLanguage`. */
   regionalEntry: LanguageTag | null
+  /** False when a second language could hold `MIN_SHARE` of the text and still go unnoticed. */
+  hasEnoughText: boolean
 }
-
-export const EMPTY_PROFILE: LanguageProfile = { shares: new Map(), regionalEntry: null }
 
 /** From this share of a text on, a language is really there. */
 export const MIN_SHARE = 0.1
@@ -188,6 +189,40 @@ async function findSecondLanguage(
   return isBelieved ? second : null
 }
 
+/**
+ * Much of this text can be in more than one language, and goes with the rest: text without kana
+ * whose characters Japanese uses too (会社概要) to Japanese or Chinese, whichever has more text that
+ * can be nothing else, and 其他 to the kind of Chinese there is most of.
+ */
+function nameCjk(
+  readings: readonly (CjkReading & { weight: number })[],
+  declared: LanguageTag | null,
+): Weights {
+  const weights: Weights = new Map()
+  let clearlyJapanese = 0
+  let clearlyChinese = 0
+  for (const { isJapanese, mayBeJapanese, weight } of readings) {
+    if (isJapanese) clearlyJapanese += weight
+    else if (!mayBeJapanese) clearlyChinese += weight
+  }
+  const isMostlyJapanese =
+    clearlyJapanese === clearlyChinese ? declared === "ja" : clearlyJapanese > clearlyChinese
+
+  let anyChinese = 0
+  for (const { isJapanese, mayBeJapanese, chinese, weight } of readings) {
+    if (isJapanese || (mayBeJapanese && isMostlyJapanese)) addWeight(weights, "ja", weight)
+    else if (chinese.includes("zh-Hans") && chinese.includes("zh-Hant")) anyChinese += weight
+    else addWeight(weights, chinese[0]!, weight)
+  }
+  if (anyChinese > 0) {
+    const kinds: LanguageTag[] = ["zh-Hans", "zh-Hant", "yue"]
+    const found = byWeight(weights).find((tag) => kinds.includes(tag))
+    const declaredKind = kinds.find((tag) => tag === declared)
+    addWeight(weights, found ?? declaredKind ?? "zh-Hans", anyChinese)
+  }
+  return weights
+}
+
 async function nameSharedLetters(
   system: WritingSystem,
   parts: readonly TextPart[],
@@ -230,17 +265,14 @@ export async function profileLanguages(
   const allParts = pieces.flat()
   // Short pieces (names, buttons, dates) count only when there is nothing else.
   const phrases = allParts.filter((part) => part.words >= MIN_WORDS_OF_A_LANGUAGE)
+  const cjk: (CjkReading & { weight: number })[] = []
   const weights: Weights = new Map()
   const sharedLetters = new Map<WritingSystem, TextPart[]>()
-  let anyChinese = 0
 
   for (const part of phrases.length > 0 ? phrases : allParts) {
     await pause()
     if (part.system === "CJK") {
-      const { isJapanese, chinese } = readCjk(part.text, part.kana)
-      if (isJapanese) addWeight(weights, "ja", part.weight)
-      else if (chinese.includes("zh-Hans") && chinese.includes("zh-Hant")) anyChinese += part.weight
-      else addWeight(weights, chinese[0]!, part.weight)
+      cjk.push({ ...readCjk(part.text, part.kana), weight: part.weight })
       continue
     }
     const [language, ...others] = getLanguagesWrittenIn(part.system)
@@ -254,13 +286,9 @@ export async function profileLanguages(
     else sharedLetters.set(part.system, [part])
   }
 
-  if (anyChinese > 0) {
-    const kinds: LanguageTag[] = ["zh-Hans", "zh-Hant", "yue"]
-    const found = byWeight(weights).find((tag) => kinds.includes(tag))
-    const declaredKind = kinds.find((tag) => tag === declared?.language)
-    addWeight(weights, found ?? declaredKind ?? "zh-Hans", anyChinese)
+  for (const [tag, weight] of nameCjk(cjk, declared?.language ?? null)) {
+    addWeight(weights, tag, weight)
   }
-
   for (const [system, parts] of sharedLetters) {
     for (const [tag, weight] of await nameSharedLetters(system, parts, declared, pause)) {
       addWeight(weights, tag, weight)
@@ -274,7 +302,11 @@ export async function profileLanguages(
   const shares = byWeight(weights)
     .map((tag): [LanguageTag, number] => [tag, weights.get(tag)! / total])
     .filter(([, share]) => share >= MIN_SHARE)
-  return { shares: new Map(shares), regionalEntry: declared?.regionalEntry ?? null }
+  return {
+    shares: new Map(shares),
+    regionalEntry: declared?.regionalEntry ?? null,
+    hasEnoughText: total * MIN_SHARE >= STRETCH_LETTERS,
+  }
 }
 
 /**

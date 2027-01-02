@@ -9,8 +9,17 @@ describe("cutIntoParts", () => {
     ["a Chinese word in an English sentence", "好 means good in Chinese", ["Latn"]],
     ["three names in a row", "Nginx、MySQL、Redis 的区别", ["CJK"]],
     ["a longer name than the Chinese around it", "发布：《HelloGitHub》第129期", ["CJK"]],
+    ["a name of several words", "使用 React Server Components 可以在服务器上渲染", ["CJK"]],
+    ["a name with more words than the text", "Обзор игры The Last of Us", ["Cyrl"]],
+    ["a term, where the first word has a capital", "Функция malloc", ["Cyrl"]],
   ])("leaves out %s", (_, text, systems) => {
     expect(getSystems(text)).toEqual(systems)
+  })
+
+  it("keeps the title of an article, although its words have capitals", () => {
+    const source =
+      "Nehlig, Astrid. Effects of Coffee on the Gastro-Intestinal Tract.（原始内容存档于2021年）"
+    expect(getSystems(source)).toEqual(["Latn", "CJK"])
   })
 
   it("keeps both languages of a bilingual sentence, the larger one first", () => {

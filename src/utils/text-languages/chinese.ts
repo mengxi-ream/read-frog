@@ -8,9 +8,6 @@ const CANTONESE = new Set("嘅咗喺唔冇啲嚟佢哋乜嘢咁噉嗰咩啱攞�
 /** Cantonese shows one of its characters at least once in this many. */
 const CANTONESE_EVERY = 25
 
-/** With more Chinese characters than this, Japanese has kana among them. */
-const MAX_LENGTH_OF_JAPANESE_WITHOUT_KANA = 11
-
 interface CharacterSets {
   /** Characters of Simplified Chinese that Traditional does not have. */
   simplified: Set<string>
@@ -70,7 +67,7 @@ export interface CjkReading {
   isJapanese: boolean
   /** Otherwise, every Chinese it can be read as. 其他 is the same in Simplified and Traditional. */
   chinese: LanguageTag[]
-  /** And whether it is short enough to be a Japanese label without kana (東京都). */
+  /** And whether it can be Japanese without kana (東京都): Japanese uses all its characters. */
   mayBeJapanese: boolean
 }
 
@@ -101,9 +98,5 @@ export function readCjk(text: string, kana: number): CjkReading {
   if (traditional >= simplified) chinese.push("zh-Hant")
   // Cantonese is written in Traditional characters, and may not show one of its own in a short text.
   if (length < CANTONESE_EVERY && traditional >= simplified) chinese.push("yue")
-  return {
-    isJapanese: false,
-    chinese,
-    mayBeJapanese: length <= MAX_LENGTH_OF_JAPANESE_WITHOUT_KANA,
-  }
+  return { isJapanese: false, chinese, mayBeJapanese: notJapanese === 0 }
 }

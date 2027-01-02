@@ -7,6 +7,8 @@ import { getMainLanguages, MAX_CHARACTERS_READ } from "@/utils/text-languages/la
 import {
   detectPageLanguages,
   getPageLanguages,
+  hasSeen,
+  readPageAgain,
   readPageLanguages,
   readPageText,
 } from "../page-language"
@@ -19,7 +21,8 @@ const CHINESE =
 const noPause = async () => {}
 
 async function getPageLanguage() {
-  return getMainLanguages(await detectPageLanguages(document, noPause))[0]
+  const { profile } = await detectPageLanguages(document, noPause)
+  return getMainLanguages(profile)[0]
 }
 
 function setPage(body: string, { lang = "", head = "" } = {}) {
@@ -32,6 +35,7 @@ beforeEach(() => setPage(""))
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   window.history.replaceState({}, "", "/")
 })
 
@@ -123,6 +127,25 @@ describe("detectPageLanguages", () => {
     expect(await getPageLanguage()).toBe("ja")
   })
 
+  it("gives the last answer again until the text or the label changes", async () => {
+    setPage(`<p>${ENGLISH}</p>`, { lang: "en" })
+    const first = await detectPageLanguages(document, noPause)
+    setPage(`<article><p>${ENGLISH}</p></article>`, { lang: "en" })
+    expect(await detectPageLanguages(document, noPause, first)).toBe(first)
+
+    setPage(`<p>${ENGLISH}</p>`, { lang: "fr" })
+    expect(await detectPageLanguages(document, noPause, first)).not.toBe(first)
+    setPage(`<p>${ENGLISH}</p><p>More</p>`, { lang: "en" })
+    expect(await detectPageLanguages(document, noPause, first)).not.toBe(first)
+  })
+
+  it("knows the text it has read by its letters, not by its spaces", async () => {
+    setPage(`<p>Coffee <b>is</b><br>a beverage</p>`)
+    const page = await detectPageLanguages(document, noPause)
+    expect(hasSeen(page, "Coffee is\n  a beverage")).toBe(true)
+    expect(hasSeen(page, "Tea is a beverage")).toBe(false)
+  })
+
   // On every page load, so it must not make the browser work out styles or layout.
   it("does not clone the document or read computed styles", async () => {
     setPage(`<article><p>${ENGLISH}</p></article>`)
@@ -135,7 +158,7 @@ describe("detectPageLanguages", () => {
 })
 
 describe("getPageLanguages", () => {
-  const getCurrentLanguage = async () => getMainLanguages(await getPageLanguages())[0]
+  const getCurrentLanguage = async () => getMainLanguages((await getPageLanguages()).profile)[0]
 
   it("keeps what it read until the page is another one or is read again", async () => {
     window.history.replaceState({}, "", "/first")
@@ -145,7 +168,7 @@ describe("getPageLanguages", () => {
     setPage(`<p>${CHINESE}</p>`)
     window.history.replaceState({}, "", "/first?tab=2#part")
     expect(await getCurrentLanguage()).toBe("en")
-    await readPageLanguages()
+    await readPageLanguages({ isAwaited: false })
     expect(await getCurrentLanguage()).toBe("zh-Hans")
 
     setPage(`<p>${ENGLISH}</p>`)
@@ -156,12 +179,44 @@ describe("getPageLanguages", () => {
   it("goes by the last read while the page is read again", async () => {
     window.history.replaceState({}, "", "/third")
     setPage(`<p>${ENGLISH}</p>`)
-    await readPageLanguages()
+    await readPageLanguages({ isAwaited: false })
 
     setPage(`<p>${CHINESE}</p>`)
-    const again = readPageLanguages()
+    const again = readPageLanguages({ isAwaited: false })
     expect(await getCurrentLanguage()).toBe("en")
     await again
     expect(await getCurrentLanguage()).toBe("zh-Hans")
+  })
+
+  it("stops waiting for the page to be idle once a paragraph waits", async () => {
+    window.history.replaceState({}, "", "/never-idle")
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false)
+    vi.stubGlobal("requestIdleCallback", () => 0)
+    setPage(`<p>${ENGLISH}</p>`)
+    void readPageLanguages({ isAwaited: false })
+    expect(await getCurrentLanguage()).toBe("en")
+  })
+})
+
+describe("readPageAgain", () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it("is one read for all who ask, and comes half a second after the last one", async () => {
+    window.history.replaceState({}, "", "/growing")
+    setPage(`<p>${ENGLISH}</p>`)
+    await readPageLanguages({ isAwaited: true })
+    setPage(`<p>${CHINESE}</p>`)
+
+    const onRead = vi.fn<() => void>()
+    const again = readPageAgain()
+    void again.then(onRead)
+    expect(readPageAgain()).toBe(again)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(onRead).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(getMainLanguages((await again).profile)).toEqual(["zh-Hans"])
+    expect(readPageAgain()).not.toBe(again)
   })
 })

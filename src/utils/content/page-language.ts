@@ -1,13 +1,15 @@
 import type { DeclaredLanguage } from "@/utils/text-languages/language-list"
 import type { LanguageProfile, Pause } from "@/utils/text-languages/language-profile"
 import type { TextPart } from "@/utils/text-languages/text-parts"
+import { dequal } from "dequal"
 import { CONTENT_WRAPPER_CLASS } from "@/utils/constants/dom-labels"
 import { DONT_WALK_AND_TRANSLATE_TAGS } from "@/utils/constants/dom-rules"
 import {
   collectSwappedOriginals,
   getTranslationOnlyOriginals,
 } from "@/utils/host/translate/core/translation-state"
-import { createIdlePause } from "@/utils/scheduler"
+import { createIdlePacer } from "@/utils/scheduler"
+import { sleep } from "@/utils/sleep"
 import { readDeclaredLanguage } from "@/utils/text-languages/language-list"
 import { MAX_CHARACTERS_READ, profileLanguages } from "@/utils/text-languages/language-profile"
 import { cutIntoParts } from "@/utils/text-languages/text-parts"
@@ -141,42 +143,104 @@ function readPageDeclaration(doc: Document): DeclaredLanguage | null {
   return null
 }
 
+/** What the page's languages are told from. */
+interface PageSource {
+  /** Without its spaces. */
+  text: string
+  declared: DeclaredLanguage | null
+}
+
+export interface PageLanguages {
+  profile: LanguageProfile
+  source: PageSource
+}
+
+function withoutSpaces(text: string): string {
+  return text.replace(/\s+/g, "")
+}
+
+/** Whether the page held this text when it was read. */
+export function hasSeen({ source }: PageLanguages, paragraph: string): boolean {
+  return source.text.includes(withoutSpaces(paragraph))
+}
+
+/** `last` is given back when nothing has changed since: to read the page again then costs little. */
 export async function detectPageLanguages(
-  doc: Document = document,
-  pause: Pause = createIdlePause(),
-): Promise<LanguageProfile> {
+  doc: Document,
+  pause: Pause,
+  last?: PageLanguages,
+): Promise<PageLanguages> {
   await pause()
+  const blocks = readPageText(doc)
+  const source = { text: withoutSpaces(blocks.join("")), declared: readPageDeclaration(doc) }
+  if (last && dequal(last.source, source)) return last
+
   const pieces: TextPart[][] = []
-  for (const block of readPageText(doc)) {
+  for (const block of blocks) {
     pieces.push(cutIntoParts(block))
     await pause()
   }
-  return profileLanguages(pieces, readPageDeclaration(doc), pause)
+  return { profile: await profileLanguages(pieces, source.declared, pause), source }
 }
 
-interface PageLanguagesRead {
+interface PageRead {
   url: string
-  languages: Promise<LanguageProfile>
+  startedAt: number
+  languages: Promise<PageLanguages>
+  /** Once it is finished. */
+  result?: PageLanguages
+  hurry: () => void
 }
 
 // Of this frame. While the page is read again, paragraphs go by the last finished read.
-let finishedRead: PageLanguagesRead | undefined
-let latestRead: PageLanguagesRead | undefined
+let finishedRead: PageRead | undefined
+let latestRead: PageRead | undefined
+let nextRead: Promise<PageLanguages> | undefined
 
-/** Reads the page this frame shows, or reads it again once more of it is there. */
-export function readPageLanguages(): Promise<LanguageProfile> {
-  const read = { url: window.location.href, languages: detectPageLanguages() }
+function startRead(): PageRead {
+  const { pause, hurry } = createIdlePacer()
+  const read: PageRead = {
+    url: window.location.href,
+    startedAt: performance.now(),
+    languages: detectPageLanguages(document, pause, finishedRead?.result),
+    hurry,
+  }
   latestRead = read
-  void read.languages.then(() => {
+  void read.languages.then((result) => {
+    read.result = result
     if (latestRead === read) finishedRead = read
   })
+  return read
+}
+
+function finishRead(read: PageRead): Promise<PageLanguages> {
+  read.hurry()
   return read.languages
 }
 
-/** The languages of the page this frame shows. A page nobody has read yet is read now. */
-export function getPageLanguages(): Promise<LanguageProfile> {
+/** Reads the page this frame shows, or reads it again. In idle time, unless somebody waits for it. */
+export function readPageLanguages({ isAwaited }: { isAwaited: boolean }): Promise<PageLanguages> {
+  const read = startRead()
+  return isAwaited ? finishRead(read) : read.languages
+}
+
+/** For a paragraph that waits to be translated. A page nobody has read yet is read now. */
+export function getPageLanguages(): Promise<PageLanguages> {
   const read = [finishedRead, latestRead].find(
     (candidate) => candidate && isSamePageUrl(candidate.url, window.location.href),
   )
-  return read?.languages ?? readPageLanguages()
+  return finishRead(read ?? startRead())
+}
+
+/** A page that keeps changing is read no more often than this. */
+const MIN_MS_BETWEEN_READS = 500
+
+/** For a paragraph the last read has not seen. Those that come in the meantime share the read. */
+export function readPageAgain(): Promise<PageLanguages> {
+  const sinceLastRead = performance.now() - (latestRead?.startedAt ?? 0)
+  nextRead ??= sleep(Math.max(0, MIN_MS_BETWEEN_READS - sinceLastRead)).then(() => {
+    nextRead = undefined
+    return finishRead(startRead())
+  })
+  return nextRead
 }

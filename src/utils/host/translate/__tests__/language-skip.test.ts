@@ -36,12 +36,23 @@ function createConfig(
   return config
 }
 
+let pageNumber = 0
+
 beforeEach(() => {
+  // Languages are kept by address, so every test has a page of its own.
+  window.history.replaceState({}, "", `/page-${(pageNumber += 1)}`)
+  document.documentElement.lang = ""
   document.body.replaceChildren()
   mocks.translateTextForPage.mockReset().mockResolvedValue(undefined)
 })
 
 afterEach(() => flushBatchedOperations())
+
+function addParagraph(text: string) {
+  const paragraph = document.createElement("p")
+  paragraph.textContent = text
+  document.body.append(paragraph)
+}
 
 describe("getLanguageSkipReason", () => {
   it.each<[string, string, PageSettings, string | null]>([
@@ -57,7 +68,41 @@ describe("getLanguageSkipReason", () => {
     ["another language", ENGLISH, {}, null],
     ["the target language, with both off", CHINESE, { enableTargetLanguageSkip: false }, null],
   ])("for text in %s", async (_, text, page, reason) => {
+    addParagraph(text)
     expect(await getLanguageSkipReason(text, createConfig(page))).toBe(reason)
+  })
+})
+
+describe("text that was not there when the page was read", () => {
+  const createConfigFor = (targetCode: Config["language"]["targetCode"]) => {
+    const config = createConfig()
+    config.language.targetCode = targetCode
+    return config
+  }
+
+  it("is not taken for the language of the menu, on an app that was still empty", async () => {
+    const config = createConfigFor("es")
+    document.documentElement.lang = "es"
+    const menu = ["Configuración y privacidad", "Buscar personas", "Ver las notificaciones"]
+    for (const label of menu) addParagraph(label)
+    expect(await getLanguageSkipReason(menu[0]!, config)).toBe("targetLanguage")
+
+    const posts = ["Nobody told me the coffee here was this good", "What a lovely evening it was"]
+    for (const post of posts) addParagraph(post)
+    for (const post of posts) expect(await getLanguageSkipReason(post, config)).toBeNull()
+  })
+
+  it("is not taken for the language of the page before", async () => {
+    const config = createConfigFor("en")
+    document.documentElement.lang = "en"
+    addParagraph(ENGLISH)
+    expect(await getLanguageSkipReason(ENGLISH, config)).toBe("targetLanguage")
+
+    window.history.pushState({}, "", "?video=2")
+    document.body.replaceChildren()
+    const comments = ["Das ist wirklich gut gemacht", "Ich freue mich schon darauf"]
+    for (const comment of comments) addParagraph(comment)
+    for (const comment of comments) expect(await getLanguageSkipReason(comment, config)).toBeNull()
   })
 })
 

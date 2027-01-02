@@ -39,8 +39,10 @@ export async function canReadCaptions(
   const profile = await profileLanguages(captionLines.flat(), readDeclaredLanguage(label), pause)
 
   const named: NamedPart[][] = []
+  // Short or not, a track has nothing like an app's menu, in another language than the rest.
+  const context = { profile, readers, trustsSurroundings: true }
   for (const lines of captionLines) {
-    named.push(lines.flatMap((parts) => nameParts(parts, { profile, readers })))
+    named.push(lines.flatMap((parts) => nameParts(parts, context)))
     await pause()
   }
   return canRead(named, readers)

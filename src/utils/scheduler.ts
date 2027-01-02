@@ -70,15 +70,33 @@ async function waitForIdleTime(): Promise<number> {
   })
 }
 
-/**
- * For work that runs on every page and that nobody is waiting for: call the returned function
- * between steps, and the steps run while the browser is idle.
- */
-export function createIdlePause(): () => Promise<void> {
+export interface IdlePacer {
+  /** Called between steps. */
+  pause: () => Promise<void>
+  /** For when somebody has begun to wait for the result: the rest no longer waits for idle time. */
+  hurry: () => void
+}
+
+/** For work that runs on every page, and mostly with nobody waiting for it. */
+export function createIdlePacer(): IdlePacer {
   let sliceEnd = 0
-  return async () => {
-    if (performance.now() < sliceEnd) return
-    const idleMs = await waitForIdleTime()
-    sliceEnd = performance.now() + idleMs
+  let isHurried = false
+  let hurry = () => {}
+  const hurried = new Promise<void>((resolve) => {
+    hurry = () => {
+      isHurried = true
+      resolve()
+    }
+  })
+  const yieldOnce = () => yieldToMain().then(() => DEFAULT_WALK_BUDGET_MS)
+  return {
+    async pause() {
+      if (performance.now() < sliceEnd) return
+      const sliceMs = isHurried
+        ? await yieldOnce()
+        : await Promise.race([waitForIdleTime(), hurried.then(yieldOnce)])
+      sliceEnd = performance.now() + sliceMs
+    },
+    hurry,
   }
 }

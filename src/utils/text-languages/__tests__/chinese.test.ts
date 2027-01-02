@@ -32,6 +32,15 @@ describe("readCjk", () => {
     expect(read(text)).toEqual(["ja"])
   })
 
+  it.each([
+    ["独立行政法人国立文化財機構", true],
+    ["会社概要", true],
+    ["设置", false],
+    ["你食咗飯未呀", false],
+  ])("says whether %s can be Japanese without kana", (text, expected) => {
+    expect(readCjk(text, 0).mayBeJapanese).toBe(expected)
+  })
+
   it.each(["奈雪の茶创立于深圳，是一家中国茶饮品牌", "《君の名は。》是新海诚执导的动画电影"])(
     "reads %s as Chinese, whatever kana a name in it has",
     (text) => {

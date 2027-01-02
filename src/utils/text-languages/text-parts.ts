@@ -20,6 +20,14 @@ const CJK_CHARACTER_WEIGHT = 2.5
 /** Fewer words than this in another script are a name or a term, not a second language. */
 export const MIN_WORDS_OF_A_LANGUAGE = 3
 
+/**
+ * Longer names have capitals, except for their short words (The Legend of Zelda). A row of more
+ * words than this is something to read, like the title of an article.
+ */
+const MAX_WORDS_OF_A_NAME = 8
+const CAPITAL = /\p{Lu}/u
+const WORD_WITHOUT_CAPITAL = /(?<!\p{L})\p{Ll}{4,}(?!\p{L})/u
+
 // Text in no language: addresses, and names made for machines (`a.b.c`, `camelCase`, `snake_case`).
 // Latin letters only, with the marks of phonetic spelling (/ˈlæŋ.ɡwɪdʒ.ɪz/): Chinese is often
 // written against an address with no space between.
@@ -98,14 +106,26 @@ function cutIntoRuns(text: string): TextPart[] {
   return runs
 }
 
+function isLongName({ text, words }: TextPart): boolean {
+  return (
+    words >= MIN_WORDS_OF_A_LANGUAGE &&
+    words <= MAX_WORDS_OF_A_NAME &&
+    CAPITAL.test(text) &&
+    !WORD_WITHOUT_CAPITAL.test(text)
+  )
+}
+
 /**
  * The writing system the text is in: the one with the most text in runs of three words or more, or,
  * when no run is that long, the one with the most words ("发布：《HelloGitHub》第129期" is Chinese).
+ * Long names count only when there is nothing else.
  */
 function findOwnSystem(runs: TextPart[]): WritingSystem | undefined {
-  const phrases = runs.filter((run) => run.words >= MIN_WORDS_OF_A_LANGUAGE)
+  const withoutNames = runs.filter((run) => !isLongName(run))
+  const candidates = withoutNames.length > 0 ? withoutNames : runs
+  const phrases = candidates.filter((run) => run.words >= MIN_WORDS_OF_A_LANGUAGE)
   const sizes = new Map<WritingSystem, number>()
-  for (const run of phrases.length > 0 ? phrases : runs) {
+  for (const run of phrases.length > 0 ? phrases : candidates) {
     const size = phrases.length > 0 ? run.weight : run.words + run.weight / 1000
     sizes.set(run.system, (sizes.get(run.system) ?? 0) + size)
   }
@@ -121,7 +141,8 @@ export function cutIntoParts(text: string): TextPart[] {
   const ownSystem = findOwnSystem(runs)
   const parts = new Map<WritingSystem, TextPart>()
   for (const run of runs) {
-    if (run.system !== ownSystem && run.words < MIN_WORDS_OF_A_LANGUAGE) continue
+    const isTerm = run.words < MIN_WORDS_OF_A_LANGUAGE || isLongName(run)
+    if (run.system !== ownSystem && isTerm) continue
     const part = parts.get(run.system)
     if (!part) {
       parts.set(run.system, { ...run })

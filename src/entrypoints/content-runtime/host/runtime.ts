@@ -9,6 +9,7 @@ import {
 } from "@/utils/content/detected-page-language"
 import { readPageLanguages } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
+import { shouldEnableAutoTranslation } from "@/utils/host/translate/auto-translation"
 import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import { ensurePresetStyles } from "@/utils/host/translate/ui/style-injector"
 import { createLogger } from "@/utils/logging/logger"
@@ -58,6 +59,8 @@ export async function bootstrapHostContent(
   const preloadConfig =
     initialConfig?.pageTranslation.page.preload ?? DEFAULT_CONFIG.pageTranslation.page.preload
   let secondLookTimer: ReturnType<typeof setTimeout> | undefined
+  // Kept up to date in the top frame only.
+  let currentConfig = initialConfig
   const manager = new PageTranslationManager(
     {
       root: null,
@@ -78,6 +81,7 @@ export async function bootstrapHostContent(
       ? storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
           if (config === null) return
           const parsedConfig = parseConfig(config).config
+          currentConfig = parsedConfig
           manager.setTitleTranslationEnabled(parsedConfig.pageTranslation.page.translateTitle)
           // Not only while active: stop() also cancels a start still awaiting its
           // checks, which would translate the page once they pass. On an idle page
@@ -98,8 +102,17 @@ export async function bootstrapHostContent(
 
   const cleanupSidePanelSelection = await bindSidePanelSelectionForwarding()
 
+  /** Whether translation starts by itself on this page, or would if it were in a listed language. */
+  const mayTranslateByItself = (url: string) => {
+    if (!currentConfig) return false
+    const { autoTranslateLanguages } = currentConfig.pageTranslation.page
+    return shouldEnableAutoTranslation(url, autoTranslateLanguages, currentConfig)
+  }
+
   const detectAndReportPageLanguage = async (url: string, { isSecondLook = false } = {}) => {
-    const languages = getMainLanguages(await readPageLanguages())
+    // It is the report that starts it.
+    const { profile } = await readPageLanguages({ isAwaited: mayTranslateByItself(url) })
+    const languages = getMainLanguages(profile)
     if (!isSamePageUrl(url, window.location.href)) return
     const code = languages[0] ?? "und"
     if (isSecondLook && getDetectedPageLanguage(url) === code) return

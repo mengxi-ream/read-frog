@@ -80,6 +80,11 @@ function getDistance(ranking: LanguageRanking, tag: LanguageTag, { text, weight 
   return behind * Math.max(1, lettersRead / REFERENCE_LENGTH)
 }
 
+/** The shorter a text, the more its scores are left to chance: what counts as far is further then. */
+function getCertainty({ weight }: RankedText): number {
+  return Math.sqrt(Math.min(1, weight / REFERENCE_LENGTH))
+}
+
 /** Whether a text may as well be in this language: it is franc's answer or close to it. */
 export function isClose(ranking: LanguageRanking, tag: LanguageTag, text: RankedText): boolean {
   return getDistance(ranking, tag, text) <= CLOSE_DISTANCE
@@ -87,7 +92,7 @@ export function isClose(ranking: LanguageRanking, tag: LanguageTag, text: Ranked
 
 /** Whether a text is clearly in another language. Between close and far, nothing is said. */
 export function isFar(ranking: LanguageRanking, tag: LanguageTag, text: RankedText): boolean {
-  return getDistance(ranking, tag, text) > FAR_DISTANCE
+  return getDistance(ranking, tag, text) * getCertainty(text) > FAR_DISTANCE
 }
 
 /**

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createWorkPacer, pauseIfBudgetSpent, yieldToMain } from "../scheduler"
+import { createIdlePacer, createWorkPacer, pauseIfBudgetSpent, yieldToMain } from "../scheduler"
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe("yieldToMain", () => {
@@ -61,5 +62,26 @@ describe("pauseIfBudgetSpent", () => {
     await pauseIfBudgetSpent(pacer)
     expect(yieldFn).toHaveBeenCalledTimes(1)
     expect(pacer.deadline).toBeGreaterThan(spentDeadline)
+  })
+})
+
+describe("createIdlePacer", () => {
+  it("waits for idle time only until it is told to hurry", async () => {
+    let now = 0
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 1000))
+    vi.stubGlobal("document", { hidden: false })
+    // The page is idle once, and never again.
+    const requestIdle = vi
+      .fn<(callback: (deadline: object) => void) => void>()
+      .mockImplementationOnce((callback) => callback({ didTimeout: false, timeRemaining: () => 5 }))
+    vi.stubGlobal("requestIdleCallback", requestIdle)
+
+    const { pause, hurry } = createIdlePacer()
+    await pause()
+    const waiting = pause()
+    hurry()
+    await waiting
+    await pause()
+    expect(requestIdle).toHaveBeenCalledTimes(2)
   })
 })

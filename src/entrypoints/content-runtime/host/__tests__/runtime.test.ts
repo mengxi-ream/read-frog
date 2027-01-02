@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { LanguageTag } from "@read-frog/definitions"
-import type { LanguageProfile } from "@/utils/text-languages/language-profile"
+import type { PageLanguages } from "@/utils/content/page-language"
 import { act } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
@@ -123,9 +123,13 @@ function createContentScriptContext() {
   }
 }
 
-const inLanguage = (language: LanguageTag): LanguageProfile => ({
-  shares: new Map([[language, 1]]),
-  regionalEntry: null,
+const inLanguage = (language?: LanguageTag): PageLanguages => ({
+  profile: {
+    shares: new Map(language ? [[language, 1]] : []),
+    regionalEntry: null,
+    hasEnoughText: true,
+  },
+  source: { text: "", declared: null },
 })
 
 function goTo(path: string) {
@@ -314,12 +318,34 @@ describe("bootstrapHostContent URL changes", () => {
     invalidate()
   })
 
+  it("waits for the page to be idle only while translation can't start by itself", async () => {
+    const watch = vi.spyOn(storage, "watch").mockReturnValue(vi.fn<() => void>())
+    const { ctx, invalidate } = createContentScriptContext()
+    try {
+      await bootstrapHostContent(ctx, DEFAULT_CONFIG)
+      expect(mockReadPageLanguages).toHaveBeenLastCalledWith({ isAwaited: false })
+
+      const config = structuredClone(DEFAULT_CONFIG)
+      config.pageTranslation.page.autoTranslateLanguages = ["ja"]
+      watch.mock.calls.find(([key]) => key === `local:${CONFIG_STORAGE_KEY}`)![1](
+        config,
+        DEFAULT_CONFIG,
+      )
+      goTo("/articles/4")
+      await flushAsyncWork()
+      expect(mockReadPageLanguages).toHaveBeenLastCalledWith({ isAwaited: true })
+      invalidate()
+    } finally {
+      watch.mockRestore()
+    }
+  })
+
   it("ignores an older detection that completes after the page URL changes", async () => {
     const { ctx, invalidate } = createContentScriptContext()
     await bootstrapHostContent(ctx, null)
     const manager = managerInstances[0]
     mockSendMessage.mockClear()
-    let resolveOld: ((languages: LanguageProfile) => void) | undefined
+    let resolveOld: ((languages: PageLanguages) => void) | undefined
     mockReadPageLanguages.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -346,7 +372,7 @@ describe("bootstrapHostContent URL changes", () => {
 
     it("reads it again, and reports a language that only shows by then", async () => {
       const { ctx, invalidate } = createContentScriptContext()
-      mockReadPageLanguages.mockResolvedValueOnce({ shares: new Map(), regionalEntry: null })
+      mockReadPageLanguages.mockResolvedValueOnce(inLanguage())
       await bootstrapHostContent(ctx, null)
       const url = window.location.href
       expect(getLanguageReports()).toEqual([{ url, languages: [] }])
@@ -370,7 +396,7 @@ describe("bootstrapHostContent URL changes", () => {
 
     it("waits for a first look that is not done yet", async () => {
       const { ctx, invalidate } = createContentScriptContext()
-      let endFirstLook: ((languages: LanguageProfile) => void) | undefined
+      let endFirstLook: ((languages: PageLanguages) => void) | undefined
       mockReadPageLanguages.mockImplementationOnce(
         () =>
           new Promise((resolve) => {

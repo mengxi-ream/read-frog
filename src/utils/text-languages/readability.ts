@@ -12,6 +12,7 @@ import { FULL_VERSION_RATIO, MIN_LETTERS_TO_NAME, MIN_SHARE } from "./language-p
 import {
   getBestLanguage,
   isClose,
+  isFar,
   isKnownToFranc,
   pickLanguage,
   rankLanguages,
@@ -34,11 +35,13 @@ interface NamingContext {
   profile: LanguageProfile
   /** The languages the person reads. */
   readers: readonly LanguageTag[]
+  /** For a short piece, whether to believe the language around it also where its words do not fit. */
+  trustsSurroundings: boolean
 }
 
 function nameSharedLetters(
   part: TextPart,
-  { profile, readers }: NamingContext,
+  { profile, readers, trustsSurroundings }: NamingContext,
 ): LanguageTag | null {
   const around = [...profile.shares.keys()].filter((tag) => canBeWrittenIn(tag, part.system))
   const readersHere = readers.map(getMainEntry).filter((tag) => canBeWrittenIn(tag, part.system))
@@ -46,7 +49,12 @@ function nameSharedLetters(
   if (part.weight < MIN_LETTERS_TO_NAME) {
     // Too short to be named alone: it is in one of the languages around it.
     if (around.length > 0) {
-      return around.length === 1 ? around[0]! : (pickLanguage(part, around) ?? around[0]!)
+      const language = around.length === 1 ? around[0]! : (pickLanguage(part, around) ?? around[0]!)
+      const isBelieved =
+        trustsSurroundings ||
+        !isKnownToFranc(language) ||
+        !isFar(rankLanguages(part.text), language, part)
+      return isBelieved ? language : null
     }
     // A lone English line on a Chinese page. A language the person reads is believed when it fits;
     // franc's own guess is not.
@@ -94,9 +102,9 @@ export function nameParts(parts: readonly TextPart[], context: NamingContext): N
  * one per caption for a caption track.
  *
  * Their languages must be a full version of it: at least 60% as much text as the largest other
- * language has. That leaves a bilingual paragraph alone, and not one that only quotes their
- * language. And next to no piece may be without them: a track that changes language halfway has as
- * much of theirs as of the other, and its second half is unreadable.
+ * language has. That leaves a bilingual paragraph alone, and not one with a short quotation in
+ * their language. And next to no piece may be without them: a track that changes language halfway
+ * has as much of theirs as of the other, and its second half is unreadable.
  */
 export function canRead(
   pieces: readonly (readonly NamedPart[])[],
