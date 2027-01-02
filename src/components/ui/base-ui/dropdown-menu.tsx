@@ -35,15 +35,18 @@ function DropdownMenuContent({
   className,
   container,
   anchor,
+  portalClassName,
   positionerClassName,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset" | "anchor"> &
   Pick<MenuPrimitive.Portal.Props, "container"> & {
+    /** Around the menu and, for a modal one, the library's backdrop, which has no z-index. */
+    portalClassName?: string
     positionerClassName?: string
   }) {
   return (
-    <MenuPrimitive.Portal container={container}>
+    <MenuPrimitive.Portal container={container} className={portalClassName}>
       <MenuPrimitive.Positioner
         className={cn("isolate z-50 outline-none", positionerClassName)}
         align={align}

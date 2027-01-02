@@ -28,7 +28,7 @@ export function KindMenu({
   return (
     <DropdownMenu
       open={menu !== null}
-      // A finger that closes it by tapping beside it doesn't also open the picture's link there.
+      // A finger that closes it by tapping beside it doesn't also open a link there.
       modal={isPhoneOrTabletBrowser()}
       onOpenChange={(open) => {
         if (!open) controller.closeMenu()
@@ -37,7 +37,7 @@ export function KindMenu({
       <DropdownMenuContent
         anchor={{ getBoundingClientRect: () => new DOMRect(point.x, point.y, 0, 0) }}
         container={surface}
-        positionerClassName="z-2147483647"
+        portalClassName="relative z-2147483647"
         align="center"
         sideOffset={8}
         className="notranslate w-66"
