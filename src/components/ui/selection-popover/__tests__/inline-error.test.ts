@@ -2,6 +2,7 @@ import type { StreamPortResponse } from "@/types/background-stream"
 import { describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import { createPortStreamPromise } from "@/utils/content-script/port-streaming"
+import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
 import { createSelectionToolbarRuntimeError } from "../inline-error"
 
 const UPGRADE = { label: "Upgrade", url: "https://www.readfrog.app/pricing" }
@@ -61,6 +62,26 @@ describe("createSelectionToolbarRuntimeError", () => {
       description: "Incorrect API key provided",
       action: undefined,
     })
+  })
+
+  it("knows a guest refused before the run or during it from an account that ran out", async () => {
+    const isLogInRefusal = (error: unknown) =>
+      createSelectionToolbarRuntimeError("translate", error).isLogInRefusal
+    const refusedDuring = Object.assign(new Error("Log in to use Built-in AI"), {
+      code: "UNAUTHORIZED",
+    })
+
+    const refusedBefore = (reason: "authentication_required" | "quota_exhausted") =>
+      new HostedAiProviderUnavailableError(
+        {} as never,
+        "Built-in AI is unavailable",
+        undefined,
+        reason,
+      )
+
+    expect(isLogInRefusal(refusedBefore("authentication_required"))).toBe(true)
+    expect(isLogInRefusal(refusedDuring)).toBe(true)
+    expect(isLogInRefusal(refusedBefore("quota_exhausted"))).toBeUndefined()
   })
 
   it("keeps the request id of a Built-in AI call that failed over the port", async () => {

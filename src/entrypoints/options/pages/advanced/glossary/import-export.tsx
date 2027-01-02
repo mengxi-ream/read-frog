@@ -1,5 +1,6 @@
-import { IconFileExport, IconFileImport } from "@tabler/icons-react"
+import { IconFileExport } from "@tabler/icons-react"
 import { useState } from "react"
+import { ImportFileButton } from "@/components/import-file-button"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +12,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/base-ui/alert-dialog"
 import { Button } from "@/components/ui/base-ui/button"
-import { Label } from "@/components/ui/base-ui/label"
 import {
   Select,
   SelectContent,
@@ -26,8 +26,6 @@ import { exportGlossaryCsv } from "@/utils/glossary/repository"
 import { i18n } from "@/utils/i18n"
 import { ConfigItem } from "../../../components/config-item"
 import { useGlossaryTerms, useImportGlossary } from "./use-glossary"
-
-const IMPORT_INPUT_ID = "glossary-import-file"
 
 const IMPORT_MODES = ["merge", "replace"] as const
 type ImportMode = (typeof IMPORT_MODES)[number]
@@ -162,28 +160,19 @@ export function GlossaryImportExport({
       }
     >
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" className="p-0" disabled={isPending}>
-          {/* The label fills the button so the whole control opens the picker. */}
-          <Label htmlFor={IMPORT_INPUT_ID} className="w-full gap-1 px-2.5 text-[length:inherit]">
-            <IconFileImport />
-            {i18n.t("options.advanced.glossary.import")}
-          </Label>
-        </Button>
-        <input
-          id={IMPORT_INPUT_ID}
-          type="file"
+        <ImportFileButton
+          size="sm"
+          disabled={isPending}
           accept=".csv,text/csv,text/plain"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (!file) return
+          onFile={(file) => {
             // Merge only ever adds, so it needs no confirm. Replace is the one
             // that destroys.
             if (mode === "replace") setPendingReplaceFile(file)
             else void handleImport(file)
-            event.target.value = ""
           }}
-        />
+        >
+          {i18n.t("options.advanced.glossary.import")}
+        </ImportFileButton>
 
         <Button variant="outline" size="sm" onClick={() => void handleExport()}>
           <IconFileExport />

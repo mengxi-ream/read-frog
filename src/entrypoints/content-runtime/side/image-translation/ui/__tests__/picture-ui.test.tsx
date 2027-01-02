@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import type { PictureController, PictureSnapshot } from "../../controller"
-import { act, cleanup, render, waitFor } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
+import { SelectionPopover } from "@/components/ui/selection-popover"
+import { isPagePanelOpen, markPagePanelOpen } from "@/utils/page-panels"
 import { createSurface } from "../../surface"
 import { PictureUi } from "../picture-ui"
 
@@ -128,5 +130,34 @@ it.each([
   await waitFor(() => expect(document.activeElement).toBe(host))
   act(closeDialog)
   await waitFor(() => expect(document.activeElement).toBe(box))
+  surface.remove()
+})
+
+it("has a phone's list take the place of a window, and give it up to what opens after", async () => {
+  phoneMock.mockReturnValue(true)
+  render(
+    <SelectionPopover.Root defaultOpen anchor={{ x: 0, y: 0 }}>
+      <SelectionPopover.Content>
+        <SelectionPopover.Body>An answer</SelectionPopover.Body>
+      </SelectionPopover.Content>
+    </SelectionPopover.Root>,
+  )
+  expect(screen.queryByText("An answer")).not.toBeNull()
+
+  const surface = createSurface(null, () => {})
+  const text = { id: 0, source: "Word", text: "词" }
+  const list = { id: "picture-0", slot: document.createElement("div"), texts: [text], picked: null }
+  const snapshot = { pictures: [], surface, plan: "ultra", dialog: null, list, picking: false }
+  const closeList = vi.fn<() => void>()
+  const controller = { subscribe: () => () => {}, getSnapshot: () => snapshot, closeList }
+  const { unmount } = render(<PictureUi controller={controller as unknown as PictureController} />)
+  await waitFor(() => expect(screen.queryByText("An answer")).toBeNull())
+  expect(isPagePanelOpen("pictureList")).toBe(true)
+  expect(closeList).not.toHaveBeenCalled()
+
+  markPagePanelOpen("selectionToolbar")()
+  expect(closeList).toHaveBeenCalledOnce()
+  unmount()
+  expect(isPagePanelOpen("pictureList")).toBe(false)
   surface.remove()
 })

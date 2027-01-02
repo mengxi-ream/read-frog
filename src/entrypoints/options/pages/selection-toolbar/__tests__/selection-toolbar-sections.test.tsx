@@ -1,64 +1,47 @@
 // @vitest-environment jsdom
 
 import type { Config } from "@/types/config/config"
-import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { Provider } from "jotai"
+import { beforeEach, describe, expect, it } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DisplaySection } from "../display"
 
-const { selectionToolbarAtom, setSelectionToolbarMock, testState } = vi.hoisted(() => ({
-  selectionToolbarAtom: {},
-  setSelectionToolbarMock: vi.fn<(value: Partial<Config["selectionToolbar"]>) => Promise<void>>(),
-  testState: {
-    config: null as Config | null,
+const CONFIG: Config = {
+  ...DEFAULT_CONFIG,
+  selectionToolbar: {
+    ...DEFAULT_CONFIG.selectionToolbar,
+    opacity: 70,
+    disabledSelectionToolbarPatterns: ["*.old.example"],
   },
-}))
-
-function currentConfig() {
-  if (!testState.config) {
-    throw new Error("No config")
-  }
-  return testState.config
 }
 
-vi.mock("jotai", () => ({
-  useAtom: (atom: object) => {
-    if (atom !== selectionToolbarAtom) {
-      throw new Error("Unexpected atom")
-    }
-    return [currentConfig().selectionToolbar, setSelectionToolbarMock]
-  },
-}))
-
-vi.mock("@/utils/atoms/config", () => ({
-  configFieldsAtomMap: {
-    selectionToolbar: selectionToolbarAtom,
-  },
-}))
-
 describe("selection toolbar page sections", () => {
-  beforeEach(() => {
-    testState.config = structuredClone(DEFAULT_CONFIG)
-    setSelectionToolbarMock.mockReset()
-    setSelectionToolbarMock.mockResolvedValue()
+  beforeEach(async () => {
+    fakeBrowser.reset()
+    await storage.setItem("local:config", CONFIG)
   })
 
-  it("adds a disabled site without dropping the rest of the toolbar config", () => {
-    const { selectionToolbar } = currentConfig()
-
-    render(<DisplaySection />)
+  it("adds a disabled site without dropping the rest of the toolbar config", async () => {
+    render(
+      <Provider>
+        <DisplaySection />
+      </Provider>,
+    )
+    await screen.findByText("*.old.example")
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "example.com" } })
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" })
 
-    expect(setSelectionToolbarMock).toHaveBeenCalledWith({
-      ...selectionToolbar,
-      // Stored exactly as typed: `example.com` is a pattern with a meaning of
-      // its own, and the list must say what the user wrote.
-      disabledSelectionToolbarPatterns: [
-        "example.com",
-        ...selectionToolbar.disabledSelectionToolbarPatterns,
-      ],
+    await waitFor(async () => {
+      expect((await storage.getItem<Config>("local:config"))?.selectionToolbar).toEqual({
+        ...CONFIG.selectionToolbar,
+        // Stored exactly as typed: `example.com` is a pattern with a meaning of
+        // its own, and the list must say what the user wrote.
+        disabledSelectionToolbarPatterns: ["example.com", "*.old.example"],
+      })
     })
   })
 })

@@ -85,15 +85,19 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
 
 /**
- * What no phone or tablet browser shows: they have no side panel (`hasSidePanel`), and their own
- * menu on a selection takes no items from an extension. Edge on Android has the `contextMenus` API
- * all the same.
+ * What no phone or tablet browser shows a switch for. They have no side panel (`hasSidePanel`), and
+ * their own menu on a selection takes no items from an extension, though Edge on Android has the
+ * `contextMenus` API. Hover translation, left on, still answers a tablet's mouse and keyboard.
  */
-const DESKTOP_ONLY_FEATURES: ReadonlySet<FeatureId> = new Set(["sidePanel", "contextMenu"])
+const DESKTOP_ONLY_FEATURES: ReadonlySet<FeatureId> = new Set([
+  "sidePanel",
+  "contextMenu",
+  "pageTranslation.hover",
+])
 
 /**
- * Whether this browser lists the feature's switch. On a phone or tablet, a switch for one it can't
- * show would do nothing but turn it off on the user's other browsers, as it syncs.
+ * Whether this browser lists the feature's switch. On a phone or tablet, one for a feature with
+ * little or no use there would mostly turn it off on the user's other browsers, as it syncs.
  */
 export function hasFeatureSwitch(id: FeatureId): boolean {
   return !DESKTOP_ONLY_FEATURES.has(id) || !isPhoneOrTabletBrowser()

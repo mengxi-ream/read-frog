@@ -12,12 +12,15 @@ function makeScroll(element: HTMLElement) {
     clientHeight: { value: 600 },
     scrollHeight: { value: 2000, configurable: true },
   })
-  element.scrollBy = ((to: ScrollToOptions) => scrolled(element.id, to.top!)) as Element["scrollBy"]
+  element.scrollTo = ((to: ScrollToOptions) =>
+    scrolled(element.id, to.top! - element.scrollTop)) as Element["scrollTo"]
 }
 
 beforeEach(() => {
   scrolled.mockReset()
-  window.scrollBy = ((to: ScrollToOptions) => scrolled("window", to.top!)) as typeof window.scrollBy
+  Object.defineProperty(window, "scrollY", { value: 1200, configurable: true })
+  window.scrollTo = ((to: ScrollToOptions) =>
+    scrolled("window", to.top! - window.scrollY)) as typeof window.scrollTo
 })
 
 afterEach(() => {

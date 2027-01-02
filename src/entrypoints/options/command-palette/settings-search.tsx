@@ -17,7 +17,7 @@ import { getBetaFeatureById, isBetaFeatureAvailable } from "@/utils/beta-feature
 import { hasGoogleDriveSyncSetting } from "@/utils/google-drive/auth"
 import { i18n } from "@/utils/i18n"
 import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
-import { hasSidePanel } from "@/utils/side-panel"
+import { hasSidePanel, isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { hasPage } from "../app-sidebar/nav-items"
 import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
 import { commandPaletteOpenAtom } from "./atoms"
@@ -63,6 +63,9 @@ export function SettingsSearch() {
       }
       if (item.gate === "pdfViewerButton" && !hasPdfViewerButton()) continue
       if (item.gate === "manga" && !mangaAllowed) continue
+      if (item.gate === "pictureButtons" && (!mangaAllowed || isPhoneOrTabletBrowser())) continue
+      if (item.gate === "phone" && !isPhoneOrTabletBrowser()) continue
+      if (item.gate === "computer" && isPhoneOrTabletBrowser()) continue
       if (item.gate === "googleDrive" && !hasGoogleDriveSyncSetting()) continue
       const existing = groups.get(item.pageKey)
       if (existing) {

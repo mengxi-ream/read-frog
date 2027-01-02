@@ -2,12 +2,16 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import { atom, getDefaultStore, useAtomValue } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { SelectionPopover } from "@/components/ui/selection-popover"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import {
   DEFERRED_SELECTION_OPEN_EVENT,
   EXTERNAL_SELECTION_OPEN_EVENT,
 } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE } from "@/utils/constants/selection-overlay-layers"
+import { isPagePanelOpen, markPagePanelOpen } from "@/utils/page-panels"
+import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import { createShadowSelection } from "../../__tests__/composed-selection"
 import { PAGE_SELECTION_SURFACE, SelectionSurfaceContext } from "../../selection-surface"
 import { selectionSessionAtom } from "../atoms"
@@ -15,6 +19,8 @@ import { SelectionToolbar } from "../index"
 import { MODAL_DIALOG_HOST_SLOT_ATTRIBUTE } from "../modal-dialog-host"
 
 const MOCK_SELECTED_TEXT = "Selected Text"
+/** Before the tests put their own in its place. */
+const browserGetSelection = window.getSelection.bind(window)
 
 function SelectionSessionProbe() {
   const session = useAtomValue(selectionSessionAtom)
@@ -1674,5 +1680,248 @@ describe("selectionToolbar - positioning logic", () => {
 
     expect(toolbar.style.left).toBe("875px")
     expect(toolbar.style.top).toBe("675px")
+  })
+})
+
+describe("selectionToolbar - on a phone", () => {
+  const mockedGetSelection = window.getSelection
+
+  beforeEach(async () => {
+    await store.set(
+      configFieldsAtomMap.selectionToolbar,
+      structuredClone(DEFAULT_SELECTION_TOOLBAR_CONFIG),
+    )
+    vi.useFakeTimers()
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    window.getSelection = browserGetSelection
+    // jsdom lays nothing out.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  })
+
+  afterEach(() => {
+    cleanup()
+    browserGetSelection()?.removeAllRanges()
+    window.getSelection = mockedGetSelection
+    Reflect.deleteProperty(Range.prototype, "getClientRects")
+    document.body.replaceChildren()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  const isToolbarOpen = () =>
+    document.querySelector(".absolute.z-2147483647")!.classList.contains("opacity-100")
+
+  async function renderToolbar() {
+    render(
+      <>
+        <SelectionToolbar />
+        <SelectionSessionProbe />
+      </>,
+    )
+    // Not there until the phone has said what it hides (utils/control-visibility.ts).
+    await act(async () => {})
+  }
+
+  const openDeferred = (text: string) =>
+    act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(DEFERRED_SELECTION_OPEN_EVENT, { detail: { text, x: 100, y: 100 } }),
+      )
+    })
+
+  it("follows a handle of the selection it was loaded for, as the first one in a frame", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    const select = (end: number) =>
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, end)
+    select(6)
+    await openDeferred("Berlin")
+    expect(screen.getByTestId("selection-session")).toHaveTextContent("Berlin")
+
+    await act(async () => {
+      select(28)
+      document.dispatchEvent(new Event("selectionchange"))
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.getByTestId("selection-session")).toHaveTextContent(
+      "Berlin is long and the lakes",
+    )
+  })
+
+  it("says it is open, and closes with its selection as a picture's list opens", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 6)
+    await openDeferred("Berlin")
+    expect([isToolbarOpen(), isPagePanelOpen("selectionToolbar")]).toEqual([true, true])
+
+    let closeList = () => {}
+    await act(async () => {
+      closeList = markPagePanelOpen("pictureList")
+    })
+    expect([isToolbarOpen(), isPagePanelOpen("selectionToolbar")]).toEqual([false, false])
+    expect(browserGetSelection()!.toString()).toBe("")
+    await act(async () => closeList())
+  })
+
+  it("opens for a tablet's mouse as the button is let go, and for no mouseup a tap sends", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    const press = (pointerType: string) => {
+      text.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType }))
+      text.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 14)
+      document.dispatchEvent(new Event("selectionchange"))
+    }
+    const letGo = () =>
+      act(async () => {
+        text.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+        vi.advanceTimersByTime(50)
+      })
+
+    await act(async () => press("touch"))
+    await letGo()
+    expect(isToolbarOpen()).toBe(false)
+
+    await act(async () => {
+      press("mouse")
+      vi.advanceTimersByTime(1000)
+    })
+    expect(isToolbarOpen()).toBe(false)
+    await letGo()
+    expect(isToolbarOpen()).toBe(true)
+    expect(screen.getByTestId("selection-session")).toHaveTextContent("Berlin is long")
+  })
+
+  it("waits for the tap on it that the browser drops the selection for", async () => {
+    await renderToolbar()
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+    const openFor = async () => {
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 6)
+      await openDeferred("Berlin")
+    }
+    const button = () => document.querySelector(".absolute.z-2147483647 button")!
+    const pressAndDrop = (target: Element) =>
+      act(async () => {
+        target.dispatchEvent(new Event("touchstart", { bubbles: true }))
+        browserGetSelection()!.removeAllRanges()
+        document.dispatchEvent(new Event("selectionchange"))
+      })
+
+    for (const [type, staysOpen] of [
+      ["touchend", true],
+      ["touchcancel", false],
+    ] as const) {
+      await openFor()
+      await pressAndDrop(button())
+      expect(isToolbarOpen()).toBe(true)
+      await act(async () => {
+        button().dispatchEvent(new Event(type, { bubbles: true }))
+      })
+      expect(isToolbarOpen()).toBe(staysOpen)
+    }
+
+    await openFor()
+    await pressAndDrop(text)
+    expect(isToolbarOpen()).toBe(false)
+  })
+
+  it.each([
+    PROTECTED_HOST_ATTRIBUTE,
+    // All that the list of a picture in a site's dialog has.
+    OVERLAY_HOST_ATTRIBUTE,
+  ])("stays closed for text of our own, whose selection Edge has in <body>: %s", async (mark) => {
+    await renderToolbar()
+    const host = document.body.appendChild(document.createElement("div"))
+    const root = host.attachShadow({ mode: "open" })
+    root.innerHTML = "<p>Travellers</p>"
+    const text = root.querySelector("p")!.firstChild!
+    const { selection } = createShadowSelection(
+      { startContainer: text, startOffset: 0, endContainer: text, endOffset: 10 },
+      "Travellers",
+    )
+    window.getSelection = () => selection
+    await openDeferred("Travellers")
+    expect(isToolbarOpen()).toBe(true)
+
+    await act(async () => {
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+    })
+    host.setAttribute(mark, "")
+    await openDeferred("Travellers")
+    expect(isToolbarOpen()).toBe(false)
+  })
+
+  // A hold sends none of the events that close a window on a computer.
+  it.each([
+    { name: "closes the last word's window", pinned: false, isStillOpen: false },
+    { name: "leaves a pinned window", pinned: true, isStillOpen: true },
+  ])("$name as the next word is held", async ({ pinned, isStillOpen }) => {
+    await renderToolbar()
+    render(
+      <SelectionPopover.Root defaultOpen defaultPinned={pinned} anchor={{ x: 0, y: 0 }}>
+        <SelectionPopover.Content>
+          <SelectionPopover.Body>Travellers</SelectionPopover.Body>
+        </SelectionPopover.Content>
+      </SelectionPopover.Root>,
+    )
+    // It takes the focus a moment after it is there, and with it, in jsdom, the selection.
+    await act(async () => {})
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    const text = document.body.appendChild(document.createElement("p"))
+    text.textContent = "Berlin is long and the lakes"
+
+    await act(async () => {
+      text.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+      browserGetSelection()!.setBaseAndExtent(text.firstChild!, 0, text.firstChild!, 6)
+      document.dispatchEvent(new Event("selectionchange"))
+    })
+    expect(screen.queryByText("Travellers")).not.toBeNull()
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.queryByText("Travellers") !== null).toBe(isStillOpen)
+    expect(isToolbarOpen()).toBe(true)
+    expect(screen.getByTestId("selection-session")).toHaveTextContent("Berlin")
+  })
+
+  it("leaves a window open for its own text, also with a handle dragged up onto the page", async () => {
+    await renderToolbar()
+    await act(async () => {
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+    })
+    const host = document.body.appendChild(document.createElement("div"))
+    host.setAttribute(PROTECTED_HOST_ATTRIBUTE, "")
+    const container = host.attachShadow({ mode: "open" })
+    render(
+      <SelectionPopover.Root defaultOpen anchor={{ x: 0, y: 0 }}>
+        <SelectionPopover.Content container={container}>
+          <SelectionPopover.Body data-testid="body">Travellers</SelectionPopover.Body>
+        </SelectionPopover.Content>
+      </SelectionPopover.Root>,
+    )
+    const readText = () => container.querySelector('[data-testid="body"]')?.firstChild
+    const text = readText()!
+    const page = document.body.appendChild(document.createElement("p"))
+    page.textContent = "Berlin"
+    for (const startContainer of [text, page.firstChild!]) {
+      const { selection } = createShadowSelection(
+        { startContainer, startOffset: 0, endContainer: text, endOffset: 10 },
+        "Travellers",
+      )
+      window.getSelection = () => selection
+      await openDeferred("Travellers")
+      expect(readText()).toBe(text)
+      expect(isToolbarOpen()).toBe(false)
+    }
   })
 })
