@@ -55,7 +55,7 @@ describe("translation error shadow portals", () => {
     expect(shadowWrapper.contains(tooltip)).toBe(true)
   })
 
-  it("mounts error hover card content inside the shadow wrapper", async () => {
+  it("mounts the error popup inside the shadow wrapper", async () => {
     const error = new APICallError({
       message: "Request failed",
       url: "https://api.example.com/v1/chat/completions",
@@ -64,20 +64,20 @@ describe("translation error shadow portals", () => {
     })
 
     const { container, shadowWrapper } = renderInShadow(<ErrorButton error={error} />)
-    const trigger = container.querySelector("[data-slot='hover-card-trigger']")
+    const trigger = container.querySelector("[data-slot='popover-trigger']")
 
     expect(trigger).toBeTruthy()
     fireEvent.mouseEnter(trigger!)
 
     await waitFor(() => {
-      expect(shadowWrapper.querySelector("[data-slot='hover-card-content']")).toBeTruthy()
+      expect(shadowWrapper.querySelector("[data-slot='popover-content']")).toBeTruthy()
     })
 
-    const hoverCard = shadowWrapper.querySelector("[data-slot='hover-card-content']")
+    const popup = shadowWrapper.querySelector("[data-slot='popover-content']")
 
-    expect(hoverCard).toHaveTextContent("Translation Error")
-    expect(hoverCard).toHaveTextContent("Request failed")
-    expect(shadowWrapper.contains(hoverCard)).toBe(true)
+    expect(popup).toHaveTextContent("Translation Error")
+    expect(popup).toHaveTextContent("Request failed")
+    expect(shadowWrapper.contains(popup)).toBe(true)
   })
 
   it("swaps the stale-context error for a reload hint and drops the fake status code", async () => {
@@ -88,16 +88,16 @@ describe("translation error shadow portals", () => {
     })
 
     const { container, shadowWrapper } = renderInShadow(<ErrorButton error={error} />)
-    fireEvent.mouseEnter(container.querySelector("[data-slot='hover-card-trigger']")!)
+    fireEvent.mouseEnter(container.querySelector("[data-slot='popover-trigger']")!)
 
     await waitFor(() => {
-      expect(shadowWrapper.querySelector("[data-slot='hover-card-content']")).toBeTruthy()
+      expect(shadowWrapper.querySelector("[data-slot='popover-content']")).toBeTruthy()
     })
 
-    const hoverCard = shadowWrapper.querySelector("[data-slot='hover-card-content']")
+    const popup = shadowWrapper.querySelector("[data-slot='popover-content']")
 
-    expect(hoverCard).toHaveTextContent("translation.extensionContextInvalidated")
-    expect(hoverCard).not.toHaveTextContent("Extension context invalidated.")
-    expect(hoverCard).not.toHaveTextContent("Status Code")
+    expect(popup).toHaveTextContent("translation.extensionContextInvalidated")
+    expect(popup).not.toHaveTextContent("Extension context invalidated.")
+    expect(popup).not.toHaveTextContent("Status Code")
   })
 })
