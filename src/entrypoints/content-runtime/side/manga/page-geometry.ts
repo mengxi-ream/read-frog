@@ -151,6 +151,12 @@ export function sharedBox(boxes: readonly Box[]): Box | null {
   return width > 0 && height > 0 ? { left, top, width, height } : null
 }
 
+/** Whether `element` has a place on the page, be it seen there or not. */
+export function isLaidOut(element: Element): boolean {
+  if (typeof element.checkVisibility === "function") return element.checkVisibility()
+  return getComputedStyle(element).display !== "none"
+}
+
 /** Whether the reader sees `element`, wherever it is: a reader may keep its other pages hidden. */
 export function isShown(element: Element): boolean {
   if (!element.isConnected) return false

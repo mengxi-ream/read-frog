@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v165 would
  * silently change what v166 asserts.
  *
- * Delta from v165: the state of the built-in Sentence Analysis (with
- * Vocabulary), turned off and on Built-in AI's default model. The selection
- * toolbar's order is as it was: the schema's parse gives the action its place.
+ * Delta from v165: none. v165-to-v166 only turns Tensdaq providers into Custom
+ * Chat Complete ones, and no series here has one; its own test covers them.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -434,10 +433,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "deepseek-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -948,10 +943,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "google-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -1557,10 +1548,6 @@ export const testSeries: TestSeriesObject = {
             providerId: "read-frog-ai:claude-haiku-5-5",
             shortcut: "Alt+Shift+G",
           },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
-          },
           improveWriting: {
             enabled: true,
             providerId: "read-frog-ai:claude-haiku-5-5",
@@ -2078,10 +2065,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "google-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -2647,10 +2630,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "google-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,

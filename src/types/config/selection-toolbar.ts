@@ -120,7 +120,7 @@ export const selectionToolbarBuiltInActionsSchema = z.object({
     enabled: true,
     providerId: LEGACY_BUILT_IN_AI_PROVIDER_ID,
   })),
-  // For the same reason, for a config stored before v166. Off, as the action
+  // For the same reason, for a config stored before v167. Off, as the action
   // is until the reader turns it on.
   sentenceAnalysisWords: selectionToolbarBuiltInActionStateSchema.default(() => ({
     enabled: false,

@@ -165,11 +165,11 @@ setting the schema lets name anything (an action, a provider) lands as it is.
      built-in action or a default provider, the cloud keeps only what differs
      from the defaults, so `data` has this build's defaults under the cloud's
      values: a default provider's type is there too. A
-     conversion may go by the record's id, by a field that never changes once
-     the record is made (a provider's `provider` type), and by the old value.
-     Not by another field that can change: another device can change that
-     field and leave this one alone, and the same value would then read two
-     ways.
+     conversion may go by the record's id, by a provider's `provider` type,
+     and by the old value. No user changes a provider's type, but a migration
+     may have (see "Changing a provider's type"). Not by another field that
+     can change: another device can change that field and leave this one
+     alone, and the same value would then read two ways.
    - For a setting, the kind is `setting`, the field is `value`, and the
      conversion goes by the record's id, which is the setting's.
    - A conversion may give a built-in action or a default provider its
@@ -338,10 +338,10 @@ themselves moves too.
 A migration that moves providers off a model the provider shut down (like
 `v137-to-v138`) registers a read conversion for the `model` field, without
 `releasedAt`: a shut-down model must move whenever it was written. The new
-model goes by the old one and the provider's type, which never changes. A default provider's record in the cloud has no
-type of its own, as it equals the default, but the record the conversion
-gets has it (see `convert` under "What a migration that touches a synced
-value must do").
+model goes by the old one and the provider's type. A default provider's record
+in the cloud has no type of its own, as it equals the default, but the record
+the conversion gets has it (see `convert` under "What a migration that touches
+a synced value must do").
 
 The same migration drops the `providerOptions` that "apply recommended" saved
 for the removed model. That part cannot be a read conversion: whether a
@@ -354,6 +354,38 @@ recommendation for the model it goes to, so what each device sends hardly
 changes. The test that a device migrating the value pushes nothing covers
 the `model` field only.
 
+## Changing a provider's type
+
+A migration that gives a provider another type (`v165-to-v166` made `tensdaq`
+providers `openai-compatible` ones) writes nothing to the cloud, so the cloud's
+record keeps the old type for good, whatever the user changes in it later. It
+gets the new one only when an updated device sends the record whole.
+
+- **Register a read conversion for each field the migration rewrites**: the
+  type itself, and every other one (`model`, and `baseURL` where it was
+  empty). None has a `releasedAt`: this build cannot read the old type.
+- **A conversion sees the type the cloud has, so one provider can come as
+  either.** One written later for the new type (moving `openai-compatible`
+  providers off a model, say) has to take the old type too, or it misses the
+  providers that were moved.
+- **A field can be of the other type than the record.** The cloud merges field
+  by field. An updated device changes the model of a record that is still
+  `tensdaq`, so the conversion returns a value in the new form as it is. And
+  a device not updated changes the model of a record an updated one has sent
+  whole as `openai-compatible`, so the conversion knows an old model there by
+  its value. Left alone, no build could store that record.
+- **The two types must have the same fields, or the count needs work first.**
+  At the first count after the update, a field is new to the build when its
+  set for the record's type now (`fieldSetOf`) lacked it before. A field that
+  only the new type has was in that set, though this provider could not hold
+  it, so it would not count as new, and the device could send its own value
+  over the cloud's. `tensdaq` and `openai-compatible` had the same fields in
+  every build that synced.
+- **A device not updated keeps its provider.** Where the old type takes no
+  value of the new form (`use-custom-model` is on no list), it shows the
+  provider as "Available after update" once an updated device changes that
+  field, and goes on with what it has.
+
 ## Checklist
 
 - Does the migration change a synced part (see the list at the top)?
@@ -364,6 +396,7 @@ the `model` field only.
     pushes nothing (see "does not push what a migration changed"). For a
     model taken off the list, the test covers the `model` field (see "Moving
     providers off a removed model").
+- Does it give a provider another type? See "Changing a provider's type".
 - Does it decide from API keys, or anything else only this device has?
   Then it should not be a migration, unless nothing at run time can decide
   (rule 3 under "What a migration that touches a synced value must do").
