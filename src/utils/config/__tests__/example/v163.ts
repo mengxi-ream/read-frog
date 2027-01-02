@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v162 would
  * silently change what v163 asserts.
  *
- * Delta from v162: the state of the built-in Sentence Analysis (with
- * Vocabulary), turned off and on Built-in AI's default model. The selection
- * toolbar's order is as it was: the schema's parse gives the action its place.
+ * Delta from v162: `imageTranslation`, picture translation's switch in simple
+ * mode and where its buttons show, and its tool in `floatingButton.unpinned`.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -383,6 +382,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 700,
@@ -433,10 +433,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "deepseek-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -550,6 +546,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -890,6 +891,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -940,10 +942,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "google-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -1057,6 +1055,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -1406,6 +1409,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -1542,10 +1546,6 @@ export const testSeries: TestSeriesObject = {
             providerId: "read-frog-ai:claude-haiku-5-5",
             shortcut: "Alt+Shift+G",
           },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
-          },
           improveWriting: {
             enabled: true,
             providerId: "read-frog-ai:claude-haiku-5-5",
@@ -1667,6 +1667,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -2006,6 +2011,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -2056,10 +2062,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "google-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -2173,6 +2175,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,
@@ -2513,6 +2520,7 @@ export const testSeries: TestSeriesObject = {
         clickAction: "translate",
         locked: false,
         side: "right",
+        unpinned: ["imageTranslation"],
       },
       sideContent: {
         width: 420,
@@ -2618,10 +2626,6 @@ export const testSeries: TestSeriesObject = {
             enabled: true,
             providerId: "google-default",
             shortcut: "Alt+Shift+G",
-          },
-          sentenceAnalysisWords: {
-            enabled: false,
-            providerId: "read-frog-ai:claude-haiku-5-5",
           },
           improveWriting: {
             enabled: true,
@@ -2735,6 +2739,11 @@ export const testSeries: TestSeriesObject = {
       manga: {
         enabled: true,
         autoTranslatePatterns: [],
+      },
+      imageTranslation: {
+        enabled: true,
+        buttonsVisible: true,
+        buttonsHiddenPatterns: [],
       },
       siteIntros: {
         enabled: true,

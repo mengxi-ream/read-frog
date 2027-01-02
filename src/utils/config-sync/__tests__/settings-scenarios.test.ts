@@ -13,6 +13,7 @@ import { configSchema } from "@/types/config/config"
 import { migrate as migrateFallbackVoice } from "@/utils/config/migration-scripts/v144-to-v145"
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
 import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
+import { migrate as migratePictureTool } from "@/utils/config/migration-scripts/v162-to-v163"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_ACTION_IDS } from "@/utils/constants/custom-action"
@@ -987,6 +988,51 @@ describe("Built-in AI's Claude Sonnet 5.5, which v161 moves to 5.6", () => {
     expect(pushedKeys(a, since)).toEqual([])
     for (const device of [a, b]) {
       expect(device.config.builtInAi.models).toEqual({ "claude-sonnet-5-5": { reasoning: levels } })
+    }
+  })
+})
+
+describe("the Toolkit's tool for pictures, which v163 keeps off the column", () => {
+  const UNPINNED = "floatingButton.unpinned"
+  // The build before v163. No value here reaches another conversion.
+  const BEFORE_V163: SyncFormatContext = { ...DEFAULT_FORMAT_CONTEXT, conversions: [] }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migratePictureTool(config))
+    device.restart()
+  }
+
+  it("is unpinned on every device of a user who changed the pins before, and nothing is sent", async () => {
+    const a = new Device("A", cloud, { context: BEFORE_V163 })
+    const b = new Device("B", cloud, { context: BEFORE_V163 })
+    await set(a, UNPINNED, ["difficultWords"])
+    await settle(a, b)
+    const since = b.server().requests.length
+
+    update(b)
+    await b.sync()
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(settingOf(b.config, UNPINNED)).toEqual(["difficultWords", "imageTranslation"])
+
+    update(a)
+    const c = new Device("C", cloud)
+    await settle(a, b, c)
+    for (const device of [a, b, c]) {
+      expect(settingOf(device.config, UNPINNED)).toEqual(["difficultWords", "imageTranslation"])
+    }
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(cloudSetting(a, UNPINNED)).toEqual(["difficultWords"])
+  })
+
+  it("stays pinned for a user who pins it on this build", async () => {
+    clock.advance(400 * 24 * 60 * 60 * 1000)
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    await set(a, UNPINNED, ["difficultWords"])
+    await settle(a, b)
+    for (const device of [a, b]) {
+      expect(settingOf(device.config, UNPINNED)).toEqual(["difficultWords"])
     }
   })
 })

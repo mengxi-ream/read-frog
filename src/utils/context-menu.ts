@@ -1,3 +1,4 @@
+import type { ImageTranslationKind } from "@read-frog/api-contract"
 import type { Config } from "@/types/config/config"
 import type { FeatureTag } from "@/utils/features"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
@@ -8,6 +9,26 @@ export const MENU_ID_TRANSLATE = "read-frog-translate"
 export const MENU_ID_SELECTION_TRANSLATE = "read-frog-selection-translate"
 export const MENU_ID_SELECTION_READ_ALOUD = "read-frog-selection-read-aloud"
 export const MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX = "read-frog-selection-custom-action:"
+
+/** What the items on a picture need on in simple mode. They also go by the account. */
+export const PICTURE_CONTEXT_MENU_ITEM_FEATURES = [
+  "contextMenu",
+  "imageTranslation",
+] as const satisfies FeatureTag
+
+/** The items Read Frog adds to the right-click menu of a picture. */
+export const PICTURE_CONTEXT_MENU_ITEMS = [
+  {
+    id: "read-frog-picture-standard",
+    kind: "standard",
+    titleKey: "contextMenu.translatePictureStandard",
+  },
+  {
+    id: "read-frog-picture-advanced",
+    kind: "advanced",
+    titleKey: "contextMenu.translatePictureAdvanced",
+  },
+] as const satisfies readonly { id: string; kind: ImageTranslationKind; titleKey: string }[]
 
 export interface SelectionContextMenuItem {
   id: string
@@ -22,8 +43,8 @@ export type SelectionMenuAction =
   | { kind: "customAction"; actionId: string; selectionText: string }
 
 /**
- * What the item picked asks for, or null for the page's item and for a menu with no text: the
- * browser's text for the selection, trimmed.
+ * What the item picked asks for, or null for an item of the page's or a picture's, and for a menu
+ * with no text: the browser's text for the selection, trimmed.
  */
 export function getSelectionMenuAction(
   menuItemId: string | number,

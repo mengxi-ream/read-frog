@@ -7,7 +7,10 @@ import { classifyMangaError } from "./translate"
 
 const log = createLogger("background/manga/access")
 
-/** Every page of a manga site asks, so the server's answer is kept a while; a new session asks again. */
+/**
+ * Every page of a manga site asks, and every other page where picture translation may come up, so
+ * the server's answer is kept a while; a new session asks again.
+ */
 const ALLOWED_TTL_MS = 60 * 60_000
 /** A refusal, for less: someone let in since would find no button, whatever they reload. */
 const REFUSED_TTL_MS = 5 * 60_000
@@ -30,14 +33,15 @@ export async function keepMangaRefusal() {
  * Whether the server lets the account use manga translation: only then does anything of it show.
  * Where there is no asking, the reader being signed out or the API out of reach, the last answer
  * in this browser stands. So a reader whose session ended keeps the button, which asks them to log
- * in, and one the server never let in sees nothing.
+ * in, and one the server never let in sees nothing. `anyPage`: asked on whatever page pictures
+ * may be translated on, not only on manga sites, a refusal holds as long as a yes.
  */
-export async function getMangaAccess(fresh = false): Promise<boolean> {
+export async function getMangaAccess(fresh = false, anyPage = false): Promise<boolean> {
   const last = await readMangaAccess()
   if (!(await mayBeSignedIn())) return last?.allowed ?? false
   const session = await readApiSession()
   if (last && !fresh && last.session === session) {
-    const ttl = last.allowed ? ALLOWED_TTL_MS : REFUSED_TTL_MS
+    const ttl = last.allowed || anyPage ? ALLOWED_TTL_MS : REFUSED_TTL_MS
     if (Date.now() - last.askedAt < ttl) return last.allowed
   }
   try {

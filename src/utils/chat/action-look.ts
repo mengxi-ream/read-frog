@@ -1,14 +1,11 @@
 import type { DictionarySlot } from "@read-frog/layout-engine/presets"
 import type { ActionDefinition } from "./action-version"
 import { formatFieldRef } from "@read-frog/layout-engine/contract"
-import {
-  buildDictionaryLayout,
-  DEFAULT_LAYOUT,
-  DICTIONARY_SLOTS,
-} from "@read-frog/layout-engine/presets"
+import { DEFAULT_LAYOUT, DICTIONARY_SLOTS } from "@read-frog/layout-engine/presets"
 import { buildSentenceAnalysisWordsActionLayout } from "@/utils/constants/custom-action-templates"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 import {
+  buildDictionaryCard,
   buildImproveWritingActionLayout,
   buildSentenceAnalysisActionLayout,
 } from "@/utils/layout-host/slots"
@@ -38,9 +35,9 @@ const SLOT_ASSIGNMENT = /\bwhen "([^"]+)" -%\}\{%- assign (\w+) =/g
 /** The variable the dictionary card reads each slot into, as this version of it is written. */
 function slotVariables(): Map<string, DictionarySlot> {
   const layout =
-    buildDictionaryLayout({
-      slots: Object.fromEntries(DICTIONARY_SLOTS.map((slot) => [slot, `slot:${slot}`])),
-    }) ?? ""
+    buildDictionaryCard(
+      Object.fromEntries(DICTIONARY_SLOTS.map((slot) => [slot, `slot:${slot}`])),
+    ) ?? ""
   return new Map(
     [...layout.matchAll(SLOT_ASSIGNMENT)].map(([, id, variable]) => [
       variable!,
@@ -49,10 +46,53 @@ function slotVariables(): Map<string, DictionarySlot> {
   )
 }
 
+/** A card this version builds, but for what it says of the ways its texts run. */
+function withoutDirections(built: string): string {
+  return built
+    .replace(/<span dir="[^"]*">(.*?)<\/span>/g, "$1")
+    .replace(/ dir="[^"]*"/g, "")
+    // The style sheet: rules about direction, one to a line, then what is left in others.
+    .replace(/^.*:dir\(.*\n/gm, "")
+    .replace(/unicode-bidi:[a-z]+;|inset-inline-start:0;/g, "")
+    .replaceAll("-inline-start:", "-left:")
+}
+
+/** What the style sheets of the cards below say of it, each of them once. */
+const OLD_DIRECTION_STYLES = [
+  ".rf-sa-sentence:dir(rtl) .rf-t{background-position-x:100%}\n",
+  ".rf-sa-sentence:dir(rtl) .rf-bk>svg{transform:scaleX(-1)}\n",
+  "inset-inline-start:0;",
+]
+
+/**
+ * A card that layout-engine 0.13 or older built, which people have saved, but for what it says of
+ * that. It says no more than this, so any other direction in a card was set by hand.
+ */
+function withoutOldDirections(saved: string): string {
+  return OLD_DIRECTION_STYLES.reduce((card, style) => card.replace(style, ""), saved)
+    .replace(
+      /(<p class="rf-(?:sa-sentence|sa-translation|iw-src|iw-sum|iw-imp-t)") dir="auto"/g,
+      "$1",
+    )
+    .replaceAll("-inline-start:", "-left:")
+}
+
+/**
+ * Whether a layout is the card Read Frog builds, as this version does or as earlier ones did, and
+ * not one changed by hand.
+ */
+function isOwnCard(layout: string, built: string | null): boolean {
+  return (
+    built !== null &&
+    (layout === built || withoutOldDirections(layout) === withoutDirections(built))
+  )
+}
+
 /**
  * The part in each slot of the dictionary card, by its id; null for any other
  * layout, one the user changed by hand included. A card is Read Frog's own
- * only when building it from what it was read as gives the same text again.
+ * only when building it from what it was read as gives the same card again:
+ * see `isOwnCard`.
  */
 export function readCardSlots(layout: string | undefined): CardSlots | null {
   if (!layout) return null
@@ -62,7 +102,7 @@ export function readCardSlots(layout: string | undefined): CardSlots | null {
     const slot = variables.get(variable!)
     if (slot) slots[slot] = id!
   }
-  return buildDictionaryLayout({ slots }) === layout ? slots : null
+  return isOwnCard(layout, buildDictionaryCard(slots)) ? slots : null
 }
 
 /**
@@ -129,6 +169,23 @@ export const MARKED_CARDS = [
   buildImproveWritingActionLayout,
 ]
 
+/** Which of `MARKED_CARDS` an action has; -1 for none of them. */
+export function findMarkedCard({ layout, outputSchema }: Look): number {
+  const source = resolveActionLayout({ layout })
+  return MARKED_CARDS.findIndex((build) => isOwnCard(source, build(outputSchema)))
+}
+
+/**
+ * A card of Read Frog's own as this version builds it, so that one saved from an
+ * earlier version is equal to it. Any other layout is the user's, and stays as it is.
+ */
+export function currentLayout({ layout, outputSchema }: Look): string {
+  const source = resolveActionLayout({ layout })
+  const slots = readCardSlots(source)
+  const marked = MARKED_CARDS[findMarkedCard({ layout, outputSchema })]
+  return (slots ? buildDictionaryCard(slots) : marked?.(outputSchema)) ?? source
+}
+
 /**
  * Whether a card draws what a field of JSON holds (`isCardJsonField`: a card's
  * marks, a list of words), where another would show the user the JSON. One the
@@ -158,7 +215,7 @@ export function isSameLook(a: Look, b: Look): boolean {
         return id !== undefined && inBoth(id) ? id : ""
       }).join("|")
     }
-    const marked = MARKED_CARDS.findIndex((build) => build(outputSchema) === source)
+    const marked = findMarkedCard({ layout, outputSchema })
     return marked === -1 ? source : `marked-${marked}`
   }
   return lookOf(a) === lookOf(b)

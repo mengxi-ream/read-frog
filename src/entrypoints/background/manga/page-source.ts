@@ -28,6 +28,9 @@ export interface PreparedMangaPage {
   pages: number
 }
 
+/** A page that goes as one file. */
+export type PreparedImage = PreparedMangaPage & { page: { kind: "image" } }
+
 /** `isLayer`: see the `skipped` failure of utils/manga/protocol.ts. */
 export class MangaSkippedPageError extends Error {
   constructor(
@@ -53,13 +56,18 @@ async function sha256Hex(data: Uint8Array<ArrayBuffer>): Promise<string> {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-/** A canvas of white paper: a JPEG has no transparency, and see-through would come out black. */
-function paper(width: number, height: number) {
+/**
+ * A canvas of white paper: a JPEG has no transparency, and see-through would come out black.
+ * `behind`: the colours to lay a picture on, from the top down.
+ */
+function paper(width: number, height: number, behind: readonly string[] = []) {
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext("2d")
   if (!context) throw new MangaUnreadablePageError("No 2D context to draw the page on")
-  context.fillStyle = "#ffffff"
-  context.fillRect(0, 0, width, height)
+  for (const color of ["#ffffff", ...behind.toReversed()]) {
+    context.fillStyle = color
+    context.fillRect(0, 0, width, height)
+  }
   return { canvas, context }
 }
 
@@ -69,7 +77,10 @@ function paper(width: number, height: number) {
  * and another browser's encoder may make others: the readers of such a page may not share its
  * place in the cache. The boxes come back in its pixels, which the page scales to the picture.
  */
-async function toJpeg(picture: ImageBitmap | OffscreenCanvas): Promise<Uint8Array<ArrayBuffer>> {
+async function toJpeg(
+  picture: ImageBitmap | OffscreenCanvas,
+  behind?: readonly string[],
+): Promise<Uint8Array<ArrayBuffer>> {
   let scale = Math.min(
     1,
     MANGA_MAX_SIDE_PX / Math.max(picture.width, picture.height),
@@ -78,13 +89,47 @@ async function toJpeg(picture: ImageBitmap | OffscreenCanvas): Promise<Uint8Arra
   for (let attempt = 0; attempt < 6; attempt++) {
     const width = Math.max(1, Math.floor(picture.width * scale))
     const height = Math.max(1, Math.floor(picture.height * scale))
-    const { canvas, context } = paper(width, height)
+    const { canvas, context } = paper(width, height, behind)
     context.drawImage(picture, 0, 0, width, height)
     const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 })
     if (blob.size <= MANGA_MAX_IMAGE_BYTES) return new Uint8Array(await blob.arrayBuffer())
     scale *= Math.sqrt(MANGA_MAX_IMAGE_BYTES / blob.size) * 0.95
   }
   throw new MangaUnreadablePageError("The picture stays too large")
+}
+
+/** The picture at its own size on the colours behind it, as a PNG; null where that is too large. */
+async function toPng(
+  picture: ImageBitmap,
+  behind: readonly string[],
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (!isWithinLimits(picture)) return null
+  const { canvas, context } = paper(picture.width, picture.height, behind)
+  context.drawImage(picture, 0, 0)
+  const blob = await canvas.convertToBlob({ type: "image/png" })
+  return blob.size <= MANGA_MAX_IMAGE_BYTES ? new Uint8Array(await blob.arrayBuffer()) : null
+}
+
+/** Looked at in squares of this size, a large picture takes no memory of its own size again. */
+const SQUARE_PX = 1024
+
+/** Whether what is behind a picture shows through any of it. */
+function hasSeeThroughPixels(picture: ImageBitmap): boolean {
+  const context = new OffscreenCanvas(SQUARE_PX, SQUARE_PX).getContext("2d", {
+    willReadFrequently: true,
+  })
+  if (!context) return false
+  for (let top = 0; top < picture.height; top += SQUARE_PX) {
+    for (let left = 0; left < picture.width; left += SQUARE_PX) {
+      const width = Math.min(SQUARE_PX, picture.width - left)
+      const height = Math.min(SQUARE_PX, picture.height - top)
+      context.clearRect(0, 0, width, height)
+      context.drawImage(picture, -left, -top)
+      const { data } = context.getImageData(0, 0, width, height)
+      for (let alpha = 3; alpha < data.length; alpha += 4) if (data[alpha]! < 255) return true
+    }
+  }
+  return false
 }
 
 function readInfo(bytes: Uint8Array<ArrayBuffer>): MangaImageInfo {
@@ -98,7 +143,7 @@ async function decode(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
 }
 
 /** What a request for the picture in `bytes` carries. */
-async function asImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
+async function asImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedImage> {
   const { width, height } = readInfo(bytes)
   return {
     fingerprint: await sha256Hex(bytes),
@@ -156,24 +201,22 @@ function isAnother({ type, width, height }: MangaImageInfo, shown: MangaPictureS
   return Math.abs((width * shown.height) / (height * shown.width) - 1) > 0.05
 }
 
-async function prepareImage(
+/** Checks a picture's file before it is sent. `fits`: it isn't too large to go as it is. */
+async function checkImage(
   bytes: Uint8Array<ArrayBuffer>,
-  shown?: MangaPictureSize,
-): Promise<PreparedMangaPage> {
+  shown: MangaPictureSize | undefined,
+  mayBeNoPage: boolean,
+): Promise<{ info: MangaImageInfo; fits: boolean }> {
   // What a lazy reader shows until the page's own picture comes.
   if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder", true)
   const info = readInfo(bytes)
   if (shown && isAnother(info, shown)) throw new MangaImageFetchError(200)
   if (info.animated) throw new MangaSkippedPageError("animated", false)
-  checkSize(info)
-  if (await isInvisible(bytes, info)) throw new MangaSkippedPageError("invisible", true)
-  if (bytes.length <= MANGA_MAX_IMAGE_BYTES && isWithinLimits(info)) return await asImage(bytes)
-  const bitmap = await decode(bytes)
-  try {
-    return await asImage(await toJpeg(bitmap))
-  } finally {
-    bitmap.close()
+  if (mayBeNoPage) {
+    checkSize(info)
+    if (await isInvisible(bytes, info)) throw new MangaSkippedPageError("invisible", true)
   }
+  return { info, fits: bytes.length <= MANGA_MAX_IMAGE_BYTES && isWithinLimits(info) }
 }
 
 function isWholeNumber(value: number) {
@@ -238,17 +281,63 @@ async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPa
   }
 }
 
+/** The file of a picture in `tab`. */
+async function readFile(
+  source: Exclude<MangaSourceRequest, MangaCanvasSource>,
+  signal: AbortSignal,
+  tab?: Browser.tabs.Tab,
+): Promise<Uint8Array<ArrayBuffer>> {
+  return source.kind === "url"
+    ? await fetchMangaImage(source, tab, signal)
+    : base64ToBytes(source.base64)
+}
+
 /** Gets the picture of a page in `tab` and works out what a request for it carries. */
 export async function prepareMangaPage(
   source: MangaSourceRequest,
   signal: AbortSignal,
   tab?: Browser.tabs.Tab,
 ): Promise<PreparedMangaPage> {
-  if (source.kind === "url") {
-    return await prepareImage(await fetchMangaImage(source, tab, signal), source.shown)
+  if (source.kind === "canvas") return await prepareCanvas(source)
+  const bytes = await readFile(source, signal, tab)
+  const { fits } = await checkImage(bytes, source.shown, true)
+  if (fits) return await asImage(bytes)
+  const bitmap = await decode(bytes)
+  try {
+    return await asImage(await toJpeg(bitmap))
+  } finally {
+    bitmap.close()
   }
-  if (source.kind === "bytes") {
-    return await prepareImage(base64ToBytes(source.base64), source.shown)
+}
+
+/**
+ * The same for a picture the reader pointed at, which may be of any size. The server takes one with
+ * see-through parts to lie on white: it goes laid on the colours it has `behind` it on its page.
+ */
+export async function preparePicture(
+  source: Exclude<MangaSourceRequest, MangaCanvasSource>,
+  behind: readonly string[],
+  signal: AbortSignal,
+  tab?: Browser.tabs.Tab,
+): Promise<PreparedImage & { isSeeThrough: boolean }> {
+  const bytes = await readFile(source, signal, tab)
+  const { info, fits } = await checkImage(bytes, source.shown, false)
+  const asItIs = async () => ({ ...(await asImage(bytes)), isSeeThrough: false })
+  if (fits && info.type === "image/jpeg") return await asItIs()
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await decode(bytes)
+  } catch (error) {
+    // The server tells what is wrong with it.
+    if (fits) return await asItIs()
+    throw error
   }
-  return await prepareCanvas(source)
+  try {
+    const isSeeThrough = info.type !== "image/jpeg" && hasSeeThroughPixels(bitmap)
+    if (fits && !isSeeThrough) return await asItIs()
+    const file = (isSeeThrough && (await toPng(bitmap, behind))) || (await toJpeg(bitmap, behind))
+    return { ...(await asImage(file)), isSeeThrough }
+  } finally {
+    bitmap.close()
+  }
 }

@@ -1790,8 +1790,11 @@ export class PageTranslationManager implements IPageTranslationManager {
    * past the number cap, go back in (`restoreWipedTranslation`).
    */
   private isSelfInflictedRecord(record: MutationRecord): boolean {
-    // Wrapper classes/styles are set before insertion and data-read-frog-*
-    // labels are not observed, so attribute records are never self-caused.
+    // Wrapper classes are set before insertion and data-read-frog-* labels are
+    // not observed. Of our styles, a translation-only wrapper's `display` and
+    // `content-visibility` and a block translation's `line-height` are set after
+    // it. Such a record is taken for the site's, which finds nothing stale and
+    // nothing new to translate.
     if (record.type === "attributes") return false
     // In-place swaps/restores write the site's own text nodes (no wrapper
     // ancestor); classify by the exact value the extension last wrote.

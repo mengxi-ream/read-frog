@@ -1,4 +1,5 @@
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { getUiDirection } from "@/utils/i18n/direction"
 
 // WXT prepends `:host { all: initial !important }` inside each isolated UI.
 // These declarations must live after that reset to restore the zero-sized
@@ -19,6 +20,7 @@ export function insertShadowRootUIWrapperInto(container: HTMLElement, shadowHost
   shadowHost.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
 
   const wrapper = document.createElement("div")
+  wrapper.dir = getUiDirection()
   wrapper.className = `text-base antialiased font-sans text-foreground z-[2147483647] ${NOTRANSLATE_CLASS}`
   container.append(wrapper)
 
@@ -33,6 +35,17 @@ export function insertShadowRootUIWrapperInto(container: HTMLElement, shadowHost
 export function isBodyRendered(): boolean {
   const body = document.body
   return !!body && getComputedStyle(body).display !== "none"
+}
+
+/**
+ * For the `finalFocus` of what opens in `container`: whether closing it gives the focus back. In a
+ * closed shadow tree the component finds the focus on the host, and takes that for the reader's own
+ * move to somewhere else.
+ */
+export function isFocusOurs(container: Element): boolean {
+  const { activeElement, body } = document
+  const root = container.getRootNode()
+  return activeElement === body || (root instanceof ShadowRoot && activeElement === root.host)
 }
 
 /** Whether `node` is inside `container`, following shadow roots up to their hosts. */

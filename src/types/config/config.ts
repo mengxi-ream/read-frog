@@ -165,8 +165,25 @@ const mangaSchema = z
     enabled: z.boolean(),
     // The sites whose manga is to be translated as it opens, without a click on the button.
     autoTranslatePatterns: z.array(z.string()),
+    // The key that shows the originals while it is held, of manga pages and of pictures:
+    // getOriginalShortcut says what a missing and an empty one mean. Optional rather than
+    // defaulted, for the reason given on the speak feature's key.
+    originalShortcut: shortcutSchema.optional(),
   })
   .default({ enabled: true, autoTranslatePatterns: [] })
+
+// Picture translation. `.default()` lets a config stored before v163 parse in UI contexts that
+// load ahead of the background migration.
+const imageTranslationSchema = z
+  .object({
+    // Simple mode's switch: off, nothing of it shows anywhere.
+    enabled: z.boolean(),
+    // Whether the buttons show on a page's pictures, and the sites they don't show on. The other
+    // ways in stay.
+    buttonsVisible: z.boolean(),
+    buttonsHiddenPatterns: z.array(z.string()),
+  })
+  .default({ enabled: true, buttonsVisible: true, buttonsHiddenPatterns: [] })
 
 // Cards on certain websites that say what Read Frog can do there. `.default()` lets a config
 // stored before v137 parse in UI contexts that load ahead of the background migration.
@@ -348,6 +365,7 @@ export const configSchema = z.object({
   pdf: pdfSchema,
   fileTranslation: fileTranslationSchema,
   manga: mangaSchema,
+  imageTranslation: imageTranslationSchema,
   siteIntros: siteIntrosSchema,
   sidePanel: sidePanelSchema,
   chat: chatSchema,

@@ -436,7 +436,7 @@ A layout is HTML with Liquid (the liquidjs flavor of Shopify's template language
 - A field's value: \`{{ ["Field name"] }}\`. This bracket form works for any name, including spaces and non-Latin scripts; a plain ASCII name also works bare (\`{{ Word }}\`). A value is a string, a number for \`number\` fields, or nil while it is empty or hasn't arrived.
 - Show something only when a field has a value: \`{% if ["Field name"] %}…{% endif %}\`.
 - \`ctx.fields\`: every field in schema order, each with \`id\`, \`name\`, \`type\`, \`value\` and \`pending\` (true while streaming, before the model has started that field).
-- \`ctx.selection\`: the selected text. \`ctx.targetLanguage\`: the target language's English name. \`ctx.status\`: \`"streaming"\`, \`"done"\` or \`"error"\`.
+- \`ctx.selection\`: the selected text. \`ctx.targetLanguage\`: the target language's English name. \`ctx.targetDir\`: the way it runs, \`"ltr"\` or \`"rtl"\`. \`ctx.status\`: \`"streaming"\`, \`"done"\` or \`"error"\`.
 - \`ctx.sentenceAnalysisLabels\` is only for the built-in Sentence analysis card; ignore it.
 - \`{% assign name = … %}\` makes a local; never give a local a field's name, it would hide the field.
 
@@ -454,6 +454,7 @@ A layout is HTML with Liquid (the liquidjs flavor of Shopify's template language
 - Allowed: common text, heading, list and table elements (\`div\`, \`span\`, \`p\`, \`b\`, \`strong\`, \`em\`, \`mark\`, \`code\`, \`blockquote\`, \`ul\`, \`li\`, \`dl\`, \`table\`, \`h1\`–\`h6\`, \`section\`, \`ruby\`/\`rt\`, …), \`details\`/\`summary\`, \`button\`, \`a\`, \`img\`, and basic SVG (\`svg\`, \`path\`, \`circle\`, \`rect\`, \`line\`, gradients). Attributes: \`class\`, \`style\`, \`title\`, \`lang\`, \`dir\`, \`role\`, \`hidden\`, \`open\`, \`colspan\`/\`rowspan\`, sizes, SVG presentation attributes, and any \`data-*\` or \`aria-*\`.
 - Removed: scripts and event handlers (\`onclick\`…), forms and inputs (but the \`data-call-pick\` checkbox, see Functions), iframes, \`id\`s, and anything that loads a resource. \`<a href>\` must be http(s) (it opens in a new tab); \`<img src>\` must be a \`data:image/…\` URI.
 - There is no JavaScript. Interactivity comes from \`<details>\`, CSS (\`:hover\`) and the attributes below.
+- Text may run right to left (Arabic, Hebrew). A block with no \`dir\` of its own goes by its first letter, which is right for most text. Put \`dir="{{ ctx.targetDir }}"\` on text that is always in the target language, and in CSS say start and end, never left and right (\`margin-inline-start\`, \`text-align: start\`).
 - Whitespace between tags is text. Under \`white-space: pre-wrap\` every line break and indent in the markup shows up in the result, so trim it with \`{%-\` / \`-%}\` or keep that markup on one line, and put \`pre-wrap\` only on an element that holds a value directly.
 
 ### CSS

@@ -15,6 +15,7 @@ import { isAnnotationField } from "@/utils/layout-host/slots"
 import { applyActionDraft, describeAction } from "../action-draft"
 import { describeCard, isNamedIn, isSameLook, partsNotShown, readCardSlots } from "../action-look"
 import { toActionDefinition } from "../action-version"
+import savedCards from "./saved-cards.json"
 
 /** One of Read Frog's own actions, its parts named by the end of their texts' keys: "Term". */
 function builtIn(action: SelectionToolbarCustomAction): ActionDefinition {
@@ -312,6 +313,45 @@ describe("an action's card after a change of its parts", () => {
     expect(describeCard(changed)).toMatch(/then .*"Gender".*, each under its name/)
     // The same card, as far as the user can tell.
     expect(isSameLook(dictionary, changed)).toBe(true)
+  })
+
+  const OWN_CARDS = [
+    ["dictionary", dictionary],
+    ["sentenceAnalysis", sentenceAnalysis],
+    ["improveWriting", improveWriting],
+  ] as const
+
+  // As people have them saved: layout-engine 0.5 to 0.13 built them.
+  it.each(OWN_CARDS)(
+    "is known as Read Frog's own when an earlier version built it: %s",
+    (card, action) => {
+      const layout = savedCards[card]
+      const withNewPart = { parts: [{ name: "In plain words", description: "What it says." }] }
+      expect(isSameLook({ ...action, layout }, action)).toBe(true)
+      const changed = draft({ ...action, layout }, withNewPart)
+      expect(changed.layout).not.toBe(DEFAULT_LAYOUT)
+      expect(partsNotShown(changed)).toEqual([])
+    },
+  )
+
+  it.each([
+    ["a style", "font-weight:", "font-style:italic;font-weight:"],
+    ["a direction", "<p ", '<p dir="rtl" '],
+    ["a direction in a style", "font-weight:", "unicode-bidi:plaintext;font-weight:"],
+    ["a rule about direction", "</style>", ".mine:dir(rtl){margin:0}\n</style>"],
+    [
+      "a rule for what ours are for",
+      "</style>",
+      ".rf-sa-sentence:dir(rtl) .rf-t{color:red}\n</style>",
+    ],
+  ])("is the user's once they changed %s in it", (_, from, to) => {
+    for (const [card, action] of OWN_CARDS) {
+      for (const layout of [savedCards[card], action.layout!]) {
+        const byHand = layout.replace(from, to)
+        expect(byHand).not.toBe(layout)
+        expect(draft({ ...action, layout: byHand }, { name: "Another name" }).layout).toBe(byHand)
+      }
+    }
   })
 
   it("is a list once the marks it was made for are gone", () => {

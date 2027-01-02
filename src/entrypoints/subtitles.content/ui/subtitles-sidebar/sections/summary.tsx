@@ -1,3 +1,4 @@
+import { getLanguageDirection } from "@read-frog/definitions"
 import { IconFileTextAi } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
@@ -7,7 +8,7 @@ import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { MarkdownRenderer } from "@/components/markdown-renderer"
 import { Button } from "@/components/ui/base-ui/button"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
-import { configAtom } from "@/utils/atoms/config"
+import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { featureProviderRefAtom } from "@/utils/atoms/provider"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
@@ -23,7 +24,12 @@ import { StatusCard } from "./status-card"
 const SKELETON_LINE_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-10/12", "w-3/5"]
 
 function SummaryBody({ children }: { children: React.ReactNode }) {
-  return <div className="px-5 py-5">{children}</div>
+  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
+  return (
+    <div dir={getLanguageDirection(targetCode)} className="px-5 py-5">
+      {children}
+    </div>
+  )
 }
 
 function SummarySkeleton() {
@@ -101,36 +107,34 @@ export function SummarySection() {
   }
 
   if (provider.data && provider.data.status !== "ok") {
-    return (
-      match(provider.data)
-        .with({ status: "needsModel" }, () => (
-          <StatusCard
-            icon={<IconFileTextAi />}
-            title={i18n.t("subtitles.sidebar.summary.needsModel")}
+    return match(provider.data)
+      .with({ status: "needsModel" }, () => (
+        <StatusCard
+          icon={<IconFileTextAi />}
+          title={i18n.t("subtitles.sidebar.summary.needsModel")}
+        >
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            onClick={() =>
+              void sendMessage("openPage", {
+                url: browser.runtime.getURL(
+                  "/options.html#/api-providers?section=feature-providers",
+                ),
+                active: true,
+              })
+            }
           >
-            <Button
-              type="button"
-              variant="accent"
-              size="sm"
-              onClick={() =>
-                void sendMessage("openPage", {
-                  url: browser.runtime.getURL(
-                    "/options.html#/api-providers?section=feature-providers",
-                  ),
-                  active: true,
-                })
-              }
-            >
-              {i18n.t("subtitles.sidebar.summary.openSettings")}
-            </Button>
-          </StatusCard>
-        ))
-        // Already actionable; a settings link would point away from it.
-        .with({ status: "hostedUnavailable" }, ({ message }) => (
-          <StatusCard icon={<IconFileTextAi />} title={message} />
-        ))
-        .exhaustive()
-    )
+            {i18n.t("subtitles.sidebar.summary.openSettings")}
+          </Button>
+        </StatusCard>
+      ))
+      // Already actionable; a settings link would point away from it.
+      .with({ status: "hostedUnavailable" }, ({ message }) => (
+        <StatusCard icon={<IconFileTextAi />} title={message} />
+      ))
+      .exhaustive()
   }
 
   return match(query)

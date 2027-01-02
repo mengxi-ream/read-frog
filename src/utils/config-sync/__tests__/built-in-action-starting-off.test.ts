@@ -3,7 +3,7 @@ import type { RecordKind } from "../format"
 import type { Config } from "@/types/config/config"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
-import { migrate as migrateToV163 } from "@/utils/config/migration-scripts/v162-to-v163"
+import { migrate as migrateToV166 } from "@/utils/config/migration-scripts/v165-to-v166"
 import { buildFreshDefaultConfig, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   BUILT_IN_ACTION_KEYS,
@@ -209,7 +209,7 @@ describe("the update that brings the action", () => {
       before.selectionToolbar.order = before.selectionToolbar.order.filter(
         (id: string) => id !== WORDS,
       )
-      return migrateToV163(before)
+      return migrateToV166(before)
     })
     device.restart()
   }

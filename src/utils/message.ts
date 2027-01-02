@@ -1,4 +1,9 @@
-import type { VocabEvent, VocabJudgeBlock, VocabLang } from "@read-frog/api-contract"
+import type {
+  ImageTranslationKind,
+  VocabEvent,
+  VocabJudgeBlock,
+  VocabLang,
+} from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./difficult-words/frames"
 import type {
@@ -67,6 +72,7 @@ import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { ReadablePage } from "@/utils/html-to-markdown"
+import type { ImageTranslationPlan } from "@/utils/image-translation/protocol"
 import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
 import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
@@ -200,6 +206,7 @@ interface ProtocolMap {
   getOwnTabMangaState: () => MangaTabState
   setOwnTabMangaEnabled: (data: { enabled: boolean }) => MangaTabState
   undoOwnTabMangaAdaptation: () => void
+  startOwnTabPicturePicking: () => void
   toggleOwnTabPageTranslationDiagnostics: () => void
   // config
   getInitialConfig: () => Config | null
@@ -218,7 +225,7 @@ interface ProtocolMap {
   markSiteIntroOpened: (data: { introId: SiteIntroId }) => void
   // Manga translation (background/manga). The pages go over a port (utils/manga/protocol.ts).
   /** Whether the server lets the account use it (background/manga/access.ts). */
-  getMangaAccess: (data?: { fresh?: boolean }) => boolean
+  getMangaAccess: (data?: { fresh?: boolean; anyPage?: boolean }) => boolean
   /** The allowance, asked of the server. */
   fetchMangaUsage: () => MangaPrepareResult
   /** What the sender's tab remembers for its next page. */
@@ -239,6 +246,23 @@ interface ProtocolMap {
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState
   undoMangaAdaptation: () => void
+  // Picture translation (background/image-translation). A picture goes over a port
+  // (utils/image-translation/protocol.ts).
+  getImageTranslationPlan: (data: { fresh: boolean }) => ImageTranslationPlan | null
+  /**
+   * To a tab's top frame: an item of a picture's right-click menu was picked. `address` is all the
+   * menu says of the picture; the page knows which one was right-clicked. `inFrame`: it is in a
+   * frame, which no part of ours that translates pictures runs in.
+   */
+  translatePictureFromContextMenu: (data: {
+    kind: ImageTranslationKind
+    address: string
+    inFrame: boolean
+  }) => void
+  /** To a tab's top frame, from the popup: the reader picks a picture on the page. */
+  startPicturePicking: () => void
+  /** From a tab's page: whether manga translation is on in it, for the right-click menu. */
+  mangaPageChanged: (data: { on: boolean }) => void
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left

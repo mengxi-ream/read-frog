@@ -5,6 +5,7 @@ import { ActionShortcuts } from "./action-shortcuts"
 import { DifficultWordsShortcut } from "./difficult-words-shortcut"
 import { InputTranslationHotkey } from "./input-translation-hotkey"
 import { NodeTranslationHotkey } from "./node-translation-hotkey"
+import { OriginalShortcut } from "./original-shortcut"
 import { PageTranslationShortcut } from "./page-translation-shortcut"
 import { SelectionAnnotationModeShortcut } from "./selection-annotation-mode-shortcut"
 import { SelectionAnnotationShortcut } from "./selection-annotation-shortcut"
@@ -38,6 +39,7 @@ export function ShortcutsPage() {
         <SelectionAnnotationShortcut />
         <SelectionAnnotationModeShortcut />
         <SubtitlesToggleShortcut />
+        <OriginalShortcut />
         <NodeTranslationHotkey />
         <InputTranslationHotkey />
         <TranslationHubShortcut />

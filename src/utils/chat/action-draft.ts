@@ -4,7 +4,7 @@ import type { ActionDefinition } from "./action-version"
 import type { SelectionToolbarCustomActionOutputField } from "@/types/config/selection-toolbar"
 import { HostedAiOutputFieldSchema } from "@read-frog/api-contract"
 import { LAYOUT_RESERVED_FIELD_NAMES } from "@read-frog/layout-engine/contract"
-import { buildDictionaryLayout, DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
+import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import {
   createOutputSchemaField,
   CURATED_ICON_OPTIONS,
@@ -14,11 +14,12 @@ import {
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
-import { isAnnotationField, isCardJsonField } from "@/utils/layout-host/slots"
+import { buildDictionaryCard, isAnnotationField, isCardJsonField } from "@/utils/layout-host/slots"
 import {
   CARD_PLACES,
   describeCard,
   drawsJson,
+  findMarkedCard,
   isNamedIn,
   MARKED_CARDS,
   readCardSlots,
@@ -413,7 +414,7 @@ function buildCard(
     slots.set("contextTerm", marks.id)
     fields = putBack(fields, marks, history)
   }
-  const layout = buildDictionaryLayout({ slots: Object.fromEntries(slots) })
+  const layout = buildDictionaryCard(Object.fromEntries(slots))
   return layout === null ? null : { layout, fields }
 }
 
@@ -494,7 +495,7 @@ function changeLook(
   }
   // The marks of a text are drawn by a card made for them, which comes back with them.
   const marksAreBack = isList && back.some(isAnnotationField)
-  if (marksAreBack || MARKED_CARDS.some((build) => build(base.outputSchema) === layout)) {
+  if (marksAreBack || findMarkedCard(base) !== -1) {
     const marked = MARKED_CARDS.flatMap((build) => build(fields) ?? [])[0]
     return { layout: marked ?? DEFAULT_LAYOUT, fields }
   }

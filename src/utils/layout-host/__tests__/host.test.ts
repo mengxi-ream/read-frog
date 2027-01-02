@@ -18,6 +18,7 @@ describe("the custom action layout host", () => {
       "targetLanguage",
       "sentenceAnalysisLabels",
       "improveWritingLabels",
+      "targetDir",
       "status",
     ])
   })
@@ -122,7 +123,7 @@ describe("the custom action layout host", () => {
 
   it("exposes the answer by field name and the run in ctx", () => {
     const compiled = compileLayout(
-      '{{ ["the term"] }}|{{ ctx.selection }}|{{ ctx.targetLanguage }}|{{ ctx.status }}|{% for f in ctx.fields %}{{ f.id }}:{{ f.value }}:{{ f.pending }};{% endfor %}',
+      '{{ ["the term"] }}|{{ ctx.selection }}|{{ ctx.targetLanguage }}|{{ ctx.targetDir }}|{{ ctx.status }}|{% for f in ctx.fields %}{{ f.id }}:{{ f.value }}:{{ f.pending }};{% endfor %}',
     )
     if (!compiled.ok) throw compiled.error
 
@@ -135,13 +136,13 @@ describe("the custom action layout host", () => {
         ],
         value: { "the term": "blossom <b>" },
         selection: "blossoms",
-        targetCode: "zh-Hans",
+        targetCode: "ar",
         status: "streaming",
       }),
     )
 
     expect(html).toBe(
-      "blossom &lt;b&gt;|blossoms|Simplified Mandarin Chinese|streaming|t:blossom &lt;b&gt;:false;n::true;",
+      "blossom &lt;b&gt;|blossoms|Standard Arabic|rtl|streaming|t:blossom &lt;b&gt;:false;n::true;",
     )
   })
 

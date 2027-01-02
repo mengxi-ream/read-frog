@@ -19,6 +19,8 @@ contextMenu:
   translateSelection: '"%s" mətnini tərcümə et'
   readAloudSelection: '"%s" mətnini səsləndir'
   showOriginal: Orijinalı göstər
+  translatePictureStandard: "Şəkli tərcümə et (Standart)"
+  translatePictureAdvanced: "Şəkli tərcümə et (Təkmil)"
 sidePanel:
   tools:
     label: "Alətlər"
@@ -88,6 +90,7 @@ sidePanel:
     stop: "Dayandır"
     retry: "Yenidən cəhd et"
     stopped: "Bu cavabı dayandırdınız"
+    scrollLeft: "Sola sürüşdür"
     scrollRight: "Sağa sürüşdür"
     plusMenu: "Şəkillər və veb girişi"
     model: "Model"
@@ -624,6 +627,7 @@ options:
         languageDetection: Dilin aşkarlanması
         pdfTranslation: PDF tərcüməsi
         mangaTranslation: Manqa tərcüməsi
+        imageTranslation: Şəkil tərcüməsi
         chat: Söhbət
     sponsorCta: Sürətli və sərfəli süni intellekt əldə et
     sponsorCtaIfapi: READFROG kodu ilə +10% balans
@@ -1033,6 +1037,9 @@ options:
     subtitlesToggle:
       title: Subtitr tərcüməsi
       description: Tərcümə edilmiş video subtitrlərini aktiv və ya deaktiv edin.
+    original:
+      title: "Basılı saxlayanda orijinalı göstər"
+      description: "Basılı saxladığınız müddətdə tərcümə olunmuş manqa səhifələri və şəkillər orijinal görünür."
     nodeTranslation:
       title: Kursorla tərcümə
       description: Yalnız bir abzası tərcümə etmək üçün kursoru üzərinə gətirin və ya basıb saxlayın.
@@ -1137,6 +1144,7 @@ options:
         sidePanel: "Yan panel"
         difficultWords: "Çətin sözlər"
         translate: "Səhifəni tərcümə et"
+        imageTranslation: "Şəkil tərcümə et"
       pin: "Səhifəyə bərkit"
       unpin: "Səhifədən götür"
       keepOnScreen:
@@ -1850,6 +1858,14 @@ options:
       forceRetranslation:
         title: Həmişə yeni tərcümə istə
         description: Kursorla tərcümə keşdən istifadə etmir. Mətn artıq keşdə olsa belə yenidən tərcümə edir və keşdəki nəticəni əvəz edir.
+    pictures:
+      title: "Şəkillər"
+      buttons:
+        title: "Şəkillərdəki düymələr"
+        description: "Göstəricini şəklin üzərində saxlayın, onu tərcümə etmək üçün iki düymə çıxır."
+      hiddenSites:
+        title: "Düymələrin çıxmadığı saytlar"
+        description: "Düymələrin yanındakı × saytı bura əlavə edir."
     translationStyle:
       title: Tərcümənin görünüş üslubu
       description: Tərcümə nəticələrini orijinal mətndən fərqləndirmək üçün istədiyiniz üslubu təyin edin
@@ -2269,6 +2285,9 @@ options:
       manga:
         title: "Manqa tərcüməsi"
         description: "Manqa saytlarında manqa səhifələrindəki yazını tərcümə edir"
+      imageTranslation:
+        title: "Şəkil tərcüməsi"
+        description: "Veb səhifələrdəki şəkillərin içindəki yazını tərcümə edir"
       inputTranslation:
         title: "Daxil edilən mətnin tərcüməsi"
         description: "İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə və ya təyin etdiyiniz qısayolu basın"
@@ -3017,7 +3036,10 @@ manga:
     queued: "Növbədə · təxminən $1 san"
     failed: "Tərcümə olunmadı"
     retry: "Yenidən cəhd et"
-    holdToPeek: "Orijinalı görmək üçün basılı saxlayın"
+    original: "Orijinala bax"
+    translation: "Tərcüməyə qayıt"
+    orHold: "Və ya $1 düymələrini basılı saxlayın, buraxanda tərcümə qayıdır"
+    holdNextTime: "Növbəti dəfə $1 düymələrini basılı saxlayın, buraxanda tərcümə qayıdır"
     cancel: "Bu səhifəni tərcümə etmə"
     close: "Bağla"
     restore: "Bu səhifənin orijinalını göstər"
@@ -3027,15 +3049,15 @@ manga:
       description: "Daxil olanda pulsuz manqa tərcüməsi səhifələriniz olur."
     free:
       title: "Bu ayın pulsuz manqa tərcüməsi səhifələri bitdi"
-      description: "Pro-ya keçin, manqa dərhal tərcümə olunmağa davam etsin."
-      benefit1: "Ayda $1 manqa səhifəsi, pulsuz planda $2"
+      description: "Pro-ya keçin, tərcümə dərhal davam etsin."
+      benefit1: "Ayda $1 şəkil və manqa səhifəsi, pulsuz planda $2 manqa səhifəsi"
       benefit2: "Ayda təxminən 3 000 veb səhifə və təxminən 200 saat video subtitri"
       benefit3: "Limitsiz qeydlər və kart təkrarı"
       note: "Hər səhifə daxili süni intellektin həftəlik kvotasından da bir az istifadə edir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
     paid:
-      title: "Bu ayın manqa tərcüməsi səhifələri bitdi"
+      title: "Bu ayın şəkil və manqa tərcüməsi səhifələri bitdi"
     pro:
-      description: "Pro-da ayda $1 səhifə var, $2 tarixində yenilənir. Ultra-da ayda $3: keçin, manqa dərhal tərcümə olunmağa davam etsin."
+      description: "Pro-da ayda $1 səhifə var, $2 tarixində yenilənir. Ultra-da ayda $3: keçin, tərcümə dərhal davam etsin."
     ultra:
       description: "Ultra-da ayda $1 səhifə var, $2 tarixində yenilənir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
       ok: "Aydındır"
@@ -3043,7 +3065,7 @@ manga:
       title: "Qalan səhifələr bu şəkil üçün çatmır"
       description: "Qalan səhifə: $1. Bu uzun şəkil $2 səhifə sayılır."
     credit:
-      description: "Manqa tərcüməsi də bu kvotadan istifadə edir. Kvota yenilənəndə davam edə bilərsiniz."
+      description: "Şəkil və manqa tərcüməsi də bu kvotadan istifadə edir. Kvota yenilənəndə davam edə bilərsiniz."
   adapt:
     question: "Çərçivəyə alınan şəkillər manqa səhifələridir?"
     cost: "Siz oxuduqca səhifələr tərcümə olunur. Mətni olan hər şəkil ən azı 1 səhifə sayılır."
@@ -3068,8 +3090,8 @@ manga:
       title: "Manqa tərcüməsi indi əlçatan deyil"
       description: "Hələlik söndürüldü. Bir azdan yenidən açmağa çalışın."
   usage:
-    title: "Manqa tərcüməsi səhifələri"
-    description: "Manqa saytlarındakı manqa səhifələrini tərcümə edir, səhifə ilə sayılır"
+    title: "Şəkil və manqa tərcüməsi səhifələri"
+    description: "Həm veb səhifələrdəki şəkillər, həm də manqa səhifələri bunlardan istifadə edir, səhifə ilə sayılır"
     pools:
       free: "Pulsuz səhifələr"
       monthly: "Aylıq səhifələr"
@@ -3079,6 +3101,54 @@ manga:
     resetsOn: "$1 tarixində sıfırlanır"
     expiresOn: "$1 tarixində bitir"
     loadError: "Kvotanızı yükləmək mümkün olmadı. Daha sonra yenidən cəhd edin."
+imageTranslation:
+  kind:
+    standard:
+      name: "Standart"
+      short: "Standart"
+      does: "Tərcüməni mətnin yerinə yazır; üzərinə klikləyəndə orijinal görünür"
+      suits: "Qrafiklər, ekran şəkilləri və sənədlər üçün"
+    advanced:
+      name: "Təkmil"
+      short: "Təkmil"
+      does: "Bütün şəkli öz şrift və rəngləri ilə yenidən çəkir"
+      suits: "Qablaşdırma, afişa və menyular üçün"
+  working:
+    standard: "Tərcümə olunur…"
+    advanced: "Təkmil tərcümə, təxminən 10 san"
+  hideButtons: "Bu düymələri göstərmə"
+  cancel: "Ləğv et"
+  restore: "Orijinal şəklə qayıt"
+  close: "Bağla"
+  retry: "Yenidən cəhd et"
+  list: "Müqayisə"
+  closeList: "Siyahını bağla"
+  useStandard: "Standart tərcümə"
+  note:
+    nothing: "Bu şəkildə tərcümə olunacaq mətn yoxdur"
+    unsupported: "Bu növ şəkil tərcümə oluna bilmir"
+    refused: "Bu şəklin məzmunu tərcümə oluna bilmir"
+    unreadable: "Bu sayt genişlənmələrə şəkillərini oxumağa icazə vermir"
+    tooLong: "Bu şəkil təkmil tərcümə üçün çox uzundur"
+    failed: "Tərcümə olunmadı"
+  picking:
+    hint: "Tərcümə etmək üçün şəklə klikləyin"
+    stop: "Şəkil seçimini dayandır"
+  upgrade:
+    standard:
+      title: "Şəkil tərcüməsi üçün Pro lazımdır"
+      description: "Pro-ya keçin, bu şəkil dərhal tərcümə olunsun."
+    advanced:
+      title: "Təkmil tərcümə üçün Ultra lazımdır"
+      description: "Təkmil tərcümə bütün şəkli öz şrift və rəngləri ilə yenidən çəkir, ona görə qablaşdırma, afişa və menyular daha təbii görünür. Standart tərcümə Pro ilə gəlir."
+      descriptionForPro: "Təkmil tərcümə bütün şəkli öz şrift və rəngləri ilə yenidən çəkir, ona görə qablaşdırma, afişa və menyular daha təbii görünür. Standart tərcümədən indi istifadə edə bilərsiniz."
+    pages: "Ayda $1 şəkil və manqa səhifəsi"
+    alreadySubscribed: "Artıq abunəsiniz?"
+  toast:
+    buttonsHidden:
+      title: "Bu saytın şəkillərində daha düymə olmayacaq"
+      description: "Ayarların Veb səhifələr bölməsində yenidən aça bilərsiniz. Şəklə sağ klikləməklə yenə tərcümə edə bilərsiniz."
+    inFrame: "Bu şəkil səhifənin içindəki başqa bir səhifədədir, hələ tərcümə oluna bilmir"
 layoutCalls:
   save: "Saxla"
   saved: "Saxlanıldı"

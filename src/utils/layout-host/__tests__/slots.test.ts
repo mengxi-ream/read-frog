@@ -137,7 +137,7 @@ describe("buildDictionaryActionLayout", () => {
     )
 
     const layout = buildDictionaryActionLayout(schema)
-    expect(layout).toBe(buildDictionaryLayout({ slots: byId }))
+    expect(layout).toBe(buildDictionaryLayout({ slots: byId, targetDir: { ctxKey: "targetDir" } }))
     expect(layout).toContain("default-dictionary-term")
   })
 })
@@ -192,6 +192,7 @@ describe("buildSentenceAnalysisActionLayout", () => {
         },
         labels: { ctxKey: "sentenceAnalysisLabels" },
         source: { fieldId: "sentence-analysis-sentence" },
+        targetDir: { ctxKey: "targetDir" },
       }),
     )
   })
@@ -208,6 +209,7 @@ describe("buildSentenceAnalysisActionLayout", () => {
         },
         labels: { ctxKey: "sentenceAnalysisLabels" },
         source: { ctxKey: "selection" },
+        targetDir: { ctxKey: "targetDir" },
       }),
     )
   })
@@ -339,6 +341,7 @@ describe("buildImproveWritingActionLayout", () => {
         },
         labels: { ctxKey: "improveWritingLabels" },
         source: { fieldId: "improve-writing-original" },
+        targetDir: { ctxKey: "targetDir" },
       }),
     )
   })
@@ -356,6 +359,7 @@ describe("buildImproveWritingActionLayout", () => {
         },
         labels: { ctxKey: "improveWritingLabels" },
         source: { ctxKey: "selection" },
+        targetDir: { ctxKey: "targetDir" },
       }),
     )
   })

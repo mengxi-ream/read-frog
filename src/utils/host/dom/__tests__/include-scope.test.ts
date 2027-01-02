@@ -625,6 +625,37 @@ describe("includeSelectors whitelist", () => {
     expect(labeledChrome).toEqual([])
   })
 
+  // The Tailwind web app's Article preview card has no data-testid, and its
+  // title and description lack the whitespace-pre-wrap class of post text.
+  it("labels the title and description on X web app Article preview cards", () => {
+    setUrl("https://x.com/thedankoe")
+    document.body.innerHTML = `
+      <main>
+        <article class="flex flex-col gap-1">
+          <div class="x-middot-group"><div dir="auto" id="card-author">DAN KOE</div></div>
+          <div class="group/article-card isolate overflow-hidden">
+            <div class="bg-(--article-tone) text-white">
+              <div class="relative -mt-16">
+                <div class="flex flex-col p-4">
+                  <span class="text-subtext2 flex items-center" id="card-badge"><svg></svg>Article</span>
+                  <div dir="auto" class="text-headline1 font-bold line-clamp-3 font-article" id="card-title">How to build a personal brand as an introvert</div>
+                  <div dir="auto" class="text-body font-normal line-clamp-2 font-article" id="card-description">If you don’t start a personal brand, you will be left behind.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </main>
+    `
+
+    walkAndLabelElement(document.body, "w1", structuredClone(DEFAULT_CONFIG))
+
+    const unlabeled = ["card-title", "card-description"].filter((id) => !hasLabeledText(id))
+    expect(unlabeled).toEqual([])
+    const labeledChrome = ["card-author", "card-badge"].filter(hasLabeledText)
+    expect(labeledChrome).toEqual([])
+  })
+
   it("labels a logged-in X Article's title, body and author bio but not its byline", () => {
     setUrl("https://x.com/_philschmid/article/2125579472594223340")
     document.body.innerHTML = `

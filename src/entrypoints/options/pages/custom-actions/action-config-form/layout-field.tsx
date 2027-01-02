@@ -162,6 +162,7 @@ const CTX_LOOP_SNIPPET = `{% for f in ${LAYOUT_CTX_ROOT}.fields %}\n  {{ f.name 
 const CTX_SNIPPETS = [
   `{{ ${LAYOUT_CTX_ROOT}.selection }}`,
   `{{ ${LAYOUT_CTX_ROOT}.targetLanguage }}`,
+  `{{ ${LAYOUT_CTX_ROOT}.targetDir }}`,
   `{{ ${LAYOUT_CTX_ROOT}.status }}`,
 ]
 
