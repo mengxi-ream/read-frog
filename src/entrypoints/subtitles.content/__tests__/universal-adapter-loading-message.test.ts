@@ -49,6 +49,7 @@ describe("the AI subtitles loading message", () => {
       start: vi.fn<() => void>(),
       show: vi.fn<() => void>(),
       setState: vi.fn<(...args: unknown[]) => void>(),
+      reset: vi.fn<() => void>(),
     }
     ;(adapter as any).player.subtitlesScheduler = scheduler
     vi.spyOn((adapter as any).nativeCaptions, "hideNativeSubtitles").mockImplementation(() => {})

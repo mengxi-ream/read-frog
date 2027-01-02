@@ -1,12 +1,14 @@
 import type { YoutubeTimedText } from "../fetchers/youtube/types"
+import type { SubtitlesFragment } from "../types"
 import { describe, expect, it } from "vitest"
 import { MAX_CHARS_CJK } from "@/utils/constants/subtitles"
 import { detectFormat } from "../fetchers/youtube/format-detector"
 import { parseAnimatedSubtitles } from "../fetchers/youtube/parser/animated-parser"
 import { parseKaraokeSubtitles } from "../fetchers/youtube/parser/karaoke-parser"
-import { parseScrollingAsrSubtitles } from "../fetchers/youtube/parser/scrolling-asr-parser"
 import { parseStandardSubtitles } from "../fetchers/youtube/parser/standard-parser"
 import { parseStylizedKaraokeSubtitles } from "../fetchers/youtube/parser/stylized-karaoke-parser"
+import { cutByRules } from "../processor/caption-cutter"
+import { toCaptionWords } from "../processor/caption-words"
 import { optimizeSubtitles } from "../processor/optimizer"
 
 // Excerpts of real YouTube auto-captions (json3). Every seg after an event's
@@ -136,6 +138,12 @@ const CANTONESE_ASR_EVENTS: YoutubeTimedText[] = [
   { tStartMs: 11990, dDurationMs: 3610, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
 ]
 
+const rebalance = (fragments: SubtitlesFragment[], language: string) =>
+  optimizeSubtitles(
+    toCaptionWords(fragments).map(({ text, start, end }) => ({ text, start, end })),
+    language,
+  )
+
 describe("youTube Subtitle Parsers", () => {
   describe("format Detection", () => {
     it("should detect karaoke format (multiple wpWinPosId at same timestamp)", () => {
@@ -175,14 +183,6 @@ describe("youTube Subtitle Parsers", () => {
       ]
 
       expect(detectFormat(events)).toBe("karaoke-stylized")
-    })
-
-    it("should detect scrolling-asr format (wWinId + aAppend: 1)", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "Hello" }] },
-        { tStartMs: 2000, dDurationMs: 1000, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-      ]
-      expect(detectFormat(events)).toBe("scrolling-asr")
     })
 
     it("should default to standard format", () => {
@@ -541,311 +541,42 @@ describe("youTube Subtitle Parsers", () => {
     })
   })
 
-  describe("scrolling ASR Parser", () => {
-    it("should split at sentence boundary within event", () => {
-      // When sentence ends and more text follows in same event, split immediately
-      const events: YoutubeTimedText[] = [
-        {
-          tStartMs: 44840,
-          dDurationMs: 3000,
-          wWinId: 1,
-          segs: [
-            { utf8: "0°を超えた瞬間に" },
-            { utf8: "氷が溶け始める", tOffsetMs: 500 },
-            { utf8: "。", tOffsetMs: 800 },
-            { utf8: "今までの温度上昇", tOffsetMs: 1000 },
-            { utf8: "。", tOffsetMs: 1500 },
-          ],
-        },
-        { tStartMs: 55310, dDurationMs: 10, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
+  describe("auto-captions, cut into lines", () => {
+    const linesOf = (events: YoutubeTimedText[], language: string) =>
+      cutByRules(parseStandardSubtitles(events), language)
 
-      // Split at first sentence boundary when more text follows
-      expect(result).toHaveLength(2)
-      expect(result[0]!.text).toBe("0°を超えた瞬間に氷が溶け始める。")
-      expect(result[0]!.start).toBe(44840)
-      expect(result[1]!.text).toBe("今までの温度上昇。")
-      expect(result[1]!.end).toBe(55320) // separator end time for last fragment
-    })
+    it("gives each word the time it is said at, also where one event runs into the next", () => {
+      const words = parseStandardSubtitles(SPANISH_ASR_EVENTS).filter(({ text }) => text)
 
-    it("should merge text across events until separator", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 60039, dDurationMs: 3000, wWinId: 1, segs: [{ utf8: "例えば筋トレは" }] },
-        { tStartMs: 64670, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        { tStartMs: 64680, dDurationMs: 3240, wWinId: 1, segs: [{ utf8: "1" }] },
-        { tStartMs: 64910, dDurationMs: 3010, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        {
-          tStartMs: 64920,
-          dDurationMs: 3000,
-          wWinId: 1,
-          segs: [
-            { utf8: "日やっただけでは" },
-            { utf8: "変化がない", tOffsetMs: 500 },
-            { utf8: "。", tOffsetMs: 800 },
-          ],
-        },
-        { tStartMs: 75870, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events, "ja")
-
-      // Text accumulates across events, outputs at separator after sentence end
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("例えば筋トレは1日やっただけでは変化がない。")
-      expect(result[0]!.start).toBe(60039)
-    })
-
-    it("should use separator to update end time without splitting", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "テスト" }] },
-        { tStartMs: 2500, dDurationMs: 1500, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        {
-          tStartMs: 3000,
-          dDurationMs: 2000,
-          wWinId: 1,
-          segs: [{ utf8: "文章" }, { utf8: "。", tOffsetMs: 500 }],
-        },
-      ]
-      const result = parseScrollingAsrSubtitles(events, "ja")
-
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("テスト文章。")
-      expect(result[0]!.start).toBe(1000)
-      // The final segment remains visible through the event's advertised duration.
-      expect(result[0]!.end).toBe(5000)
-    })
-
-    it("should split on sentence boundary with separator events", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "First." }] },
-        { tStartMs: 3000, dDurationMs: 500, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        { tStartMs: 3500, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "Second." }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
-
-      expect(result).toHaveLength(2)
-      expect(result[0]!.text).toBe("First.")
-      expect(result[1]!.text).toBe("Second.")
-    })
-
-    it("keeps short ASR sentences visible for their full event duration", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 38000, dDurationMs: 0, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        { tStartMs: 39000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "So, I had" }] },
-        {
-          tStartMs: 41000,
-          dDurationMs: 2000,
-          wWinId: 1,
-          segs: [{ utf8: "nothing to do with it." }],
-        },
-        {
-          tStartMs: 43000,
-          dDurationMs: 2000,
-          wWinId: 1,
-          segs: [{ utf8: "And when did you join the Mirror?" }],
-        },
-      ]
-
-      const result = parseScrollingAsrSubtitles(events, "en")
-
-      expect(result).toEqual([
-        { text: "So, I had nothing to do with it.", start: 39000, end: 43000 },
-        { text: "And when did you join the Mirror?", start: 43000, end: 45000 },
-      ])
-      expect(result.some((fragment) => fragment.start <= 42000 && fragment.end > 42000)).toBe(true)
-      expect(result.some((fragment) => fragment.start <= 44000 && fragment.end > 44000)).toBe(true)
-
-      const displayed = optimizeSubtitles(result, "en")
-      expect(displayed).toEqual([
-        {
-          text: "So, I had nothing to do with it. And when did you join the Mirror?",
-          start: 39000,
-          end: 45000,
-        },
+      expect(words.slice(4, 8)).toEqual([
+        { text: "palabras", start: 13200, end: 13880 },
+        { text: "para", start: 13880, end: 14070 },
+        { text: "poderme", start: 14080, end: 14480 },
+        { text: "expresar", start: 14480, end: 15000 },
       ])
     })
 
-    it("uses the next segment offset when splitting within one ASR event", () => {
-      const events: YoutubeTimedText[] = [
+    it("puts spaces between the words of Korean and Spanish", () => {
+      expect(linesOf(KOREAN_ASR_EVENTS, "ko")).toEqual([
         {
-          tStartMs: 1000,
-          dDurationMs: 2000,
-          wWinId: 1,
-          segs: [{ utf8: "First." }, { utf8: "Second.", tOffsetMs: 1000 }],
+          text: "아, 여러분 오늘 평택 가기로 해",
+          start: 600,
+          end: 2690,
+          isContinued: true,
         },
-      ]
-
-      expect(parseScrollingAsrSubtitles(events, "en")).toEqual([
-        { text: "First.", start: 1000, end: 2000 },
-        { text: "Second.", start: 2000, end: 3000 },
+        { text: "가지고 지금 빨리 화장을 해 주겠습니다.", start: 2700, end: 6800 },
+        { text: "아, 힘들어. 제가 아침부터 진짜 일찍 일어났거든요.", start: 8000, end: 13755 },
+      ])
+      expect(linesOf(SPANISH_ASR_EVENTS, "es").map((line) => line.text)).toEqual([
+        "¿Cómo estáis? Digo las palabras para poderme expresar al mundo.",
       ])
     })
 
-    it("should add space when merging English text across events", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "being" }] },
-        { tStartMs: 3000, dDurationMs: 500, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        { tStartMs: 3500, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "honest." }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events, "en")
-
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("being honest.")
-    })
-
-    it("should add space across events for Korean, which puts spaces between words", () => {
-      const result = parseScrollingAsrSubtitles(KOREAN_ASR_EVENTS, "ko")
-
-      expect(result.map((f) => f.text)).toEqual([
-        "아,",
-        "여러분 오늘 평택 가기로 해 가지고 지금 빨리 화장을",
-        "해 주겠습니다.",
-        "아,",
-        "힘들어.",
-        "제가 아침부터 진짜 일찍 일어났거든요.",
+    it("puts none between the words of Cantonese", () => {
+      expect(linesOf(CANTONESE_ASR_EVENTS, "yue").map((line) => line.text)).toEqual([
+        "國加州有個快速約會研究，",
+        "一男一女坐底，鐘聲一響就開始傾。",
       ])
-    })
-
-    it("should add space across events for every spaced language, not only English", () => {
-      const result = parseScrollingAsrSubtitles(SPANISH_ASR_EVENTS, "es")
-
-      expect(result.map((f) => f.text)).toEqual([
-        "¿Cómo estáis?",
-        "Digo las palabras para poderme expresar al mundo.",
-      ])
-    })
-
-    it("should not add space across events for Cantonese", () => {
-      const result = parseScrollingAsrSubtitles(CANTONESE_ASR_EVENTS, "yue")
-
-      expect(result.map((f) => f.text)).toEqual([
-        "國加州有個快速約會研究，一男一女坐底，鐘聲一響就開始傾。",
-      ])
-    })
-
-    it("should not add space for languages written without spaces", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "です" }] },
-        { tStartMs: 3000, dDurationMs: 500, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        { tStartMs: 3500, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "ね。" }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events, "ja")
-
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("ですね。")
-    })
-
-    it("should fix overlap between fragments", () => {
-      // Test overlap: first fragment's last seg ends after second fragment starts
-      const events: YoutubeTimedText[] = [
-        {
-          tStartMs: 1000,
-          dDurationMs: 15000,
-          segs: [
-            { utf8: "First" },
-            { utf8: ".", tOffsetMs: 4500 }, // segStart = 5500, lastSegEnd = 5700
-          ],
-        },
-        { tStartMs: 5000, dDurationMs: 10000, segs: [{ utf8: "Second." }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
-
-      expect(result).toHaveLength(2)
-      expect(result[0]!.end).toBe(5000) // Fixed from 5700 to 5000
-      expect(result[1]!.start).toBe(5000)
-    })
-
-    it("should handle missing dDurationMs", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 0, segs: [{ utf8: "Hello." }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
-
-      expect(result).toHaveLength(1)
-      // end = tStartMs + ESTIMATED_WORD_DURATION_MS (200)
-      expect(result[0]!.end).toBe(1200)
-    })
-
-    it("should merge segs within event", () => {
-      const events: YoutubeTimedText[] = [
-        {
-          tStartMs: 1000,
-          dDurationMs: 3000,
-          segs: [{ utf8: "Hello " }, { utf8: "World" }],
-        },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
-
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("Hello World")
-    })
-
-    it("should skip events with empty segs", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, segs: [] },
-        { tStartMs: 3000, dDurationMs: 2000, segs: [{ utf8: "Valid" }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
-
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("Valid")
-    })
-
-    it("should skip events with only whitespace", () => {
-      const events: YoutubeTimedText[] = [
-        { tStartMs: 1000, dDurationMs: 2000, segs: [{ utf8: "   " }] },
-        { tStartMs: 3000, dDurationMs: 2000, segs: [{ utf8: "Valid" }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events)
-
-      expect(result).toHaveLength(1)
-      expect(result[0]!.text).toBe("Valid")
-    })
-
-    it("should split CJK lyrics at character limit when no punctuation", () => {
-      // Japanese lyrics without sentence-ending punctuation
-      // MAX_CHARS_CJK = 30, so text longer than 30 chars should trigger split
-      const events: YoutubeTimedText[] = [
-        {
-          tStartMs: 1280,
-          dDurationMs: 6190,
-          wWinId: 1,
-          segs: [
-            { utf8: "水溜り" }, // 3
-            { utf8: "映る", tOffsetMs: 1000 }, // 2 -> 5
-            { utf8: "光", tOffsetMs: 1919 }, // 1 -> 6
-            { utf8: "に", tOffsetMs: 2400 }, // 1 -> 7
-            { utf8: "鮮やか", tOffsetMs: 3400 }, // 3 -> 10
-            { utf8: "な", tOffsetMs: 3960 }, // 1 -> 11
-          ],
-        },
-        { tStartMs: 7470, dDurationMs: 9490, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-        {
-          tStartMs: 7480,
-          dDurationMs: 9470,
-          wWinId: 1,
-          segs: [
-            { utf8: "景色" }, // 2 -> 13
-            { utf8: "君", tOffsetMs: 1400 }, // 1 -> 14
-            { utf8: "笑えば", tOffsetMs: 2400 }, // 3 -> 17
-            { utf8: "ほら", tOffsetMs: 3520 }, // 2 -> 19
-            { utf8: "雨", tOffsetMs: 4440 }, // 1 -> 20
-            { utf8: "の", tOffsetMs: 5239 }, // 1 -> 21
-            { utf8: "れて", tOffsetMs: 6159 }, // 2 -> 23
-            { utf8: "虹", tOffsetMs: 6520 }, // 1 -> 24
-            { utf8: "が", tOffsetMs: 7159 }, // 1 -> 25
-            { utf8: "かかる", tOffsetMs: 8000 }, // 3 -> 28
-            { utf8: "ワン", tOffsetMs: 9000 }, // 2 -> 30 (triggers split)
-            { utf8: "ツー", tOffsetMs: 9400 }, // 2
-          ],
-        },
-        { tStartMs: 16950, dDurationMs: 5370, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-      ]
-      const result = parseScrollingAsrSubtitles(events, "ja")
-
-      // Should split when character count reaches 30
-      expect(result.length).toBeGreaterThan(1)
-      expect(result[0]!.text.length).toBeLessThanOrEqual(30)
     })
   })
 
@@ -968,7 +699,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "Hello", start: 0, end: 500 },
         { text: "world.", start: 500, end: 1000 },
       ]
-      const result = optimizeSubtitles(fragments, "en")
+      const result = rebalance(fragments, "en")
 
       expect(result).toHaveLength(1)
       expect(result[0]!.text).toBe("Hello world.")
@@ -987,7 +718,7 @@ describe("youTube Subtitle Parsers", () => {
           end: 2000,
         },
       ]
-      const result = optimizeSubtitles(fragments, "en")
+      const result = rebalance(fragments, "en")
 
       expect(result).toHaveLength(2)
       expect(result[0]!.text).toBe(
@@ -1006,7 +737,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "Let's ship now.", start: 1500, end: 2000 },
       ]
 
-      const result = optimizeSubtitles(fragments, "en")
+      const result = rebalance(fragments, "en")
 
       expect(result).toHaveLength(1)
       expect(result[0]!.text).toBe("I agree. It is true. We can do this. Let's ship now.")
@@ -1019,7 +750,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "马上出发。", start: 1000, end: 1500 },
       ]
 
-      const result = optimizeSubtitles(fragments, "zh")
+      const result = rebalance(fragments, "zh")
 
       expect(result).toHaveLength(1)
       expect(result[0]!.text).toBe("我们走吧。现在开始。马上出发。")
@@ -1036,7 +767,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "extra words.", start: 1000, end: 1500 },
       ]
 
-      const result = optimizeSubtitles(fragments, "en")
+      const result = rebalance(fragments, "en")
 
       expect(result).toHaveLength(2)
       expect(result[0]!.text.split(/\s+/).length).toBe(20)
@@ -1054,7 +785,7 @@ describe("youTube Subtitle Parsers", () => {
         },
       ]
 
-      const result = optimizeSubtitles(fragments, "fr")
+      const result = rebalance(fragments, "fr")
 
       expect(result).toHaveLength(2)
       expect(result[0]!.text.split(/\s+/).length).toBe(13)
@@ -1067,7 +798,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "ครับ", start: 500, end: 1000 },
       ]
 
-      const result = optimizeSubtitles(fragments, "th")
+      const result = rebalance(fragments, "th")
 
       // Both fragments are short (< 15 CJK min), should merge
       expect(result).toHaveLength(1)
@@ -1079,13 +810,13 @@ describe("youTube Subtitle Parsers", () => {
         { text: "First part", start: 0, end: 1000 },
         { text: "Second part", start: 2500, end: 3500 },
       ]
-      const result = optimizeSubtitles(fragments, "en")
+      const result = rebalance(fragments, "en")
 
       expect(result).toHaveLength(2)
     })
 
     it("should join Cantonese word-level fragments without spaces", () => {
-      const result = optimizeSubtitles(parseStandardSubtitles(CANTONESE_ASR_EVENTS), "yue")
+      const result = rebalance(parseStandardSubtitles(CANTONESE_ASR_EVENTS), "yue")
 
       expect(result.map((f) => f.text)).toEqual([
         "國加州有個快速約會研究，一男一女坐底，鐘聲一響就開始傾。",
@@ -1094,7 +825,7 @@ describe("youTube Subtitle Parsers", () => {
 
     it("should keep spaces between Korean words when joining word-level fragments", () => {
       // With AI segmentation on, YouTube ASR arrives one word per fragment.
-      const result = optimizeSubtitles(parseStandardSubtitles(KOREAN_ASR_EVENTS), "ko")
+      const result = rebalance(parseStandardSubtitles(KOREAN_ASR_EVENTS), "ko")
 
       expect(result.map((f) => f.text)).toEqual([
         "아,",
@@ -1112,7 +843,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "今日は", start: 0, end: 500 },
         { text: "晴れです。", start: 500, end: 1000 },
       ]
-      const result = optimizeSubtitles(fragments, "ja")
+      const result = rebalance(fragments, "ja")
 
       expect(result).toHaveLength(1)
       expect(result[0]!.text).toBe("今日は晴れです。")
@@ -1123,7 +854,7 @@ describe("youTube Subtitle Parsers", () => {
         { text: "你好", start: 0, end: 500 },
         { text: "很高兴认识你", start: 2000, end: 3000 }, // gap > 1000ms
       ]
-      const result = optimizeSubtitles(fragments, "zh")
+      const result = rebalance(fragments, "zh")
 
       expect(result).toHaveLength(2)
       expect(result[0]!.text).toBe("你好")
@@ -1131,7 +862,7 @@ describe("youTube Subtitle Parsers", () => {
     })
 
     it("should return empty array for empty input", () => {
-      const result = optimizeSubtitles([], "en")
+      const result = rebalance([], "en")
       expect(result).toEqual([])
     })
   })

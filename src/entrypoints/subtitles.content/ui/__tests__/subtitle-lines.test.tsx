@@ -4,12 +4,7 @@ import { act, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import {
-  currentSubtitleAtom,
-  currentTimeMsAtom,
-  sourceLanguageAtom,
-  sourceTrackAtom,
-} from "../../atoms"
+import { currentSubtitleAtom, sourceLanguageAtom } from "../../atoms"
 import { MainSubtitle, TranslationSubtitle } from "../subtitle-lines"
 
 const mockedAtoms = vi.hoisted(() => ({
@@ -116,9 +111,7 @@ describe("subtitle lines", () => {
 
   it("shows pending indicator when display cue has original but no translation", () => {
     const store = createStoreWithLanguage("en")
-    store.set(currentTimeMsAtom, 500)
-    store.set(currentSubtitleAtom, null)
-    store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
+    store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000 })
 
     const { container } = render(
       <Provider store={store}>
@@ -132,9 +125,7 @@ describe("subtitle lines", () => {
 
   it("fades translation in when the pending cue resolves", () => {
     const store = createStoreWithLanguage("en")
-    store.set(currentTimeMsAtom, 500)
-    store.set(currentSubtitleAtom, null)
-    store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
+    store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000 })
 
     const { container } = render(
       <Provider store={store}>
@@ -159,7 +150,6 @@ describe("subtitle lines", () => {
 
   it("does not fade translation in for an already translated cue", () => {
     const store = createStoreWithLanguage("en")
-    store.set(currentTimeMsAtom, 500)
     store.set(currentSubtitleAtom, {
       text: "Hello",
       start: 0,
@@ -183,9 +173,7 @@ describe("subtitle lines", () => {
       ...DEFAULT_CONFIG.videoSubtitles,
       style: { ...DEFAULT_CONFIG.videoSubtitles.style, blurTranslation: true },
     })
-    store.set(currentTimeMsAtom, 500)
-    store.set(currentSubtitleAtom, null)
-    store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
+    store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000 })
 
     const { container } = render(
       <Provider store={store}>

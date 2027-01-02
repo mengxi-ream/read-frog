@@ -1,9 +1,10 @@
+import type { CaptionLine } from "@/utils/subtitles/processor/caption-lines"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   adPlayingAtom,
   currentSubtitleAtom,
-  currentTimeMsAtom,
   noSubtitlesPromptAtom,
+  sourceTrackAtom,
   subtitlesStateAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -11,114 +12,201 @@ import {
 } from "../atoms"
 import { SubtitlesScheduler } from "../subtitles-scheduler"
 
-function createVideo(currentTime = 0) {
-  return {
-    currentTime,
-    addEventListener: vi.fn<(...args: any[]) => any>(),
-    removeEventListener: vi.fn<(...args: any[]) => any>(),
-  } as unknown as HTMLVideoElement
+class FakeVideo extends EventTarget {
+  currentTime = 0
+  readyState = 4
+
+  playTo(seconds: number) {
+    this.currentTime = seconds
+    this.dispatchEvent(new Event("timeupdate"))
+  }
+
+  seekTo(seconds: number) {
+    this.currentTime = seconds
+    this.dispatchEvent(new Event("seeking"))
+  }
 }
+
+const line = (text: string, start: number, end: number): CaptionLine => ({ text, start, end })
+
+function setUp(track: CaptionLine[], at = 0) {
+  const video = new FakeVideo()
+  video.currentTime = at
+  const scheduler = new SubtitlesScheduler({ videoElement: video as unknown as HTMLVideoElement })
+  scheduler.setTrack(track)
+  scheduler.start()
+  return { scheduler, video }
+}
+
+const shown = () => subtitlesStore.get(currentSubtitleAtom)
+const rows = () => subtitlesStore.get(sourceTrackAtom).map((row) => row.text)
+
+/** One sentence cut two ways; "hello" starts where "hello world" does. */
+const HELLO = line("hello", 0, 1000)
+const WORLD = line("world", 1000, 2000)
+const HELLO_WORLD = line("hello world", 0, 2000)
+const AFTER = line("after", 2000, 3000)
 
 describe("subtitles scheduler", () => {
   afterEach(() => {
     vi.useRealTimers()
     subtitlesStore.set(currentSubtitleAtom, null)
+    subtitlesStore.set(sourceTrackAtom, [])
+    subtitlesStore.set(translatedTrackAtom, [])
     subtitlesStore.set(subtitlesStateAtom, null)
-    subtitlesStore.set(currentTimeMsAtom, 0)
     subtitlesStore.set(adPlayingAtom, false)
     subtitlesStore.set(videoLoadingAtom, false)
     subtitlesStore.set(noSubtitlesPromptAtom, null)
   })
 
-  it("syncs currentTimeMsAtom on start without waiting for timeupdate", () => {
-    subtitlesStore.set(currentTimeMsAtom, 0)
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo(12.5) })
-    scheduler.start()
-    expect(subtitlesStore.get(currentTimeMsAtom)).toBe(12_500)
+  it("shows the line under way, and none between two", () => {
+    const { video } = setUp([HELLO, line("later", 1500, 2500)], 0.5)
+    expect(shown()?.text).toBe("hello")
+
+    video.playTo(1.2)
+    expect(shown()).toBeNull()
+    video.playTo(1.5)
+    expect(shown()?.text).toBe("later")
   })
 
-  it("publishes playback time while inactive, without resolving a cue", () => {
-    const video = createVideo(0)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.supplementSubtitles([{ text: "a", start: 0, end: 20_000, translation: "A" }])
-    const calls = (video.addEventListener as unknown as ReturnType<typeof vi.fn>).mock.calls as [
-      string,
-      () => void,
-    ][]
-    const onTimeUpdate = calls.find((call) => call[0] === "timeupdate")![1]
+  it("follows the video while subtitles are off, for the transcript", () => {
+    const { scheduler, video } = setUp([HELLO, WORLD])
+    scheduler.hide()
 
-    ;(video as unknown as { currentTime: number }).currentTime = 8
-    onTimeUpdate()
+    video.playTo(1.5)
 
-    // The transcript follows playback even when captions were never turned on;
-    // cue resolution stays gated so nothing reaches the player.
-    expect(subtitlesStore.get(currentTimeMsAtom)).toBe(8000)
-    expect(scheduler.isActive()).toBe(false)
-    expect(subtitlesStore.get(currentSubtitleAtom)).toBeNull()
+    expect(shown()?.text).toBe("world")
+  })
+
+  it("starts with what the transcript loaded before there was a player", () => {
+    subtitlesStore.set(sourceTrackAtom, [HELLO, WORLD])
+    const video = new FakeVideo()
+    const scheduler = new SubtitlesScheduler({
+      videoElement: video as unknown as HTMLVideoElement,
+    })
+
+    video.playTo(1.5)
+
+    expect(shown()?.text).toBe("world")
+    scheduler.stop()
+  })
+
+  it("keeps the line under way until it is over, then goes over to the new cut, list and all", () => {
+    const { scheduler, video } = setUp([HELLO_WORLD, AFTER], 0.5)
+
+    scheduler.setTrack([HELLO, WORLD, AFTER])
+    video.playTo(1.9)
+    expect(shown()?.text).toBe("hello world")
+    expect(rows()).toEqual(["hello world", "after"])
+
+    video.playTo(2)
+    expect(shown()?.text).toBe("after")
+    expect(rows()).toEqual(["hello", "world", "after"])
+  })
+
+  it("goes over to the new cut at once where the line under way is in it as it is", () => {
+    const { scheduler } = setUp([AFTER, line("one two", 3000, 5000)], 2.5)
+
+    scheduler.setTrack([AFTER, line("one", 3000, 4000), line("two", 4000, 5000)])
+
+    expect(shown()?.text).toBe("after")
+    expect(rows()).toEqual(["after", "one", "two"])
+  })
+
+  it("goes over to the new cut when the reader goes elsewhere", () => {
+    const { scheduler, video } = setUp([HELLO_WORLD, AFTER], 0.5)
+    scheduler.setTrack([HELLO, WORLD, AFTER])
+
+    video.seekTo(2.5)
+    expect(rows()).toEqual(["hello", "world", "after"])
+    video.seekTo(1.5)
+    expect(shown()?.text).toBe("world")
+  })
+
+  it("goes over at once to a cut the reader asked for, in the middle of a line", () => {
+    const { scheduler } = setUp([HELLO, WORLD, AFTER], 1.5)
+
+    scheduler.setTrack([HELLO_WORLD, AFTER], { now: true })
+
+    expect(shown()?.text).toBe("hello world")
+    expect(rows()).toEqual(["hello world", "after"])
+  })
+
+  it("has the new cut translated before it takes over, and the line under way with it", () => {
+    const { scheduler } = setUp([HELLO_WORLD, AFTER], 0.5)
+    expect(scheduler.getLinesToTranslate()).toEqual([HELLO_WORLD, AFTER])
+
+    scheduler.setTrack([HELLO, WORLD, AFTER])
+
+    expect(scheduler.getLinesToTranslate().map(({ text }) => text)).toEqual([
+      "hello world",
+      "hello",
+      "world",
+      "after",
+    ])
+  })
+
+  it("tells lines that start together apart when their translations come", () => {
+    const { scheduler } = setUp([HELLO_WORLD], 0.5)
+    scheduler.setTrack([HELLO, WORLD])
+
+    scheduler.supplementSubtitles([{ ...HELLO, translation: "你好" }])
+    expect(shown()?.translation).toBeUndefined()
+    scheduler.supplementSubtitles([{ ...HELLO_WORLD, translation: "你好世界" }])
+
+    expect(shown()?.translation).toBe("你好世界")
+  })
+
+  it("keeps translations through a cut and back", () => {
+    const { scheduler } = setUp([HELLO, WORLD], 0.5)
+    scheduler.supplementSubtitles([{ ...HELLO, translation: "你好" }])
+
+    scheduler.setTrack([HELLO_WORLD], { now: true })
+    expect(shown()?.translation).toBeUndefined()
+    scheduler.setTrack([HELLO, WORLD], { now: true })
+
+    expect(shown()?.translation).toBe("你好")
+  })
+
+  it("holds the line while an ad plays", () => {
+    const { video } = setUp([HELLO, WORLD], 0.5)
+
+    // The ad plays through the same element; its clock would drag the line along.
+    subtitlesStore.set(adPlayingAtom, true)
+    video.playTo(1.5)
+    expect(shown()?.text).toBe("hello")
+
+    subtitlesStore.set(adPlayingAtom, false)
+    video.playTo(1.5)
+    expect(shown()?.text).toBe("world")
+  })
+
+  it("resyncFromVideo refreshes the line from the live clock", () => {
+    const { scheduler, video } = setUp([HELLO, WORLD], 0.5)
+
+    video.currentTime = 1.5
+    scheduler.resyncFromVideo()
+
+    expect(shown()?.text).toBe("world")
   })
 
   it("reports the video loading while it swaps media, and loaded once it has", () => {
-    const video = createVideo(1)
-    new SubtitlesScheduler({ videoElement: video }).start()
-    const calls = (video.addEventListener as unknown as ReturnType<typeof vi.fn>).mock.calls as [
-      string,
-      () => void,
-    ][]
-    const on = (type: string) => calls.find((call) => call[0] === type)![1]
+    const { video } = setUp([HELLO])
     expect(subtitlesStore.get(videoLoadingAtom)).toBe(false)
 
-    Object.assign(video, { readyState: 0, currentTime: 0 })
-    on("emptied")()
+    video.readyState = 0
+    video.dispatchEvent(new Event("emptied"))
     expect(subtitlesStore.get(videoLoadingAtom)).toBe(true)
 
-    Object.assign(video, { readyState: 2 })
-    on("loadeddata")()
+    video.readyState = 2
+    video.dispatchEvent(new Event("loadeddata"))
     expect(subtitlesStore.get(videoLoadingAtom)).toBe(false)
-  })
-
-  it("holds the published time while an ad plays", () => {
-    const video = createVideo(0)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    const calls = (video.addEventListener as unknown as ReturnType<typeof vi.fn>).mock.calls as [
-      string,
-      () => void,
-    ][]
-    const onTimeUpdate = calls.find((call) => call[0] === "timeupdate")![1]
-    subtitlesStore.set(currentTimeMsAtom, 8000)
-
-    subtitlesStore.set(adPlayingAtom, true)
-    ;(video as unknown as { currentTime: number }).currentTime = 3
-    onTimeUpdate()
-
-    // The ad plays through the same element; its clock would drag the transcript along.
-    expect(subtitlesStore.get(currentTimeMsAtom)).toBe(8000)
-
-    subtitlesStore.set(adPlayingAtom, false)
-    onTimeUpdate()
-
-    expect(subtitlesStore.get(currentTimeMsAtom)).toBe(3000)
-    expect(scheduler.isActive()).toBe(false)
-  })
-
-  it("resyncFromVideo refreshes the active cue from the live clock", () => {
-    const video = createVideo(0.25)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.start()
-    scheduler.supplementSubtitles([
-      { text: "early", start: 0, end: 1000, translation: "早" },
-      { text: "later", start: 2000, end: 3000, translation: "晚" },
-    ])
-    expect(subtitlesStore.get(currentSubtitleAtom)?.text).toBe("early")
-
-    video.currentTime = 2.1
-    scheduler.resyncFromVideo()
-    expect(subtitlesStore.get(currentSubtitleAtom)?.text).toBe("later")
   })
 
   it("auto-hides error state after a delay", () => {
     vi.useFakeTimers()
 
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo() })
+    const { scheduler } = setUp([])
     scheduler.setState("error", { message: "boom" })
 
     expect(subtitlesStore.get(subtitlesStateAtom)?.state).toBe("error")
@@ -132,7 +220,7 @@ describe("subtitles scheduler", () => {
     let inUse = true
     subtitlesStore.set(noSubtitlesPromptAtom, { matches: () => inUse } as unknown as HTMLElement)
 
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo() })
+    const { scheduler } = setUp([])
     scheduler.setState("error", { message: "none", offersAiSubtitles: true })
 
     vi.advanceTimersByTime(15_000)
@@ -143,190 +231,64 @@ describe("subtitles scheduler", () => {
     expect(subtitlesStore.get(subtitlesStateAtom)).toBeNull()
   })
 
-  it("holds only translated cues via supplementSubtitles", () => {
-    const video = createVideo(0.25)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.start()
+  it("fills in the translation the line under way lacks", () => {
+    const { scheduler } = setUp([HELLO], 0.5)
 
-    scheduler.supplementSubtitles([
-      { text: "hello world", start: 0, end: 1000, translation: "你好世界" },
-    ])
+    scheduler.supplementSubtitles([{ ...HELLO, translation: "你好" }])
 
-    expect(subtitlesStore.get(currentSubtitleAtom)).toEqual({
-      text: "hello world",
-      start: 0,
-      end: 1000,
-      translation: "你好世界",
-    })
-  })
-
-  it("updates translation on an existing cue", () => {
-    const video = createVideo(0.25)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.start()
-
-    scheduler.supplementSubtitles([
-      { text: "hello world", start: 0, end: 1000, translation: "你好" },
-    ])
-    scheduler.supplementSubtitles([
-      { text: "hello world", start: 0, end: 1000, translation: "你好世界" },
-    ])
-
-    expect(subtitlesStore.get(currentSubtitleAtom)?.translation).toBe("你好世界")
-  })
-
-  it("reconcileTranslatedCuesAfterRecut drops cues that span into the window", () => {
-    const video = createVideo(1.2)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.start()
-
-    // start is before the window, but the cue overlaps [1000, 2000).
-    scheduler.supplementSubtitles([
-      { text: "span", start: 0, end: 1500, translation: "跨界" },
-      { text: "after", start: 2000, end: 3000, translation: "后" },
-    ])
-
-    expect(subtitlesStore.get(currentSubtitleAtom)?.text).toBe("span")
-
-    scheduler.reconcileTranslatedCuesAfterRecut(1000, 2000, [
-      { text: "recut", start: 1000, end: 2000 },
-    ])
-
-    // Spanning translation must not remain preferred over the recut source track.
-    expect(subtitlesStore.get(currentSubtitleAtom)).toBeNull()
-
-    video.currentTime = 2.1
-    ;(scheduler as any).updateSubtitles(2.1)
-    expect(subtitlesStore.get(currentSubtitleAtom)?.text).toBe("after")
-  })
-
-  it("reconcileTranslatedCuesAfterRecut keeps translations for unchanged identities", () => {
-    const video = createVideo(0.25)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.start()
-
-    scheduler.supplementSubtitles([
-      { text: "keep me", start: 0, end: 1000, translation: "保留" },
-      { text: "old cut", start: 1000, end: 2000, translation: "旧" },
-    ])
-
-    scheduler.reconcileTranslatedCuesAfterRecut(0, 2000, [
-      { text: "keep me", start: 0, end: 1000 },
-      { text: "new cut", start: 1000, end: 2000 },
-    ])
-
-    expect(subtitlesStore.get(currentSubtitleAtom)).toEqual({
-      text: "keep me",
-      start: 0,
-      end: 1000,
-      translation: "保留",
-    })
-
-    video.currentTime = 1.2
-    ;(scheduler as any).updateSubtitles(1.2)
-    // Recut line must not keep the old translation under a changed identity.
-    expect(subtitlesStore.get(currentSubtitleAtom)).toBeNull()
+    expect(shown()?.translation).toBe("你好")
   })
 
   it("keeps the better translation: the provider's over a machine one", () => {
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo(5) })
-    scheduler.start()
-    const cue = { text: "hello", start: 0, end: 1000 }
+    const { scheduler } = setUp([HELLO], 5)
+    const machine = { ...HELLO, translation: "机翻", placeholder: "machine" as const }
 
-    scheduler.supplementSubtitles([{ ...cue, translation: "机翻", placeholder: "machine" }])
-    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([
-      { ...cue, translation: "机翻", placeholder: "machine" },
-    ])
+    scheduler.supplementSubtitles([machine])
+    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([machine])
 
-    scheduler.supplementSubtitles([{ ...cue, translation: "你好" }])
-    scheduler.supplementSubtitles([{ ...cue, translation: "机翻", placeholder: "machine" }])
-    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([{ ...cue, translation: "你好" }])
+    scheduler.supplementSubtitles([{ ...HELLO, translation: "你好" }])
+    scheduler.supplementSubtitles([machine])
+    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([{ ...HELLO, translation: "你好" }])
   })
 
-  it("plays a cue out with its machine translation when the AI's lands while it shows", () => {
-    const video = createVideo(2.5)
-    const scheduler = new SubtitlesScheduler({ videoElement: video })
-    scheduler.start()
-    const cue = { text: "hello", start: 2000, end: 3000 }
-
-    scheduler.supplementSubtitles([{ ...cue, translation: "机翻", placeholder: "machine" }])
-    // An earlier cue lands with it, moving the shown one along the list.
-    scheduler.supplementSubtitles([
-      { text: "before", start: 0, end: 1000, translation: "之前" },
-      { ...cue, translation: "你好" },
-    ])
-
-    expect(subtitlesStore.get(currentSubtitleAtom)?.translation).toBe("机翻")
-    // The transcript has the AI's at once.
-    expect(
-      subtitlesStore.get(translatedTrackAtom).find((fragment) => fragment.start === 2000),
-    ).toEqual({ ...cue, translation: "你好" })
-
-    // Shown again, it shows the AI's.
-    ;(scheduler as any).updateSubtitles(4)
-    ;(scheduler as any).updateSubtitles(2.5)
-    expect(subtitlesStore.get(currentSubtitleAtom)?.translation).toBe("你好")
-  })
-
-  it("switches a recut cue on screen at once", () => {
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo(0.5) })
-    scheduler.start()
+  it("plays a line out with its machine translation, in the list too, when the AI's comes", () => {
+    const { scheduler, video } = setUp([HELLO, WORLD], 0.5)
+    const translations = () =>
+      subtitlesStore.get(translatedTrackAtom).map(({ translation }) => translation)
+    scheduler.supplementSubtitles([{ ...HELLO, translation: "机翻", placeholder: "machine" }])
 
     scheduler.supplementSubtitles([
-      { text: "hello world", start: 0, end: 2000, translation: "机翻", placeholder: "machine" },
+      { ...HELLO, translation: "你好" },
+      { ...WORLD, translation: "世界" },
     ])
-    scheduler.reconcileTranslatedCuesAfterRecut(0, 2000, [
-      { text: "hello", start: 0, end: 1000 },
-      { text: "world", start: 1000, end: 2000 },
-    ])
-    scheduler.supplementSubtitles([{ text: "hello", start: 0, end: 1000, translation: "你好" }])
+    expect(shown()?.translation).toBe("机翻")
+    expect(translations()).toEqual(["机翻", "世界"])
 
-    expect(subtitlesStore.get(currentSubtitleAtom)).toEqual({
-      text: "hello",
-      start: 0,
-      end: 1000,
-      translation: "你好",
-    })
-  })
-
-  it("keeps a machine translation marked as one through a recut that keeps its cue", () => {
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo(5) })
-    scheduler.start()
-    const cue = { text: "keep me", start: 0, end: 1000 }
-
-    scheduler.supplementSubtitles([{ ...cue, translation: "机翻", placeholder: "machine" }])
-    scheduler.reconcileTranslatedCuesAfterRecut(0, 2000, [
-      cue,
-      { text: "new cut", start: 1000, end: 2000 },
-    ])
-
-    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([
-      { ...cue, translation: "机翻", placeholder: "machine" },
-    ])
+    video.playTo(1)
+    expect(translations()).toEqual(["你好", "世界"])
+    video.seekTo(0.5)
+    expect(shown()?.translation).toBe("你好")
   })
 
   it("takes every machine translation down, the one on screen included", () => {
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo(0.5) })
-    scheduler.start()
+    const { scheduler } = setUp([HELLO, WORLD, AFTER], 0.5)
     scheduler.supplementSubtitles([
-      { text: "a", start: 0, end: 1000, translation: "机翻 a", placeholder: "machine" },
-      { text: "b", start: 1000, end: 2000, translation: "乙" },
-      { text: "c", start: 2000, end: 3000, translation: "机翻 c", placeholder: "machine" },
+      { ...HELLO, translation: "机翻", placeholder: "machine" },
+      { ...WORLD, translation: "世界" },
+      { ...AFTER, translation: "机翻", placeholder: "machine" },
     ])
-    expect(subtitlesStore.get(currentSubtitleAtom)?.translation).toBe("机翻 a")
+    expect(shown()?.translation).toBe("机翻")
 
     scheduler.removeMachineTranslations()
 
-    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([
-      { text: "b", start: 1000, end: 2000, translation: "乙" },
-    ])
-    expect(subtitlesStore.get(currentSubtitleAtom)).toBeNull()
+    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([{ ...WORLD, translation: "世界" }])
+    expect(shown()?.translation).toBeUndefined()
   })
 
   it("keeps an error that holds translation up", () => {
     vi.useFakeTimers()
 
-    const scheduler = new SubtitlesScheduler({ videoElement: createVideo() })
+    const { scheduler } = setUp([])
     scheduler.setState("error", { message: "Insufficient Balance", persistent: true })
     vi.advanceTimersByTime(60_000)
 

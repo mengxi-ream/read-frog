@@ -2,7 +2,7 @@
 import { act, fireEvent, render } from "@testing-library/react"
 import { Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { currentTimeMsAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
+import { currentSubtitleAtom, subtitlesStore } from "../../atoms"
 import { lookUpAtom, wordLookupAtom } from "../atoms"
 import { SubtitleWordTokens } from "../subtitle-word-tokens"
 
@@ -13,8 +13,7 @@ vi.mock("@/utils/atoms/config", async () => {
 })
 
 function renderLine(text = "You can see the blood run.") {
-  subtitlesStore.set(sourceTrackAtom, [{ text, start: 0, end: 5000 }])
-  subtitlesStore.set(currentTimeMsAtom, 1000)
+  subtitlesStore.set(currentSubtitleAtom, { text, start: 0, end: 5000 })
   const { container } = render(
     <Provider store={subtitlesStore}>
       <SubtitleWordTokens />
@@ -27,7 +26,7 @@ describe("SubtitleWordTokens", () => {
   afterEach(() => {
     window.getSelection()?.removeAllRanges()
     subtitlesStore.set(lookUpAtom, null)
-    subtitlesStore.set(sourceTrackAtom, [])
+    subtitlesStore.set(currentSubtitleAtom, null)
   })
 
   it("leaves a click that ends a text selection to the selection toolbar", () => {
@@ -50,11 +49,11 @@ describe("SubtitleWordTokens", () => {
     window.getSelection()!.addRange(range)
 
     act(() => {
-      subtitlesStore.set(sourceTrackAtom, [
-        { text: "You can see the blood run.", start: 0, end: 2000 },
-        { text: "We may go to the park now.", start: 2000, end: 5000 },
-      ])
-      subtitlesStore.set(currentTimeMsAtom, 3000)
+      subtitlesStore.set(currentSubtitleAtom, {
+        text: "We may go to the park now.",
+        start: 2000,
+        end: 5000,
+      })
     })
 
     // Cleared, not just collapsed: clearing is what fires the selectionchange the toolbar closes on.

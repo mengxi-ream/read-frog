@@ -1,94 +1,113 @@
-// @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import * as configStorage from "@/utils/config/storage"
-import { YoutubeSubtitlesFetcher } from "@/utils/subtitles/fetchers/youtube"
+import type { Config } from "@/types/config/config"
+import type { SubtitlesSentenceCut } from "@/types/config/subtitles"
+import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { storage } from "#imports"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { askAiForSentences } from "@/utils/subtitles/processor/ai-segmentation"
 import { SourceSubtitlesCache } from "../source-subtitles-cache"
 
-const PLAYER_DATA = {
-  videoId: "test123",
-  captionTracks: [
-    {
-      baseUrl: "https://www.youtube.com/api/timedtext?v=test123&lang=en&kind=asr",
-      languageCode: "en",
-      kind: "asr",
-      vssId: "a.en",
-    },
-  ],
-  audioCaptionTracks: [],
-  device: null,
-  cver: null,
-  playerState: 1,
-  selectedTrackLanguageCode: "en",
-  selectedTrackVssId: "a.en",
-  defaultCaptionTrackIndex: null,
-  cachedTimedtextUrl: null,
-}
-const EVENTS = [
+vi.mock("@/utils/subtitles/processor/ai-segmentation", () => ({
+  askAiForSentences: vi.fn<typeof askAiForSentences>(),
+}))
+
+// One sentence of 24 words: two short lines, or a whole one.
+const LONG_SENTENCE: SubtitlesFragment[] = [
   {
-    tStartMs: 0,
-    dDurationMs: 4000,
-    wWinId: 1,
-    segs: [{ utf8: "so" }, { utf8: " here", tOffsetMs: 400 }, { utf8: " we", tOffsetMs: 800 }],
+    text: "As much as we use LRO data to study areas we can't see from Earth,",
+    start: 0,
+    end: 5000,
   },
-  { tStartMs: 1990, dDurationMs: 2010, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-  {
-    tStartMs: 2000,
-    dDurationMs: 4000,
-    wWinId: 1,
-    segs: [{ utf8: "go" }, { utf8: " again", tOffsetMs: 400 }],
-  },
+  { text: "we also probe familiar ground on the near side.", start: 5000, end: 9000 },
 ]
 
-function setSwitch(aiSegmentation: boolean) {
-  vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
-    videoSubtitles: { aiSegmentation },
-  } as any)
+async function setSentenceCut(sentenceCut: SubtitlesSentenceCut) {
+  await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, {
+    ...DEFAULT_CONFIG,
+    videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, sentenceCut },
+  })
 }
 
-describe("SourceSubtitlesCache on YouTube auto captions", () => {
-  beforeEach(() => {
-    Object.defineProperty(window, "location", {
-      value: {
-        href: "https://www.youtube.com/watch?v=test123",
-        search: "?v=test123",
-        origin: "https://www.youtube.com",
-        pathname: "/watch",
-        hostname: "www.youtube.com",
-      },
-      writable: true,
-    })
+function setUp({ fragments = LONG_SENTENCE, preSegmented = false } = {}) {
+  const fetcher = {
+    fetch: async () => fragments,
+    cleanup: () => {},
+    shouldUseSameTrack: async () => true,
+    getSourceLanguage: () => "en",
+    hasAvailableSubtitles: async () => true,
+    isPreSegmented: () => preSegmented,
+  }
+  const cache = new SourceSubtitlesCache({
+    config: { getVideoId: () => "video" } as any,
+    getFetcher: () => fetcher,
+  })
+  const onLinesChange = vi.fn<NonNullable<typeof cache.onLinesChange>>()
+  cache.onLinesChange = onLinesChange
+  return { cache, onLinesChange }
+}
+
+describe("SourceSubtitlesCache", () => {
+  afterEach(async () => {
+    vi.clearAllMocks()
+    await storage.removeItem(`local:${CONFIG_STORAGE_KEY}`)
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
+  it("cuts the track the way the reader chose, and anew as they change it", async () => {
+    await setSentenceCut("whole")
+    const { cache, onLinesChange } = setUp()
+    await cache.getOrLoadSourceSubtitles()
+    expect(cache.lines).toHaveLength(1)
+
+    await setSentenceCut("short")
+    await vi.waitFor(() => expect(onLinesChange).toHaveBeenCalledExactlyOnceWith({ isAsked: true }))
+    expect(cache.lines).toHaveLength(2)
+
+    cache.clearSourceCache()
+    await setSentenceCut("whole")
+    expect(onLinesChange).toHaveBeenCalledOnce()
   })
 
-  it.each([
-    ["", false],
-    [" and an export has parsed them for it", true],
-  ])("reloads them once the AI segmentation switch has changed%s", async (_name, exported) => {
-    const fetcher = new YoutubeSubtitlesFetcher()
-    vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
-      success: true,
-      data: PLAYER_DATA,
+  it("gives the summary the same lines whichever cut is on", async () => {
+    await setSentenceCut("whole")
+    const { cache } = setUp()
+    await cache.getOrLoadSourceSubtitles()
+    const before = cache.linesByRules
+
+    await setSentenceCut("short")
+    await vi.waitFor(() => expect(cache.lines).toHaveLength(2))
+
+    expect(cache.linesByRules).toEqual(before)
+  })
+
+  it("shows nothing of an answer that comes once its track is gone", async () => {
+    const words = "no marks at all in this one and it goes on".split(" ")
+    const { cache, onLinesChange } = setUp({
+      fragments: words.map((text, i) => ({ text, start: i * 500, end: i * 500 + 500 })),
     })
-    const download = vi.spyOn(fetcher as any, "fetchWithRetry").mockResolvedValue(EVENTS)
-    const cache = new SourceSubtitlesCache({
-      config: { getVideoId: () => "test123" } as any,
-      getFetcher: () => fetcher,
-    })
-    const load = async () =>
-      (await cache.getOrLoadSourceSubtitles()).map((fragment) => fragment.text).filter(Boolean)
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof askAiForSentences>>>()
+    vi.mocked(askAiForSentences).mockReturnValue(answer.promise)
+    await cache.getOrLoadSourceSubtitles()
+    const { cutter } = cache
+    cutter!.askAbout(0, 1000)
 
-    setSwitch(false)
-    expect((await load()).length).toBeLessThan(5)
+    cache.clearSourceCache()
+    answer.resolve(
+      vi.mocked(askAiForSentences).mock.lastCall![0].map((text) => ({
+        text,
+        endsSentence: text.startsWith("one"),
+        isPause: false,
+      })),
+    )
 
-    setSwitch(true)
-    // The translated export asks the fetcher the player uses, not this cache.
-    if (exported) await fetcher.fetch()
-    expect(await load()).toEqual(["so", "here", "we", "go", "again"])
+    await vi.waitFor(() => expect(cutter!.lines).toHaveLength(2))
+    expect(onLinesChange).not.toHaveBeenCalled()
+  })
 
-    await load()
-    expect(download).toHaveBeenCalledTimes(2)
+  it("leaves a track that comes cut as it is", async () => {
+    const { cache } = setUp({ preSegmented: true })
+    await cache.getOrLoadSourceSubtitles()
+
+    expect(cache.cutter).toBeNull()
+    expect(cache.lines).toEqual(LONG_SENTENCE)
   })
 })

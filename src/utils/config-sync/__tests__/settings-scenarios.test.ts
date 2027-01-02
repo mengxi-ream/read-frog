@@ -14,6 +14,7 @@ import { migrate as migrateFallbackVoice } from "@/utils/config/migration-script
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
 import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
 import { migrate as migratePictureTool } from "@/utils/config/migration-scripts/v162-to-v163"
+import { migrate as migrateSentenceCut } from "@/utils/config/migration-scripts/v166-to-v167"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -1033,6 +1034,89 @@ describe("the Toolkit's tool for pictures, which v163 keeps off the column", () 
     for (const device of [a, b]) {
       expect(settingOf(device.config, UNPINNED)).toEqual(["difficultWords"])
     }
+  })
+})
+
+describe("AI segmentation, on for new installs from v167, and how sentences are cut, new with it", () => {
+  const AI = "videoSubtitles.aiSegmentation"
+  const CUT = "videoSubtitles.sentenceCut"
+
+  // The build before v167, which has no such setting to cut sentences by.
+  const BEFORE_V167: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind): RecordKind =>
+      kind.kind === "setting"
+        ? {
+            ...kind,
+            read: (config) => new Map([...kind.read(config)].filter(([id]) => id !== CUT)),
+            isFixed: (id) => id !== CUT && kind.isFixed(id),
+            fixedIds: () => kind.fixedIds().filter((id) => id !== CUT),
+            write: (config, records, landing) =>
+              kind.write(config, new Map([...records].filter(([id]) => id !== CUT)), landing),
+          }
+        : kind,
+    ),
+  }
+
+  function before(name: string) {
+    const config = defaultConfig()
+    config.videoSubtitles.aiSegmentation = false
+    return new Device(name, cloud, { config, context: BEFORE_V167 })
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateSentenceCut(config))
+    device.restart()
+  }
+
+  function newInstall() {
+    return new Device("New", cloud, { config: configSchema.parse(buildFreshDefaultConfig()) })
+  }
+
+  it("keeps each device's own start where no user chose, and sends nothing", async () => {
+    const old = before("Old")
+    const updated = before("Updated")
+    await settle(old, updated)
+    update(updated)
+    const fresh = newInstall()
+
+    await settle(old, updated, fresh)
+
+    expect(old.config.videoSubtitles.aiSegmentation).toBe(false)
+    expect(updated.config.videoSubtitles.aiSegmentation).toBe(false)
+    expect(fresh.config.videoSubtitles.aiSegmentation).toBe(true)
+    expect(pushedKeys(old)).toEqual([])
+  })
+
+  it.each([true, false])("gives a new install the %s a user chose before", async (chosen) => {
+    const old = before("Old")
+    await set(old, AI, true)
+    await set(old, AI, chosen)
+    await settle(old)
+    const since = old.server().requests.length
+    const fresh = newInstall()
+
+    await settle(fresh, old)
+
+    expect(fresh.config.videoSubtitles.aiSegmentation).toBe(chosen)
+    expect(old.config.videoSubtitles.aiSegmentation).toBe(chosen)
+    expect(pushedKeys(old, since)).toEqual([])
+  })
+
+  it("reaches a device on the build before only once that is updated", async () => {
+    const old = before("Old")
+    const fresh = newInstall()
+    await settle(old, fresh)
+    await set(fresh, CUT, "whole")
+    await settle(fresh, old)
+    expect(old.config.videoSubtitles.sentenceCut).toBe("short")
+    const since = old.server().requests.length
+
+    update(old)
+    await settle(old, fresh)
+
+    expect(old.config.videoSubtitles.sentenceCut).toBe("whole")
+    expect(pushedKeys(old, since)).toEqual([])
   })
 })
 

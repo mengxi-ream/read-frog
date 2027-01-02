@@ -1,3 +1,4 @@
+import type { Config } from "@/types/config/config"
 import type { SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -10,6 +11,7 @@ import {
   SEEK_SETTLE_MS,
 } from "@/utils/constants/subtitles"
 import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
+import { lineKey } from "@/utils/subtitles/line-key"
 import { TranslationCoordinator } from "../translation-coordinator"
 
 describe("translation coordinator loading state", () => {
@@ -19,7 +21,6 @@ describe("translation coordinator loading state", () => {
       getFragments: () => [{ text: "hello", start: 0, end: 1000 }],
       getVideoElement: () => ({ currentTime: 0.5 }) as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange,
     })
@@ -38,7 +39,6 @@ describe("translation coordinator loading state", () => {
       ],
       getVideoElement: () => ({ currentTime: 1.5 }) as HTMLVideoElement,
       getCurrentState: () => "loading",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange,
     })
@@ -64,15 +64,14 @@ describe("translation coordinator loading state", () => {
       getFragments: () => fragments,
       getVideoElement: () => ({ currentTime: 0.5 }) as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange,
     })
     const offline = { error: new Error("Failed to fetch"), waiting: true }
-    ;(coordinator as any).failedCues = new Map([
-      [0, offline],
-      [2000, offline],
-      [4000, { error: new Error("Internal server error"), waiting: true }],
+    ;(coordinator as any).failedLines = new Map([
+      [lineKey(fragments[0]!), offline],
+      [lineKey(fragments[1]!), offline],
+      [lineKey(fragments[2]!), { error: new Error("Internal server error"), waiting: true }],
     ])
 
     ;(coordinator as any).updateLoadingStateAt(500, fragments)
@@ -87,7 +86,7 @@ describe("translation coordinator loading state", () => {
     ])
 
     // A batch came back: in a gap, the error goes.
-    ;(coordinator as any).failedCues.clear()
+    ;(coordinator as any).failedLines.clear()
     ;(coordinator as any).updateLoadingStateAt(3500, fragments)
     expect(onStateChange).toHaveBeenLastCalledWith("idle")
   })
@@ -102,7 +101,6 @@ describe("translation coordinator loading state", () => {
       getFragments: () => fragments,
       getVideoElement: () => ({ currentTime: 0.5 }) as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange,
     })
@@ -114,9 +112,9 @@ describe("translation coordinator loading state", () => {
       })
     const first = "123e4567-e89b-42d3-a456-426614174000"
     const second = "0b9a1c52-6f1e-4d1f-9a54-1f7e9c2d3b4a"
-    ;(coordinator as any).failedCues = new Map([
-      [0, { error: failedBatch(first), waiting: true }],
-      [2000, { error: failedBatch(second), waiting: true }],
+    ;(coordinator as any).failedLines = new Map([
+      [lineKey(fragments[0]!), { error: failedBatch(first), waiting: true }],
+      [lineKey(fragments[1]!), { error: failedBatch(second), waiting: true }],
     ])
 
     ;(coordinator as any).updateLoadingStateAt(500, fragments)
@@ -141,7 +139,6 @@ describe("translation coordinator loading state", () => {
       getVideoElement: () => ({ currentTime: 5 }) as HTMLVideoElement,
       // Scheduler was set to loading while source subtitles were fetched.
       getCurrentState: () => "loading",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange,
     })
@@ -183,7 +180,6 @@ describe("translation coordinator loading state", () => {
           removeEventListener: vi.fn<(...args: any[]) => any>(),
         }) as unknown as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated,
       onStateChange,
     })
@@ -207,41 +203,6 @@ describe("translation coordinator loading state", () => {
     spy.mockRestore()
   })
 
-  it("invalidates translated bookkeeping when the same start is recut", () => {
-    let fragments = [{ text: "hello world", start: 0, end: 2000 }]
-    const onStateChange = vi.fn<(...args: any[]) => any>()
-    const coordinator = new TranslationCoordinator({
-      getFragments: () => fragments,
-      getVideoElement: () =>
-        ({
-          currentTime: 0.2,
-          addEventListener: vi.fn<(...args: any[]) => any>(),
-          removeEventListener: vi.fn<(...args: any[]) => any>(),
-        }) as unknown as HTMLVideoElement,
-      getCurrentState: () => "idle",
-      segmentationPipeline: null,
-      onTranslated: vi.fn<(...args: any[]) => any>(),
-      onStateChange,
-    })
-
-    // noteFragmentListChanged is a no-op when inactive.
-    ;(coordinator as any).active = true
-    ;(coordinator as any).translatedStarts.add(0)
-    ;(coordinator as any).knownIdentities.set(0, "2000\0hello world")
-
-    // AI re-segmentation keeps start=0 but shortens the cue.
-    fragments = [
-      { text: "hello", start: 0, end: 1000 },
-      { text: "world", start: 1000, end: 2000 },
-    ]
-    coordinator.noteFragmentListChanged()
-
-    // Old completion must be invalidated so the recut line can be translated again.
-    expect((coordinator as any).translatedStarts.has(0)).toBe(false)
-    // Old baseline identity must not stick around as if still valid.
-    expect((coordinator as any).knownIdentities.get(0)).not.toBe("2000\0hello world")
-  })
-
   it("does not apply in-flight results after stop then start", async () => {
     const onTranslated = vi.fn<(...args: any[]) => any>()
     const resolvers: Array<(value: any) => void> = []
@@ -262,7 +223,6 @@ describe("translation coordinator loading state", () => {
           removeEventListener: vi.fn<(...args: any[]) => any>(),
         }) as unknown as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated,
       onStateChange: vi.fn<(...args: any[]) => any>(),
     })
@@ -311,7 +271,6 @@ describe("translation coordinator loading state", () => {
             removeEventListener: vi.fn<(...args: any[]) => any>(),
           }) as unknown as HTMLVideoElement,
         getCurrentState: () => "idle",
-        segmentationPipeline: null,
         onTranslated: vi.fn<(...args: any[]) => any>(),
         onStateChange: vi.fn<(...args: any[]) => any>(),
       })
@@ -353,7 +312,6 @@ describe("translation coordinator loading state", () => {
       getFragments: () => fragments,
       getVideoElement: () => video as unknown as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange: vi.fn<(...args: any[]) => any>(),
       batchLimits,
@@ -412,7 +370,6 @@ describe("translation coordinator loading state", () => {
       getFragments: () => fragments,
       getVideoElement: () => video as unknown as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated: vi.fn<(...args: any[]) => any>(),
       onStateChange: vi.fn<(...args: any[]) => any>(),
       batchLimits: { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
@@ -470,7 +427,6 @@ describe("translation coordinator loading state", () => {
           removeEventListener: vi.fn<(...args: any[]) => any>(),
         }) as unknown as HTMLVideoElement,
       getCurrentState: () => "idle",
-      segmentationPipeline: null,
       onTranslated,
       onStateChange,
     })
@@ -577,12 +533,21 @@ async function flush() {
  * `trackState` keeps the player's state as the scheduler does, error badge and all.
  * `lineCount` lines start every 2 s and last 2 s.
  */
-async function setup({ trackState = false, machinePlaceholder = false, lineCount = 20 } = {}) {
+async function setup({
+  trackState = false,
+  machinePlaceholder = false,
+  canAskAiForSentences = false,
+  lineCount = 20,
+} = {}) {
   const fragments = Array.from({ length: lineCount }, (_, i) => ({
     text: `line ${i}`,
     start: i * 2000,
     end: i * 2000 + 2000,
   }))
+  const cutter = {
+    askAbout: vi.fn<(startMs: number, endMs: number) => void>(),
+    forgetFailures: vi.fn<() => void>(),
+  }
   const translator = await import("@/utils/subtitles/processor/translator")
   const translateSpy = vi
     .spyOn(translator, "translateSubtitles")
@@ -604,12 +569,13 @@ async function setup({ trackState = false, machinePlaceholder = false, lineCount
     getFragments: () => fragments,
     getVideoElement: () => video as unknown as HTMLVideoElement,
     getCurrentState: () => state,
-    segmentationPipeline: null,
     onTranslated,
     onStateChange,
     onBuiltInAiRefused,
     onMachineTranslationsDropped,
     machinePlaceholder,
+    cutter,
+    canAskAiForSentences,
     batchLimits: { maxItemsPerBatch: 2, maxCharactersPerBatch: 1000 },
   })
   restoreSetup = () => {
@@ -619,6 +585,8 @@ async function setup({ trackState = false, machinePlaceholder = false, lineCount
   }
   return {
     coordinator,
+    cutter,
+    fragments,
     video,
     translateSpy,
     machineSpy,
@@ -1614,6 +1582,90 @@ describe("translation coordinator sending", () => {
     video.currentTime = 104
     onTimeupdate()
     expect(batchIndexes(sentBatches(translateSpy).slice(sentBySeek))).toEqual([[66, 67]])
+  })
+})
+
+describe("translation coordinator asking where sentences end", () => {
+  function configWith(videoSubtitles: Partial<Config["videoSubtitles"]>): Config {
+    return {
+      ...DEFAULT_CONFIG,
+      videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, ...videoSubtitles },
+    }
+  }
+  const openai = DEFAULT_PROVIDER_CONFIG.openai.id
+
+  it("asks a minute ahead, two at double speed, and for a new place once a seek settles", async () => {
+    const { coordinator, cutter, video, translateSpy } = await setup({ canAskAiForSentences: true })
+    translateSpy.mockImplementation(() => new Promise(() => {}))
+    coordinator.start()
+    expect(cutter.askAbout.mock.lastCall).toEqual([0, 60_000])
+
+    Object.assign(video, { playbackRate: 2 })
+    videoListeners(video).onTimeupdate()
+    expect(cutter.askAbout.mock.lastCall).toEqual([0, 120_000])
+
+    cutter.askAbout.mockClear()
+    Object.assign(video, { playbackRate: 1, currentTime: 20 })
+    videoListeners(video).onSeeking()
+    videoListeners(video).onSeeked()
+    expect(cutter.askAbout).not.toHaveBeenCalled()
+    await new Promise((resolve) => setTimeout(resolve, SEEK_SETTLE_MS + 20))
+    expect(cutter.askAbout.mock.lastCall).toEqual([20_000, 80_000])
+    // What it failed to answer is asked about again on a return there.
+    expect(cutter.forgetFailures).toHaveBeenCalledOnce()
+  })
+
+  it("follows the switch and the provider mid-video, over a paused video too", async () => {
+    const { coordinator, cutter, translateSpy } = await setup()
+    translateSpy.mockImplementation(() => new Promise(() => {}))
+    await storage.setItem(
+      `local:${CONFIG_STORAGE_KEY}`,
+      configWith({ aiSegmentation: false, providerId: openai }),
+    )
+    coordinator.start()
+    expect(cutter.askAbout).not.toHaveBeenCalled()
+
+    await storage.setItem(
+      `local:${CONFIG_STORAGE_KEY}`,
+      configWith({ aiSegmentation: true, providerId: openai }),
+    )
+    await vi.waitFor(() => expect(cutter.askAbout).toHaveBeenCalled())
+
+    await storage.setItem(
+      `local:${CONFIG_STORAGE_KEY}`,
+      configWith({ aiSegmentation: true, providerId: DEFAULT_CONFIG.videoSubtitles.providerId }),
+    )
+    await flush()
+    cutter.askAbout.mockClear()
+    coordinator.requestTick()
+    expect(cutter.askAbout).not.toHaveBeenCalled()
+  })
+
+  it("translates a line of another cut that starts where a translated one does", async () => {
+    const { coordinator, fragments, translateSpy } = await setup({ lineCount: 1 })
+    translateSpy.mockImplementation(async (batch) =>
+      batch.map((line) => ({ ...line, translation: `t:${line.text}` })),
+    )
+    coordinator.start()
+    await flush()
+
+    fragments.splice(
+      0,
+      1,
+      { text: "line", start: 0, end: 900 },
+      { text: "0", start: 900, end: 2000 },
+    )
+    coordinator.requestTick()
+    await flush()
+    fragments.splice(0, 2, { text: "line 0", start: 0, end: 2000 })
+    coordinator.requestTick()
+    await flush()
+
+    // Cut back, the first line is known still.
+    expect(sentBatches(translateSpy).map((batch) => batch.map(({ text }) => text))).toEqual([
+      ["line 0"],
+      ["line", "0"],
+    ])
   })
 })
 

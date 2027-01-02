@@ -32,6 +32,7 @@ function createScheduler() {
       active = false
     },
     setState: () => {},
+    reset: () => {},
     isActive: () => active,
   }
 }

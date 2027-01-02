@@ -6,7 +6,7 @@ import { Provider as JotaiProvider } from "jotai"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { TranscriptSection } from ".."
 import {
-  currentTimeMsAtom,
+  currentSubtitleAtom,
   currentVideoIdAtom,
   sourceTrackAtom,
   subtitlesStore,
@@ -37,7 +37,7 @@ function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
     subtitlesStore.set(currentVideoIdAtom, "video-1")
     subtitlesStore.set(translatedTrackAtom, [])
     subtitlesStore.set(sourceTrackAtom, preloaded ? CUES : [])
-    subtitlesStore.set(currentTimeMsAtom, 0)
+    subtitlesStore.set(currentSubtitleAtom, null)
   })
 
   render(
@@ -64,9 +64,9 @@ function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
   return { ensureSourceTrackPublished }
 }
 
-function playAt(timeMs: number) {
+function show(line: SubtitlesFragment | null) {
   act(() => {
-    subtitlesStore.set(currentTimeMsAtom, timeMs)
+    subtitlesStore.set(currentSubtitleAtom, line)
   })
 }
 
@@ -75,15 +75,17 @@ afterEach(() => {
   act(() => {
     subtitlesStore.set(sourceTrackAtom, [])
     subtitlesStore.set(translatedTrackAtom, [])
-    subtitlesStore.set(currentTimeMsAtom, 0)
+    subtitlesStore.set(currentSubtitleAtom, null)
   })
 })
 
 describe("transcriptSection", () => {
-  it("marks no row while the playhead sits in a gap", () => {
+  it("marks no row while the video shows none", () => {
     renderTranscript()
 
-    playAt(9000)
+    show(CUES[1]!)
+    expect(document.querySelector("[aria-current]")).not.toBeNull()
+    show(null)
 
     expect(document.querySelector("[aria-current]")).toBeNull()
   })
@@ -92,7 +94,7 @@ describe("transcriptSection", () => {
     renderTranscript({ preloaded: false })
 
     await screen.findByText("second line")
-    playAt(1500)
+    show(CUES[1]!)
 
     const current = document.querySelector("[aria-current]")
     expect(current?.textContent).toContain("second line")

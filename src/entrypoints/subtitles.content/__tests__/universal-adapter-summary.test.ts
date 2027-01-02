@@ -118,7 +118,7 @@ describe("video summary task lifecycle", () => {
     expect(await oldPending).toMatchObject({ name: "AbortError" })
     expect(options.signal!.aborted).toBe(false)
     expect(requestVideoSummary).toHaveBeenCalledTimes(1)
-    expect((adapter as any).sourceCache.sourceProcessedSubtitles).toEqual(fragments("new load"))
+    expect((adapter as any).sourceCache.lines).toEqual(fragments("new load"))
     stream.resolve("new summary")
     await expect(newPending).resolves.toBe("new summary")
   })
