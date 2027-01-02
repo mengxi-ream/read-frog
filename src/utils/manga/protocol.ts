@@ -74,6 +74,11 @@ export interface MangaPictureSize {
   height: number
 }
 
+/** A picture's file, and its size: zero for one that the server doesn't read. */
+export interface MangaPictureFile extends MangaPictureSize {
+  base64: string
+}
+
 /** A picture the background fetches for a page, and what it needs to ask as the page would. */
 export interface MangaPictureAddress {
   url: string
@@ -86,9 +91,10 @@ export interface MangaPictureAddress {
 /**
  * Where a page's picture comes from. The background fetches a `url` itself; `bytes` are a file
  * the page got hold of, as the site served it (a `blob:` picture, or one only the page may
- * read), or else a PNG of the pixels it shows; a `canvas` page is the files a site's reader drew
- * from, and how it drew them. `shown` is the size of the picture the page shows, for its file to
- * be held against: a server may give another one, and no error, to who isn't to have it.
+ * read), one that the background fetched for it before it shows that, or else a PNG of the pixels
+ * it shows; a `canvas` page is the files a site's reader drew from, and how it drew them. `shown`
+ * is the size of the picture the page shows, for its file to be held against: a server may give
+ * another one, and no error, to who isn't to have it.
  */
 export type MangaSourceRequest =
   | ({ kind: "url"; shown: MangaPictureSize } & MangaPictureAddress)

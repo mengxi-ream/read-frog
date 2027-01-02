@@ -21,6 +21,7 @@ import { z } from "zod"
 import { browser, storage } from "#imports"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
+import { readMangaImageInfo } from "@/utils/manga/image-info"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import {
   changeMangaTabMemory,
@@ -415,7 +416,9 @@ export function setupMangaHandlers(): void {
   })
   onMessage("fetchMangaImageBytes", async ({ data, sender }) => {
     try {
-      return { base64: bytesToBase64(await fetchMangaImage(data, sender.tab)) }
+      const bytes = await fetchMangaImage(data, sender.tab)
+      const { width, height } = readMangaImageInfo(bytes) ?? { width: 0, height: 0 }
+      return { base64: bytesToBase64(bytes), width, height }
     } catch (error) {
       return toReadFailure(error)
     }

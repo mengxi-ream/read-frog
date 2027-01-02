@@ -11,6 +11,7 @@ import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v
 import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
 import { migrate as migrateV159ToV160 } from "@/utils/config/migration-scripts/v159-to-v160"
 import { migrate as migrateV164ToV165 } from "@/utils/config/migration-scripts/v164-to-v165"
+import { migrate as migrateV165ToV166 } from "@/utils/config/migration-scripts/v165-to-v166"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
@@ -2526,6 +2527,255 @@ describe("models dropped from the lists (v164-to-v165)", () => {
     for (const { id, removed, now } of MOVES) {
       expect(a.server().record("provider", id)!.data.model).toMatchObject({ model: removed })
       for (const device of [a, b, c]) expect(providerModel(device.config, id).model).toBe(now)
+    }
+  })
+})
+
+describe("Tensdaq providers becoming Custom Chat Complete ones (v165-to-v166)", () => {
+  // @read-frog/providers has no Tensdaq type any more, so no config here can hold one. The build
+  // before is played with SiliconFlow in its config, which has the same fields and, as Tensdaq
+  // did, takes only the models on its list. Its provider kind reads and writes each one as a
+  // Tensdaq provider, so the cloud, the base and the pushes hold what that build made of it.
+  const LISTED = "Qwen/Qwen3-Next-80B-A3B-Instruct"
+  const STAND_INS = [
+    { standIn: "siliconflow", real: "tensdaq" },
+    { standIn: LISTED, real: "deepseek-v3.1" },
+  ]
+
+  function asTensdaq<T>(value: T): T {
+    let json = JSON.stringify(value)
+    for (const { standIn, real } of STAND_INS) {
+      json = json.replaceAll(`"${standIn}"`, `"${real}"`)
+    }
+    return JSON.parse(json) as T
+  }
+
+  function asStandIn<T>(value: T): T {
+    let json = JSON.stringify(value)
+    for (const { standIn, real } of STAND_INS) {
+      json = json.replaceAll(`"${real}"`, `"${standIn}"`)
+    }
+    return JSON.parse(json) as T
+  }
+
+  const providerKind = DEFAULT_FORMAT_CONTEXT.kinds.find((kind) => kind.kind === "provider")!
+  const tensdaqKind: RecordKind = {
+    ...providerKind,
+    read: (config) =>
+      new Map([...providerKind.read(config)].map(([id, fields]) => [id, asTensdaq(fields)])),
+    knownFields: (fields) => providerKind.knownFields(asStandIn(fields)),
+    fieldSets: () => {
+      const sets = providerKind.fieldSets!()
+      return { ...sets, tensdaq: sets.siliconflow! }
+    },
+    fieldSetOf: (fields) =>
+      fields.provider === "tensdaq" ? "tensdaq" : providerKind.fieldSetOf!(fields),
+    missingValue: (id, field, fields) => providerKind.missingValue!(id, field, asStandIn(fields)),
+    write: (config, records, landingContext) =>
+      providerKind.write(
+        config,
+        new Map([...records].map(([id, fields]) => [id, asStandIn(fields)])),
+        landingContext,
+      ),
+  }
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter((conversion) => conversion.kind !== "provider"),
+    kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) => (kind === providerKind ? tensdaqKind : kind)),
+  }
+
+  type StoredProvider = Config["providersConfig"][number]
+  interface StoredModel {
+    model: string
+    isCustomModel: boolean
+    customModel: string | null
+  }
+
+  function tensdaq(id: string, overrides: { model?: StoredModel; baseURL?: string } = {}) {
+    return {
+      ...structuredClone(DEFAULT_PROVIDER_CONFIG.siliconflow),
+      id,
+      name: `My ${id}`,
+      baseURL: "https://tensdaq-api.x-aio.com/v1",
+      model: { model: LISTED, isCustomModel: false, customModel: null },
+      ...overrides,
+    } as StoredProvider
+  }
+
+  function custom(customModel: string): StoredModel {
+    return { model: "use-custom-model", isCustomModel: true, customModel }
+  }
+
+  async function setKey(device: Device, id: string, apiKey: string) {
+    await device.edit((config) => {
+      ;(findProvider(config, id) as { apiKey?: string }).apiKey = apiKey
+    })
+  }
+
+  async function setModel(device: Device, id: string, model: StoredModel) {
+    await device.edit((config) => {
+      ;(findProvider(config, id) as unknown as { model: StoredModel }).model = model
+    })
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateV165ToV166(asTensdaq(config)))
+    device.restart()
+  }
+
+  /** Two devices on the build before with these Tensdaq providers, each with a key of its own. */
+  async function onTheBuildBefore(...providers: StoredProvider[]) {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      config.providersConfig.push(...providers)
+    })
+    await settle(a, b)
+    for (const { id } of providers) {
+      await setKey(a, id, `key of A for ${id}`)
+      await setKey(b, id, `key of B for ${id}`)
+      expect(a.server().record("provider", id)!.data.provider).toBe("tensdaq")
+    }
+    await settle(a, b)
+    return { a, b }
+  }
+
+  it("moves every device over, pushing nothing and keeping each device's key", async () => {
+    const MOVES = [
+      {
+        // Requests go by `isCustomModel`. The options page clears the typed model when it turns
+        // that off, but the schema takes both.
+        provider: tensdaq("listed", {
+          model: { model: LISTED, isCustomModel: false, customModel: "typed-before" },
+        }),
+        now: { model: custom("deepseek-v3.1") },
+      },
+      {
+        provider: tensdaq("typed", {
+          model: { model: LISTED, isCustomModel: true, customModel: "typed" },
+        }),
+        now: { model: custom("typed") },
+      },
+      {
+        provider: tensdaq("no-url", { baseURL: "" }),
+        now: { model: custom("deepseek-v3.1") },
+      },
+    ]
+    const { a, b } = await onTheBuildBefore(...MOVES.map(({ provider }) => provider))
+    const inCloud = MOVES.map(({ provider }) =>
+      structuredClone(a.server().record("provider", provider.id)),
+    )
+
+    update(b)
+    const since = b.server().requests.length
+    await b.sync()
+    update(a)
+    await settle(a, b)
+    const c = new Device("C", cloud)
+    await c.sync()
+
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(MOVES.map(({ provider }) => a.server().record("provider", provider.id))).toEqual(inCloud)
+    for (const device of [a, b, c]) {
+      expect(device.state.unlandable).toEqual({})
+      for (const { provider, now } of MOVES) {
+        const moved = findProvider(device.config, provider.id)!
+        expect(moved).toMatchObject({
+          provider: "openai-compatible",
+          name: provider.name,
+          baseURL: "https://tensdaq-api.x-aio.com/v1",
+          ...now,
+        })
+        expect(moved.apiKey).toBe(
+          device === c ? undefined : `key of ${device.name} for ${provider.id}`,
+        )
+      }
+    }
+  })
+
+  it("reads what a device not updated writes later", async () => {
+    const { a, b } = await onTheBuildBefore(tensdaq("old"))
+    update(b)
+    await b.sync()
+
+    await a.edit((config) => {
+      config.providersConfig.push(tensdaq("new"))
+    })
+    await setModel(a, "old", { model: LISTED, isCustomModel: true, customModel: "typed-on-a" })
+    await a.sync()
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.state.unlandable).toEqual({})
+    expect(findProvider(b.config, "new")).toMatchObject({
+      provider: "openai-compatible",
+      model: custom("deepseek-v3.1"),
+    })
+    expect(findProvider(b.config, "old")).toMatchObject({
+      provider: "openai-compatible",
+      model: custom("typed-on-a"),
+      apiKey: "key of B for old",
+    })
+  })
+
+  it("leaves a device not updated its provider when an updated one changes the model", async () => {
+    const { a, b } = await onTheBuildBefore(tensdaq("mine"))
+    update(a)
+    await setModel(a, "mine", custom("picked-on-a"))
+    await settle(a, b)
+
+    // The build before takes no model that is not on the list, so it holds the record back.
+    expect(isLockedRecord(b.state, "provider/mine", before)).toBe(true)
+    expect(findProvider(b.config, "mine")).toMatchObject({
+      provider: "siliconflow",
+      model: { model: LISTED, isCustomModel: false },
+      apiKey: "key of B for mine",
+    })
+
+    update(b)
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(isLockedRecord(b.state, "provider/mine")).toBe(false)
+    expect(findProvider(b.config, "mine")).toMatchObject({
+      provider: "openai-compatible",
+      model: custom("picked-on-a"),
+      apiKey: "key of B for mine",
+    })
+  })
+
+  it("reads a model a device not updated picked for a provider sent whole since", async () => {
+    const { a, b } = await onTheBuildBefore(tensdaq("mine"))
+    update(a)
+    const removed = structuredClone(findProvider(a.config, "mine")!)
+    await a.edit((config) => {
+      config.providersConfig = config.providersConfig.filter(({ id }) => id !== "mine")
+    })
+    await a.sync()
+    await a.edit((config) => {
+      config.providersConfig.push(removed)
+    })
+    await a.sync()
+
+    // B has not heard of either when its user changes the model.
+    await setModel(b, "mine", { model: LISTED, isCustomModel: true, customModel: "typed-on-b" })
+    await b.sync()
+    expect(a.server().record("provider", "mine")!.data).toMatchObject({
+      provider: "openai-compatible",
+      model: { model: "deepseek-v3.1", isCustomModel: true, customModel: "typed-on-b" },
+    })
+    update(b)
+    await settle(a, b)
+
+    for (const device of [a, b]) {
+      expect(device.state.unlandable).toEqual({})
+      expect(findProvider(device.config, "mine")).toMatchObject({
+        provider: "openai-compatible",
+        model: custom("typed-on-b"),
+        apiKey: `key of ${device.name} for mine`,
+      })
     }
   })
 })
