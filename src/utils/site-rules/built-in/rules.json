@@ -6301,7 +6301,19 @@
   },
   {
     "id": "manga-read-amazon",
-    "matches": ["read.amazon.com", "read.amazon.co.jp"],
+    "matches": [
+      "read.amazon.com",
+      "read.amazon.co.jp",
+      "read.amazon.co.uk",
+      "read.amazon.ca",
+      "read.amazon.com.au",
+      "read.amazon.in",
+      "lesen.amazon.de",
+      "lire.amazon.fr",
+      "leer.amazon.es",
+      "leggi.amazon.it",
+      "ler.amazon.com.br"
+    ],
     "manga": {
       "images": [".kg-full-page-img img"]
     },

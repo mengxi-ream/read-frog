@@ -427,6 +427,15 @@ describe("the pages in a reader", () => {
       },
     },
     {
+      site: "Kindle, a shared sample on a localized reader",
+      chapter: "https://lesen.amazon.de/sample/B00F3HG7ES?clientId=share",
+      reader: `<div class="kg-full-page-img"><img data-page src="blob:https://lesen.amazon.de/page"></div><img src="/logo.png">`,
+      elsewhere: {
+        url: "https://www.amazon.de/dp/B00F3HG7ES",
+        html: `<div class="kg-full-page-img"><img src="/cover.jpg"></div>`,
+      },
+    },
+    {
       site: "page.kakao.com, an episode to scroll through",
       chapter: "https://page.kakao.com/content/1/viewer/2/",
       reader: `<div class="w-full"><div class="relative w-full"><div class="image-container"><canvas role="img" data-page></canvas></div></div>
