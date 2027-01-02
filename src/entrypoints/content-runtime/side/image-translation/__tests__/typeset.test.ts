@@ -28,18 +28,18 @@ const passage = (part: Partial<ImageText> = {}): ImageText => ({
   ...part,
 })
 
-function set(texts: ImageText[], { scale = 1, rtl = false, columns = true } = {}) {
-  return [...typesetTexts(texts, { scale, rtl, columns, measure }).values()]
+function set(texts: ImageText[], { rtl = false, columns = true } = {}) {
+  return [...typesetTexts(texts, { rtl, columns, measure }).values()]
 }
 
-describe("which passages are written", () => {
-  it("leaves out one that would have to be smaller than 10 px in the window", () => {
-    const text = "一".repeat(18)
-    // At 200 px wide, 18 characters go down to 11 px.
-    expect(set([passage({ text })])[0]?.size).toBeCloseTo(11, 0)
-    // Shown at half its size, that is 5.5 px.
-    expect(set([passage({ text })], { scale: 0.5 })).toEqual([null])
-    expect(set([passage({ text: "一".repeat(40) })])).toEqual([null])
+describe("how large a passage is written", () => {
+  it("is as small as it takes for all of one far too long for its box to be in that", () => {
+    const text = "一".repeat(400)
+    const [layout] = set([passage({ text })])
+    expect(layout!.runs.map((run) => run.text).join("")).toBe(text)
+    const { left, right, top, bottom } = layout!.bounds
+    expect(right - left).toBeLessThanOrEqual(200)
+    expect(bottom - top).toBeLessThan(22)
   })
 
   it("uses the room beside a label before it makes it smaller", () => {
