@@ -1798,7 +1798,7 @@ options:
       title: "Resimler"
       buttons:
         title: "Resimlerdeki düğmeler"
-        description: "Çevrilmiş bir sayfada imleci bir resmin üzerinde tutun, onu çevirmek için iki düğme çıkar."
+        description: "İmleci bir resmin üzerinde tutun, onu çevirmek için iki düğme çıkar."
       hiddenSites:
         title: "Düğmelerin çıkmadığı siteler"
         description: "Düğmelerin yanındaki × siteyi buraya ekler."
@@ -3086,7 +3086,6 @@ imageTranslation:
     pages: "Ayda $1 resim ve manga sayfası"
     alreadySubscribed: "Zaten abone misiniz?"
   toast:
-    notice: "Çevirdiğiniz resimler çeviri için Google'a gönderilir"
     buttonsHidden:
       title: "Bu sitedeki resimlerde artık düğme yok"
       description: "Ayarlar'da Web Sayfaları bölümünden yeniden açabilirsiniz. Resme sağ tıklayarak yine çevirebilirsiniz."

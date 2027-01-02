@@ -1934,6 +1934,10 @@ describe("a page whose picture isn't there yet", () => {
     box!.lastElementChild!.dispatchEvent(new Event("load"))
     await vi.advanceTimersByTimeAsync(0)
     expect(sentKeys()).toEqual(["a", "b"])
+    expect([...box!.querySelectorAll("img")].map((strip) => controller.isAt(strip))).toEqual([
+      true,
+      true,
+    ])
   })
 
   // Drawn in a way the recorder doesn't see, or on a site without one.
@@ -4188,6 +4192,8 @@ describe("the allowance running out", () => {
     ])
     // Page 2 may still come, and be charged for. The others have no bar.
     expect(statuses(controller)).toEqual(["done", "working"])
+    const withBar = [...document.images].filter((image) => controller.isAt(image))
+    expect(withBar).toEqual([...document.images].slice(0, 2))
     answer({ type: "result", id: jobOf(2), result: PAGE_RESULT })
     expect(statuses(controller)).toEqual(["done", "done"])
 
