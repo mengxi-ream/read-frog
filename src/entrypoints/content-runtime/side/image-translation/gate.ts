@@ -106,6 +106,8 @@ export class PictureGate {
 
   private startWatching(): () => void {
     window.addEventListener("pageshow", this.onPageShow)
+    window.addEventListener("blur", this.onLeave)
+    document.addEventListener("visibilitychange", this.onLeave)
     const unwatch = watchMangaAccess((allowed) => {
       const isLetIn = allowed && !this.allowed
       this.allowed = allowed
@@ -115,8 +117,15 @@ export class PictureGate {
     })
     return () => {
       window.removeEventListener("pageshow", this.onPageShow)
+      window.removeEventListener("blur", this.onLeave)
+      document.removeEventListener("visibilitychange", this.onLeave)
       unwatch()
     }
+  }
+
+  /** The reader may log in on another tab, or in a window beside this one. */
+  private onLeave = () => {
+    this.askedFor = null
   }
 
   dispose() {
@@ -253,8 +262,7 @@ export class PictureGate {
     const isAsked = this.askedFor === href
     if ((!this.allowed && isAsked) || this.isSiteHidden) return
     const image = pictureAt(pointer, BUTTONS_MIN_SIZE)
-    // Manga translation's own bar is where the buttons would be.
-    if (!image || getMangaController().hasBar(image)) return
+    if (!image || getMangaController().isAt(image)) return
     if (!isAsked) {
       this.askedFor = href
       this.askAccess()

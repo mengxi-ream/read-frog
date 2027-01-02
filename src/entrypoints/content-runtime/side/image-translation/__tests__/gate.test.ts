@@ -16,7 +16,7 @@ const {
   toggleMock,
   offerMock,
   underMock,
-  hasMangaBarMock,
+  isMangaAtMock,
 } = vi.hoisted(() => ({
   planMock: vi.fn<(fresh: boolean) => Promise<ImageTranslationPlan | null>>(),
   /** What the background is told of manga translation in the page. */
@@ -29,7 +29,7 @@ const {
   toggleMock: vi.fn<PictureController["toggle"]>(),
   offerMock: vi.fn<PictureController["offer"]>(),
   underMock: vi.fn<() => HTMLImageElement | null>(),
-  hasMangaBarMock: vi.fn<(image: HTMLImageElement) => boolean>(),
+  isMangaAtMock: vi.fn<(image: HTMLImageElement) => boolean>(),
 }))
 
 vi.mock("@/utils/message", () => ({
@@ -47,7 +47,7 @@ vi.mock("@/utils/manga/access", () => ({
   },
 }))
 vi.mock("../../manga/controller", () => ({
-  getMangaController: () => ({ hasBar: hasMangaBarMock }),
+  getMangaController: () => ({ isAt: isMangaAtMock }),
 }))
 vi.mock("../controller", () => ({
   PictureController: class {
@@ -227,11 +227,11 @@ describe("the pointer at rest on a picture, on a page that isn't translated", ()
     underMock.mockReturnValue(addPicture("https://site.example/a.png"))
   })
 
-  it("leaves a picture to manga translation's own bar, and no other", async () => {
+  it("leaves a picture to manga translation that is at it, and no other", async () => {
     turnOn(DEFAULT_CONFIG, false)
-    const translated = addPicture("https://site.example/1.png")
-    hasMangaBarMock.mockImplementation((image) => image === translated)
-    underMock.mockReturnValue(translated)
+    const page = addPicture("https://site.example/1.png")
+    isMangaAtMock.mockImplementation((image) => image === page)
+    underMock.mockReturnValue(page)
     await rest()
     expect(offerMock).not.toHaveBeenCalled()
     const other = addPicture("https://site.example/2.png")
@@ -252,5 +252,17 @@ describe("the pointer at rest on a picture, on a page that isn't translated", ()
     access.hear(true)
     await vi.advanceTimersByTimeAsync(0)
     expect(offerMock).toHaveBeenCalledOnce()
+  })
+
+  it("has it asked for again once the reader was away, who may have logged in there", async () => {
+    access.allowed = false
+    turnOn(DEFAULT_CONFIG, false)
+    await rest()
+    window.dispatchEvent(new Event("blur"))
+    await rest()
+    expect(askAccessMock).toHaveBeenCalledTimes(2)
+    document.dispatchEvent(new Event("visibilitychange"))
+    await rest()
+    expect(askAccessMock).toHaveBeenCalledTimes(3)
   })
 })

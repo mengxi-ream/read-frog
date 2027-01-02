@@ -772,8 +772,7 @@ export class MangaController {
     const image = event.target
     if (!(image instanceof HTMLImageElement)) return
     this.scheduleScan()
-    // The page itself, or a strip of it.
-    const page = [...this.pages.values()].find(({ element }) => element.contains(image))
+    const page = this.pageWith(image)
     if (page) this.onPicture(page)
     else this.onLoadedAhead()
   }
@@ -1806,10 +1805,18 @@ export class MangaController {
     if (found) this.firstKeys.set(pictureId(key), this.keptAs(pageKey(found)!))
   }
 
-  /** Whether a picture has a bar of ours: some keep theirs when the month's pages run out. */
-  hasBar(picture: HTMLImageElement): boolean {
-    const page = this.pages.get(picture)
-    return page !== undefined && page.status !== "idle"
+  /**
+   * Whether manga translation is at a picture while it is off: some pages keep their bars when the
+   * month's pages run out, and others the reader has just asked for, or is asked about.
+   */
+  isAt(picture: HTMLImageElement): boolean {
+    const page = this.pageWith(picture)
+    return page !== undefined && (page.status !== "idle" || this.starting || this.asking !== null)
+  }
+
+  /** The page an image is, or is a strip of. */
+  private pageWith(image: HTMLImageElement): Page | undefined {
+    return [...this.pages.values()].find(({ element }) => element.contains(image))
   }
 
   private everyPicture(): Picture[] {
