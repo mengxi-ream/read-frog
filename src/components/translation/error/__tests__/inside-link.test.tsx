@@ -64,11 +64,11 @@ describe("a translation error inside the page's link", () => {
 
   async function findPart(part: string): Promise<Element> {
     if (part === "retry button") return find("button")
-    const icon = find("[data-slot='hover-card-trigger']")
+    const icon = find("[data-slot='popover-trigger']")
     if (part === "error icon") return icon
     fireEvent.mouseEnter(icon)
-    await waitFor(() => expect(find("[data-slot='hover-card-content']")).toBeTruthy())
-    return find(`[data-slot='hover-card-content'] ${part === "copy button" ? "button" : "p"}`)
+    await waitFor(() => expect(find("[data-slot='popover-content']")).toBeTruthy())
+    return find(`[data-slot='popover-content'] ${part === "copy button" ? "button" : "p"}`)
   }
 
   it.each(["retry button", "error icon", "popup text", "copy button"])(
