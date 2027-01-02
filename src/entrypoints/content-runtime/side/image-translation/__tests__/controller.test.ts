@@ -87,6 +87,7 @@ vi.mock("../overlay", () => ({
     destroy = () => {}
     trail = () => false
     toPicture = placeMock
+    scale = 1
     holds = (point: Point) => holdsMock(this.image, point)
   },
 }))
@@ -97,7 +98,6 @@ vi.mock("../render", async (importOriginal) => ({
       ? { kind: "advanced", bitmap: { close: () => {} } }
       : {
           kind: "standard",
-          scale: 1,
           texts: result.texts,
           patches: [],
           layouts: new Map(result.texts!.map(({ id }) => [id, LAYOUT])),

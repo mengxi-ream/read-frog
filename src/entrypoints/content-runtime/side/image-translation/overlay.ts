@@ -15,7 +15,7 @@ import {
   sharedBox,
 } from "../manga/page-geometry"
 import { isOpaque } from "./find-picture"
-import { drawPictureBand, fitPicture } from "./render"
+import { drawPictureBand } from "./render"
 
 const EDGE_PX = 4
 /** A bar that goes in fades for this long (ui/picture-bars.tsx), and comes back for the pointer. */
@@ -115,11 +115,7 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
   private wasLayer = false
   private fadedAt = 0
 
-  constructor(
-    readonly image: HTMLImageElement,
-    /** Its passages were set anew, for the size the picture is shown at now. */
-    private readonly onFit: () => void,
-  ) {
+  constructor(readonly image: HTMLImageElement) {
     super(image, (over) => isShade(over, image), null, drawPictureBand)
     this.bar.frame.classList.add("rf-wide-bar")
     this.passageMark.className = "rf-passage"
@@ -154,6 +150,11 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
       x: ((from.x * down.y - from.y * down.x) / size) * this.current.width,
       y: ((across.x * from.y - across.y * from.x) / size) * this.current.height,
     }
+  }
+
+  /** The window's pixels one of the picture's is shown at, while a translation is over it. */
+  get scale(): number {
+    return this.current ? this.pageSize.width / this.current.width : 1
   }
 
   private get passageLayer() {
@@ -228,14 +229,6 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     style.transformOrigin = `${originX} ${originY}`
     style.transform = passage.angle ? `rotate(${passage.angle}deg)` : ""
     if (mark.parentNode !== parent) parent.append(mark)
-  }
-
-  protected override paint() {
-    if (this.current) {
-      fitPicture(this.current, this.pageSize.width / this.current.width)
-      this.onFit()
-    }
-    super.paint()
   }
 
   /**
