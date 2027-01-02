@@ -178,43 +178,36 @@ export function watchFingerSelection(
   for (const type of ["contextmenu", "dragend"] as const) {
     document.addEventListener(
       type,
-      ({ clientX, clientY }) => {
-        if (!finger) return
+      (event) => {
+        // In a frame this can be all there is of a finger: on a page zoomed in, Edge sends its touch
+        // events to the page around the frame, and no pointer events.
+        const isFinger = "pointerType" in event && event.pointerType === "touch"
+        if (!finger && !isFinger) return
+        const { clientX, clientY } = event
         const selected = readSelected()
         // A drag that went nowhere ends at 0, 0.
-        const { x, y } = clientX === 0 && clientY === 0 ? finger : { x: clientX, y: clientY }
+        const { x, y } =
+          finger && clientX === 0 && clientY === 0 ? finger : { x: clientX, y: clientY }
         if (selected && isFingerOn({ x, y, liftedAt: null }, selected)) settle(selected)
       },
       capture,
     )
   }
-  const press = ({ clientX, clientY }: Pick<Touch, "clientX" | "clientY">) => {
-    finger = { x: clientX, y: clientY, liftedAt: null }
-  }
   document.addEventListener(
     "pointerdown",
-    (event) => {
-      if (event.pointerType === "mouse") {
+    ({ pointerType, clientX, clientY }) => {
+      if (pointerType === "mouse") {
         finger = null
         readers = null
-      } else press(event)
+      } else finger = { x: clientX, y: clientY, liftedAt: null }
     },
     capture,
   )
-  // Edge for Android can send a finger's touch events alone: see fingers-down.ts.
-  document.addEventListener(
-    "touchstart",
-    ({ changedTouches: [touch] }) => {
-      if (touch) press(touch)
-    },
-    capture,
-  )
-  // The first of them counts: a finger that scrolls has its pointercancel long before it lifts.
-  for (const type of ["pointerup", "pointercancel", "touchend", "touchcancel"] as const) {
+  for (const type of ["pointerup", "pointercancel"] as const) {
     document.addEventListener(
       type,
       () => {
-        if (finger) finger.liftedAt ??= performance.now()
+        if (finger) finger.liftedAt = performance.now()
       },
       capture,
     )

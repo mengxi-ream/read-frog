@@ -80,20 +80,16 @@ describe("watchFingerSelection", () => {
     expect(onSettled).toHaveBeenCalledOnce()
   })
 
-  it("knows a finger by its touch events alone, as in Edge after a zoom", () => {
-    const touch = (type: string) =>
-      document.dispatchEvent(Object.assign(new Event(type), { changedTouches: [ON_TEXT] }))
-    touch("touchstart")
-    select(3, 7)
-    touch("touchcancel")
+  it.each([
+    ["a finger", "touch", 1],
+    ["a mouse's right button", "mouse", 0],
+  ])("hears of %s by its contextmenu alone, as in a frame in Edge", (_, pointerType, times) => {
+    const text = byId("text").firstChild!
+    window.getSelection()!.setBaseAndExtent(text, 3, text, 7)
+    document.dispatchEvent(new PointerEvent("contextmenu", { ...ON_TEXT, pointerType }))
+    document.dispatchEvent(new Event("selectionchange"))
     vi.advanceTimersByTime(SELECTION_SETTLE_MS)
-    expect(onSettled).toHaveBeenCalledOnce()
-
-    // It has lifted: what comes now is the page's.
-    vi.advanceTimersByTime(1000)
-    select(12, 18)
-    vi.advanceTimersByTime(1000)
-    expect(onSettled).toHaveBeenCalledOnce()
+    expect(onSettled).toHaveBeenCalledTimes(times)
   })
 
   it("leaves out what a page selects itself as its button is tapped", () => {
