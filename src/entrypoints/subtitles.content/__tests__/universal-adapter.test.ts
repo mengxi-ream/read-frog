@@ -149,6 +149,12 @@ function attachStartableScheduler(adapter: UniversalVideoAdapter) {
   })
 }
 
+function setAdPlaying(adapter: UniversalVideoAdapter, playing: boolean) {
+  ;(adapter as any).config.isAdPlaying = () => playing
+  ;(adapter as any).adWatch.observedAdPlayer = {} as HTMLElement
+  ;(adapter as any).adWatch.syncAdPlayingState()
+}
+
 describe("universalVideoAdapter", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -237,12 +243,6 @@ describe("universalVideoAdapter", () => {
       vi.spyOn((adapter as any).nativeCaptions, "hideNativeSubtitles").mockImplementation(() => {})
       vi.spyOn((adapter as any).session, "processTranslatedSubtitles").mockResolvedValue(undefined)
       return scheduler
-    }
-
-    function setAdPlaying(adapter: UniversalVideoAdapter, playing: boolean) {
-      ;(adapter as any).config.isAdPlaying = () => playing
-      ;(adapter as any).adWatch.observedAdPlayer = {} as HTMLElement
-      ;(adapter as any).adWatch.syncAdPlayingState()
     }
 
     const lookupFailure = () => new OverlaySubtitlesError("subtitles.errors.fetchSubTimeout")
@@ -710,6 +710,41 @@ describe("universalVideoAdapter", () => {
 
     expect(subtitlesFetcher.shouldUseSameTrack).not.toHaveBeenCalled()
     expect(subtitlesFetcher.fetch).not.toHaveBeenCalled()
+  })
+
+  describe("a caption track reported during an ad", () => {
+    it("is checked once, when the ad is over", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      attachScheduler(adapter, true)
+      subtitlesFetcher.shouldUseSameTrack.mockResolvedValue(true)
+      setAdPlaying(adapter, true)
+
+      // The ad's own track, then the video's again while the ad's class is still on the player.
+      await adapter.handleSourceTrackChanged()
+      await adapter.handleSourceTrackChanged()
+      expect(subtitlesFetcher.shouldUseSameTrack).not.toHaveBeenCalled()
+
+      setAdPlaying(adapter, false)
+      expect(subtitlesFetcher.shouldUseSameTrack).toHaveBeenCalledOnce()
+
+      setAdPlaying(adapter, true)
+      setAdPlaying(adapter, false)
+      expect(subtitlesFetcher.shouldUseSameTrack).toHaveBeenCalledOnce()
+    })
+
+    it("is not checked for a video the reader has gone to since", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      attachScheduler(adapter, true)
+      setAdPlaying(adapter, true)
+      await adapter.handleSourceTrackChanged()
+
+      ;(adapter as any).resetForNavigation()
+      attachScheduler(adapter, true)
+      setAdPlaying(adapter, true)
+      setAdPlaying(adapter, false)
+
+      expect(subtitlesFetcher.shouldUseSameTrack).not.toHaveBeenCalled()
+    })
   })
 
   describe("a track check while a start is still loading", () => {

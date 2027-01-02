@@ -6,7 +6,13 @@ import type { SubtitlesStarter, SubtitlesStartOptions } from "./subtitles-starte
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
-import { sourceTrackAtom, subtitlesSourceAtom, subtitlesStore, translatedTrackAtom } from "../atoms"
+import {
+  adPlayingAtom,
+  sourceTrackAtom,
+  subtitlesSourceAtom,
+  subtitlesStore,
+  translatedTrackAtom,
+} from "../atoms"
 import { getLoadingMessage } from "./subtitles-starter"
 
 export type SubtitlesFetcherFactories = {
@@ -42,6 +48,7 @@ export class SubtitlesSwitch {
   fetcher: SubtitlesFetcher
   // Dropped by a newer start, a navigation reset or a leave; it may wait on a start that hangs.
   private trackChangeRefreshPromise: Promise<void> | null = null
+  private trackCheckAfterAd = false
   private pendingTranscriptLoads = 0
   // The start a switch is running: a track check waits for its track, and X keeps its player.
   private pendingStart: Promise<boolean> | null = null
@@ -83,6 +90,12 @@ export class SubtitlesSwitch {
   async handleSourceTrackChanged(): Promise<void> {
     // A navigation that has not reset yet loads the new video's track itself.
     if (this.lifecycle.destroyed || this.hasPendingNavigationReset()) return
+    // An ad with captions of its own has YouTube's player report the ad's track. The report of the
+    // video's own track comes before the ad is over, so it can't just be left out.
+    if (subtitlesStore.get(adPlayingAtom)) {
+      this.trackCheckAfterAd = true
+      return
+    }
     if (!this.trackChangeRefreshPromise) {
       const refresh = this.refreshSourceTrackIfNeeded().finally(() => {
         if (this.trackChangeRefreshPromise === refresh) this.trackChangeRefreshPromise = null
@@ -91,6 +104,12 @@ export class SubtitlesSwitch {
     }
 
     await this.trackChangeRefreshPromise
+  }
+
+  runTrackCheckAfterAd() {
+    if (!this.trackCheckAfterAd) return
+    this.trackCheckAfterAd = false
+    void this.handleSourceTrackChanged()
   }
 
   /**
@@ -255,6 +274,7 @@ export class SubtitlesSwitch {
 
   dropTrackChangeRefresh() {
     this.trackChangeRefreshPromise = null
+    this.trackCheckAfterAd = false
   }
 
   releaseFetcher() {

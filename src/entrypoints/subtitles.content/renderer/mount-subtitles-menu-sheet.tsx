@@ -1,6 +1,6 @@
 import type { SubtitlesProvidersAdapter } from "../adapter/subtitles-providers-adapter"
 import { useAtomValue } from "jotai"
-import { use } from "react"
+import { use, useState } from "react"
 import themeCSS from "@/assets/styles/theme.css?inline"
 import { AnchoredToastProvider } from "@/components/ui/base-ui/toast"
 import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
@@ -28,17 +28,23 @@ const HOST_STYLE = `
 
 function MenuToasts() {
   const container = use(ShadowWrapperContext)
+  // An element of its own: React empties `container` when this UI is unmounted with the menu open,
+  // and the selection UI, which renders the toasts, would crash as it takes them back.
+  const [cornerToasts, setCornerToasts] = useState<HTMLElement | null>(null)
   const isMenuOpen = useAtomValue(subtitlesSettingsPanelOpenAtom)
   const isFullscreen = useIsFullscreen()
   // The open menu covers the page's corner, and full screen leaves it out.
-  useCornerToastsInLayer(isMenuOpen || isFullscreen ? container : null)
+  useCornerToastsInLayer(isMenuOpen || isFullscreen ? cornerToasts : null)
 
   // Here rather than in the player: the menu is over the player, and over a toast shown in it.
   return (
-    <AnchoredToastProvider
-      toastManager={subtitlesAnchoredToastManager}
-      portalProps={{ container }}
-    />
+    <>
+      <div ref={setCornerToasts} />
+      <AnchoredToastProvider
+        toastManager={subtitlesAnchoredToastManager}
+        portalProps={{ container }}
+      />
+    </>
   )
 }
 

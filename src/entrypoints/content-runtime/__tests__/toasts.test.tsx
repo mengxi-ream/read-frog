@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react"
+import type { SubtitlesProvidersAdapter } from "@/entrypoints/subtitles.content/adapter/subtitles-providers-adapter"
+import { Drawer } from "@base-ui/react/drawer"
 import { act, render, renderHook } from "@testing-library/react"
-import { atom } from "jotai"
+import { atom, Provider } from "jotai"
+import { use } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { anchoredToastManager, toastManager } from "@/components/ui/base-ui/toast"
+import {
+  subtitlesSettingsPanelOpenAtom,
+  subtitlesStore,
+} from "@/entrypoints/subtitles.content/atoms"
+import { mountSubtitlesMenuSheet } from "@/entrypoints/subtitles.content/renderer/mount-subtitles-menu-sheet"
 import { mountSubtitlesToast } from "@/entrypoints/subtitles.content/renderer/mount-subtitles-toast"
+import { SUBTITLES_MENU_SHEET_HOST_ID } from "@/utils/constants/subtitles"
 import { useCornerToastsInLayer } from "@/utils/content-runtime/corner-toasts"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { showAnchoredSubtitlesToast, subtitlesAnchoredToastManager } from "@/utils/subtitles/toast"
 import { applyTheme } from "@/utils/theme"
 import SelectionApp from "../selection/app"
@@ -79,6 +89,24 @@ vi.mock("../side/components/site-intro", () => ({
   default: () => null,
 }))
 
+vi.mock("@/entrypoints/subtitles.content/ui/subtitles-ui-context", () => ({
+  SubtitlesProviders: ({ children }: { children: ReactNode }) => (
+    <Provider store={subtitlesStore}>{children}</Provider>
+  ),
+}))
+
+vi.mock("@/entrypoints/subtitles.content/ui/subtitles-settings-panel", () => ({
+  SubtitlesSettingsPanel: () => (
+    <Drawer.Root open>
+      <Drawer.Portal container={use(ShadowWrapperContext)}>
+        <Drawer.Viewport>
+          <Drawer.Popup />
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
+  ),
+}))
+
 // Each UI mounts into a wrapper inside its shadow root, which ThemeProvider
 // gives the theme class.
 function createThemedWrapper(theme: "light" | "dark" = "light") {
@@ -132,6 +160,7 @@ afterEach(() => {
   })
   act(() => cleanupSubtitlesToast?.())
   cleanupSubtitlesToast = undefined
+  subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
   document.body.replaceChildren()
 })
 
@@ -220,6 +249,26 @@ describe("content runtime toasts", () => {
 
     unmount()
     expect(getToastTitles(menu.shadowRoot)).toEqual([])
+    expect(getToastTitles(selection.shadowRoot)).toEqual(["Too many requests"])
+  })
+
+  // Leaving the video takes the menu away, open or not.
+  it("moves a corner toast back when the phone menu it is in is taken away", async () => {
+    const selection = createThemedWrapper()
+    renderSelectionApp(selection.wrapper)
+    let unmountMenu = () => {}
+    act(() => {
+      unmountMenu = mountSubtitlesMenuSheet({} as SubtitlesProvidersAdapter)
+    })
+    act(() => subtitlesStore.set(subtitlesSettingsPanelOpenAtom, true))
+    act(() => {
+      toastManager.add({ title: "Too many requests", type: "error" })
+    })
+    const menu = document.getElementById(SUBTITLES_MENU_SHEET_HOST_ID)!.shadowRoot!
+    expect(getToastTitles(menu)).toEqual(["Too many requests"])
+
+    await act(async () => unmountMenu())
+
     expect(getToastTitles(selection.shadowRoot)).toEqual(["Too many requests"])
   })
 

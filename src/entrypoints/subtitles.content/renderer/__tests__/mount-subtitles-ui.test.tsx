@@ -37,6 +37,7 @@ function hosts() {
 describe("mountSubtitlesUI", () => {
   afterEach(() => {
     unmountSubtitlesUI()
+    Reflect.deleteProperty(document, "fullscreenElement")
     document.body.innerHTML = ""
   })
 
@@ -80,7 +81,7 @@ describe("mountSubtitlesUI", () => {
     expect(hosts()[0]?.parentElement).toBe(newPlayer)
   })
 
-  it("goes over a phone player's controls layer, and under it while the controls show", async () => {
+  it("goes over a phone player's controls layer, and lower while the controls show", async () => {
     const page = addPlayer("page")
     page.innerHTML = `<div id="player"></div><div id="controls"><div class="overlay"></div></div>`
     const controlsLayer = page.querySelector("#controls")!
@@ -101,16 +102,24 @@ describe("mountSubtitlesUI", () => {
 
     // Drawn anew for the next video, not only shown and hidden.
     controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
-    await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
     controlsLayer.querySelector(".overlay")!.classList.remove("fadein")
     await vi.waitFor(() => expect(host.style.zIndex).toBe("3"))
 
     // A paused video keeps its controls up, and the prompt has a button to press.
     controlsLayer.querySelector(".overlay")!.classList.add("fadein")
-    await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
     subtitlesStore.set(noSubtitlesPromptAtom, document.createElement("div"))
     expect(host.style.zIndex).toBe("3")
     subtitlesStore.set(noSubtitlesPromptAtom, null)
-    expect(host.style.zIndex).toBe("0")
+    expect(host.style.zIndex).toBe("1")
+
+    // In full screen 1 would cover the controls. YouTube draws them anew on the way in and out.
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: page })
+    controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null })
+    controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
   })
 })

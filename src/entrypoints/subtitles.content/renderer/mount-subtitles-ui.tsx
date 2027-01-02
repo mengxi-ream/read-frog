@@ -40,9 +40,9 @@ export function unmountSubtitlesUI(): void {
 }
 
 /**
- * Over the layer that takes a phone player's taps, so that a finger reaches the subtitles; under
- * it while the controls it holds are up, since those need the taps then. Not under it with the
- * "no subtitles" prompt, which has a button: a paused video keeps its controls up.
+ * Over the layer that takes a phone player's taps, so that a finger reaches the subtitles; lower
+ * while the controls it holds are up, since those need the taps then. Not with the "no subtitles"
+ * prompt, which has a button: a paused video keeps its controls up.
  */
 function stackWithControlsLayer(
   shadowHost: HTMLElement,
@@ -51,11 +51,15 @@ function stackWithControlsLayer(
 ): () => void {
   const over = shadowHost.style.zIndex
   const restack = () => {
-    const isUnder = isShowingControls() && !subtitlesStore.get(noSubtitlesPromptAtom)
-    shadowHost.style.zIndex = isUnder ? "0" : over
+    const isLower = isShowingControls() && !subtitlesStore.get(noSubtitlesPromptAtom)
+    // Upright, each of YouTube's buttons is above 1 and the picture below it, so a word of a paused
+    // line can still be tapped. In full screen the buttons are all in one layer, which 1 covers.
+    const lower = document.fullscreenElement ? "0" : "1"
+    shadowHost.style.zIndex = isLower ? lower : over
   }
   restack()
   const stopWatchingPrompt = subtitlesStore.sub(noSubtitlesPromptAtom, restack)
+  // YouTube draws the layer anew as full screen starts and ends, so this sees those too.
   const observer = new MutationObserver(restack)
   observer.observe(controlsLayer, {
     attributes: true,

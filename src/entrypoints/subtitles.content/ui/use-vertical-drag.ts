@@ -128,17 +128,28 @@ export function useVerticalDrag() {
     fontSize: 16,
   })
 
+  const makesRoomForControls = controlsVisible && !keepStill
+  const controlsPercent =
+    makesRoomForControls && position.anchor === "bottom" && windowStyle.height > 0
+      ? (controlsHeight / windowStyle.height) * 100
+      : 0
+  // A phone's player is too low to lift the box by all of it: just clear of the controls, or it
+  // ends up under the buttons at the top.
+  const liftsByControls = makesRoomForControls && !phonePlayer
+
   /**
-   * Where the box is seen, as a position, leaving the controls aside: kept still, it may be
-   * above the one saved, which can be lower than a box that keeps still goes.
+   * Where the box is seen, as a position, leaving aside a lift by the controls. It may be above
+   * the one saved, which can be lower than a box goes that keeps still, or that only keeps clear
+   * of a phone player's controls.
    */
   function getSeenPosition(): SubtitlePosition {
-    return keepStill && position.anchor === "bottom"
-      ? {
-          anchor: "bottom",
-          percent: Math.max(position.percent, getKeepStillMinPercent(windowStyle.height)),
-        }
-      : { ...position }
+    if (position.anchor === "top") return { ...position }
+    const lowest = keepStill
+      ? getKeepStillMinPercent(windowStyle.height)
+      : phonePlayer
+        ? controlsPercent
+        : 0
+    return { anchor: "bottom", percent: Math.max(position.percent, lowest) }
   }
 
   const updateWindowStyle = useEffectEvent(() => {
@@ -162,8 +173,7 @@ export function useVerticalDrag() {
     setIsDragging(true)
     startYRef.current = y
     dragOriginRef.current = { ...position }
-    // Kept still, the box may sit higher than the position saved: the drag starts from where
-    // it is seen.
+    // The box may sit higher than the position saved: the drag starts from where it is seen.
     startPositionRef.current = getSeenPosition()
     dragStartSeenRef.current = getSeenPosition()
   })
@@ -195,9 +205,8 @@ export function useVerticalDrag() {
       ? startPositionRef.current.percent - deltaPercent
       : startPositionRef.current.percent + deltaPercent
 
-    const makesRoomForControls = controlsVisible && !keepStill
     const reservedHeight =
-      makesRoomForControls && startPositionRef.current.anchor === "bottom" ? controlsHeight : 0
+      liftsByControls && startPositionRef.current.anchor === "bottom" ? controlsHeight : 0
     const maxPercent = ((videoHeight - containerRect.height - reservedHeight) / videoHeight) * 100
     const minPercent = keepStill && isBottomAnchor ? getKeepStillMinPercent(videoHeight) : 0
     newPercent = Math.max(minPercent, Math.min(maxPercent, newPercent))
@@ -206,7 +215,7 @@ export function useVerticalDrag() {
     const newAnchorPosition = calculateAnchorPosition({
       videoRect,
       containerRect,
-      controlsVisible: makesRoomForControls,
+      controlsVisible: liftsByControls,
       controlsHeight,
     })
 
@@ -228,9 +237,9 @@ export function useVerticalDrag() {
     isDraggingRef.current = false
     setIsDragging(false)
 
-    // A drag that leaves the box where it was seen keeps the position the reader saved. Kept
-    // still, that may be below where the box shows, and a push down against the lowest spot,
-    // or a twitch, would otherwise save that spot in its place, which outlives the switch.
+    // A drag that leaves the box where it was seen keeps the position the reader saved. That may
+    // be below where the box shows, and a push down against the lowest spot, or a twitch, would
+    // otherwise save that spot in its place, which outlives the switch and the controls.
     const seen = getSeenPosition()
     const start = dragStartSeenRef.current
     const moved =
@@ -306,20 +315,13 @@ export function useVerticalDrag() {
     return setupListeners()
   }, [])
 
-  const controlsPercent =
-    !keepStill && controlsVisible && position.anchor === "bottom" && windowStyle.height > 0
-      ? (controlsHeight / windowStyle.height) * 100
-      : 0
-  // A phone's player is too low to lift the box by all of it: just clear of the controls, or it
-  // ends up under the buttons at the top.
-  const controlsOffsetPercent = phonePlayer
-    ? Math.max(0, controlsPercent - getSeenPosition().percent)
-    : controlsPercent
-
   const positionStyle: SubtitlePositionStyle =
     position.anchor === "top"
       ? { top: `${position.percent}%`, bottom: "unset" }
-      : { bottom: `${getSeenPosition().percent + controlsOffsetPercent}%`, top: "unset" }
+      : {
+          bottom: `${getSeenPosition().percent + (liftsByControls ? controlsPercent : 0)}%`,
+          top: "unset",
+        }
 
   return {
     refs: { window: windowRef, container: containerRef, handle: handleRef },

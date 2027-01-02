@@ -122,6 +122,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
         this.player.subtitlesScheduler?.resyncFromVideo()
         this.session.translationCoordinator?.requestTick()
         this.starter.runRetryAfterAd()
+        this.subtitlesSwitch.runTrackCheckAfterAd()
       },
     })
     this.navigation = new NavigationWatch({

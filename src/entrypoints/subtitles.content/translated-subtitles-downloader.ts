@@ -18,7 +18,10 @@ import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
-import { canProviderRefGenerateText } from "@/utils/providers/provider-ref"
+import {
+  canProviderRefGenerateText,
+  HostedAiProviderUnavailableError,
+} from "@/utils/providers/provider-ref"
 import { aiSegmentBlock } from "@/utils/subtitles/processor/ai-segmentation"
 import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
 import { endChunkAtSentence } from "@/utils/subtitles/processor/segmentation-chunk"
@@ -26,6 +29,8 @@ import {
   buildSubtitlesSummaryContextHash,
   resolveSubtitlesProviderRef,
   fetchSubtitlesSummary,
+  SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID,
+  SubtitlesProviderNeedsReselectError,
   translateSubtitles,
 } from "@/utils/subtitles/processor/translator"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
@@ -117,13 +122,20 @@ export class TranslatedSubtitlesDownloader {
       if (!this.isActive(operationId)) {
         return
       }
+      this.setStatus(TranslatedDownloadPhase.Idle, null)
+      // `translateSubtitles` has shown a toast for it, which says where to choose again.
+      if (error instanceof SubtitlesProviderNeedsReselectError) return
       const requestId = getBuiltInAiRequestId(error)
       toastManager.add({
+        // The provider check has told this one as well: under the same id it stays one toast, and
+        // keeps the button the check gave it.
+        ...(error instanceof HostedAiProviderUnavailableError && {
+          id: SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID,
+        }),
         type: "error",
         title: error instanceof Error ? error.message : String(error),
         ...(requestId && { description: createElement(BuiltInAiRequestId, { requestId }) }),
       })
-      this.setStatus(TranslatedDownloadPhase.Idle, null)
     } finally {
       if (this.isActive(operationId)) {
         this.isDownloading = false

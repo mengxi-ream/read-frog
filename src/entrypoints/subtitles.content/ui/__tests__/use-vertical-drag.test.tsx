@@ -254,6 +254,38 @@ describe("useVerticalDrag", () => {
       expect(clear.style.bottom).toBe("30%")
     })
 
+    it("drags from where the controls have it, and keeps the saved place if it is not moved", () => {
+      const store = createBoxStore({ position: { anchor: "bottom", percent: 4 } })
+      const box = renderBox(store, phone())
+      const handle = lowBoxHandle(box)
+
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 350)
+      pointer(handle, "pointerup", 350)
+      expect(box.style.bottom).toBe("10%")
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 4 })
+
+      // Up 50px (10%) from the controls' 10%, not from the 4% saved.
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 250)
+      pointer(handle, "pointerup", 250)
+      expect(box.style.bottom).toBe("20%")
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 20 })
+    })
+
+    it("stays under the finger as it crosses the middle with the controls up", () => {
+      const store = createBoxStore({ position: { anchor: "top", percent: 40 } })
+      const box = renderBox(store, phone())
+      const handle = lowBoxHandle(box)
+
+      // The box's bottom edge is at 440px of 500.
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 300)
+      expect(box.style.bottom).toBe("12%")
+      pointer(handle, "pointermove", 250)
+      expect(box.style.bottom).toBe("22%")
+    })
+
     // 3% of the test player's 500px is 15px.
     it.each([
       [14, "15px"],

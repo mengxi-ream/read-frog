@@ -46,7 +46,7 @@ const log = createLogger("subtitles/processor/translator")
  * One toast for the whole run, not one per batch: the provider is re-resolved
  * per ≤5-cue batch, and every batch of a video hits the same verdict.
  */
-const SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID = "subtitles-hosted-unavailable"
+export const SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID = "subtitles-hosted-unavailable"
 
 /**
  * What the resolved provider is being asked to do. Line translation is the
