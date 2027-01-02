@@ -133,6 +133,13 @@ const LINT_MESSAGES: Record<LayoutLintCode, (params: string[]) => string> = {
   typeAnswerFilterNotLast: () => i18n.t(`${LINT_KEY}.typeAnswerFilterNotLast`),
   typeAnswerFilterInAttribute: () => i18n.t(`${LINT_KEY}.typeAnswerFilterInAttribute`),
   typeAnswerUnsupported: () => i18n.t(`${LINT_KEY}.typeAnswerUnsupported`),
+  unknownFunction: ([name = ""]) => i18n.t(`${LINT_KEY}.unknownFunction`, [name]),
+  functionWrongFilter: ([name = "", filter = ""]) =>
+    i18n.t(`${LINT_KEY}.functionWrongFilter`, [name, filter]),
+  functionMissingParam: ([name = "", param = ""]) =>
+    i18n.t(`${LINT_KEY}.functionMissingParam`, [name, param]),
+  functionUnknownParam: ([name = "", param = ""]) =>
+    i18n.t(`${LINT_KEY}.functionUnknownParam`, [name, param]),
   tooLong: ([maxLength = ""]) => i18n.t(`${LINT_KEY}.tooLong`, [maxLength]),
   fieldNotShown: ([name = ""]) => i18n.t(`${LINT_KEY}.fieldNotShown`, [name]),
   reservedFieldName: ([name = ""]) => i18n.t(`${LINT_KEY}.reservedFieldName`, [name]),

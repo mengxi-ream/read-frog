@@ -23,6 +23,7 @@ const RESULT: MangaPageResult = {
       text: "مرحبا!",
     },
   ],
+  cached: false,
 }
 
 /** The context of a canvas in something whose text goes `direction`, which it inherits. */

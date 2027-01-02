@@ -45,12 +45,13 @@ export function createCustomActionLayoutHost(maxSourceLength = MAX_CUSTOM_ACTION
 export const CUSTOM_ACTION_LAYOUT_HOST = createCustomActionLayoutHost()
 
 // Filters that do nothing in a custom action's layout: it draws no media
-// (`media`, `strip_media_refs`) and takes no typed answers (`type_answer`,
-// `type_compare`). The layout editor doesn't complete them and the AI config
-// helper isn't told about them; the editor still flags a typed `type_answer`.
+// (`media`, `strip_media_refs`), takes no typed answers (`type_answer`,
+// `type_compare`) and has no functions to call (`action`, `call`). The layout
+// editor doesn't complete them and the AI config helper isn't told about them;
+// the editor still flags a typed `type_answer`.
 export const CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS: ReadonlySet<
   (typeof LAYOUT_FILTER_NAMES)[number]
-> = new Set(["media", "strip_media_refs", "type_answer", "type_compare"])
+> = new Set(["action", "call", "media", "strip_media_refs", "type_answer", "type_compare"])
 
 export interface CustomActionLayoutScopeInput {
   outputSchema: readonly SelectionToolbarCustomActionOutputField[]
