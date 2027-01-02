@@ -2,6 +2,7 @@
 import type { SubtitlesProvidersAdapter } from "../../adapter/subtitles-providers-adapter"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { READ_FROG_SUBTITLES_UI_HOST_ID } from "@/utils/constants/subtitles"
+import { noSubtitlesPromptAtom, subtitlesStore } from "../../atoms"
 import { mountSubtitlesUI, unmountSubtitlesUI } from "../mount-subtitles-ui"
 
 vi.mock("../../ui/subtitles-container", () => ({ SubtitlesContainer: () => null }))
@@ -102,5 +103,13 @@ describe("mountSubtitlesUI", () => {
     await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
     controlsLayer.querySelector(".overlay")!.classList.remove("fadein")
     await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
+
+    // A paused video keeps its controls up, and the prompt has a button to press.
+    controlsLayer.querySelector(".overlay")!.classList.add("fadein")
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
+    subtitlesStore.set(noSubtitlesPromptAtom, document.createElement("div"))
+    expect(host.style.zIndex).toBe("1")
+    subtitlesStore.set(noSubtitlesPromptAtom, null)
+    expect(host.style.zIndex).toBe("0")
   })
 })

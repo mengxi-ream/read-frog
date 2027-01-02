@@ -21,7 +21,7 @@ export type AiSubtitlesRowHint = { kind: "plan"; plan: Plan } | { kind: "estimat
 export function useAiSubtitlesRowHint(): AiSubtitlesRowHint | null {
   const panelOpen = useAtomValue(subtitlesSettingsPanelOpenAtom)
   const estimate = useAiSubtitlesEstimate()
-  // Asked only once the panel opens: it stays mounted on every video page.
+  // Asked only once the panel opens: the one in the player is mounted on every video page.
   const { isSignedIn, isSessionPending, usageQuery, status } = useAiSubtitlesUsage({
     enabled: panelOpen,
   })

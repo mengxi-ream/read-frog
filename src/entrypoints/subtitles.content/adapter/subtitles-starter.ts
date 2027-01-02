@@ -12,7 +12,11 @@ import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { NoSubtitlesError, ToastSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
-import { showAiSubtitlesWallToast, showSubtitlesErrorToast } from "@/utils/subtitles/toast"
+import {
+  showAiSubtitlesPlayerToast,
+  showAiSubtitlesWallToast,
+  showSubtitlesErrorToast,
+} from "@/utils/subtitles/toast"
 import { adPlayingAtom, subtitlesStore } from "../atoms"
 import { isMenuInControls } from "../ui/subtitles-settings-panel/menu-placement"
 import { isAiSegmentationOn } from "./subtitles-session"
@@ -277,7 +281,11 @@ export class SubtitlesStarter {
         // The loading state has no auto-hide of its own (unlike "error"), so a toast has to clear
         // it, or the "Loading AI subtitles" pill stays on the player forever.
         this.getScheduler()?.setState("idle")
-        const showToast = isAiSource ? showAiSubtitlesWallToast : showSubtitlesErrorToast
+        // A phone's menu closes as the load starts.
+        const showAiToast = this.config.phonePlayer
+          ? showAiSubtitlesPlayerToast
+          : showAiSubtitlesWallToast
+        const showToast = isAiSource ? showAiToast : showSubtitlesErrorToast
         showToast(errorMessage, action)
       } else if (
         error instanceof NoSubtitlesError &&

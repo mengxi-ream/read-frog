@@ -142,7 +142,8 @@ function SliderRow({
   }, [value])
 
   return (
-    <div className="px-2.5 py-1.5">
+    // On a phone the menu is a sheet that a finger moving down closes.
+    <div className="px-2.5 py-1.5" data-base-ui-swipe-ignore="">
       <SliderComfortable
         variant="scrubber"
         label={label}

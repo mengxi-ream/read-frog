@@ -5,7 +5,7 @@ import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { subtitlesPositionAtom } from "../../atoms"
-import { subtitlesHoveredAtom } from "../../learning/atoms"
+import { subtitlesPointerAtom } from "../../learning/atoms"
 import { SubtitlesUIContext } from "../subtitles-ui-context"
 import { useVerticalDrag } from "../use-vertical-drag"
 
@@ -144,12 +144,12 @@ describe("useVerticalDrag", () => {
       act(() => controls.setVisible(false))
 
       act(() => {
-        store.set(subtitlesHoveredAtom, true)
+        store.set(subtitlesPointerAtom, "mouse")
         controls.setVisible(true)
       })
       expect(box.style.bottom).toBe("10%")
 
-      act(() => store.set(subtitlesHoveredAtom, false))
+      act(() => store.set(subtitlesPointerAtom, null))
       expect(box.style.bottom).toBe("20%")
     })
 

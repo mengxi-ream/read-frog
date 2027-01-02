@@ -1,6 +1,6 @@
 import { createFingersDown } from "@/utils/dom/fingers-down"
 
-/** As long as the floating button takes before a finger can move it sideways. */
+/** As long as a finger keeps still on the floating button before that comes loose. */
 const HOLD_MS = 350
 /** A held finger is never quite still. */
 const HOLD_SLOP_PX = 10
@@ -15,7 +15,8 @@ interface HoldToDragHandlers {
  * Lets a finger drag `element` up and down once it has held it still for a moment. One that moves
  * sooner is scrolling the page, and is left to it.
  *
- * The handlers get `screenY`: while the page scrolls under a finger, `clientY` can stay the same.
+ * The handlers get `clientY`, in the page's px however far it is zoomed in. Whether the finger has
+ * moved is told by the screen: while the page scrolls under it, `clientY` can stay the same.
  */
 export function holdToDrag(
   element: HTMLElement,
@@ -28,34 +29,38 @@ export function holdToDrag(
   const countDown = createFingersDown()
   let fingersDown = 0
   for (const type of ["touchstart", "touchend", "touchcancel"] as const) {
-    document.addEventListener(type, (event) => (fingersDown = countDown(event)), {
-      capture: true,
-      passive: true,
-      signal,
-    })
+    document.addEventListener(
+      type,
+      (event) => {
+        fingersDown = countDown(event)
+        // A second finger is a pinch, or a mistake: neither drags.
+        if (fingersDown > 1) release?.()
+      },
+      { capture: true, passive: true, signal },
+    )
   }
 
   const handleTouchStart = (event: TouchEvent) => {
-    // A second finger is a pinch, or a mistake: neither drags.
     release?.()
     const touch = event.changedTouches[0]
     const target = event.composedPath()[0]
     if (fingersDown !== 1 || !touch || !target) return
 
-    const { identifier, screenX: startX, screenY: startY } = touch
+    const { identifier, clientY: startClientY, screenX: startX, screenY: startY } = touch
     let dragging = false
     const hold = setTimeout(() => {
       dragging = true
-      onStart(startY)
+      onStart(startClientY)
     }, HOLD_MS)
 
     const handleTouchMove = (move: Event) => {
       const { touches } = move as TouchEvent
-      const { screenX, screenY } = [...touches].find((t) => t.identifier === identifier) ?? touch
+      const { clientY, screenX, screenY } =
+        [...touches].find((t) => t.identifier === identifier) ?? touch
       if (dragging) {
         // Or the page scrolls along.
         move.preventDefault()
-        onMove(screenY)
+        onMove(clientY)
       } else if (Math.hypot(screenX - startX, screenY - startY) > HOLD_SLOP_PX) {
         release?.()
       }

@@ -11,7 +11,8 @@ import {
 } from "../atoms"
 import { ROOT_VIEW } from "./subtitles-settings-panel/views"
 
-// The menu opens over whichever button is mounted now; platforms remount it as their controls return.
+// The menu in the player opens over whichever button is mounted now; platforms remount it as their
+// controls return.
 function registerButton(button: HTMLButtonElement) {
   subtitlesStore.set(subtitlesTranslateButtonAtom, button)
   return () =>

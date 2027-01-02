@@ -26,7 +26,8 @@ interface RefusalCheck {
  */
 export function useAiSubtitlesEstimate(): string | null {
   const { platform, getVideoElement, isLiveContent, isPrivateVideo } = useSubtitlesUI()
-  // The panel stays mounted while closed, so the video is watched only while it is open.
+  // The panel in the player stays mounted while closed, so the video is watched only while it is
+  // open.
   const panelOpen = useAtomValue(subtitlesSettingsPanelOpenAtom)
   const adPlaying = useAtomValue(adPlayingAtom)
   const durationSec = useVideoDurationSec(panelOpen)

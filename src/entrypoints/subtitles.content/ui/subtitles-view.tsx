@@ -7,7 +7,7 @@ import { SUBTITLES_BOX_CLASS, SUBTITLES_VIEW_CLASS } from "@/utils/constants/sub
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
 import { cn } from "@/utils/styles/utils"
 import { displaySubtitleAtom } from "../atoms"
-import { subtitlesHoveredAtom } from "../learning/atoms"
+import { subtitlesPointerAtom } from "../learning/atoms"
 import { MainSubtitle, TranslationSubtitle } from "./subtitle-lines"
 import { useSubtitlesUI } from "./subtitles-ui-context"
 import { tapPlayerUnder } from "./tap-player-under"
@@ -21,11 +21,11 @@ function SubtitlesContent() {
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const { displayMode, translationPosition, container } = style
-  const setHovered = useSetAtom(subtitlesHoveredAtom)
+  const setPointer = useSetAtom(subtitlesPointerAtom)
   const { phonePlayer } = useSubtitlesUI()
 
   // A box removed under the pointer never sees it leave.
-  useEffect(() => () => setHovered(false), [setHovered])
+  useEffect(() => () => setPointer(null), [setPointer])
 
   const translationAbove = translationPosition === "above"
   const showMain = displayMode !== "translationOnly"
@@ -58,8 +58,8 @@ function SubtitlesContent() {
           phonePlayer ? "touch-manipulation select-none" : "select-text",
         )}
         style={containerStyle}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
+        onPointerEnter={(event) => setPointer(event.pointerType)}
+        onPointerLeave={() => setPointer(null)}
         onClick={phonePlayer && passTapToPlayer}
       >
         <Activity mode={showMain ? "visible" : "hidden"}>

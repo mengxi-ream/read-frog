@@ -13,6 +13,7 @@ import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { ShadowHostBuilder } from "@/utils/react-shadow-host/shadow-host-builder"
 import { applyTheme } from "@/utils/theme"
+import { noSubtitlesPromptAtom, subtitlesStore } from "../atoms"
 import { SubtitlesContainer } from "../ui/subtitles-container"
 import { SubtitlesProviders } from "../ui/subtitles-ui-context"
 import { isolatePlayerEvents } from "./isolate-player-events"
@@ -40,7 +41,8 @@ export function unmountSubtitlesUI(): void {
 
 /**
  * Over the layer that takes a phone player's taps, so that a finger reaches the subtitles; under
- * it while the controls it holds are up, since those need the taps then.
+ * it while the controls it holds are up, since those need the taps then. Not under it with the
+ * "no subtitles" prompt, which has a button: a paused video keeps its controls up.
  */
 function stackWithControlsLayer(
   shadowHost: HTMLElement,
@@ -48,9 +50,11 @@ function stackWithControlsLayer(
   isShowingControls: () => boolean,
 ): () => void {
   const restack = () => {
-    shadowHost.style.zIndex = isShowingControls() ? "0" : "1"
+    const isUnder = isShowingControls() && !subtitlesStore.get(noSubtitlesPromptAtom)
+    shadowHost.style.zIndex = isUnder ? "0" : "1"
   }
   restack()
+  const stopWatchingPrompt = subtitlesStore.sub(noSubtitlesPromptAtom, restack)
   const observer = new MutationObserver(restack)
   observer.observe(controlsLayer, {
     attributes: true,
@@ -58,7 +62,10 @@ function stackWithControlsLayer(
     childList: true,
     subtree: true,
   })
-  return () => observer.disconnect()
+  return () => {
+    stopWatchingPrompt()
+    observer.disconnect()
+  }
 }
 
 export async function mountSubtitlesUI({

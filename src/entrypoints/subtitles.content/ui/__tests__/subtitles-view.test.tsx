@@ -6,7 +6,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
 import { currentTimeMsAtom, sourceTrackAtom } from "../../atoms"
-import { subtitlesHoveredAtom } from "../../learning/atoms"
+import { subtitlesPointerAtom } from "../../learning/atoms"
 import { SubtitlesUIContext } from "../subtitles-ui-context"
 import { SubtitlesView } from "../subtitles-view"
 
@@ -61,7 +61,7 @@ describe("SubtitlesView", () => {
     expect(mainLine()).toBe("Second line")
   })
 
-  it("marks the subtitles hovered while the pointer is on the box, and clears it when the box goes away", () => {
+  it("knows the pointer that is on the box, and forgets it when the box goes away", () => {
     const store = createStore()
     const { container, unmount } = render(
       <Provider store={store}>
@@ -72,14 +72,14 @@ describe("SubtitlesView", () => {
     )
     const box = container.querySelector(`.${SUBTITLES_BOX_CLASS}`)!
 
-    fireEvent.pointerEnter(box)
-    expect(store.get(subtitlesHoveredAtom)).toBe(true)
+    fireEvent.pointerEnter(box, { pointerType: "touch" })
+    expect(store.get(subtitlesPointerAtom)).toBe("touch")
     fireEvent.pointerLeave(box)
-    expect(store.get(subtitlesHoveredAtom)).toBe(false)
+    expect(store.get(subtitlesPointerAtom)).toBeNull()
 
     fireEvent.pointerEnter(box)
     unmount()
-    expect(store.get(subtitlesHoveredAtom)).toBe(false)
+    expect(store.get(subtitlesPointerAtom)).toBeNull()
   })
 
   describe("on a phone's player", () => {

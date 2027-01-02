@@ -8,7 +8,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { HOVER_PAUSE_DELAY_MS } from "@/utils/constants/subtitles"
 import { subtitlesStore } from "../../atoms"
 import { SubtitlesUIContext } from "../../ui/subtitles-ui-context"
-import { subtitlesHoveredAtom, wordLookupAtom } from "../atoms"
+import { subtitlesPointerAtom, wordLookupAtom } from "../atoms"
 import { useHoldPlayback } from "../use-hold-playback"
 
 vi.mock("@/utils/atoms/config", async () => {
@@ -37,10 +37,10 @@ function createVideo(initiallyPaused: boolean) {
   return { video, pause, play, pressPlay }
 }
 
-function renderHold(video: HTMLVideoElement, phonePlayer?: object) {
+function renderHold(video: HTMLVideoElement) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={subtitlesStore}>
-      <SubtitlesUIContext value={{ getVideoElement: () => video, phonePlayer } as never}>
+      <SubtitlesUIContext value={{ getVideoElement: () => video } as never}>
         {children}
       </SubtitlesUIContext>
     </Provider>
@@ -57,8 +57,8 @@ function setPauseOnHover(pauseOnHover: boolean) {
   })
 }
 
-function hover(hovered: boolean) {
-  act(() => subtitlesStore.set(subtitlesHoveredAtom, hovered))
+function hover(hovered: boolean, pointerType = "mouse") {
+  act(() => subtitlesStore.set(subtitlesPointerAtom, hovered ? pointerType : null))
 }
 
 function rest(ms = HOVER_PAUSE_DELAY_MS) {
@@ -125,9 +125,9 @@ describe("useHoldPlayback", () => {
 
   it("does not pause under a finger, but still does for a lookup", () => {
     const { video, pause } = createVideo(false)
-    renderHold(video, {})
+    renderHold(video)
 
-    hover(true)
+    hover(true, "touch")
     rest()
     expect(pause).not.toHaveBeenCalled()
 

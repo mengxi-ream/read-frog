@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   resolveSubtitlesProvider: vi.fn<(...args: any[]) => any>(),
   showSubtitlesErrorToast: vi.fn<(...args: any[]) => any>(),
   showAiSubtitlesWallToast: vi.fn<(...args: any[]) => any>(),
+  showAiSubtitlesPlayerToast: vi.fn<(...args: any[]) => any>(),
   waitForElement: vi.fn<(...args: any[]) => any>(),
   addToast: vi.fn<(...args: any[]) => any>(),
   removeReactShadowHost: vi.fn<(...args: any[]) => any>(),
@@ -54,6 +55,7 @@ vi.mock("@/utils/react-shadow-host/create-shadow-host", () => ({
 vi.mock("@/utils/subtitles/toast", () => ({
   showSubtitlesErrorToast: mocks.showSubtitlesErrorToast,
   showAiSubtitlesWallToast: mocks.showAiSubtitlesWallToast,
+  showAiSubtitlesPlayerToast: mocks.showAiSubtitlesPlayerToast,
 }))
 
 vi.mock("@/utils/subtitles/ai/access-guard", () => ({
@@ -1256,6 +1258,24 @@ describe("universalVideoAdapter", () => {
       "subtitles.errors.aiSubscriptionRequired",
       action,
     )
+  })
+
+  it("keeps the AI wall off a phone's menu, which is closing by then", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([])
+    ;(adapter as any).config.phonePlayer = { controlsLayer: "#controls", minFontSize: 14 }
+    ;(adapter as any).subtitlesSwitch.source = SUBTITLES_SOURCE.AI
+    subtitlesFetcher.fetch.mockRejectedValue(
+      new OverlaySubtitlesError("subtitles.errors.aiServiceUnavailable"),
+    )
+    attachScheduler(adapter, true)
+
+    await expect((adapter as any).starter.startTranslation()).resolves.toBe(false)
+
+    expect(mocks.showAiSubtitlesPlayerToast).toHaveBeenCalledExactlyOnceWith(
+      "subtitles.errors.aiServiceUnavailable",
+      undefined,
+    )
+    expect(mocks.showAiSubtitlesWallToast).not.toHaveBeenCalled()
   })
 
   it("raises a toast without an action when the error carries none", async () => {

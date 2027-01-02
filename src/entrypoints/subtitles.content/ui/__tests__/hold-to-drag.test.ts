@@ -15,10 +15,18 @@ type Point = [x: number, y: number]
 /** Lifted long ago, and still in every list of Edge's: see `createFingersDown`. */
 let leftOver: Touch[] = []
 
+/** What the browser's zoom makes of a screen px. */
+let zoom = 1
+
 /** `points` are the fingers down after it, the first with the number 0, and the last of them is new. */
 function touch(target: Element, type: string, points: Point[]) {
   const event = new Event(type, { bubbles: true, cancelable: true, composed: true })
-  const down = points.map(([screenX, screenY], identifier) => ({ identifier, screenX, screenY }))
+  const down = points.map(([screenX, screenY], identifier) => ({
+    identifier,
+    screenX,
+    screenY,
+    clientY: screenY / zoom,
+  }))
   const changed =
     type === "touchstart" || type === "touchmove" ? down.slice(-1) : [{ identifier: 0 }]
   Object.defineProperty(event, "touches", { value: [...leftOver, ...down] })
@@ -36,6 +44,7 @@ describe("holdToDrag", () => {
     vi.useFakeTimers()
     vi.clearAllMocks()
     leftOver = []
+    zoom = 1
     box = document.createElement("div")
     word = document.createElement("span")
     box.append(word)
@@ -120,6 +129,30 @@ describe("holdToDrag", () => {
     expect(handlers.onMove).not.toHaveBeenCalled()
   })
 
+  it("starts nothing once another finger comes down beside the subtitles", () => {
+    touch(word, "touchstart", [[100, 500]])
+    vi.advanceTimersByTime(HOLD_MS / 2)
+    touch(document.body, "touchstart", [
+      [100, 500],
+      [300, 900],
+    ])
+    vi.advanceTimersByTime(HOLD_MS)
+    const move = touch(word, "touchmove", [[100, 530]])
+
+    expect(handlers.onStart).not.toHaveBeenCalled()
+    expect(move.defaultPrevented).toBe(false)
+  })
+
+  it("stays under the finger on a page that is zoomed in", () => {
+    zoom = 1.5
+    touch(word, "touchstart", [[100, 600]])
+    vi.advanceTimersByTime(HOLD_MS)
+    touch(word, "touchmove", [[100, 540]])
+
+    expect(handlers.onStart).toHaveBeenCalledExactlyOnceWith(400)
+    expect(handlers.onMove).toHaveBeenLastCalledWith(360)
+  })
+
   it("starts nothing while another finger is on the page", () => {
     touch(document.body, "touchstart", [[300, 900]])
     touch(word, "touchstart", [
@@ -132,7 +165,7 @@ describe("holdToDrag", () => {
   })
 
   it("follows its own finger where the browser still lists one that lifted", () => {
-    leftOver = [{ identifier: 7, screenX: 300, screenY: 900 } as Touch]
+    leftOver = [{ identifier: 7, screenX: 300, screenY: 900, clientY: 900 } as Touch]
     touch(word, "touchstart", [[100, 500]])
     vi.advanceTimersByTime(HOLD_MS)
     expect(handlers.onStart).toHaveBeenCalledExactlyOnceWith(500)

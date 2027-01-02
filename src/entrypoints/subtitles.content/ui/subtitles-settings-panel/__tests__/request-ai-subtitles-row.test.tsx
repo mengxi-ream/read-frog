@@ -2,7 +2,15 @@
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { adPlayingAtom, subtitlesSettingsPanelOpenAtom, subtitlesStore } from "../../../atoms"
+import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
+import {
+  adPlayingAtom,
+  aiSubtitlesLoadedAtom,
+  subtitlesSettingsPanelOpenAtom,
+  subtitlesSourceAtom,
+  subtitlesStore,
+  subtitlesVisibleAtom,
+} from "../../../atoms"
 import { SubtitlesProviders } from "../../subtitles-ui-context"
 import { RequestAiSubtitlesItem } from "../components/request-ai-subtitles-item"
 
@@ -108,6 +116,24 @@ describe("the Request AI subtitles row", () => {
     cleanup()
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
     subtitlesStore.set(adPlayingAtom, false)
+    subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.NATIVE)
+    subtitlesStore.set(subtitlesVisibleAtom, false)
+    subtitlesStore.set(aiSubtitlesLoadedAtom, null)
+  })
+
+  // A phone's menu draws the row anew each time it opens.
+  it("still shows them being made in a row drawn after the click, until they are there", async () => {
+    subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.AI)
+    subtitlesStore.set(subtitlesVisibleAtom, true)
+    const button = (await renderRow({ video: videoLasting(20 * 60) })) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.querySelector(".animate-spin")).not.toBeNull()
+
+    act(() =>
+      subtitlesStore.set(aiSubtitlesLoadedAtom, { videoId: "v", language: "en", lines: [] }),
+    )
+    expect(screen.getByRole("button", { name: "subtitles.usingAiSubtitles" })).toBe(button)
+    expect(button.querySelector(".animate-spin")).toBeNull()
   })
 
   it("says a short X clip's wait in seconds", async () => {

@@ -42,7 +42,10 @@ const tick = (video: HTMLVideoElement) => video.dispatchEvent(new Event("timeupd
 describe("a player that puts another video element in the old one's place", () => {
   let adapter: UniversalVideoAdapter
 
-  async function attach(video: HTMLVideoElement, { embedded = false } = {}) {
+  async function attach(
+    video: HTMLVideoElement,
+    { embedded = false, getVideoId }: { embedded?: boolean; getVideoId?: () => string } = {},
+  ) {
     document.body.innerHTML = `<div class="player"></div><div class="preview"></div>`
     document.querySelector(".player")!.append(video)
     adapter = new UniversalVideoAdapter({
@@ -51,6 +54,7 @@ describe("a player that puts another video element in the old one's place", () =
         embedded,
         selectors: { video: ".player video", playerContainer: ".player" },
         events: {},
+        getVideoId,
       },
       fetchers: { native: () => fetcher },
     })
@@ -98,6 +102,22 @@ describe("a player that puts another video element in the old one's place", () =
 
     expect(adapter.getVideoElement()).toBe(own)
     expect(subtitlesStore.get(currentTimeMsAtom)).not.toBe(90_000)
+  })
+
+  it("leaves the next video's alone until the change of video has been handled", async () => {
+    let videoId = "first"
+    const old = createVideo(600)
+    await attach(old, { getVideoId: () => videoId })
+
+    videoId = "next"
+    const next = createVideo(0)
+    old.replaceWith(next)
+    tick(next)
+    expect(adapter.getVideoElement()).toBe(old)
+
+    videoId = "first"
+    tick(next)
+    expect(adapter.getVideoElement()).toBe(next)
   })
 
   it("starts on the new one's first play when it was waiting for the old one's", async () => {
