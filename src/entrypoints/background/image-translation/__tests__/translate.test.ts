@@ -192,6 +192,16 @@ describe("what comes of an error", () => {
     expect(await ask(pngFile(800, 500))).toEqual({ failure: { kind: "failed" } })
   })
 
+  it("gives the translation all the same where the picture can't be looked at for bars", async () => {
+    vi.stubGlobal("createImageBitmap", () => Promise.reject(new Error("no memory")))
+    const text = { id: 0, cx: 5, cy: 5, width: 8, height: 4, angle: 0, vertical: false }
+    const looks = { lineCount: 2, lineHeight: 2, align: "left", roomLeft: 0, roomRight: 0 }
+    const colors = { color: "#000000", background: "#ffffff", outline: false, weight: 400 }
+    const result = { ...RESULT, texts: [{ ...text, ...looks, ...colors, source: "a", text: "b" }] }
+    translateMock.mockImplementation(async () => answer(result, DONE))
+    expect(await ask(jpegFile(800, 500))).toEqual({ result, isSeeThrough: false })
+  })
+
   it("passes over a part it doesn't know", async () => {
     translateMock.mockImplementation(async () => answer(RESULT, { type: "newer" }, DONE))
     expect(await ask(pngFile(800, 500))).toEqual(ANSWER)

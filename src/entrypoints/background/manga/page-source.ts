@@ -138,7 +138,7 @@ function readInfo(bytes: Uint8Array<ArrayBuffer>): MangaImageInfo {
   return info
 }
 
-async function decode(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
+export async function decode(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
   return await createImageBitmap(new Blob([bytes], { type: readInfo(bytes).type }))
 }
 

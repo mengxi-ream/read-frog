@@ -1,4 +1,5 @@
 import type { ImageText } from "@read-frog/api-contract"
+import type { PassageBar, PictureText } from "@/utils/image-translation/protocol"
 import { columnCells, lineTokens } from "../manga/typeset"
 
 // Sets each passage's translation where its original stood, from what the server says of it: its
@@ -13,6 +14,14 @@ const COLUMN_STEP = 1.2
 const SAME_SIZE = 0.18
 /** A label stays on one line down to this part of its original's size. */
 const SMALLEST_LABEL = 0.62
+/** How far above and below the middle of a line its letters reach, in their size. */
+const HALF_LETTER = 0.4
+/** What is left free beside a bar, in the letters' size: about a space. */
+const BAR_GAP = 0.25
+/** Shorter than this, in the letters' size, what bars leave of a line is no place to write in. */
+const SHORTEST_STRETCH = 2
+/** Around bars a passage is set no smaller than this part of its original's size. */
+const SMALLEST_AROUND_BARS = 0.3
 
 /** The width of a text set at 1 px. */
 export type MeasureText = (text: string, weight: number) => number
@@ -119,6 +128,80 @@ function setInLines(passage: Lines, { rtl, measure }: TypesetOptions): TextLayou
   }
 }
 
+const barsAt = (bars: readonly PassageBar[], y: number, size: number) =>
+  bars.filter(({ top, bottom }) => top < y + HALF_LETTER * size && bottom > y - HALF_LETTER * size)
+
+function isOnBar(
+  { runs, size, align }: TextLayout,
+  { bars, weight }: { bars: readonly PassageBar[]; weight: number },
+  measure: MeasureText,
+): boolean {
+  return runs.some(({ text, x, y }) => {
+    const width = measure(text, weight) * size
+    const left = align === "left" ? x : align === "right" ? x - width : x - width / 2
+    return barsAt(bars, y, size).some((bar) => bar.left < left + width && bar.right > left)
+  })
+}
+
+/** What bars leave of a line at `y`, from the left. */
+function stretchesAt(y: number, size: number, width: number, bars: readonly PassageBar[]) {
+  const stretches: { left: number; right: number }[] = []
+  let left = -width / 2
+  for (const bar of barsAt(bars, y, size).sort((a, b) => a.left - b.left)) {
+    stretches.push({ left, right: bar.left - BAR_GAP * size })
+    left = Math.max(left, bar.right + BAR_GAP * size)
+  }
+  stretches.push({ left, right: width / 2 })
+  return stretches.filter((stretch) => stretch.right - stretch.left >= SHORTEST_STRETCH * size)
+}
+
+/**
+ * Sets a passage as its original was set around the bars in its box: a line begins after one, ends
+ * at one and goes on past one. Null where they leave it no room.
+ */
+function setAroundBars(
+  passage: Lines & { bars: readonly PassageBar[] },
+  { rtl, measure }: TypesetOptions,
+): TextLayout | null {
+  const { width, height, lineCount, lineHeight, weight, angle, text, bars } = passage
+  // Lines that begin after a bar pass for lines lined up at their other end.
+  const align = passage.align === "center" ? "center" : rtl ? "right" : "left"
+  const tokens = lineTokens(text)
+
+  const fill = (size: number, count: number): TextRun[] | null => {
+    const runs: TextRun[] = []
+    let next = 0
+    for (let line = 0; line < count; line++) {
+      const y = ((line + 0.5) / count - 0.5) * height
+      const stretches = stretchesAt(y, size, width, bars)
+      for (const { left, right } of rtl ? stretches.reverse() : stretches) {
+        let run = ""
+        for (; next < tokens.length; next++) {
+          const longer = (run + tokens[next]!).trimStart()
+          if (measure(longer.trimEnd(), weight) * size > right - left) break
+          run = longer
+        }
+        const x = align === "left" ? left : align === "right" ? right : (left + right) / 2
+        if (run) runs.push({ text: run.trimEnd(), x, y })
+      }
+    }
+    return next === tokens.length ? runs : null
+  }
+
+  const largest = lineHeight * SIZE_OF_LINE
+  for (let size = largest; size > largest * SMALLEST_AROUND_BARS; size *= 0.95) {
+    // A line that a bar parts in two counts as two in `lineCount`.
+    const most = Math.max(1, Math.floor((height * 1.06) / (size * LINE_STEP)))
+    for (let count = Math.min(lineCount, most); count <= most; count++) {
+      const runs = fill(size, count)
+      if (!runs) continue
+      const [right, bottom] = [width / 2, height / 2]
+      return { size, align, runs, angle, bounds: { left: -right, top: -bottom, right, bottom } }
+    }
+  }
+  return null
+}
+
 function setInColumns(
   { width, height, lineCount, angle }: ImageText,
   lineHeight: number,
@@ -165,7 +248,7 @@ function columnsAsLines(text: ImageText): Lines {
  * with the page zoomed in.
  */
 export function typesetTexts(
-  texts: readonly ImageText[],
+  texts: readonly PictureText[],
   options: TypesetOptions,
 ): Map<number, TextLayout> {
   const heights = lineHeights(texts)
@@ -176,8 +259,16 @@ export function typesetTexts(
       if (passage.vertical && options.columns) {
         return [passage.id, setInColumns(passage, lineHeight, text)]
       }
-      const lines = passage.vertical ? columnsAsLines(passage) : passage
-      return [passage.id, setInLines({ ...lines, lineHeight, text }, options)]
+      const { bars = [] } = passage
+      const lines = {
+        ...(passage.vertical ? columnsAsLines(passage) : passage),
+        lineHeight,
+        text,
+        bars,
+      }
+      const layout = setInLines(lines, options)
+      const around = isOnBar(layout, lines, options.measure) && setAroundBars(lines, options)
+      return [passage.id, around || layout]
     }),
   )
 }

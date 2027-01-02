@@ -1,4 +1,5 @@
 import type {
+  ImageText,
   ImageTranslationKind,
   ImageTranslationPart,
   MangaQuotaExceededData,
@@ -44,8 +45,23 @@ export type ImageTranslationFailure =
   | { kind: "timeout" }
   | { kind: "failed" }
 
+/** A place in a passage's box, from its middle and before it is turned. */
+export interface PassageBar {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** `bars`: where the passage's letters would be lost in what the picture shows there. */
+export type PictureText = ImageText & { bars?: PassageBar[] }
+
+type ImageTranslationAnswer = Exclude<ImageTranslationPart, { type: "done" }>
+
 /** What a picture's translation is: its passages, or the whole picture drawn again. */
-export type ImageTranslationResult = Exclude<ImageTranslationPart, { type: "done" }>
+export type ImageTranslationResult =
+  | Exclude<ImageTranslationAnswer, { type: "translated" }>
+  | (Extract<ImageTranslationAnswer, { type: "translated" }> & { texts: PictureText[] })
 
 export type ImageTranslationPortResponse =
   /** `isSeeThrough`: it is a translation of the picture on the colours behind it. */
