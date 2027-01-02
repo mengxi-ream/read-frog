@@ -45,15 +45,16 @@ export function preparePageTranslationSource(
  * Why a paragraph should not be sent at all, or null to send it. Run before
  * either mode inserts its spinner; virtual paragraphs use this too. Pass prose
  * (`filterText`), never the HTML request: language detection on markup is
- * noise.
+ * noise. For `isAskedFor` see `getLanguageSkipReason`.
  */
 export async function getPageTranslationSkipReason(
   text: string,
   config: Config,
+  isAskedFor: boolean,
 ): Promise<UntranslatedReason | null> {
   if (!text.trim() || isNumericContent(text)) return "noProse"
   if (await shouldFilterSmallParagraph(text, config)) return "tooShort"
-  return getLanguageSkipReason(text, config)
+  return getLanguageSkipReason(text, config, isAskedFor)
 }
 
 const unsupportedDeepLXHtmlAttributeProviders = new Set<string>()

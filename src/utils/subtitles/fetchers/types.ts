@@ -12,7 +12,8 @@ export interface SubtitlesFetcher {
   getSourceLanguage: () => string
   /**
    * The captions as the site has them, each with its line breaks: what the loaded track's languages
-   * are told from. For a fetcher whose `fetch` gives something else.
+   * are told from. Without it they are told from what `fetch` gave, for Netflix and Prime Video with
+   * the lines of a caption joined.
    */
   getCaptionTexts?: () => string[]
   hasAvailableSubtitles: () => Promise<boolean>

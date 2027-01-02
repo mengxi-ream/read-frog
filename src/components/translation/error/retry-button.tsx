@@ -18,9 +18,9 @@ export function RetryButton({ nodes }: { nodes: ChildNode[] }) {
   const handleRetry = async () => {
     const walkId = getRandomUUID()
     if (translationMode === "bilingual") {
-      await translateNodesBilingualMode(nodes, walkId, config)
+      await translateNodesBilingualMode(nodes, walkId, config, false, false, false, true)
     } else if (translationMode === "translationOnly") {
-      await translateNodeTranslationOnlyMode(nodes, walkId, config)
+      await translateNodeTranslationOnlyMode(nodes, walkId, config, false, false, true)
     }
   }
 

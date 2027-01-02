@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
+import type { PageLanguages } from "../page-language"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CONTENT_WRAPPER_CLASS } from "@/utils/constants/dom-labels"
 import { registerTranslationOnlyAnchorState } from "@/utils/host/translate/core/translation-state"
 import { getMainLanguages, MAX_CHARACTERS_READ } from "@/utils/text-languages/language-profile"
 import {
   detectPageLanguages,
+  getLanguagesAround,
   getPageLanguages,
-  hasSeen,
   readPageAgain,
   readPageLanguages,
   readPageText,
@@ -39,12 +40,17 @@ afterEach(() => {
   window.history.replaceState({}, "", "/")
 })
 
+function readTexts() {
+  const { main, rest } = readPageText(document)
+  return { main: main.map(({ text }) => text), rest: rest.map(({ text }) => text) }
+}
+
 describe("readPageText", () => {
   it("reads blocks, with inline elements as part of the text around them", () => {
     setPage(
       `<p>One <b>bold</b> word</p><div>before<p>inside</p>after</div>first line<br>second line`,
     )
-    expect(readPageText(document)).toEqual([
+    expect(readTexts().main).toEqual([
       "One bold word",
       "before",
       "inside",
@@ -63,23 +69,44 @@ describe("readPageText", () => {
       <select><option>Afghanistan</option></select>
       <p>Run <code>npm install</code> first</p>
     `)
-    expect(readPageText(document)).toEqual(["Text", "Run first"])
+    expect(readTexts().main).toEqual(["Text", "Run first"])
   })
 
-  it("reads headers, menus and code only on a page with next to no other text", () => {
-    const outside = `<header>Site name</header><nav>Menu</nav><pre>const code = 1</pre>`
-    setPage(`${outside}<main>${ENGLISH}</main>`)
-    expect(readPageText(document)).toEqual([ENGLISH])
+  it("keeps headers and menus apart, unless there is next to no other text", () => {
+    const around = `<header>Site name</header><nav>Menu</nav><pre>const code = 1</pre>`
+    setPage(`${around}<main>${ENGLISH}</main>`)
+    expect(readTexts()).toEqual({ main: [ENGLISH], rest: ["Site name", "Menu"] })
 
-    setPage(`${outside}<main>Hi</main>`)
-    expect(readPageText(document)).toEqual(["Hi", "Site name", "Menu", "const code = 1"])
+    setPage(`${around}<main>Hi</main>`)
+    expect(readTexts()).toEqual({ main: ["Hi", "Site name", "Menu", "const code = 1"], rest: [] })
   })
 
-  it("stops once it has read enough", () => {
+  it("tells a long page by its start, and reads on", () => {
     setPage(`<p>${ENGLISH}</p>`.repeat(500))
-    const length = readPageText(document).join("").length
-    expect(length).toBeGreaterThanOrEqual(MAX_CHARACTERS_READ)
-    expect(length).toBeLessThan(MAX_CHARACTERS_READ + ENGLISH.length)
+    const { main, rest } = readTexts()
+    expect(main.length).toBe(Math.floor(MAX_CHARACTERS_READ / ENGLISH.length))
+    expect(main.length + rest.length).toBe(500)
+  })
+
+  it("stops somewhere on a page without end", () => {
+    setPage(`<p>${ENGLISH}</p>`.repeat(2_000))
+    const { main, rest } = readTexts()
+    expect(main.length + rest.length).toBeLessThan(1_000)
+  })
+
+  it("reads shadow roots, without cutting the text their elements stand in", () => {
+    setPage(`<p>Hover <x-tip>here</x-tip> first</p><p>Then click</p>`)
+    const attach = (host: Element, html: string) => {
+      const root = host.attachShadow({ mode: "open" })
+      root.innerHTML = html
+      return root
+    }
+    const outer = attach(
+      document.querySelector("x-tip")!,
+      `<div>A tip <slot></slot></div><x-in></x-in>`,
+    )
+    attach(outer.querySelector("x-in")!, `<p>and more</p>`)
+    expect(readTexts().main).toEqual(["Hover", "here", "first", "Then click", "A tip", "and more"])
   })
 
   it("reads a translated page as it was before", () => {
@@ -102,7 +129,7 @@ describe("readPageText", () => {
         },
       ],
     })
-    expect(readPageText(document)).toEqual(["Original", "Replaced original"])
+    expect(readTexts().main).toEqual(["Original", "Replaced original"])
   })
 })
 
@@ -127,23 +154,42 @@ describe("detectPageLanguages", () => {
     expect(await getPageLanguage()).toBe("ja")
   })
 
-  it("gives the last answer again until the text or the label changes", async () => {
-    setPage(`<p>${ENGLISH}</p>`, { lang: "en" })
-    const first = await detectPageLanguages(document, noPause)
-    setPage(`<article><p>${ENGLISH}</p></article>`, { lang: "en" })
-    expect(await detectPageLanguages(document, noPause, first)).toBe(first)
+  it("tells the languages of a part again only when its text or the label is another", async () => {
+    const menu = `<nav><p>${CHINESE}</p></nav>`
+    const read = async (body: string, lang = "en", last?: PageLanguages) => {
+      setPage(body, { lang })
+      const page = await detectPageLanguages(document, noPause, last)
+      return { page, profile: page.profile, rest: await page.rest.getLanguages(noPause) }
+    }
+    const first = await read(`${menu}<p>${ENGLISH}</p>`)
 
-    setPage(`<p>${ENGLISH}</p>`, { lang: "fr" })
-    expect(await detectPageLanguages(document, noPause, first)).not.toBe(first)
-    setPage(`<p>${ENGLISH}</p><p>More</p>`, { lang: "en" })
-    expect(await detectPageLanguages(document, noPause, first)).not.toBe(first)
+    const withOneMoreWord = await read(`${menu}<p>${ENGLISH}</p><p>More</p>`, "en", first.page)
+    expect(withOneMoreWord.profile).toBe(first.profile)
+    expect(withOneMoreWord.rest).toBe(first.rest)
+    expect(await getLanguagesAround(withOneMoreWord.page, "More")).toBe(first.profile)
+
+    const withMoreText = await read(`${menu}<p>${ENGLISH}</p><p>${CHINESE}</p>`, "en", first.page)
+    expect([...withMoreText.profile.shares.keys()]).toEqual(["en", "zh-Hans"])
+    expect(withMoreText.rest).toBe(first.rest)
+
+    const withOtherMenu = await read(`<nav>Menu</nav><p>${ENGLISH}</p>`, "en", first.page)
+    expect(withOtherMenu.profile).toBe(first.profile)
+    expect(withOtherMenu.rest).not.toBe(first.rest)
+
+    const withOtherLabel = await read(`${menu}<p>${ENGLISH}</p>`, "fr", first.page)
+    expect(withOtherLabel.profile).not.toBe(first.profile)
   })
 
-  it("knows the text it has read by its letters, not by its spaces", async () => {
-    setPage(`<p>Coffee <b>is</b><br>a beverage</p>`)
-    const page = await detectPageLanguages(document, noPause)
-    expect(hasSeen(page, "Coffee is\n  a beverage")).toBe(true)
-    expect(hasSeen(page, "Tea is a beverage")).toBe(false)
+  it("does not lose sight of a page that grows a little at every read", async () => {
+    let body = `<p>${ENGLISH}</p>`.repeat(10)
+    setPage(body)
+    let page = await detectPageLanguages(document, noPause)
+    for (let count = 0; count < 20; count += 1) {
+      body += `<p>${CHINESE}</p>`
+      setPage(body)
+      page = await detectPageLanguages(document, noPause, page)
+    }
+    expect(getMainLanguages(page.profile)).toEqual(["zh-Hans"])
   })
 
   // On every page load, so it must not make the browser work out styles or layout.
@@ -154,6 +200,26 @@ describe("detectPageLanguages", () => {
     await getPageLanguage()
     expect(cloneNode).not.toHaveBeenCalled()
     expect(getComputedStyle).not.toHaveBeenCalled()
+  })
+})
+
+describe("getLanguagesAround", () => {
+  const getShares = async (text: string) => {
+    const page = await detectPageLanguages(document, noPause)
+    const around = await getLanguagesAround(page, text)
+    return around && [...around.shares.keys()]
+  }
+
+  it("goes by the part of the page that the text stands in", async () => {
+    setPage(`<nav><p>关于我们的咖啡</p><p>${CHINESE}</p></nav><p>Coffee</p><p>${ENGLISH}</p>`)
+    expect(await getShares("Coffee")).toEqual(["en"])
+    expect(await getShares("关于我们的咖啡")).toEqual(["zh-Hans"])
+    expect(await getShares("Tea")).toBeNull()
+  })
+
+  it("finds a text whatever its spaces are, and with its code", async () => {
+    setPage(`<p>${ENGLISH}</p><p>Run <code>npm  install</code><br>to <b>get</b> it</p>`)
+    expect(await getShares("Run npm install\n  to get it")).toEqual(["en"])
   })
 })
 

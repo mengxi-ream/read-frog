@@ -19,9 +19,16 @@ describe("readCjk", () => {
   })
 
   it("leaves open what the characters leave open", () => {
-    expect(read("其他")).toEqual(["zh-Hans", "zh-Hant", "yue"])
-    // Too short to rule Cantonese out.
-    expect(read("設定")).toEqual(["zh-Hant", "yue"])
+    expect(read("其他")).toEqual(["zh-Hans", "zh-Hant"])
+    expect(read("設定")).toEqual(["zh-Hant"])
+  })
+
+  it.each([
+    ["設定", true],
+    ["设置", false],
+    ["這是一個用繁體字寫成的句子，長度超過二十五個字，不會再被當成粵語", false],
+  ])("says whether %s is too short to rule Cantonese out", (text, expected) => {
+    expect(readCjk(text, 0).mayBeCantonese).toBe(expected)
   })
 
   it.each([
@@ -37,6 +44,8 @@ describe("readCjk", () => {
     ["会社概要", true],
     ["设置", false],
     ["你食咗飯未呀", false],
+    // Every character is in the Japanese standard, but Japanese now writes 触 and 恋.
+    ["指尖相觸，戀戀不捨", false],
   ])("says whether %s can be Japanese without kana", (text, expected) => {
     expect(readCjk(text, 0).mayBeJapanese).toBe(expected)
   })

@@ -123,13 +123,14 @@ function createContentScriptContext() {
   }
 }
 
-const inLanguage = (language?: LanguageTag): PageLanguages => ({
+type PageProfile = Pick<PageLanguages, "profile">
+
+const inLanguage = (language?: LanguageTag): PageProfile => ({
   profile: {
     shares: new Map(language ? [[language, 1]] : []),
     regionalEntry: null,
     hasEnoughText: true,
   },
-  source: { text: "", declared: null },
 })
 
 function goTo(path: string) {
@@ -345,7 +346,7 @@ describe("bootstrapHostContent URL changes", () => {
     await bootstrapHostContent(ctx, null)
     const manager = managerInstances[0]
     mockSendMessage.mockClear()
-    let resolveOld: ((languages: PageLanguages) => void) | undefined
+    let resolveOld: ((languages: PageProfile) => void) | undefined
     mockReadPageLanguages.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -396,7 +397,7 @@ describe("bootstrapHostContent URL changes", () => {
 
     it("waits for a first look that is not done yet", async () => {
       const { ctx, invalidate } = createContentScriptContext()
-      let endFirstLook: ((languages: PageLanguages) => void) | undefined
+      let endFirstLook: ((languages: PageProfile) => void) | undefined
       mockReadPageLanguages.mockImplementationOnce(
         () =>
           new Promise((resolve) => {

@@ -19,6 +19,7 @@ const SECOND_SYSTEMS: Partial<Record<LanguageTag, WritingSystem[]>> = {
   az: ["Cyrl"],
   bs: ["Cyrl"],
   hif: ["Latn"],
+  hnj: ["Latn"],
   kk: ["Latn"],
   ms: ["Arab"],
   pa: ["Arab"],

@@ -4,24 +4,17 @@ import type { NamedPart } from "./readability"
 import type { TextPart } from "./text-parts"
 import { createWorkPacer, pauseIfBudgetSpent } from "@/utils/scheduler"
 import { readDeclaredLanguage } from "./language-list"
-import { MAX_CHARACTERS_READ, profileLanguages } from "./language-profile"
+import { profileLanguages, takeSample } from "./language-profile"
 import { canRead, nameParts } from "./readability"
 import { cutIntoParts } from "./text-parts"
-
-/** Captions spread evenly over a long track, enough to name it. */
-function takeSample(captions: readonly string[]): string[] {
-  const length = captions.reduce((total, caption) => total + caption.length, 0)
-  const step = Math.max(1, Math.ceil(length / MAX_CHARACTERS_READ))
-  return captions.filter((_, index) => index % step === 0)
-}
 
 /**
  * Whether somebody who reads `readers` can read a caption track. One answer for the whole track:
  * a single caption is often too short to tell, and a translation that comes and goes from one
  * caption to the next is worse than either.
  *
- * `label` is the language the site gives the track, empty when it gives none. `captions` come with
- * their line breaks, where a bilingual caption goes from one language to the other.
+ * `label` is the language the site gives the track, empty when it gives none. `captions` keep the
+ * line breaks they have by then: a bilingual caption goes from one language to the other there.
  */
 export async function canReadCaptions(
   captions: readonly string[],
@@ -40,7 +33,7 @@ export async function canReadCaptions(
 
   const named: NamedPart[][] = []
   // Short or not, a track has nothing like an app's menu, in another language than the rest.
-  const context = { profile, readers, trustsSurroundings: true }
+  const context = { profile, readers, surroundings: "decide" } as const
   for (const lines of captionLines) {
     named.push(lines.flatMap((parts) => nameParts(parts, context)))
     await pause()

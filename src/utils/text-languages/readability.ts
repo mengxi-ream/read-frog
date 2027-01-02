@@ -9,14 +9,7 @@ import {
   getReadableEntries,
 } from "./language-list"
 import { FULL_VERSION_RATIO, MIN_LETTERS_TO_NAME, MIN_SHARE } from "./language-profile"
-import {
-  getBestLanguage,
-  isClose,
-  isFar,
-  isKnownToFranc,
-  pickLanguage,
-  rankLanguages,
-} from "./language-ranking"
+import { getBestLanguage, isClose, isFar, pickLanguage, rankLanguages } from "./language-ranking"
 
 /** One part of a piece of text, with its language. */
 export interface NamedPart {
@@ -35,29 +28,31 @@ interface NamingContext {
   profile: LanguageProfile
   /** The languages the person reads. */
   readers: readonly LanguageTag[]
-  /** For a short piece, whether to believe the language around it also where its words do not fit. */
-  trustsSurroundings: boolean
+  /**
+   * What the language around a short piece counts for. It can `decide`, also where the words of the
+   * piece do not fit it, or only `suggest`, unless they speak against it. Or it is `ignored`, and
+   * nothing but the words count.
+   */
+  surroundings: "decide" | "suggest" | "ignored"
 }
 
 function nameSharedLetters(
   part: TextPart,
-  { profile, readers, trustsSurroundings }: NamingContext,
+  { profile, readers, surroundings }: NamingContext,
 ): LanguageTag | null {
   const around = [...profile.shares.keys()].filter((tag) => canBeWrittenIn(tag, part.system))
   const readersHere = readers.map(getMainEntry).filter((tag) => canBeWrittenIn(tag, part.system))
 
   if (part.weight < MIN_LETTERS_TO_NAME) {
     // Too short to be named alone: it is in one of the languages around it.
-    if (around.length > 0) {
+    if (around.length > 0 && surroundings !== "ignored") {
       const language = around.length === 1 ? around[0]! : (pickLanguage(part, around) ?? around[0]!)
       const isBelieved =
-        trustsSurroundings ||
-        !isKnownToFranc(language) ||
-        !isFar(rankLanguages(part.text), language, part)
+        surroundings === "decide" || !isFar(rankLanguages(part.text), language, part)
       return isBelieved ? language : null
     }
-    // A lone English line on a Chinese page. A language the person reads is believed when it fits;
-    // franc's own guess is not.
+    // Or nothing around it tells, as for a lone English line on a Chinese page. A language the
+    // person reads is believed when it fits; franc's own guess is not.
     const ranking = rankLanguages(part.text)
     return readersHere.find((tag) => isClose(ranking, tag, part)) ?? null
   }
@@ -65,20 +60,27 @@ function nameSharedLetters(
   const ranking = rankLanguages(part.text)
   const best = getBestLanguage(ranking)
   if (best && around.includes(best)) return best
-  const likeliest = around.length > 0 ? around : readersHere
-  return (
-    likeliest.find(
-      (tag) => isClose(ranking, tag, part) || (around.includes(tag) && !isKnownToFranc(tag)),
-    ) ?? best
-  )
+  const likely =
+    around.length > 0
+      ? around.find((tag) =>
+          // franc has no data for the language around it: only a clear answer speaks against that.
+          ranking.has(tag) ? isClose(ranking, tag, part) : !isFar(ranking, tag, part),
+        )
+      : readersHere.find((tag) => isClose(ranking, tag, part))
+  return likely ?? best
 }
 
 function getReadableLanguages(part: TextPart, context: NamingContext): readonly LanguageTag[] {
   const { shares, regionalEntry } = context.profile
   if (part.system === "CJK") {
-    const { isJapanese, chinese, mayBeJapanese } = readCjk(part.text, part.kana)
-    const isChineseAround = shares.has("zh-Hans") || shares.has("zh-Hant") || shares.has("yue")
-    return isJapanese || (mayBeJapanese && shares.has("ja") && !isChineseAround) ? ["ja"] : chinese
+    const { isJapanese, chinese, mayBeJapanese, mayBeCantonese } = readCjk(part.text, part.kana)
+    const isMandarinAround = shares.has("zh-Hans") || shares.has("zh-Hant")
+    const isCantoneseAround = shares.has("yue")
+    const isChineseAround = isMandarinAround || isCantoneseAround
+    if (isJapanese || (mayBeJapanese && shares.has("ja") && !isChineseAround)) return ["ja"]
+    return mayBeCantonese && (isCantoneseAround || !isMandarinAround)
+      ? [...chinese, "yue"]
+      : chinese
   }
 
   const choices = getLanguagesWrittenIn(part.system)

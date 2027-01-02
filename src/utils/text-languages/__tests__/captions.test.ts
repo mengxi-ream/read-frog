@@ -52,6 +52,61 @@ const AUTOMATIC_ENGLISH = [
   "and that was something like three years ago",
   "so you can imagine how we feel about it",
 ]
+// franc takes simple sentences of it for Serbian.
+const RUSSIAN = [
+  "Привет, сегодня я покажу вам свою кухню.",
+  "Она маленькая, но мне здесь очень уютно.",
+  "Вот тут стоит плита, а рядом холодильник.",
+  "Холодильник старый, он достался мне от бабушки.",
+  "По утрам я всегда варю кофе.",
+  "Сначала я насыпаю зёрна в мельницу.",
+  "Потом медленно кручу ручку.",
+  "Пахнет просто замечательно.",
+  "Воду лучше брать холодную.",
+  "Ставим турку на самый слабый огонь.",
+  "Теперь главное никуда не уходить.",
+  "Однажды я отвлёкся на телефон.",
+  "И кофе убежал на всю плиту.",
+  "Пришлось потом долго всё отмывать.",
+  "Смотрите, пенка уже поднимается.",
+  "Снимаем и даём ему немного постоять.",
+  "Кстати, сахар я больше не кладу.",
+  "Врач сказал, что так будет полезнее.",
+  "Первую неделю было тяжело.",
+  "А сейчас я уже привык.",
+  "К кофе я обычно делаю бутерброд.",
+  "Хлеб покупаю в пекарне за углом.",
+  "Там работает очень добрая женщина.",
+  "Она знает, какой хлеб я люблю.",
+]
+const ENGLISH_TALK = [
+  "Nobody told me the coffee here was this good.",
+  "What a lovely evening it was.",
+  "Can somebody help me with my homework?",
+  "The bus was late again this morning.",
+  "We finally found a house by the lake.",
+  "Does anyone still read the newspaper?",
+  "My phone fell into the water twice.",
+  "They should have asked us first.",
+  "I am learning how to bake bread.",
+  "This song has been in my head all day.",
+  "Thank you for all the kind messages.",
+  "Her brother works at the hospital now.",
+]
+const SPANISH_TALK = [
+  "Nadie me dijo que aquí el café era tan bueno.",
+  "Qué tarde más bonita pasamos ayer.",
+  "¿Alguien me puede ayudar con los deberes?",
+  "El autobús llegó tarde otra vez.",
+  "Por fin encontramos una casa junto al lago.",
+  "¿Todavía hay gente que lee el periódico?",
+  "Se me cayó el teléfono al agua dos veces.",
+  "Tendrían que habernos preguntado antes.",
+  "Estoy aprendiendo a hacer pan en casa.",
+  "Llevo todo el día con esta canción en la cabeza.",
+  "Gracias por todos los mensajes tan amables.",
+  "Su hermano trabaja ahora en el hospital.",
+]
 /** Each caption in two languages, one above the other. */
 const inBoth = (first: string[], second: string[]) =>
   first.map((caption, index) => `${caption}\n${second[index]}`)
@@ -106,6 +161,13 @@ describe("canReadCaptions", () => {
       captions: SIMPLIFIED,
       label: "",
       target: "zh-Hans",
+    },
+    { name: "everyday Russian", captions: RUSSIAN, label: "ru", target: "ru" },
+    {
+      name: "Cantonese, also where a caption shows none of its characters",
+      captions: [...CANTONESE, "今日天氣好好。"],
+      label: "yue",
+      target: "yue",
     },
     {
       name: "either Portuguese where the site does not say which",
@@ -164,6 +226,7 @@ describe("canReadCaptions", () => {
       target: "zh-Hans",
       list: ["zh-Hant"],
     },
+    { name: "Mandarin for Cantonese", captions: TRADITIONAL, label: "zh-TW", target: "yue" },
     {
       name: "the Portuguese of another country",
       captions: PORTUGUESE,
@@ -201,5 +264,15 @@ describe("canReadCaptions", () => {
     await expect(
       answer({ name: "", captions, label: "en", target: "en", list: ["es"] }),
     ).resolves.toBe(true)
+  })
+
+  it.each([80, 600])("finds both languages of %i captions that take turns", async (count) => {
+    const captions = repeat(
+      SPANISH_TALK.flatMap((line, index) => [line, ENGLISH_TALK[index]!]),
+      count,
+    )
+    const track = { name: "", captions, label: "es", target: "es" } as const
+    await expect(answer(track)).resolves.toBe(false)
+    await expect(answer({ ...track, list: ["en"] })).resolves.toBe(true)
   })
 })

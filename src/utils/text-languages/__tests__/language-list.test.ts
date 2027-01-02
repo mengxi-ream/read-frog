@@ -33,6 +33,7 @@ describe("writing systems", () => {
   it("knows the languages that are written in two", () => {
     expect(canBeWrittenIn("sr", "Cyrl")).toBe(true)
     expect(canBeWrittenIn("sr", "Latn")).toBe(true)
+    expect(canBeWrittenIn("hnj", "Latn")).toBe(true)
     expect(canBeWrittenIn("ru", "Latn")).toBe(false)
   })
 })

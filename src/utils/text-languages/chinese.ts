@@ -13,6 +13,7 @@ interface CharacterSets {
   simplified: Set<string>
   /** And the other way round. */
   traditional: Set<string>
+  /** The characters that Japanese uses today. */
   japanese: Set<string>
 }
 
@@ -50,11 +51,16 @@ function getCharacterSets(): CharacterSets {
       [0xa1, 0xfe],
     ],
   )
+  const traditional = new Set([...big5].filter((character) => !gb2312.has(character)))
+  // From the first row, where 々 and 〇 are, to the last one of the usual characters.
+  const usual = decodeCharacterSet("euc-jp", [0xa1, 0xcf], [[0xa1, 0xfe]])
+  // The rare ones after them include the old forms that Traditional Chinese still has: 國, 學 and 戀,
+  // where Japanese now has 国, 学 and 恋. It keeps them in names and a few words (慶應, 薔薇).
+  const rare = decodeCharacterSet("euc-jp", [0xd0, 0xfc], [[0xa1, 0xfe]])
   characterSets = {
     simplified: new Set([...gb2312].filter((character) => !big5.has(character))),
-    traditional: new Set([...big5].filter((character) => !gb2312.has(character))),
-    // From the first row, where 々 and 〇 are.
-    japanese: decodeCharacterSet("euc-jp", [0xa1, 0xfc], [[0xa1, 0xfe]]),
+    traditional,
+    japanese: new Set([...usual, ...[...rare].filter((character) => !traditional.has(character))]),
   }
   return characterSets
 }
@@ -69,6 +75,11 @@ export interface CjkReading {
   chinese: LanguageTag[]
   /** And whether it can be Japanese without kana (東京都): Japanese uses all its characters. */
   mayBeJapanese: boolean
+  /**
+   * And whether it can be Cantonese too, which is written in Traditional characters and may not show
+   * one of its own in a short text.
+   */
+  mayBeCantonese: boolean
 }
 
 /** Tells Japanese and the kinds of Chinese apart by the characters each one uses. */
@@ -88,15 +99,19 @@ export function readCjk(text: string, kana: number): CjkReading {
     if (CANTONESE.has(character)) cantonese += 1
   }
 
-  if (kana > notJapanese) return { isJapanese: true, chinese: [], mayBeJapanese: false }
+  const clear = { mayBeJapanese: false, mayBeCantonese: false }
+  if (kana > notJapanese) return { isJapanese: true, chinese: [], ...clear }
   if (cantonese > 0 && cantonese * CANTONESE_EVERY >= length) {
-    return { isJapanese: false, chinese: ["yue"], mayBeJapanese: false }
+    return { isJapanese: false, chinese: ["yue"], ...clear }
   }
 
   const chinese: LanguageTag[] = []
   if (simplified >= traditional) chinese.push("zh-Hans")
   if (traditional >= simplified) chinese.push("zh-Hant")
-  // Cantonese is written in Traditional characters, and may not show one of its own in a short text.
-  if (length < CANTONESE_EVERY && traditional >= simplified) chinese.push("yue")
-  return { isJapanese: false, chinese, mayBeJapanese: notJapanese === 0 }
+  return {
+    isJapanese: false,
+    chinese,
+    mayBeJapanese: notJapanese === 0,
+    mayBeCantonese: length < CANTONESE_EVERY && traditional >= simplified,
+  }
 }

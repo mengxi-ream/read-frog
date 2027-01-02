@@ -8,15 +8,23 @@ import {
   collectSwappedOriginals,
   getTranslationOnlyOriginals,
 } from "@/utils/host/translate/core/translation-state"
-import { createIdlePacer } from "@/utils/scheduler"
+import { createIdlePacer, createWorkPacer, pauseIfBudgetSpent } from "@/utils/scheduler"
 import { sleep } from "@/utils/sleep"
 import { readDeclaredLanguage } from "@/utils/text-languages/language-list"
-import { MAX_CHARACTERS_READ, profileLanguages } from "@/utils/text-languages/language-profile"
+import {
+  MAX_CHARACTERS_READ,
+  MIN_SHARE,
+  profileLanguages,
+  takeSample,
+} from "@/utils/text-languages/language-profile"
 import { cutIntoParts } from "@/utils/text-languages/text-parts"
 import { isSamePageUrl } from "@/utils/url"
 
-/** With less text than this in its main content, a page is read whole. */
+/** With less text than this in its main content, a page is told by all of its text. */
 const MIN_MAIN_CHARACTERS = 200
+
+/** A page is read no further than this: the browser waits while its elements are walked. */
+const MAX_CHARACTERS_WALKED = 200_000
 
 const LANGUAGE_META_KEYS = new Set([
   "content-language",
@@ -27,11 +35,10 @@ const LANGUAGE_META_KEYS = new Set([
   "og:locale",
 ])
 
-// A country menu says nothing about the page, and code is in no language.
-const UNREAD_TAGS = new Set([...DONT_WALK_AND_TRANSLATE_TAGS, "CODE", "IFRAME", "SELECT"])
+// A country menu says nothing about the page.
+const UNREAD_TAGS = new Set([...DONT_WALK_AND_TRANSLATE_TAGS, "IFRAME", "SELECT"])
 
-// PRE mostly holds code, but all the text of a text/plain page is in one.
-const OUTSIDE_MAIN_TAGS = new Set(["HEADER", "FOOTER", "NAV", "PRE"])
+const AROUND_CONTENT_TAGS = new Set(["HEADER", "FOOTER", "NAV"])
 
 // Any other element ends a block of text. Told by the tag: reading computed styles would make every
 // page work them out once more.
@@ -69,63 +76,114 @@ const INLINE_TAGS = new Set([
   "WBR",
 ])
 
-interface TextBlocks {
-  blocks: string[]
-  length: number
+interface TextBlock {
+  /** Its text without code, which is in no language. */
+  text: string
+  /** All its characters but the spaces: what a paragraph is found by. */
+  characters: string
 }
 
-/**
- * The page's text in blocks, as it was before page translation: the main content, or all of it on
- * a page with next to none. Reading stops after `MAX_CHARACTERS_READ`.
- */
-export function readPageText(doc: Document): string[] {
-  const main: TextBlocks = { blocks: [], length: 0 }
-  const outside: TextBlocks = { blocks: [], length: 0 }
-  const originals = new Map<Node, string>()
-  let block = ""
+interface PageText {
+  /** The start of the main content, or of all the text on a page with next to no content. */
+  main: TextBlock[]
+  /** What stands around it (headers, menus and footers), and what comes after it. */
+  rest: TextBlock[]
+}
 
-  const endBlock = (target: TextBlocks) => {
-    const text = block.replace(/\s+/g, " ").trim().slice(0, MAX_CHARACTERS_READ)
-    block = ""
-    if (!text || target.length >= MAX_CHARACTERS_READ) return
-    target.blocks.push(text)
-    target.length += text.length
+function withoutSpaces(text: string): string {
+  return text.replace(/\s+/g, "")
+}
+
+/** As many of these blocks as `MAX_CHARACTERS_READ` allows, and at least one. */
+function takeStart(blocks: TextBlock[]): TextBlock[] {
+  let length = 0
+  const end = blocks.findIndex(({ text }, index) => {
+    length += text.length
+    return index > 0 && length > MAX_CHARACTERS_READ
+  })
+  return end < 0 ? blocks : blocks.slice(0, end)
+}
+
+/** The page's text in blocks, as it was before page translation. */
+export function readPageText(doc: Document): PageText {
+  const content: TextBlock[] = []
+  const around: TextBlock[] = []
+  const preformatted: TextBlock[] = []
+  const shadowRoots: { root: ShadowRoot; target: TextBlock[] }[] = []
+  const originals = new Map<Node, string>()
+  let text = ""
+  let textAndCode = ""
+  let walked = 0
+
+  const add = (value: string, { isCode = false } = {}) => {
+    if (!isCode) text += value
+    textAndCode += value
+    walked += value.length
+  }
+  const endBlock = (target: TextBlock[]) => {
+    const characters = withoutSpaces(textAndCode)
+    if (characters) {
+      const spaced = text.replace(/\s+/g, " ").trim()
+      target.push({ text: spaced.slice(0, MAX_CHARACTERS_READ), characters })
+    }
+    text = textAndCode = ""
   }
 
-  const read = (parent: Node, target: TextBlocks) => {
+  const read = (parent: Node, target: TextBlock[]) => {
     collectSwappedOriginals(parent, originals)
     for (let node = parent.firstChild; node; node = node.nextSibling) {
-      if (main.length >= MAX_CHARACTERS_READ) return
+      if (walked >= MAX_CHARACTERS_WALKED) return
       if (node.nodeType === Node.TEXT_NODE) {
-        block += originals.get(node) ?? (node as Text).data
+        add(originals.get(node) ?? (node as Text).data)
         continue
       }
       if (node.nodeType !== Node.ELEMENT_NODE) continue
       const element = node as HTMLElement
-      const isOutsideMain = OUTSIDE_MAIN_TAGS.has(element.tagName)
-      if (!isOutsideMain && UNREAD_TAGS.has(element.tagName)) continue
+      if (element.tagName === "CODE") {
+        add(element.textContent ?? "", { isCode: true })
+        continue
+      }
+      const isPreformatted = element.tagName === "PRE"
+      if (!isPreformatted && UNREAD_TAGS.has(element.tagName)) continue
       if (element.classList.contains(CONTENT_WRAPPER_CLASS)) {
         for (const original of getTranslationOnlyOriginals(element) ?? []) {
-          if (!original.isConnected) block += original.textContent ?? ""
+          if (!original.isConnected) add(original.textContent ?? "")
         }
         continue
       }
+      const isAround = AROUND_CONTENT_TAGS.has(element.tagName)
+      const ownTarget = isPreformatted ? preformatted : isAround ? around : target
+      if (element.shadowRoot) shadowRoots.push({ root: element.shadowRoot, target: ownTarget })
       if (INLINE_TAGS.has(element.tagName)) {
         read(element, target)
         continue
       }
       endBlock(target)
-      const childTarget = isOutsideMain ? outside : target
-      read(element, childTarget)
-      endBlock(childTarget)
+      read(element, ownTarget)
+      endBlock(ownTarget)
     }
   }
 
   if (doc.body) {
-    read(doc.body, main)
-    endBlock(main)
+    read(doc.body, content)
+    endBlock(content)
   }
-  return main.length >= MIN_MAIN_CHARACTERS ? main.blocks : [...main.blocks, ...outside.blocks]
+  // Read last, as the paragraph that their element stands in does not hold their text. Each can add
+  // more of them.
+  for (const { root, target } of shadowRoots) {
+    read(root, target)
+    endBlock(target)
+  }
+
+  const contentLength = content.reduce((total, block) => total + block.text.length, 0)
+  if (contentLength < MIN_MAIN_CHARACTERS) {
+    // PRE mostly holds code, but all the text of a text/plain page is in one.
+    const all = [...content, ...around, ...preformatted]
+    const main = takeStart(all)
+    return { main, rest: all.slice(main.length) }
+  }
+  const main = takeStart(content)
+  return { main, rest: [...around, ...content.slice(main.length)] }
 }
 
 function readPageDeclaration(doc: Document): DeclaredLanguage | null {
@@ -143,44 +201,91 @@ function readPageDeclaration(doc: Document): DeclaredLanguage | null {
   return null
 }
 
-/** What the page's languages are told from. */
-interface PageSource {
-  /** Without its spaces. */
-  text: string
-  declared: DeclaredLanguage | null
+/** One of the two parts of a page's text, and the languages it holds. */
+interface PagePart {
+  /** All its characters but the spaces. */
+  characters: string
+  /** Told when they are first asked for, from what the part held at `toldFrom`. */
+  getLanguages: (pause: Pause) => Promise<LanguageProfile>
+  toldFrom: { characters: string; declared: DeclaredLanguage | null }
 }
 
 export interface PageLanguages {
+  /** Of the main part: what the page is in. */
   profile: LanguageProfile
-  source: PageSource
+  main: PagePart
+  rest: PagePart
 }
 
-function withoutSpaces(text: string): string {
-  return text.replace(/\s+/g, "")
+async function profileBlocks(
+  blocks: TextBlock[],
+  declared: DeclaredLanguage | null,
+  pause: Pause,
+): Promise<LanguageProfile> {
+  const pieces: TextPart[][] = []
+  for (const text of takeSample(blocks.map((block) => block.text))) {
+    pieces.push(cutIntoParts(text))
+    await pause()
+  }
+  return profileLanguages(pieces, declared, pause)
 }
 
-/** Whether the page held this text when it was read. */
-export function hasSeen({ source }: PageLanguages, paragraph: string): boolean {
-  return source.text.includes(withoutSpaces(paragraph))
+/**
+ * Whether the languages told of a part still hold. A feed has a little more text at every read: with
+ * less than `MIN_SHARE` of it new, another language can hardly have become a real part of it.
+ */
+function isStillRight(last: PagePart, characters: string, declared: DeclaredLanguage | null) {
+  const { toldFrom } = last
+  const added = characters.length - toldFrom.characters.length
+  return (
+    added <= toldFrom.characters.length * MIN_SHARE &&
+    characters.startsWith(toldFrom.characters) &&
+    dequal(toldFrom.declared, declared)
+  )
 }
 
-/** `last` is given back when nothing has changed since: to read the page again then costs little. */
+function createPart(
+  blocks: TextBlock[],
+  declared: DeclaredLanguage | null,
+  last?: PagePart,
+): PagePart {
+  const characters = blocks.map((block) => block.characters).join("")
+  if (last && isStillRight(last, characters, declared)) return { ...last, characters }
+  let languages: Promise<LanguageProfile> | undefined
+  return {
+    characters,
+    getLanguages: (pause) => (languages ??= profileBlocks(blocks, declared, pause)),
+    toldFrom: { characters, declared },
+  }
+}
+
+/** `last` saves telling the languages again of a page that is much the same. */
 export async function detectPageLanguages(
   doc: Document,
   pause: Pause,
   last?: PageLanguages,
 ): Promise<PageLanguages> {
   await pause()
-  const blocks = readPageText(doc)
-  const source = { text: withoutSpaces(blocks.join("")), declared: readPageDeclaration(doc) }
-  if (last && dequal(last.source, source)) return last
+  const text = readPageText(doc)
+  const declared = readPageDeclaration(doc)
+  const main = createPart(text.main, declared, last?.main)
+  const rest = createPart(text.rest, declared, last?.rest)
+  return { profile: await main.getLanguages(pause), main, rest }
+}
 
-  const pieces: TextPart[][] = []
-  for (const block of blocks) {
-    pieces.push(cutIntoParts(block))
-    await pause()
-  }
-  return { profile: await profileLanguages(pieces, source.declared, pause), source }
+/**
+ * The languages of the part of the page that this text stands in. Null for text that came after the
+ * page was read, and for what no read has: the title, or the end of a very long page.
+ */
+export async function getLanguagesAround(
+  { main, rest }: PageLanguages,
+  text: string,
+): Promise<LanguageProfile | null> {
+  const characters = withoutSpaces(text)
+  const part = [main, rest].find((candidate) => candidate.characters.includes(characters))
+  if (!part) return null
+  const pacer = createWorkPacer()
+  return part.getLanguages(() => pauseIfBudgetSpent(pacer))
 }
 
 interface PageRead {

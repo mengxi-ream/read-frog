@@ -40,11 +40,6 @@ function getFrancCodes(): Map<LanguageTag, string[]> {
   return francCodes
 }
 
-/** False for a listed language that franc has no data for: it can't speak for it or against it. */
-export function isKnownToFranc(tag: LanguageTag): boolean {
-  return getFrancCodes().has(tag)
-}
-
 /**
  * Puts a text in one writing system to franc. With `among`, franc compares it with these languages
  * only, which costs a fraction of comparing it with all of them.
@@ -71,28 +66,48 @@ export function getBestLanguage(ranking: LanguageRanking): LanguageTag | null {
  *
  * franc's scores move together as a text gets longer: in 200 letters of English, Spanish has 0.77
  * of the best score; in 2,000 letters, 0.97. Scaled back, a distance means the same at any length.
+ *
+ * franc has no data for some of the listed languages, or none in this writing system (Icelandic,
+ * Kurdish in Arabic letters). It finds their text like several others, or most like one that is not
+ * listed. So, in a ranking of all languages, they count as far as the runner-up: only a clear answer
+ * speaks against them.
  */
-function getDistance(ranking: LanguageRanking, tag: LanguageTag, { text, weight }: RankedText) {
-  const best = getBestLanguage(ranking)
-  if (best === null) return 1
+export function getDistance(
+  ranking: LanguageRanking,
+  tag: LanguageTag,
+  { text, weight }: RankedText,
+): number {
+  const [best, runnerUp = best] = ranking.values()
+  if (best === undefined || runnerUp === undefined) return 1
+  // The best language of all has 1. With less, it is the best of the listed ones only.
+  const score = ranking.get(tag) ?? (best === 1 ? runnerUp : best)
   const lettersRead = weight * Math.min(1, FRANC_READS / text.length)
-  const behind = 1 - (ranking.get(tag) ?? 0) / (ranking.get(best) ?? 1)
-  return behind * Math.max(1, lettersRead / REFERENCE_LENGTH)
+  return (1 - score / (best || 1)) * Math.max(1, lettersRead / REFERENCE_LENGTH)
 }
 
-/** The shorter a text, the more its scores are left to chance: what counts as far is further then. */
-function getCertainty({ weight }: RankedText): number {
-  return Math.sqrt(Math.min(1, weight / REFERENCE_LENGTH))
+/** Scores are partly left to chance: less so, the longer the text is. */
+function getCertainty(weight: number): number {
+  return Math.sqrt(weight / REFERENCE_LENGTH)
+}
+
+/** Whether a text of this weight is too far from a language to be in it. */
+export function isTooFar(distance: number, weight: number): boolean {
+  return distance * Math.min(1, getCertainty(weight)) > FAR_DISTANCE
+}
+
+/** Whether chance alone hardly puts a text of this weight so far from the language it is in. */
+export function isBeyondChance(distance: number, weight: number): boolean {
+  return distance * getCertainty(weight) > FAR_DISTANCE
 }
 
 /** Whether a text may as well be in this language: it is franc's answer or close to it. */
 export function isClose(ranking: LanguageRanking, tag: LanguageTag, text: RankedText): boolean {
-  return getDistance(ranking, tag, text) <= CLOSE_DISTANCE
+  return ranking.has(tag) && getDistance(ranking, tag, text) <= CLOSE_DISTANCE
 }
 
 /** Whether a text is clearly in another language. Between close and far, nothing is said. */
 export function isFar(ranking: LanguageRanking, tag: LanguageTag, text: RankedText): boolean {
-  return getDistance(ranking, tag, text) * getCertainty(text) > FAR_DISTANCE
+  return isTooFar(getDistance(ranking, tag, text), text.weight)
 }
 
 /**
