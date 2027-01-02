@@ -1037,6 +1037,9 @@ options:
     subtitlesToggle:
       title: Subtitr tərcüməsi
       description: Tərcümə edilmiş video subtitrlərini aktiv və ya deaktiv edin.
+    original:
+      title: "Basılı saxlayanda orijinalı göstər"
+      description: "Basılı saxladığınız müddətdə tərcümə olunmuş manqa səhifələri və şəkillər orijinal görünür."
     nodeTranslation:
       title: Kursorla tərcümə
       description: Yalnız bir abzası tərcümə etmək üçün kursoru üzərinə gətirin və ya basıb saxlayın.
@@ -2967,7 +2970,10 @@ manga:
     queued: "Növbədə · təxminən $1 san"
     failed: "Tərcümə olunmadı"
     retry: "Yenidən cəhd et"
-    holdToPeek: "Orijinalı görmək üçün basılı saxlayın"
+    original: "Orijinala bax"
+    translation: "Tərcüməyə qayıt"
+    orHold: "Və ya $1 düymələrini basılı saxlayın, buraxanda tərcümə qayıdır"
+    holdNextTime: "Növbəti dəfə $1 düymələrini basılı saxlayın, buraxanda tərcümə qayıdır"
     cancel: "Bu səhifəni tərcümə etmə"
     close: "Bağla"
     restore: "Bu səhifənin orijinalını göstər"

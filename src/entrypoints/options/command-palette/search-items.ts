@@ -317,6 +317,14 @@ const SETTING_ITEMS = [
     pageKey: "options.shortcuts.title",
   },
   {
+    sectionId: "original-shortcut",
+    route: "/preference/shortcuts",
+    gate: "manga",
+    titleKey: "options.shortcuts.original.title",
+    descriptionKey: "options.shortcuts.original.description",
+    pageKey: "options.shortcuts.title",
+  },
+  {
     sectionId: "translation-hub-shortcut",
     route: "/preference/shortcuts",
     titleKey: "options.shortcuts.translationHub.title",

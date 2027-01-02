@@ -7,6 +7,7 @@ import { configSchema } from "@/types/config/config"
 import { subtitlesPlatformSchema } from "@/types/config/subtitles"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY } from "@/utils/constants/difficult-words"
+import { DEFAULT_ORIGINAL_SHORTCUT_KEY } from "@/utils/constants/manga"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import {
   DEFAULT_ANNOTATION_MODE_SHORTCUT_KEY,
@@ -208,6 +209,7 @@ const SETTINGS: readonly Setting[] = [
   at("fileTranslation.enabled"),
   at("manga.enabled"),
   at("manga.autoTranslatePatterns"),
+  at("manga.originalShortcut", { absent: DEFAULT_ORIGINAL_SHORTCUT_KEY }),
   at("imageTranslation.enabled"),
   at("imageTranslation.buttonsVisible"),
   at("imageTranslation.buttonsHiddenPatterns"),
