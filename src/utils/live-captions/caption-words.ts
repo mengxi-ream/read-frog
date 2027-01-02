@@ -1,3 +1,4 @@
+import type { SpeakerTurn } from "./protocol"
 import { splitIntoWords } from "@/utils/subtitles/segment-words"
 
 /** Words come out one at a time, this far apart. */
@@ -14,13 +15,15 @@ export interface CaptionWord {
   /** Higher than that of every word before it, and never used again. */
   id: number
   text: string
+  /** Left out where the server does not tell speakers apart. */
+  speaker?: string
 }
 
 export interface WordQueue {
   /** What is on screen, oldest first. A new array each time it changes. */
   words: () => CaptionWord[]
   /** Adds to the end. The text brings its own spaces. */
-  append: (text: string) => void
+  append: (text: string, speaker?: string) => void
   /** Begins what is appended next apart from what is there. */
   separate: () => void
   /** Takes back that many of the last characters appended. */
@@ -44,6 +47,8 @@ export function createWordQueue(onChange: () => void): WordQueue {
   let releasedAt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let isApart = false
+  /** The word whose first space came from `separate`, and so is not among the characters appended. */
+  let apartId: number | undefined
 
   const release = () => {
     clearTimeout(timer)
@@ -63,23 +68,26 @@ export function createWordQueue(onChange: () => void): WordQueue {
 
   return {
     words: () => words.slice(0, shown),
-    append(text) {
+    append(text, speaker) {
       const trimmed = text.trim()
       if (!trimmed) return
       const before = words.at(-1)?.text ?? ""
       const startsWide = STARTS_WIDE_PATTERN.test(trimmed)
       const endsWide = ENDS_WIDE_PATTERN.test(before)
       // Soniox puts a space before each phrase, also in Chinese, which has none.
-      const hasGap = isApart ? !startsWide && !endsWide : text !== text.trimStart()
+      const wasApart = isApart
+      const hasGap = wasApart ? !startsWide && !endsWide : text !== text.trimStart()
       isApart = false
       const pieces = splitIntoWords(trimmed.replace(SPACE_BETWEEN_WIDE_PATTERN, ""))
-      if (before && hasGap && before === before.trimEnd() && !(startsWide && endsWide))
+      if (before && hasGap && before === before.trimEnd() && !(startsWide && endsWide)) {
         pieces[0] = ` ${pieces[0]}`
+        if (wasApart) apartId = nextId
+      }
       // A queue that was empty lets its first word out at once, not two.
       if (shown === words.length) {
         releasedAt = Math.max(releasedAt, Date.now() - WORD_INTERVAL_MS)
       }
-      words.push(...pieces.map((piece) => ({ id: nextId++, text: piece })))
+      words.push(...pieces.map((piece) => ({ id: nextId++, text: piece, speaker })))
       release()
       const surplus = shown - MAX_WORDS
       if (surplus > 0) {
@@ -95,10 +103,12 @@ export function createWordQueue(onChange: () => void): WordQueue {
       while (left > 0) {
         const last = words.pop()
         if (!last) break
-        if (last.text.length > left) {
-          words.push({ id: nextId++, text: last.text.slice(0, -left) })
+        const ownLength = last.text.length - (last.id === apartId ? 1 : 0)
+        if (ownLength > left) {
+          if (last.id === apartId) apartId = nextId
+          words.push({ ...last, id: nextId++, text: last.text.slice(0, -left) })
         }
-        left -= last.text.length
+        left -= ownLength
       }
       if (shown > words.length) {
         shown = words.length
@@ -117,10 +127,39 @@ export function createWordQueue(onChange: () => void): WordQueue {
 const IN_WORD_PATTERN = new RegExp(`(?![${WIDE}])[\\p{L}\\p{N}'’-]`, "u")
 const WORD_PATTERN = new RegExp(`[${WIDE}]|[^\\s${WIDE}]+`, "gu")
 
-function getCommonLength(a: string, b: string): number {
+interface Heard {
+  text: string
+  /** Who says each character of it. */
+  speakers: (string | undefined)[]
+}
+
+function toHeard(turns: readonly { speaker?: string; text: string }[]): Heard {
+  let text = ""
+  const speakers: Heard["speakers"] = []
+  for (const turn of turns) {
+    const said = turn.text.trim().replace(SPACE_BETWEEN_WIDE_PATTERN, "")
+    if (!said) continue
+    const isJoined = !text || (ENDS_WIDE_PATTERN.test(text) && STARTS_WIDE_PATTERN.test(said))
+    text += isJoined ? said : ` ${said}`
+    while (speakers.length < text.length) speakers.push(turn.speaker)
+  }
+  return { text, speakers }
+}
+
+/** The same words by somebody else are not the same: they belong on a line of their own. */
+function getCommonLength(a: Heard, b: Heard): number {
   let length = 0
-  while (length < a.length && a[length] === b[length]) length++
+  while (
+    length < a.text.length &&
+    a.text[length] === b.text[length] &&
+    a.speakers[length] === b.speakers[length]
+  )
+    length++
   return length
+}
+
+function sliceHeard({ text, speakers }: Heard, start: number, end?: number): Heard {
+  return { text: text.slice(start, end), speakers: speakers.slice(start, end) }
 }
 
 /** The words of a text, by which two texts are compared, and where each ends. */
@@ -157,43 +196,63 @@ function getSaidLength(said: string, next: string): number {
  */
 export function createSpokenWords(queue: WordQueue) {
   /** The utterance as it is in the queue, and when each character of it got there. */
-  let said = ""
+  let said: Heard = { text: "", speakers: [] }
   let saidAt: number[] = []
 
   const isInsideWord = (index: number) =>
-    IN_WORD_PATTERN.test(said[index - 1] ?? "") && IN_WORD_PATTERN.test(said[index] ?? "")
+    IN_WORD_PATTERN.test(said.text[index - 1] ?? "") && IN_WORD_PATTERN.test(said.text[index] ?? "")
 
-  const hear = (text: string) => {
-    const next = text.trim().replace(SPACE_BETWEEN_WIDE_PATTERN, "")
+  const append = ({ text, speakers }: Heard) => {
+    for (let from = 0, to = 0; from < text.length; from = to) {
+      while (to < text.length && speakers[to] === speakers[from]) to++
+      queue.append(text.slice(from, to), speakers[from])
+    }
+  }
+
+  const hear = (next: Heard) => {
     const now = Date.now()
     const firstNew = saidAt.findIndex((at) => now - at < CORRECTABLE_MS)
-    let settled = firstNew < 0 ? said.length : firstNew
-    let rest = next.slice(settled)
+    let settled = firstNew < 0 ? said.text.length : firstNew
+    // A space goes with the word after it, or it would be left as a word of its own.
+    if (said.text[settled - 1] === " ") settled--
+    let rest = sliceHeard(next, settled)
     if (getCommonLength(said, next) < settled) {
       // What is there stays, and the rest goes on after it.
       while (isInsideWord(settled)) settled++
-      rest = next.slice(getSaidLength(said.slice(0, settled), next))
+      rest = sliceHeard(next, getSaidLength(said.text.slice(0, settled), next.text))
     }
 
-    const kept = settled + getCommonLength(said.slice(settled), rest)
-    if (kept < said.length) {
-      queue.retract(said.length - kept)
+    let kept = settled + getCommonLength(sliceHeard(said, settled), rest)
+    if (kept > settled && kept < said.text.length && said.text[kept - 1] === " ") kept--
+    if (kept < said.text.length) {
+      queue.retract(said.text.length - kept)
       // Taken back to its start, it is still apart from the utterance before.
       if (kept === 0) queue.separate()
     }
-    queue.append(rest.slice(kept - settled))
-    said = said.slice(0, settled) + rest
-    saidAt = Array.from({ length: said.length }, (_, index) =>
+    append(sliceHeard(rest, kept - settled))
+    said = {
+      text: said.text.slice(0, settled) + rest.text,
+      speakers: [...said.speakers.slice(0, settled), ...rest.speakers],
+    }
+    saidAt = Array.from({ length: said.text.length }, (_, index) =>
       index < kept ? saidAt[index]! : now,
     )
   }
 
   return {
     /** @param event A transcript of the whole utterance so far; a final one ends the utterance. */
-    handleEvent({ kind, text }: { kind: "partial" | "final"; text: string }) {
-      hear(text)
+    handleEvent({
+      kind,
+      text,
+      turns,
+    }: {
+      kind: "partial" | "final"
+      text: string
+      turns?: SpeakerTurn[]
+    }) {
+      hear(toHeard(turns ?? [{ text }]))
       if (kind === "partial") return
-      said = ""
+      said = { text: "", speakers: [] }
       saidAt = []
       queue.separate()
     },

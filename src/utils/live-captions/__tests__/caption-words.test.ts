@@ -209,4 +209,71 @@ describe("createSpokenWords", () => {
     pass(WORD_INTERVAL_MS)
     expect(text()).toBe("three")
   })
+
+  it("knows who says each word, and corrects it while it is new", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (...turns: [speaker: string, text: string][]) => {
+      spoken.handleEvent({
+        kind: "partial",
+        text: turns.map(([, text]) => text).join(""),
+        turns: turns.map(([speaker, text]) => ({ speaker, text })),
+      })
+      pass(1_000)
+    }
+    const said = () => queue.words().map(({ speaker, text }) => [speaker, text])
+
+    hear(["1", "Thanks. Um,"])
+    hear(["1", "Thanks."], ["2", " Um, no"])
+    expect(said()).toEqual([
+      ["1", "Thanks."],
+      ["2", " Um, "],
+      ["2", "no"],
+    ])
+
+    pass(CORRECTABLE_MS)
+    hear(["1", "Thanks. Um, no"], ["2", " way"])
+    expect(said().slice(1)).toEqual([
+      ["2", " Um, "],
+      ["2", "no"],
+      ["2", " way"],
+    ])
+  })
+
+  it("leaves nothing of a first word whose speaker is corrected", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (kind: "partial" | "final", speaker: string, text: string) => {
+      spoken.handleEvent({ kind, text, turns: [{ speaker, text }] })
+      pass(500)
+    }
+    hear("final", "2", "Hello there.")
+    hear("partial", "1", "One")
+    hear("partial", "2", "One two")
+    const words = queue.words()
+    expect(words.map(({ text }) => text).join("")).toBe("Hello there. One two")
+    expect(new Set(words.map(({ speaker }) => speaker))).toEqual(new Set(["2"]))
+  })
+
+  it("leaves no space behind as a word of its own", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (...turns: [speaker: string, text: string][]) =>
+      spoken.handleEvent({
+        kind: "partial",
+        text: "",
+        turns: turns.map(([speaker, text]) => ({ speaker, text })),
+      })
+    hear(["3", "came"], ["1", "we"])
+    pass(1_064)
+    hear(["3", "came"], ["1", "now all"])
+    pass(1_446)
+    hear(["3", "came"], ["2", "now"], ["1", "all"])
+    pass(1_000)
+    expect(queue.words().map(({ speaker, text }) => [speaker, text])).toEqual([
+      ["3", "came"],
+      ["2", " now"],
+      ["1", " all"],
+    ])
+  })
 })

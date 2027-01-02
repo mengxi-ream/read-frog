@@ -226,7 +226,7 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
         case "translation":
           // Also for a page that missed the start.
           isTranslated = true
-          translation.append(event.text)
+          translation.append(event.text, event.speaker)
           return
         default:
           // Words also mean a page that missed the start, as after the extension updates.
