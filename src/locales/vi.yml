@@ -1037,6 +1037,9 @@ options:
     subtitlesToggle:
       title: Dịch phụ đề
       description: Bật hoặc tắt phụ đề đã dịch của video.
+    original:
+      title: "Nhấn giữ để xem bản gốc"
+      description: "Trong khi bạn nhấn giữ, các trang manga và hình ảnh đã dịch sẽ hiện bản gốc."
     nodeTranslation:
       title: Dịch khi di chuột
       description: Di chuột hoặc nhấn giữ một đoạn để chỉ dịch đoạn đó.
@@ -2974,7 +2977,10 @@ manga:
     queued: "Đang chờ · khoảng $1 giây"
     failed: "Chưa dịch được"
     retry: "Thử lại"
-    holdToPeek: "Nhấn giữ để xem bản gốc"
+    original: "Xem bản gốc"
+    translation: "Trở lại bản dịch"
+    orHold: "Hoặc nhấn giữ $1, thả ra để trở lại"
+    holdNextTime: "Lần sau, nhấn giữ $1, thả ra để trở lại"
     cancel: "Không dịch trang này"
     close: "Đóng"
     restore: "Xem bản gốc của trang này"

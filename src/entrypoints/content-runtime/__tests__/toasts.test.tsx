@@ -15,7 +15,10 @@ vi.mock("@/utils/atoms/config", async () => {
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
   return {
     configAtom: atom(DEFAULT_CONFIG),
-    configFieldsAtomMap: { selectionToolbar: atom({ opacity: 100 }) },
+    configFieldsAtomMap: {
+      manga: atom(DEFAULT_CONFIG.manga),
+      selectionToolbar: atom({ opacity: 100 }),
+    },
   }
 })
 
