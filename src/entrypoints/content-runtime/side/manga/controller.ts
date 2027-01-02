@@ -2043,8 +2043,8 @@ export class MangaController {
     // After the allowance or the credit ran out, the pages kept from before still show.
     if (!this.enabled) return
     if (isOnPage(picture)) picture.needsReload = false
-    // 0 and 1 are on screen (`wantedPages`).
-    picture.askedAhead ||= (picture.priority ?? 0) > 1
+    // 0 and 1 are on screen (`wantedPages`). Another try goes by the first one.
+    if (picture.attempts === 0) picture.askedAhead = (picture.priority ?? 0) > 1
     picture.status = "working"
     this.emit()
     await this.submit(picture, null)
@@ -2655,9 +2655,11 @@ export class MangaController {
   /** What `ReaderWaits` times. A page the reader closed stays as it is, and is waited for no more. */
   private readerView(): ReaderView {
     const pages = new Map<string, Page>()
-    for (const page of this.pages.values()) {
+    // What is framed while the reader is asked may be no pages.
+    for (const page of this.asking === null ? this.pages.values() : []) {
       if (!page.onScreen || page.key === null || this.isClosed(page)) continue
-      pages.set(this.keptAs(page.key), page)
+      // Not as it is kept (`keptAs`): that may become another name as the reader waits.
+      pages.set(pictureId(page.key), page)
     }
     const ruleId = this.site?.ruleIds[0] ?? null
     const pagePerAddress = !!this.site?.nextPage

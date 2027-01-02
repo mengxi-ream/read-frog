@@ -18,12 +18,13 @@ const waiting: MangaReport[] = []
 
 async function sendWaiting() {
   const reports = waiting.splice(0)
+  // The reader may have turned it off since.
   if (await isAnalyticsEnabled()) await backgroundOrpcClient.manga.report({ reports })
 }
 
-function report(entry: MangaReport) {
+async function report(entry: MangaReport) {
   // The API refuses all of a request for one that doesn't fit, such as a site without a name.
-  if (!MangaReportSchema.safeParse(entry).success) return
+  if (!MangaReportSchema.safeParse(entry).success || !(await isAnalyticsEnabled())) return
   waiting.push(entry)
   if (waiting.length > 1) return
   // Those that don't get there are lost: nothing depends on them.
@@ -32,27 +33,28 @@ function report(entry: MangaReport) {
 
 /**
  * The site of the page that sent a message. Null where nothing is reported: in a private window,
- * and on the reader's own computer or network. Not by the tab's address: a page that is left tells
- * of its last picture when the tab may be on another site already.
+ * and on the reader's own computer or network. Also without a tab: Firefox gives none with the last
+ * message of a tab that closes, and nothing tells then whether it was private. Not by the tab's
+ * address: a page that is left tells of its last picture when the tab may be on another site already.
  */
 function siteOf({ tab, url }: Sender): string | null {
-  if (tab?.incognito || !url) return null
+  if (!tab || tab.incognito || !url) return null
   const address = new URL(url)
   return isLocalNetworkAddress(address) ? null : address.hostname
 }
 
-export function reportPageRead(sender: Sender, read: MangaPageRead) {
+export async function reportPageRead(sender: Sender, read: MangaPageRead) {
   const site = siteOf(sender)
-  if (site) report({ kind: "page", site, ...read })
+  if (site) await report({ kind: "page", site, ...read })
 }
 
-export function reportAdaptation(
+export async function reportAdaptation(
   sender: Sender,
   { result, ruleId }: { result: MangaAdaptation; ruleId: string | null },
 ) {
   const site = siteOf(sender)
   if (!site) return
   // Where the reader says there is no manga, which site it is says nothing of what to support.
-  if (result === "declined") report({ kind: "adaptation", result })
-  else report({ kind: "adaptation", site, ruleId, result })
+  if (result === "declined") await report({ kind: "adaptation", result })
+  else await report({ kind: "adaptation", site, ruleId, result })
 }

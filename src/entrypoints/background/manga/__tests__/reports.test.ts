@@ -23,9 +23,11 @@ const { setupMangaHandlers } = await import("../index")
 const PAGE = "https://comics.readfrog.app:8443/read/some-title/12?p=3"
 const SITE = "comics.readfrog.app"
 
-/** A page at `url` tells the background, from a private window if `incognito`. */
-async function tell(type: string, data: unknown, url = PAGE, incognito = false) {
-  const sender = { url, tab: { id: 1, url: "https://elsewhere.readfrog.app/", incognito } }
+const TAB = { id: 1, url: "https://elsewhere.readfrog.app/", incognito: false }
+
+/** The page tells the background. */
+async function tell(type: string, data: unknown, from: { url?: string; tab?: object } = {}) {
+  const sender = { url: PAGE, tab: TAB, ...from }
   await onMessageMock.mock.calls.findLast(([name]) => name === type)![1]({ data, sender })
 }
 
@@ -39,11 +41,14 @@ const READ: MangaPageRead = {
   cached: false,
 }
 
-const read = (of: Partial<MangaPageRead> = {}, ...from: [url?: string, incognito?: boolean]) =>
-  tell("reportMangaPageRead", { ...READ, ...of }, ...from)
+const read = (of: Partial<MangaPageRead> = {}, from?: Parameters<typeof tell>[2]) =>
+  tell("reportMangaPageRead", { ...READ, ...of }, from)
 
-const adapt = (result: string, ruleId: string | null, ...from: [string?, boolean?]) =>
-  tell("reportMangaAdaptation", { result, ruleId }, ...from)
+const adapt = (result: string, ruleId: string | null, from?: Parameters<typeof tell>[2]) =>
+  tell("reportMangaAdaptation", { result, ruleId }, from)
+
+const setAnalytics = (analyticsEnabled: boolean) =>
+  fakeBrowser.storage.local.set({ analyticsEnabled })
 
 /** What each request brought, once it was time for the last. */
 async function sent(): Promise<MangaReportInput["reports"][]> {
@@ -55,7 +60,7 @@ async function sent(): Promise<MangaReportInput["reports"][]> {
 beforeEach(async () => {
   vi.useFakeTimers()
   fakeBrowser.reset()
-  await fakeBrowser.storage.local.set({ analyticsEnabled: true })
+  await setAnalytics(true)
   reportMock.mockReset().mockResolvedValue()
   setupMangaHandlers()
 })
@@ -107,24 +112,33 @@ describe("the pages that were read", () => {
 })
 
 describe("nothing is reported", () => {
-  it("while the reader has the switch for usage data off", async () => {
-    await fakeBrowser.storage.local.set({ analyticsEnabled: false })
+  it.each([
+    ["off", false, false],
+    ["off, and turned on before the next request would go", false, true],
+    ["on, and turned off before the request goes", true, false],
+  ])("while the reader has the switch for usage data %s", async (_, isOn, isOnLater) => {
+    await setAnalytics(isOn)
     await read()
     await adapt("translated", null)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await setAnalytics(isOnLater)
     await expect(sent()).resolves.toEqual([])
   })
 
   it.each([
-    ["a private window", PAGE, true],
-    ["this computer", "http://localhost:8080/c/1", false],
-    ["a computer on their network", "http://192.168.1.20/c/1", false],
-    ["a name on their network", "http://nas.local/c/1", false],
+    ["a private window", { tab: { ...TAB, incognito: true } }],
+    // Firefox says this little of a tab that closes.
+    ["a tab that may have been private", { tab: undefined }],
+    ["this computer", { url: "http://localhost:8080/c/1" }],
+    ["a computer on their network", { url: "http://192.168.1.20/c/1" }],
+    ["a name on their network", { url: "http://nas.local/c/1" }],
+    ["a name that is for trying things out", { url: "http://comics.test/c/1" }],
     // The API refuses these, and with them all that goes in the same request.
-    ["a server without a name", "http://203.0.113.5/c/1", false],
-    ["a page without an address", "about:blank", false],
-  ])("of %s", async (_, url, incognito) => {
-    await read({}, url, incognito)
-    await adapt("translated", null, url, incognito)
+    ["a server without a name", { url: "http://203.0.113.5/c/1" }],
+    ["a page without an address", { url: "about:blank" }],
+  ])("of %s", async (_, from) => {
+    await read({}, from)
+    await adapt("translated", null, from)
     await read({ seconds: 7 })
     await expect(sent()).resolves.toMatchObject([[{ seconds: 7 }]])
   })

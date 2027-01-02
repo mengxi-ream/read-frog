@@ -14,7 +14,11 @@ const LOOK_MS = 250
 const READ_MS = 500
 /** Not before the reader for this long, a page without its translation is left. */
 const LEFT_AFTER_MS = 5000
-/** The pages that come this soon after the first were there as manga translation came on. */
+/**
+ * The first page that the reader can read counts as there from the start, and so do those that come
+ * this soon after it. Not by when manga translation came on: a site's first picture may take longer
+ * than this to load.
+ */
 const OPENING_MS = 1000
 /** No more than this counts from one look to the next: the computer may have slept. */
 const LONGEST_STEP_MS = 1000
@@ -27,7 +31,6 @@ export interface PageOnScreen {
   skipped: boolean
   askedAhead: boolean
   result: MangaPageResult | null
-  prepared: object | null
 }
 
 type ReadSite = Pick<MangaPageRead, "ruleId" | "adapted" | "pagePerAddress">
@@ -62,9 +65,10 @@ function isBeforeReader({ element, waitingSince }: PageOnScreen): boolean {
   return shownWidth * shownHeight >= (width * height) / 4 || shownHeight >= window.innerHeight / 2
 }
 
-function endOf({ status, result, prepared }: PageOnScreen): Reading["end"] {
-  if (result && !drawsAnything(result)) return "empty"
-  if (prepared) return "translated"
+function endOf({ status, result }: PageOnScreen): Reading["end"] {
+  // Drawn or not yet: that takes some milliseconds, and with a look in them a page that was ready
+  // would count as waited for.
+  if (result) return drawsAnything(result) ? "translated" : "empty"
   return status === "failed" ? "failed" : null
 }
 
@@ -99,12 +103,13 @@ export class ReaderWaits {
     this.timer = setInterval(this.look, LOOK_MS)
     window.addEventListener("pagehide", this.leave)
     this.look()
-    for (const reading of this.beforeReader) {
-      if (!reading.end) reading.waitedMs = this.lookedAt - askedAt
-    }
+    for (const reading of this.beforeReader) reading.waitedMs = this.lookedAt - askedAt
   }
 
-  /** It went off. What the reader still waited for isn't coming, which says nothing of the site. */
+  /**
+   * It went off. What the reader still waited for is left out: that wait was cut short. A site that
+   * keeps its pictures from us is reported by itself (`blocked` in ./controller.ts).
+   */
   stop() {
     if (this.timer === undefined) return
     this.look()

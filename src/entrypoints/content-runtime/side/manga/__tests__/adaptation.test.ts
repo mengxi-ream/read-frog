@@ -442,6 +442,21 @@ describe("the question", () => {
       await readOn()
       expect(sentNames().slice(before)).toEqual(["71.jpg", "72.jpg"])
     })
+
+    it("tells of no framed picture as a page read", async () => {
+      setupUrlChangeListener()
+      const controller = await adapt()
+      window.history.pushState(null, "", "/viewer?id=7")
+      chapter("71.jpg", "72.jpg")
+      await vi.advanceTimersByTimeAsync(6000)
+      sendMessageMock.mockClear()
+      await controller.setEnabledFromPopup(true)
+      await readOn()
+      question()!.data!.secondaryActions[0]!.onClick()
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(messages("reportMangaPageRead")).toEqual([])
+      expect(reported()).toEqual(["declined"])
+    })
   })
 
   it("stays as it is where the reader clicks again before the next picture is there", async () => {

@@ -37,7 +37,7 @@ const TRANSLATED: MangaPageResult = {
     },
   ],
 }
-const SHOWN: Partial<PageOnScreen> = { status: "done", result: TRANSLATED, prepared: {} }
+const SHOWN: Partial<PageOnScreen> = { status: "done", result: TRANSLATED }
 
 const WINDOW_HEIGHT = 900
 let pages: Map<string, PageOnScreen>
@@ -56,7 +56,6 @@ function put(name: string, state: Partial<PageOnScreen> = {}, top = 0, height = 
     skipped: false,
     askedAhead: false,
     result: null,
-    prepared: null,
     ...state,
   }
   pages.set(name, page)
