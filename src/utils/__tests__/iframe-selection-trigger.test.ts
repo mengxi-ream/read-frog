@@ -112,6 +112,95 @@ describe("iframe selection trigger", () => {
   })
 })
 
+describe("iframe selection trigger on a phone", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    window.getSelection()!.removeAllRanges()
+  })
+
+  it("waits for a finger's selection to settle, and not for a mouseup that never comes", () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    })
+    // jsdom has no boxes for text.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+    document.body.innerHTML = "<p>Night trains are back</p>"
+    const text = document.querySelector("p")!.firstChild!
+    const select = (end: number) => {
+      window.getSelection()!.setBaseAndExtent(text, 0, text, end)
+      document.dispatchEvent(new Event("selectionchange"))
+    }
+    const requestRuntime = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+    const cleanup = registerIframeSelectionTrigger({
+      requestRuntime,
+      isRuntimeInjected: () => false,
+    })
+
+    // The page selects its own text, with no finger on it.
+    select(5)
+    vi.advanceTimersByTime(1000)
+    expect(requestRuntime).not.toHaveBeenCalled()
+
+    document.dispatchEvent(new MouseEvent("pointerdown", { clientX: 40, clientY: 60 }))
+    select(5)
+    vi.advanceTimersByTime(100)
+    select(12)
+    expect(requestRuntime).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    expect(requestRuntime).toHaveBeenCalledOnce()
+
+    cleanup()
+    select(5)
+    vi.advanceTimersByTime(1000)
+    expect(requestRuntime).toHaveBeenCalledOnce()
+  })
+
+  it("opens for a handle that was still moving as the toolbar came", async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    })
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+    document.body.innerHTML = "<p>Night trains are back</p>"
+    const text = document.querySelector("p")!.firstChild!
+    const select = (end: number) => {
+      window.getSelection()!.setBaseAndExtent(text, 0, text, end)
+      document.dispatchEvent(new Event("selectionchange"))
+    }
+    const open = vi.fn<(event: Event) => void>()
+    window.addEventListener(DEFERRED_SELECTION_OPEN_EVENT, open)
+    const requestRuntime = vi.fn<() => Promise<boolean>>().mockResolvedValue(true)
+    const cleanup = registerIframeSelectionTrigger({
+      requestRuntime,
+      isRuntimeInjected: () => requestRuntime.mock.calls.length > 0,
+    })
+
+    document.dispatchEvent(new MouseEvent("pointerdown", { clientX: 40, clientY: 60 }))
+    select(5)
+    await vi.advanceTimersByTimeAsync(1000)
+    select(8)
+    window.__READ_FROG_SELECTION_TOOLBAR_READY__ = true
+    window.dispatchEvent(new CustomEvent(SELECTION_TOOLBAR_READY_EVENT))
+    expect(open).not.toHaveBeenCalled()
+    select(12)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(open).toHaveBeenCalledOnce()
+    expect((open.mock.calls[0]![0] as CustomEvent).detail.text).toBe("Night trains")
+
+    // The toolbar has the selections from here on.
+    select(16)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(open).toHaveBeenCalledOnce()
+    expect(requestRuntime).toHaveBeenCalledOnce()
+
+    cleanup()
+    window.removeEventListener(DEFERRED_SELECTION_OPEN_EVENT, open)
+    delete window.__READ_FROG_SELECTION_TOOLBAR_READY__
+  })
+})
+
 describe("isReadFrogEbookSection", () => {
   afterEach(() => {
     document.documentElement.removeAttribute(EBOOK_SECTION_DOCUMENT_ATTRIBUTE)

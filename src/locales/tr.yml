@@ -807,6 +807,11 @@ options:
   preference:
     title: Tercihler
     pageDescription: Read Frog'un görünümünü, nerede çalışacağını ve yapılandırmanızın nasıl eşitlenip yedekleneceğini ayarlayın.
+    thisPhone:
+      title: "Bu telefon"
+      description: "Burada veya bir web sayfasında gizledikleriniz yalnızca bu telefonda gizlenir. Bilgisayarınızda hiçbir şey değişmez."
+      floatingButtonSites: "Yüzen butonun gösterilmediği siteler"
+      selectionToolbarSites: "Seçim araç çubuğunun gösterilmediği siteler"
     appearanceAndLanguage:
       title: Görünüm ve dil
       theme:
@@ -1785,6 +1790,19 @@ options:
       translateTitle:
         title: Sekme başlığını çevir
         description: Tarayıcı sekmesinde görünen sayfa başlığını da çevirir. Orijinal başlığı korumak için devre dışı bırakın.
+    gestures:
+      title: "Hareketler"
+      paragraph:
+        title: "Paragrafı çevir"
+        description: "Yalnızca o paragrafı çevirmek için bu hareketi paragrafın üzerinde yapın. Orijinaline dönmek için tekrarlayın."
+      page:
+        title: "Tüm sayfayı çevir"
+        description: "Bu hareketi sayfanın herhangi bir yerinde yapın. Orijinaline dönmek için tekrarlayın."
+      choices:
+        none: "Kapalı"
+        twoFingerTap: "İki parmakla dokunma"
+        doubleTap: "Çift dokunma"
+        fourFingerTap: "Dört parmakla dokunma"
     hoverTranslation:
       title: Üzerine gelme çevirisi
       enable:
@@ -2325,6 +2343,9 @@ options:
     versionTooNew: İçe aktarılan yapılandırma sürümü daha yeni, lütfen Read Frog'u en son sürüme yükseltin
     validationError: Yapılandırma doğrulaması başarısız
 side:
+  guideHint:
+    title: "Çevirmek için buraya dokunun"
+    description: "Orijinaline dönmek için yeniden dokunun"
   sourceLang: Kaynak Dil
   targetLang: Hedef Dil
   fileExport: Dosya Dışa Aktarma
@@ -2455,6 +2476,7 @@ siteIntro:
     description: "Kelimelere sayfada bakın, cümlesiyle birlikte kaydedin ve unutmadan önce tekrar edin."
     action: "Notebase hakkında"
 hideMenu:
+  back: "Geri"
   untilReload: Sayfayı yenileyene kadar
   onSite: $1 sitesinde
   onAllSites: Tüm sitelerde

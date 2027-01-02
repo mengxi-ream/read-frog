@@ -172,7 +172,10 @@ export function TTSVoiceCombobox({
       </ComboboxTrigger>
       {/* Follows the trigger, but never below 18rem — a short name like en-US-AmberNeural would
           otherwise anchor the list too narrow to read the long names under it. */}
-      <ComboboxContent className="max-h-80 !min-w-[max(var(--anchor-width),18rem)]" align="end">
+      <ComboboxContent
+        className="max-h-80 !min-w-[calc(max(var(--anchor-width),18rem)/var(--touch-scale,1))]"
+        align="end"
+      >
         <VoicePreviewProvider>
           <ComboboxInput showTrigger={false} placeholder={placeholder} />
           <ComboboxList>

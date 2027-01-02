@@ -807,6 +807,11 @@ options:
   preference:
     title: 偏好設定
     pageDescription: 設定陪讀蛙的外觀與生效範圍，以及設定檔的同步與備份方式。
+    thisPhone:
+      title: "這支手機"
+      description: "在這裡或在網頁上隱藏，只影響這支手機，電腦上照舊。"
+      floatingButtonSites: "不顯示浮動按鈕的網站"
+      selectionToolbarSites: "不顯示選取工具列的網站"
     appearanceAndLanguage:
       title: 外觀與語言
       theme:
@@ -1790,6 +1795,19 @@ options:
       translateTitle:
         title: 翻譯分頁標題
         description: 翻譯網頁時，同時翻譯瀏覽器分頁上的標題。關閉後保留原標題。
+    gestures:
+      title: "手勢"
+      paragraph:
+        title: "翻譯一段"
+        description: "在一段文字上做這個手勢，只翻譯這一段。再做一次恢復原文。"
+      page:
+        title: "翻譯整頁"
+        description: "在網頁任意位置做這個手勢。再做一次恢復原文。"
+      choices:
+        none: "關閉"
+        twoFingerTap: "雙指輕點"
+        doubleTap: "點兩下"
+        fourFingerTap: "四指輕點"
     hoverTranslation:
       title: 滑鼠停留翻譯
       enable:
@@ -2330,6 +2348,9 @@ options:
     versionTooNew: 匯入的設定版本較新，請將陪讀蛙升級到最新版本
     validationError: 設定驗證失敗
 side:
+  guideHint:
+    title: "點這裡翻譯"
+    description: "再點一次，恢復原文"
   sourceLang: 來源語言
   targetLang: 目標語言
   fileExport: 檔案匯出
@@ -2460,6 +2481,7 @@ siteIntro:
     description: "在網頁上選取就能查詞並存進筆記庫，FSRS 在你快忘的時候提醒複習。"
     action: "了解筆記庫"
 hideMenu:
+  back: "返回"
   untilReload: 直到重新整理頁面
   onSite: 在 $1 上
   onAllSites: 在所有網站上

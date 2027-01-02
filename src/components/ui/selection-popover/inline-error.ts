@@ -2,6 +2,7 @@ import type { ErrorAction } from "@/utils/error-action"
 import { StreamPortError } from "@/utils/content-script/port-streaming"
 import { isExtensionContextInvalidatedError } from "@/utils/error/extension-context"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
+import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
@@ -10,6 +11,8 @@ export interface SelectionToolbarInlineError {
   title: string
   description: string
   action?: ErrorAction
+  /** Built-in AI refused a guest, who can still have a machine translation. */
+  isLogInRefusal?: boolean
   /** A failed Built-in AI call's id, for the user to quote in a report. */
   requestId?: string
 }
@@ -83,6 +86,7 @@ export function createSelectionToolbarRuntimeError(
       error instanceof StreamPortError || error instanceof HostedAiProviderUnavailableError
         ? error.action
         : undefined,
+    isLogInRefusal: getBuiltInAiRefusalKind(error) === "logIn" || undefined,
     requestId: getBuiltInAiRequestId(error),
   }
 }

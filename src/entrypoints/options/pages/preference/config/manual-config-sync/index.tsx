@@ -1,7 +1,8 @@
-import { IconFileExport, IconFileImport } from "@tabler/icons-react"
+import { IconFileExport } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useState } from "react"
+import { ImportFileButton } from "@/components/import-file-button"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,8 +15,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/base-ui/alert-dialog"
 import { Button } from "@/components/ui/base-ui/button"
-import { Input } from "@/components/ui/base-ui/input"
-import { Label } from "@/components/ui/base-ui/label"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { useExportConfig } from "@/hooks/use-export-config"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
@@ -206,31 +205,15 @@ function ImportConfig() {
     },
   })
 
-  const handleImportConfig = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      importConfig(file)
-    }
-    e.target.value = ""
-    e.target.files = null
-  }
-
   return (
-    <Button variant="outline" size="sm" className="p-0" disabled={isImporting}>
-      {/* The label fills the button so the whole thing opens the file picker; it inherits the
-          button's own font size instead of `Label`'s fixed `text-sm`. */}
-      <Label htmlFor="import-config-file" className="w-full gap-1 px-2.5 text-[length:inherit]">
-        <IconFileImport />
-        {i18n.t("options.preference.config.manualSync.import")}
-      </Label>
-      <Input
-        type="file"
-        id="import-config-file"
-        className="hidden"
-        accept=".json"
-        onChange={handleImportConfig}
-      />
-    </Button>
+    <ImportFileButton
+      size="sm"
+      disabled={isImporting}
+      accept=".json"
+      onFile={(file) => importConfig(file)}
+    >
+      {i18n.t("options.preference.config.manualSync.import")}
+    </ImportFileButton>
   )
 }
 

@@ -191,10 +191,10 @@ interface ProtocolMap {
   setInPagePanelChat: (data: { chatId: string }) => void
   /** From the panel: what Chat reads of the page it is in (utils/chat/page-state.ts). */
   readInPagePanelPageState: () => PageState
-  // The popup in a page (utils/in-page-popup.ts), which the floating button's gear shows.
-  /** From the gear in a tab's top frame: the token its popup's hello carries. */
+  // The popup in a page (utils/in-page-popup.ts), which the floating button shows.
+  /** From the floating button in a tab's top frame: the token its popup's hello carries. */
   openInPagePopup: () => string | null
-  /** From the gear whose popup closed, with the token it opened with. */
+  /** From the floating button whose popup closed, with the token it opened with. */
   inPagePopupClosed: (data: { token: string }) => void
   /** From the popup in a page: the tab it is open in; null for a tab with no popup open. */
   getInPagePopupHost: () => InPagePopupHostInfo | null

@@ -1,7 +1,7 @@
 /**
- * The popup's page as the floating button's gear shows it, beside the gear in the page's top
- * frame (content-runtime/side/components/floating-button/settings-popover.tsx), in an iframe of
- * this page, which is the popup's own app. Listed in web_accessible_resources.
+ * The popup's page as the floating button shows it in the page's top frame, beside its gear or, on
+ * a phone, from its Toolkit (content-runtime/side/components/floating-button/settings-popover.tsx):
+ * in an iframe of this page, which is the popup's own app. Listed in web_accessible_resources.
  */
 export const IN_PAGE_POPUP_PAGE = "/in-page-popup.html" as const
 
@@ -19,7 +19,7 @@ export interface InPagePopupHostInfo {
 
 /** From the popup to the shell, over the port. */
 export type InPagePopupMessage =
-  /** The focus goes back to the gear, unless `returnFocus` is false: then the page has it. */
+  /** The focus goes back to where it was, unless `returnFocus` is false: then the page has it. */
   | { type: "close"; returnFocus?: boolean }
   /** The popup's content is this tall now: the frame takes the height. */
   | { type: "size"; height: number }
