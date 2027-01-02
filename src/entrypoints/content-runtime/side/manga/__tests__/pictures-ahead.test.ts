@@ -570,6 +570,7 @@ describe("the pictures of a site that asks for its pages in their order", () => 
     ask(140, fileOf("9e"))
     expect(after("c7+f3")).toEqual(["0a", "41", "9e"])
     expect(after("41+0a")).toEqual(["9e"])
+    expect(after("0a+41")).toEqual(["9e"])
   })
 
   it("are none that it had asked for before the reader jumped away", () => {
@@ -616,11 +617,14 @@ describe("the pictures of a site that asks for its pages in their order", () => 
   })
 
   it("wait for one that is still to come, and are told of as it does", () => {
-    const { ask, look, onCome } = setUp()
+    const { ask, look, made, onCome } = setUp()
     ask(100, fileOf("f3"))
     ask(120, fileOf("c7"))
-    expect(onCome).toHaveBeenCalledTimes(2)
+    ask(130, fileOf("0a"))
+    expect(onCome).toHaveBeenCalledTimes(3)
     expect(look("f3", 4)).toEqual([])
+    // None after it goes first.
+    expect(made).toEqual([fileOf("c7")])
   })
 
   // Another site's files without numbers tell nothing.

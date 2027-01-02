@@ -926,7 +926,7 @@ export function installMangaCanvasRecorder(): void {
 
   // A reader may make a file of each page it put together, and show that in an `<img>`.
   onSet<HTMLImageElement>(HTMLImageElement.prototype, "src", (image) => {
-    if (image.isConnected || !image.src.startsWith("blob:")) return
+    if (!image.src.startsWith("blob:")) return
     image.addEventListener("load", () => keepReady(image), { once: true })
   })
 

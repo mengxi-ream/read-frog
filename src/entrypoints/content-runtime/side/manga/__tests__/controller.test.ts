@@ -2715,6 +2715,16 @@ describe("a page whose picture only the site can put in, as the reader comes nea
     expect(told).toEqual([3])
   })
 
+  it("doesn't go by the size of what is there till then", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src === PLACEHOLDER ? STRIP_HEIGHT : PAGE_HEIGHT
+    })
+    await read()
+    expect(told).toEqual([3, 4, 5])
+  })
+
   it("asks for none while manga translation is off, nor before a page shows its picture", async () => {
     const controller = await load()
     scrollTo(1)
@@ -2734,6 +2744,19 @@ describe("a page whose picture only the site can put in, as the reader comes nea
     }
     await read()
     expect(sentPages()).toEqual([1, 2])
+    expect(told).toEqual([])
+  })
+
+  it("asks for none till a page is there to tell by what the others say", async () => {
+    const [first, second] = pages()
+    first!.setAttribute("src", "https://manga.example/sealed/1.jpg")
+    first!.setAttribute("data-loading", "")
+    second!.setAttribute("src", PLACEHOLDER)
+    await read()
+    first!.removeAttribute("data-loading")
+    first!.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sentPages()).toEqual([1])
     expect(told).toEqual([])
   })
 
@@ -2867,22 +2890,28 @@ describe("a reader that has the next pages ready out of the document", () => {
   })
 
   // mangaz numbers its pages: after the left one of two come more of them than after the right one.
-  it("looks past the later of two pages side by side, whichever is first in the document", async () => {
-    make("img", 7)
-    document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, reply, true)
-    const within = (event: Event) => {
-      const shown = made.indexOf(event.target as HTMLElement)
-      const most = Number((event as CustomEvent<string>).detail)
-      for (const page of made.slice(shown + 1, shown + 1 + most)) {
-        if (page.isConnected) continue
-        document.dispatchEvent(new MouseEvent(MANGA_READY_PAGE_EVENT, { relatedTarget: page }))
+  it.each([
+    [1, 2],
+    [2, 1],
+  ])(
+    "looks past the later of two pages side by side: %i, %i in the document",
+    async (...turnedTo) => {
+      make("img", 7)
+      document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, reply, true)
+      const within = (event: Event) => {
+        const shown = made.indexOf(event.target as HTMLElement)
+        const most = Number((event as CustomEvent<string>).detail)
+        for (const page of made.slice(shown + 1, shown + 1 + most)) {
+          if (page.isConnected) continue
+          document.dispatchEvent(new MouseEvent(MANGA_READY_PAGE_EVENT, { relatedTarget: page }))
+        }
       }
-    }
-    document.addEventListener(MANGA_READY_PAGES_ASK_EVENT, within, true)
-    await open(2, 1)
-    document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, within, true)
-    expect(sentKeys().slice(2)).toEqual(["p3", "p4", "p5", "p6"])
-  })
+      document.addEventListener(MANGA_READY_PAGES_ASK_EVENT, within, true)
+      await open(...turnedTo)
+      document.removeEventListener(MANGA_READY_PAGES_ASK_EVENT, within, true)
+      expect(sentKeys().slice(2)).toEqual(["p3", "p4", "p5", "p6"])
+    },
+  )
 
   // A reader may put the page it shows together on another canvas first.
   it("sends none that shows what a page does, nor what is too small for one", async () => {

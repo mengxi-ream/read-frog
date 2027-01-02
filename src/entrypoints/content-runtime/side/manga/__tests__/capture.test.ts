@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MANGA_MAX_PIXELS, MANGA_MAX_SIDE_PX } from "@read-frog/api-contract"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import {
   MANGA_CANVAS_DRAWN_EVENT,
   MANGA_CANVAS_MAX_PIXELS,
@@ -1323,6 +1323,19 @@ describe("an <img> page", () => {
       method: "address",
       // The origin is "null" here, as in Firefox.
       source: { url: "file:///Users/ada/p1.jpg", page: "file://", referrer: "" },
+    })
+  })
+
+  it("goes with the page's whole address too, where the browser tells that itself", async () => {
+    window.history.replaceState(null, "", "/c/21?book=7")
+    document.head.innerHTML = '<meta name="referrer" content="unsafe-url">'
+    onTestFinished(() => {
+      window.history.replaceState(null, "", "/")
+      document.head.replaceChildren()
+    })
+    const { origin } = window.location
+    expect(await captured(picture("p1.jpg"))).toMatchObject({
+      source: { referrer: `${origin}/`, wholeReferrer: `${origin}/c/21?book=7` },
     })
   })
 
