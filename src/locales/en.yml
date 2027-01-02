@@ -776,7 +776,7 @@ options:
         pageTranslation: Translates the whole page in bilingual or replace mode.
         selectionTranslation: "Translates the text you select; word annotations use it too."
         inputTranslation: Translates what you type into an input box before you send it.
-        videoSubtitles: Translates subtitles as they appear in a video player.
+        videoSubtitles: Translates subtitles as they appear in a video player. With an AI, and AI smart segmentation on, subtitles that come without punctuation are also split into whole sentences.
         noteSuggestion: Suggests words worth saving to your Notebase after a selection translation.
         chat: "Answers what you ask about the page in the side panel's Chat."
     languageDetection:
@@ -2212,7 +2212,10 @@ options:
           auto: "Automatic"
       aiSegmentation:
         title: AI smart segmentation
-        description: Lets AI re-cut the subtitles into sentences. Translations take longer. Needs a strong LLM; weaker models may drop or misalign lines.
+        description: Cuts subtitles into sentences. Short breaks a long sentence into a few lines; Whole keeps one sentence on a line where it can. Subtitles without punctuation are cut by the AI you picked for video subtitles.
+        off: "Off"
+        short: Short
+        whole: Whole
       wordLookupAction:
         title: Word lookup action
         description: The AI action that answers a click on a word in the subtitles. Dictionary unless you pick one of your own.

@@ -776,7 +776,7 @@ options:
         pageTranslation: Dịch toàn bộ trang ở chế độ song ngữ hoặc thay thế bản gốc.
         selectionTranslation: "Dịch văn bản bạn chọn; nghĩa của chú thích từ cũng lấy từ đây."
         inputTranslation: Dịch nội dung bạn gõ trong ô nhập trước khi gửi.
-        videoSubtitles: Dịch phụ đề hiện ra trong trình phát video.
+        videoSubtitles: Dịch phụ đề hiện ra trong trình phát video. Nếu chọn AI và bật “AI phân đoạn thông minh”, phụ đề không có dấu câu cũng được ngắt thành câu hoàn chỉnh.
         noteSuggestion: Gợi ý các từ đáng lưu vào Notebase sau khi dịch vùng chọn.
         chat: "Trả lời những gì bạn hỏi về trang trong mục Trò chuyện của bảng điều khiển bên."
     languageDetection:
@@ -2070,7 +2070,10 @@ options:
           auto: "Tự động"
       aiSegmentation:
         title: AI phân đoạn thông minh
-        description: AI cắt lại phụ đề thành từng câu. Bản dịch sẽ phản hồi chậm hơn. Cần LLM mạnh; mô hình yếu có thể bỏ sót hoặc lệch dòng.
+        description: Ngắt phụ đề thành từng câu. “Câu ngắn” chia câu dài thành vài dòng, “Cả câu” cố giữ mỗi câu trên một dòng. Phụ đề không có dấu câu sẽ do AI bạn đã chọn cho phụ đề video ngắt.
+        off: "Tắt"
+        short: Câu ngắn
+        whole: Cả câu
       wordLookupAction:
         title: Hành động tra từ
         description: Hành động AI chạy khi bạn nhấp vào một từ trong phụ đề. Mặc định là từ điển, bạn có thể chọn hành động của riêng mình.

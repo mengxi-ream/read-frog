@@ -10,6 +10,7 @@ import { checkVideoSummaryAvailability, requestVideoSummary } from "@/utils/subt
 import { queryClient } from "@/utils/tanstack-query"
 import {
   currentVideoIdAtom,
+  isVideoPendingAtom,
   subtitlesSidebarOpenAtom,
   subtitlesStore,
   subtitlesVisibleAtom,
@@ -141,6 +142,15 @@ describe("summary panel navigation", () => {
     ;(adapter as any).videoSummary.cancelVideoSummary()
     queryClient.clear()
     vi.restoreAllMocks()
+  })
+
+  it("knows a page without a video from the way to the next one", async () => {
+    startNavigation(null)
+    expect(subtitlesStore.get(isVideoPendingAtom)).toBe(true)
+
+    await finishNavigation()
+    expect(subtitlesStore.get(isVideoPendingAtom)).toBe(false)
+    expect(subtitlesStore.get(currentVideoIdAtom)).toBeNull()
   })
 
   it.each(["success", "error"])("starts B without waiting for A's late %s", async (completion) => {

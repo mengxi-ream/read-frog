@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/base-ui/button"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { lineKey } from "@/utils/subtitles/line-key"
 import { sourceDirectionAtom } from "../../../../atoms"
 import { useSubtitlesUI } from "../../../subtitles-ui-context"
 import { StatusCard } from "../status-card"
@@ -50,7 +51,7 @@ function TranscriptSkeleton() {
 
 export function TranscriptSection() {
   const { seekTo } = useSubtitlesUI()
-  const { lines, activeIndex, videoId, query } = useTranscriptLines()
+  const { lines, activeIndex, videoId, hasVideo, query } = useTranscriptLines()
   const sourceDirection = useAtomValue(sourceDirectionAtom)
   const { targetCode } = useAtomValue(configFieldsAtomMap.language)
 
@@ -60,8 +61,16 @@ export function TranscriptSection() {
   const activeAbove = useActiveRowVisibility(rootRef, activeRow, following)
 
   if (lines.length === 0) {
+    const empty = (
+      <StatusCard
+        icon={<IconFileText />}
+        title={i18n.t("subtitles.sidebar.transcript.emptyTitle")}
+      />
+    )
+    if (!hasVideo) return empty
     return match(query)
-      .with({ status: "pending" }, () => <TranscriptSkeleton />)
+      // Fetching: a video gone back to still has its last answer, and that is no longer true.
+      .with({ status: "pending" }, { isFetching: true }, () => <TranscriptSkeleton />)
       .with({ status: "error" }, () => (
         <StatusCard
           icon={<IconFileText />}
@@ -72,12 +81,7 @@ export function TranscriptSection() {
           </Button>
         </StatusCard>
       ))
-      .with({ status: "success" }, () => (
-        <StatusCard
-          icon={<IconFileText />}
-          title={i18n.t("subtitles.sidebar.transcript.emptyTitle")}
-        />
-      ))
+      .with({ status: "success" }, () => empty)
       .exhaustive()
   }
 
@@ -104,7 +108,7 @@ export function TranscriptSection() {
       <div className="space-y-1 p-2">
         {lines.map((line, index) => (
           <TranscriptRow
-            key={line.start}
+            key={lineKey(line)}
             line={line}
             textDirection={sourceDirection}
             translationDirection={getLanguageDirection(targetCode)}

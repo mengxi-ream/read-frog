@@ -14,7 +14,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { pollUntil } from "@/utils/poll"
 import { NoSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
 import { getSubtitlesPlatformForHostname } from "@/utils/subtitles/platform-host"
-import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
+import { cutByRules } from "@/utils/subtitles/processor/caption-cutter"
 import { readAiSubtitles, readShownAiSubtitles } from "./ai-subtitles"
 
 const log = createLogger("chat-video-reader")
@@ -33,15 +33,12 @@ const AD_POLL_INTERVAL_MS = 500
  * The video's own captions as lines, in the language they are in: the track
  * the fetcher's rules pick with nothing remembered, which on Bilibili and X
  * can be another than the one the subtitles feature shows after the viewer
- * picked one. Merged into sentences as the feature's transcript and its
- * downloads are (`SourceSubtitlesCache`). Empty for a video with none.
+ * picked one. Empty for a video with none.
  */
 async function loadSourceLines(fetcher: SubtitlesFetcher): Promise<SubtitlesFragment[]> {
   if (!(await fetcher.hasAvailableSubtitles())) return []
   const fragments = await fetcher.fetch()
-  return fetcher.isPreSegmented?.()
-    ? fragments
-    : optimizeSubtitles(fragments, fetcher.getSourceLanguage())
+  return fetcher.isPreSegmented?.() ? fragments : cutByRules(fragments, fetcher.getSourceLanguage())
 }
 
 function positionOf(video: HTMLVideoElement | null): VideoPosition | null {

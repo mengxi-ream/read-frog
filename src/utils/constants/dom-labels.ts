@@ -39,6 +39,10 @@ export const REACT_SHADOW_HOST_CLASS = "read-frog-react-shadow-host"
 // pointer through, such as the lettering on a picture.
 export const OVERLAY_HOST_ATTRIBUTE = "data-read-frog-overlay-host"
 
+// On a subtitle line: the whole sentence it is a part of, for what reads the text
+// around a selection.
+export const WHOLE_SENTENCE_ATTRIBUTE = "data-read-frog-whole-sentence"
+
 export const SPINNER_CLASS = "read-frog-spinner"
 
 export const TRANSLATION_ERROR_CONTAINER_CLASS = "read-frog-translation-error-container"

@@ -32,6 +32,7 @@ function createScheduler() {
       active = false
     },
     setState: () => {},
+    reset: () => {},
     isActive: () => active,
   }
 }
@@ -83,7 +84,7 @@ describe("universalVideoAdapter awaiting AI subtitles", () => {
     expect(adapter.isAwaitingAiSubtitles()).toBe(true)
 
     // The transcript has arrived, but its translation is still on the way.
-    ;(adapter as any).sourceCache.sourceSubtitles = [{ text: "Hello", start: 0, end: 1000 }]
+    ;(adapter as any).sourceCache.track = { lines: [{ text: "Hello", start: 0, end: 1000 }] }
     expect(adapter.isAwaitingAiSubtitles()).toBe(true)
 
     settleStart(true)

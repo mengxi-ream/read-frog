@@ -1,4 +1,5 @@
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
+import type { WordCut } from "@/utils/subtitles/processor/segmentation-answer"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { db } from "@/utils/db/dexie/db"
 import { Sha256Hex } from "@/utils/hash"
@@ -8,64 +9,34 @@ import {
   canProviderRefGenerateText,
   getProviderCacheIdentity,
 } from "@/utils/providers/provider-ref"
-import { parseSimplifiedVttToFragments } from "@/utils/subtitles/processor/ai-segmentation"
-import { isInSameWords } from "@/utils/subtitles/processor/recut"
+import { readSegmentationAnswer } from "@/utils/subtitles/processor/segmentation-answer"
 import { generateTextForProviderRef } from "./background-stream"
 
 const log = createLogger("background/ai-segmentation")
 
-const VTT_CODE_BLOCK_RE = /```vtt\n?/g
-const CODE_BLOCK_RE = /```\n?/g
 const THINK_TAG_RE = /<\/think>([\s\S]*)/
 
+/** Part of the cache key: the answers of an older prompt are written another way. */
+const ANSWER_FORMAT = "sentence-lines-v1"
+/** An answer that cannot be used is rare, and the next one is nearly always good. */
+const MAX_ATTEMPTS = 2
+
 interface AiSegmentSubtitlesData {
-  jsonContent: string
+  /** The words in order, each with the spaces after it. */
+  words: string[]
   providerRef: PromptableProviderRef
-  /** The fragments are the words of cues to recut (see `AiSegmentationOptions`). */
-  recut?: boolean
 }
 
-/**
- * Clean VTT response from AI (remove markdown code blocks, ensure WEBVTT header)
- */
-function cleanVttResponse(text: string): string {
-  let cleaned = text.trim()
-
-  // Remove markdown code blocks
-  cleaned = cleaned.replace(VTT_CODE_BLOCK_RE, "").replace(CODE_BLOCK_RE, "")
-
-  // Handle thinking model output (strip <think> tags)
-  const [, afterThink = cleaned] = cleaned.match(THINK_TAG_RE) || []
-  cleaned = afterThink.trim()
-
-  // Ensure starts with WEBVTT
-  if (!cleaned.toUpperCase().startsWith("WEBVTT")) {
-    cleaned = `WEBVTT\n\n${cleaned}`
-  }
-
-  return cleaned
+function cleanAnswer(text: string): string {
+  const [, afterThink = text] = text.match(THINK_TAG_RE) ?? []
+  return afterThink.trim()
 }
 
-/** How many cues the subtitle JSON holds, or nothing when it is not a list of them. */
-function countCues(jsonContent: string): number | undefined {
-  try {
-    const cues: unknown = JSON.parse(jsonContent)
-    return Array.isArray(cues) && cues.length > 0 ? cues.length : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * Run AI segmentation on JSON subtitle content
- */
-export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promise<string> {
-  const { jsonContent, providerRef, recut = false } = data
-
-  if (!jsonContent) {
-    throw new Error("jsonContent is required for AI segmentation")
-  }
-
+/** Asks the AI where the sentences of these words end, and where a long one may be broken. */
+export async function runAiSegmentSubtitles({
+  words,
+  providerRef,
+}: AiSegmentSubtitlesData): Promise<WordCut[]> {
   // The payload type forces senders to narrow, but the wire is a trust
   // boundary (a pre-update content script can send a translate-only ref).
   // Refuse before the cache reads: the ref could only throw deeper anyway,
@@ -74,75 +45,52 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
     throw new Error(`Provider cannot generate text; AI segmentation needs a promptable model`)
   }
 
-  // The ref is resolved on the content side, where a session already holds one:
-  // resolving here would cost a hostedAi.status round trip per block.
+  const captions = words.join("").trim()
   const cacheKey = Sha256Hex(
-    Sha256Hex(jsonContent),
+    ANSWER_FORMAT,
+    Sha256Hex(captions),
     getProviderCacheIdentity(providerRef),
-    ...(recut ? ["recut"] : []),
   )
   const cached = await db.aiSegmentationCache.get(cacheKey)
-  if (cached) {
-    if (parseSimplifiedVttToFragments(cached.result).length > 0) {
-      log.debug("AI subtitle segmentation cache hit")
-      return cached.result
-    }
-    // Entry written before results were parse-checked; drop it and regenerate
-    // instead of serving the same unusable VTT on every attempt.
-    await db.aiSegmentationCache.delete(cacheKey)
+  const cachedCuts = cached && readSegmentationAnswer(words, cached.result)
+  if (cachedCuts) {
+    log.debug("AI subtitle segmentation cache hit")
+    return cachedCuts
   }
 
-  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(jsonContent, {
-    recut,
-  })
+  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(captions)
 
   try {
-    const segmentedVtt = await generateTextForProviderRef({
-      providerRef,
-      // Its own route, not videoSubtitles: segmentation emits a whole WebVTT
-      // block and needs the wider output budget that route reserves.
-      hostedFeature: "videoSubtitlesSegmentation",
-      // One block: the system prompt never changes, so a BYOK Claude request
-      // caches it for the video's next chunk (see `InstructionBlocks`).
-      instructions: [systemPrompt],
-      prompt,
-      requestId: getRandomUUID(),
-      builtInAiDiagnostics: {
-        ...diagnostics,
-        meta: { v: 1, task: "segmentation", cues: countCues(jsonContent) },
-      },
-    })
-
-    const result = cleanVttResponse(segmentedVtt)
-
-    // Parse-check before caching: a cached result that yields no cues would be
-    // served on every later attempt for this chunk, pinning the failure until
-    // the provider's cache identity changes.
-    const cues = parseSimplifiedVttToFragments(result)
-    if (cues.length === 0) {
-      throw new Error("AI segmentation returned an unparseable result")
-    }
-    // The page refuses such an answer for a recut, so caching it would pin that failure too.
-    if (recut) {
-      const words: { t: string }[] = JSON.parse(jsonContent)
-      if (
-        !isInSameWords(
-          words.map((word) => word.t),
-          cues,
-        )
-      ) {
-        throw new Error("AI segmentation returned other words than it was given")
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const answer = cleanAnswer(
+        await generateTextForProviderRef({
+          providerRef,
+          // Its own route, not videoSubtitles: segmentation writes the words again
+          // and needs the wider output budget that route reserves.
+          hostedFeature: "videoSubtitlesSegmentation",
+          // One block: the system prompt never changes, so a BYOK Claude request
+          // caches it for the video's next stretch (see `InstructionBlocks`).
+          instructions: [systemPrompt],
+          prompt,
+          requestId: getRandomUUID(),
+          builtInAiDiagnostics: {
+            ...diagnostics,
+            meta: { v: 1, task: "segmentation", cues: words.length },
+          },
+        }),
+      )
+      const cuts = readSegmentationAnswer(words, answer)
+      if (cuts) {
+        await db.aiSegmentationCache.put({
+          key: cacheKey,
+          result: answer,
+          createdAt: new Date(),
+        })
+        log.debug("AI subtitle segmentation completed")
+        return cuts
       }
     }
-
-    await db.aiSegmentationCache.put({
-      key: cacheKey,
-      result,
-      createdAt: new Date(),
-    })
-
-    log.debug("AI subtitle segmentation completed")
-    return result
+    throw new Error("AI segmentation did not return the captions in sentences")
   } catch (error) {
     log.error("AI subtitle segmentation failed", { error })
     throw error

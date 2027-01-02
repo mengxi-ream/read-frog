@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { NavigateToSubpage } from "."
 import type {
+  SubtitlesAiSegmentation,
   SubtitlesDisplayMode,
   SubtitlesStyle,
   SubtitlesTranslationPosition,
@@ -17,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { Switch } from "@/components/ui/base-ui/switch"
+import { subtitlesAiSegmentationSchema } from "@/types/config/subtitles"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_PLATFORM_NAMES } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
@@ -96,6 +98,7 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
 
   const displayModeLabel = i18n.t("options.videoSubtitles.style.displayMode.title")
   const translationPositionLabel = i18n.t("options.videoSubtitles.style.translationPosition.title")
+  const aiSegmentationLabel = i18n.t("options.videoSubtitles.preference.aiSegmentation.title")
 
   return (
     <div className="p-1">
@@ -154,6 +157,36 @@ export function SettingsView({ onNavigate }: { onNavigate: NavigateToSubpage }) 
             </Select>
           </SelectRow>
         )}
+
+        <SelectRow label={aiSegmentationLabel}>
+          <Select
+            value={config.aiSegmentation}
+            onValueChange={(aiSegmentation: SubtitlesAiSegmentation | null) => {
+              if (aiSegmentation) void setConfig({ aiSegmentation })
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label={aiSegmentationLabel}
+              className={SELECT_TRIGGER_CLASS}
+            >
+              <SelectValue>
+                {i18n.t(
+                  `options.videoSubtitles.preference.aiSegmentation.${config.aiSegmentation}`,
+                )}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent container={portalContainer} className={SELECT_CONTENT_CLASS}>
+              <SelectGroup>
+                {subtitlesAiSegmentationSchema.options.map((choice) => (
+                  <SelectItem key={choice} value={choice}>
+                    {i18n.t(`options.videoSubtitles.preference.aiSegmentation.${choice}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </SelectRow>
 
         <AutoStartRow />
 

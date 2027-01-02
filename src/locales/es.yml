@@ -776,7 +776,7 @@ options:
         pageTranslation: Traduce la página completa en modo bilingüe o de reemplazo.
         selectionTranslation: "Traduce el texto que seleccionas; también da el significado de las anotaciones."
         inputTranslation: Traduce lo que escribes en un campo de texto antes de enviarlo.
-        videoSubtitles: Traduce los subtítulos que aparecen en el reproductor de video.
+        videoSubtitles: Traduce los subtítulos que aparecen en el reproductor de video. Con una IA y «Segmentación con IA» activada, los subtítulos sin puntuación también se dividen en frases completas.
         noteSuggestion: Sugiere palabras que vale la pena guardar en tu Notebase después de traducir una selección.
         chat: "Responde a lo que preguntas sobre la página en el Chat del panel lateral."
     languageDetection:
@@ -2069,8 +2069,11 @@ options:
           manual: "Manual"
           auto: "Automático"
       aiSegmentation:
-        title: Segmentación inteligente de IA
-        description: La IA vuelve a cortar los subtítulos en frases. Las traducciones tardan más. Requiere un LLM potente; los modelos más débiles pueden omitir o desalinear líneas.
+        title: Segmentación con IA
+        description: Divide los subtítulos en frases. «Cortas» reparte una frase larga en varias líneas; «Completas» deja cada frase en una sola línea si puede. Los subtítulos sin puntuación los divide la IA elegida para los subtítulos de video.
+        off: "Desactivada"
+        short: Cortas
+        whole: Completas
       wordLookupAction:
         title: Acción al buscar una palabra
         description: La acción de IA que responde al hacer clic en una palabra de los subtítulos. Diccionario, salvo que elijas una tuya.

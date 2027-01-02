@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { customActionRequestAtom } from "@/components/custom-action/atoms"
-import { currentTimeMsAtom, sourceLanguageAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
+import {
+  currentSubtitleAtom,
+  sourceLanguageAtom,
+  sourceTrackAtom,
+  subtitlesStore,
+  translatedTrackAtom,
+} from "../../atoms"
 import { lookUpAtom, subtitleTokensAtom, wordLookupAtom } from "../atoms"
 
 function showCue(text: string, translation?: string) {
-  subtitlesStore.set(sourceTrackAtom, [{ text, translation, start: 0, end: 5000 }])
-  subtitlesStore.set(currentTimeMsAtom, 1000)
+  subtitlesStore.set(currentSubtitleAtom, { text, translation, start: 0, end: 5000 })
 }
 
 function indexOf(word: string) {
@@ -15,7 +20,9 @@ function indexOf(word: string) {
 describe("word lookup atoms", () => {
   afterEach(() => {
     subtitlesStore.set(lookUpAtom, null)
+    subtitlesStore.set(currentSubtitleAtom, null)
     subtitlesStore.set(sourceTrackAtom, [])
+    subtitlesStore.set(translatedTrackAtom, [])
     subtitlesStore.set(sourceLanguageAtom, null)
   })
 
@@ -78,6 +85,40 @@ describe("word lookup atoms", () => {
     expect(subtitlesStore.get(customActionRequestAtom)).toMatchObject({
       contextText: "I'm running out of patience.",
     })
+  })
+
+  it("has the whole sentence as context where the line on screen is a part of it", () => {
+    const [before, first, second, last] = [
+      { text: "Before it.", start: 0, end: 1000 },
+      { text: "Although the far side", start: 1000, end: 2000, isContinued: true as const },
+      { text: "is never seen from Earth,", start: 2000, end: 3000, isContinued: true as const },
+      { text: "we have maps of it.", start: 3000, end: 4000 },
+    ]
+    const sentence = "Although the far side is never seen from Earth, we have maps of it."
+    const translated = [
+      { ...first, translation: "虽然月球背面" },
+      { ...second, translation: "从地球上看不到，" },
+    ]
+    subtitlesStore.set(sourceTrackAtom, [before, first, second, last])
+    subtitlesStore.set(translatedTrackAtom, translated)
+    subtitlesStore.set(currentSubtitleAtom, translated[1]!)
+
+    subtitlesStore.set(lookUpAtom, indexOf("Earth"))
+    expect(subtitlesStore.get(customActionRequestAtom)).toMatchObject({
+      selectionText: "Earth",
+      contextText: sentence,
+      readAloud: { origin: { paragraph: sentence } },
+    })
+
+    // Half a translation would be taken for all of it, so it goes along once all of it is there.
+    subtitlesStore.set(translatedTrackAtom, [
+      ...translated,
+      { ...last, translation: "我们有它的地图。" },
+    ])
+    subtitlesStore.set(lookUpAtom, indexOf("Earth"))
+    expect(subtitlesStore.get(customActionRequestAtom)?.contextText).toBe(
+      `${sentence}\n\n虽然月球背面从地球上看不到，我们有它的地图。`,
+    )
   })
 
   it("closes the lookup on null, and on a place that holds no word", () => {

@@ -489,6 +489,27 @@ describe("background analytics", () => {
     expect(loggerWarnMock).toHaveBeenCalled()
   })
 
+  it("says what AI segmentation was set to, and drops the event of an older page without it", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureFeatureUsedEventInBackground } = createAnalytics()
+    const event = {
+      ...DEFAULT_FEATURE_PROVIDER,
+      feature: "video_subtitles",
+      surface: "video_subtitles",
+      outcome: "success",
+      latency_ms: 100,
+      target_language: "zh-Hans",
+      ai_segmentation: "no_ai",
+    } as const
+    const { ai_segmentation: _use, ...withoutUse } = event
+
+    await captureFeatureUsedEventInBackground(withoutUse as never)
+    await captureFeatureUsedEventInBackground({ ...event, ai_segmentation: "maybe" as never })
+    await captureFeatureUsedEventInBackground(event)
+
+    expect(posthogCaptureMock).toHaveBeenCalledExactlyOnceWith("feature_used", event)
+  })
+
   it("drops an unknown note-suggestion stage without throwing", async () => {
     storageGetItemMock.mockResolvedValueOnce(true)
     const { captureFeatureUsedEventInBackground } = createAnalytics()

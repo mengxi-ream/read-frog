@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react"
 import { Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
-import { currentTimeMsAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
+import { currentSubtitleAtom, subtitlesStore } from "../../atoms"
 import { SubtitlesUIContext } from "../../ui/subtitles-ui-context"
 import { lookUpAtom } from "../atoms"
 import { WordLookupCard } from "../word-lookup-card"
@@ -64,8 +64,7 @@ vi.mock("../use-top-layer-portal-container", () => ({
  * their bottoms at 300px, in a subtitles box whose top is at 240px.
  */
 function renderCard(video: HTMLVideoElement | null = null, videoPageUrl: string | null = null) {
-  subtitlesStore.set(sourceTrackAtom, [{ text: "one two three", start: 0, end: 5000 }])
-  subtitlesStore.set(currentTimeMsAtom, 1000)
+  subtitlesStore.set(currentSubtitleAtom, { text: "one two three", start: 0, end: 5000 })
   const box = document.createElement("div")
   box.className = SUBTITLES_BOX_CLASS
   box.getBoundingClientRect = () => ({ top: 240 }) as DOMRect
@@ -99,7 +98,7 @@ function lookUp(index: number | null) {
 describe("WordLookupCard", () => {
   afterEach(() => {
     lookUp(null)
-    subtitlesStore.set(sourceTrackAtom, [])
+    subtitlesStore.set(currentSubtitleAtom, null)
     document.body.replaceChildren()
   })
 

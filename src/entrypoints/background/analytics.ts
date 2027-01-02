@@ -21,6 +21,7 @@ import { match } from "ts-pattern"
 import { storage } from "#imports"
 import { env } from "@/env"
 import {
+  AI_SEGMENTATION_USES,
   ANALYTICS_FAILURE_REASONS,
   ANALYTICS_FEATURE,
   ANALYTICS_FEATURES,
@@ -539,12 +540,14 @@ function normalizeFeatureUsedEvent(
     })
     .with({ feature: "video_subtitles" }, (event) => {
       if (!isLanguageCode(event.target_language)) return null
+      if (!AI_SEGMENTATION_USES.includes(event.ai_segmentation)) return null
       return {
         ...common,
         ...siteProperties,
         feature: event.feature,
         surface: event.surface,
         target_language: event.target_language,
+        ai_segmentation: event.ai_segmentation,
       }
     })
     .with({ feature: "difficult_words" }, (event) => {

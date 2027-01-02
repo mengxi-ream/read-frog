@@ -51,7 +51,7 @@ const SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID = "subtitles-hosted-unavailable"
 /**
  * What the resolved provider is being asked to do. Line translation is the
  * capability the provider list is gated on, so any resolved provider can run
- * it; a summary or a recut is a generation, which only a promptable provider
+ * it; a summary or a segmentation is a generation, which only a promptable provider
  * can run — the resolution reports that as its own state instead of handing
  * out a ref the task can only throw on.
  */
@@ -123,8 +123,6 @@ export interface SubtitlesVideoContext {
   videoDescription?: string | null
   subtitlesTextContent: string
   summary?: string | null
-  /** Whether AI segmentation cut the lines: the switch as it was then, which it may not be now. */
-  aiSegmentation?: boolean
 }
 
 /**
@@ -168,10 +166,7 @@ async function buildSubtitleHashComponents(
     targetCode: Config["language"]["targetCode"]
   },
   enableAIContentAware: boolean,
-  {
-    subtitlesTextContent,
-    aiSegmentation,
-  }: Pick<SubtitlesVideoContext, "subtitlesTextContent" | "aiSegmentation">,
+  { subtitlesTextContent }: Pick<SubtitlesVideoContext, "subtitlesTextContent">,
   glossaryTerms: readonly MatchedTerm[],
 ): Promise<string[]> {
   const preparedText = prepareTranslationText(text)
@@ -218,13 +213,6 @@ async function buildSubtitleHashComponents(
   const transcriptIdentity = getSubtitlesTranscriptIdentity(subtitlesTextContent)
   if (transcriptIdentity) {
     hashComponents.push(`transcript:${transcriptIdentity}`)
-  }
-
-  // A line is translated in a batch with the lines around it, and those are other lines once AI
-  // segmentation cuts them: a line cut in the middle of its sentence comes back holding words of
-  // the next. Added only when on, so what is cached for everyone else is kept.
-  if (aiSegmentation) {
-    hashComponents.push("aiSegmentation=true")
   }
 
   return hashComponents
@@ -328,7 +316,7 @@ export async function resolveSubtitlesProvider(
   }
   try {
     if (task !== "lineTranslation") {
-      // A summary or a recut is a generation, but the subtitles provider list
+      // A summary or a segmentation is a generation, but the subtitles provider list
       // is gated on the wider translate capability — so the default Microsoft
       // provider resolves here legally and then cannot be prompted. Refuse
       // before serializing: no ref a caller could misuse, and no doomed

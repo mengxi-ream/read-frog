@@ -551,6 +551,26 @@ describe("the conversions v166 registers for Tensdaq providers", () => {
   })
 })
 
+describe("the conversion v168 registers for AI segmentation", () => {
+  const read = (id: string, value: SyncJson) =>
+    readRecordData(
+      // Written long after the migration, by a build from before it.
+      { kind: "setting", id, data: { value }, fieldTimes: { value: "2027-06-01T00:00:00.000Z" } },
+      READ_CONVERSIONS,
+    ).value
+
+  it("reads the switch of an older build, and only that setting's", () => {
+    const AI = "videoSubtitles.aiSegmentation"
+
+    expect([true, false, "whole"].map((value) => read(AI, value))).toEqual([
+      "short",
+      "off",
+      "whole",
+    ])
+    expect(read("videoSubtitles.pauseOnHover", true)).toBe(true)
+  })
+})
+
 describe("device migrations", () => {
   it("have names of their own", () => {
     const names = deviceMigrationNames(READ_CONVERSIONS)

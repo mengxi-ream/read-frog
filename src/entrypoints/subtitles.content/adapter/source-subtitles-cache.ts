@@ -1,19 +1,22 @@
 import type { AdapterContext } from "./adapter-context"
+import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { dequal } from "dequal"
+import { getLocalConfig } from "@/utils/config/storage"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { NoSubtitlesError } from "@/utils/subtitles/errors"
-import { optimizeSubtitles } from "@/utils/subtitles/processor/optimizer"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
 import { createOperationGeneration } from "./operation-generation"
+import { SourceTrack } from "./source-track"
 
 type SourceSubtitlesCacheDeps = Pick<AdapterContext, "config" | "getFetcher">
 
+/** The track loaded last: for the video, the transcript, a download or a summary. */
 export class SourceSubtitlesCache {
   private readonly config: SourceSubtitlesCacheDeps["config"]
   private readonly getFetcher: SourceSubtitlesCacheDeps["getFetcher"]
-  sourceSubtitles: SubtitlesFragment[] = []
-  sourceProcessedSubtitles: SubtitlesFragment[] = []
-  sourceVideoId: string | null = null
+  track: SourceTrack | null = null
   private readonly sourceCacheGeneration = createOperationGeneration()
 
   constructor({ config, getFetcher }: SourceSubtitlesCacheDeps) {
@@ -22,16 +25,16 @@ export class SourceSubtitlesCache {
   }
 
   downloadSourceSubtitles = async () => {
-    await this.getOrLoadSourceSubtitles()
+    const { linesToSave } = await this.getOrLoadTrack()
 
     await downloadSubtitlesAsSrt({
-      subtitles: this.sourceProcessedSubtitles,
+      subtitles: linesToSave,
       pageTitle: getSourceDocumentTitle(),
       videoId: this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.(),
     })
   }
 
-  async getOrLoadSourceSubtitles(signal?: AbortSignal): Promise<SubtitlesFragment[]> {
+  async getOrLoadTrack(signal?: AbortSignal): Promise<SourceTrack> {
     const currentVideoId = this.config.getVideoId?.() ?? null
     const fetcher = this.getFetcher()
     const cacheGeneration = this.sourceCacheGeneration.current()
@@ -47,14 +50,38 @@ export class SourceSubtitlesCache {
     }
     assertCurrent()
     // Asking the fetcher can cost a round trip to the page, so skip it when nothing is cached.
-    const hasCachedSource = this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0
-    const useSameTrack = hasCachedSource && (await fetcher.shouldUseSameTrack(this.sourceSubtitles))
+    const held = this.track?.videoId === currentVideoId ? this.track : null
+    const isSameTrack = held !== null && (await fetcher.shouldUseSameTrack(held.subtitles))
     assertCurrent()
 
-    if (useSameTrack && this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0) {
-      return this.sourceSubtitles
-    }
+    const subtitles =
+      isSameTrack && held === this.track
+        ? held.subtitles
+        : await this.fetchSubtitles(fetcher, assertCurrent)
+    const { aiSegmentation: cut } = ((await getLocalConfig()) ?? DEFAULT_CONFIG).videoSubtitles
+    assertCurrent()
 
+    // The video and the transcript can load the same captions at once. The second load must not
+    // start them over: what the AI is being asked about them would come back to nothing.
+    if (this.track?.videoId === currentVideoId && dequal(subtitles, this.track.subtitles)) {
+      this.track.subtitles = subtitles
+      this.track.cutter?.setCut(cut)
+    } else {
+      this.track = new SourceTrack({
+        videoId: currentVideoId,
+        language: fetcher.getSourceLanguage(),
+        subtitles,
+        isPreSegmented: fetcher.isPreSegmented?.() ?? false,
+        cut,
+      })
+    }
+    return this.track
+  }
+
+  private async fetchSubtitles(
+    fetcher: SubtitlesFetcher,
+    assertCurrent: () => void,
+  ): Promise<SubtitlesFragment[]> {
     let hasSubtitles: boolean
     try {
       hasSubtitles = await fetcher.hasAvailableSubtitles()
@@ -75,28 +102,11 @@ export class SourceSubtitlesCache {
     if (subtitles.length === 0) {
       throw new NoSubtitlesError()
     }
-
-    this.sourceVideoId = currentVideoId
-    this.sourceSubtitles = subtitles
-    this.sourceProcessedSubtitles = this.buildSourceProcessedSubtitles(subtitles)
-
     return subtitles
-  }
-
-  private buildSourceProcessedSubtitles(rawSubtitles: SubtitlesFragment[]): SubtitlesFragment[] {
-    if (this.getFetcher().isPreSegmented?.()) return rawSubtitles
-    const sourceLanguage = this.getFetcher().getSourceLanguage()
-    return optimizeSubtitles(rawSubtitles, sourceLanguage)
-  }
-
-  private clearSourceProcessedSubtitles() {
-    this.sourceProcessedSubtitles = []
   }
 
   clearSourceCache() {
     this.sourceCacheGeneration.next()
-    this.sourceSubtitles = []
-    this.clearSourceProcessedSubtitles()
-    this.sourceVideoId = null
+    this.track = null
   }
 }

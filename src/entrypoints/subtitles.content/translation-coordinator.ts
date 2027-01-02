@@ -1,6 +1,6 @@
-import type { SegmentationPipeline } from "./segmentation-pipeline"
 import type { Config } from "@/types/config/config"
 import type { BatchQueueConfig } from "@/types/config/translate"
+import type { CaptionCutter } from "@/utils/subtitles/processor/caption-cutter"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { dequal } from "dequal"
@@ -11,6 +11,7 @@ import {
   FAILED_BATCH_RETRY_MS,
   MACHINE_PLACEHOLDER_LEAD_MS,
   PLAY_RETRY_SETTLE_MS,
+  SEGMENT_LOOK_AHEAD_MS,
   SEEK_SETTLE_MS,
   TRANSLATE_LOOK_AHEAD_MS,
 } from "@/utils/constants/subtitles"
@@ -20,7 +21,9 @@ import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { createLogger } from "@/utils/logging/logger"
 import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
+import { lineKey } from "@/utils/subtitles/line-key"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
+import { canAskAiForSentences } from "@/utils/subtitles/processor/ai-segmentation"
 import {
   getSubtitlesPassLimits,
   shouldUseMachinePlaceholder,
@@ -33,10 +36,14 @@ import { adPlayingAtom, subtitlesStore } from "./atoms"
 const log = createLogger("subtitles/translation-coordinator")
 
 export interface TranslationCoordinatorOptions {
+  /** The lines to translate; one that is on screen may come before its time. */
   getFragments: () => SubtitlesFragment[]
   getVideoElement: () => HTMLVideoElement | null
   getCurrentState: () => SubtitlesState
-  segmentationPipeline: SegmentationPipeline | null
+  /** What cuts the captions into lines; null for captions shown as they come. */
+  getCutter?: () => Pick<CaptionCutter, "askAbout" | "forgetFailures"> | null
+  /** Whether the cutter may ask the AI where sentences end. Kept current from config while running. */
+  canAskAiForSentences?: boolean
   onTranslated: (fragments: SubtitlesFragment[]) => void
   onStateChange: (state: SubtitlesState, data?: Omit<StateData, "state">) => void
   /** Limits for one pass (see `getSubtitlesPassLimits`); kept current from config while running. */
@@ -50,10 +57,6 @@ export interface TranslationCoordinatorOptions {
   onMachineTranslationsDropped?: () => void
   /** Built-in AI refused a cue batch, a guest or a spent pool: translation holds (`hold`). */
   onBuiltInAiRefused?: (error: unknown) => void
-}
-
-function fragmentIdentity(fragment: Pick<SubtitlesFragment, "end" | "text">): string {
-  return `${fragment.end}\0${fragment.text}`
 }
 
 /** Leading cues that fit the limits; always at least one, so an oversized cue still goes. */
@@ -98,18 +101,17 @@ function errorMessage(error: unknown): string {
 }
 
 export class TranslationCoordinator {
-  /** Starts sent to the provider and not back yet. */
-  private translatingStarts = new Set<number>()
-  private translatedStarts = new Set<number>()
-  /** Starts a machine translation was asked for: once a line. */
-  private machineStarts = new Set<number>()
-  /** Identity of the cue (end+text) associated with a booked start. */
-  private knownIdentities = new Map<number, string>()
+  // Lines by `lineKey`: a line stays known through a cut that leaves it out.
+  /** Sent to the provider and not back yet. */
+  private translating = new Set<string>()
+  private translated = new Set<string>()
+  /** A machine translation was asked for: once a line. */
+  private machineAsked = new Set<string>()
   /**
-   * Cues that failed since a batch last came back, with the error, and whether they still
+   * Lines that failed since a batch last came back, with the error, and whether they still
    * wait out their 10 s: see `handleFailedBatch`. A batch coming back clears them all.
    */
-  private failedCues = new Map<number, { error: unknown; waiting: boolean }>()
+  private failedLines = new Map<string, { error: unknown; waiting: boolean }>()
   /** Set by `hold`: nothing is sent until `retryFailed`. */
   private held = false
   /** False after stop(); blocks chained ticks and in-flight result application. */
@@ -130,7 +132,8 @@ export class TranslationCoordinator {
   private getFragments: () => SubtitlesFragment[]
   private getVideoElement: () => HTMLVideoElement | null
   private getCurrentState: () => SubtitlesState
-  private segmentationPipeline: SegmentationPipeline | null
+  private getCutter: NonNullable<TranslationCoordinatorOptions["getCutter"]>
+  private canAskAiForSentences: boolean
   private onTranslated: (fragments: SubtitlesFragment[]) => void
   private onStateChange: (state: SubtitlesState, data?: Omit<StateData, "state">) => void
   private onMachineTranslationsDropped: (() => void) | undefined
@@ -145,7 +148,8 @@ export class TranslationCoordinator {
     this.getFragments = options.getFragments
     this.getVideoElement = options.getVideoElement
     this.getCurrentState = options.getCurrentState
-    this.segmentationPipeline = options.segmentationPipeline
+    this.getCutter = options.getCutter ?? (() => null)
+    this.canAskAiForSentences = options.canAskAiForSentences ?? false
     this.onTranslated = options.onTranslated
     this.onStateChange = options.onStateChange
     this.onMachineTranslationsDropped = options.onMachineTranslationsDropped
@@ -164,10 +168,6 @@ export class TranslationCoordinator {
     this.attachVideoListeners(video)
     this.watchProviderSettings()
 
-    if (this.segmentationPipeline) {
-      this.segmentationPipeline.start()
-    }
-
     this.handleTranslationTick()
   }
 
@@ -175,11 +175,10 @@ export class TranslationCoordinator {
     this.active = false
     this.runId += 1
     // What was on its way is void now (runId): a subsequent start() asks again.
-    this.translatingStarts.clear()
-    this.machineStarts.clear()
+    this.translating.clear()
+    this.machineAsked.clear()
     this.detachVideoListeners()
     this.unwatchProviderSettings()
-    this.segmentationPipeline?.stop()
   }
 
   /** Kick a nearby pass without waiting for the next timeupdate (e.g. after an ad). */
@@ -193,24 +192,24 @@ export class TranslationCoordinator {
     this.runId += 1
     this.detachVideoListeners()
     this.unwatchProviderSettings()
-    this.translatingStarts.clear()
-    this.translatedStarts.clear()
-    this.machineStarts.clear()
-    this.knownIdentities.clear()
-    this.failedCues.clear()
+    this.translating.clear()
+    this.translated.clear()
+    this.machineAsked.clear()
+    this.failedLines.clear()
     this.held = false
     this.lastEmittedState = "idle"
     this.videoContext = { videoTitle: "", subtitlesTextContent: "" }
   }
 
   /**
-   * Batch limits and Microsoft stand-ins as `config` has them. The watcher below keeps them
-   * current while running; a session resumed after subtitles were off passes the config it
+   * Batch limits, Microsoft stand-ins and AI segmentation as `config` has them. The watcher below
+   * keeps them current while running; a session resumed after subtitles were off passes the config it
    * resumes with, as a change made in between reached no watcher.
    */
   applyConfig(config: Config) {
     this.batchLimits = getSubtitlesPassLimits(config)
     this.machinePlaceholder = shouldUseMachinePlaceholder(config)
+    this.canAskAiForSentences = canAskAiForSentences(config)
   }
 
   /**
@@ -228,6 +227,9 @@ export class TranslationCoordinator {
       const before = previous ? subtitlesProviderOf(parseConfig(previous).config) : null
       if (!dequal(subtitlesProviderOf(parsed), before)) {
         this.retryFailed()
+      } else {
+        // AI segmentation turned on over a paused video, which sends no timeupdate.
+        this.requestTick()
       }
     })
   }
@@ -244,9 +246,6 @@ export class TranslationCoordinator {
     // may still buffer it, instead of after.
     video.addEventListener("seeking", this.handleSeeking)
     video.addEventListener("seeked", this.handleTranslationTick)
-    if (this.segmentationPipeline) {
-      video.addEventListener("seeked", this.handleSeek)
-    }
     video.addEventListener("play", this.handlePlay)
     globalThis.document?.addEventListener("visibilitychange", this.handleVisibilityChange)
     this.listenersAttached = true
@@ -262,7 +261,6 @@ export class TranslationCoordinator {
       video.removeEventListener("timeupdate", this.handleTranslationTick)
       video.removeEventListener("seeking", this.handleSeeking)
       video.removeEventListener("seeked", this.handleTranslationTick)
-      video.removeEventListener("seeked", this.handleSeek)
       video.removeEventListener("play", this.handlePlay)
     }
     globalThis.document?.removeEventListener("visibilitychange", this.handleVisibilityChange)
@@ -308,11 +306,12 @@ export class TranslationCoordinator {
 
   /** Stopped, nothing has: a play on a video it no longer follows leaves its cues alone. */
   private hasFailed(): boolean {
-    return this.active && (this.held || this.failedCues.size > 0)
+    return this.active && (this.held || this.failedLines.size > 0)
   }
 
   clearFailed() {
-    this.failedCues.clear()
+    this.getCutter()?.forgetFailures()
+    this.failedLines.clear()
     this.held = false
   }
 
@@ -325,36 +324,6 @@ export class TranslationCoordinator {
   retryFailed() {
     this.clearFailed()
     this.requestTick()
-  }
-
-  /**
-   * Drop bookkeeping for starts that no longer exist, or whose cue identity
-   * (end+text) changed after AI re-segmentation — same start can be a recut line.
-   */
-  noteFragmentListChanged() {
-    if (!this.active) return
-
-    const byStart = new Map(this.getFragments().map((fragment) => [fragment.start, fragment]))
-    for (const [start, identity] of this.knownIdentities) {
-      const current = byStart.get(start)
-      if (!current || fragmentIdentity(current) !== identity) {
-        this.forgetStart(start)
-      }
-    }
-
-    this.handleTranslationTick()
-  }
-
-  private forgetStart(start: number) {
-    this.knownIdentities.delete(start)
-    this.translatingStarts.delete(start)
-    this.translatedStarts.delete(start)
-    this.machineStarts.delete(start)
-    this.failedCues.delete(start)
-  }
-
-  private rememberIdentity(fragment: SubtitlesFragment) {
-    this.knownIdentities.set(fragment.start, fragmentIdentity(fragment))
   }
 
   /**
@@ -389,14 +358,12 @@ export class TranslationCoordinator {
     // A seek is settling: it sends once it has (`handleSeeking`).
     if (this.seekSettleTimer !== undefined) return
 
-    if (
-      this.segmentationPipeline &&
-      !this.segmentationPipeline.isRunning &&
-      this.segmentationPipeline.hasUnprocessedChunks()
-    ) {
-      this.segmentationPipeline.restart()
+    if (this.canAskAiForSentences) {
+      this.getCutter()?.askAbout(
+        currentTimeMs,
+        currentTimeMs + effectiveLookAheadMs(SEGMENT_LOOK_AHEAD_MS, video.playbackRate),
+      )
     }
-
     this.sendNearbyBatches(currentTimeMs, fragments, video.playbackRate)
     if (this.machinePlaceholder) {
       this.sendMachineTranslations(currentTimeMs, fragments, video.playbackRate)
@@ -418,13 +385,16 @@ export class TranslationCoordinator {
     playbackRate: number | undefined,
   ) {
     const windowEndMs = currentTimeMs + effectiveLookAheadMs(TRANSLATE_LOOK_AHEAD_MS, playbackRate)
-    const pending = fragments.filter(
-      (f) =>
-        !this.translatedStarts.has(f.start) &&
-        !this.translatingStarts.has(f.start) &&
-        !this.failedCues.get(f.start)?.waiting &&
-        f.start >= currentTimeMs - 5000,
-    )
+    const pending = fragments.filter((fragment) => {
+      const key = lineKey(fragment)
+      return (
+        !this.translated.has(key) &&
+        !this.translating.has(key) &&
+        !this.failedLines.get(key)?.waiting &&
+        // From what was on screen 5 s ago, a step back of most players.
+        fragment.end > currentTimeMs - 5000
+      )
+    })
 
     while (pending.length > 0 && pending[0]!.start <= windowEndMs) {
       const batch = takeBatch(pending, this.batchLimits)
@@ -436,10 +406,7 @@ export class TranslationCoordinator {
 
   private async translateBatch(batch: SubtitlesFragment[]) {
     const runId = this.runId
-    batch.forEach((f) => {
-      this.translatingStarts.add(f.start)
-      this.rememberIdentity(f)
-    })
+    batch.forEach((f) => this.translating.add(lineKey(f)))
 
     try {
       const failures: { lines: SubtitlesFragment[]; error: Error }[] = []
@@ -454,14 +421,11 @@ export class TranslationCoordinator {
       if (!this.isCurrentRun(runId)) return
 
       // The provider works: the failed cues go again at once (the tick below).
-      this.failedCues.clear()
-      // Only accept results whose cue identity still matches the current fragment list.
-      const failedStarts = new Set(failures.flatMap(({ lines }) => lines.map((f) => f.start)))
-      const stillValid = this.filterIdentityValid(translated).filter(
-        (f) => !failedStarts.has(f.start),
-      )
-      stillValid.forEach((f) => this.translatedStarts.add(f.start))
-      this.onTranslated(stillValid)
+      this.failedLines.clear()
+      const failed = new Set(failures.flatMap(({ lines }) => lines.map(lineKey)))
+      const arrived = translated.filter((f) => !failed.has(lineKey(f)))
+      arrived.forEach((f) => this.translated.add(lineKey(f)))
+      this.onTranslated(arrived)
       // Lines that failed while the rest came back have failed all the same.
       failures.forEach(({ lines, error }) => this.handleFailedBatch(lines, error))
     } catch (error) {
@@ -470,7 +434,7 @@ export class TranslationCoordinator {
     } finally {
       // Only the current generation may touch the bookkeeping or chain another tick.
       if (this.isCurrentRun(runId)) {
-        this.releaseBatch(batch)
+        batch.forEach((f) => this.translating.delete(lineKey(f)))
         // Sooner than the next timeupdate, which a paused video never sends: the cue on
         // screen may be resolved now, or have failed, and after a batch that came back, the
         // failed cues go again.
@@ -493,10 +457,9 @@ export class TranslationCoordinator {
       }
       return
     }
-    // A cue recut while its batch was out is a new one, with nothing failed yet.
-    const failures = this.filterIdentityValid(batch).map((f) => {
+    const failures = batch.map((f) => {
       const failure = { error, waiting: true }
-      this.failedCues.set(f.start, failure)
+      this.failedLines.set(lineKey(f), failure)
       return failure
     })
     // The timer ends the wait, and the next pass sends them, even if the video is paused by
@@ -518,7 +481,7 @@ export class TranslationCoordinator {
    */
   private hold(error: unknown) {
     this.held = true
-    this.machineStarts.clear()
+    this.machineAsked.clear()
     this.onMachineTranslationsDropped?.()
     this.lastEmittedState = "error"
     this.lastEmittedMessage = errorMessage(error)
@@ -546,15 +509,11 @@ export class TranslationCoordinator {
       currentTimeMs + effectiveLookAheadMs(MACHINE_PLACEHOLDER_LEAD_MS, playbackRate)
     for (const fragment of fragments) {
       if (fragment.start > leadEndMs) break
-      if (
-        fragment.end <= currentTimeMs ||
-        this.translatedStarts.has(fragment.start) ||
-        this.machineStarts.has(fragment.start)
-      ) {
+      const key = lineKey(fragment)
+      if (fragment.end <= currentTimeMs || this.translated.has(key) || this.machineAsked.has(key)) {
         continue
       }
-      this.machineStarts.add(fragment.start)
-      this.rememberIdentity(fragment)
+      this.machineAsked.add(key)
       void this.translateWithMachine(fragment)
     }
   }
@@ -569,41 +528,22 @@ export class TranslationCoordinator {
       log.debug("Machine translation failed", { error })
       return
     }
-    // Late for a hold, which took the machine translations down, or for a recut cue.
+    // Late for a hold, which took the machine translations down.
     if (!this.isCurrentRun(runId) || this.held || !translation) return
-    if (this.filterIdentityValid([fragment]).length === 0) return
     this.onTranslated([{ ...fragment, translation, placeholder: "machine" }])
-  }
-
-  /** Unbooks the batch's cues, unless a recut booked their start for another cue meanwhile. */
-  private releaseBatch(batch: SubtitlesFragment[]) {
-    for (const fragment of batch) {
-      if (this.knownIdentities.get(fragment.start) === fragmentIdentity(fragment)) {
-        this.translatingStarts.delete(fragment.start)
-      }
-    }
   }
 
   private isCurrentRun(runId: number): boolean {
     return this.active && runId === this.runId
   }
 
-  /** Keep only cues whose start+end+text still match the live fragment list. */
-  private filterIdentityValid(fragments: SubtitlesFragment[]): SubtitlesFragment[] {
-    const byStart = new Map(this.getFragments().map((fragment) => [fragment.start, fragment]))
-    return fragments.filter((fragment) => {
-      const current = byStart.get(fragment.start)
-      return !!current && current.end === fragment.end && current.text === fragment.text
-    })
-  }
-
   private findActiveCue(timeMs: number, fragments: SubtitlesFragment[]): SubtitlesFragment | null {
     return fragments.find((f) => f.start <= timeMs && f.end > timeMs) ?? null
   }
 
-  private isCueResolved(startMs: number): boolean {
+  private isCueResolved(cue: SubtitlesFragment): boolean {
     // While held, no cue is on its way: none of them is loading.
-    return this.held || this.translatedStarts.has(startMs)
+    return this.held || this.translated.has(lineKey(cue))
   }
 
   private updateLoadingStateAt(timeMs: number, fragments: SubtitlesFragment[]) {
@@ -612,8 +552,7 @@ export class TranslationCoordinator {
     // A failed cue shows the error until a batch comes back. Between two cues, the next one
     // decides, so the error does not flicker off and on at every gap.
     const cue = activeCue ?? fragments.find((f) => f.start > timeMs)
-    const failure =
-      cue && !this.isCueResolved(cue.start) ? this.failedCues.get(cue.start) : undefined
+    const failure = cue && !this.isCueResolved(cue) ? this.failedLines.get(lineKey(cue)) : undefined
     if (failure) {
       const message = errorMessage(failure.error)
       // Each batch has an id of its own: the cue on screen shows its batch's.
@@ -633,7 +572,7 @@ export class TranslationCoordinator {
     }
 
     if (activeCue) {
-      const nextState: SubtitlesState = this.isCueResolved(activeCue.start) ? "idle" : "loading"
+      const nextState: SubtitlesState = this.isCueResolved(activeCue) ? "idle" : "loading"
       if (nextState === this.lastEmittedState) return
       this.lastEmittedState = nextState
       this.onStateChange(nextState)
@@ -648,9 +587,5 @@ export class TranslationCoordinator {
     }
     this.lastEmittedState = "idle"
     this.onStateChange("idle")
-  }
-
-  private handleSeek = () => {
-    this.segmentationPipeline?.restart()
   }
 }

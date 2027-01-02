@@ -40,6 +40,8 @@ const SCRIPT_STRETCH_PATTERN = new RegExp(
 const UNSPACED_PATTERN = new RegExp(`[${UNSPACED_SCRIPTS}]`, "u")
 const STARTS_UNSPACED_PATTERN = new RegExp(`^[${UNSPACED_SCRIPTS}]`, "u")
 const ENDS_UNSPACED_PATTERN = new RegExp(`[${UNSPACED_SCRIPTS}]$`, "u")
+const UNSPACED_LETTERS_PATTERN = new RegExp(`[${UNSPACED_SCRIPTS}]`, "gu")
+const LETTERS_PATTERN = /\p{L}/gu
 const LETTER_OR_NUMBER_PATTERN = /[\p{L}\p{N}]/u
 const OPENING_PUNCTUATION_PATTERN = /^[\p{Ps}\p{Pi}]/u
 
@@ -73,4 +75,10 @@ export function splitIntoWords(text: string): string[] {
 /** What goes between two trimmed texts that are joined, told from the letters that meet. */
 export function getSeparatorBetween(before: string, after: string): "" | " " {
   return ENDS_UNSPACED_PATTERN.test(before) || STARTS_UNSPACED_PATTERN.test(after) ? "" : " "
+}
+
+/** Whether most letters of a text are of a script that puts no spaces between words. */
+export function isWrittenWithoutSpaces(text: string): boolean {
+  const unspaced = text.match(UNSPACED_LETTERS_PATTERN)?.length ?? 0
+  return unspaced * 2 > (text.match(LETTERS_PATTERN)?.length ?? 0)
 }

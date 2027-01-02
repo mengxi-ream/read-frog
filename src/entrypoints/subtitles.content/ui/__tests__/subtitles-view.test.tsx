@@ -4,7 +4,7 @@ import { createStore, Provider } from "jotai"
 import { describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
-import { currentTimeMsAtom, sourceTrackAtom } from "../../atoms"
+import { currentSubtitleAtom } from "../../atoms"
 import { subtitlesHoveredAtom } from "../../learning/atoms"
 import { SubtitlesView } from "../subtitles-view"
 
@@ -33,11 +33,7 @@ vi.mock("../use-vertical-drag", () => ({
 describe("SubtitlesView", () => {
   it("shows the cue that started while the view was hidden between cues", () => {
     const store = createStore()
-    store.set(sourceTrackAtom, [
-      { text: "First line", start: 0, end: 1000 },
-      { text: "Second line", start: 2000, end: 3000 },
-    ])
-    store.set(currentTimeMsAtom, 500)
+    store.set(currentSubtitleAtom, { text: "First line", start: 0, end: 1000 })
 
     const view = (showContent: boolean) => (
       <Provider store={store}>
@@ -50,7 +46,7 @@ describe("SubtitlesView", () => {
     expect(mainLine()).toBe("First line")
 
     rerender(view(false))
-    act(() => store.set(currentTimeMsAtom, 2500))
+    act(() => store.set(currentSubtitleAtom, { text: "Second line", start: 2000, end: 3000 }))
     rerender(view(true))
 
     expect(mainLine()).toBe("Second line")

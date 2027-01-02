@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import * as configStorage from "@/utils/config/storage"
 import {
   MAX_FETCH_RETRIES,
   MAX_PLAYER_RESPONSE_WAIT_ATTEMPTS,
@@ -507,72 +506,6 @@ describe("youtube subtitles fetcher", () => {
     expect(tryFastFetchSpy).not.toHaveBeenCalled()
   })
 
-  it("parses the track again once the AI segmentation switch has changed", async () => {
-    setWatchLocation("test123")
-    const fetcher = new YoutubeSubtitlesFetcher()
-    const setSwitch = (aiSegmentation: boolean) =>
-      vi
-        .spyOn(configStorage, "getLocalConfig")
-        .mockResolvedValue({ videoSubtitles: { aiSegmentation } } as any)
-    vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
-      success: true,
-      data: {
-        videoId: "test123",
-        captionTracks: [
-          {
-            baseUrl: "https://www.youtube.com/api/timedtext?v=test123&lang=en&kind=asr",
-            languageCode: "en",
-            kind: "asr",
-            vssId: "a.en",
-          },
-        ],
-        audioCaptionTracks: [],
-        device: null,
-        cver: null,
-        playerState: 1,
-        selectedTrackLanguageCode: "en",
-        selectedTrackVssId: "a.en",
-        defaultCaptionTrackIndex: null,
-        cachedTimedtextUrl: null,
-      },
-    })
-    const download = vi.spyOn(fetcher as any, "fetchWithRetry").mockResolvedValue([
-      {
-        tStartMs: 0,
-        dDurationMs: 4000,
-        wWinId: 1,
-        segs: [{ utf8: "so" }, { utf8: " here", tOffsetMs: 400 }, { utf8: " we", tOffsetMs: 800 }],
-      },
-      { tStartMs: 1990, dDurationMs: 2010, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
-      {
-        tStartMs: 2000,
-        dDurationMs: 4000,
-        wWinId: 1,
-        segs: [{ utf8: "go" }, { utf8: " again", tOffsetMs: 400 }],
-      },
-    ])
-    const texts = async () =>
-      (await fetcher.fetch()).map((fragment) => fragment.text).filter(Boolean)
-
-    setSwitch(false)
-    const lines = await texts()
-    const held = await fetcher.fetch()
-    expect(lines.length).toBeLessThan(5)
-    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(true)
-
-    setSwitch(true)
-    // The track is the same, so subtitles that are running go on as they are.
-    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
-    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
-    await expect(texts()).resolves.toEqual(["so", "here", "we", "go", "again"])
-    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
-    await expect(fetcher.shouldUseSameTrack(await fetcher.fetch())).resolves.toBe(true)
-    expect(download).toHaveBeenCalledTimes(2)
-
-    setSwitch(false)
-    await expect(texts()).resolves.toEqual(lines)
-  })
-
   it("falls back to the slower POT flow when the fast fetch fails", async () => {
     const fetcher = new YoutubeSubtitlesFetcher()
 
@@ -969,15 +902,48 @@ describe("youtube subtitles fetcher", () => {
     expect(ensureSubtitlesEnabledSpy).not.toHaveBeenCalled()
   })
 
-  it("returns raw parser fragments for non-AI standard subtitles", async () => {
+  it("knows the lines held from the ones of a track loaded since", async () => {
+    setWatchLocation("test123")
+    const fetcher = new YoutubeSubtitlesFetcher()
+    const pick = (languageCode: string) =>
+      vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
+        success: true,
+        data: {
+          videoId: "test123",
+          captionTracks: ["en", "fr"].map((code) => ({
+            baseUrl: `https://www.youtube.com/api/timedtext?v=test123&lang=${code}`,
+            languageCode: code,
+            vssId: `.${code}`,
+          })),
+          audioCaptionTracks: [],
+          device: null,
+          cver: null,
+          playerState: 1,
+          selectedTrackLanguageCode: languageCode,
+          selectedTrackVssId: `.${languageCode}`,
+          defaultCaptionTrackIndex: null,
+          cachedTimedtextUrl: null,
+        },
+      })
+    vi.spyOn(fetcher as any, "fetchWithRetry").mockResolvedValue([
+      { tStartMs: 0, dDurationMs: 4000, segs: [{ utf8: "hello" }] },
+    ])
+
+    pick("en")
+    const held = await fetcher.fetch()
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(true)
+
+    // The translated download loads the track picked since.
+    pick("fr")
+    const loaded = await fetcher.fetch()
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(loaded)).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+  })
+
+  it("gives each cue as it came", async () => {
     const fetcher = new YoutubeSubtitlesFetcher()
     ;(fetcher as any).sourceLanguage = "en"
-    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
-      videoSubtitles: {
-        aiSegmentation: false,
-      },
-    } as any)
-
     const result = await (fetcher as any).processRawEvents([
       { tStartMs: 0, dDurationMs: 500, segs: [{ utf8: "I agree." }] },
       { tStartMs: 500, dDurationMs: 500, segs: [{ utf8: "It is true." }] },
@@ -990,26 +956,6 @@ describe("youtube subtitles fetcher", () => {
       { text: "It is true.", start: 500, end: 1000 },
       { text: "We can do this.", start: 1000, end: 1500 },
       { text: "Let's ship now.", start: 1500, end: 2000 },
-    ])
-  })
-
-  it("keeps raw standard fragments when AI segmentation is enabled", async () => {
-    const fetcher = new YoutubeSubtitlesFetcher()
-    ;(fetcher as any).sourceLanguage = "en"
-    vi.spyOn(configStorage, "getLocalConfig").mockResolvedValue({
-      videoSubtitles: {
-        aiSegmentation: true,
-      },
-    } as any)
-
-    const result = await (fetcher as any).processRawEvents([
-      { tStartMs: 0, dDurationMs: 500, segs: [{ utf8: "I agree." }] },
-      { tStartMs: 500, dDurationMs: 500, segs: [{ utf8: "It is true." }] },
-    ])
-
-    expect(result).toEqual([
-      { text: "I agree.", start: 0, end: 500 },
-      { text: "It is true.", start: 500, end: 1000 },
     ])
   })
 })

@@ -15,7 +15,6 @@ import {
 } from "@/utils/subtitles/errors"
 import {
   adPlayingAtom,
-  currentTimeMsAtom,
   sourceTrackAtom,
   subtitlesSidebarOpenAtom,
   subtitlesSourceAtom,
@@ -74,13 +73,14 @@ vi.mock("@/utils/subtitles/processor/translator", () => ({
   fetchSubtitlesSummary: mocks.fetchSubtitlesSummary,
   getSubtitlesPassLimits: () => ({ maxItemsPerBatch: 5, maxCharactersPerBatch: Infinity }),
   shouldUseMachinePlaceholder: () => false,
+  isSubtitlesProviderAi: () => false,
   translateSubtitles: mocks.translateSubtitles,
 }))
 
 const CONFIG_WITH_TARGET_LANGUAGE = {
   language: { targetCode: "zh-CN" },
   providersConfig: [],
-  videoSubtitles: { aiSegmentation: false, providerId: null },
+  videoSubtitles: { aiSegmentation: "off", providerId: null },
 }
 
 const ANALYTICS_CONTEXT = {
@@ -130,7 +130,8 @@ function attachScheduler(adapter: UniversalVideoAdapter, active: boolean, curren
     stop: vi.fn<(...args: any[]) => any>(),
     setState: vi.fn<(...args: any[]) => any>(),
     supplementSubtitles: vi.fn<(...args: any[]) => any>(),
-    reconcileTranslatedCuesAfterRecut: vi.fn<(...args: any[]) => any>(),
+    setTrack: vi.fn<(...args: any[]) => any>((track) => subtitlesStore.set(sourceTrackAtom, track)),
+    getLinesToTranslate: vi.fn<(...args: any[]) => any>(() => []),
     resyncFromVideo: vi.fn<(...args: any[]) => any>(),
     getVideoElement: vi.fn<(...args: any[]) => any>(() => ({ currentTime })),
     getState: vi.fn<(...args: any[]) => any>(() => "idle"),
@@ -152,7 +153,6 @@ describe("universalVideoAdapter", () => {
     vi.clearAllMocks()
     subtitlesStore.set(sourceTrackAtom, [])
     subtitlesStore.set(translatedTrackAtom, [])
-    subtitlesStore.set(currentTimeMsAtom, 0)
     subtitlesStore.set(subtitlesSidebarOpenAtom, false)
     vi.stubGlobal("document", {
       title: "Test video",
@@ -163,7 +163,7 @@ describe("universalVideoAdapter", () => {
       language: {},
       providersConfig: [],
       videoSubtitles: {
-        aiSegmentation: false,
+        aiSegmentation: "off",
         providerId: null,
       },
     })
@@ -578,29 +578,26 @@ describe("universalVideoAdapter", () => {
       throw new OverlaySubtitlesError("subtitles.errors.fetchSubTimeout")
     })
 
-    await expect((adapter as any).sourceCache.getOrLoadSourceSubtitles()).rejects.toMatchObject({
+    await expect((adapter as any).sourceCache.getOrLoadTrack()).rejects.toMatchObject({
       name: "AbortError",
     })
   })
 
-  it("keeps raw source subtitles and rebuilds processed source subtitles", async () => {
+  it("keeps the subtitles as they came, and cuts them into lines", async () => {
     const subtitles = [
       { text: "I agree.", start: 0, end: 500 },
       { text: "It is true.", start: 500, end: 1000 },
       { text: "We can do this.", start: 1000, end: 1500 },
-      { text: "Let's ship now.", start: 1500, end: 2000 },
+      { text: "Let's ship now.", start: 1500, end: 3000 },
     ]
     const { adapter } = createAdapter(subtitles)
 
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
+    await (adapter as any).sourceCache.getOrLoadTrack()
 
-    expect((adapter as any).sourceCache.sourceSubtitles).toEqual(subtitles)
-    expect((adapter as any).sourceCache.sourceProcessedSubtitles).toEqual([
-      {
-        text: "I agree. It is true. We can do this. Let's ship now.",
-        start: 0,
-        end: 2000,
-      },
+    expect((adapter as any).sourceCache.track.subtitles).toEqual(subtitles)
+    expect((adapter as any).sourceCache.track.lines).toEqual([
+      { text: "I agree. It is true. We can do this.", start: 0, end: 1500 },
+      { text: "Let's ship now.", start: 1500, end: 3000 },
     ])
   })
 
@@ -912,8 +909,7 @@ describe("universalVideoAdapter", () => {
   it("builds no session for a start the page leaves while the provider resolves", async () => {
     const { adapter } = createAdapter([{ text: "hello", start: 0, end: 500 }])
     attachScheduler(adapter, true)
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
-    ;(adapter as any).session.sessionSubtitles = (adapter as any).sourceCache.sourceSubtitles
+    await (adapter as any).sourceCache.getOrLoadTrack()
     const startSpy = vi
       .spyOn(TranslationCoordinator.prototype, "start")
       .mockImplementation(() => undefined)
@@ -921,7 +917,7 @@ describe("universalVideoAdapter", () => {
     mocks.resolveSubtitlesProvider.mockReturnValueOnce(provider.promise)
 
     const processing = (adapter as any).session.processTranslatedSubtitles({
-      videoSubtitles: { aiSegmentation: false },
+      videoSubtitles: { aiSegmentation: "off" },
     })
     adapter.notifyLeave()
     provider.resolve(null)
@@ -931,6 +927,24 @@ describe("universalVideoAdapter", () => {
     expect((adapter as any).session.translationCoordinator).toBeNull()
 
     startSpy.mockRestore()
+  })
+
+  it("shows captions in the reader's own language as theirs once the player comes", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([{ text: "Hello.", start: 0, end: 2000 }])
+    subtitlesFetcher.shouldUseSameTrack.mockResolvedValue(true)
+    mocks.getLocalConfig.mockResolvedValue({
+      language: { targetCode: "en" },
+      providersConfig: [],
+      videoSubtitles: { aiSegmentation: "off", providerId: null },
+    })
+    await (adapter as any).starter.startTranslation()
+
+    const { supplementSubtitles } = attachScheduler(adapter, true)
+    await (adapter as any).starter.startTranslation()
+
+    expect(supplementSubtitles).toHaveBeenCalledExactlyOnceWith([
+      { text: "Hello.", start: 0, end: 2000, translation: "Hello." },
+    ])
   })
 
   it("backs out of a start whose track loads after the page leaves the player", async () => {
@@ -954,14 +968,14 @@ describe("universalVideoAdapter", () => {
     attachScheduler(adapter, true)
     const coordinator = { stop: vi.fn<() => void>() }
     ;(adapter as any).session.translationCoordinator = coordinator
-    ;(adapter as any).session.sessionProcessedFragments = [{ text: "hello", start: 0, end: 500 }]
+    ;(adapter as any).session.isReady = true
     subtitlesStore.set(sourceTrackAtom, [{ text: "hello", start: 0, end: 500 }])
 
     adapter.notifyLeave()
 
     expect(coordinator.stop).toHaveBeenCalled()
     expect((adapter as any).session.translationCoordinator).toBeNull()
-    expect((adapter as any).session.sessionProcessedFragments).toEqual([])
+    expect((adapter as any).session.isReady).toBe(false)
     expect(subtitlesStore.get(sourceTrackAtom)).toEqual([])
   })
 
@@ -1001,12 +1015,12 @@ describe("universalVideoAdapter", () => {
       start: vi.fn<() => void>(),
     }
     ;(adapter as any).session.translationCoordinator = coordinator
-    ;(adapter as any).session.sessionProcessedFragments = [{ text: "hello", start: 0, end: 500 }]
+    ;(adapter as any).session.isReady = true
     ;(adapter as any).session.sessionVideoId = ""
     const config = {
       language: {},
       providersConfig: [],
-      videoSubtitles: { aiSegmentation: false, providerId: "google-translate-default" },
+      videoSubtitles: { aiSegmentation: "off", providerId: "google-translate-default" },
     }
     mocks.getLocalConfig.mockResolvedValue(config)
 
@@ -1017,37 +1031,6 @@ describe("universalVideoAdapter", () => {
     expect(coordinator.applyConfig.mock.invocationCallOrder[0]).toBeLessThan(
       coordinator.start.mock.invocationCallOrder[0]!,
     )
-  })
-
-  it("starts over instead of resuming cues cut under the other AI segmentation setting", async () => {
-    const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
-    attachScheduler(adapter, true)
-    subtitlesFetcher.shouldUseSameTrack.mockResolvedValue(true)
-    const oldCoordinator = {
-      applyConfig: vi.fn<(config: unknown) => void>(),
-      clearFailed: vi.fn<() => void>(),
-      start: vi.fn<() => void>(),
-      stop: vi.fn<() => void>(),
-    }
-    const { session } = adapter as any
-    session.translationCoordinator = oldCoordinator
-    session.sessionProcessedFragments = [{ text: "hello", start: 0, end: 500 }]
-    session.sessionVideoId = ""
-    session.aiSegmentation = false
-    const processTranslatedSubtitles = vi
-      .spyOn(session, "processTranslatedSubtitles")
-      .mockResolvedValue(undefined)
-    mocks.getLocalConfig.mockResolvedValue({
-      language: {},
-      providersConfig: [],
-      videoSubtitles: { aiSegmentation: true, providerId: "google-translate-default" },
-    })
-
-    await expect((adapter as any).starter.startTranslation()).resolves.toBe(true)
-
-    expect(oldCoordinator.stop).toHaveBeenCalledOnce()
-    expect(oldCoordinator.start).not.toHaveBeenCalled()
-    expect(processTranslatedSubtitles).toHaveBeenCalledOnce()
   })
 
   it("takes the translate button off when the page leaves the player", () => {
@@ -1541,6 +1524,23 @@ describe("universalVideoAdapter", () => {
     expect(downloader.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it("shows nothing more of a video being left, as when the AI cuts its captions only now", async () => {
+    const { adapter } = createAdapter([
+      { text: "As much as we use this data to study areas we can't see,", start: 0, end: 5000 },
+      { text: "we also probe familiar ground on the near side.", start: 5000, end: 9000 },
+    ])
+    const { cutter } = await (adapter as any).sourceCache.getOrLoadTrack()
+    await (adapter as any).subtitlesSwitch.ensureSourceTrackPublished()
+    expect(subtitlesStore.get(sourceTrackAtom).length).toBeGreaterThan(0)
+
+    ;(adapter as any).clearVisibleStateForNavigation()
+    subtitlesStore.set(sourceTrackAtom, [])
+    cutter.setCut("whole")
+    cutter.setCut("short")
+
+    expect(subtitlesStore.get(sourceTrackAtom)).toEqual([])
+  })
+
   it("publishes source track without seeding untranslated cues into the scheduler", async () => {
     const subtitles = [
       { text: "I agree.", start: 0, end: 500 },
@@ -1553,13 +1553,12 @@ describe("universalVideoAdapter", () => {
       language: { targetCode: "zh-CN" },
       providersConfig: [],
       videoSubtitles: {
-        aiSegmentation: false,
+        aiSegmentation: "off",
         providerId: null,
       },
     })
 
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
-    ;(adapter as any).session.sessionSubtitles = (adapter as any).sourceCache.sourceSubtitles
+    await (adapter as any).sourceCache.getOrLoadTrack()
 
     const startSpy = vi
       .spyOn(TranslationCoordinator.prototype, "start")
@@ -1571,7 +1570,6 @@ describe("universalVideoAdapter", () => {
     expect(sourceTrack.length).toBeGreaterThan(0)
     expect(sourceTrack.every((f) => f.translation === undefined)).toBe(true)
 
-    // Scheduler must not receive untranslated seeds; only coordinator will push translations later.
     expect(subtitlesScheduler.supplementSubtitles).not.toHaveBeenCalled()
     expect(startSpy).toHaveBeenCalled()
 
@@ -1582,8 +1580,7 @@ describe("universalVideoAdapter", () => {
     const { adapter } = createAdapter([{ text: "hello", start: 0, end: 1000 }])
     attachScheduler(adapter, true)
 
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
-    ;(adapter as any).session.sessionSubtitles = (adapter as any).sourceCache.sourceSubtitles
+    await (adapter as any).sourceCache.getOrLoadTrack()
 
     const startSpy = vi
       .spyOn(TranslationCoordinator.prototype, "start")
@@ -1608,50 +1605,17 @@ describe("universalVideoAdapter", () => {
     startSpy.mockRestore()
   })
 
-  it("syncs currentTimeMsAtom from the video when publishing the source track", async () => {
-    const { adapter } = createAdapter([{ text: "hello", start: 0, end: 1000 }])
-    attachScheduler(adapter, true, 42.5)
-
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
-    ;(adapter as any).session.sessionSubtitles = (adapter as any).sourceCache.sourceSubtitles
-
-    const startSpy = vi
-      .spyOn(TranslationCoordinator.prototype, "start")
-      .mockImplementation(() => undefined)
-
-    await (adapter as any).session.processTranslatedSubtitles()
-
-    expect(subtitlesStore.get(currentTimeMsAtom)).toBe(42_500)
-
-    startSpy.mockRestore()
-  })
-
-  it("drops stale translations when an inactive track is refreshed", async () => {
-    const { adapter } = createAdapter([{ text: "hello", start: 0, end: 500 }])
-    attachScheduler(adapter, false)
-    subtitlesStore.set(sourceTrackAtom, [{ text: "old", start: 0, end: 500 }])
-    subtitlesStore.set(translatedTrackAtom, [
-      { text: "old", start: 0, end: 500, translation: "旧" },
-    ])
-
-    await adapter.handleSourceTrackChanged()
-
-    expect(subtitlesStore.get(translatedTrackAtom)).toEqual([])
-  })
-
   it("resets the hidden session when an inactive track is refreshed", async () => {
     const { adapter } = createAdapter([{ text: "hello", start: 0, end: 500 }])
     const subtitlesScheduler = attachScheduler(adapter, false)
     subtitlesStore.set(sourceTrackAtom, [{ text: "old", start: 0, end: 500 }])
-    ;(adapter as any).session.sessionProcessedFragments = [
-      { text: "old", start: 0, end: 500, translation: "旧" },
-    ]
+    ;(adapter as any).session.isReady = true
     ;(adapter as any).session.sessionVideoId = ""
 
     await adapter.handleSourceTrackChanged()
 
     // Otherwise re-enabling captions would resume the old cues against the new track.
-    expect((adapter as any).session.sessionProcessedFragments).toEqual([])
+    expect((adapter as any).session.isReady).toBe(false)
     expect((adapter as any).session.sessionVideoId).toBeNull()
     expect(subtitlesScheduler.reset).toHaveBeenCalledTimes(1)
     expect(subtitlesStore.get(sourceTrackAtom).map((cue) => cue.text)).toEqual(["hello"])
@@ -1941,25 +1905,5 @@ describe("universalVideoAdapter", () => {
         message: new NoSubtitlesError().message,
       })
     })
-  })
-
-  it("replaceSourceTrackWindow drops cues that overlap the window by interval", () => {
-    const { adapter } = createAdapter([])
-    attachScheduler(adapter, true)
-
-    // Spans into the replace window even though its start is before windowStart.
-    subtitlesStore.set(sourceTrackAtom, [
-      { text: "overlap", start: 0, end: 1500 },
-      { text: "after", start: 2000, end: 3000 },
-    ])
-
-    ;(adapter as any).session.replaceSourceTrackWindow(1000, 2000, [
-      { text: "recut", start: 1000, end: 2000 },
-    ])
-
-    expect(subtitlesStore.get(sourceTrackAtom)).toEqual([
-      { text: "recut", start: 1000, end: 2000 },
-      { text: "after", start: 2000, end: 3000 },
-    ])
   })
 })

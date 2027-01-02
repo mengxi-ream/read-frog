@@ -85,7 +85,7 @@ export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 167
+export const CONFIG_SCHEMA_VERSION = 168
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -350,7 +350,7 @@ export const DEFAULT_CONFIG: Config = {
       },
       customCSS: null,
     },
-    aiSegmentation: false,
+    aiSegmentation: "short",
     wordLookupActionId: BUILT_IN_DICTIONARY_ACTION_ID,
     pauseOnHover: false,
     requestQueueConfig: {

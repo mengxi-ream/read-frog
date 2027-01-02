@@ -6,8 +6,9 @@ import { Provider as JotaiProvider } from "jotai"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { TranscriptSection } from ".."
 import {
-  currentTimeMsAtom,
+  currentSubtitleAtom,
   currentVideoIdAtom,
+  isVideoPendingAtom,
   sourceTrackAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -37,7 +38,7 @@ function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
     subtitlesStore.set(currentVideoIdAtom, "video-1")
     subtitlesStore.set(translatedTrackAtom, [])
     subtitlesStore.set(sourceTrackAtom, preloaded ? CUES : [])
-    subtitlesStore.set(currentTimeMsAtom, 0)
+    subtitlesStore.set(currentSubtitleAtom, null)
   })
 
   render(
@@ -64,9 +65,9 @@ function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
   return { ensureSourceTrackPublished }
 }
 
-function playAt(timeMs: number) {
+function show(line: SubtitlesFragment | null) {
   act(() => {
-    subtitlesStore.set(currentTimeMsAtom, timeMs)
+    subtitlesStore.set(currentSubtitleAtom, line)
   })
 }
 
@@ -75,15 +76,17 @@ afterEach(() => {
   act(() => {
     subtitlesStore.set(sourceTrackAtom, [])
     subtitlesStore.set(translatedTrackAtom, [])
-    subtitlesStore.set(currentTimeMsAtom, 0)
+    subtitlesStore.set(currentSubtitleAtom, null)
   })
 })
 
 describe("transcriptSection", () => {
-  it("marks no row while the playhead sits in a gap", () => {
+  it("marks no row while the video shows none", () => {
     renderTranscript()
 
-    playAt(9000)
+    show(CUES[1]!)
+    expect(document.querySelector("[aria-current]")).not.toBeNull()
+    show(null)
 
     expect(document.querySelector("[aria-current]")).toBeNull()
   })
@@ -92,7 +95,7 @@ describe("transcriptSection", () => {
     renderTranscript({ preloaded: false })
 
     await screen.findByText("second line")
-    playAt(1500)
+    show(CUES[1]!)
 
     const current = document.querySelector("[aria-current]")
     expect(current?.textContent).toContain("second line")
@@ -110,6 +113,59 @@ describe("transcriptSection", () => {
 
     await screen.findByText("second line")
     expect(ensureSourceTrackPublished).toHaveBeenCalledTimes(2)
+  })
+
+  it("says there is nothing on a page without a video, and not on the way to one", async () => {
+    const { ensureSourceTrackPublished } = renderTranscript()
+    const empty = () => screen.queryByText("subtitles.sidebar.transcript.emptyTitle")
+
+    await act(async () => {
+      subtitlesStore.set(currentVideoIdAtom, null)
+      subtitlesStore.set(isVideoPendingAtom, true)
+      subtitlesStore.set(sourceTrackAtom, [])
+    })
+    expect(empty()).toBeNull()
+
+    await act(async () => {
+      subtitlesStore.set(isVideoPendingAtom, false)
+    })
+    expect(empty()).not.toBeNull()
+    expect(ensureSourceTrackPublished).not.toHaveBeenCalled()
+  })
+
+  it("loads nothing between two videos, while the source is still the last one's", async () => {
+    const { ensureSourceTrackPublished } = renderTranscript()
+
+    act(() => {
+      subtitlesStore.set(currentVideoIdAtom, null)
+      subtitlesStore.set(sourceTrackAtom, [])
+    })
+    await act(async () => {})
+    expect(ensureSourceTrackPublished).not.toHaveBeenCalled()
+
+    act(() => {
+      subtitlesStore.set(currentVideoIdAtom, "video-2")
+    })
+    await screen.findByText("second line")
+    expect(ensureSourceTrackPublished).toHaveBeenCalledOnce()
+  })
+
+  it("says nothing of a video gone back to while its lines load again", async () => {
+    const { ensureSourceTrackPublished } = renderTranscript({ preloaded: false })
+    await screen.findByText("second line")
+    const openVideo = (videoId: string) =>
+      act(async () => {
+        subtitlesStore.set(currentVideoIdAtom, videoId)
+        subtitlesStore.set(sourceTrackAtom, [])
+      })
+    await openVideo("video-2")
+    await screen.findByText("second line")
+
+    ensureSourceTrackPublished.mockReturnValue(new Promise(() => {}))
+    await openVideo("video-1")
+
+    expect(ensureSourceTrackPublished).toHaveBeenCalledTimes(3)
+    expect(screen.queryByText("subtitles.sidebar.transcript.emptyTitle")).toBeNull()
   })
 
   it("stops following when a scroll key lands on the viewport", () => {
