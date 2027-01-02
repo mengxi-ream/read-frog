@@ -7,6 +7,7 @@ import { DEFAULT_SUBTITLE_POSITION } from "@/utils/constants/subtitles"
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
 import { subtitlesPositionAtom } from "../atoms"
 import { subtitlesHeldAtom } from "../learning/atoms"
+import { holdToDrag } from "./hold-to-drag"
 import { useSubtitlesUI } from "./subtitles-ui-context"
 import { useControlsInfo } from "./use-controls-visible"
 
@@ -94,7 +95,7 @@ function getKeepStillMinPercent(playerHeight: number): number {
 }
 
 export function useVerticalDrag() {
-  const { controlsConfig, containerShrinkRatio } = useSubtitlesUI()
+  const { controlsConfig, containerShrinkRatio, phonePlayer } = useSubtitlesUI()
   const windowRef = useRef<HTMLDivElement>(null)
   const { controlsVisible: liveControlsVisible, controlsHeight } = useControlsInfo(
     windowRef,
@@ -127,17 +128,28 @@ export function useVerticalDrag() {
     fontSize: 16,
   })
 
+  const makesRoomForControls = controlsVisible && !keepStill
+  const controlsPercent =
+    makesRoomForControls && position.anchor === "bottom" && windowStyle.height > 0
+      ? (controlsHeight / windowStyle.height) * 100
+      : 0
+  // A phone's player is too low to lift the box by all of it: just clear of the controls, or it
+  // ends up under the buttons at the top.
+  const liftsByControls = makesRoomForControls && !phonePlayer
+
   /**
-   * Where the box is seen, as a position, leaving the controls aside: kept still, it may be
-   * above the one saved, which can be lower than a box that keeps still goes.
+   * Where the box is seen, as a position, leaving aside a lift by the controls. It may be above
+   * the one saved, which can be lower than a box goes that keeps still, or that only keeps clear
+   * of a phone player's controls.
    */
   function getSeenPosition(): SubtitlePosition {
-    return keepStill && position.anchor === "bottom"
-      ? {
-          anchor: "bottom",
-          percent: Math.max(position.percent, getKeepStillMinPercent(windowStyle.height)),
-        }
-      : { ...position }
+    if (position.anchor === "top") return { ...position }
+    const lowest = keepStill
+      ? getKeepStillMinPercent(windowStyle.height)
+      : phonePlayer
+        ? controlsPercent
+        : 0
+    return { anchor: "bottom", percent: Math.max(position.percent, lowest) }
   }
 
   const updateWindowStyle = useEffectEvent(() => {
@@ -149,26 +161,32 @@ export function useVerticalDrag() {
     setWindowStyle({
       width: rects.videoRect.width,
       height: rects.videoRect.height,
-      fontSize: rects.videoRect.height * BASE_FONT_RATIO * shrinkRatio,
+      fontSize: Math.max(
+        rects.videoRect.height * BASE_FONT_RATIO * shrinkRatio,
+        phonePlayer?.minFontSize ?? 0,
+      ),
     })
+  })
+
+  const startDrag = useEffectEvent((y: number) => {
+    isDraggingRef.current = true
+    setIsDragging(true)
+    startYRef.current = y
+    dragOriginRef.current = { ...position }
+    // The box may sit higher than the position saved: the drag starts from where it is seen.
+    startPositionRef.current = getSeenPosition()
+    dragStartSeenRef.current = getSeenPosition()
   })
 
   const onPointerDown = useEffectEvent((e: PointerEvent) => {
     if (e.button !== 0) return
     handleRef.current?.setPointerCapture(e.pointerId)
-    isDraggingRef.current = true
-    setIsDragging(true)
-    startYRef.current = e.clientY
-    dragOriginRef.current = { ...position }
-    // Kept still, the box may sit higher than the position saved: the drag starts from where
-    // it is seen.
-    startPositionRef.current = getSeenPosition()
-    dragStartSeenRef.current = getSeenPosition()
+    startDrag(e.clientY)
     e.preventDefault()
     e.stopPropagation()
   })
 
-  const onPointerMove = useEffectEvent((e: PointerEvent) => {
+  const moveDrag = useEffectEvent((y: number) => {
     if (!isDraggingRef.current) return
 
     const rects = getRects(containerRef)
@@ -178,7 +196,7 @@ export function useVerticalDrag() {
     const videoHeight = videoRect.height
 
     // Calculate deltaY relative to video container height
-    const deltaY = e.clientY - startYRef.current
+    const deltaY = y - startYRef.current
     const deltaPercent = (deltaY / videoHeight) * 100
 
     // Calculate new position based on current anchor
@@ -187,9 +205,8 @@ export function useVerticalDrag() {
       ? startPositionRef.current.percent - deltaPercent
       : startPositionRef.current.percent + deltaPercent
 
-    const makesRoomForControls = controlsVisible && !keepStill
     const reservedHeight =
-      makesRoomForControls && startPositionRef.current.anchor === "bottom" ? controlsHeight : 0
+      liftsByControls && startPositionRef.current.anchor === "bottom" ? controlsHeight : 0
     const maxPercent = ((videoHeight - containerRect.height - reservedHeight) / videoHeight) * 100
     const minPercent = keepStill && isBottomAnchor ? getKeepStillMinPercent(videoHeight) : 0
     newPercent = Math.max(minPercent, Math.min(maxPercent, newPercent))
@@ -198,14 +215,14 @@ export function useVerticalDrag() {
     const newAnchorPosition = calculateAnchorPosition({
       videoRect,
       containerRect,
-      controlsVisible: makesRoomForControls,
+      controlsVisible: liftsByControls,
       controlsHeight,
     })
 
     // If the anchor changed, restart the drag from here in the new anchor
     if (newAnchorPosition.anchor !== startPositionRef.current.anchor) {
       startPositionRef.current = newAnchorPosition
-      startYRef.current = e.clientY
+      startYRef.current = y
       setPosition(newAnchorPosition)
       return
     }
@@ -213,14 +230,16 @@ export function useVerticalDrag() {
     setPosition({ ...startPositionRef.current, percent: newPercent })
   })
 
-  const onPointerUp = useEffectEvent(() => {
+  const onPointerMove = useEffectEvent((e: PointerEvent) => moveDrag(e.clientY))
+
+  const endDrag = useEffectEvent(() => {
     if (!isDraggingRef.current) return
     isDraggingRef.current = false
     setIsDragging(false)
 
-    // A drag that leaves the box where it was seen keeps the position the reader saved. Kept
-    // still, that may be below where the box shows, and a push down against the lowest spot,
-    // or a twitch, would otherwise save that spot in its place, which outlives the switch.
+    // A drag that leaves the box where it was seen keeps the position the reader saved. That may
+    // be below where the box shows, and a push down against the lowest spot, or a twitch, would
+    // otherwise save that spot in its place, which outlives the switch and the controls.
     const seen = getSeenPosition()
     const start = dragStartSeenRef.current
     const moved =
@@ -251,8 +270,11 @@ export function useVerticalDrag() {
 
     handle.addEventListener("pointerdown", onPointerDown)
     handle.addEventListener("pointermove", onPointerMove)
-    handle.addEventListener("pointerup", onPointerUp)
-    handle.addEventListener("lostpointercapture", onPointerUp)
+    handle.addEventListener("pointerup", endDrag)
+    handle.addEventListener("lostpointercapture", endDrag)
+    const stopHoldToDrag = phonePlayer
+      ? holdToDrag(container, { onStart: startDrag, onMove: moveDrag, onEnd: endDrag })
+      : undefined
 
     const resizeObserver = new ResizeObserver(() => {
       updateWindowStyle()
@@ -282,8 +304,9 @@ export function useVerticalDrag() {
       cancelAnimationFrame(frame)
       handle.removeEventListener("pointerdown", onPointerDown)
       handle.removeEventListener("pointermove", onPointerMove)
-      handle.removeEventListener("pointerup", onPointerUp)
-      handle.removeEventListener("lostpointercapture", onPointerUp)
+      handle.removeEventListener("pointerup", endDrag)
+      handle.removeEventListener("lostpointercapture", endDrag)
+      stopHoldToDrag?.()
       resizeObserver.disconnect()
     }
   })
@@ -292,15 +315,13 @@ export function useVerticalDrag() {
     return setupListeners()
   }, [])
 
-  const controlsOffsetPercent =
-    !keepStill && controlsVisible && position.anchor === "bottom" && windowStyle.height > 0
-      ? (controlsHeight / windowStyle.height) * 100
-      : 0
-
   const positionStyle: SubtitlePositionStyle =
     position.anchor === "top"
       ? { top: `${position.percent}%`, bottom: "unset" }
-      : { bottom: `${getSeenPosition().percent + controlsOffsetPercent}%`, top: "unset" }
+      : {
+          bottom: `${getSeenPosition().percent + (liftsByControls ? controlsPercent : 0)}%`,
+          top: "unset",
+        }
 
   return {
     refs: { window: windowRef, container: containerRef, handle: handleRef },

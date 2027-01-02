@@ -1,5 +1,5 @@
 import type { SubtitlesProvidersAdapter } from "@/entrypoints/subtitles.content/adapter/subtitles-providers-adapter"
-import type { ControlsConfig } from "@/entrypoints/subtitles.content/platforms"
+import type { ControlsConfig, PhonePlayerConfig } from "@/entrypoints/subtitles.content/platforms"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import { QueryClientProvider } from "@tanstack/react-query"
@@ -30,6 +30,7 @@ interface SubtitlesUIContextValue {
   embedded?: boolean
   openBelow?: boolean
   containerShrinkRatio?: (container: HTMLElement) => number | null
+  phonePlayer?: PhonePlayerConfig
 }
 
 export const SubtitlesUIContext = createContext<SubtitlesUIContextValue | null>(null)
@@ -73,6 +74,7 @@ export function SubtitlesProviders({
       embedded: adapter.embedded,
       openBelow,
       containerShrinkRatio: adapter.containerShrinkRatio,
+      phonePlayer: adapter.phonePlayer,
     }),
     [adapter, openBelow],
   )

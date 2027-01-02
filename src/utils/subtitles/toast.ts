@@ -3,10 +3,10 @@ import { ToastPrimitive, toastManager } from "@/components/ui/base-ui/toast"
 import { sendMessage } from "@/utils/message"
 
 /**
- * The player's anchored toasts, rendered inside the player so they survive it
- * going fullscreen. The page's own anchored toasts, such as the floating
- * button's, share the content runtime's `anchoredToastManager` and must not
- * show up in here.
+ * The player's anchored toasts, rendered in a host that goes fullscreen with the
+ * player: the one inside it, or that of a phone's menu. The page's own anchored
+ * toasts, such as the floating button's, share the content runtime's
+ * `anchoredToastManager` and must not show up in here.
  */
 export const subtitlesAnchoredToastManager: ReturnType<typeof ToastPrimitive.createToastManager> =
   ToastPrimitive.createToastManager()
@@ -55,8 +55,7 @@ function isOnScreen(element: HTMLElement): boolean {
   return bottom > 0 && top < window.innerHeight
 }
 
-function usableAnchor(): HTMLElement | null {
-  if (isAnchorVisible(aiRequestAnchor)) return aiRequestAnchor
+function usablePlayerAnchor(): HTMLElement | null {
   return playerAnchor && isAnchorVisible(playerAnchor) && isOnScreen(playerAnchor)
     ? playerAnchor
     : null
@@ -104,7 +103,12 @@ export function showSubtitlesErrorToast(title: string, action?: ErrorAction): vo
  * lets nothing over its video be pressed.
  */
 export function showAiSubtitlesWallToast(title: string, action?: ErrorAction): void {
-  show(title, action, usableAnchor())
+  show(title, action, isAnchorVisible(aiRequestAnchor) ? aiRequestAnchor : usablePlayerAnchor())
+}
+
+/** The same toast, never over the request control: a phone's menu slides away with it. */
+export function showAiSubtitlesPlayerToast(title: string, action?: ErrorAction): void {
+  show(title, action, usablePlayerAnchor())
 }
 
 /**

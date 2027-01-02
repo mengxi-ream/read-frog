@@ -38,6 +38,21 @@ describe("StateMessage", () => {
     expect(writeText).toHaveBeenCalledWith(requestId)
   })
 
+  it("lets taps through to a phone's player, all but those on its button", () => {
+    render(
+      <StateMessage
+        state="error"
+        message="Built-in AI: Internal server error"
+        requestId="123e4567-e89b-42d3-a456-426614174000"
+        letsTapsThrough
+      />,
+    )
+
+    const button = screen.getByRole("button", { name: "hostedAi.requestId.copy" })
+    expect(button).toHaveClass("pointer-events-auto")
+    expect(button.parentElement?.closest(".pointer-events-auto")).toBeNull()
+  })
+
   it("does not say Copied for the next batch's id", async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue()
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })

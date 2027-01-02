@@ -9,7 +9,12 @@ import { i18n } from "@/utils/i18n"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { cn } from "@/utils/styles/utils"
 import { setAiSubtitlesToastAnchor } from "@/utils/subtitles/toast"
-import { subtitlesSourceAtom, subtitlesStore, subtitlesVisibleAtom } from "../../../atoms"
+import {
+  aiSubtitlesLoadedAtom,
+  subtitlesSourceAtom,
+  subtitlesStore,
+  subtitlesVisibleAtom,
+} from "../../../atoms"
 import { useSubtitlesUI } from "../../subtitles-ui-context"
 import { SubtitlesSettingsItem } from "./subtitles-settings-item"
 import { useAiSubtitlesRowHint } from "./use-ai-subtitles-row-hint"
@@ -21,16 +26,20 @@ export function RequestAiSubtitlesItem() {
 }
 
 function RequestAiSubtitlesRow() {
-  const [pending, setPending] = useState(false)
+  const [requesting, setRequesting] = useState(false)
   const { requestAiSubtitles } = useSubtitlesUI()
   const shadowWrapper = use(ShadowWrapperContext)
   const source = useAtomValue(subtitlesSourceAtom, { store: subtitlesStore })
   const isVisible = useAtomValue(subtitlesVisibleAtom, { store: subtitlesStore })
+  const loaded = useAtomValue(aiSubtitlesLoadedAtom, { store: subtitlesStore })
   const hint = useAiSubtitlesRowHint()
   const buttonId = "read-frog-request-ai-subtitles"
 
   const aiSource = source === SUBTITLES_SOURCE.AI
-  const usingAi = aiSource && isVisible && !pending
+  const showsAi = aiSource && isVisible
+  // The request can be another's: the player's prompt, or this row before the menu closed.
+  const pending = requesting || (showsAi && !loaded)
+  const usingAi = showsAi && !pending
   const label = usingAi
     ? i18n.t("subtitles.usingAiSubtitles")
     : i18n.t("subtitles.requestAiSubtitles")
@@ -45,12 +54,12 @@ function RequestAiSubtitlesRow() {
       return
     }
 
-    setPending(true)
+    setRequesting(true)
 
     try {
       await requestAiSubtitles()
     } finally {
-      setPending(false)
+      setRequesting(false)
     }
   }
 

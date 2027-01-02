@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { HOVER_PAUSE_DELAY_MS } from "@/utils/constants/subtitles"
 import { useSubtitlesUI } from "../ui/subtitles-ui-context"
-import { subtitlesHoveredAtom, wordLookupAtom } from "./atoms"
+import { subtitlesPointerAtom, wordLookupAtom } from "./atoms"
 
 /**
  * Holds the video while a lookup is open, and, with pause-on-hover on, while
@@ -14,12 +14,13 @@ import { subtitlesHoveredAtom, wordLookupAtom } from "./atoms"
  * passing over the subtitles on its way to the player's controls does not.
  */
 export function useHoldPlayback() {
-  const hovered = useAtomValue(subtitlesHoveredAtom)
+  const pointer = useAtomValue(subtitlesPointerAtom)
   const lookup = useAtomValue(wordLookupAtom)
   const { pauseOnHover } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const { getVideoElement } = useSubtitlesUI()
   const pausedByHoldRef = useRef(false)
-  const hoverHolds = pauseOnHover && hovered
+  // A finger doesn't hover, and a phone's settings leave the switch out.
+  const hoverHolds = pauseOnHover && pointer !== null && pointer !== "touch"
   const lookingUp = lookup !== null
   const hold = hoverHolds || lookingUp
 

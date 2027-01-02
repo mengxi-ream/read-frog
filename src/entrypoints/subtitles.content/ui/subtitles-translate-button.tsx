@@ -11,7 +11,8 @@ import {
 } from "../atoms"
 import { ROOT_VIEW } from "./subtitles-settings-panel/views"
 
-// The menu opens over whichever button is mounted now; platforms remount it as their controls return.
+// The menu in the player opens over whichever button is mounted now; platforms remount it as their
+// controls return.
 function registerButton(button: HTMLButtonElement) {
   subtitlesStore.set(subtitlesTranslateButtonAtom, button)
   return () =>
@@ -37,7 +38,7 @@ export function SubtitlesTranslateButton() {
         setPanelOpen((prev) => !prev)
       }}
       className={cn(
-        `${TRANSLATE_BUTTON_CLASS} relative m-0 flex h-full w-12 cursor-pointer items-center justify-center rounded-[14px] border-none p-0 transition-all duration-200`,
+        `${TRANSLATE_BUTTON_CLASS} relative m-0 flex h-full w-12 cursor-pointer items-center justify-center rounded-[14px] border-none p-0 transition duration-200`,
         panelOpen ? "bg-muted shadow-inner" : "bg-transparent",
       )}
     >
@@ -45,7 +46,7 @@ export function SubtitlesTranslateButton() {
         src={logo}
         alt="Subtitle Toggle"
         className={cn(
-          "block h-8 w-8 object-contain transition-all duration-200",
+          "block h-8 w-8 object-contain transition duration-200",
           isVisible ? "opacity-100 saturate-110" : "opacity-75 saturate-90",
           panelOpen && "scale-[1.02]",
         )}

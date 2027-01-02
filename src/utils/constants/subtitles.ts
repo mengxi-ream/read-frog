@@ -52,6 +52,7 @@ export const PLAY_RETRY_SETTLE_MS = 500
 export const READ_FROG_SUBTITLES_UI_HOST_ID = "read-frog-subtitles-ui-host"
 export const TRANSLATE_BUTTON_CONTAINER_ID = "read-frog-subtitles-translate-button-container"
 export const SUBTITLES_SIDEBAR_HOST_ID = "read-frog-subtitles-sidebar-host"
+export const SUBTITLES_MENU_SHEET_HOST_ID = "read-frog-subtitles-menu-sheet-host"
 export const HIDE_NATIVE_CAPTIONS_STYLE_ID = "read-frog-hide-native-captions"
 
 export const DEFAULT_SUBTITLES_UI_Z_INDEX = 60
@@ -71,6 +72,10 @@ export const YOUTUBE_SHORTS_PATH_PATTERN = /\/shorts\/[^/?]+/
 export const YOUTUBE_LIVE_PATH_PATTERN = /\/live\/[^/?]+/
 export const YOUTUBE_NAVIGATE_START_EVENT = "yt-navigate-start"
 export const YOUTUBE_NAVIGATE_FINISH_EVENT = "yt-navigate-finish"
+// The phone site has no `yt-navigate-*`. Its own "state-navigatestart" comes before the address
+// changes, so a navigation to another video can't be told by it.
+export const YOUTUBE_PHONE_NAVIGATE_START_EVENT = "state-change"
+export const YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT = "state-navigateend"
 export const YOUTUBE_NATIVE_SUBTITLES_CLASS = ".ytp-caption-window-container"
 export const PLAYER_DATA_REQUEST_TYPE = "READ_FROG_GET_PLAYER_DATA"
 export const PLAYER_DATA_RESPONSE_TYPE = "READ_FROG_PLAYER_DATA"
@@ -83,6 +88,8 @@ export const ENSURE_SUBTITLES_REQUEST_TYPE = "READ_FROG_ENSURE_SUBTITLES"
 export const ENSURE_SUBTITLES_RESPONSE_TYPE = "READ_FROG_ENSURE_SUBTITLES_DONE"
 export const TURN_OFF_SUBTITLES_REQUEST_TYPE = "READ_FROG_TURN_OFF_SUBTITLES"
 export const TURN_OFF_SUBTITLES_RESPONSE_TYPE = "READ_FROG_TURN_OFF_SUBTITLES_DONE"
+// Sent by the page script unasked, each time the player picks a caption track.
+export const CAPTION_TRACK_PICKED_TYPE = "READ_FROG_CAPTION_TRACK_PICKED"
 export const POST_MESSAGE_TIMEOUT_MS = 6000
 
 // TextTrack mechanism

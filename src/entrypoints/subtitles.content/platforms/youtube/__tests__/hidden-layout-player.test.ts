@@ -21,7 +21,7 @@ vi.mock("@/entrypoints/subtitles.content/renderer/render-translate-button", () =
   renderSubtitlesTranslateButton: () => document.createElement("div"),
 }))
 
-type Layout = Exclude<YoutubeMode, "embed">
+type Layout = Exclude<YoutubeMode, "embed" | "phone">
 
 const VIDEO_ID = "aqz-KE-bpKQ"
 const LAYOUT_URLS: Record<Layout, string> = {

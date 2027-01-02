@@ -7,7 +7,7 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
-import { useCornerToastSurface } from "@/utils/content-runtime/corner-toasts"
+import { useCornerToastLayer, useCornerToastSurface } from "@/utils/content-runtime/corner-toasts"
 import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { AnnotationModePill } from "./annotation/mode-pill"
 import { AnnotationProvider } from "./annotation/provider"
@@ -50,10 +50,13 @@ export default function App({
   // that gets the toolbar; in a frame without it, the subtitles render the
   // corner toasts. A click on a toast in its overlay root keeps the toolbar open.
   useCornerToastSurface()
+  // At the top there: the layer can have a menu that comes up from the bottom.
+  const layer = useCornerToastLayer()
 
   return (
     <ToastProvider
-      portalProps={{ container: portalContainer }}
+      position={layer ? "top-center" : "bottom-right"}
+      portalProps={{ container: layer ?? portalContainer }}
       viewportProps={{
         // A phone's toast can be as wide as the window: it stands above the toolbar and annotation bar.
         className: `${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay} touch:data-[position*=bottom]:bottom-18`,

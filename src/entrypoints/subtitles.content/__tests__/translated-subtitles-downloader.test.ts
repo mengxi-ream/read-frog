@@ -4,6 +4,11 @@ import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
+import {
+  SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID,
+  SubtitlesProviderNeedsReselectError,
+} from "@/utils/subtitles/processor/translator"
 import {
   subtitlesStore,
   TranslatedDownloadPhase,
@@ -29,7 +34,8 @@ vi.mock("@/utils/config/storage", () => ({ getLocalConfig: mocks.getLocalConfig 
 vi.mock("@/utils/subtitles/processor/ai-segmentation", () => ({
   aiSegmentBlock: mocks.aiSegmentBlock,
 }))
-vi.mock("@/utils/subtitles/processor/translator", () => ({
+vi.mock("@/utils/subtitles/processor/translator", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/subtitles/processor/translator")>()),
   buildSubtitlesSummaryContextHash: () => "summary-hash",
   resolveSubtitlesProviderRef: mocks.resolveSubtitlesProviderRef,
   fetchSubtitlesSummary: mocks.fetchSubtitlesSummary,
@@ -279,6 +285,35 @@ describe("translatedSubtitlesDownloader", () => {
       type: "error",
       title: "subtitles.errors.translatedExportIncomplete",
     })
+    expect(status()).toEqual({ phase: TranslatedDownloadPhase.Idle, progress: null })
+  })
+
+  // The check before the download has shown one under this id, with a button to log in.
+  it("keeps a refusal of Built-in AI to one toast", async () => {
+    mocks.translateSubtitles.mockRejectedValue(
+      new HostedAiProviderUnavailableError(
+        { kind: "system", id: "read-frog-ai:gpt-6-luna", name: "GPT-6 Luna", model: "gpt-6-luna" },
+        "Log in to use this provider",
+      ),
+    )
+
+    await createDownloader(lines(1)).downloader.download()
+
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith({
+      id: SUBTITLES_HOSTED_UNAVAILABLE_TOAST_ID,
+      type: "error",
+      title: "Log in to use this provider",
+    })
+  })
+
+  it("adds no toast of its own for a provider that is gone", async () => {
+    mocks.translateSubtitles.mockRejectedValue(
+      new SubtitlesProviderNeedsReselectError("Provider is off"),
+    )
+
+    await createDownloader(lines(1)).downloader.download()
+
+    expect(mocks.toastAdd).not.toHaveBeenCalled()
     expect(status()).toEqual({ phase: TranslatedDownloadPhase.Idle, progress: null })
   })
 

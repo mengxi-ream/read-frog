@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
+  CAPTION_TRACK_PICKED_TYPE,
   ENSURE_SUBTITLES_REQUEST_TYPE,
   PLAYER_DATA_REQUEST_TYPE,
   PLAYER_RESPONSE_PENDING_ERROR,
@@ -153,6 +154,48 @@ describe("injectPlayerApi player lookup", () => {
 
     expect(main.toggleSubtitles).toHaveBeenCalledTimes(1)
     expect(preview.toggleSubtitles).not.toHaveBeenCalled()
+  })
+
+  describe("the phone site's player, which has no CC button", () => {
+    function phonePlayer() {
+      const player = Object.assign(
+        addPlayer({ id: "movie_player", mode: "playing-mode", videoId: "SfcUVFzKRBY" }),
+        {
+          loadModule: vi.fn<(module: string) => void>(),
+          getOption: vi.fn<() => unknown>(() => ({})),
+        },
+      )
+      player.querySelector(".ytp-subtitles-button")!.remove()
+      return player
+    }
+
+    // `toggleSubtitles` would show YouTube's captions to a reader who has them off.
+    it("loads the captions' module for its token, and leaves the captions off", () => {
+      const player = phonePlayer()
+
+      const reply = ask({ type: ENSURE_SUBTITLES_REQUEST_TYPE, videoId: "SfcUVFzKRBY" })
+
+      expect(player.loadModule).toHaveBeenCalledExactlyOnceWith("captions")
+      expect(player.toggleSubtitles).not.toHaveBeenCalled()
+      expect(reply).toMatchObject({ turnedOn: false })
+    })
+
+    it("says once that a caption track was picked, and nothing when captions go off", () => {
+      const player = phonePlayer()
+      ask({ type: PLAYER_DATA_REQUEST_TYPE, expectedVideoId: "SfcUVFzKRBY" })
+      ask({ type: PLAYER_DATA_REQUEST_TYPE, expectedVideoId: "SfcUVFzKRBY" })
+      const postMessage = vi.spyOn(window, "postMessage").mockImplementation(() => {})
+
+      player.dispatchEvent(new Event("captionschanged"))
+      expect(postMessage).not.toHaveBeenCalled()
+
+      player.getOption.mockReturnValue({ languageCode: "fr" })
+      player.dispatchEvent(new Event("captionschanged"))
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+        { type: CAPTION_TRACK_PICKED_TYPE },
+        window.location.origin,
+      )
+    })
   })
 
   // Chat's transcript reader turns captions on only to be given them, and off again after.

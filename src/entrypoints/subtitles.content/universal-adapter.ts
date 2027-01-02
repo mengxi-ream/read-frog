@@ -49,6 +49,10 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     return this.config.containerShrinkRatio
   }
 
+  get phonePlayer() {
+    return this.config.phonePlayer
+  }
+
   get supportsSidebar() {
     return this.config.supportsSidebar ?? false
   }
@@ -82,6 +86,11 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
         this.adWatch.setupAdObserver()
         await this.startRequests.tryAutoStartSubtitles()
       },
+      isOtherVideo: () => this.navigation.videoIdChanged,
+      onVideoReplaced: () => {
+        this.session.translationCoordinator?.followVideo()
+        this.startRequests.followVideo()
+      },
     })
     this.nativeCaptions = new NativeCaptions(context)
     this.sourceCache = new SourceSubtitlesCache(context)
@@ -113,6 +122,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
         this.player.subtitlesScheduler?.resyncFromVideo()
         this.session.translationCoordinator?.requestTick()
         this.starter.runRetryAfterAd()
+        this.subtitlesSwitch.runTrackCheckAfterAd()
       },
     })
     this.navigation = new NavigationWatch({

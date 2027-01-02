@@ -8,7 +8,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { HOVER_PAUSE_DELAY_MS } from "@/utils/constants/subtitles"
 import { subtitlesStore } from "../../atoms"
 import { SubtitlesUIContext } from "../../ui/subtitles-ui-context"
-import { subtitlesHoveredAtom, wordLookupAtom } from "../atoms"
+import { subtitlesPointerAtom, wordLookupAtom } from "../atoms"
 import { useHoldPlayback } from "../use-hold-playback"
 
 vi.mock("@/utils/atoms/config", async () => {
@@ -57,8 +57,8 @@ function setPauseOnHover(pauseOnHover: boolean) {
   })
 }
 
-function hover(hovered: boolean) {
-  act(() => subtitlesStore.set(subtitlesHoveredAtom, hovered))
+function hover(hovered: boolean, pointerType = "mouse") {
+  act(() => subtitlesStore.set(subtitlesPointerAtom, hovered ? pointerType : null))
 }
 
 function rest(ms = HOVER_PAUSE_DELAY_MS) {
@@ -121,6 +121,18 @@ describe("useHoldPlayback", () => {
     rest()
 
     expect(pause).not.toHaveBeenCalled()
+  })
+
+  it("does not pause under a finger, but still does for a lookup", () => {
+    const { video, pause } = createVideo(false)
+    renderHold(video)
+
+    hover(true, "touch")
+    rest()
+    expect(pause).not.toHaveBeenCalled()
+
+    lookUpWord(0)
+    expect(pause).toHaveBeenCalledOnce()
   })
 
   it("still pauses for a lookup with pause-on-hover off, and plays on close under the pointer", () => {

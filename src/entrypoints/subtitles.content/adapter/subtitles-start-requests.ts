@@ -64,22 +64,34 @@ export class SubtitlesStartRequests {
 
     if (!autoStart && !learningOpen) return
 
-    if (this.config.embedded) {
+    // These can wait for the reader to press play, and a phone's has no captions to give until then.
+    if (this.config.embedded || this.config.phonePlayer) {
       const video = this.getScheduler()?.getVideoElement()
       if (!video) return
 
       if (video.paused) {
         this.cancelFirstPlayStart()
         this.firstPlayStartAbortController = new AbortController()
-        video.addEventListener("playing", () => this.toggleSubtitlesWithSource(true, "auto"), {
-          once: true,
-          signal: this.firstPlayStartAbortController.signal,
-        })
+        video.addEventListener(
+          "playing",
+          () => {
+            this.firstPlayStartAbortController = null
+            this.toggleSubtitlesWithSource(true, "auto")
+          },
+          { once: true, signal: this.firstPlayStartAbortController.signal },
+        )
         return
       }
     }
 
     this.toggleSubtitlesWithSource(true, "auto")
+  }
+
+  /** The first play it waits for comes from the element that took the video's place. */
+  followVideo() {
+    if (!this.firstPlayStartAbortController) return
+    this.cancelFirstPlayStart()
+    void this.tryAutoStartSubtitles()
   }
 
   // A choice the reader makes before the first play outranks the automatic start.

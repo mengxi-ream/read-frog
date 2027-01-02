@@ -1,8 +1,7 @@
-import { IconChevronLeft } from "@tabler/icons-react"
+import type { PanelContentProps } from "./panel-content"
 import { useAtomValue } from "jotai"
-import { Activity, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { Button } from "@/components/ui/base-ui/button"
 import { cn } from "@/utils/styles/utils"
 import { subtitlesTranslateButtonAtom } from "../../atoms"
 import { useSubtitlesUI } from "../subtitles-ui-context"
@@ -15,51 +14,19 @@ import {
   isMenuInControls,
   MENU_CONTROLS_GAP,
 } from "./menu-placement"
+import { PanelContent } from "./panel-content"
 
-type TransitionDirection = "back" | "forward"
-
-interface PanelShellProps {
-  children: React.ReactNode
+export interface PanelShellProps extends PanelContentProps {
   open: boolean
   onClose: () => void
-  header?: { title: string; onBack: () => void }
-  transition?: { key: string; direction: TransitionDirection }
 }
 
-function TransitionContent({
-  children,
-  direction,
-  transitionKey,
-}: {
-  children: React.ReactNode
-  direction: TransitionDirection
-  transitionKey: string
-}) {
-  return (
-    <div
-      key={transitionKey}
-      data-direction={direction}
-      className={cn(
-        "animate-in duration-200 ease-out fade-in-0",
-        direction === "forward" ? "slide-in-from-right-3" : "slide-in-from-left-3",
-      )}
-    >
-      {children}
-    </div>
-  )
-}
-
-function PanelContent({
-  children,
+function PanelBox({
   panelRef,
-  header,
-  transition,
   maxHeight,
-}: {
-  children: React.ReactNode
+  ...content
+}: PanelContentProps & {
   panelRef: React.RefObject<HTMLDivElement | null>
-  header?: PanelShellProps["header"]
-  transition?: PanelShellProps["transition"]
   maxHeight?: string
 }) {
   return (
@@ -69,32 +36,7 @@ function PanelContent({
       className="pointer-events-auto relative isolate z-40 flex w-[min(17rem,calc(100cqw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md backdrop-blur-2xl"
       style={{ maxHeight }}
     >
-      <Activity mode={header ? "visible" : "hidden"}>
-        <div className="flex items-center gap-2 border-b border-border px-2 py-1.5">
-          <Button
-            type="button"
-            variant="ghost-secondary"
-            size="icon-sm"
-            aria-label="Back to subtitles menu"
-            onClick={header?.onBack}
-            className="rounded-full"
-          >
-            <IconChevronLeft className="size-4" />
-          </Button>
-
-          <div className="min-w-0 truncate text-xs font-medium">{header?.title}</div>
-        </div>
-      </Activity>
-
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {transition ? (
-          <TransitionContent direction={transition.direction} transitionKey={transition.key}>
-            {children}
-          </TransitionContent>
-        ) : (
-          children
-        )}
-      </div>
+      <PanelContent {...content} />
     </div>
   )
 }
@@ -208,14 +150,14 @@ export function PanelShell({ children, open, onClose, header, transition }: Pane
         }}
         hidden={!open}
       >
-        <PanelContent
+        <PanelBox
           panelRef={panelRef}
           header={header}
           transition={transition}
           maxHeight={`calc(100cqh - ${offset}px - 1rem)`}
         >
           {children}
-        </PanelContent>
+        </PanelBox>
       </div>
     </div>
   )

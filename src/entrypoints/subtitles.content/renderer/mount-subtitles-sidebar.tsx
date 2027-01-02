@@ -13,6 +13,7 @@ import {
 } from "@/utils/react-shadow-host/create-shadow-host"
 import { SubtitlesSidebar } from "../ui/subtitles-sidebar"
 import { SubtitlesProviders } from "../ui/subtitles-ui-context"
+import { followFullscreen } from "./follow-fullscreen"
 
 const HOST_STYLE = `
   position: fixed;
@@ -24,21 +25,6 @@ const HOST_STYLE = `
   pointer-events: none;
   z-index: 2147483000;
 `
-
-/**
- * Fullscreen renders only the fullscreen element's subtree, so the host has to
- * follow it in and out; anywhere else it lives on <body>, where the host page's
- * SPA re-renders cannot detach it.
- */
-function followFullscreen(shadowHost: HTMLElement): () => void {
-  const reparent = () => {
-    const parent = document.fullscreenElement ?? document.body
-    if (shadowHost.parentElement !== parent) parent.appendChild(shadowHost)
-  }
-  reparent()
-  document.addEventListener("fullscreenchange", reparent)
-  return () => document.removeEventListener("fullscreenchange", reparent)
-}
 
 // Tracked by reference: the host moves with fullscreen, and a detached one has no id lookup.
 let mountedSidebar: { host: HTMLElement; stopFollowing: () => void } | null = null

@@ -27,12 +27,19 @@ function DownloadLink({ onNavigate }: { onNavigate: NavigateToSubpage }) {
   )
 }
 
-export function MainMenu({ onNavigate }: { onNavigate: NavigateToSubpage }) {
+export function MainMenu({
+  onNavigate,
+  onToggled,
+}: {
+  onNavigate: NavigateToSubpage
+  /** Called once the switch has turned the subtitles on or off. */
+  onToggled?: () => void
+}) {
   return (
     <div className="p-1">
       <div className="space-y-0.5">
         <RequestAiSubtitlesItem />
-        <SubtitlesToggle />
+        <SubtitlesToggle onToggled={onToggled} />
         <DownloadLink onNavigate={onNavigate} />
         <SubtitlesSidebarItem />
         <SubpageLink

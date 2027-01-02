@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   resolveSubtitlesProvider: vi.fn<(...args: any[]) => any>(),
   showSubtitlesErrorToast: vi.fn<(...args: any[]) => any>(),
   showAiSubtitlesWallToast: vi.fn<(...args: any[]) => any>(),
+  showAiSubtitlesPlayerToast: vi.fn<(...args: any[]) => any>(),
   waitForElement: vi.fn<(...args: any[]) => any>(),
   addToast: vi.fn<(...args: any[]) => any>(),
   removeReactShadowHost: vi.fn<(...args: any[]) => any>(),
@@ -54,6 +55,7 @@ vi.mock("@/utils/react-shadow-host/create-shadow-host", () => ({
 vi.mock("@/utils/subtitles/toast", () => ({
   showSubtitlesErrorToast: mocks.showSubtitlesErrorToast,
   showAiSubtitlesWallToast: mocks.showAiSubtitlesWallToast,
+  showAiSubtitlesPlayerToast: mocks.showAiSubtitlesPlayerToast,
 }))
 
 vi.mock("@/utils/subtitles/ai/access-guard", () => ({
@@ -147,6 +149,12 @@ function attachStartableScheduler(adapter: UniversalVideoAdapter) {
   })
 }
 
+function setAdPlaying(adapter: UniversalVideoAdapter, playing: boolean) {
+  ;(adapter as any).config.isAdPlaying = () => playing
+  ;(adapter as any).adWatch.observedAdPlayer = {} as HTMLElement
+  ;(adapter as any).adWatch.syncAdPlayingState()
+}
+
 describe("universalVideoAdapter", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -158,6 +166,7 @@ describe("universalVideoAdapter", () => {
       title: "Test video",
       querySelector: vi.fn<(...args: any[]) => any>(() => null),
       getElementById: vi.fn<(...args: any[]) => any>(() => null),
+      addEventListener: vi.fn<(...args: any[]) => any>(),
     })
     mocks.getLocalConfig.mockResolvedValue({
       language: {},
@@ -234,12 +243,6 @@ describe("universalVideoAdapter", () => {
       vi.spyOn((adapter as any).nativeCaptions, "hideNativeSubtitles").mockImplementation(() => {})
       vi.spyOn((adapter as any).session, "processTranslatedSubtitles").mockResolvedValue(undefined)
       return scheduler
-    }
-
-    function setAdPlaying(adapter: UniversalVideoAdapter, playing: boolean) {
-      ;(adapter as any).config.isAdPlaying = () => playing
-      ;(adapter as any).adWatch.observedAdPlayer = {} as HTMLElement
-      ;(adapter as any).adWatch.syncAdPlayingState()
     }
 
     const lookupFailure = () => new OverlaySubtitlesError("subtitles.errors.fetchSubTimeout")
@@ -707,6 +710,41 @@ describe("universalVideoAdapter", () => {
 
     expect(subtitlesFetcher.shouldUseSameTrack).not.toHaveBeenCalled()
     expect(subtitlesFetcher.fetch).not.toHaveBeenCalled()
+  })
+
+  describe("a caption track reported during an ad", () => {
+    it("is checked once, when the ad is over", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      attachScheduler(adapter, true)
+      subtitlesFetcher.shouldUseSameTrack.mockResolvedValue(true)
+      setAdPlaying(adapter, true)
+
+      // The ad's own track, then the video's again while the ad's class is still on the player.
+      await adapter.handleSourceTrackChanged()
+      await adapter.handleSourceTrackChanged()
+      expect(subtitlesFetcher.shouldUseSameTrack).not.toHaveBeenCalled()
+
+      setAdPlaying(adapter, false)
+      expect(subtitlesFetcher.shouldUseSameTrack).toHaveBeenCalledOnce()
+
+      setAdPlaying(adapter, true)
+      setAdPlaying(adapter, false)
+      expect(subtitlesFetcher.shouldUseSameTrack).toHaveBeenCalledOnce()
+    })
+
+    it("is not checked for a video the reader has gone to since", async () => {
+      const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+      attachScheduler(adapter, true)
+      setAdPlaying(adapter, true)
+      await adapter.handleSourceTrackChanged()
+
+      ;(adapter as any).resetForNavigation()
+      attachScheduler(adapter, true)
+      setAdPlaying(adapter, true)
+      setAdPlaying(adapter, false)
+
+      expect(subtitlesFetcher.shouldUseSameTrack).not.toHaveBeenCalled()
+    })
   })
 
   describe("a track check while a start is still loading", () => {
@@ -1255,6 +1293,24 @@ describe("universalVideoAdapter", () => {
       "subtitles.errors.aiSubscriptionRequired",
       action,
     )
+  })
+
+  it("keeps the AI wall off a phone's menu, which is closing by then", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([])
+    ;(adapter as any).config.phonePlayer = { controlsLayer: "#controls", minFontSize: 14 }
+    ;(adapter as any).subtitlesSwitch.source = SUBTITLES_SOURCE.AI
+    subtitlesFetcher.fetch.mockRejectedValue(
+      new OverlaySubtitlesError("subtitles.errors.aiServiceUnavailable"),
+    )
+    attachScheduler(adapter, true)
+
+    await expect((adapter as any).starter.startTranslation()).resolves.toBe(false)
+
+    expect(mocks.showAiSubtitlesPlayerToast).toHaveBeenCalledExactlyOnceWith(
+      "subtitles.errors.aiServiceUnavailable",
+      undefined,
+    )
+    expect(mocks.showAiSubtitlesWallToast).not.toHaveBeenCalled()
   })
 
   it("raises a toast without an action when the error carries none", async () => {

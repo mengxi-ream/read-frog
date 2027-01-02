@@ -55,6 +55,14 @@ export class SubtitlesScheduler {
     this.attachListeners()
   }
 
+  /** The player put another element in the video's place: it has the clock now. */
+  followVideo(video: HTMLVideoElement) {
+    this.detachListeners()
+    this.videoElement = video
+    this.attachListeners()
+    this.updateSubtitles(video.currentTime)
+  }
+
   start() {
     this.active = true
     // Sync immediately: timeupdate may not fire while paused / mid-video.

@@ -5,7 +5,7 @@ import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { subtitlesPositionAtom } from "../../atoms"
-import { subtitlesHoveredAtom } from "../../learning/atoms"
+import { subtitlesPointerAtom } from "../../learning/atoms"
 import { SubtitlesUIContext } from "../subtitles-ui-context"
 import { useVerticalDrag } from "../use-vertical-drag"
 
@@ -45,10 +45,10 @@ vi.mock("../use-controls-visible", async () => {
 })
 
 function SubtitlesBox() {
-  const { refs, positionStyle } = useVerticalDrag()
+  const { refs, windowStyle, positionStyle } = useVerticalDrag()
   return (
     // oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here
-    <div ref={refs.window}>
+    <div ref={refs.window} style={{ fontSize: windowStyle.fontSize }}>
       {/* oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here */}
       <div ref={refs.container} data-testid="box" style={positionStyle}>
         {/* oxlint-disable-next-line react/refs -- the ref object is handed to the ref prop; nothing reads .current here */}
@@ -81,7 +81,10 @@ function savedPosition(store: ReturnType<typeof createStore>) {
 }
 
 /** Mounts the box the way the subtitles do: in a shadow root whose host sits in the player. */
-function renderBox(store: ReturnType<typeof createStore>) {
+function renderBox(
+  store: ReturnType<typeof createStore>,
+  ui: Partial<React.ContextType<typeof SubtitlesUIContext>> = {},
+) {
   const player = document.createElement("div")
   player.getBoundingClientRect = () =>
     ({ top: 0, left: 0, right: 800, bottom: 500, width: 800, height: 500 }) as DOMRect
@@ -93,7 +96,7 @@ function renderBox(store: ReturnType<typeof createStore>) {
 
   render(
     <Provider store={store}>
-      <SubtitlesUIContext value={{} as React.ContextType<typeof SubtitlesUIContext>}>
+      <SubtitlesUIContext value={ui as React.ContextType<typeof SubtitlesUIContext>}>
         <SubtitlesBox />
       </SubtitlesUIContext>
     </Provider>,
@@ -141,12 +144,12 @@ describe("useVerticalDrag", () => {
       act(() => controls.setVisible(false))
 
       act(() => {
-        store.set(subtitlesHoveredAtom, true)
+        store.set(subtitlesPointerAtom, "mouse")
         controls.setVisible(true)
       })
       expect(box.style.bottom).toBe("10%")
 
-      act(() => store.set(subtitlesHoveredAtom, false))
+      act(() => store.set(subtitlesPointerAtom, null))
       expect(box.style.bottom).toBe("20%")
     })
 
@@ -232,6 +235,64 @@ describe("useVerticalDrag", () => {
       act(() => controls.setVisible(false))
       expect(box.style.bottom).toBe("0%")
       expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 0 })
+    })
+  })
+
+  describe("in a phone's low player", () => {
+    const phone = (minFontSize = 14) => ({
+      phonePlayer: { controlsLayer: "#controls", minFontSize },
+    })
+
+    it("rises only as far as the controls reach", () => {
+      const low = renderBox(createBoxStore({ position: { anchor: "bottom", percent: 4 } }), phone())
+      expect(low.style.bottom).toBe("10%")
+
+      const clear = renderBox(
+        createBoxStore({ position: { anchor: "bottom", percent: 30 } }),
+        phone(),
+      )
+      expect(clear.style.bottom).toBe("30%")
+    })
+
+    it("drags from where the controls have it, and keeps the saved place if it is not moved", () => {
+      const store = createBoxStore({ position: { anchor: "bottom", percent: 4 } })
+      const box = renderBox(store, phone())
+      const handle = lowBoxHandle(box)
+
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 350)
+      pointer(handle, "pointerup", 350)
+      expect(box.style.bottom).toBe("10%")
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 4 })
+
+      // Up 50px (10%) from the controls' 10%, not from the 4% saved.
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 250)
+      pointer(handle, "pointerup", 250)
+      expect(box.style.bottom).toBe("20%")
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 20 })
+    })
+
+    it("stays under the finger as it crosses the middle with the controls up", () => {
+      const store = createBoxStore({ position: { anchor: "top", percent: 40 } })
+      const box = renderBox(store, phone())
+      const handle = lowBoxHandle(box)
+
+      // The box's bottom edge is at 440px of 500.
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 300)
+      expect(box.style.bottom).toBe("12%")
+      pointer(handle, "pointermove", 250)
+      expect(box.style.bottom).toBe("22%")
+    })
+
+    // 3% of the test player's 500px is 15px.
+    it.each([
+      [14, "15px"],
+      [18, "18px"],
+    ])("keeps the text at %ipx or more", (minFontSize, fontSize) => {
+      const box = renderBox(createBoxStore(), phone(minFontSize))
+      expect(box.parentElement!.style.fontSize).toBe(fontSize)
     })
   })
 })

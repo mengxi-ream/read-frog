@@ -15,6 +15,7 @@ import { subtitlesPositionAtom } from "../atoms"
 import { useSubtitlesUI } from "../ui/subtitles-ui-context"
 import { lookUpAtom, wordLookupAtom } from "./atoms"
 import { useHoldPlayback } from "./use-hold-playback"
+import { useRoomBelowPlayer } from "./use-room-below-player"
 import { useTopLayerPortalContainer } from "./use-top-layer-portal-container"
 
 /**
@@ -84,6 +85,7 @@ export function WordLookupCard() {
   const open = lookup !== null
   const active = open || isSaveToNotebaseDialogOpen
   const container = useTopLayerPortalContainer(active)
+  const roomBelowPlayer = useRoomBelowPlayer()
 
   useHoldPlayback()
 
@@ -108,7 +110,11 @@ export function WordLookupCard() {
           }}
           disablePointerDismissal={isSaveToNotebaseDialogOpen}
         >
-          <SelectionPopover.Content key={placement.mountKey} container={container}>
+          <SelectionPopover.Content
+            key={placement.mountKey}
+            container={container}
+            maxHeight={roomBelowPlayer}
+          >
             <CustomActionPanel.Root>
               <CustomActionPanel.Header />
               <CustomActionPanel.Body />

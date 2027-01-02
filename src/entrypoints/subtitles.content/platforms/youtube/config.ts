@@ -4,12 +4,14 @@ import {
   YOUTUBE_NATIVE_SUBTITLES_CLASS,
   YOUTUBE_NAVIGATE_FINISH_EVENT,
   YOUTUBE_NAVIGATE_START_EVENT,
+  YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT,
+  YOUTUBE_PHONE_NAVIGATE_START_EVENT,
 } from "@/utils/constants/subtitles"
 import { resolveAiSubtitlesContext } from "@/utils/subtitles/ai/ai-subtitles-context"
 import { requestPlayerData } from "@/utils/subtitles/fetchers/youtube"
 import { getYoutubeVideoId } from "@/utils/subtitles/video-id"
 
-export type YoutubeMode = "watch" | "embed" | "shorts"
+export type YoutubeMode = "watch" | "embed" | "shorts" | "phone"
 
 interface YoutubeConfigOptions {
   mode?: YoutubeMode
@@ -24,6 +26,8 @@ const SHORTS_ACTIVE_PLAYER = "#reel-overlay-container .html5-video-player"
 // The watch page's player, and the only one in an embed.
 const WATCH_PLAYER = "#movie_player.html5-video-player"
 const ABOVE_PLAYER_CHROME_BELOW_PLAYER_MENUS = 60
+// The phone player has the time at 2 and the play buttons at 6.
+const ABOVE_TIME_BELOW_PLAY_BUTTONS = 3
 
 /**
  * The video in a layout's own player. YouTube keeps the player of a layout it has left hidden in
@@ -159,14 +163,38 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     isLiveContent: isYoutubeLiveContent,
     isPrivateVideo: isYoutubePrivateVideo,
   },
-}
 
-/** The phone site's player has none of the desktop controls the button goes in. */
-function withoutControlsBar(config: PlatformConfig): PlatformConfig {
-  return { ...config, selectors: { ...config.selectors, controlsBar: undefined } }
+  phone: {
+    platform: "youtube",
+    phonePlayer: { controlsLayer: "#player-control-container", minFontSize: 14 },
+    subtitlesZIndex: ABOVE_TIME_BELOW_PLAY_BUTTONS,
+    // No controls bar: the row the button goes in comes and goes, see phone-translate-button.ts.
+    selectors: {
+      video: videoInPlayer(WATCH_PLAYER),
+      playerContainer: WATCH_PLAYER,
+      nativeSubtitles: YOUTUBE_NATIVE_SUBTITLES_CLASS,
+    },
+    events: {
+      navigateStart: YOUTUBE_PHONE_NAVIGATE_START_EVENT,
+      navigateFinish: YOUTUBE_PHONE_NAVIGATE_FINISH_EVENT,
+    },
+    controls: {
+      measureHeight: (container) => {
+        const timeRow = container.querySelector(".player-controls-bottom")
+        if (!timeRow) return DEFAULT_CONTROLS_HEIGHT
+        return container.getBoundingClientRect().bottom - timeRow.getBoundingClientRect().top
+      },
+      checkVisibility: (container) =>
+        container.querySelector("#player-control-overlay.fadein") !== null,
+    },
+    getVideoId: getYoutubeVideoId,
+    createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
+    isAdPlaying: isYoutubeAdPlaying,
+    isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
+  },
 }
 
 export function getYoutubeConfig({ mode = "watch" }: YoutubeConfigOptions = {}): PlatformConfig {
-  const config = YOUTUBE_MODE_CONFIGS[mode]
-  return globalThis.location?.hostname === "m.youtube.com" ? withoutControlsBar(config) : config
+  return YOUTUBE_MODE_CONFIGS[mode]
 }

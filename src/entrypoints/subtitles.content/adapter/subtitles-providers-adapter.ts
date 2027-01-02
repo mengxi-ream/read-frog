@@ -1,4 +1,4 @@
-import type { ControlsConfig } from "@/entrypoints/subtitles.content/platforms"
+import type { ControlsConfig, PhonePlayerConfig } from "@/entrypoints/subtitles.content/platforms"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 
@@ -7,6 +7,7 @@ export interface SubtitlesProvidersAdapter {
   readonly platform: SubtitlesPlatform
   readonly embedded: boolean | undefined
   readonly containerShrinkRatio: ((container: HTMLElement) => number | null) | undefined
+  readonly phonePlayer: PhonePlayerConfig | undefined
   readonly supportsAiSubtitles: boolean
   getControlsConfig: () => ControlsConfig | undefined
   readonly supportsSidebar: boolean

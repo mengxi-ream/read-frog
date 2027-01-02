@@ -48,12 +48,18 @@ function createSchedulerStub(video: HTMLVideoElement) {
   }
 }
 
-async function setUpPausedEmbeddedVideo({ translationStarts = true, isLive = false } = {}) {
+const PHONE_PLAYER = { controlsLayer: "#controls", minFontSize: 14 }
+
+async function setUpPausedEmbeddedVideo({
+  translationStarts = true,
+  isLive = false,
+  onPhoneSite = false,
+} = {}) {
   mocks.getLocalConfig.mockResolvedValue({ videoSubtitles: { platforms: { youtube: "auto" } } })
   const adapter = new UniversalVideoAdapter({
     config: {
       platform: "youtube",
-      embedded: true,
+      ...(onPhoneSite ? { phonePlayer: PHONE_PLAYER } : { embedded: true }),
       selectors: { video: "video", playerContainer: ".player" },
       events: {},
       isLiveContent: () => Promise.resolve(isLive),
@@ -91,6 +97,15 @@ describe("universalVideoAdapter before the first play of an embedded video", () 
     play()
     play()
 
+    expect(switchedSources()).toEqual([SUBTITLES_SOURCE.NATIVE])
+  })
+
+  // Its browser can leave the first play to the reader, and YouTube has no captions until then.
+  it("waits for the first play on a phone's player too", async () => {
+    const { play, switchedSources } = await setUpPausedEmbeddedVideo({ onPhoneSite: true })
+    expect(switchedSources()).toEqual([])
+
+    play()
     expect(switchedSources()).toEqual([SUBTITLES_SOURCE.NATIVE])
   })
 

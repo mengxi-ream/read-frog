@@ -13,20 +13,37 @@ import { SubtitlesScheduler } from "../subtitles-scheduler"
 type PlayerAttachmentDeps = Pick<AdapterContext, "config" | "lifecycle"> & {
   adapter: SubtitlesProvidersAdapter
   onPlayerReady: () => Promise<void>
+  isOtherVideo: () => boolean
+  onVideoReplaced: () => void
 }
+
+/** Between them, one comes from any element that has the video, playing or paused. */
+const VIDEO_IN_USE_EVENTS = ["loadeddata", "timeupdate"] as const
 
 export class PlayerAttachment {
   private readonly config: PlayerAttachmentDeps["config"]
   private readonly lifecycle: PlayerAttachmentDeps["lifecycle"]
   private readonly adapter: PlayerAttachmentDeps["adapter"]
   private readonly onPlayerReady: PlayerAttachmentDeps["onPlayerReady"]
+  private readonly isOtherVideo: PlayerAttachmentDeps["isOtherVideo"]
+  private readonly onVideoReplaced: PlayerAttachmentDeps["onVideoReplaced"]
   subtitlesScheduler: SubtitlesScheduler | null = null
+  private videoWatch: AbortController | null = null
 
-  constructor({ config, lifecycle, adapter, onPlayerReady }: PlayerAttachmentDeps) {
+  constructor({
+    config,
+    lifecycle,
+    adapter,
+    onPlayerReady,
+    isOtherVideo,
+    onVideoReplaced,
+  }: PlayerAttachmentDeps) {
     this.config = config
     this.lifecycle = lifecycle
     this.adapter = adapter
     this.onPlayerReady = onPlayerReady
+    this.isOtherVideo = isOtherVideo
+    this.onVideoReplaced = onVideoReplaced
   }
 
   async restorePosition() {
@@ -38,6 +55,8 @@ export class PlayerAttachment {
   }
 
   destroyScheduler() {
+    this.videoWatch?.abort()
+    this.videoWatch = null
     this.subtitlesScheduler?.reset()
     this.subtitlesScheduler?.stop()
     this.subtitlesScheduler = null
@@ -60,6 +79,30 @@ export class PlayerAttachment {
     this.subtitlesScheduler = new SubtitlesScheduler({ videoElement: video })
     this.subtitlesScheduler.start()
     this.subtitlesScheduler.hide()
+    this.videoWatch = new AbortController()
+    for (const type of VIDEO_IN_USE_EVENTS) {
+      document.addEventListener(type, this.followReplacedVideo, {
+        capture: true,
+        signal: this.videoWatch.signal,
+      })
+    }
+  }
+
+  /**
+   * A player can throw its video element away for a new one without a navigation: YouTube's phone
+   * site does as playback starts, where the browser blocked autoplay. The old one never ticks
+   * again, so subtitles that kept to it would stay blank.
+   */
+  private readonly followReplacedVideo = ({ target }: Event) => {
+    const scheduler = this.subtitlesScheduler
+    if (!scheduler || scheduler.getVideoElement().isConnected) return
+    if (!(target instanceof HTMLVideoElement) || !target.matches(this.config.selectors.video)) {
+      return
+    }
+    // The next video's: the change of video sets up anew for it.
+    if (this.isOtherVideo()) return
+    scheduler.followVideo(target)
+    this.onVideoReplaced()
   }
 
   async attachPlayer() {

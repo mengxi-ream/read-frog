@@ -10,8 +10,8 @@ import { displaySubtitleAtom, sourceLanguageAtom } from "../atoms"
 /** The word being looked up, by its place in the cue's tokens. The only lookup state. */
 export const wordLookupAtom = atom<{ cueStart: number; index: number } | null>(null)
 
-/** Whether the pointer is over the subtitles. */
-export const subtitlesHoveredAtom = atom(false)
+/** The kind of pointer on the subtitles, as `PointerEvent.pointerType` names it; null with none. */
+export const subtitlesPointerAtom = atom<string | null>(null)
 
 /**
  * Whether the subtitles hold still, while the pointer is on them or a lookup is
@@ -19,7 +19,7 @@ export const subtitlesHoveredAtom = atom(false)
  * `useHoldPlayback`, which also weighs the pause-on-hover setting.
  */
 export const subtitlesHeldAtom = atom(
-  (get) => get(subtitlesHoveredAtom) || get(wordLookupAtom) !== null,
+  (get) => get(subtitlesPointerAtom) !== null || get(wordLookupAtom) !== null,
 )
 
 /** The cue on screen, cut into words and the text between them. */

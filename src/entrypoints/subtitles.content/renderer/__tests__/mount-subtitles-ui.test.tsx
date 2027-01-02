@@ -2,6 +2,7 @@
 import type { SubtitlesProvidersAdapter } from "../../adapter/subtitles-providers-adapter"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { READ_FROG_SUBTITLES_UI_HOST_ID } from "@/utils/constants/subtitles"
+import { noSubtitlesPromptAtom, subtitlesStore } from "../../atoms"
 import { mountSubtitlesUI, unmountSubtitlesUI } from "../mount-subtitles-ui"
 
 vi.mock("../../ui/subtitles-container", () => ({ SubtitlesContainer: () => null }))
@@ -36,6 +37,7 @@ function hosts() {
 describe("mountSubtitlesUI", () => {
   afterEach(() => {
     unmountSubtitlesUI()
+    Reflect.deleteProperty(document, "fullscreenElement")
     document.body.innerHTML = ""
   })
 
@@ -77,5 +79,47 @@ describe("mountSubtitlesUI", () => {
     expect(oldHost?.isConnected).toBe(false)
     expect(hosts()).toHaveLength(1)
     expect(hosts()[0]?.parentElement).toBe(newPlayer)
+  })
+
+  it("goes over a phone player's controls layer, and lower while the controls show", async () => {
+    const page = addPlayer("page")
+    page.innerHTML = `<div id="player"></div><div id="controls"><div class="overlay"></div></div>`
+    const controlsLayer = page.querySelector("#controls")!
+    const isShown = () => !!page.querySelector(".overlay.fadein")
+
+    await mountSubtitlesUI({
+      adapter,
+      config: {
+        selectors: { video: "video", playerContainer: "#player" },
+        phonePlayer: { controlsLayer: "#controls", minFontSize: 14 },
+        subtitlesZIndex: 3,
+        controls: { measureHeight: () => 0, checkVisibility: isShown },
+      },
+    })
+    const host = hosts()[0] as HTMLElement
+    expect(host.nextElementSibling).toBe(controlsLayer)
+    expect(host.style.zIndex).toBe("3")
+
+    // Drawn anew for the next video, not only shown and hidden.
+    controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
+    controlsLayer.querySelector(".overlay")!.classList.remove("fadein")
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("3"))
+
+    // A paused video keeps its controls up, and the prompt has a button to press.
+    controlsLayer.querySelector(".overlay")!.classList.add("fadein")
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
+    subtitlesStore.set(noSubtitlesPromptAtom, document.createElement("div"))
+    expect(host.style.zIndex).toBe("3")
+    subtitlesStore.set(noSubtitlesPromptAtom, null)
+    expect(host.style.zIndex).toBe("1")
+
+    // In full screen 1 would cover the controls. YouTube draws them anew on the way in and out.
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: page })
+    controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("0"))
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null })
+    controlsLayer.innerHTML = `<div class="overlay fadein"></div>`
+    await vi.waitFor(() => expect(host.style.zIndex).toBe("1"))
   })
 })
