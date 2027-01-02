@@ -5,8 +5,6 @@ import { columnCells, lineTokens } from "../manga/typeset"
 // box, angle, alignment and the height of its lines. The numbers are those the tests of picture
 // translation were judged with.
 
-/** Nothing smaller than this many of the window's pixels is written: it couldn't be read. */
-export const MIN_READABLE_PX = 10
 const SIZE_OF_LINE = 0.9
 const LINE_STEP = 1.22
 const COLUMN_CELL_STEP = 1.06
@@ -44,8 +42,6 @@ type Lines = Pick<
 > & { lineHeight: number; text: string }
 
 export interface TypesetOptions {
-  /** The window's pixels one of the picture's is shown at. */
-  scale: number
   rtl: boolean
   /** Whether what was set in columns stays in columns. */
   columns: boolean
@@ -70,17 +66,6 @@ function lineHeights(texts: readonly ImageText[]): Map<number, number> {
   )
 }
 
-/**
- * The sizes to try, from the original's down to the smallest that can be read; none where the
- * original's own is well under that.
- */
-function* sizesFrom(largest: number, lineHeight: number, scale: number, step: number) {
-  const smallest = MIN_READABLE_PX / scale
-  if (smallest > lineHeight * 1.1) return
-  for (let size = Math.max(largest, smallest); size > smallest; size *= step) yield size
-  yield smallest
-}
-
 /** Fills lines without cutting a word: one too wide for a line stands alone on it. */
 function wrap(tokens: string[], width: number, widthOf: (text: string) => number): string[] {
   const lines: string[] = []
@@ -97,7 +82,7 @@ function wrap(tokens: string[], width: number, widthOf: (text: string) => number
   return lines
 }
 
-function setInLines(passage: Lines, { scale, rtl, measure }: TypesetOptions): TextLayout | null {
+function setInLines(passage: Lines, { rtl, measure }: TypesetOptions): TextLayout {
   const { width, height, lineCount, lineHeight, roomLeft, roomRight, weight, text } = passage
   const align = passage.align === "center" ? "center" : rtl ? "right" : passage.align
   const past =
@@ -106,7 +91,8 @@ function setInLines(passage: Lines, { scale, rtl, measure }: TypesetOptions): Te
   const available = isLabel ? width + past : width * 1.03
   const largest = lineHeight * SIZE_OF_LINE
   const tokens = lineTokens(text)
-  for (const size of sizesFrom(largest, lineHeight, scale, 0.95)) {
+  // No text is too long for this to end: small enough, all of it is on one line.
+  for (let size = largest; ; size *= 0.95) {
     const widthOf = (part: string) => measure(part, weight) * size
     const whole = isLabel && size > largest * SMALLEST_LABEL
     const lines = whole ? [text] : wrap(tokens, available, widthOf)
@@ -131,18 +117,16 @@ function setInLines(passage: Lines, { scale, rtl, measure }: TypesetOptions): Te
       bounds: { left, right: left + longest, top, bottom: top + lines.length * step },
     }
   }
-  return null
 }
 
 function setInColumns(
   { width, height, lineCount, angle }: ImageText,
   lineHeight: number,
   text: string,
-  scale: number,
-): TextLayout | null {
+): TextLayout {
   const cells = columnCells(text)
   const largest = Math.min((width * 0.85) / lineCount, lineHeight * SIZE_OF_LINE)
-  for (const size of sizesFrom(largest, lineHeight, scale, 0.94)) {
+  for (let size = largest; ; size *= 0.94) {
     const perColumn = Math.floor(height / (size * COLUMN_CELL_STEP))
     if (perColumn < 1) continue
     const count = Math.ceil(cells.length / perColumn)
@@ -160,7 +144,6 @@ function setInColumns(
       bounds: { left: -across / 2, right: across / 2, top: -height / 2, bottom: height / 2 },
     }
   }
-  return null
 }
 
 /**
@@ -177,21 +160,21 @@ function columnsAsLines(text: ImageText): Lines {
 }
 
 /**
- * Lays every passage out for a picture shown at `scale`: null for one whose translation has no
- * room at a size that can be read.
+ * Lays every passage out: at its original's size, or where it has no room for that, at the largest
+ * size it has room for. What comes out too small to read is read by a click on it, in the list, or
+ * with the page zoomed in.
  */
 export function typesetTexts(
   texts: readonly ImageText[],
   options: TypesetOptions,
-): Map<number, TextLayout | null> {
+): Map<number, TextLayout> {
   const heights = lineHeights(texts)
   return new Map(
     texts.map((passage) => {
       const lineHeight = heights.get(passage.id)!
       const text = passage.text.replaceAll(/\s+/g, " ").trim()
-      if (!text) return [passage.id, null]
       if (passage.vertical && options.columns) {
-        return [passage.id, setInColumns(passage, lineHeight, text, options.scale)]
+        return [passage.id, setInColumns(passage, lineHeight, text)]
       }
       const lines = passage.vertical ? columnsAsLines(passage) : passage
       return [passage.id, setInLines({ ...lines, lineHeight, text }, options)]

@@ -17,7 +17,7 @@ function translateIn(html: string) {
   for (const thing of document.querySelectorAll(".over")) {
     places.set(thing, new DOMRect(120, 60, 80, 30))
   }
-  const overlay = new ImageOverlay(image, () => {})
+  const overlay = new ImageOverlay(image)
   overlay.setResult(REDRAWN)
   overlay.align(true)
   return overlay
@@ -135,7 +135,7 @@ it("is drawn for a <picture> that is in nothing but a shadow root", () => {
   root.innerHTML = `<picture><img></picture> and more`
   const image = root.querySelector("img")!
   places.set(image, new DOMRect(...PICTURE))
-  const overlay = new ImageOverlay(image, () => {})
+  const overlay = new ImageOverlay(image)
   overlay.setResult(REDRAWN)
   overlay.align(true)
   expect(drawing().parentElement).toBe(document.body)
