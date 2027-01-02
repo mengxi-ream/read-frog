@@ -8,6 +8,7 @@ import {
   createReactShadowHost,
   removeReactShadowHost,
 } from "@/utils/react-shadow-host/create-shadow-host"
+import { followCaptionedVideo, isOverVideoAtom } from "./page-frame"
 import { PageLiveCaption } from "./page-live-caption"
 
 // Written out in full: the browser gives a popover a border, a background and a centred,
@@ -15,7 +16,7 @@ import { PageLiveCaption } from "./page-live-caption"
 // without popovers.
 const LAYER_STYLE = `
   position: fixed;
-  inset: 0;
+  inset: 0 auto auto 0;
   width: 100%;
   height: 100%;
   max-width: none;
@@ -29,7 +30,7 @@ const LAYER_STYLE = `
   z-index: 2147483647;
 `
 
-let mounted: { layer: HTMLElement; host: HTMLElement } | null = null
+let mounted: { layer: HTMLElement; host: HTMLElement; stopFollowing: () => void } | null = null
 
 function isShown(layer: HTMLElement) {
   return layer.getBoundingClientRect().height > 0
@@ -93,14 +94,18 @@ export function mountPageLayer(): void {
   isolatePlayerEvents(host)
   layer.append(host)
 
-  mounted = { layer, host }
+  mounted = { layer, host, stopFollowing: () => {} }
   place()
+  mounted.stopFollowing = followCaptionedVideo(layer, (isOverVideo) =>
+    subtitlesStore.set(isOverVideoAtom, isOverVideo),
+  )
   document.addEventListener("fullscreenchange", place)
 }
 
 export function unmountPageLayer(): void {
   if (!mounted) return
   document.removeEventListener("fullscreenchange", place)
+  mounted.stopFollowing()
   removeReactShadowHost(mounted.host)
   mounted.layer.remove()
   mounted = null

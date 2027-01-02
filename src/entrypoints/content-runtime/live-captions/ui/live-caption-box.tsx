@@ -242,7 +242,7 @@ export function LiveCaptionBox() {
 
   return (
     <div
-      className={`${SUBTITLES_VIEW_CLASS} pointer-events-none flex w-full flex-col items-center gap-1.5 pb-3`}
+      className={`${SUBTITLES_VIEW_CLASS} rf-live-caption-view pointer-events-none flex w-full flex-col items-center gap-1.5 pb-3`}
     >
       {caption?.status && <LiveCaptionStatusPill status={caption.status} />}
       {caption?.end && <LiveCaptionEndCard end={caption.end} />}
