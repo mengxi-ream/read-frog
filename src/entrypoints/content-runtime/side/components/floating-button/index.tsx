@@ -169,6 +169,7 @@ export default function FloatingButton() {
   const stackRef = useRef<HTMLDivElement | null>(null)
   const translateButtonRef = useRef<HTMLButtonElement | null>(null)
   const pendingDragRef = useRef<PendingDragState | null>(null)
+  const isTapWithoutPointerRef = useRef(false)
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
   const isFloatingButtonLocked = floatingButton.locked
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
@@ -356,6 +357,16 @@ export default function FloatingButton() {
     togglePageTranslation()
   }
 
+  const handleTap = () => {
+    // By the tools, not the tab, which is out by itself to offer manga translation.
+    if (isPhone && !areToolsOut) {
+      setIsPulledOutByTap(true)
+      setIsHitAreaExpanded(true)
+      return
+    }
+    handleFloatingButtonClick()
+  }
+
   const startActiveDrag = () => {
     const pendingDrag = pendingDragRef.current
     if (!pendingDrag || pendingDrag.hasActiveDrag) return
@@ -372,6 +383,7 @@ export default function FloatingButton() {
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    isTapWithoutPointerRef.current = false
     if (e.pointerType === "mouse" && e.button !== 0) return
     // Held beside it, the page's text is to be selected.
     if (isPhone && !isUnderFinger(e.currentTarget, e.clientX, e.clientY)) return
@@ -466,15 +478,24 @@ export default function FloatingButton() {
     setDragPreviewPosition(null)
     setIsDraggingButton(false)
 
-    if (shouldTriggerClick) {
-      // By the tools, not the tab, which is out by itself to offer manga translation.
-      if (isPhone && !areToolsOut) {
-        setIsPulledOutByTap(true)
-        setIsHitAreaExpanded(true)
-        return
-      }
-      handleFloatingButtonClick()
-    }
+    if (shouldTriggerClick) handleTap()
+  }
+
+  // Comes after the pointerdown there should be for it: see `createFingersDown`. Such a finger can't
+  // drag the button either.
+  const handleTouchStart = ({
+    currentTarget,
+    changedTouches,
+  }: React.TouchEvent<HTMLDivElement>) => {
+    const { clientX, clientY } = changedTouches[0]!
+    isTapWithoutPointerRef.current =
+      pendingDragRef.current === null && isUnderFinger(currentTarget, clientX, clientY)
+  }
+
+  const handleClick = () => {
+    if (!isTapWithoutPointerRef.current) return
+    isTapWithoutPointerRef.current = false
+    handleTap()
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -687,6 +708,8 @@ export default function FloatingButton() {
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerCancel}
+              onTouchStart={isPhone ? handleTouchStart : undefined}
+              onClick={isPhone ? handleClick : undefined}
               // A long press is for dragging it, not for the browser's menu for pictures.
               onContextMenu={
                 isPhone

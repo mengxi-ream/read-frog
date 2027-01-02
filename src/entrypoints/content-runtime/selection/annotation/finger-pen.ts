@@ -2,6 +2,7 @@ import type { BlockSpan } from "./word-at-point"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { offsetsToRange } from "@/utils/annotate/text-offsets"
 import { closestInPath } from "@/utils/dom/closest-in-path"
+import { createFingersDown } from "@/utils/dom/fingers-down"
 import { findOverlayHost, isInOverlayHost } from "@/utils/dom/overlay-host"
 import { isUnderFinger } from "@/utils/dom/under-finger"
 import { PageHighlight } from "@/utils/page-highlight"
@@ -39,6 +40,9 @@ function join(a: BlockSpan, b: BlockSpan): BlockSpan {
  */
 export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () => void {
   const paint = new PageHighlight("read-frog-pen", "oklch(0.693 0.17 162.48 / 0.28)")
+  const countDown = createFingersDown()
+  /** The finger on the screen, where there is one only. */
+  let finger: number | null = null
   /** The word under the finger as it came down. */
   let first: BlockSpan | null = null
   /** From the hold on: what the finger has slid over. */
@@ -74,11 +78,18 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     "touchstart",
     (event) => {
       drop()
-      const touch = event.touches[0]
-      if (event.touches.length !== 1 || !touch) return
+      lifted = null
+      isMouse = false
+      finger = null
+      const [touch] = event.changedTouches
+      if (countDown(event) !== 1 || !touch) return
+      finger = touch.identifier
       const { clientX: x, clientY: y } = touch
+      // Now, as the button can move from under the finger once it lifts.
+      const host = findOverlayHost(event)
+      isBesideOurs = host !== undefined && !isUnderFinger(host, x, y)
       // Beside a button, ours or the page's, a hold is for the word.
-      const button = findOverlayHost(event) ?? closestInPath(event, CONTROLS)
+      const button = host ?? closestInPath(event, CONTROLS)
       if (button && isUnderFinger(button, x, y)) return
       first = wordAtPoint(x, y)
       // `selectstart` doesn't leave a shadow root, and Edge takes the finger away as it selects.
@@ -102,7 +113,7 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   document.addEventListener(
     "touchmove",
     (event) => {
-      const touch = event.touches[0]
+      const touch = Array.from(event.touches).find(({ identifier }) => identifier === finger)
       if (!drawn || !first || !touch) return
       event.preventDefault()
       const word = wordAtPoint(touch.clientX, touch.clientY, { nearest: true })
@@ -114,6 +125,9 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
   document.addEventListener(
     "touchend",
     (event) => {
+      countDown(event)
+      const [touch] = event.changedTouches
+      if (touch) lifted = { x: touch.clientX, y: touch.clientY }
       const span = drawn
       drop()
       if (!span) return
@@ -123,22 +137,18 @@ export function startFingerPen({ isAnnotated, onMark }: FingerPenOptions): () =>
     },
     active,
   )
-  document.addEventListener("touchcancel", drop, { capture: true, passive: true, signal })
   document.addEventListener(
-    "pointerdown",
+    "touchcancel",
     (event) => {
-      lifted = null
-      isMouse = event.pointerType === "mouse"
-      // Now, as the button can move from under the finger once it lifts.
-      const host = findOverlayHost(event)
-      isBesideOurs = host !== undefined && !isUnderFinger(host, event.clientX, event.clientY)
+      countDown(event)
+      drop()
     },
     { capture: true, passive: true, signal },
   )
   document.addEventListener(
-    "pointerup",
+    "pointerdown",
     (event) => {
-      lifted = { x: event.clientX, y: event.clientY }
+      isMouse = event.pointerType === "mouse"
     },
     { capture: true, passive: true, signal },
   )

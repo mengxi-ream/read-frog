@@ -584,8 +584,7 @@ export function SelectionToolbar() {
 
     // Edge drops the page's selection as a finger comes down where Android's home gesture starts,
     // which the lower part of the toolbar's buttons is in: the tap still has to reach its button.
-    // By touch events: Edge sends no pointer events for a finger once a page that is zoomed in has
-    // been scrolled.
+    // By touch events, as Edge can have no others for a finger: see `createFingersDown`.
     let isFingerOnOverlay = false
     const handleTouchStart = (event: TouchEvent) => {
       isFingerOnOverlay = isEventInsideSelectionOverlay(

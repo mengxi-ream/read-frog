@@ -565,6 +565,22 @@ describe("on a phone", () => {
     ])
   })
 
+  // All that Edge has of one after a zoom: see `createFingersDown`.
+  it("takes a tap that has no pointer events, and one that has them only once", async () => {
+    const { frog } = await renderOnPhone({ clickAction: "translate", locked: true })
+    const changedTouches = [{ clientX: 990, clientY: 500 }]
+
+    fireEvent.touchStart(frog, { changedTouches })
+    fireEvent.click(frog)
+    expect(actionMessages()).toHaveLength(1)
+
+    touch(frog, "pointerDown")
+    fireEvent.touchStart(frog, { changedTouches })
+    touch(frog, "pointerUp")
+    fireEvent.click(frog)
+    expect(actionMessages()).toHaveLength(2)
+  })
+
   it("comes out with its tools at the first tap on a manga page too, whose tab is out already", async () => {
     mangaMock.available = true
     const { frog } = await renderOnPhone({ clickAction: "translate" })

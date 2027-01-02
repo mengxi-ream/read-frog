@@ -1,6 +1,7 @@
 import type { Point } from "@/types/dom"
 import { DOUBLE_TAP_DISTANCE_PX } from "@/utils/constants/gestures"
 import { closestInPath } from "@/utils/dom/closest-in-path"
+import { createFingersDown } from "@/utils/dom/fingers-down"
 import { findOverlayHost } from "@/utils/dom/overlay-host"
 import { isUnderFinger } from "@/utils/dom/under-finger"
 
@@ -44,6 +45,7 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
   let farthest = 0
   let isSpoiled = false
   let lastSingleTap: { at: number; point: Point } | null = null
+  const countDown = createFingersDown()
 
   const controller = new AbortController()
   const passive = { capture: true, passive: true, signal: controller.signal }
@@ -62,7 +64,8 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
   document.addEventListener(
     "touchstart",
     (event) => {
-      if (event.touches.length === event.changedTouches.length) {
+      const down = countDown(event)
+      if (down === event.changedTouches.length) {
         fingers = new Map()
         startedAt = performance.now()
         mostAtOnce = 0
@@ -77,14 +80,15 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
         })
         if (ours && isUnderFinger(ours, touch.clientX, touch.clientY)) isSpoiled = true
       }
-      mostAtOnce = Math.max(mostAtOnce, event.touches.length)
+      mostAtOnce = Math.max(mostAtOnce, down)
     },
     passive,
   )
   document.addEventListener("touchmove", (event) => measure(event.touches), passive)
   document.addEventListener(
     "touchcancel",
-    () => {
+    (event) => {
+      countDown(event)
       isSpoiled = true
     },
     passive,
@@ -94,7 +98,7 @@ export function watchTaps({ onTap, takesDoubleTap, onDoubleTap }: TapListeners):
     (event) => {
       // A quick flick can end with no touchmove before it.
       measure(event.changedTouches)
-      if (event.touches.length > 0) return
+      if (countDown(event) > 0) return
 
       const now = performance.now()
       const previousTap = lastSingleTap

@@ -727,11 +727,19 @@ function SelectionPopoverContent({
   // dragged in from the page.
   React.useEffect(() => {
     if (!bodyElement || !isPhoneOrTabletBrowser()) return undefined
-    const takeSelecting = (event: PointerEvent) => {
+    const takeSelecting = (event: Event) => {
       bodyElement.style.userSelect = event.composedPath().includes(bodyElement) ? "text" : ""
     }
-    document.addEventListener("pointerdown", takeSelecting, { capture: true, passive: true })
-    return () => document.removeEventListener("pointerdown", takeSelecting, { capture: true })
+    // Edge can have only the second for a finger: see `createFingersDown`.
+    const presses = ["pointerdown", "touchstart"]
+    for (const type of presses) {
+      document.addEventListener(type, takeSelecting, { capture: true, passive: true })
+    }
+    return () => {
+      for (const type of presses) {
+        document.removeEventListener(type, takeSelecting, { capture: true })
+      }
+    }
   }, [bodyElement])
 
   const contentContextValue = React.useMemo(

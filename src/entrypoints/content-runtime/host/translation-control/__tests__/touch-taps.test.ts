@@ -72,6 +72,39 @@ describe("watchTaps", () => {
     ])
   })
 
+  it("counts no finger that lifted before, which Edge has in every list after a zoom", () => {
+    send("touchstart", [LEFT, RIGHT])
+    vi.advanceTimersByTime(600)
+    send("touchend", [LEFT, RIGHT])
+
+    for (let taps = 0; taps < 2; taps++) {
+      send("touchstart", [LEFT], [RIGHT])
+      vi.advanceTimersByTime(60)
+      send("touchend", [LEFT], [RIGHT])
+    }
+    expect(onTap).not.toHaveBeenCalled()
+    expect(onDoubleTap).toHaveBeenCalledOnce()
+
+    const second = { ...RIGHT, id: 2 }
+    send("touchstart", [LEFT, second], [RIGHT])
+    send("touchend", [LEFT, second], [RIGHT])
+    expect(onTap).toHaveBeenCalledOnce()
+    expect(onTap.mock.calls[0]![0]).toHaveLength(2)
+  })
+
+  it("starts anew after a finger whose end it was not told of", () => {
+    send("touchstart", [LEFT])
+    send("touchstart", [
+      { ...LEFT, id: 1 },
+      { ...RIGHT, id: 2 },
+    ])
+    send("touchend", [
+      { ...LEFT, id: 1 },
+      { ...RIGHT, id: 2 },
+    ])
+    expect(onTap).toHaveBeenCalledOnce()
+  })
+
   it("takes four fingers that slide a little as a tap", () => {
     const fingers = [0, 1, 2, 3].map((id) => ({ id, x: 60 + id * 70, y: 300 }))
     send("touchstart", fingers)

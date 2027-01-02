@@ -87,10 +87,17 @@ function click(target: Element, detail = 1) {
   return event
 }
 
+/** Lifted long ago, and still in every list of Edge's: see `createFingersDown`. */
+const LIFTED_BEFORE = { identifier: 1, clientX: 0, clientY: 0 }
+let listedStill: (typeof LIFTED_BEFORE)[] = []
+
 function touch(type: string, x: number, target: Element = document.querySelector("p")!) {
   const event = new Event(type, { bubbles: true, cancelable: true, composed: true })
-  const point = { clientX: x, clientY: 110 }
-  Object.assign(event, { touches: type === "touchend" ? [] : [point] })
+  const point = { identifier: 0, clientX: x, clientY: 110 }
+  Object.assign(event, {
+    changedTouches: [point],
+    touches: type === "touchend" ? listedStill : [...listedStill, point],
+  })
   target.dispatchEvent(event)
   return event
 }
@@ -214,7 +221,8 @@ describe("startFingerPen", () => {
 
     hold(at("the"))
     const second = new Event("touchstart", { bubbles: true })
-    Object.assign(second, { touches: [{}, {}] })
+    const changedTouches = [{ identifier: 1, clientX: at("mind"), clientY: 110 }]
+    Object.assign(second, { changedTouches, touches: [{ identifier: 0 }, ...changedTouches] })
     document.body.dispatchEvent(second)
     touch("touchend", at("the"))
     expect(marked).toEqual([])
@@ -272,6 +280,20 @@ describe("startFingerPen", () => {
     const linked = wrap('<a href="/wiki/Harbour"><slot></slot></a>', "Harbour")
     isAnnotated.mockReturnValue(true)
     expect(tap(at("Harbour"), linked).defaultPrevented).toBe(true)
+  })
+
+  it("marks with what Edge has of a finger after a zoom: no pointer events, and one too many", () => {
+    listedStill = [LIFTED_BEFORE]
+    onTestFinished(() => void (listedStill = []))
+    const paragraph = document.querySelector("p")!
+    touch("touchstart", at("the"))
+    touch("touchend", at("the"))
+    expect(click(paragraph).defaultPrevented).toBe(true)
+
+    hold(at("mind"))
+    touch("touchmove", at("work"))
+    touch("touchend", at("work"))
+    expect(marked).toEqual(["the", "mind at work"])
   })
 
   it("leaves alone every click but the tap's own", () => {
