@@ -389,6 +389,8 @@ export class PictureOverlay<Prepared extends Size> {
   private framed = false
   protected visible = false
   protected barState: "none" | "waiting" | "out" = "none"
+  /** Whether something of the site's hid the picture as the bar was last placed. */
+  protected isHiddenBySite = false
   /**
    * Whether the drawing goes beside the picture, or in what `holder` finds; once false, it goes to
    * the end of <body> for good.
@@ -544,6 +546,7 @@ export class PictureOverlay<Prepared extends Size> {
     }
     const place = placeForBar(this.element, seen, size, zIndex, container, this.isLayer)
     this.bar.setZIndex(place.zIndex)
+    this.isHiddenBySite = place.covered
     this.barSlot.style.visibility = place.covered ? "hidden" : ""
     // Scrolled with the page, the browser holds the bar at the window's top without a jolt. A
     // page in a pane, or fixed, is followed, and its bar put where that comes to. It leaves the

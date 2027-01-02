@@ -132,7 +132,7 @@ export interface PicturePassages {
   texts: readonly ImageText[]
   /** Which way the translations run. */
   dir: "ltr" | "rtl"
-  /** The one with a frame around it in the picture, and that frame. */
+  /** The one the reader picked, and the frame around it in the picture. */
   picked: ImageText | null
   mark: HTMLElement
 }
@@ -274,7 +274,7 @@ export class PictureController {
   private trailFrame: number | null = null
   private stirredAt = 0
   private pointer: Point | null = null
-  /** False once it went where it isn't heard, out of the window or into a frame. */
+  /** False while it is out of the window. */
   private isPointerHere = true
   private pointed: Pointed | null = null
   /** Where the button went down. */
@@ -1242,9 +1242,14 @@ export class PictureController {
     this.followPointer()
   }
 
-  private onPointerOut = ({ relatedTarget }: PointerEvent) => {
-    if (relatedTarget && !(relatedTarget instanceof HTMLIFrameElement)) return
-    this.isPointerHere = false
+  /**
+   * Tells where the pointer is now too, with no move after it where that is in a frame, or where
+   * the page moved under a pointer that rests.
+   */
+  private onPointerOut = ({ clientX, clientY, pointerType, relatedTarget }: PointerEvent) => {
+    if (pointerType === "touch") return
+    this.pointer = { x: clientX, y: clientY }
+    this.isPointerHere = relatedTarget !== null
     this.followPointer()
   }
 
@@ -1285,7 +1290,7 @@ export class PictureController {
   /** Shows that the passages can be clicked: on a phone, where no pointer finds that, too. */
   private flash(picture: Picture) {
     const { shown, overlay } = picture
-    if (!picture.flashes || !shown || !overlay.isInView) return
+    if (!picture.flashes || !shown || this.originalOf(picture) || !overlay.isInView) return
     picture.flashes = false
     const { prepared } = shown
     if (prepared.kind === "advanced" || isTooDense(prepared)) return

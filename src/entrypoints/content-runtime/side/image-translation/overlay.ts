@@ -11,6 +11,7 @@ import {
   isShown,
   layoutParent,
   layoutPlace,
+  paneBox,
   sharedBox,
 } from "../manga/page-geometry"
 import { isOpaque } from "./find-picture"
@@ -174,12 +175,20 @@ export class ImageOverlay extends PictureOverlay<PreparedPicture> {
     this.putMark(pointedMark, passage)
   }
 
-  /** Whether enough of the picture is in the window to see what happens on it. */
+  /** Whether the reader sees half of the picture, or of what its panes and the window can show. */
   get isInView(): boolean {
-    const { innerWidth: width, innerHeight: height } = window
     const rect = this.screenRect
-    const seen = rect && sharedBox([rect, { left: 0, top: 0, width, height }])
-    return !!seen && seen.height >= Math.min(rect.height, height) / 2
+    if (!rect || !this.surroundings || this.isHiddenBySite) return false
+    const page = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+    const seen = sharedBox([rect, page])
+    if (!seen) return false
+    const box = this.image.getBoundingClientRect()
+    const panes = this.surroundings.panes.map((pane) => paneBox(pane, box))
+    // The picture may be drawn smaller than its box, or larger and cropped by that.
+    const limits = [this.pageSize, box, page, ...panes]
+    return (["width", "height"] as const).every(
+      (side) => seen[side] >= Math.min(...limits.map((limit) => limit[side])) / 2,
+    )
   }
 
   /** Lights a frame around each passage once, from the left to the right. */

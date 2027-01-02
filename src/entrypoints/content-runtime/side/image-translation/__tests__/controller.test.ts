@@ -680,13 +680,25 @@ describe("the pointer on a translated picture", () => {
     expect([...hands]).toEqual([link])
   })
 
-  it("leaves no frame where it went out of the window or into a frame", () => {
-    for (const relatedTarget of [null, document.createElement("iframe")]) {
-      point(100, 100)
-      expect(isFramed()).toBe(true)
-      window.dispatchEvent(new PointerEvent("pointerout", { relatedTarget }))
-      expect([isFramed(), hands.size]).toEqual([false, 0])
-    }
+  const leaveFor = (relatedTarget: Element | null, clientX: number, clientY: number) =>
+    window.dispatchEvent(new PointerEvent("pointerout", { relatedTarget, clientX, clientY }))
+
+  // No move is heard from there, nor what is in a closed shadow tree.
+  it.each([
+    ["another window, over this one", null, 100, 100],
+    ["a frame", document.createElement("iframe"), 300, 200],
+    ["a frame in a shadow tree", document.createElement("div"), 300, 200],
+  ])("leaves no frame as it goes into %s", (_name, relatedTarget, x, y) => {
+    point(100, 100)
+    expect(isFramed()).toBe(true)
+    leaveFor(relatedTarget, x, y)
+    expect([isFramed(), hands.size]).toEqual([false, 0])
+  })
+
+  it("has a frame on what the page moves under it", () => {
+    point(300, 200)
+    leaveFor(image, 100, 100)
+    expect([isFramed(), hands.size]).toEqual([true, 1])
   })
 
   it("leaves no hand on the site's picture once its translation is taken off", () => {
@@ -714,6 +726,20 @@ describe("the passages light up", () => {
     }
     expect(flashMock).toHaveBeenCalledOnce()
     expect(flashMock.mock.lastCall![0]).toHaveLength(1)
+  })
+
+  it("after the reader let go of the key that shows the originals", async () => {
+    controller.holdOriginals(true)
+    translateMock.mockResolvedValueOnce(answered(STANDARD))
+    controller.start(addPicture(), "standard", "context_menu")
+    await settle()
+    await frame()
+    expect(flashMock).not.toHaveBeenCalled()
+
+    controller.holdOriginals(false)
+    document.dispatchEvent(new Event("scroll"))
+    await frame()
+    expect(flashMock).toHaveBeenCalledOnce()
   })
 
   it("but not on a picture that was drawn again, which has none", async () => {
