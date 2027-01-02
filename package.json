@@ -58,7 +58,7 @@
     "@read-frog/api-contract": "0.62.0",
     "@read-frog/definitions": "0.36.0",
     "@read-frog/layout-engine": "0.14.0",
-    "@read-frog/providers": "0.8.4",
+    "@read-frog/providers": "0.9.0",
     "@shadcn/react": "^0.3.1",
     "@streamdown/cjk": "^1.0.8",
     "@t3-oss/env-core": "^0.13.11",
