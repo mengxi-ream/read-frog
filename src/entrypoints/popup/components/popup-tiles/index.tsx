@@ -7,6 +7,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { lastMangaAccessAtom } from "@/utils/atoms/manga-access"
 import { useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
+import { cn } from "@/utils/styles/utils"
 import { isMangaPageAtom, mangaTabAtom } from "../../atoms/manga"
 import { popupHost } from "../../host"
 import { DifficultWordsTile, useDifficultWordsScan } from "./difficult-words-tile"
@@ -32,10 +33,22 @@ function usePopupWindow(): PopupWindow | null {
 }
 
 /**
- * One row of tiles under the translate button, as many columns as tiles: difficult words, or
- * manga translation in its place on a page that looks like a chapter, picture translation on a
- * phone, File Translation, the side panel and the translation settings. Simple mode takes each
- * away with its feature; the settings stay.
+ * The columns, by the number of tiles. A phone with no room for 62px a tile gets two rows: the
+ * longest word of a name takes 61px (Russian "Настройки"), and would be cut off.
+ */
+const COLUMNS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4 touch:@max-[272px]:grid-cols-2",
+  5: "grid-cols-5 touch:@max-[342px]:grid-cols-3",
+}
+
+/**
+ * The row of tiles under the translate button: difficult words, or manga translation in its place
+ * on a page that looks like a chapter, picture translation on a phone, File Translation, the side
+ * panel and the translation settings. Simple mode takes each away with its feature; the settings
+ * stay.
  */
 export function PopupTiles() {
   const config = useAtomValue(configAtom)
@@ -71,15 +84,14 @@ export function PopupTiles() {
   tiles.push({ id: "translationSettings", node: <TranslationSettingsTile /> })
 
   return (
-    <div
-      className="grid gap-2"
-      style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
-    >
-      {tiles.map((tile) => (
-        <div key={tile.id} className="flex min-w-0">
-          {tile.node}
-        </div>
-      ))}
+    <div className="@container">
+      <div className={cn("grid gap-x-2 gap-y-3", COLUMNS[tiles.length])}>
+        {tiles.map((tile) => (
+          <div key={tile.id} className="flex min-w-0">
+            {tile.node}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

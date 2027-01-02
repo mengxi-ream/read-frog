@@ -31,7 +31,7 @@ function createLanguageItem(code: LanguageTag): LanguageItem<LanguageTag> {
 // On a phone a name wraps instead of being cut, as most do on a 360px screen, and both boxes grow
 // with the taller one.
 const langSelectorTriggerClasses =
-  "!h-14 w-30 rounded-lg pr-2 gap-1 justify-between bg-transparent touch-wide:h-auto! touch-wide:min-h-14 touch-wide:w-auto touch-wide:min-w-0 touch-wide:flex-1 touch-wide:py-1.5"
+  "!h-14 w-30 min-w-0 shrink rounded-lg pr-2 gap-1 justify-between bg-transparent touch-wide:h-auto! touch-wide:min-h-14 touch-wide:w-auto touch-wide:flex-1 touch-wide:py-1.5"
 
 const langSelectorContentClasses = "flex flex-col items-start text-base font-medium min-w-0 flex-1"
 
@@ -112,7 +112,7 @@ export default function LanguageOptionsSelector() {
   const targetLangLabel = currentTargetItem?.label ?? getLanguageLabel(language.targetCode)
 
   return (
-    <div className="flex items-center justify-between touch-wide:items-stretch touch-wide:gap-1">
+    <div className="flex items-center justify-between gap-1 touch-wide:items-stretch">
       <Combobox
         value={currentSourceItem}
         onValueChange={handleSourceLangChange}
@@ -143,7 +143,7 @@ export default function LanguageOptionsSelector() {
           <ComboboxEmpty>{i18n.t("translationHub.noLanguagesFound")}</ComboboxEmpty>
         </ComboboxContent>
       </Combobox>
-      <IconArrowRight className="h-4 w-4 text-neutral-500 touch-wide:shrink-0 touch-wide:self-center" />
+      <IconArrowRight className="h-4 w-4 shrink-0 text-neutral-500 touch-wide:self-center" />
       <Combobox
         value={currentTargetItem}
         onValueChange={handleTargetLangChange}

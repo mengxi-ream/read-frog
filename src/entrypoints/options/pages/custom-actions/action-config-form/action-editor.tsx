@@ -358,13 +358,16 @@ function ChatButton() {
       type="button"
       variant="accent"
       size="xs"
+      className="max-w-full"
       onClick={() => {
         const { name, icon } = form.state.values
         void openChat({ kind: "change", actionId: action.id, name, icon })
       }}
     >
       <IconMessageCircle />
-      {i18n.t("options.selectionToolbar.customActions.form.chat.change")}
+      <span className="truncate">
+        {i18n.t("options.selectionToolbar.customActions.form.chat.change")}
+      </span>
     </Button>
   )
 }

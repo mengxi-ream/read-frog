@@ -60,7 +60,7 @@ function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
             config={
               <EntityEditor.Body>
                 <ActionEditor.NameField readOnly>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                     <ActionEditor.CustomizeButton />
                     <ActionEditor.ChatButton />
                   </div>
