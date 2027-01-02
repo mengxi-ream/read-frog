@@ -8,7 +8,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLE_FONT_FAMILIES } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
 import { isTranslationPending } from "@/utils/subtitles/display-rules"
-import { displaySubtitleAtom, sourceDirectionAtom } from "../atoms"
+import { displaySubtitleAtom, sourceDirectionAtom, sourceLanguageAtom } from "../atoms"
 import { SubtitleWordTokens } from "../learning/subtitle-word-tokens"
 import { SubtitlePendingLabel } from "./subtitle-pending-label"
 
@@ -60,9 +60,13 @@ export function TranslationSubtitle({
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
+  const sourceLanguage = useAtomValue(sourceLanguageAtom)
+  const sourceDirection = useAtomValue(sourceDirectionAtom)
   const pending = content === undefined && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
-  const lang = contentLanguage ?? language.targetCode
+  // A caption of a track that is not translated stands here as it is.
+  const isOriginal = content === undefined && text === subtitle?.text
+  const translationLanguage = contentLanguage ?? language.targetCode
   const textStyleVars = getTextStyleVars(style.translation)
   const lastFrameRef = useRef<{ start?: number; pending: boolean }>({
     start: undefined,
@@ -114,8 +118,8 @@ export function TranslationSubtitle({
         className,
       )}
       style={textStyleVars}
-      dir={getLanguageDirection(lang)}
-      lang={lang}
+      dir={isOriginal ? sourceDirection : getLanguageDirection(translationLanguage)}
+      lang={isOriginal ? (sourceLanguage ?? undefined) : translationLanguage}
     >
       {text}
     </div>
