@@ -713,7 +713,7 @@ export class PictureOverlay<Prepared extends Size> {
     this.drawing.host.remove()
   }
 
-  protected paint() {
+  private paint() {
     const prepared = this.prepared
     if (!prepared || !this.near) return
     const target = this.deviceSize()

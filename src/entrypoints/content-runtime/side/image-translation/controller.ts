@@ -36,7 +36,7 @@ import { elementsAt, isInTopLayer, ownSize, topLayerAround } from "../manga/page
 import { colorsBehind, isNear } from "./colors-behind"
 import { isClickOn, pickableAt } from "./find-picture"
 import { ImageOverlay } from "./overlay"
-import { isTooDense, passageAt, passageBox, preparePicture, releasePicture } from "./render"
+import { passageAt, passageBox, preparePicture, releasePicture } from "./render"
 import { translateImage } from "./run"
 import { scrollToShow } from "./scroll-to-show"
 import { createSurface } from "./surface"
@@ -447,7 +447,7 @@ export class PictureController {
       id: `picture-${this.nextId++}`,
       image,
       key,
-      overlay: new ImageOverlay(image, () => this.onFit()),
+      overlay: new ImageOverlay(image),
       wayIn,
       offered: false,
       shown: null,
@@ -691,11 +691,6 @@ export class PictureController {
     picture.overlay.showOriginal(this.originalsHeld)
     picture.overlay.setResult(prepared)
     picture.overlay.align(true)
-    // Nothing is written on it: the list is all there is to see.
-    if (isTooDense(prepared)) {
-      this.follow(picture.image)
-      this.list = { picture, picked: null }
-    }
     setTimeout(() => this.emit(), JUST_DONE_MS + 50)
     this.emit()
     return true
@@ -966,7 +961,7 @@ export class PictureController {
       const { shown, overlay, image, near } = picture
       if (shown?.kind !== "standard" || this.originalOf(picture) || !near) continue
       const place = overlay.toPicture(point)
-      const text = place && passageAt(shown.prepared, place)
+      const text = place && passageAt(shown.prepared, place, overlay.scale)
       if (text && isClickOn(image, point)) return { picture, text }
     }
     return null
@@ -1213,11 +1208,6 @@ export class PictureController {
     } else {
       this.scheduleAlign()
     }
-  }
-
-  /** Passages were set anew: the frame around one may have to grow or shrink. */
-  private onFit() {
-    if (this.card || this.list) queueMicrotask(() => this.emit())
   }
 }
 
