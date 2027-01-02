@@ -4,7 +4,7 @@ import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v
 import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
 import { REPLACEMENTS as V160_REPLACEMENTS } from "@/utils/config/migration-scripts/v159-to-v160"
 import { moveProviderId, moveProviderIdList } from "@/utils/config/migration-scripts/v160-to-v161"
-import { REPLACEMENTS as V164_REPLACEMENTS } from "@/utils/config/migration-scripts/v163-to-v164"
+import { REPLACEMENTS as V165_REPLACEMENTS } from "@/utils/config/migration-scripts/v164-to-v165"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -165,12 +165,12 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
         ? [...value, "imageTranslation"]
         : value,
   },
-  // v163-to-v164: Anthropic's Claude Opus 4.5 and Alibaba's Qwen3.5 Plus, shut down in January
+  // v164-to-v165: Anthropic's Claude Opus 4.5 and Alibaba's Qwen3.5 Plus, shut down in January
   // 2027, by the migration's own frozen table. No releasedAt, as for v149.
   {
     kind: "provider",
     field: "model",
-    convert: (value, record) => moveOffRemovedModel(value, record, V164_REPLACEMENTS),
+    convert: (value, record) => moveOffRemovedModel(value, record, V165_REPLACEMENTS),
   },
 ]
 

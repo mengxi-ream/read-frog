@@ -1,11 +1,11 @@
 import type { TestSeriesObject } from "./types"
 
 /**
- * Frozen v164 fixtures. Written out in full on purpose: an example file that
- * spreads the previous version is not a snapshot, because editing v163 would
- * silently change what v164 asserts.
+ * Frozen v165 fixtures. Written out in full on purpose: an example file that
+ * spreads the previous version is not a snapshot, because editing v164 would
+ * silently change what v165 asserts.
  *
- * Delta from v163: none. v163-to-v164 only moves Anthropic's Claude Opus 4.5
+ * Delta from v164: none. v164-to-v165 only moves Anthropic's Claude Opus 4.5
  * and Alibaba's Qwen3.5 Plus, and no series here uses them; its own test
  * covers the moves.
  */

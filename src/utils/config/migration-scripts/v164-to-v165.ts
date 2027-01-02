@@ -1,5 +1,5 @@
 /**
- * Migration script from v163 to v164.
+ * Migration script from v164 to v165.
  *
  * Moves saved provider configs off two models that are dropped from the
  * built-in model lists in @read-frog/providers this release, as their

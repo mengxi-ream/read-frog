@@ -445,7 +445,7 @@ describe("the conversions v161 registers for Built-in AI's Claude Sonnet 5.5", (
   })
 })
 
-describe("the conversion v164 registers for the models dropped from the lists", () => {
+describe("the conversion v165 registers for the models dropped from the lists", () => {
   const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
 
   // An extension from before the migration can write the old model at any time, also after the

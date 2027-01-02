@@ -10,7 +10,7 @@ import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
 import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
 import { migrate as migrateV159ToV160 } from "@/utils/config/migration-scripts/v159-to-v160"
-import { migrate as migrateV163ToV164 } from "@/utils/config/migration-scripts/v163-to-v164"
+import { migrate as migrateV164ToV165 } from "@/utils/config/migration-scripts/v164-to-v165"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
@@ -2437,7 +2437,7 @@ describe("models dropped from the lists (v159-to-v160)", () => {
   })
 })
 
-describe("models dropped from the lists (v163-to-v164)", () => {
+describe("models dropped from the lists (v164-to-v165)", () => {
   // The build before: none of these models read another way. The filter also drops the
   // conversions the earlier migrations register, which no record here reaches.
   const before: SyncFormatContext = {
@@ -2482,7 +2482,7 @@ describe("models dropped from the lists (v163-to-v164)", () => {
     device.writeUnnoted((config) => {
       const stored = asWrittenBefore(config)
       expect(configSchema.safeParse(stored).success).toBe(false)
-      const migrated = migrateV163ToV164(stored)
+      const migrated = migrateV164ToV165(stored)
       expect(configSchema.safeParse(migrated).success).toBe(true)
       return migrated
     })

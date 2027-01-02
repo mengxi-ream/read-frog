@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { migrate } from "../../migration-scripts/v163-to-v164"
+import { migrate } from "../../migration-scripts/v164-to-v165"
 
 function provider(
   type: string,
@@ -27,7 +27,7 @@ const MOVES: Array<
   ["alibaba", "qwen3.5-plus", "qwen3.7-plus", { enableThinking: false }],
 ]
 
-describe("v163-to-v164 migration", () => {
+describe("v164-to-v165 migration", () => {
   it.each(MOVES)("moves %s off %s onto %s", (type, removed, replacement) => {
     const oldConfig = { providersConfig: [provider(type, removed)] }
     const snapshot = structuredClone(oldConfig)
