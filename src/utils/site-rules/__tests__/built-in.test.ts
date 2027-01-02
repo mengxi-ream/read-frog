@@ -314,8 +314,8 @@ describe("built-in site rules", () => {
     expect(resolved.injectedCss).toContain("max-height: unset !important")
   })
 
-  // The truncation belongs to the page's own design, so it is lifted only once a
-  // translation lands inside the truncated element (issue #2483).
+  // The truncation belongs to the page's own design, so it is lifted only while
+  // our wrapper is inside the truncated element (issue #2483).
   it("lifts GitHub repo-list truncation only after translation", () => {
     const github = resolveSiteRule(
       "https://github.com/orgs/facebookresearch/repositories",
@@ -330,9 +330,10 @@ describe("built-in site rules", () => {
 
   // X shows 5 lines of a quoted post. The clamp stays while there are only
   // spinners: the whole original can need more lines than its translation, so
-  // the post would grow and then shrink. A post with blank lines is translated
-  // in parts, and the first part to arrive has to show while others still load.
-  // A translation-only swap leaves no wrapper, and marks the post or a span in it.
+  // the post would grow and then shrink. In bilingual mode, a post with blank
+  // lines is translated in parts, and the first part to arrive has to show while
+  // others still load. A translation-only swap leaves no wrapper, and marks the
+  // post or a span in it.
   it("unclamps X web app quoted posts once the first translation or error shows", () => {
     const x = resolveSiteRule("https://x.com/paulg", BUILT_IN_SITE_RULES, [], [])
     const wrapper = (content: string) => `<span class="${CONTENT_WRAPPER_CLASS}">${content}</span>`
