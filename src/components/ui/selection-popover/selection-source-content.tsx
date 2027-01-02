@@ -41,6 +41,7 @@ export function SelectionSourceContent({
           <div className="flex items-start justify-between gap-2">
             <ScrollArea className="min-w-0 flex-1" viewportClassName={cn(expanded && "max-h-18")}>
               <p
+                dir="auto"
                 className={cn(
                   "text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-zinc-600 dark:text-zinc-400",
                   !expanded && "line-clamp-3",

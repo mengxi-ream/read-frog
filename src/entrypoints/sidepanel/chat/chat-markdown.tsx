@@ -1,11 +1,13 @@
 import type { ReactNode } from "react"
 import type { Components, ExtraProps, StreamdownProps } from "streamdown/core"
+import type { Direction } from "./answer-direction"
 import { createCjkPlugin } from "@streamdown/cjk"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { defaultRehypePlugins, Streamdown } from "streamdown/core"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { rehypeDirection } from "./answer-direction"
 
 /** How a table is laid out: its columns' least widths and its outer cells' padding. */
 interface TableLayout {
@@ -35,24 +37,28 @@ const SCROLLING_LAYOUT: TableLayout = { column: "4.5em", first: "4.5em", edge: "
 
 /**
  * A table in its box: laid out by the first of `TABLE_LAYOUTS` that fits,
- * else scrolled, the side with more showing a fade and, on the right, a
- * button that scrolls.
+ * else scrolled, the side with more showing a fade and, at the end, a button
+ * that scrolls.
  */
-function ScrollTable({ children }: { children: ReactNode }) {
+function ScrollTable({ dir, children }: { dir?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const [more, setMore] = useState({ left: false, right: false })
+  const [more, setMore] = useState({ before: false, after: false })
+  const isRtl = dir === "rtl"
 
   // Before the table is painted, so it never shows in a layout it then leaves.
   useLayoutEffect(() => {
     const outer = box.current
     const el = scroller.current
     if (!outer || !el) return undefined
-    const update = () =>
+    const update = () => {
+      // Counts down from 0 in a table that starts on the right.
+      const scrolled = Math.abs(el.scrollLeft)
       setMore({
-        left: el.scrollLeft > 1,
-        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+        before: scrolled > 1,
+        after: scrolled + el.clientWidth < el.scrollWidth - 1,
       })
+    }
     const apply = (layout: TableLayout) => {
       outer.style.setProperty("--table-column-min", layout.column)
       outer.style.setProperty("--table-first-min", layout.first)
@@ -90,36 +96,37 @@ function ScrollTable({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const scrollLabel = i18n.t(isRtl ? "sidePanel.chat.scrollLeft" : "sidePanel.chat.scrollRight")
   return (
-    <div ref={box} className="relative my-3 overflow-hidden rounded-lg border">
+    <div ref={box} dir={dir} className="relative my-3 overflow-hidden rounded-lg border">
       <div ref={scroller} className="overflow-x-auto">
         <table>{children}</table>
       </div>
-      {more.left && (
+      {more.before && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r from-background to-transparent"
+          className="pointer-events-none absolute inset-y-0 inset-s-0 w-6 bg-linear-to-r from-background to-transparent rtl:bg-linear-to-l"
         />
       )}
-      {more.right && (
+      {more.after && (
         <>
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-linear-to-l from-background via-background/80 to-transparent"
+            className="pointer-events-none absolute inset-y-0 inset-e-0 w-12 bg-linear-to-l from-background via-background/80 to-transparent rtl:bg-linear-to-r"
           />
           <button
             type="button"
-            aria-label={i18n.t("sidePanel.chat.scrollRight")}
-            title={i18n.t("sidePanel.chat.scrollRight")}
+            aria-label={scrollLabel}
+            title={scrollLabel}
             onClick={() =>
               scroller.current?.scrollBy({
-                left: scroller.current.clientWidth * 0.8,
+                left: scroller.current.clientWidth * (isRtl ? -0.8 : 0.8),
                 behavior: "smooth",
               })
             }
-            className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="absolute inset-e-1.5 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <IconChevronRight className="size-3.5" />
+            <IconChevronRight className="size-3.5 rtl:rotate-180" />
           </button>
         </>
       )}
@@ -184,7 +191,7 @@ const COMPONENTS: Components = {
       <div className="min-w-[var(--table-column-min,3em)]">{children}</div>
     </td>
   ),
-  table: ({ children }) => <ScrollTable>{children}</ScrollTable>,
+  table: ({ dir, children }) => <ScrollTable dir={dir}>{children}</ScrollTable>,
 }
 
 // remark-cjk-friendly, by way of @streamdown/cjk: `**revival（复兴）**是` is
@@ -301,19 +308,18 @@ function writtenSoFar(text: string): string {
 
 type HastParent = Pick<NonNullable<ExtraProps["node"]>, "children">
 
-/** Blocks an answer's last words end, when it ends with one. */
-const TEXT_BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6"])
 /**
- * Blocks to look inside: their last words are in the last block in them or, in
- * a tight list item, in the item itself.
+ * What to look inside: a block's last words are in the last block in it or, in
+ * a paragraph, a heading or a tight list item, in that itself or in the span
+ * `rehypeDirection` puts them in.
  */
-const WRAPPING_BLOCKS = new Set(["ul", "ol", "li", "blockquote", "section"])
+const HOLDS_WORDS = new Set("p h1 h2 h3 h4 h5 h6 ul ol li blockquote section span".split(" "))
 /** Blocks after which the answer has no words to end. */
 const WORDLESS_BLOCKS = new Set(["pre", "table", "hr"])
 
 /**
- * The paragraph, heading or list item an answer's last words end; none when it
- * ends with a table, a code block or a rule.
+ * The paragraph, heading, list item or span in one that an answer's last words
+ * end; none when it ends with a table, a code block or a rule.
  */
 function lastWordsBlock(tree: HastParent): HastParent | null {
   let block = tree
@@ -322,9 +328,8 @@ function lastWordsBlock(tree: HastParent): HastParent | null {
       (child) => child.type === "element" || (child.type === "text" && child.value.trim() !== ""),
     )
     if (last?.type === "element") {
-      if (TEXT_BLOCKS.has(last.tagName)) return last
       if (WORDLESS_BLOCKS.has(last.tagName)) return null
-      if (WRAPPING_BLOCKS.has(last.tagName)) {
+      if (HOLDS_WORDS.has(last.tagName)) {
         block = last
         continue
       }
@@ -336,7 +341,7 @@ function lastWordsBlock(tree: HastParent): HastParent | null {
 
 /** Shown only in the answer's last block: see `ANSWER_CLASS_NAME`. */
 const WRITING_DOT_CLASS_NAME =
-  "ml-1 hidden size-2 animate-pulse rounded-full bg-foreground/40 align-middle motion-reduce:animate-none"
+  "ms-1 hidden size-2 animate-pulse rounded-full bg-foreground/40 align-middle motion-reduce:animate-none"
 
 /**
  * While the answer is written, a dot after its last words. Inside a table or a
@@ -371,8 +376,16 @@ function rehypeWritingDot() {
  * added after sanitizing.
  */
 const { harden: _harden, ...SAFE_REHYPE_PLUGINS } = defaultRehypePlugins
-const REHYPE_PLUGINS = Object.values(SAFE_REHYPE_PLUGINS)
-const WRITING_REHYPE_PLUGINS = [...REHYPE_PLUGINS, rehypeWritingDot]
+type RehypePlugins = NonNullable<StreamdownProps["rehypePlugins"]>
+/** By the way the user reads. Made once: given another list, Streamdown draws every block again. */
+const REHYPE_PLUGINS: Record<Direction, RehypePlugins> = {
+  ltr: [...Object.values(SAFE_REHYPE_PLUGINS), [rehypeDirection, "ltr"]],
+  rtl: [...Object.values(SAFE_REHYPE_PLUGINS), [rehypeDirection, "rtl"]],
+}
+const WRITING_REHYPE_PLUGINS: Record<Direction, RehypePlugins> = {
+  ltr: [...REHYPE_PLUGINS.ltr, rehypeWritingDot],
+  rtl: [...REHYPE_PLUGINS.rtl, rehypeWritingDot],
+}
 
 /**
  * An answer's Markdown, set for a narrow column. Body 14px on a 22.75px line;
@@ -392,18 +405,18 @@ const ANSWER_CLASS_NAME = cn(
   "[&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:leading-snug [&_h2]:font-semibold",
   "[&_h3]:mt-5 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold",
   "[&_h4]:mt-5 [&_h4]:mb-1.5 [&_h4]:text-base [&_h4]:font-semibold",
-  "[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6",
+  "[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:ps-6",
   "[&_li]:my-1 [&_li_ol]:my-1 [&_li_ul]:my-1 [&_li::marker]:text-muted-foreground",
   "[&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-2 [&_a:hover]:decoration-foreground [&_strong]:font-semibold",
-  "[&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
+  "[&_blockquote]:my-3 [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground",
   "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
   "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-normal [&_pre_code]:bg-transparent [&_pre_code]:p-0",
   "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-normal",
   // Code in a cell at 0.9em, as before: at 12px it widened tables that showed whole.
   "[&_td_code]:text-[0.9em] [&_th_code]:text-[0.9em]",
   // Cells padded 8px a side, but the outer ones and the first column as the layout has them.
-  "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-l [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-l",
-  "[&_td:first-child]:pl-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pr-[var(--table-edge,12px)] [&_th:first-child]:pl-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pr-[var(--table-edge,12px)]",
+  "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-s [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-start [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-s",
+  "[&_td:first-child]:ps-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pe-[var(--table-edge,12px)] [&_th:first-child]:ps-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pe-[var(--table-edge,12px)]",
 )
 
 /**
@@ -414,7 +427,16 @@ const ANSWER_CLASS_NAME = cn(
  * `*hundaz` in an etymology, is as the model wrote it. It is drawn by blocks
  * all the same, so nothing is drawn anew as it ends.
  */
-export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
+export function ChatMarkdown({
+  text,
+  reader = "ltr",
+  writing = false,
+}: {
+  text: string
+  /** Which way the user reads. */
+  reader?: Direction
+  writing?: boolean
+}) {
   return (
     <Streamdown
       className={ANSWER_CLASS_NAME}
@@ -422,7 +444,7 @@ export function ChatMarkdown({ text, writing = false }: { text: string; writing?
       plugins={PLUGINS}
       remend={REMEND}
       parseIncompleteMarkdown={writing}
-      rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS}
+      rehypePlugins={(writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS)[reader]}
       controls={false}
       isAnimating={writing}
     >

@@ -90,6 +90,7 @@ sidePanel:
     stop: "Dừng"
     retry: "Thử lại"
     stopped: "Bạn đã dừng câu trả lời này"
+    scrollLeft: "Cuộn sang trái"
     scrollRight: "Cuộn sang phải"
     plusMenu: "Hình ảnh và truy cập web"
     model: "Mô hình"
@@ -626,6 +627,7 @@ options:
         languageDetection: Phát hiện ngôn ngữ
         pdfTranslation: Dịch PDF
         mangaTranslation: Dịch manga
+        imageTranslation: Dịch ảnh
         chat: Trò chuyện
     sponsorCta: Nhận AI nhanh, tiết kiệm chi phí
     sponsorCtaIfapi: Tặng thêm 10% với mã READFROG

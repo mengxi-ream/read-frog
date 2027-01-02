@@ -90,6 +90,7 @@ sidePanel:
     stop: "停止"
     retry: "重试"
     stopped: "你停止了这个回答"
+    scrollLeft: "向左滚动"
     scrollRight: "向右滚动"
     plusMenu: "图片和联网"
     model: "模型"
@@ -626,6 +627,7 @@ options:
         languageDetection: 语言检测
         pdfTranslation: PDF 翻译
         mangaTranslation: 漫画翻译
+        imageTranslation: 图片翻译
         chat: 对话
     sponsorCta: 获取高速性价比 AI
     sponsorCtaIfapi: 首充加赠 10%，优惠码 READFROG

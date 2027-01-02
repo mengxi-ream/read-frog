@@ -15,6 +15,7 @@ import type {
 } from "@/utils/image-translation/contract"
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
 import type { MangaReadFailure } from "@/utils/manga/protocol"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { addSitePattern } from "@/components/hide-menu-items"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackFeatureUsed } from "@/utils/analytics"
@@ -124,6 +125,8 @@ export interface PicturePassages {
   /** Where its bar is. */
   slot: HTMLElement
   texts: readonly ImageText[]
+  /** Which way the translations run. */
+  dir: "ltr" | "rtl"
   /** The one with a frame around it in the picture, and that frame. */
   picked: ImageText | null
   mark: HTMLElement
@@ -273,6 +276,7 @@ export class PictureController {
       id: picture.id,
       slot: picture.overlay.barSlot,
       texts: picture.shown?.result.type === "translated" ? picture.shown.result.texts : [],
+      dir: getLanguageDirection(this.targetLanguage),
       picked,
       mark: picture.overlay.passageMark,
     })
