@@ -3008,26 +3008,27 @@ manga:
   dialog:
     login:
       title: "Đăng nhập để dịch manga"
-      description: "Đăng nhập để có số trang dịch manga miễn phí."
+      description: "Mỗi tháng miễn phí $1 trang."
+    offer: "Với $1, bạn dịch được $2 trang mỗi tháng."
     free:
-      title: "Đã dùng hết số trang dịch manga miễn phí của tháng này"
-      description: "Nâng cấp lên Pro để được dịch tiếp ngay."
-      benefit1: "$1 ảnh và trang manga mỗi tháng, gói miễn phí có $2 trang manga"
-      benefit2: "Khoảng 3.000 trang web và khoảng 200 giờ phụ đề video mỗi tháng"
-      benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
-      note: "Mỗi trang cũng dùng một chút hạn mức hằng tuần của AI tích hợp. Những trang chưa dịch vẫn giữ nguyên."
+      title: "Đã dùng hết số trang manga miễn phí tháng này"
+      resetsOn: "$1 trang miễn phí được cấp lại vào $2"
     paid:
-      title: "Đã dùng hết số trang dịch ảnh và manga của tháng này"
-    pro:
-      description: "Pro có $1 trang mỗi tháng, được cấp lại vào $2. Ultra có $3 trang mỗi tháng: nâng cấp để được dịch tiếp ngay."
+      title: "Đã dùng hết $1 trang của tháng này"
+      resetsOn: "Được cấp lại vào $1"
     ultra:
-      description: "Ultra có $1 trang mỗi tháng, được cấp lại vào $2. Những trang chưa dịch vẫn giữ nguyên."
+      description: "Những trang chưa dịch vẫn giữ nguyên."
       ok: "Đã hiểu"
     short:
       title: "Không đủ số trang cho hình này"
       description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
     credit:
       description: "Dịch ảnh và manga cũng dùng hạn mức này. Bạn có thể dịch tiếp khi hạn mức được đặt lại."
+      upgrade: "Nâng cấp lên Pro để được dịch tiếp ngay."
+    compare:
+      original: "Ảnh gốc"
+      translation: "Bản dịch"
+      divider: "Ranh giới giữa ảnh gốc và bản dịch"
   adapt:
     question: "Các ảnh được đóng khung có phải là trang truyện không?"
     cost: "Bạn đọc đến đâu, dịch đến đó. Mỗi ảnh có chữ tính ít nhất là 1 trang."
@@ -3099,12 +3100,10 @@ imageTranslation:
   upgrade:
     standard:
       title: "Cần có Pro để dịch ảnh"
-      description: "Nâng cấp lên Pro là dịch được ảnh này ngay."
+      description: "Đặt bản dịch vào đúng chỗ của chữ gốc, $1 ảnh mỗi tháng."
     advanced:
       title: "Cần có Ultra để dịch nâng cao"
-      description: "Dịch nâng cao vẽ lại cả bức ảnh, giữ phông chữ và màu sắc của ảnh gốc, nên bao bì, áp phích và thực đơn trông tự nhiên hơn. Bản tiêu chuẩn có trong Pro."
-      descriptionForPro: "Dịch nâng cao vẽ lại cả bức ảnh, giữ phông chữ và màu sắc của ảnh gốc, nên bao bì, áp phích và thực đơn trông tự nhiên hơn. Bạn dùng được bản tiêu chuẩn ngay bây giờ."
-    pages: "$1 ảnh và trang manga mỗi tháng"
+      description: "Vẽ lại cả bức ảnh, giữ phông chữ và màu sắc của ảnh gốc."
     alreadySubscribed: "Bạn đã đăng ký rồi?"
   toast:
     buttonsHidden:
