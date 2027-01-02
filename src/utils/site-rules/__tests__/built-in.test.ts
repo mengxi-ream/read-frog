@@ -8,6 +8,7 @@ import {
   INLINE_CONTENT_CLASS,
   SPINNER_CLASS,
   TRANSLATION_ERROR_CONTAINER_CLASS,
+  TRANSLATION_ONLY_ATTRIBUTE,
 } from "@/utils/constants/dom-labels"
 import {
   STATE_MESSAGE_CLASS,
@@ -347,6 +348,49 @@ describe("built-in site rules", () => {
     expect(x.injectedCss).toContain(
       "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}",
     )
+  })
+
+  // The card clamps its title to 3 lines and its description to 2, which cuts
+  // off what is added below the original. The clamp stays while the spinner
+  // shows: the whole original can need more lines than its translation, so the
+  // card would grow and then shrink. A translation-only swap leaves no wrapper
+  // and replaces dir=auto, so it needs a selector of its own.
+  it("unclamps X web app Article card text once its translation or error shows", () => {
+    const x = resolveSiteRule("https://x.com/thedankoe", BUILT_IN_SITE_RULES, [], [])
+    const style = document.createElement("style")
+    style.textContent = `.line-clamp-3 { -webkit-line-clamp: 3; } ${x.injectedCss}`
+    const fixture = document.createElement("div")
+    fixture.className = "group/article-card"
+    const wrapped = (content: string) =>
+      `Title<span class="${CONTENT_WRAPPER_CLASS}">${content}</span>`
+    fixture.innerHTML = `
+      <div dir="auto" class="line-clamp-3" id="original">Title</div>
+      <div dir="auto" class="line-clamp-3" id="loading">${wrapped(`<span class="${SPINNER_CLASS}"></span>`)}</div>
+      <div dir="auto" class="line-clamp-3" id="bilingual">${wrapped(`<span class="${BLOCK_CONTENT_CLASS}">标题</span>`)}</div>
+      <div dir="auto" class="line-clamp-3" id="failed">${wrapped(`<span class="${TRANSLATION_ERROR_CONTAINER_CLASS}"></span>`)}</div>
+      <div dir="ltr" class="line-clamp-3" id="swapped" ${TRANSLATION_ONLY_ATTRIBUTE}>标题</div>
+    `
+    document.head.append(style)
+    document.body.append(fixture)
+
+    try {
+      const clamps = Object.fromEntries(
+        [...fixture.children].map((element) => [
+          element.id,
+          window.getComputedStyle(element).getPropertyValue("-webkit-line-clamp"),
+        ]),
+      )
+      expect(clamps).toEqual({
+        original: "3",
+        loading: "3",
+        bilingual: "none",
+        failed: "none",
+        swapped: "none",
+      })
+    } finally {
+      fixture.remove()
+      style.remove()
+    }
   })
 
   // A quoted post that links an X Article keeps its own text in a column that
