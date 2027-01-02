@@ -3,6 +3,7 @@ import type { WordCut } from "../segmentation-answer"
 import { describe, expect, it, vi } from "vitest"
 import { CaptionCutter } from "../caption-cutter"
 import { findSentenceLines } from "../caption-lines"
+import { readSegmentationAnswer } from "../segmentation-answer"
 
 /** Captions that time each word, 400 ms apart. "|" is a silence of two seconds. */
 function spoken(text: string): SubtitlesFragment[] {
@@ -86,6 +87,67 @@ describe("captions with marks", () => {
     expect(textsOf(cutter)).toEqual([text])
     expect(onLinesChange).toHaveBeenCalledExactlyOnceWith({ isAsked: true })
     expect(answerByWord).not.toHaveBeenCalled()
+  })
+
+  it("keeps each line of a song on a line of its own", () => {
+    const song = ["♪ Walking down the empty road ♪", "♪ my shadow by my side ♪", "♪ all night ♪"]
+    const cutter = new CaptionCutter({
+      fragments: ["That was the news.", ...song, "And now the weather."].map((text, i) => ({
+        text,
+        start: i * 3000,
+        end: i * 3000 + 3000,
+      })),
+      language: "en",
+      cut: "whole",
+    })
+
+    expect(textsOf(cutter)).toEqual(["That was the news.", ...song, "And now the weather."])
+  })
+
+  it("takes the sentences the AI sees where only the questions have their mark", async () => {
+    // Many Chinese and Japanese captions write "？" and "！" and leave out "。".
+    const cues = ["這裡面有一張牌", "這是一張交通卡", "可以在捷運上使用", "你要不要試試看呢？"]
+    const answer = "這裡面有一張牌。\n這是一張交通卡。\n可以在捷運上使用。\n你要不要試試看呢？"
+    const cutter = new CaptionCutter({
+      fragments: cues.map((text, i) => ({ text, start: i * 2000, end: i * 2000 + 2000 })),
+      language: "zh-TW",
+      cut: "whole",
+      askAi: async (words) => readSegmentationAnswer(words, answer)!,
+    })
+    expect(textsOf(cutter)).toEqual([cues.join("")])
+
+    cutter.askAbout(0, 1000)
+
+    await vi.waitFor(() => expect(textsOf(cutter)).toEqual(answer.split("\n")))
+  })
+
+  it("leaves the marks as they are where the AI sees one sentence", async () => {
+    const text = `${"word ".repeat(13)}pause ${"word ".repeat(13)}end.`
+    const askAi = async (words: string[]) =>
+      (await cutByWord(words)).map((cut) =>
+        cut.isPause ? { ...cut, text: cut.text.replace("pause", "Pause,") } : cut,
+      )
+    const cutter = createCutter(spoken(text), vi.fn<typeof cutByWord>(askAi))
+
+    cutter.askAbout(0, 1000)
+
+    await vi.waitFor(() => expect(textsOf(cutter)[0]!.endsWith("pause")).toBe(true))
+    expect(textsOf(cutter).join(" ")).toBe(text)
+  })
+
+  it("breaks no line after the full stop of a number", async () => {
+    const cutter = createCutter(
+      spoken(`${"word ".repeat(12)}am 3 oktober ${"word ".repeat(10)}stop`),
+      vi.fn<typeof cutByWord>(async (words) =>
+        (await cutByWord(words)).map((cut) => ({ ...cut, text: cut.text.replace("3", "3.") })),
+      ),
+    )
+
+    cutter.askAbout(0, 1000)
+
+    await vi.waitFor(() => expect(textsOf(cutter).join(" ")).toContain("am 3. oktober"))
+    expect(textsOf(cutter)).toHaveLength(2)
+    expect(textsOf(cutter).some((text) => text.endsWith("3."))).toBe(false)
   })
 
   it("asks only about a long sentence with no place to break", async () => {
@@ -174,21 +236,26 @@ describe("captions without marks", () => {
     expect(textsOf(cutter)[43]).not.toBe(sentence(7))
   })
 
-  it("stays cut by our own rules when the AI fails, and asks again only once told to", async () => {
-    const askAi = vi.fn<typeof cutByWord>(cutByWord).mockRejectedValueOnce(new Error("quota"))
+  it("stays cut by our own rules when the AI fails, and asks again on a return or when told to", async () => {
+    const askAi = vi.fn<typeof cutByWord>().mockRejectedValue(new Error("quota"))
     const cutter = createCutter(track, askAi)
     const before = cutter.lines
+    const askAt = async (seconds: number) => {
+      cutter.askAbout(seconds * 1000, seconds * 1000 + 10_000)
+      await Promise.resolve()
+      return askAi.mock.calls.length
+    }
 
-    cutter.askAbout(0, 30_000)
-    await vi.waitFor(() => expect(askAi).toHaveBeenCalledOnce())
-    await Promise.resolve()
-    cutter.askAbout(0, 30_000)
-    expect(askAi).toHaveBeenCalledOnce()
+    expect(await askAt(0)).toBe(1)
+    // Steps inside the same two minutes, and the video playing on through them.
+    for (const seconds of [5, 10, 5, 60, 100]) expect(await askAt(seconds)).toBe(1)
     expect(cutter.lines).toBe(before)
 
+    expect(await askAt(125)).toBe(2)
+    expect(await askAt(30)).toBe(3)
+
     cutter.forgetFailures()
-    cutter.askAbout(0, 30_000)
-    expect(askAi).toHaveBeenCalledTimes(2)
+    expect(await askAt(30)).toBe(4)
   })
 
   it("has the whole track cut before a download, as far as the AI answers", async () => {
@@ -213,4 +280,20 @@ it("finds the whole sentence of a line, and only what is known of it", () => {
   expect(findSentenceLines([first!, second!, third!], third!)).toEqual([third])
   const gone = { text: "gone", start: 0, end: 1 }
   expect(findSentenceLines([first!, second!, third!], gone)).toEqual([gone])
+})
+
+it("takes what comes after a silence for another sentence", () => {
+  const { lines } = createCutter(spoken("Chapter one of this book | She opened the door."))
+
+  expect(lines.map((line) => findSentenceLines(lines, line))).toEqual(lines.map((line) => [line]))
+})
+
+it("gives a line alone where its sentence is too long to be one", () => {
+  const sentenceLinesOf = (words: number) => {
+    const { lines } = createCutter(spoken(sentence(words, "end.")))
+    return findSentenceLines(lines, lines[1]!).length
+  }
+
+  expect(sentenceLinesOf(60)).toBeGreaterThan(2)
+  expect(sentenceLinesOf(61)).toBe(1)
 })

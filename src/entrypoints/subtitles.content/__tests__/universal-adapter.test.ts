@@ -578,7 +578,7 @@ describe("universalVideoAdapter", () => {
       throw new OverlaySubtitlesError("subtitles.errors.fetchSubTimeout")
     })
 
-    await expect((adapter as any).sourceCache.getOrLoadSourceSubtitles()).rejects.toMatchObject({
+    await expect((adapter as any).sourceCache.getOrLoadTrack()).rejects.toMatchObject({
       name: "AbortError",
     })
   })
@@ -592,10 +592,10 @@ describe("universalVideoAdapter", () => {
     ]
     const { adapter } = createAdapter(subtitles)
 
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
+    await (adapter as any).sourceCache.getOrLoadTrack()
 
-    expect((adapter as any).sourceCache.sourceSubtitles).toEqual(subtitles)
-    expect((adapter as any).sourceCache.lines).toEqual([
+    expect((adapter as any).sourceCache.track.subtitles).toEqual(subtitles)
+    expect((adapter as any).sourceCache.track.lines).toEqual([
       { text: "I agree. It is true. We can do this.", start: 0, end: 1500 },
       { text: "Let's ship now.", start: 1500, end: 3000 },
     ])
@@ -909,7 +909,7 @@ describe("universalVideoAdapter", () => {
   it("builds no session for a start the page leaves while the provider resolves", async () => {
     const { adapter } = createAdapter([{ text: "hello", start: 0, end: 500 }])
     attachScheduler(adapter, true)
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
+    await (adapter as any).sourceCache.getOrLoadTrack()
     const startSpy = vi
       .spyOn(TranslationCoordinator.prototype, "start")
       .mockImplementation(() => undefined)
@@ -1506,6 +1506,23 @@ describe("universalVideoAdapter", () => {
     expect(downloader.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it("shows nothing more of a video being left, as when the AI cuts its captions only now", async () => {
+    const { adapter } = createAdapter([
+      { text: "As much as we use this data to study areas we can't see,", start: 0, end: 5000 },
+      { text: "we also probe familiar ground on the near side.", start: 5000, end: 9000 },
+    ])
+    const { cutter } = await (adapter as any).sourceCache.getOrLoadTrack()
+    await (adapter as any).subtitlesSwitch.ensureSourceTrackPublished()
+    expect(subtitlesStore.get(sourceTrackAtom).length).toBeGreaterThan(0)
+
+    ;(adapter as any).clearVisibleStateForNavigation()
+    subtitlesStore.set(sourceTrackAtom, [])
+    cutter.setCut("whole")
+    cutter.setCut("short")
+
+    expect(subtitlesStore.get(sourceTrackAtom)).toEqual([])
+  })
+
   it("publishes source track without seeding untranslated cues into the scheduler", async () => {
     const subtitles = [
       { text: "I agree.", start: 0, end: 500 },
@@ -1523,7 +1540,7 @@ describe("universalVideoAdapter", () => {
       },
     })
 
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
+    await (adapter as any).sourceCache.getOrLoadTrack()
 
     const startSpy = vi
       .spyOn(TranslationCoordinator.prototype, "start")
@@ -1545,7 +1562,7 @@ describe("universalVideoAdapter", () => {
     const { adapter } = createAdapter([{ text: "hello", start: 0, end: 1000 }])
     attachScheduler(adapter, true)
 
-    await (adapter as any).sourceCache.getOrLoadSourceSubtitles()
+    await (adapter as any).sourceCache.getOrLoadTrack()
 
     const startSpy = vi
       .spyOn(TranslationCoordinator.prototype, "start")

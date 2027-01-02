@@ -1,30 +1,22 @@
 import type { AdapterContext } from "./adapter-context"
-import type { Config } from "@/types/config/config"
-import type { CaptionLine } from "@/utils/subtitles/processor/caption-lines"
+import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { dequal } from "dequal"
-import { storage } from "#imports"
-import { parseConfig } from "@/utils/config/repair"
 import { getLocalConfig } from "@/utils/config/storage"
-import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { NoSubtitlesError } from "@/utils/subtitles/errors"
-import { CaptionCutter, cutByRules } from "@/utils/subtitles/processor/caption-cutter"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
 import { createOperationGeneration } from "./operation-generation"
+import { SourceTrack } from "./source-track"
 
 type SourceSubtitlesCacheDeps = Pick<AdapterContext, "config" | "getFetcher">
 
+/** The track loaded last: for the video, the transcript, a download or a summary. */
 export class SourceSubtitlesCache {
   private readonly config: SourceSubtitlesCacheDeps["config"]
   private readonly getFetcher: SourceSubtitlesCacheDeps["getFetcher"]
-  sourceSubtitles: SubtitlesFragment[] = []
-  /** Null for a track that is shown as it comes (`isPreSegmented`). */
-  cutter: CaptionCutter | null = null
-  /** Called with `lines` cut anew, as `CaptionCutter.onLinesChange`; null while nothing shows them. */
-  onLinesChange: CaptionCutter["onLinesChange"] = null
-  sourceVideoId: string | null = null
-  private unwatchConfig: (() => void) | null = null
+  track: SourceTrack | null = null
   private readonly sourceCacheGeneration = createOperationGeneration()
 
   constructor({ config, getFetcher }: SourceSubtitlesCacheDeps) {
@@ -32,28 +24,17 @@ export class SourceSubtitlesCache {
     this.getFetcher = getFetcher
   }
 
-  /** The lines the video and the transcript show. */
-  get lines(): CaptionLine[] {
-    return this.cutter?.lines ?? this.sourceSubtitles
-  }
-
-  get linesByRules(): CaptionLine[] {
-    return this.cutter
-      ? cutByRules(this.sourceSubtitles, this.getFetcher().getSourceLanguage())
-      : this.sourceSubtitles
-  }
-
   downloadSourceSubtitles = async () => {
-    await this.getOrLoadSourceSubtitles()
+    const { lines } = await this.getOrLoadTrack()
 
     await downloadSubtitlesAsSrt({
-      subtitles: this.lines,
+      subtitles: lines,
       pageTitle: getSourceDocumentTitle(),
       videoId: this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.(),
     })
   }
 
-  async getOrLoadSourceSubtitles(signal?: AbortSignal): Promise<SubtitlesFragment[]> {
+  async getOrLoadTrack(signal?: AbortSignal): Promise<SourceTrack> {
     const currentVideoId = this.config.getVideoId?.() ?? null
     const fetcher = this.getFetcher()
     const cacheGeneration = this.sourceCacheGeneration.current()
@@ -69,14 +50,38 @@ export class SourceSubtitlesCache {
     }
     assertCurrent()
     // Asking the fetcher can cost a round trip to the page, so skip it when nothing is cached.
-    const hasCachedSource = this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0
-    const useSameTrack = hasCachedSource && (await fetcher.shouldUseSameTrack())
+    const held = this.track?.videoId === currentVideoId ? this.track : null
+    const isSameTrack = held !== null && (await fetcher.shouldUseSameTrack(held.subtitles))
     assertCurrent()
 
-    if (useSameTrack && this.sourceVideoId === currentVideoId && this.sourceSubtitles.length > 0) {
-      return this.sourceSubtitles
-    }
+    const subtitles =
+      isSameTrack && held === this.track
+        ? held.subtitles
+        : await this.fetchSubtitles(fetcher, assertCurrent)
+    const { aiSegmentation: cut } = ((await getLocalConfig()) ?? DEFAULT_CONFIG).videoSubtitles
+    assertCurrent()
 
+    // The video and the transcript can load the same captions at once. The second load must not
+    // start them over: what the AI is being asked about them would come back to nothing.
+    if (this.track?.videoId === currentVideoId && dequal(subtitles, this.track.subtitles)) {
+      this.track.subtitles = subtitles
+      this.track.cutter?.setCut(cut)
+    } else {
+      this.track = new SourceTrack({
+        videoId: currentVideoId,
+        language: fetcher.getSourceLanguage(),
+        subtitles,
+        isPreSegmented: fetcher.isPreSegmented?.() ?? false,
+        cut,
+      })
+    }
+    return this.track
+  }
+
+  private async fetchSubtitles(
+    fetcher: SubtitlesFetcher,
+    assertCurrent: () => void,
+  ): Promise<SubtitlesFragment[]> {
     let hasSubtitles: boolean
     try {
       hasSubtitles = await fetcher.hasAvailableSubtitles()
@@ -97,53 +102,11 @@ export class SourceSubtitlesCache {
     if (subtitles.length === 0) {
       throw new NoSubtitlesError()
     }
-
-    const { videoSubtitles } = (await getLocalConfig()) ?? DEFAULT_CONFIG
-    assertCurrent()
-
-    // The video and the transcript can load the same captions at once. The second load must not
-    // start them over: what the AI is being asked about them would come back to nothing.
-    if (this.sourceVideoId === currentVideoId && dequal(subtitles, this.sourceSubtitles)) {
-      return this.sourceSubtitles
-    }
-
-    this.clearCutter()
-    this.sourceVideoId = currentVideoId
-    this.sourceSubtitles = subtitles
-    if (!fetcher.isPreSegmented?.()) {
-      const cutter = new CaptionCutter({
-        fragments: subtitles,
-        language: fetcher.getSourceLanguage(),
-        cut: videoSubtitles.aiSegmentation,
-      })
-      cutter.onLinesChange = (change) => {
-        // The AI can answer for a track that is gone.
-        if (cutter === this.cutter) this.onLinesChange?.(change)
-      }
-      this.cutter = cutter
-      this.followConfig(cutter)
-    }
-
     return subtitles
-  }
-
-  /** The reader's choice applies to the track at once, with subtitles on or only the transcript. */
-  private followConfig(cutter: CaptionCutter) {
-    this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
-      if (config) cutter.setCut(parseConfig(config).config.videoSubtitles.aiSegmentation)
-    })
-  }
-
-  private clearCutter() {
-    this.unwatchConfig?.()
-    this.unwatchConfig = null
-    this.cutter = null
   }
 
   clearSourceCache() {
     this.sourceCacheGeneration.next()
-    this.sourceSubtitles = []
-    this.clearCutter()
-    this.sourceVideoId = null
+    this.track = null
   }
 }

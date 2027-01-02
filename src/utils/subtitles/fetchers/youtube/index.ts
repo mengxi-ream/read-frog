@@ -199,8 +199,8 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     }
   }
 
-  async shouldUseSameTrack(): Promise<boolean> {
-    if (this.subtitles.length === 0 || !this.cachedTrackHash) {
+  async shouldUseSameTrack(held = this.subtitles): Promise<boolean> {
+    if (this.subtitles.length === 0 || !this.cachedTrackHash || held !== this.subtitles) {
       return false
     }
 

@@ -5,7 +5,7 @@ import { PAUSE_TIMEOUT_MS } from "@/utils/constants/subtitles"
 import { isSameLine } from "@/utils/subtitles/line-key"
 import { fitsOneLine, splitIntoLines } from "./cue-length"
 import { optimizeSubtitles } from "./optimizer"
-import { endsClause } from "./punctuation"
+import { endsClause, endsSentence } from "./punctuation"
 
 /** One line of the captions: the same one on the video and in the transcript. */
 export interface CaptionLine extends SubtitlesFragment {
@@ -20,8 +20,15 @@ const LINE_LENGTH: Record<SubtitlesAiSegmentation, number> = { off: 1, short: 1,
 const BRIEF_SENTENCE_MS = 1500
 
 /**
- * What it costs to break a line where the AI marked no pause. Dearer than anything `cutCost` adds,
- * so once it has marked some, `splitIntoLines` only chooses between them and the clause ends.
+ * A longer one is nearly always several with their full stops left out: in the captions of five
+ * talks in 46 languages, one sentence in 300 has more words.
+ */
+const LONGEST_SENTENCE_WORDS = 60
+
+/**
+ * What it costs to break a line where nobody pauses: after "3." in "am 3. Oktober", and anywhere
+ * else than at a pause in a sentence the AI marked some in. Dearer than anything `cutCost` adds, so
+ * that is done only to a part with no other place left in it.
  */
 const NOT_A_PAUSE_COST = 20
 /** What it costs inside a cue, where nothing marks a pause: a cue people wrote is one phrase. */
@@ -44,12 +51,21 @@ function splitIntoRuns(
   return runs
 }
 
+/** Each line of a song is one of its own, with "♪" on both sides and no mark where it ends. */
+const isLyricEdge = (word: CaptionWord, next: CaptionWord) =>
+  word.endsCue && (word.text.trimEnd().endsWith("♪") || next.text.startsWith("♪"))
+
 function splitIntoSentences(words: readonly CaptionWord[]): CaptionWord[][] {
   return splitIntoRuns(
     words,
-    (word, next) => !word.endsSentence && next.start - word.end <= PAUSE_TIMEOUT_MS,
+    (word, next) =>
+      !word.endsSentence && next.start - word.end <= PAUSE_TIMEOUT_MS && !isLyricEdge(word, next),
   )
 }
+
+/** Not after "3." in "am 3. Oktober": a full stop that ends no sentence is part of its word. */
+const canPauseAfter = ({ text, isPause, endsSentence: isEnd }: CaptionWord) =>
+  isPause || isEnd || (endsClause(text) && !endsSentence(text))
 
 function breakSentence(sentence: readonly CaptionWord[], times: number): CaptionWord[][] {
   const hasPauses = sentence.some((word) => word.isPause)
@@ -59,8 +75,8 @@ function breakSentence(sentence: readonly CaptionWord[], times: number): Caption
     times,
     (index) => {
       const before = sentence[index - 1]!
-      if (before.isPause || endsClause(before.text)) return 0
-      if (hasPauses) return NOT_A_PAUSE_COST
+      if (canPauseAfter(before)) return 0
+      if (hasPauses || endsClause(before.text)) return NOT_A_PAUSE_COST
       return before.endsCue ? 0 : INSIDE_CUE_COST
     },
   ).map((line) => sentence.slice(offset, (offset += line.length)))
@@ -105,18 +121,15 @@ function joinBriefSentences(sentences: CaptionWord[][], times: number): CaptionW
 }
 
 function cutAtSentences(words: readonly CaptionWord[], times: number): CaptionLine[] {
-  const last = words.at(-1)
-  return joinBriefSentences(splitIntoSentences(words), times).flatMap((group) =>
-    breakSentence(group, times).map((line) => {
-      const end = line.at(-1)!
-      return {
-        text: textOf(line).trim(),
-        start: line[0]!.start,
-        end: end.end,
-        // Where the words go on uncut, how far its sentence goes is not known.
-        ...(!end.endsSentence && end !== last && { isContinued: true as const }),
-      }
-    }),
+  // Brief sentences are joined only as far as they fit a line, so several lines are one sentence.
+  return joinBriefSentences(splitIntoSentences(words), times).flatMap((sentence) =>
+    breakSentence(sentence, times).map((line, index, lines) => ({
+      text: textOf(line).trim(),
+      start: line[0]!.start,
+      end: line.at(-1)!.end,
+      ...(index < lines.length - 1 &&
+        sentence.length <= LONGEST_SENTENCE_WORDS && { isContinued: true as const }),
+    })),
   )
 }
 
@@ -128,7 +141,7 @@ export function findSentencesToBreak(words: readonly CaptionWord[]): CaptionWord
   return splitIntoSentences(words.filter((word) => word.isCut)).filter((sentence) =>
     breakSentence(sentence, LINE_LENGTH.short)
       .slice(0, -1)
-      .some((line) => !line.at(-1)!.isPause && !endsClause(line.at(-1)!.text)),
+      .some((line) => !canPauseAfter(line.at(-1)!)),
   )
 }
 

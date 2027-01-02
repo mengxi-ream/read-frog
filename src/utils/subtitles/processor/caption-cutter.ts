@@ -6,7 +6,6 @@ import type { SubtitlesAiSegmentation } from "@/types/config/subtitles"
 import { askAiForSentences } from "./ai-segmentation"
 import { cutIntoLines, findSentencesToBreak } from "./caption-lines"
 import { lacksSentenceMarks, toCaptionWords } from "./caption-words"
-import { endsSentence } from "./punctuation"
 
 const STRETCH_MS = 120_000
 /**
@@ -73,10 +72,16 @@ export class CaptionCutter {
     this.cutAgain({ isAsked: true })
   }
 
-  /** Asks the AI about what is said between two times, where it was not asked yet. */
+  /**
+   * Asks the AI about what is said between two times, where it was not asked yet. What it failed to
+   * answer is asked about again only once the video has been elsewhere and comes back.
+   */
   askAbout(startMs: number, endMs: number) {
     for (const stretch of this.stretches) {
-      if (stretch.state === "waiting" && this.isBetween(stretch, startMs, endMs)) {
+      if (stretch.state === "asked" || stretch.state === "done") continue
+      if (!this.isBetween(stretch, startMs, endMs)) {
+        stretch.state = "waiting"
+      } else if (stretch.state === "waiting") {
         void this.ask(stretch)
       }
     }
@@ -97,7 +102,7 @@ export class CaptionCutter {
     await Promise.all(Array.from({ length: ASK_ALL_CONCURRENCY }, askInTurn))
   }
 
-  /** Lets what the AI failed to answer be asked about again. */
+  /** Lets what the AI failed to answer be asked about again at once. */
   forgetFailures() {
     for (const stretch of this.stretches) {
       if (stretch.state === "failed") stretch.state = "waiting"
@@ -111,12 +116,7 @@ export class CaptionCutter {
       while (to < words.length && words[to]!.start < end) to++
       const stretchWords = words.slice(from, to)
       const hasMarks = !lacksSentenceMarks(stretchWords)
-      if (hasMarks) {
-        for (const word of stretchWords) {
-          word.isCut = true
-          word.endsSentence = endsSentence(word.text)
-        }
-      }
+      for (const word of stretchWords) word.isCut = hasMarks
       this.stretches.push({ from, to, sentences: hasMarks ? [] : null, state: "waiting" })
     }
 
@@ -142,8 +142,11 @@ export class CaptionCutter {
     const { from, to, sentences } = stretch
     try {
       if (sentences) {
-        const words = sentences.flat()
-        this.takePauses(words, await this.askAi(words.map((word) => word.text)))
+        const cuts = await this.askAi(sentences.flat().map((word) => word.text))
+        let offset = 0
+        for (const sentence of sentences) {
+          this.takePauses(sentence, cuts.slice(offset, (offset += sentence.length)))
+        }
       } else {
         const first = Math.max(0, from - CONTEXT_WORDS)
         const cuts = await this.askAi(this.texts.slice(first, to + CONTEXT_WORDS))
@@ -157,11 +160,17 @@ export class CaptionCutter {
     this.cutAgain({ isAsked: false })
   }
 
-  /** The marks already tell where the sentences end, so an end the AI sees inside one is a pause. */
-  private takePauses(words: CaptionWord[], cuts: WordCut[]) {
-    words.forEach((word, index) => {
+  /**
+   * Captions can have their "?" and "!" and leave out "。". Where the AI sees several sentences in
+   * one, they are taken as it wrote them, as in captions without marks.
+   */
+  private takePauses(sentence: CaptionWord[], cuts: WordCut[]) {
+    const isSeveral = cuts.slice(0, -1).some((cut) => cut.endsSentence)
+    sentence.forEach((word, index) => {
+      if (word.endsSentence) return
       const cut = cuts[index]!
-      word.isPause = !word.endsSentence && (cut.isPause || cut.endsSentence)
+      if (isSeveral) Object.assign(word, cut)
+      else word.isPause = cut.isPause || cut.endsSentence
     })
   }
 

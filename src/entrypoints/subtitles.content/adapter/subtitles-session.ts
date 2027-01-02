@@ -1,9 +1,13 @@
 import type { AdapterContext } from "./adapter-context"
 import type { SourceSubtitlesCache } from "./source-subtitles-cache"
+import type { SourceTrack } from "./source-track"
 import type { BuiltInAiPromptTrigger } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import { isSameLanguage } from "@read-frog/definitions"
+import { storage } from "#imports"
+import { parseConfig } from "@/utils/config/repair"
+import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
 import { resolveLanguageCodeFromLocale } from "@/utils/content/page-language"
@@ -25,7 +29,7 @@ type SubtitlesSessionDeps = Pick<
   AdapterContext,
   "config" | "lifecycle" | "getScheduler" | "getFetcher"
 > & {
-  sourceCache: Pick<SourceSubtitlesCache, "sourceSubtitles" | "cutter" | "lines" | "onLinesChange">
+  sourceCache: Pick<SourceSubtitlesCache, "track">
 }
 
 export class SubtitlesSession {
@@ -34,6 +38,9 @@ export class SubtitlesSession {
   private readonly getScheduler: SubtitlesSessionDeps["getScheduler"]
   private readonly getFetcher: SubtitlesSessionDeps["getFetcher"]
   private readonly sourceCache: SubtitlesSessionDeps["sourceCache"]
+  /** What is shown, also once the cache has loaded another track for a download or a summary. */
+  private track: SourceTrack | null = null
+  private unwatchConfig: (() => void) | null = null
   /** Whether its captions are up, so that turning subtitles on again resumes it. */
   isReady = false
   sessionVideoId: string | null = null
@@ -55,7 +62,7 @@ export class SubtitlesSession {
   clearRuntimeSession() {
     this.translationCoordinator?.stop()
     this.translationCoordinator = null
-    this.sourceCache.onLinesChange = null
+    this.letGoOfTrack()
     this.isReady = false
     this.isPassthrough = false
     this.sessionVideoId = null
@@ -85,7 +92,16 @@ export class SubtitlesSession {
 
   /** Shows the loaded captions, on the video and in the transcript, and keeps them as they are cut. */
   publishSourceTrack() {
-    this.sourceCache.onLinesChange = ({ isAsked }) => this.showLines({ now: isAsked })
+    this.letGoOfTrack()
+    this.track = this.sourceCache.track
+    const cutter = this.track?.cutter
+    if (cutter) {
+      cutter.onLinesChange = ({ isAsked }) => this.showLines({ now: isAsked })
+      // The reader's choice applies at once, with subtitles on or only the transcript.
+      this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
+        if (config) cutter.setCut(parseConfig(config).config.videoSubtitles.aiSegmentation)
+      })
+    }
     subtitlesStore.set(
       sourceLanguageAtom,
       resolveLanguageCodeFromLocale(this.getFetcher().getSourceLanguage()),
@@ -93,8 +109,16 @@ export class SubtitlesSession {
     this.showLines()
   }
 
+  /** The AI can still answer for it, and that is no longer shown. */
+  letGoOfTrack() {
+    this.unwatchConfig?.()
+    this.unwatchConfig = null
+    if (this.track?.cutter) this.track.cutter.onLinesChange = null
+    this.track = null
+  }
+
   private showLines({ now = false } = {}) {
-    const { lines } = this.sourceCache
+    const lines = this.track?.lines ?? []
     const scheduler = this.getScheduler()
     if (!scheduler) {
       subtitlesStore.set(sourceTrackAtom, lines)
@@ -134,7 +158,7 @@ export class SubtitlesSession {
     const videoContext: SubtitlesVideoContext = {
       videoTitle: getSourceDocumentTitle(),
       videoDescription: getDocumentDescription(document),
-      subtitlesTextContent: this.sourceCache.sourceSubtitles
+      subtitlesTextContent: (this.track?.subtitles ?? [])
         .map((f) => f.text)
         .join(getWordSeparator(this.getFetcher().getSourceLanguage())),
     }
@@ -143,7 +167,7 @@ export class SubtitlesSession {
       getFragments: () => scheduler.getLinesToTranslate(),
       getVideoElement: () => scheduler.getVideoElement(),
       getCurrentState: () => scheduler.getState(),
-      getCutter: () => this.sourceCache.cutter,
+      getCutter: () => this.track?.cutter ?? null,
       canAskAiForSentences: canAskAiForSentences(config),
       onTranslated: (fragments) => scheduler.supplementSubtitles(fragments),
       onStateChange: (state, data) => scheduler.setState(state, data),

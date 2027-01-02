@@ -62,7 +62,8 @@ export function TranscriptSection() {
 
   if (lines.length === 0) {
     return match(query)
-      .with({ status: "pending" }, () => <TranscriptSkeleton />)
+      // Fetching: a video gone back to still has its last answer, and that is no longer true.
+      .with({ status: "pending" }, { isFetching: true }, () => <TranscriptSkeleton />)
       .with({ status: "error" }, () => (
         <StatusCard
           icon={<IconFileText />}

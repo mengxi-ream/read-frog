@@ -902,6 +902,45 @@ describe("youtube subtitles fetcher", () => {
     expect(ensureSubtitlesEnabledSpy).not.toHaveBeenCalled()
   })
 
+  it("knows the lines held from the ones of a track loaded since", async () => {
+    setWatchLocation("test123")
+    const fetcher = new YoutubeSubtitlesFetcher()
+    const pick = (languageCode: string) =>
+      vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
+        success: true,
+        data: {
+          videoId: "test123",
+          captionTracks: ["en", "fr"].map((code) => ({
+            baseUrl: `https://www.youtube.com/api/timedtext?v=test123&lang=${code}`,
+            languageCode: code,
+            vssId: `.${code}`,
+          })),
+          audioCaptionTracks: [],
+          device: null,
+          cver: null,
+          playerState: 1,
+          selectedTrackLanguageCode: languageCode,
+          selectedTrackVssId: `.${languageCode}`,
+          defaultCaptionTrackIndex: null,
+          cachedTimedtextUrl: null,
+        },
+      })
+    vi.spyOn(fetcher as any, "fetchWithRetry").mockResolvedValue([
+      { tStartMs: 0, dDurationMs: 4000, segs: [{ utf8: "hello" }] },
+    ])
+
+    pick("en")
+    const held = await fetcher.fetch()
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(true)
+
+    // The translated download loads the track picked since.
+    pick("fr")
+    const loaded = await fetcher.fetch()
+    await expect(fetcher.shouldUseSameTrack()).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(loaded)).resolves.toBe(true)
+    await expect(fetcher.shouldUseSameTrack(held)).resolves.toBe(false)
+  })
+
   it("gives each cue as it came", async () => {
     const fetcher = new YoutubeSubtitlesFetcher()
     ;(fetcher as any).sourceLanguage = "en"

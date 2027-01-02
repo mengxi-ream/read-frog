@@ -5,7 +5,7 @@ import { requestVideoSummary } from "@/utils/subtitles/video-summary"
 import { currentVideoIdAtom, subtitlesStore, videoSummaryPartialAtom } from "../atoms"
 
 type VideoSummaryStreamDeps = Pick<AdapterContext, "config"> & {
-  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadSourceSubtitles" | "linesByRules">
+  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadTrack">
 }
 
 export class VideoSummaryStream {
@@ -33,9 +33,9 @@ export class VideoSummaryStream {
     const { signal } = abortController
     subtitlesStore.set(videoSummaryPartialAtom, "")
     try {
-      await this.sourceCache.getOrLoadSourceSubtitles(signal)
+      const track = await this.sourceCache.getOrLoadTrack(signal)
       signal.throwIfAborted()
-      const summary = await requestVideoSummary(this.sourceCache.linesByRules, config, {
+      const summary = await requestVideoSummary(track.linesByRules, config, {
         signal,
         onChunk: (partialMarkdown) => {
           if (!signal.aborted) {

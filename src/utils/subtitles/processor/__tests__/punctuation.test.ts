@@ -30,8 +30,12 @@ describe("endsSentence", () => {
     },
   )
 
-  it("tells a comma from a full stop", () => {
-    expect(endsSentence("well, ")).toBe(false)
-    expect(endsClause("well, ")).toBe(true)
+  it.each(["εκεί; ", "εκεί»; ", "εκεί\u037E "])("takes the Greek %s for a question", (word) => {
+    expect(endsSentence(word)).toBe(true)
+  })
+
+  it.each(["well, ", "well; "])("takes %s for the end of a clause alone", (word) => {
+    expect(endsSentence(word)).toBe(false)
+    expect(endsClause(word)).toBe(true)
   })
 })

@@ -1,11 +1,14 @@
 import type { Config } from "@/types/config/config"
 import type { SubtitlesAiSegmentation } from "@/types/config/subtitles"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { askAiForSentences } from "@/utils/subtitles/processor/ai-segmentation"
+import { sourceTrackAtom, subtitlesStore } from "../../atoms"
+import { AdapterLifecycle } from "../adapter-context"
 import { SourceSubtitlesCache } from "../source-subtitles-cache"
+import { SubtitlesSession } from "../subtitles-session"
 
 vi.mock("@/utils/subtitles/processor/ai-segmentation", () => ({
   askAiForSentences: vi.fn<typeof askAiForSentences>(),
@@ -20,6 +23,11 @@ const LONG_SENTENCE: SubtitlesFragment[] = [
   },
   { text: "we also probe familiar ground on the near side.", start: 5000, end: 9000 },
 ]
+/** Two sentences without marks, which the AI tells apart (see `beforeEach`). */
+const wordsWithoutMarks = (): SubtitlesFragment[] =>
+  "no marks at all in this one and it goes on"
+    .split(" ")
+    .map((text, i) => ({ text, start: i * 500, end: i * 500 + 500 }))
 
 async function setAiSegmentation(aiSegmentation: SubtitlesAiSegmentation) {
   await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, {
@@ -30,107 +38,138 @@ async function setAiSegmentation(aiSegmentation: SubtitlesAiSegmentation) {
 
 function setUp({ fragments = LONG_SENTENCE, preSegmented = false } = {}) {
   const fetch = vi.fn<() => Promise<SubtitlesFragment[]>>(async () => fragments)
+  const shouldUseSameTrack = vi.fn<(held?: SubtitlesFragment[]) => Promise<boolean>>(
+    async () => true,
+  )
   const fetcher = {
     fetch,
     cleanup: () => {},
-    shouldUseSameTrack: async () => true,
+    shouldUseSameTrack,
     getSourceLanguage: () => "en",
     hasAvailableSubtitles: async () => true,
     isPreSegmented: () => preSegmented,
   }
-  const cache = new SourceSubtitlesCache({
+  const context = {
     config: { getVideoId: () => "video" } as any,
+    lifecycle: new AdapterLifecycle(),
     getFetcher: () => fetcher,
-  })
-  const onLinesChange = vi.fn<NonNullable<typeof cache.onLinesChange>>()
-  cache.onLinesChange = onLinesChange
-  return { cache, onLinesChange, fetch }
+    getScheduler: () => null,
+  }
+  const cache = new SourceSubtitlesCache(context)
+  const session = new SubtitlesSession({ ...context, sourceCache: cache })
+  return { cache, session, fetch, shouldUseSameTrack }
 }
 
-describe("SourceSubtitlesCache", () => {
-  afterEach(async () => {
-    vi.clearAllMocks()
-    await storage.removeItem(`local:${CONFIG_STORAGE_KEY}`)
-  })
+const shownTexts = () => subtitlesStore.get(sourceTrackAtom).map((line) => line.text)
 
-  it("cuts the track the way the reader chose, and anew as they change it", async () => {
+beforeEach(() => {
+  vi.mocked(askAiForSentences).mockImplementation(async (texts) =>
+    texts.map((text) => ({ text, endsSentence: text.startsWith("one"), isPause: false })),
+  )
+})
+
+afterEach(async () => {
+  vi.clearAllMocks()
+  subtitlesStore.set(sourceTrackAtom, [])
+  await storage.removeItem(`local:${CONFIG_STORAGE_KEY}`)
+})
+
+describe("SourceSubtitlesCache", () => {
+  it("cuts a track the way the reader chose, also where they changed it since it loaded", async () => {
     await setAiSegmentation("whole")
-    const { cache, onLinesChange } = setUp()
-    await cache.getOrLoadSourceSubtitles()
-    expect(cache.lines).toHaveLength(1)
+    const { cache, fetch } = setUp()
+    expect((await cache.getOrLoadTrack()).lines).toHaveLength(1)
 
     await setAiSegmentation("short")
-    await vi.waitFor(() => expect(onLinesChange).toHaveBeenCalledExactlyOnceWith({ isAsked: true }))
-    expect(cache.lines).toHaveLength(2)
-
-    cache.clearSourceCache()
-    await setAiSegmentation("whole")
-    expect(onLinesChange).toHaveBeenCalledOnce()
+    expect((await cache.getOrLoadTrack()).lines).toHaveLength(2)
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it("gives the summary the same lines whichever cut is on", async () => {
-    await setAiSegmentation("whole")
     const { cache } = setUp()
-    await cache.getOrLoadSourceSubtitles()
-    const before = cache.linesByRules
+    await setAiSegmentation("whole")
+    const before = (await cache.getOrLoadTrack()).linesByRules
 
     await setAiSegmentation("short")
-    await vi.waitFor(() => expect(cache.lines).toHaveLength(2))
-
-    expect(cache.linesByRules).toEqual(before)
-  })
-
-  it("shows nothing of an answer that comes once its track is gone", async () => {
-    const words = "no marks at all in this one and it goes on".split(" ")
-    const { cache, onLinesChange } = setUp({
-      fragments: words.map((text, i) => ({ text, start: i * 500, end: i * 500 + 500 })),
-    })
-    const answer = Promise.withResolvers<Awaited<ReturnType<typeof askAiForSentences>>>()
-    vi.mocked(askAiForSentences).mockReturnValue(answer.promise)
-    await cache.getOrLoadSourceSubtitles()
-    const { cutter } = cache
-    cutter!.askAbout(0, 1000)
-
-    cache.clearSourceCache()
-    answer.resolve(
-      vi.mocked(askAiForSentences).mock.lastCall![0].map((text) => ({
-        text,
-        endsSentence: text.startsWith("one"),
-        isPause: false,
-      })),
-    )
-
-    await vi.waitFor(() => expect(cutter!.lines).toHaveLength(2))
-    expect(onLinesChange).not.toHaveBeenCalled()
+    expect((await cache.getOrLoadTrack()).linesByRules).toEqual(before)
   })
 
   it("keeps the cut the AI is being asked for when the same captions load twice at once", async () => {
-    const words = "no marks at all in this one and it goes on".split(" ")
-    const { cache, onLinesChange, fetch } = setUp()
-    const fragments = () => words.map((text, i) => ({ text, start: i * 500, end: i * 500 + 500 }))
+    const { cache, fetch } = setUp()
     const second = Promise.withResolvers<SubtitlesFragment[]>()
-    fetch.mockResolvedValueOnce(fragments()).mockReturnValueOnce(second.promise)
-    vi.mocked(askAiForSentences).mockImplementation(async (texts) =>
-      texts.map((text) => ({ text, endsSentence: text.startsWith("one"), isPause: false })),
-    )
+    fetch.mockResolvedValueOnce(wordsWithoutMarks()).mockReturnValueOnce(second.promise)
 
     // The video, and the transcript next to it.
-    const loads = [cache.getOrLoadSourceSubtitles(), cache.getOrLoadSourceSubtitles()]
-    await loads[0]
-    cache.cutter!.askAbout(0, 1000)
-    second.resolve(fragments())
-    await loads[1]
+    const loads = [cache.getOrLoadTrack(), cache.getOrLoadTrack()]
+    const track = (await loads[0])!
+    track.cutter!.askAbout(0, 1000)
+    second.resolve(wordsWithoutMarks())
 
-    await vi.waitFor(() => expect(cache.lines).toHaveLength(2))
-    expect(onLinesChange).toHaveBeenCalledExactlyOnceWith({ isAsked: false })
+    expect(await loads[1]).toBe(track)
+    await vi.waitFor(() => expect(track.lines).toHaveLength(2))
     expect(askAiForSentences).toHaveBeenCalledOnce()
   })
 
-  it("leaves a track that comes cut as it is", async () => {
-    const { cache } = setUp({ preSegmented: true })
-    await cache.getOrLoadSourceSubtitles()
+  it("asks the site about the lines it holds, and loads again where they are of another track", async () => {
+    const { cache, fetch, shouldUseSameTrack } = setUp()
+    await cache.getOrLoadTrack()
+    const french = [{ text: "Bonjour à tous.", start: 0, end: 2000 }]
+    fetch.mockResolvedValue(french)
+    shouldUseSameTrack.mockResolvedValue(false)
 
-    expect(cache.cutter).toBeNull()
-    expect(cache.lines).toEqual(LONG_SENTENCE)
+    expect((await cache.getOrLoadTrack()).subtitles).toBe(french)
+    expect(shouldUseSameTrack).toHaveBeenCalledExactlyOnceWith(LONG_SENTENCE)
+  })
+
+  it("leaves a track that comes cut as it is", async () => {
+    const track = await setUp({ preSegmented: true }).cache.getOrLoadTrack()
+
+    expect(track.cutter).toBeNull()
+    expect(track.lines).toEqual(LONG_SENTENCE)
+  })
+})
+
+describe("the track a session shows", () => {
+  it("is cut anew as the reader changes the setting, until it is let go of", async () => {
+    await setAiSegmentation("whole")
+    const { cache, session } = setUp()
+    await cache.getOrLoadTrack()
+    session.publishSourceTrack()
+    expect(shownTexts()).toHaveLength(1)
+
+    await setAiSegmentation("short")
+    await vi.waitFor(() => expect(shownTexts()).toHaveLength(2))
+
+    session.clearRuntimeSession()
+    await setAiSegmentation("whole")
+    expect(shownTexts()).toEqual([])
+  })
+
+  it("stays the one shown when a download loads another", async () => {
+    await setAiSegmentation("short")
+    const { cache, session, fetch, shouldUseSameTrack } = setUp({ fragments: wordsWithoutMarks() })
+    const { cutter } = await cache.getOrLoadTrack()
+    session.publishSourceTrack()
+
+    fetch.mockResolvedValue([{ text: "Bonjour à tous.", start: 0, end: 2000 }])
+    shouldUseSameTrack.mockResolvedValue(false)
+    await cache.getOrLoadTrack()
+    cutter!.askAbout(0, 1000)
+
+    await vi.waitFor(() =>
+      expect(shownTexts()).toEqual(["no marks at all in this one", "and it goes on"]),
+    )
+  })
+
+  it("is not shown again by an answer that comes once it is gone", async () => {
+    const { cache, session } = setUp({ fragments: wordsWithoutMarks() })
+    const { cutter } = await cache.getOrLoadTrack()
+    session.publishSourceTrack()
+    cutter!.askAbout(0, 1000)
+
+    session.clearRuntimeSession()
+
+    await vi.waitFor(() => expect(cutter!.lines).toHaveLength(2))
+    expect(shownTexts()).toEqual([])
   })
 })

@@ -1,9 +1,14 @@
 const SENTENCE_END_MARKS = ".．?!…。？！؟۔।॥։።፧។៕။"
-const CLOSING_MARKS = "[\\p{Pe}\\p{Pf}\"']*$"
+const CLOSING_MARKS = "[\\p{Pe}\\p{Pf}\"']*"
+/** Elsewhere ";" ends a clause. "\u037E" is the same mark with a code of its own. */
+const GREEK_QUESTION = `\\p{Script=Greek}\\p{M}*${CLOSING_MARKS}[;\u037E]`
 
-const SENTENCE_END_PATTERN = new RegExp(`[${SENTENCE_END_MARKS}]${CLOSING_MARKS}`, "u")
+const SENTENCE_END_PATTERN = new RegExp(
+  `(?:[${SENTENCE_END_MARKS}]|${GREEK_QUESTION})${CLOSING_MARKS}$`,
+  "u",
+)
 const CLAUSE_END_PATTERN = new RegExp(
-  `[${SENTENCE_END_MARKS}\\p{Terminal_Punctuation}]${CLOSING_MARKS}`,
+  `[${SENTENCE_END_MARKS}\\p{Terminal_Punctuation}]${CLOSING_MARKS}$`,
   "u",
 )
 

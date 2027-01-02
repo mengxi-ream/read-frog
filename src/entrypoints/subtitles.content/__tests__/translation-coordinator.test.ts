@@ -1611,8 +1611,7 @@ describe("translation coordinator asking where sentences end", () => {
     expect(cutter.askAbout).not.toHaveBeenCalled()
     await new Promise((resolve) => setTimeout(resolve, SEEK_SETTLE_MS + 20))
     expect(cutter.askAbout.mock.lastCall).toEqual([20_000, 80_000])
-    // What it failed to answer is asked about again on a return there.
-    expect(cutter.forgetFailures).toHaveBeenCalledOnce()
+    expect(cutter.forgetFailures).not.toHaveBeenCalled()
   })
 
   it("follows the setting and the provider mid-video, over a paused video too", async () => {

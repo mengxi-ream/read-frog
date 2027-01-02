@@ -333,8 +333,6 @@ export class TranslationCoordinator {
    * steps from separate seeks. Only requests wait: the badge or error follows at once.
    */
   private handleSeeking = () => {
-    // A place the AI failed to cut is asked about again on a return to it.
-    this.getCutter()?.forgetFailures()
     clearTimeout(this.seekSettleTimer)
     this.seekSettleTimer = setTimeout(() => {
       this.seekSettleTimer = undefined

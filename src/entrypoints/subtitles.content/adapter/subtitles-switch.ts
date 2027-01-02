@@ -17,7 +17,7 @@ export type SubtitlesFetcherFactories = {
 type SubtitlesSwitchDeps = Pick<AdapterContext, "lifecycle" | "getScheduler"> & {
   fetchers: SubtitlesFetcherFactories
   nativeCaptions: Pick<NativeCaptions, "showNativeSubtitles" | "hideNativeSubtitles">
-  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadSourceSubtitles" | "clearSourceCache">
+  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadTrack" | "clearSourceCache">
   session: Pick<
     SubtitlesSession,
     "clearRuntimeSession" | "publishSourceTrack" | "translationCoordinator"
@@ -102,7 +102,7 @@ export class SubtitlesSwitch {
     const operationId = this.lifecycle.switchGeneration.current()
     this.pendingTranscriptLoads++
     try {
-      await this.sourceCache.getOrLoadSourceSubtitles()
+      await this.sourceCache.getOrLoadTrack()
     } finally {
       this.pendingTranscriptLoads--
     }
@@ -220,7 +220,7 @@ export class SubtitlesSwitch {
       this.session.clearRuntimeSession()
       this.sourceCache.clearSourceCache()
       this.fetcher.cleanup()
-      await this.sourceCache.getOrLoadSourceSubtitles()
+      await this.sourceCache.getOrLoadTrack()
       if (!this.lifecycle.switchGeneration.isCurrent(operationId)) {
         return
       }

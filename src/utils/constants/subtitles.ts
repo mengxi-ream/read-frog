@@ -16,7 +16,7 @@ export const TRACK_FETCH_RETRY_DELAY_MS = 500
 // Segmentation constants
 export const MAX_WORDS = 15
 export const MAX_CHARS_CJK = 30
-// The longest line "short sentences" leaves, and half the longest "whole sentences" does. Thai, Lao,
+// The longest line a sentence is broken into on Short, and half the longest on Whole. Thai, Lao,
 // Khmer and Burmese put no spaces between words either, but a character of theirs is far narrower.
 export const LONGEST_LINE_WORDS = 20
 export const LONGEST_LINE_CHARS_CJK = 25

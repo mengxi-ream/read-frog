@@ -40,7 +40,9 @@ export function useTranscriptLines(): TranscriptLines {
       await ensureSourceTrackPublished()
       return true
     },
-    enabled: lines.length === 0,
+    // Between two videos there is none, and the source is still the last one's: with AI subtitles,
+    // asking it would have the next video transcribed.
+    enabled: lines.length === 0 && videoId !== null,
     retry: false,
     meta: { suppressToast: true },
   })

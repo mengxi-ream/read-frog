@@ -84,7 +84,7 @@ describe("video summary task lifecycle", () => {
 
     expect(await pending).toMatchObject({ name: "AbortError" })
     expect(requestVideoSummary).not.toHaveBeenCalled()
-    expect((adapter as any).sourceCache.sourceSubtitles).toEqual([])
+    expect((adapter as any).sourceCache.track).toBeNull()
     expect(subtitlesStore.get(videoSummaryPartialAtom)).toBe("")
   })
 
@@ -99,7 +99,7 @@ describe("video summary task lifecycle", () => {
 
     expect(await pending).toMatchObject({ name: "AbortError" })
     expect(requestVideoSummary).not.toHaveBeenCalled()
-    expect((adapter as any).sourceCache.sourceSubtitles).toEqual([])
+    expect((adapter as any).sourceCache.track).toBeNull()
   })
 
   it("does not let an older subtitle load cancel or overwrite the newer summary", async () => {
@@ -118,7 +118,7 @@ describe("video summary task lifecycle", () => {
     expect(await oldPending).toMatchObject({ name: "AbortError" })
     expect(options.signal!.aborted).toBe(false)
     expect(requestVideoSummary).toHaveBeenCalledTimes(1)
-    expect((adapter as any).sourceCache.lines).toEqual(fragments("new load"))
+    expect((adapter as any).sourceCache.track.lines).toEqual(fragments("new load"))
     stream.resolve("new summary")
     await expect(newPending).resolves.toBe("new summary")
   })

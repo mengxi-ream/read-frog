@@ -114,6 +114,41 @@ describe("transcriptSection", () => {
     expect(ensureSourceTrackPublished).toHaveBeenCalledTimes(2)
   })
 
+  it("loads nothing between two videos, while the source is still the last one's", async () => {
+    const { ensureSourceTrackPublished } = renderTranscript()
+
+    act(() => {
+      subtitlesStore.set(currentVideoIdAtom, null)
+      subtitlesStore.set(sourceTrackAtom, [])
+    })
+    await act(async () => {})
+    expect(ensureSourceTrackPublished).not.toHaveBeenCalled()
+
+    act(() => {
+      subtitlesStore.set(currentVideoIdAtom, "video-2")
+    })
+    await screen.findByText("second line")
+    expect(ensureSourceTrackPublished).toHaveBeenCalledOnce()
+  })
+
+  it("says nothing of a video gone back to while its lines load again", async () => {
+    const { ensureSourceTrackPublished } = renderTranscript({ preloaded: false })
+    await screen.findByText("second line")
+    const openVideo = (videoId: string) =>
+      act(async () => {
+        subtitlesStore.set(currentVideoIdAtom, videoId)
+        subtitlesStore.set(sourceTrackAtom, [])
+      })
+    await openVideo("video-2")
+    await screen.findByText("second line")
+
+    ensureSourceTrackPublished.mockReturnValue(new Promise(() => {}))
+    await openVideo("video-1")
+
+    expect(ensureSourceTrackPublished).toHaveBeenCalledTimes(3)
+    expect(screen.queryByText("subtitles.sidebar.transcript.emptyTitle")).toBeNull()
+  })
+
   it("stops following when a scroll key lands on the viewport", () => {
     renderTranscript()
 

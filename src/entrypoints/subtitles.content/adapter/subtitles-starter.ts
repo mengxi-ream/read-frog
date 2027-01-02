@@ -45,7 +45,7 @@ type SubtitlesStarterDeps = Pick<
   AdapterContext,
   "config" | "lifecycle" | "getScheduler" | "getFetcher"
 > & {
-  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadSourceSubtitles">
+  sourceCache: Pick<SourceSubtitlesCache, "getOrLoadTrack">
   session: Pick<
     SubtitlesSession,
     | "isReady"
@@ -208,7 +208,7 @@ export class SubtitlesStarter {
       }
 
       loadingSource = true
-      await this.sourceCache.getOrLoadSourceSubtitles()
+      await this.sourceCache.getOrLoadTrack()
       loadingSource = false
       // A newer start, a navigation reset or a leave has superseded this one since it began.
       if (this.lifecycle.isSuperseded(operationId)) return endCancelled()

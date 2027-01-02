@@ -6,11 +6,18 @@ import { endsClause, endsSentence } from "./punctuation"
 export type WordCut = Pick<CaptionWord, "text" | "endsSentence" | "isPause">
 
 const LETTER_PATTERN = /[\p{L}\p{N}\p{M}]/u
-const MARK_PATTERN = /[\p{Terminal_Punctuation}…]/u
-/** With a dash: where the answer has a mark for it, "system –" would become "system –:". */
-const TRAILING_MARKS_PATTERN = /[\p{Terminal_Punctuation}…\p{Dash_Punctuation}\s]+$/u
+const MARKS_PATTERN = /[\p{Terminal_Punctuation}…]+/u
+/**
+ * With a dash: where the answer has a mark for it, "system –" would become "system –:". And with
+ * the "|" that Hindi captions can have for "।".
+ */
+const TRAILING_MARKS_PATTERN = /[\p{Terminal_Punctuation}…|\p{Dash_Punctuation}\s]+$/u
 const TRAILING_SPACES_PATTERN = /\s*$/
 const AFTER_LINE_PATTERN = /[\n/]/
+/** "3. Oktober", "II. Dünya Savaşı": the full stop of a number. */
+const NUMBER_PATTERN = /(?:\p{N}|^\p{P}*[IVXLC]+)\.$/u
+/** Georgian has small letters alone, so there they tell nothing. */
+const SMALL_LETTER_PATTERN = /(?!\p{Script=Georgian})\p{Ll}/u
 
 /** Above this share of the words not found in it, an answer is not the captions written again. */
 const MAX_MISSING_WORDS = 0.1
@@ -42,20 +49,32 @@ function matchLetters(ours: readonly string[], theirs: readonly string[]): numbe
   return matches
 }
 
-/** What stands in the answer between a word and the next: marks, a pause, the end of a line. */
-function readCut(spelled: string, between: string, next: string | undefined): WordCut {
+/**
+ * What stands in the answer between a word and the next: marks, a pause, the end of a line.
+ * `nextLetter` is the first of the next word there, `next` the word as we have it.
+ */
+function readCut(
+  spelled: string,
+  between: string,
+  nextLetter: string,
+  next: string | undefined,
+): WordCut {
   const hasPause = between.includes("/")
   const endsLine = between.includes("\n")
-  const mark = Array.from(between.split(AFTER_LINE_PATTERN)[0]!).find((char) =>
-    MARK_PATTERN.test(char),
-  )
+  const marks = MARKS_PATTERN.exec(between.split(AFTER_LINE_PATTERN)[0]!)?.[0]
   const bare = spelled.trimEnd()
-  const word = mark ? bare.replace(TRAILING_MARKS_PATTERN, "") + mark : bare
+  const word = marks ? bare.replace(TRAILING_MARKS_PATTERN, "") + marks : bare
   // Chinese and Thai captions put a space where a mark could stand: it goes once one does.
   const spaces =
-    mark && next ? getSeparatorBetween(bare, next) : TRAILING_SPACES_PATTERN.exec(spelled)![0]
+    marks && next ? getSeparatorBetween(bare, next) : TRAILING_SPACES_PATTERN.exec(spelled)![0]
+  // The answer has a line for each sentence. A mark inside one is mostly an end all the same, but
+  // also the full stop of a number, or the dots of someone who stops to think.
+  const goesOn =
+    !endsLine &&
+    nextLetter !== "" &&
+    (NUMBER_PATTERN.test(word) || SMALL_LETTER_PATTERN.test(nextLetter))
   // A line that ends after a comma is a pause written the other way.
-  const isEnd = endsSentence(word) || (endsLine && !hasPause && !endsClause(word))
+  const isEnd = endsSentence(word) ? !goesOn : endsLine && !hasPause && !endsClause(word)
   return { text: word + spaces, endsSentence: isEnd, isPause: !isEnd && (hasPause || endsLine) }
 }
 
@@ -129,7 +148,7 @@ export function readSegmentationAnswer(
       let next = end + 1
       while (next < chars.length && !LETTER_PATTERN.test(chars[next]!)) next++
       const between = chars.slice(end + 1, next).join("")
-      cut = readCut(spelling[word]!.join(""), between, words[word + 1]?.trim())
+      cut = readCut(spelling[word]!.join(""), between, chars[next] ?? "", words[word + 1]?.trim())
     }
     cuts.push(cut)
   }

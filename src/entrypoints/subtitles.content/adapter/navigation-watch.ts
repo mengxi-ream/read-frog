@@ -6,7 +6,7 @@ import { currentVideoIdAtom, subtitlesStore } from "../atoms"
 
 type NavigationWatchDeps = Pick<AdapterContext, "config" | "lifecycle"> & {
   session: Pick<SubtitlesSession, "sessionVideoId">
-  sourceCache: Pick<SourceSubtitlesCache, "sourceVideoId">
+  sourceCache: Pick<SourceSubtitlesCache, "track">
   onLeaveVideo: () => void
   onNavigated: () => Promise<void>
 }
@@ -25,7 +25,10 @@ export class NavigationWatch {
   get videoIdChanged() {
     const currentVideoId = this.config.getVideoId?.() ?? null
     const knownVideoId =
-      this.navigationVideoId ?? this.session.sessionVideoId ?? this.sourceCache.sourceVideoId
+      this.navigationVideoId ??
+      this.session.sessionVideoId ??
+      this.sourceCache.track?.videoId ??
+      null
     return knownVideoId !== null && currentVideoId !== knownVideoId
   }
 

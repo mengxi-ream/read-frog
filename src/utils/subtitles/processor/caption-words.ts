@@ -11,7 +11,7 @@ export interface CaptionWord {
   endsCue: boolean
   /** Whether it is known where the sentences around it end. Until it is, `optimizeSubtitles` cuts. */
   isCut: boolean
-  /** Not to be read from the text: Thai shows nothing where a sentence ends. */
+  /** As its marks have it until the AI tells: Thai shows nothing where a sentence ends. */
   endsSentence: boolean
   /** A speaker can pause after it, inside a sentence: where a line too long is broken. */
   isPause: boolean
@@ -93,7 +93,7 @@ export function toCaptionWords(fragments: readonly SubtitlesFragment[]): Caption
     end,
     endsCue,
     isCut: false,
-    endsSentence: false,
+    endsSentence: endsSentence(text),
     isPause: false,
   }))
 }
@@ -103,6 +103,6 @@ const FEWEST_SENTENCES_PER_WORD = 0.015
 
 /** Whether the words come without the marks that tell where their sentences end. */
 export function lacksSentenceMarks(words: readonly CaptionWord[]): boolean {
-  const ends = words.filter((word) => endsSentence(word.text)).length
+  const ends = words.filter((word) => word.endsSentence).length
   return ends < words.length * FEWEST_SENTENCES_PER_WORD
 }

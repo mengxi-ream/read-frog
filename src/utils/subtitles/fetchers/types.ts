@@ -3,8 +3,12 @@ import type { SubtitlesFragment } from "@/utils/subtitles/types"
 export interface SubtitlesFetcher {
   fetch: () => Promise<SubtitlesFragment[]>
   cleanup: () => void
-  /** Whether the player is still on the track this fetcher loaded. */
-  shouldUseSameTrack: () => Promise<boolean>
+  /**
+   * Whether the player is still on the track this fetcher loaded. With `held`, the lines an earlier
+   * `fetch` gave, YouTube's also tells whether that is their track: the translated download can have
+   * loaded another since.
+   */
+  shouldUseSameTrack: (held?: SubtitlesFragment[]) => Promise<boolean>
   getSourceLanguage: () => string
   hasAvailableSubtitles: () => Promise<boolean>
   hideNativeSubtitles?: () => void

@@ -42,6 +42,9 @@ describe("readSegmentationAnswer", () => {
     expect(read("the solar system – it is big", "The solar system: it is big.")).toBe(
       "The solar system: it is big.",
     )
+    expect(read("मैं कलाकार था | मैं लिखता था", "मैं कलाकार था।\nमैं लिखता था।")).toBe(
+      "मैं कलाकार था।\nमैं लिखता था।",
+    )
   })
 
   it("ends a sentence at the end of a line where the language has no mark for it", () => {
@@ -61,6 +64,25 @@ describe("readSegmentationAnswer", () => {
 
     expect(read("hôm nay trời mưa chúng tôi ở nhà ngày mai thì sao".normalize("NFD"), answer)).toBe(
       answer,
+    )
+  })
+
+  it.each([
+    ["the full stop of a number", "am 3. Oktober war ich da.\nDann kam er."],
+    ["the full stop of a Roman number", "Birlikte, / II. Dünya Savaşı sona erdi.\nSonra barış."],
+    ["the dots of someone who stops to think", "I think they... there is no light.\nIt is dark."],
+  ])("goes on after %s inside a line", (_name, answer) => {
+    expect(read(answer.replace(/\.+ (?=\p{Lu}|t)|[./,\n]+ ?/gu, " ").toLowerCase(), answer)).toBe(
+      answer,
+    )
+  })
+
+  it("ends a sentence at a mark inside a line too, in Georgian with its small letters alone", () => {
+    expect(read("good morning i am going", "Good morning. I am going.")).toBe(
+      "Good morning.\nI am going.",
+    )
+    expect(read("დილა მშვიდობისა მე მივდივარ", "დილა მშვიდობისა. მე მივდივარ.")).toBe(
+      "დილა მშვიდობისა.\nმე მივდივარ.",
     )
   })
 
