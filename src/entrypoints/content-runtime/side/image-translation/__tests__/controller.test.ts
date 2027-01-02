@@ -181,6 +181,7 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.gateChanged(null, false)
+  vi.useRealTimers()
   document.body.removeAttribute("style")
   Reflect.deleteProperty(document, "elementsFromPoint")
   vi.unstubAllGlobals()
@@ -619,6 +620,26 @@ it("gives the page back once a translation starts while the reader picks a pictu
   expect(siteClick).toHaveBeenCalledOnce()
   document.body.removeEventListener("click", siteClick)
   await settle()
+})
+
+it("leaves no timer running once it is turned off", async () => {
+  vi.useFakeTimers()
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.start(addPicture(), "standard", "context_menu")
+  await settle()
+  translateMock.mockResolvedValueOnce({ failure: { kind: "refused" } })
+  controller.start(addPicture("https://site.example/b.png"), "standard", "context_menu")
+  await vi.waitFor(() =>
+    expect(controller.getSnapshot().pictures.map((picture) => picture.bar.type)).toEqual([
+      "done",
+      "note",
+    ]),
+  )
+  controller.togglePicking("popup")
+  expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+  controller.gateChanged(null, false)
+  expect(vi.getTimerCount()).toBe(0)
 })
 
 it("counts a picture the reader picked as that, though the buttons were on it already", async () => {
