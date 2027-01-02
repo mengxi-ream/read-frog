@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { LanguageTag } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -366,6 +367,17 @@ describe("translate-text", () => {
         }),
       )
     })
+  })
+
+  it("starts page translation from one Portuguese to the other, but not to itself", () => {
+    const startsFrom = (sourceCode: LanguageTag) =>
+      validateTranslationConfigAndToast({
+        ...DEFAULT_CONFIG,
+        language: { ...DEFAULT_CONFIG.language, sourceCode, targetCode: "pt-BR" },
+      })
+
+    expect(startsFrom("pt-PT")).toBe(true)
+    expect(startsFrom("pt-BR")).toBe(false)
   })
 
   describe("a chosen provider that is gone or turned off", () => {

@@ -9,7 +9,7 @@ import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { ResolvedProviderRef, SystemProviderRef } from "@/utils/providers/provider-registry"
-import { isSameLanguage, LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { isAPIProviderConfig, isLLMProviderConfig } from "@read-frog/providers"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
@@ -468,10 +468,7 @@ export function validateTranslationConfigAndToast(
     return false
   }
 
-  if (
-    languageConfig.sourceCode !== "auto" &&
-    isSameLanguage(languageConfig.sourceCode, languageConfig.targetCode)
-  ) {
+  if (languageConfig.sourceCode === languageConfig.targetCode) {
     toastManager.add({ type: "error", title: i18n.t("translation.sameLanguage") })
     log.info("Page translation not started: source and target language are the same")
     return false
