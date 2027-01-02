@@ -2643,7 +2643,8 @@ describe("Tensdaq providers becoming Custom Chat Complete ones (v165-to-v166)", 
   it("moves every device over, pushing nothing and keeping each device's key", async () => {
     const MOVES = [
       {
-        // The typed model is from before the user went back to the list.
+        // Requests go by `isCustomModel`. The options page clears the typed model when it turns
+        // that off, but the schema takes both.
         provider: tensdaq("listed", {
           model: { model: LISTED, isCustomModel: false, customModel: "typed-before" },
         }),

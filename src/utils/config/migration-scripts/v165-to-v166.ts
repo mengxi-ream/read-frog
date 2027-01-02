@@ -7,10 +7,10 @@
  * by, its API key and everything else set for it.
  *
  * - A Custom Chat Complete provider has no model list, so the model its
- *   requests go to becomes its custom model: the typed one only while
- *   `isCustomModel` is on, as a typed model stays stored after the user goes
- *   back to the list. With it on and nothing typed, requests had no model and
- *   failed: that one gets the model on the list.
+ *   requests go to becomes its custom model: the typed one while
+ *   `isCustomModel` is on, the one from the list while it is off. With it on
+ *   and nothing typed, requests had no model and failed: that one gets the
+ *   model from the list.
  * - An empty `baseURL`, which no request can go to, becomes Tensdaq's.
  *
  * IMPORTANT: This is a frozen snapshot. All values are hardcoded inline; it
