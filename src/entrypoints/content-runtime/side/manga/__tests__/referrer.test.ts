@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { refererFor } from "../referrer"
+import { refererFor, wholeReferrerFor } from "../referrer"
 
 const ORIGIN = window.location.origin
 const PAGE = `${ORIGIN}/c/21?book=7&token=abc`
@@ -52,5 +52,66 @@ describe("the Referer a page's picture is asked for with", () => {
     expect(refererFor(OTHER, image)).toBe("")
     image.referrerPolicy = "origin"
     expect(refererFor(OTHER, image)).toBe(`${ORIGIN}/`)
+  })
+})
+
+// What a server that refuses the picture otherwise may be told.
+describe("the page's whole address", () => {
+  const SECURE = new URL("https://manga.example/c/21?book=7#page=4")
+  const WHOLE = "https://manga.example/c/21?book=7"
+
+  function from(page: URL, url: string, policy: string) {
+    vi.stubGlobal("location", page)
+    const image = document.createElement("img")
+    image.referrerPolicy = policy
+    const byPicture = wholeReferrerFor(url, image)
+    document.head.innerHTML = `<meta name="referrer" content="${policy}">`
+    expect(wholeReferrerFor(url)).toBe(byPicture)
+    return byPicture
+  }
+
+  afterEach(() => {
+    document.head.replaceChildren()
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ["no-referrer-when-downgrade", WHOLE],
+    ["unsafe-url", WHOLE],
+    ["", undefined],
+    ["no-referrer", undefined],
+    ["same-origin", undefined],
+    ["origin", undefined],
+    ["strict-origin", undefined],
+    ["origin-when-cross-origin", undefined],
+    ["strict-origin-when-cross-origin", undefined],
+  ])("is for a page whose policy has the browser tell it: %s", (policy, whole) => {
+    expect(from(SECURE, OTHER, policy)).toBe(whole)
+  })
+
+  it("is for what browsers read as such a policy", () => {
+    vi.stubGlobal("location", SECURE)
+    document.head.innerHTML = '<meta name="referrer" content=" Always ">'
+    expect(wholeReferrerFor(OTHER)).toBe(WHOLE)
+  })
+
+  it("has nothing in it that a browser leaves out", () => {
+    const page = new URL("https://ada:secret@manga.example/c/21?book=7#page=4")
+    expect(from(page, OTHER, "unsafe-url")).toBe(WHOLE)
+  })
+
+  it.each([
+    ["in the open, for a picture that isn't asked for over https", SECURE, OTHER.replace("s", "")],
+    ["where it is longer than a browser sends", new URL(`${WHOLE}&t=${"a".repeat(4096)}`), OTHER],
+    ["where its own server gives the picture", SECURE, "https://manga.example/img/1.jpg"],
+    ["of a local page", new URL("file:///Users/ada/page.html"), OTHER],
+  ])("isn't told %s", (_, page, url) => {
+    expect(from(page, url, "unsafe-url")).toBeUndefined()
+  })
+
+  it("goes over http from a page that came so", () => {
+    const page = new URL("http://manga.example/c/21")
+    const picture = "http://img.pictures.example/1.jpg"
+    expect(from(page, picture, "no-referrer-when-downgrade")).toBe(page.href)
   })
 })

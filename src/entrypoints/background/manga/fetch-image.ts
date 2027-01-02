@@ -1,6 +1,6 @@
 import type { Browser } from "#imports"
 import type { MangaPictureAddress } from "@/utils/manga/protocol"
-import { browser } from "#imports"
+import { browser, storage } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { readPictureFile } from "@/utils/manga/read-picture-file"
@@ -130,9 +130,25 @@ function sharesCookies(tab: Browser.tabs.Tab | undefined): boolean {
   )
 }
 
+/**
+ * The origins of pages whose pictures were refused until their server was told the page's whole
+ * address. Kept past the background, which the browser may stop between two pages: each would be
+ * refused twice first.
+ */
+const WHOLE_WANTED_KEY = "session:mangaWholeReferrerWanted" as const
+
+async function readWholeWanted(): Promise<string[]> {
+  return (await storage.getItem<string[]>(WHOLE_WANTED_KEY)) ?? []
+}
+
+async function keepWholeWanted(page: string) {
+  const others = (await readWholeWanted()).filter((other) => other !== page)
+  await storage.setItem(WHOLE_WANTED_KEY, [...others, page])
+}
+
 /** The picture's file as its site serves it to the page, which is in `tab`. */
 export async function fetchMangaImage(
-  { url, page, referrer }: MangaPictureAddress,
+  { url, page, referrer, wholeReferrer }: MangaPictureAddress,
   tab: Browser.tabs.Tab | undefined,
   signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -165,13 +181,21 @@ export async function fetchMangaImage(
     }
   }
 
-  if (!referrer || !canSetReferer()) return await ask()
-  try {
-    return await withReferer(url, referrer, ask)
-  } catch (error) {
-    // A site may have its pages send none by a header, which doesn't show in the page, because
-    // its pictures' host refuses every other site's.
-    if (error instanceof MangaImageFetchError && error.refused) return await ask()
-    throw error
+  if (!canSetReferer()) return await ask()
+  const isWholeWanted = wholeReferrer !== undefined && (await readWholeWanted()).includes(page)
+  // A site may have its pages send none by a header, which doesn't show in the page, because
+  // its pictures' host refuses every other site's.
+  const inTurn = isWholeWanted ? [wholeReferrer, referrer, ""] : [referrer, "", wholeReferrer ?? ""]
+  let refusal: unknown
+  for (const value of new Set(inTurn)) {
+    try {
+      const file = value ? await withReferer(url, value, ask) : await ask()
+      if (value && value === wholeReferrer && !isWholeWanted) await keepWholeWanted(page)
+      return file
+    } catch (error) {
+      if (!(error instanceof MangaImageFetchError && error.refused)) throw error
+      refusal = error
+    }
   }
+  throw refusal
 }

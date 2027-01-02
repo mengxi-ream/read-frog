@@ -21,7 +21,7 @@ import { fetchPageImage } from "@/utils/manga/fetch-page-image"
 import { sendMessage } from "@/utils/message"
 import { layoutOffset } from "./page-geometry"
 import { whileLetRead } from "./read-leave"
-import { refererFor } from "./referrer"
+import { refererFor, wholeReferrerFor } from "./referrer"
 
 /** The size of a canvas's small copy, in pixels. */
 const PRINT_PIXELS = 16_384
@@ -285,7 +285,8 @@ function pictureAddress(url: string, image?: HTMLImageElement): MangaPictureAddr
   const { origin, protocol } = window.location
   // Firefox has no origin for a local page, only "null".
   const page = protocol === "file:" ? "file://" : origin
-  return { url, page, referrer: refererFor(url, image) }
+  const wholeReferrer = wholeReferrerFor(url, image)
+  return { url, page, referrer: refererFor(url, image), wholeReferrer }
 }
 
 /** A file its reader drew a canvas from, as base64: the recorder's copy, or the background's. */
