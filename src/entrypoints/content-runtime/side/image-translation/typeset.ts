@@ -160,8 +160,9 @@ function columnsAsLines(text: ImageText): Lines {
 }
 
 /**
- * Lays every passage out, each at the largest size that fits its box: what comes out too small to
- * read is read by a click on it, in the list, or with the page zoomed in.
+ * Lays every passage out: at its original's size, or where it has no room for that, at the largest
+ * size it has room for. What comes out too small to read is read by a click on it, in the list, or
+ * with the page zoomed in.
  */
 export function typesetTexts(
   texts: readonly ImageText[],

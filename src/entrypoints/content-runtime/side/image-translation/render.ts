@@ -187,8 +187,8 @@ export function passageBox({ layouts }: Translated, text: ImageText): PassageBox
 }
 
 /**
- * The passage at a point of the picture; the smallest of those that share it. One of the picture's
- * pixels is shown at `scale` of the window's.
+ * The passage at a point of the picture: the smallest of those the point is in, or else the nearest
+ * within reach. One of the picture's pixels is shown at `scale` of the window's.
  */
 export function passageAt(
   prepared: PreparedPicture,
@@ -197,17 +197,20 @@ export function passageAt(
 ): ImageText | null {
   if (prepared.kind === "advanced") return null
   const reach = REACH / scale
-  let found: { text: ImageText; area: number } | null = null
+  let found: { text: ImageText; away: number; area: number } | null = null
   for (const text of prepared.texts) {
     const box = passageBox(prepared, text)
     const turn = (-box.angle * Math.PI) / 180
     const [dx, dy] = [x - box.cx, y - box.cy]
     const along = dx * Math.cos(turn) - dy * Math.sin(turn)
     const across = dx * Math.sin(turn) + dy * Math.cos(turn)
-    if (along < box.left - reach || along > box.right + reach) continue
-    if (across < box.top - reach || across > box.bottom + reach) continue
+    const pastEnds = Math.max(box.left - along, along - box.right)
+    const pastSides = Math.max(box.top - across, across - box.bottom)
+    const away = Math.max(0, pastEnds, pastSides)
+    if (away > reach) continue
     const area = (box.right - box.left) * (box.bottom - box.top)
-    if (!found || area < found.area) found = { text, area }
+    if (found && (away > found.away || (away === found.away && area >= found.area))) continue
+    found = { text, away, area }
   }
   return found?.text ?? null
 }
