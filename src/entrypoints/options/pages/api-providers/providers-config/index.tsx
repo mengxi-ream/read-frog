@@ -519,7 +519,7 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
           : "temporary"
 
   // Both cards list every hosted-capable feature available here, which leaves
-  // Chat out where there is no side panel. Rows lock with the same
+  // Chat out while the side panel is off. Rows lock with the same
   // predicate as the provider dropdowns (`isPlanWalledTier`): only behind a
   // plan this account lacks, never on what signing in or waiting fixes (a
   // guest, exhausted quota, open circuit, unconfigured model) — those surface

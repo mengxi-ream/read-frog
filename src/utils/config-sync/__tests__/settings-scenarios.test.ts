@@ -14,6 +14,7 @@ import { migrate as migrateFallbackVoice } from "@/utils/config/migration-script
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
 import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
 import { migrate as migratePictureTool } from "@/utils/config/migration-scripts/v162-to-v163"
+import { migrate as migratePhoneFrogClick } from "@/utils/config/migration-scripts/v167-to-v168"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -869,6 +870,125 @@ describe("the click on the frog, which v155 leaves doing what it did", () => {
     await settle(old, fresh)
 
     expect(fresh.config.floatingButton.clickAction).toBe("translate")
+  })
+})
+
+describe("the click on a phone's frog, which v168 leaves translating", () => {
+  // The panel did not show on a phone, whose frog translated whatever the setting said, and no
+  // page there offered it. The default is "panel" on every device.
+  const CLICK = "floatingButton.clickAction"
+
+  const BEFORE_V168: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: DEFAULT_FORMAT_CONTEXT.conversions.filter(
+      (conversion) => conversion.deviceMigration !== "v168-phone-frog-click",
+    ),
+  }
+
+  const before = (name: string) => new Device(name, cloud, { context: BEFORE_V168 })
+
+  function onPhone<T>(run: () => T): T {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    })
+    try {
+      return run()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }
+
+  /** The phone's sync, up to its last step on the phone's own navigator. */
+  async function settlePhone(phone: Device) {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    })
+    try {
+      await settle(phone)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migratePhoneFrogClick(config))
+    device.restart()
+  }
+
+  it("translates for a user with a phone alone who never touched it, and nothing is sent", async () => {
+    const phone = before("Phone")
+    await settlePhone(phone)
+    const since = phone.server().requests.length
+
+    onPhone(() => update(phone))
+    await settlePhone(phone)
+
+    expect(pushedKeys(phone, since)).toEqual([])
+    expect(cloudSetting(phone, CLICK)).toBeUndefined()
+    expect(phone.config.floatingButton.clickAction).toBe("translate")
+  })
+
+  it("leaves the user's computer opening the panel", async () => {
+    const phone = before("Phone")
+    const computer = before("Computer")
+    await settle(phone, computer)
+    const since = phone.server().requests.length
+
+    onPhone(() => update(phone))
+    update(computer)
+    await settlePhone(phone)
+    await settle(computer)
+    await settlePhone(phone)
+
+    expect(pushedKeys(phone, since)).toEqual([])
+    expect(cloudSetting(phone, CLICK)).toBeUndefined()
+    expect(phone.config.floatingButton.clickAction).toBe("translate")
+    expect(computer.config.floatingButton.clickAction).toBe("panel")
+  })
+
+  it("takes the account's panel, which the user picked on a computer, back over the migration's", async () => {
+    const phone = before("Phone")
+    const computer = before("Computer")
+    await settle(phone, computer)
+    await set(computer, CLICK, "translate")
+    await settle(computer, phone)
+    clock.advance(60_000)
+    await set(computer, CLICK, "panel")
+    await settle(computer, phone)
+    // The phone's last change of a synced part is later than the pick.
+    clock.advance(60_000)
+    await set(phone, "tts.rate", 10)
+    await settle(phone, computer)
+    const since = phone.server().requests.length
+
+    onPhone(() => update(phone))
+    await settlePhone(phone)
+    await settle(computer)
+
+    expect(pushedKeys(phone, since)).toEqual([])
+    expect(cloudSetting(phone, CLICK)).toBe("panel")
+    expect(phone.config.floatingButton.clickAction).toBe("panel")
+    expect(computer.config.floatingButton.clickAction).toBe("panel")
+  })
+
+  it("sends what the user picks on the phone after the update", async () => {
+    const phone = before("Phone")
+    const computer = before("Computer")
+    await settle(phone, computer)
+    onPhone(() => update(phone))
+    update(computer)
+    await settlePhone(phone)
+    await settle(computer)
+
+    await set(phone, CLICK, "translate")
+    await set(phone, CLICK, "panel")
+    await settlePhone(phone)
+    await set(phone, CLICK, "translate")
+    await settlePhone(phone)
+    await settle(computer)
+
+    expect(phone.config.floatingButton.clickAction).toBe("translate")
+    expect(computer.config.floatingButton.clickAction).toBe("translate")
   })
 })
 

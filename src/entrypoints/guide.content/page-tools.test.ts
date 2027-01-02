@@ -104,10 +104,9 @@ describe("what a page can ask for", () => {
     expect(await readPageToolsFeatures()).toEqual([])
   })
 
-  it("leaves out the scan where the browser can't paint its marks, and Chat on a phone", async () => {
+  it("leaves out the scan where the browser can't paint its marks", async () => {
     mocks.highlightApi = false
-    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 16) Firefox/160" })
-    expect(await readPageToolsFeatures()).toEqual(["marks"])
+    expect(await readPageToolsFeatures()).toEqual(["marks", "chat"])
   })
 
   it("is nothing when the settings can't be read: the page still gets its answer", async () => {

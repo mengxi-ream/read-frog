@@ -2,13 +2,21 @@
 import type { SelectionFollowUp } from "../follow-up"
 import type { ChatFollowUpRequest, ChatFollowUpResult } from "@/utils/chat/types"
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { sendMessage } from "@/utils/message"
 import { SelectionToolbarFooterContent } from "../selection-toolbar-footer-content"
 
-const mocks = vi.hoisted(() => ({ close: vi.fn<() => void>() }))
+const mocks = vi.hoisted(() => ({
+  close: vi.fn<() => void>(),
+  isPhone: vi.fn<() => boolean>(() => false),
+}))
+
+vi.mock("@/utils/side-panel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/side-panel")>()),
+  isPhoneOrTabletBrowser: mocks.isPhone,
+}))
 
 vi.mock("@/components/ui/selection-popover", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/selection-popover")>()),
@@ -160,6 +168,20 @@ describe("Ask follow-up", () => {
     expect(note).toHaveTextContent("action.followUpWaitingShortcut(")
     expect(note.querySelectorAll("kbd[data-slot='kbd']").length).toBeGreaterThan(0)
     expect(mocks.close).not.toHaveBeenCalled()
+  })
+
+  it("names no keys there on a phone, which has none to press", async () => {
+    mocks.isPhone.mockReturnValue(true)
+    onTestFinished(() => void mocks.isPhone.mockReturnValue(false))
+    const followUp = mockFollowUp()
+    renderFooter()
+    ask("Why?")
+    fireEvent.click(screen.getByRole("button", { name: "action.followUpSend" }))
+
+    await followUp.answer({ ok: true, shown: false })
+
+    expect(await screen.findByRole("status")).toHaveTextContent("action.followUpWaiting")
+    expect(document.querySelector("kbd[data-slot='kbd']")).toBeNull()
   })
 
   it("keeps the question and says so when it could not be sent", async () => {

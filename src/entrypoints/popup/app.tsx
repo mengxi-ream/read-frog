@@ -44,7 +44,7 @@ function App() {
           {/* The account side is just the avatar (or the avatar and Log in or Retry), with
               the name and plan in the avatar's menu: a name beside these buttons in the
               320px popup was cut to a letter or two. */}
-          <div className="flex items-center justify-between gap-2 touch-wide:[&_button]:h-9 touch-wide:[&_button]:min-w-9 touch-wide:[&_button]:text-[12px]">
+          <div className="flex items-center justify-between gap-2 touch:flex-wrap touch-wide:[&_button]:h-9 touch-wide:[&_button]:min-w-9 touch-wide:[&_button]:text-[12px]">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">
               {translationHubOn && sessionRead && <TranslationHubButton />}

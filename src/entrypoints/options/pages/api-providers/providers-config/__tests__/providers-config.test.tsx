@@ -155,7 +155,7 @@ vi.mock("@/utils/config/helpers", () => ({
     providers.find((provider) => provider.id === id),
 }))
 
-// Chat is a feature only where there is a side panel and it is switched on;
+// Chat is a feature only while the side panel is switched on;
 // tests set this per case (default: off, so Chat is in no list). Its model is
 // in the config either way; a test sets the one a new config has.
 const { sidePanelState, chatModelState } = vi.hoisted(() => ({
@@ -382,8 +382,8 @@ describe("ProvidersConfig", () => {
     })
   })
 
-  // A new config sets Chat to GPT-6 Luna, in a browser without a side panel
-  // too, where no Chat row could move it off a model the server dropped.
+  // A new config sets Chat to GPT-6 Luna. With the side panel off, no Chat row
+  // could move it off a model the server dropped.
   it("gives a model no card for being Chat's where Chat is not available", () => {
     chatModelState.providerId = LUNA_PROVIDER_ID
     builtInAiModelsState.models = null

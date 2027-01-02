@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Side Panel | Read Frog</title>
+    <style>
+      /* The page behind a phone's panel doesn't go on scrolling where the panel ends (keep-scroll.ts).
+         Not on what is in the panel: a box that clips or scrolls sideways, as a question's bubble or
+         a block of code, would keep a swipe up or down that starts on it. */
+      html.touch {
+        overscroll-behavior: contain;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

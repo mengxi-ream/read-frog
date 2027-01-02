@@ -95,7 +95,7 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
         </Button>
         <Button onClick={handleTranslate} disabled={!value.trim()} size="sm">
           {i18n.t("translationHub.translate")}
-          <span className="ml-1.5 text-xs">⌘↵</span>
+          <span className="ml-1.5 text-xs touch:hidden">⌘↵</span>
         </Button>
       </div>
     </div>

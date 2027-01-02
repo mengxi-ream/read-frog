@@ -8,14 +8,26 @@ import type {
   InPagePanelShellMessage,
 } from "@/utils/in-page-panel"
 import { browser } from "#imports"
+import { takeBackInFrame } from "@/utils/back-button"
 import { NO_HIGHLIGHTS } from "@/utils/chat/page-state"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { toActivePage } from "../chat/use-active-page"
 
 const log = createLogger("sidepanel/page-host")
 
 type PushOf<K extends InPagePanelPush["kind"]> = Extract<InPagePanelPush, { kind: K }>
+
+/**
+ * Closes what is open over the panel, a menu, the history, a picture or a card, by the key that
+ * closes each. Whether anything was.
+ */
+function closeTopLayer(): boolean {
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  ;(document.activeElement ?? document.body).dispatchEvent(escape)
+  return escape.defaultPrevented
+}
 
 /**
  * The panel in a page (utils/in-page-panel.ts), which belongs to the tab it was opened in. What
@@ -37,13 +49,25 @@ export function createPagePanelHost({
     }
   }
   let page: ActivePage | null = toActivePage({ id: info.tabId, ...info.page })
+  const post = (message: InPagePanelMessage) => port.postMessage(message)
   port.onmessage = (event: MessageEvent<InPagePanelShellMessage>) => {
+    if (event.data?.type === "back") post({ type: closeTopLayer() ? "stay" : "close" })
     if (event.data?.type !== "push") return
     const { push } = event.data
     if (push.kind === "page") page = toActivePage({ id: info.tabId, ...push.page })
     for (const listener of listeners) listener(push)
   }
-  const post = (message: InPagePanelMessage) => port.postMessage(message)
+  // Once the user touched the panel, Edge gives Back to this frame rather than to the page.
+  const keepBack = () => {
+    takeBackInFrame(() => {
+      if (closeTopLayer()) keepBack()
+      else post({ type: "close" })
+    })
+  }
+  if (isPhoneOrTabletBrowser()) {
+    keepBack()
+    window.addEventListener("pointerup", () => post({ type: "touch" }), true)
+  }
 
   const target: PanelTarget = { kind: "tab", tabId: info.tabId, windowId: info.windowId }
 

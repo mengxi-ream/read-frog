@@ -14,6 +14,9 @@ import { cn } from "@/utils/styles/utils"
  * browser says which side its panel is on (Chrome 140 and later), the rail keeps to the window's
  * outer edge, left with a panel on the left. Elsewhere it stays on the right.
  *
+ * As a bar, for a phone, which has no width to spare, it runs along the panel's top, with the
+ * close button at its end.
+ *
  * It uses the options sidebar's colours, but only the icon's well is filled, never the label
  * under it: the well keeps one shape however long a label runs in another language. Every
  * well and button here is 32 px with the same radius, so the whole rail lines up.
@@ -23,6 +26,7 @@ export function SidePanelRail({
   activeToolId,
   onToolChange,
   side,
+  bar = false,
   badges,
   onClose,
 }: {
@@ -30,6 +34,7 @@ export function SidePanelRail({
   activeToolId: SidePanelToolId
   onToolChange: (id: SidePanelToolId) => void
   side: PanelSide
+  bar?: boolean
   /** A number on a tool's icon (Review's cards due), with what it says for a screen reader. */
   badges?: Partial<Record<SidePanelToolId, { count: number; label: string }>>
   /** For the panel in a page, which has no close button of the browser's. */
@@ -41,15 +46,17 @@ export function SidePanelRail({
     <nav
       aria-label={i18n.t("sidePanel.tools.label")}
       className={cn(
-        "flex w-[60px] shrink-0 flex-col items-center border-sidebar-border bg-sidebar text-sidebar-foreground",
-        side === "right" ? "border-l" : "border-r",
+        "flex shrink-0 items-center border-sidebar-border bg-sidebar text-sidebar-foreground",
+        bar
+          ? "w-full gap-3 border-b px-2 py-1 touch-line:hidden"
+          : ["w-[60px] flex-col", side === "right" ? "border-l" : "border-r"],
       )}
     >
       {onClose && (
         <Button
           variant="ghost-secondary"
           size="icon"
-          className="mt-3"
+          className={bar ? "order-last" : "mt-3"}
           onClick={onClose}
           title={i18n.t("sidePanel.close")}
           aria-label={i18n.t("sidePanel.close")}
@@ -57,7 +64,7 @@ export function SidePanelRail({
           <IconX className="size-[18px]" />
         </Button>
       )}
-      <div className="flex w-full flex-col gap-2 pt-3">
+      <div className={bar ? "flex min-w-0 flex-1 gap-1" : "flex w-full flex-col gap-2 pt-3"}>
         {tools.map((tool) => {
           const active = tool.id === activeToolId
           const badge = badges?.[tool.id]
@@ -69,6 +76,7 @@ export function SidePanelRail({
               onClick={() => onToolChange(tool.id)}
               className={cn(
                 "group/rail-item flex w-full cursor-pointer flex-col items-center gap-1 py-0.5 text-[11px] leading-tight outline-none",
+                bar && "max-w-20 min-w-0",
                 active
                   ? "font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -106,7 +114,11 @@ export function SidePanelRail({
         })}
       </div>
 
-      <div className="mt-auto flex flex-col items-center gap-2 pb-3">
+      <div
+        className={
+          bar ? "flex items-center gap-3" : "mt-auto flex flex-col items-center gap-2 pb-3"
+        }
+      >
         <Button
           variant="ghost-secondary"
           size="icon"
@@ -116,7 +128,7 @@ export function SidePanelRail({
         >
           <IconSettings className="size-[18px]" />
         </Button>
-        <UserAccountMenuSidePanel menuSide={side === "right" ? "left" : "right"} />
+        <UserAccountMenuSidePanel menuSide={bar ? "bottom" : side === "right" ? "left" : "right"} />
       </div>
     </nav>
   )

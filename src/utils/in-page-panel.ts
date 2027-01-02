@@ -2,11 +2,11 @@ import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type { SelectionMenuAction } from "@/utils/context-menu"
 
 /**
- * The side panel where the browser can't open its own panel beside the page: Firefox, Safari,
- * Chromium before 116, Opera before 135, a popup window or an installed app's, and a browser that
- * turns `sidePanel.open()` down (360's). The page's top frame shows it at the right
- * (content-runtime/side/in-page-panel.ts) in an iframe of this page, which is the side panel's own
- * app. Listed in web_accessible_resources.
+ * The side panel where the browser can't open its own panel beside the page: Firefox, Safari, Edge
+ * on Android, Chromium before 116, Opera before 135, a popup window or an installed app's, and a
+ * browser that turns `sidePanel.open()` down (360's). The page's top frame shows it at the right,
+ * or on a phone over the page, in an iframe of this page (content-runtime/side/in-page-panel.ts),
+ * which is the side panel's own app. Listed in web_accessible_resources.
  */
 export const IN_PAGE_PANEL_PAGE = "/in-page-panel.html" as const
 
@@ -17,8 +17,9 @@ export interface InPagePanelPage {
 
 /**
  * The panel's width on `<html>` while it is open, for our UI fixed to the right edge to keep clear
- * of. Zero in an element other than `<html>` that is full screen: the panel is under it then, and
- * our UI that follows it there (the selection's, the subtitles sidebar) has the whole screen.
+ * of. Not set on a phone, where the panel is over the page rather than beside it. Zero in an
+ * element other than `<html>` that is full screen: the panel is under it then, and our UI that
+ * follows it there (the selection's, the subtitles sidebar) has the whole screen.
  */
 export const IN_PAGE_PANEL_WIDTH_VAR = "--read-frog-in-page-panel-width"
 
@@ -37,8 +38,9 @@ export const CENTERED_LEFT_OF_IN_PAGE_PANEL = `calc((100% - ${CLEAR_OF_IN_PAGE_P
 
 /**
  * Where the panel starts, in the page's window coordinates, while it is open in this page: our UI
- * laid out in the window in script keeps left of it. Null while it is closed, and while another
- * element than the whole page is full screen: the panel is under that then.
+ * laid out in the window in script keeps left of it. Null while it is closed, on a phone, whose
+ * panel is over the page, and while another element than the whole page is full screen: the panel
+ * is under that then.
  */
 export function readInPagePanelLeft(): number | null {
   const fullscreen = document.fullscreenElement
@@ -68,8 +70,11 @@ export interface InPagePanelHostInfo {
   page: InPagePanelPage
 }
 
-/** From the shell to the panel, over the port. */
-export type InPagePanelShellMessage = { type: "push"; push: InPagePanelPush }
+/** From the shell to the panel, over the port. `back`: a phone's Back button was pressed. */
+export type InPagePanelShellMessage = { type: "push"; push: InPagePanelPush } | { type: "back" }
 
-/** From the panel to the shell, over the port. */
-export type InPagePanelMessage = { type: "ready" } | { type: "close" }
+/**
+ * From the panel to the shell, over the port. From a phone's: `stay`, as Back closed something in
+ * the panel, and `touch`, for each time the user touches it.
+ */
+export type InPagePanelMessage = { type: "ready" | "close" | "stay" | "touch" }

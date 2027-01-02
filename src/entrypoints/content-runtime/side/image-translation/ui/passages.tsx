@@ -51,7 +51,7 @@ export function PassageCard({
         positionerClassName={POSITIONER_CLASS}
         align="start"
         sideOffset={8}
-        className="notranslate w-max max-w-72 gap-0.5 px-3 py-2 wrap-anywhere"
+        className="notranslate w-max max-w-[min(18rem,calc(100vw-10px))] gap-0.5 px-3 py-2 wrap-anywhere"
         initialFocus={false}
         finalFocus={() => isFocusOurs(surface)}
         {...{ [SELECTABLE_ATTRIBUTE]: "" }}

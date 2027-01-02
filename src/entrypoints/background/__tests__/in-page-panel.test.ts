@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { readPageState } from "@/utils/chat/page-state"
@@ -19,6 +19,7 @@ vi.mock("@/utils/chat/page-state", () => ({
 
 const TOP_FRAME = { tabId: 7, frameId: 0 }
 const openKey = (tabId: number) => `session:inPagePanel:${tabId}` as const
+const NEXT_PAGE = { url: "https://www.liberation.fr/", reloaded: false }
 const chatKey = (tabId: number) => `session:inPagePanelChat:${tabId}` as const
 
 beforeEach(() => {
@@ -143,9 +144,9 @@ describe("the panels in pages", () => {
     const panels = createInPagePanels({ sidePanelOn: async () => on })
     await storage.setItem(openKey(7), "the-token")
 
-    await expect(panels.reopenToken(7)).resolves.toBe("the-token")
+    await expect(panels.reopenToken(7, NEXT_PAGE)).resolves.toBe("the-token")
     on = false
-    await expect(panels.reopenToken(7)).resolves.toBeNull()
+    await expect(panels.reopenToken(7, NEXT_PAGE)).resolves.toBeNull()
     await expect(storage.getItem(openKey(7))).resolves.toBeNull()
   })
 
@@ -167,7 +168,7 @@ describe("the panels in pages", () => {
     await expect(storage.getItem(openKey(7))).resolves.toBeNull()
     await expect(storage.getItem(openKey(9))).resolves.toBeNull()
     // The next page of the tab doesn't open it again.
-    await expect(panels.reopenToken(7)).resolves.toBeNull()
+    await expect(panels.reopenToken(7, NEXT_PAGE)).resolves.toBeNull()
   })
 })
 
@@ -215,9 +216,34 @@ describe("what the shells and the panels in pages ask the background", () => {
   it("tells only the tab's top frame to open its panel again on the tab's next page", async () => {
     const { ask } = setup()
     await storage.setItem(openKey(7), "the-token")
+    const reopen = (frameId: number) =>
+      ask("getInPagePanelToReopen", { tab, frameId }, { reloaded: false })
 
-    await expect(ask("getInPagePanelToReopen", { tab, frameId: 0 })).resolves.toBe("the-token")
-    await expect(ask("getInPagePanelToReopen", { tab, frameId: 2 })).resolves.toBeNull()
+    await expect(reopen(0)).resolves.toBe("the-token")
+    await expect(reopen(2)).resolves.toBeNull()
+  })
+
+  it("opens a phone's panel again on the page it was open on, and on no other, which it would cover", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0)" })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const { ask } = setup()
+    const reopen = (url: string, reloaded = false) =>
+      ask("getInPagePanelToReopen", { tab: { ...tab, url }, frameId: 0 }, { reloaded })
+    const open = async (url: string) => {
+      await storage.setItem(openKey(7), "the-token")
+      await ask("getInPagePanelHost", { tab: { ...tab, url }, frameId: 4 })
+    }
+
+    // The browser let go of the tab while another app was in front, and loads it again.
+    await open(tab.url)
+    await expect(reopen(tab.url)).resolves.toBe("the-token")
+    // The page moved on by itself under the panel, and was then reloaded.
+    await expect(reopen("https://www.lemonde.fr/article", true)).resolves.toBe("the-token")
+
+    await expect(reopen("https://www.liberation.fr/")).resolves.toBeNull()
+    await expect(reopen(tab.url)).resolves.toBeNull()
   })
 
   it("forgets a panel the page closed", async () => {

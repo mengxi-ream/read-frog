@@ -1,6 +1,7 @@
 import type { PageHighlight } from "@/utils/chat/types"
 import { browser } from "#imports"
 import { clipSelection } from "@/utils/chat/page-context"
+import { PANEL_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { sendMessage } from "@/utils/message"
 
 /** The page open beside the panel. */
@@ -19,7 +20,10 @@ export interface PageState {
    * and finds no text.
    */
   readable: boolean
-  /** The text selected on the page, "" for none. */
+  /**
+   * The text selected on the page, "" for none. On a phone also the text that was as the panel
+   * opened, which the page has selected no more (`PANEL_SELECTION_WINDOW_KEY`).
+   */
   selection: string
   /** The words annotated on the page, in the order they were made, and then the page's own marks. */
   highlights: PageHighlight[]
@@ -44,21 +48,24 @@ async function readHighlights(tabId: number): Promise<PageHighlight[]> {
 }
 
 /**
- * Whether the tab's page can be read, what is selected in it, in whichever of
- * its frames has a selection, and what is highlighted on it. Run by the browser's
- * own panel, and by the background for the panel in a page in every browser:
- * in Firefox that panel can't run scripts in a tab, and in Safari it would take
- * the page down trying.
+ * Whether the tab's page can be read, its selection (`PageState.selection`), from whichever
+ * of its frames has one, and what is highlighted on it. Run by the browser's own panel, and by
+ * the background for the panel in a page in every browser: in Firefox that panel can't run
+ * scripts in a tab, and in Safari it would take the page down trying.
  */
 export async function readPageState(tabId: number): Promise<PageState> {
   const highlights = readHighlights(tabId)
   try {
     const results = await browser.scripting.executeScript({
       target: { tabId, allFrames: true },
-      func: () => ({
-        selection: globalThis.getSelection?.()?.toString() ?? "",
+      func: (heldKey: string) => ({
+        selection:
+          globalThis.getSelection?.()?.toString() ||
+          (globalThis as unknown as Record<string, string | undefined>)[heldKey] ||
+          "",
         contentType: document.contentType,
       }),
+      args: [PANEL_SELECTION_WINDOW_KEY],
     })
     const readable = !results.some(
       ({ frameId, result }) => frameId === 0 && VIEWED_FILE.test(result?.contentType ?? ""),

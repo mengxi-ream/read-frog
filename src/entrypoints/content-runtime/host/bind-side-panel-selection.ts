@@ -7,7 +7,7 @@ import {
 import { STARTED_FOR_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { sendMessage } from "@/utils/message"
-import { hasSidePanel } from "@/utils/side-panel"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { isInReadFrogUi, readSelectionSnapshot, toLiveRange } from "../selection/utils"
 
 /**
@@ -167,7 +167,8 @@ export const SIDE_PANEL_SELECTION_MAX_LENGTH = 5000
  */
 export async function bindSidePanelSelectionForwarding(doc: Document = document) {
   const startedForSelection = takeStartedForSelection()
-  if (!hasSidePanel()) return () => {}
+  // On a phone the open panel covers the page: nothing is selected beside it.
+  if (isPhoneOrTabletBrowser()) return () => {}
 
   // So a release that leaves the selection as it was (a click on a button or a scrollbar,
   // Cmd+C) doesn't send it again. Any change to the selection clears it, so the same text

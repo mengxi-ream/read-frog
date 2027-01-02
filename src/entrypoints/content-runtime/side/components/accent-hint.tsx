@@ -42,7 +42,7 @@ export function AccentHint({
         // As wide as its text, up to the cap: placed at the screen's edge, `w-auto` shrinks it to a
         // word a line.
         className={cn(
-          "notranslate w-max max-w-72 flex-row items-start gap-1 bg-accent py-2 pl-3 text-accent-foreground shadow-lg ring-0",
+          "notranslate w-max max-w-[min(18rem,calc(100vw-10px))] flex-row items-start gap-1 bg-accent py-2 pl-3 text-accent-foreground shadow-lg ring-0",
           action ? "pr-1.5" : "pr-2",
         )}
       >

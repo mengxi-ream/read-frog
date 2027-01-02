@@ -84,7 +84,8 @@ export function TranslateTool({ target, shown }: { target: PanelTarget | null; s
                 </>
               )}
             </div>
-            <div className="flex items-center justify-between gap-2">
+            {/* On a phone the panel covers the page, and nothing on it can be selected. */}
+            <div className="flex items-center justify-between gap-2 touch:hidden">
               <span id={followLabelId} className="text-[13px]">
                 {i18n.t("sidePanel.followSelection")}
               </span>

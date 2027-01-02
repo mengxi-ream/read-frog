@@ -1,6 +1,6 @@
 import type { SyncJson } from "../format"
 import type { ConvertedRecord, ReadConversion } from "../read-conversions"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { deviceMigrationNames, READ_CONVERSIONS, readRecordData } from "../read-conversions"
 
 describe("read conversions", () => {
@@ -278,6 +278,28 @@ describe("the conversion v155 registers for the click on the frog", () => {
     expect(readRecordData(click("panel"), READ_CONVERSIONS, { asMigrated: true })).toEqual({
       value: "panel",
     })
+  })
+})
+
+describe("the conversion v168 registers for the click on a phone's frog", () => {
+  const click = {
+    kind: "setting",
+    id: "floatingButton.clickAction",
+    data: { value: "panel" },
+    fieldTimes: {},
+  }
+  const firstCount = { asMigrated: true, deviceMigrations: new Set(["v168-phone-frog-click"]) }
+
+  it("tells what the migration made of the value only on a phone, which is where it ran", () => {
+    expect(readRecordData(click, READ_CONVERSIONS, firstCount)).toEqual({ value: "panel" })
+
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0)" })
+    try {
+      expect(readRecordData(click, READ_CONVERSIONS, firstCount)).toEqual({ value: "translate" })
+      expect(readRecordData(click, READ_CONVERSIONS)).toEqual({ value: "panel" })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

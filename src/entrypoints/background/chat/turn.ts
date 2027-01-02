@@ -98,6 +98,7 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
 import { getLocalDayKey, recordFeatureActiveDay } from "@/utils/feature-active-days"
+import { isConnectionLostMidway } from "@/utils/fetch-network-error"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -165,6 +166,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ChatImagesRefusedError) return i18n.t("sidePanel.chat.errors.imagesDropped")
   if (error instanceof ChatAnswerCutOffError) return i18n.t("sidePanel.chat.errors.cutOff")
   if (error instanceof ChatTooManyStepsError) return i18n.t("sidePanel.chat.errors.tooManySteps")
+  if (isConnectionLostMidway(error)) return i18n.t("sidePanel.chat.errors.networkLost")
   return extractAISDKErrorMessage(error)
 }
 

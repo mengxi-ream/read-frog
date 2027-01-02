@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, renderHook } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { IN_PAGE_PANEL_PAGE } from "../in-page-panel"
 import { markPagePanelOpen, usePagePanelOpen, watchPagePanelsOpening } from "../page-panels"
 
 const postToTop = vi.fn<(message: unknown, origin: string) => void>()
@@ -73,6 +74,15 @@ describe("a selection window in a frame", () => {
     expect(result.current).toBe(true)
     act(() => void fireEvent.pointerDown(document.body))
     expect(result.current).toBe(false)
+  })
+
+  // The page would have our page's window to send elsewhere.
+  it("says nothing from a page of ours in a frame", () => {
+    const page = window.location.pathname
+    window.history.replaceState(null, "", IN_PAGE_PANEL_PAGE)
+    onTestFinished(() => window.history.replaceState(null, "", page))
+
+    expect(asFrame(() => markOpenInFrame()())).toEqual([])
   })
 
   it("says nothing on a computer, where the floating button stays", () => {

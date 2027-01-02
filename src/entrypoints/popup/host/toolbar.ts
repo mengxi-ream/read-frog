@@ -13,8 +13,9 @@ export const toolbarPopupHost: PopupHost = {
     return tab?.id === undefined ? undefined : { id: tab.id, url: tab.url ?? "" }
   },
   readWindow: async () => {
-    const window = await browser.windows.getCurrent()
-    return { id: window.id ?? null, type: window.type }
+    // Firefox on Android has no `windows`.
+    const window = await (browser.windows as typeof browser.windows | undefined)?.getCurrent()
+    return { id: window?.id ?? null, type: window?.type }
   },
   readPageTranslationEnabled: getPageTranslationEnabled,
   reloadTab: async (tabId) => {

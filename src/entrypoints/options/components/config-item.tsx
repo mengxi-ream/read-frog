@@ -24,7 +24,9 @@ const LAYOUT = {
     // control goes under it. Much less and a description is a word or two a line; much more and,
     // on a 360px phone, one menu goes under its label while the ones around it stay beside theirs.
     label: "min-w-[clamp(128px,calc(100%-332px),320px)] flex-1",
-    control: "min-w-[110px] items-end",
+    // The floor is for selects, and only in a row with room for it beside a label of 128px: in a
+    // narrower one it would send a switch under its label, into the middle of the row.
+    control: "min-w-[clamp(0px,calc((100%-250px)*999),110px)] items-end",
   },
   vertical: {
     root: "flex-col gap-4",

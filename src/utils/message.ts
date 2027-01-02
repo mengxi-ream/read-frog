@@ -182,9 +182,10 @@ interface ProtocolMap {
   /**
    * From a shell as its page is shown: as it loads, back from the back/forward cache, or once a
    * prerendered page is shown. The token of the tab's panel while it is open, for the page to
-   * show it with; null while it is closed, and once simple mode has the side panel off.
+   * show it with; null while it is closed, and once simple mode has the side panel off. On a
+   * phone null too on another page than the one it was open on.
    */
-  getInPagePanelToReopen: () => string | null
+  getInPagePanelToReopen: (data: { reloaded: boolean }) => string | null
   /** From the panel: the tab it is open in; null for a tab with no panel open. */
   getInPagePanelHost: () => InPagePanelHostInfo | null
   /** From the panel: the conversation it shows, kept for its tab. */

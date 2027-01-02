@@ -11,7 +11,6 @@ import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { isSameShortcut } from "@/utils/shortcut"
-import { hasSidePanel } from "@/utils/side-panel"
 
 /** One recorded key combination on the Shortcuts page, by the id of its row. */
 export interface ShortcutBinding {
@@ -37,8 +36,7 @@ export const SIDE_PANEL_SHORTCUT_IDS: Record<SidePanelShortcutId, string> = {
  * while they use a custom shortcut: their other hotkeys are a single key, a long press or three
  * spaces, not a combination. Difficult
  * words is in for a signed-out reader too: they can set its key, and the page listens for it
- * once they sign in. The side panel's keys are in wherever their rows show (`hasSidePanel`), and
- * the originals' key is for an account with manga translation (`mangaAllowed`).
+ * once they sign in. The originals' key is for an account with manga translation (`mangaAllowed`).
  */
 export function getShortcutBindings(config: Config, mangaAllowed: boolean): ShortcutBinding[] {
   const { features } = config.selectionToolbar
@@ -123,20 +121,16 @@ export function getShortcutBindings(config: Config, mangaAllowed: boolean): Shor
       title: action.name,
       shortcut: action.shortcut ?? "",
     })),
-    ...(hasSidePanel()
-      ? [
-          {
-            id: SIDE_PANEL_SHORTCUT_IDS.panel,
-            title: i18n.t("options.shortcuts.sidePanel.panel.title"),
-            shortcut: sidePanel.panel,
-          },
-          {
-            id: SIDE_PANEL_SHORTCUT_IDS.translate,
-            title: i18n.t("options.shortcuts.sidePanel.translate.title"),
-            shortcut: sidePanel.translate,
-          },
-        ]
-      : []),
+    {
+      id: SIDE_PANEL_SHORTCUT_IDS.panel,
+      title: i18n.t("options.shortcuts.sidePanel.panel.title"),
+      shortcut: sidePanel.panel,
+    },
+    {
+      id: SIDE_PANEL_SHORTCUT_IDS.translate,
+      title: i18n.t("options.shortcuts.sidePanel.translate.title"),
+      shortcut: sidePanel.translate,
+    },
   ]
 }
 

@@ -5,7 +5,6 @@ import { useAtom, useAtomValue } from "jotai"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { i18n } from "@/utils/i18n"
-import { hasSidePanel } from "@/utils/side-panel"
 import { ConfigSection } from "../../components/config-section"
 import { buildTurnOnLink } from "../advanced/simple-mode/links"
 import { SIDE_PANEL_SHORTCUT_IDS } from "./shortcut-bindings"
@@ -40,7 +39,6 @@ function getTurnOnLink(config: Config, id: SidePanelShortcutId): To | undefined 
 export function SidePanelShortcutRows() {
   const config = useAtomValue(configAtom)
   const [sidePanel, setSidePanel] = useAtom(configFieldsAtomMap.sidePanel)
-  if (!hasSidePanel()) return null
   const shortcuts = getSidePanelShortcuts(sidePanel)
 
   return (

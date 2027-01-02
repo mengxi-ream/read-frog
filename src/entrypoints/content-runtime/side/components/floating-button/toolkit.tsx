@@ -263,7 +263,7 @@ function ToolkitPanel({
           }}
         />
       </label>
-      <FrogClickRow />
+      <FrogClickRow className={cn(hasGrips && "touch:pl-7")} />
       {/* On a computer, the gear and the × that come out by the frog under the pointer. */}
       {isPhoneOrTabletBrowser() && (
         <>
@@ -336,9 +336,9 @@ function HideFloatingButtonView({ onBack }: { onBack: () => void }) {
 
 /**
  * What a click on the frog does: the options page's click action. Left out
- * where the frog can only translate, as without a side panel.
+ * where the frog can only translate, as with the side panel off.
  */
-function FrogClickRow() {
+function FrogClickRow({ className }: { className?: string }) {
   const config = useAtomValue(configAtom)
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
   if (!isSidePanelEnabled(config)) return null
@@ -352,7 +352,12 @@ function FrogClickRow() {
   return (
     // Wraps where the words run long: the choice moves under the title rather
     // than either being cut off.
-    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md py-1 pr-1 pl-2">
+    <div
+      className={cn(
+        "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md py-1 pr-1 pl-2",
+        className,
+      )}
+    >
       <span className="flex items-center gap-2 text-[13px] whitespace-nowrap">
         <img src={readFrogLogoUrl} alt="" className="size-4 shrink-0 rounded-full" />
         {title}

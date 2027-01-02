@@ -6,19 +6,23 @@ import type {
   InPagePanelShellMessage,
 } from "@/utils/in-page-panel"
 import { storage } from "#imports"
+import { noteTouch, takeBack } from "@/utils/back-button"
 import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
+import { PANEL_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { IN_PAGE_PANEL_PAGE, IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { PROTECTED_FRAME_HOST, PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { isPhoneOrTabletBrowser, isSidePanelEnabled } from "@/utils/side-panel"
+import { clearPageSelection } from "../selection/clear-page-selection"
 import {
   createExtensionFrame,
   EXTENSION_FRAME_CONNECT_TIMEOUT_MS,
   greetExtensionFrame,
   isSandboxedPage,
 } from "./extension-frame"
+import { layOutSheet, SHEET_CSS, SHEET_HOST_STYLE } from "./panel-sheet"
 
 const log = createLogger("content/in-page-panel")
 
@@ -57,14 +61,17 @@ interface OpenPanel {
   token: string
   host: HTMLElement
   frame: HTMLIFrameElement
-  /** Moves the page out of the panel's way. */
-  space: HTMLStyleElement
+  /** Moves the page out of the panel's way. None on a phone, where the panel is over the page. */
+  space: HTMLStyleElement | null
   port: MessagePort | null
   ready: boolean
   /** Handed over once the panel says it is ready. */
   queue: InPagePanelPush[]
   /** Takes the panel off if it never says it is ready. */
   connectTimer: ReturnType<typeof setTimeout>
+  /** On a phone: what stops laying the sheet out, and what gives the Back button up. */
+  stopLayout?: () => void
+  releaseBack?: () => void
 }
 
 function clampWidth(width: number): number {
@@ -91,11 +98,37 @@ function spaceCss(selector: "html" | "body", width: number): string {
 }
 
 /**
+ * The page's selection, kept for the panel to read (`readPageState`) and taken off the page: on
+ * a phone the system draws the selection's handles and menu over everything, the panel included.
+ * A site that moves on by itself takes the selected text away, and the selection with it: the range
+ * is empty then, as the one of a text box is from the start.
+ */
+function handOverSelection() {
+  const selection = window.getSelection()
+  const text = selection?.toString() ?? ""
+  const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null
+  const wasEmpty = range?.collapsed
+  Object.defineProperty(globalThis, PANEL_SELECTION_WINDOW_KEY, {
+    configurable: true,
+    get: () => (range?.collapsed === wasEmpty ? text : ""),
+  })
+  clearPageSelection()
+}
+
+/** Whether the user asked for the page they were on again, rather than for another. */
+function isReload(): boolean {
+  const [navigation] = performance.getEntriesByType("navigation")
+  return (navigation as PerformanceNavigationTiming | undefined)?.type === "reload"
+}
+
+/**
  * The side panel in the page (utils/in-page-panel.ts): an iframe of the panel's page fixed to the
  * window's right, in a closed shadow root under `<html>` after `<body>`. The background opens and
- * closes each tab's panel (background/in-page-panel.ts), and the user can drag its edge.
+ * closes each tab's panel (background/in-page-panel.ts), and the user can drag its edge. On a phone
+ * it is a sheet over the page instead (panel-sheet.ts), which the Back button closes.
  */
 export function bindInPagePanel(ctx: ContentScriptContext): void {
+  const isPhone = isPhoneOrTabletBrowser()
   let panel: OpenPanel | null = null
   let width = DEFAULT_WIDTH
   let spaceFor: "html" | "body" = "html"
@@ -111,13 +144,14 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   // A page that measures its layout on `resize` sees the room it lost or got back.
   let dispatchingResize = false
   const announceResize = () => {
+    if (isPhone) return
     dispatchingResize = true
     window.dispatchEvent(new Event("resize"))
     dispatchingResize = false
   }
 
   function applyWidth() {
-    if (!panel) return
+    if (!panel?.space) return
     const shown = clampWidth(width)
     panel.host.style.setProperty("width", `${shown}px`, "important")
     panel.space.textContent = spaceCss(spaceFor, shown)
@@ -149,36 +183,62 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
         for (const push of queued) hand(push)
       } else if (event.data?.type === "close") {
         close()
+      } else if (event.data?.type === "stay") {
+        keepBack()
+      } else if (event.data?.type === "touch") {
+        noteTouch()
       }
     }
   }
 
-  function open(token: string, { slide }: { slide: boolean }) {
+  /** Back is the panel's: it closes what is open in it first, a menu, say, and then the panel. */
+  function keepBack({ reopened = false } = {}) {
+    if (!panel) return
+    panel.releaseBack = takeBack(
+      () => {
+        if (panel?.ready && panel.port) {
+          panel.port.postMessage({ type: "back" } satisfies InPagePanelShellMessage)
+        } else {
+          close()
+        }
+      },
+      { reopened },
+    )
+  }
+
+  function open(token: string, { reopened }: { reopened: boolean }) {
     if (panel) return
+    if (isPhone) handOverSelection()
     const { host, shadow, frame } = createExtensionFrame({
       tag: HOST_TAG,
       page: IN_PAGE_PANEL_PAGE,
       hostStyle: [
         "display: block",
-        "position: fixed",
-        "top: 0",
-        "right: 0",
-        "bottom: 0",
-        `width: ${clampWidth(width)}px`,
         "z-index: 2147483647",
+        ...(isPhone
+          ? SHEET_HOST_STYLE
+          : [
+              "position: fixed",
+              "top: 0",
+              "right: 0",
+              "bottom: 0",
+              `width: ${clampWidth(width)}px`,
+            ]),
       ],
-      css: FRAME_CSS,
+      css: isPhone ? SHEET_CSS : FRAME_CSS,
     })
     host.setAttribute(PROTECTED_HOST_ATTRIBUTE, PROTECTED_FRAME_HOST)
-    const edge = document.createElement("div")
-    edge.className = "edge"
     frame.addEventListener("load", () => {
       if (panel?.frame === frame) connect(frame, panel.token)
     })
-    shadow.insertBefore(edge, frame)
-    bindResizing(edge, frame)
+    if (!isPhone) {
+      const edge = document.createElement("div")
+      edge.className = "edge"
+      shadow.insertBefore(edge, frame)
+      bindResizing(edge, frame)
+    }
 
-    const space = document.createElement("style")
+    const space = isPhone ? null : document.createElement("style")
     spaceFor = spaceSelector()
     const connectTimer = setTimeout(() => {
       log.warn("The side panel did not show in the page")
@@ -187,8 +247,13 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     panel = { token, host, frame, space, port: null, ready: false, queue: [], connectTimer }
     applyWidth()
 
-    document.documentElement.append(space, host)
-    if (slide && !prefersReducedMotion()) {
+    const slides = !reopened && !prefersReducedMotion()
+    if (space) document.documentElement.append(space)
+    document.documentElement.append(host)
+    if (isPhone) {
+      panel.stopLayout = layOutSheet({ host, shadow, frame, slide: slides, onTapBeside: close })
+      keepBack({ reopened })
+    } else if (slides) {
       host.style.setProperty("transform", "translateX(100%)", "important")
       // Styled out of view first, for the transition to start there.
       host.getBoundingClientRect()
@@ -202,13 +267,16 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   /** Takes the panel off the page, without telling the background. */
   function remove() {
     if (!panel) return
-    const { host, space, port, connectTimer } = panel
+    const { host, space, port, connectTimer, stopLayout, releaseBack } = panel
     panel = null
     clearTimeout(connectTimer)
     keepAttached.disconnect()
     port?.close()
+    stopLayout?.()
     host.remove()
-    space.remove()
+    space?.remove()
+    releaseBack?.()
+    delete (globalThis as Record<string, unknown>)[PANEL_SELECTION_WINDOW_KEY]
   }
 
   function close() {
@@ -224,15 +292,15 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
    * Opens or takes off the panel, as the background has the tab's open or closed. A panel opened
    * while the background was asked is the user's latest, and stays.
    */
-  function matchTab() {
+  function matchTab({ reloaded = isReload() } = {}) {
     const asked = panel
-    sendMessage("getInPagePanelToReopen").then(
+    sendMessage("getInPagePanelToReopen", { reloaded }).then(
       (token) => {
         if (token && panel) {
           panel.token = token
         } else if (token && !isSandboxedPage()) {
-          // On a page it can't show in, the tab keeps its panel for the next page.
-          open(token, { slide: false })
+          // A page it can't show in doesn't close the tab's panel.
+          open(token, { reopened: true })
         } else if (panel && panel === asked) {
           remove()
           announceResize()
@@ -245,7 +313,7 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   // A page that rebuilds `<html>`'s children takes the panel with them.
   const keepAttached = new MutationObserver(() => {
     if (!panel) return
-    if (!panel.space.isConnected) document.documentElement.append(panel.space)
+    if (panel.space && !panel.space.isConnected) document.documentElement.append(panel.space)
     if (!panel.host.isConnected) document.documentElement.append(panel.host)
   })
 
@@ -286,6 +354,8 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     })
   }
 
+  if (isPhone) window.addEventListener("pointerup", noteTouch, { capture: true, passive: true })
+
   // The window's width changes what the panel may take; it keeps the width the user chose.
   window.addEventListener("resize", () => {
     if (!dispatchingResize) applyWidth()
@@ -295,12 +365,12 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   window.addEventListener("beforeprint", () => {
     if (!panel) return
     panel.host.style.setProperty("display", "none", "important")
-    panel.space.disabled = true
+    if (panel.space) panel.space.disabled = true
   })
   window.addEventListener("afterprint", () => {
     if (!panel) return
     panel.host.style.setProperty("display", "block", "important")
-    panel.space.disabled = false
+    if (panel.space) panel.space.disabled = false
   })
 
   onMessage("toggleInPagePanel", ({ data }) => {
@@ -309,12 +379,12 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
       return "closed"
     }
     if (isSandboxedPage()) return "unavailable"
-    open(data.token, { slide: true })
+    open(data.token, { reopened: false })
     return "opened"
   })
   onMessage("showInPagePanel", ({ data }) => {
     if (!panel && isSandboxedPage()) return false
-    open(data.token, { slide: true })
+    open(data.token, { reopened: false })
     for (const push of data.pushes) hand(push)
     return true
   })
@@ -337,16 +407,17 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     remove()
   })
 
-  // Open again after the tab moved on from a page with it open. A page back from the
-  // back/forward cache asks again: the tab's panel may have been opened or closed on the pages
-  // in between. So does a page Chrome prerendered, once it is shown: until then the tab doesn't
-  // count it as its page.
+  // The tab may have had it open on the page before, or as this one was reloaded: the background
+  // says whether it opens again. A page back from the back/forward cache asks again: the tab's
+  // panel may have been opened or closed on the pages in between. So does a page Chrome
+  // prerendered, once it is shown: until then the tab doesn't count it as its page.
   if ((document as Document & { prerendering?: boolean }).prerendering === true) {
-    document.addEventListener("prerenderingchange", matchTab, { once: true })
+    document.addEventListener("prerenderingchange", () => matchTab(), { once: true })
   } else {
     matchTab()
   }
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) matchTab()
+    // Back from the cache, not loaded again, though Edge still says "reload" of one that was once.
+    if (event.persisted) matchTab({ reloaded: false })
   })
 }

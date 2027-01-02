@@ -300,6 +300,7 @@ sidePanel:
       noModel: "Önce sohbet için bir model seç."
       tooLong: "Bu sohbet model için çok uzun. Yeni bir sohbet başlat."
       cutOff: "Modelin yanıtı tamamlanmadan kesildi. Tekrar dene veya bir seferde daha azını iste."
+      networkLost: "Yanıt tamamlanmadan ağ bağlantısı koptu. Tekrar dene."
       tooManySteps: "Yanıt çok fazla adım gerektirdi ve durduruldu. Devam etmesi için tekrar dene veya tek seferde daha azını iste."
       disconnected: "Read Frog ile bağlantı koptu. Tekrar dene."
       imagesDropped: "Model görselleri almadı. Görseller olmadan tekrar dene veya görselleri okuyabilen bir model seç."

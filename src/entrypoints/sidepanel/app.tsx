@@ -12,6 +12,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { i18n } from "@/utils/i18n"
 import { isShortcutEmpty, isValidShortcut } from "@/utils/shortcut"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { ChatTool } from "./chat/chat-tool"
 import { NarrowNotice } from "./components/narrow-notice"
@@ -29,7 +30,8 @@ const NARROW_PANEL_QUERY = "(width < 320px)"
 
 /**
  * Whether the panel is narrower than its tools are built for. Also on `resize`: a media query
- * in an iframe's page doesn't always say it changed as the frame's width does.
+ * in an iframe's page doesn't always say it changed as the frame's width does. Never on a phone:
+ * the panel is as wide as the screen there, with nothing to widen.
  */
 function useIsNarrowPanel() {
   return useSyncExternalStore(
@@ -42,7 +44,7 @@ function useIsNarrowPanel() {
         window.removeEventListener("resize", onChange)
       }
     },
-    () => window.matchMedia?.(NARROW_PANEL_QUERY).matches ?? false,
+    () => !isPhoneOrTabletBrowser() && (window.matchMedia?.(NARROW_PANEL_QUERY).matches ?? false),
   )
 }
 
@@ -119,6 +121,7 @@ export function SidePanelApp() {
     translate: () => openTool("translate", "shortcut"),
   })
   const side = usePanelSide()
+  const isPhone = isPhoneOrTabletBrowser()
   const narrow = useIsNarrowPanel()
   usePanelReady(target)
   // The panel in a page has its own close button; the browser draws one on its own panel.
@@ -134,6 +137,7 @@ export function SidePanelApp() {
           "flex min-w-0 flex-1",
           narrow && "hidden",
           side === "left" && "flex-row-reverse",
+          isPhone && "flex-col-reverse",
         )}
       >
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -152,6 +156,7 @@ export function SidePanelApp() {
           activeToolId={activeTool.id}
           onToolChange={(id) => openTool(id, "rail")}
           side={side}
+          bar={isPhone}
           badges={dueBadge ? { review: dueBadge } : undefined}
           onClose={close}
         />

@@ -11,6 +11,7 @@ import { AnnotationModePill } from "../mode-pill"
 const mocks = vi.hoisted(() => ({
   count: 2,
   sidePanel: true,
+  isPhone: false,
 }))
 
 vi.mock("../provider", () => ({
@@ -22,9 +23,10 @@ vi.mock("@/utils/atoms/config", async () => {
   return { configFieldsAtomMap: { sidePanel: atom({}) } }
 })
 
-// Whether this browser has a side panel for Chat, and simple mode has not turned it off.
+// Whether simple mode has the side panel, which Chat is in, on.
 vi.mock("@/utils/side-panel", () => ({
   isSidePanelEnabled: () => mocks.sidePanel,
+  isPhoneOrTabletBrowser: () => mocks.isPhone,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => any>() }))
@@ -66,6 +68,7 @@ const toasts = () => vi.mocked(toastManager.add).mock.calls.map(([toast]) => toa
 beforeEach(() => {
   mocks.count = 2
   mocks.sidePanel = true
+  mocks.isPhone = false
   vi.mocked(sendMessage).mockReset()
   vi.spyOn(toastManager, "add").mockReturnValue("toast")
 })
@@ -75,7 +78,7 @@ afterEach(() => {
 })
 
 describe("Ask Chat in annotation mode's pill", () => {
-  it("is offered once a word is annotated, where there is a side panel for Chat", async () => {
+  it("is offered once a word is annotated, while the side panel, which Chat is in, is on", async () => {
     mockOpenChat()
     mocks.count = 0
     const { rerender } = render(<AnnotationModePill />)
@@ -111,6 +114,17 @@ describe("Ask Chat in annotation mode's pill", () => {
 
     const keys = formatHotkey("Alt+Shift+S")
     expect(toasts()).toEqual([{ type: "info", title: `annotation.chatWaitingShortcut(${keys})` }])
+  })
+
+  it("names no key on a phone, which has none to press", async () => {
+    mocks.isPhone = true
+    const chat = mockOpenChat()
+    await renderPill()
+
+    fireEvent.click(screen.getByRole("button", { name: ASK_CHAT }))
+    await chat.answer({ ok: true, shown: false })
+
+    expect(toasts()).toEqual([{ type: "info", title: "annotation.chatWaiting" }])
   })
 
   it("says so when Chat could not be opened", async () => {

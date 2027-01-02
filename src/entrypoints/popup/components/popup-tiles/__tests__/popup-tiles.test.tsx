@@ -81,16 +81,14 @@ function renderTiles(store = createStore()) {
   )
 }
 
-/** The tiles' names, left to right, and how many columns the row has. */
-async function tileRow() {
+/** The tiles' names, left to right. */
+async function tileNames() {
   const row = (await screen.findByRole("button", { name: SETTINGS })).closest(
     ".grid",
   ) as HTMLElement
-  const names = [...row.querySelectorAll("button")].map(
+  return [...row.querySelectorAll("button")].map(
     (button) => button.getAttribute("aria-label") ?? button.textContent,
   )
-  const columns = Number(/^repeat\((\d+),/.exec(row.style.gridTemplateColumns)?.[1])
-  return { names, columns }
 }
 
 beforeEach(() => {
@@ -119,18 +117,18 @@ describe("popup tiles", () => {
       vi.stubEnv("BROWSER", target)
       renderTiles()
 
-      expect((await tileRow()).names).toEqual([SCAN, FILES, PANEL, SETTINGS])
+      expect(await tileNames()).toEqual([SCAN, FILES, PANEL, SETTINGS])
     },
   )
 
-  it("has no side panel tile in a browser that cannot show one, such as Edge for Android", async () => {
+  it("has the side panel tile in Edge for Android, whose pages show the panel", async () => {
     vi.stubGlobal("navigator", {
       userAgent:
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0",
     })
     try {
       renderTiles()
-      expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS])
+      expect(await tileNames()).toEqual([SCAN, FILES, PANEL, SETTINGS])
     } finally {
       vi.unstubAllGlobals()
     }
@@ -155,13 +153,13 @@ describe("popup tiles", () => {
       )
       renderOnMangaPage()
       await new Promise((resolve) => setTimeout(resolve, 0))
-      expect(await tileRow()).toEqual({ names: [MANGA, FILES, PANEL, SETTINGS], columns: 4 })
+      expect(await tileNames()).toEqual([MANGA, FILES, PANEL, SETTINGS])
     })
 
     it("keeps manga translation when difficult words are off, as in simple mode", async () => {
       mocks.featuresOn = false
       renderOnMangaPage()
-      expect((await tileRow()).names).toEqual([MANGA, PANEL, SETTINGS])
+      expect(await tileNames()).toEqual([MANGA, PANEL, SETTINGS])
     })
 
     // Simple mode's drawer is in the popup too: the page isn't asked again.
