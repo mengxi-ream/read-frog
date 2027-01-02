@@ -134,6 +134,36 @@ describe("createSpokenWords", () => {
     expect(text()).toBe("one tue three for five.")
   })
 
+  it.each([
+    ["I want to go home", "I really want to go home now", "I want to go home now"],
+    ["I really want to go home", "I want to go home now", "I really want to go home now"],
+    ["we saw it, then", "We see it, then left", "we saw it, then left"],
+    ["我想回家", "我真的想回家了", "我想回家了"],
+    ["one two three", "one too", "one two three"],
+  ])("goes on after old words that are heard anew: %s", (before, after, shown) => {
+    const { text, hear } = speak()
+    hear(before)
+    pass(CORRECTABLE_MS)
+    hear(after)
+    pass(1_000)
+    expect(text()).toBe(shown)
+  })
+
+  it("corrects new words after old ones that are heard anew", () => {
+    const { text, hear, finish } = speak()
+    finish("Hello.")
+    hear("I want to go")
+    pass(CORRECTABLE_MS)
+    hear("I really want to go home")
+    pass(200)
+    hear("I rarely want to go hone")
+    pass(200)
+    expect(text()).toBe("Hello. I want to go hone")
+    finish("I want to go home.")
+    pass(200)
+    expect(text()).toBe("Hello. I want to go home.")
+  })
+
   it("leaves the utterances before as they are", () => {
     const { text, hear, finish } = speak()
     finish("Hello.")

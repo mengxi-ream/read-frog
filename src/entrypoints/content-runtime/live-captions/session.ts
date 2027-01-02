@@ -211,6 +211,8 @@ export async function createLiveCaptionsSession(): Promise<LiveCaptionsSession> 
           }
           // What was still to be translated is lost, so the next words do not go on from it.
           translation.separate()
+          // The server may have come back without its translator, or with one.
+          isTranslated = event.translates ?? false
           status = undefined
           render()
           return

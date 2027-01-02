@@ -125,6 +125,7 @@ export function createWordQueue(onChange: () => void): WordQueue {
 
 /** Part of a word that is written with spaces around it. */
 const IN_WORD_PATTERN = new RegExp(`(?![${WIDE}])[\\p{L}\\p{N}'’-]`, "u")
+const WORD_PATTERN = new RegExp(`[${WIDE}]|[^\\s${WIDE}]+`, "gu")
 
 interface Heard {
   text: string
@@ -157,51 +158,82 @@ function getCommonLength(a: Heard, b: Heard): number {
   return length
 }
 
+function sliceHeard({ text, speakers }: Heard, start: number, end?: number): Heard {
+  return { text: text.slice(start, end), speakers: speakers.slice(start, end) }
+}
+
+/** The words of a text, by which two texts are compared, and where each ends. */
+function toComparableWords(text: string) {
+  return Array.from(text.matchAll(WORD_PATTERN), (match) => ({
+    word: match[0].toLowerCase().replace(/\p{P}/gu, ""),
+    end: match.index + match[0].length,
+  }))
+}
+
+/**
+ * How much of `next` says what `said` does, in other words or not: the start of it that takes the
+ * fewest words added, left out or replaced, and the longest of those.
+ */
+function getSaidLength(said: string, next: string): number {
+  const nextWords = toComparableWords(next)
+  // For each count of words of `next`, how far they are from the words of `said` so far.
+  let distances = [0, ...nextWords.map((_, index) => index + 1)]
+  for (const { word } of toComparableWords(said)) {
+    const row = [distances[0]! + 1]
+    for (const [index, other] of nextWords.entries()) {
+      const replaced = distances[index]! + (other.word === word ? 0 : 1)
+      row.push(Math.min(replaced, distances[index + 1]! + 1, row[index]! + 1))
+    }
+    distances = row
+  }
+  const count = distances.lastIndexOf(Math.min(...distances))
+  return nextWords[count - 1]?.end ?? 0
+}
+
 /**
  * Turns what a recognizer hears, which it rewrites as it goes, into words on screen. They are shown
  * as soon as they are heard and corrected while they are new; older ones stay as they are.
  */
 export function createSpokenWords(queue: WordQueue) {
-  /** The utterance as heard last, and when each character of it came to be what it is. */
-  let heard: Heard = { text: "", speakers: [] }
-  let heardAt: number[] = []
-  /** The start of it that is in the queue. */
-  let given = 0
+  /** The utterance as it is in the queue, and when each character of it got there. */
+  let said: Heard = { text: "", speakers: [] }
+  let saidAt: number[] = []
 
   const isInsideWord = (index: number) =>
-    IN_WORD_PATTERN.test(heard.text[index - 1] ?? "") &&
-    IN_WORD_PATTERN.test(heard.text[index] ?? "")
+    IN_WORD_PATTERN.test(said.text[index - 1] ?? "") && IN_WORD_PATTERN.test(said.text[index] ?? "")
 
-  const appendFrom = (start: number) => {
-    const { text, speakers } = heard
-    for (let from = start, to = start; from < text.length; from = to) {
+  const append = ({ text, speakers }: Heard) => {
+    for (let from = 0, to = 0; from < text.length; from = to) {
       while (to < text.length && speakers[to] === speakers[from]) to++
       queue.append(text.slice(from, to), speakers[from])
     }
   }
 
   const hear = (next: Heard) => {
-    const common = getCommonLength(heard, next)
     const now = Date.now()
-    const isCorrectable = common >= given || now - heardAt[common]! < CORRECTABLE_MS
-    heard = next
-    heardAt = Array.from({ length: next.text.length }, (_, index) =>
-      index < common ? heardAt[index]! : now,
-    )
-    if (common < given) {
-      if (isCorrectable) {
-        queue.retract(given - common)
-        given = common
-        // Taken back to its start, it is still apart from the utterance before.
-        if (given === 0) queue.separate()
-      } else {
-        // What is there stays, and the rest goes on after it.
-        given = Math.min(given, heard.text.length)
-        while (isInsideWord(given)) given++
-      }
+    const firstNew = saidAt.findIndex((at) => now - at < CORRECTABLE_MS)
+    let settled = firstNew < 0 ? said.text.length : firstNew
+    let rest = sliceHeard(next, settled)
+    if (getCommonLength(said, next) < settled) {
+      // What is there stays, and the rest goes on after it.
+      while (isInsideWord(settled)) settled++
+      rest = sliceHeard(next, getSaidLength(said.text.slice(0, settled), next.text))
     }
-    appendFrom(given)
-    given = heard.text.length
+
+    const kept = settled + getCommonLength(sliceHeard(said, settled), rest)
+    if (kept < said.text.length) {
+      queue.retract(said.text.length - kept)
+      // Taken back to its start, it is still apart from the utterance before.
+      if (kept === 0) queue.separate()
+    }
+    append(sliceHeard(rest, kept - settled))
+    said = {
+      text: said.text.slice(0, settled) + rest.text,
+      speakers: [...said.speakers.slice(0, settled), ...rest.speakers],
+    }
+    saidAt = Array.from({ length: said.text.length }, (_, index) =>
+      index < kept ? saidAt[index]! : now,
+    )
   }
 
   return {
@@ -217,9 +249,8 @@ export function createSpokenWords(queue: WordQueue) {
     }) {
       hear(toHeard(turns ?? [{ text }]))
       if (kind === "partial") return
-      heard = { text: "", speakers: [] }
-      heardAt = []
-      given = 0
+      said = { text: "", speakers: [] }
+      saidAt = []
       queue.separate()
     },
   }
