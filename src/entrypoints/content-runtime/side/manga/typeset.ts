@@ -78,10 +78,16 @@ const OVAL_FITS = [
   [0.9, 0.43],
 ] as const
 
-/** The server takes lettering for turned only when its lines are this many times as long as high. */
+/** The server takes lettering for turned only when most of its lines are this much longer than high. */
 const TURNED_LINE_ASPECT = 2.5
 /** The lengths of line to try for turned text, as parts of the longest its box has room for. */
 const TURNED_LENGTHS = [0.95, 0.88, 0.8, 0.72, 0.64, 0.56, 0.48, 0.4, 0.32]
+
+/**
+ * A text is about as large as the original down to this part of `originalSize`: a box often holds more
+ * than its lines, which makes them look higher than they were.
+ */
+const SIZE_OF_ESTIMATE = 0.8
 
 /** The width of `text` set at `size` px. */
 export type MeasureText = (text: string, size: number) => number
@@ -280,6 +286,7 @@ export function fitHorizontal(
   sourceSize: number,
   readableSize: number,
   measure: MeasureText,
+  limit = Number.POSITIVE_INFINITY,
 ): { size: number; lines: string[]; area: Area } {
   const tokens = lineTokens(text)
   for (const [smallest, mostCuts] of [
@@ -288,7 +295,7 @@ export function fitHorizontal(
   ] as const) {
     let best: { size: number; lines: string[]; area: Area; cuts: number } | null = null
     for (const area of areas) {
-      for (let size = largestSize(sourceSize, area); size >= smallest; size--) {
+      for (let size = Math.min(largestSize(sourceSize, area), limit); size >= smallest; size--) {
         if (best?.cuts === 0 && size <= best.size) break
         const { lines, cuts } = wrapHorizontal(tokens, size, area.width, measure)
         if (
@@ -430,7 +437,7 @@ function areaInBubble(bubble: MangaBox, box: MangaBox, width: number, height: nu
   }
 }
 
-/** Where a block's text may go: its box, a little more, or most of its bubble when alone in it. */
+/** Where upright text may go: its box, a little more, or most of its bubble when alone in it. */
 function textArea(box: MangaBox, bubble: MangaBox | null, sharesBubble: boolean): Area {
   const [x0, y0, x1, y1] = box
   const boxWidth = x1 - x0
@@ -452,9 +459,9 @@ function textArea(box: MangaBox, bubble: MangaBox | null, sharesBubble: boolean)
 }
 
 /**
- * Where turned text may go: every shape that just fits in its box when turned, from one long line
- * to a narrow stack. The box doesn't tell which of them the original had. Working that out from its
- * sides makes much of a little: a heart beside the text, or a corner the box cuts off, can leave
+ * Where turned text may go: shapes that, turned, just fit in its box and a little more, from one long
+ * line to a narrow stack. The box doesn't tell which of them the original had. Working that out from
+ * its sides makes much of a little: a heart beside the text, or a corner the box cuts off, can leave
  * half the height.
  */
 function turnedAreas(box: MangaBox, angle: number): Area[] {
@@ -473,7 +480,10 @@ function turnedAreas(box: MangaBox, angle: number): Area[] {
   })
 }
 
-/** How high a line of turned lettering was at most, by the least length it had. */
+/**
+ * The most a line of turned lettering can have been high, going by its box and its number of lines:
+ * the least length that lines have leaves the most height.
+ */
 function turnedLineHeight(box: MangaBox, angle: number, lineCount: number): number {
   const { cos, sin } = turn(angle)
   return Math.min(
@@ -525,6 +535,21 @@ function largestSize(sourceSize: number, area: Area): number {
   return Math.floor(Math.max(12, Math.min(sourceSize * 1.25, area.width, area.height, MAX_FONT_PX)))
 }
 
+/** The size of the original's letters, going by its box and its number of lines. */
+function originalSize({
+  box,
+  angle,
+  vertical,
+  lineCount,
+}: Pick<MangaBlock, "box" | "angle" | "vertical" | "lineCount">): number {
+  const [x0, y0, x1, y1] = box
+  const lines = Math.max(1, lineCount)
+  const lineHeight = angle
+    ? turnedLineHeight(box, angle, lines)
+    : (vertical ? x1 - x0 : y1 - y0) / lines
+  return lineHeight * 0.82
+}
+
 /** Lays a block's translation out; null for a block without one. */
 export function typesetBlock(
   block: Pick<
@@ -536,27 +561,28 @@ export function typesetBlock(
     others: MangaBox[]
     /** Whether vertical lettering stays in columns. */
     columns: boolean
+    /** The largest size it may have. */
+    limit?: number
     readableSize: number
     measure: MeasureText
   },
 ): TypesetLayout | null {
   const text = curlQuotes(block.text?.trim() ?? "")
   if (!text) return null
-  const area = textArea(block.box, block.bubble, options.others.length > 0)
-  const [x0, y0, x1, y1] = block.box
-  const lineCount = Math.max(1, block.lineCount)
-  const lineHeight = block.angle
-    ? turnedLineHeight(block.box, block.angle, lineCount)
-    : (block.vertical ? x1 - x0 : y1 - y0) / lineCount
-  const sourceSize = lineHeight * 0.82
+  const areas = block.angle
+    ? turnedAreas(block.box, block.angle)
+    : [textArea(block.box, block.bubble, options.others.length > 0)]
+  const sourceSize = originalSize(block)
+  const limit = options.limit ?? Number.POSITIVE_INFINITY
   const upright = block.vertical && !block.angle
 
   if (upright && options.columns) {
+    const area = areas[0]!
     const { size, columns } = fitVertical(
       text,
       area.width,
       area.height,
-      largestSize(sourceSize, area),
+      Math.min(largestSize(sourceSize, area), limit),
       options.readableSize,
     )
     return {
@@ -571,12 +597,18 @@ export function typesetBlock(
       strokeWidth: block.outline ? Math.max(2, Math.floor(size / 9)) : 0,
     }
   }
-  let areas = [area]
-  if (block.angle) areas = turnedAreas(block.box, block.angle)
-  else if (upright && block.bubble) {
+  if (upright && block.bubble) {
     areas.push(...lineAreas(block.box, block.bubble, options.others))
   }
-  const fit = fitHorizontal(text, areas, sourceSize, options.readableSize, options.measure)
+  const fit = fitHorizontal(
+    text,
+    areas,
+    sourceSize,
+    options.readableSize,
+    options.measure,
+    // The size of turned lettering is the most it can have been: nothing goes on top.
+    block.angle ? Math.min(Math.max(12, Math.floor(sourceSize)), limit) : limit,
+  )
   return {
     mode: "horizontal",
     size: fit.size,
@@ -590,73 +622,136 @@ export function typesetBlock(
   }
 }
 
-/** How far a text reaches from its centre in the direction of `axis`, in degrees. */
-function reach({ width, height, angle }: TypesetLayout, axis: number): number {
-  const { cos, sin } = turn(angle - axis)
+/**
+ * How far a text reaches from its centre in the direction of `axis`, in degrees: with the space its
+ * lines have around them, or only its letters.
+ */
+function reach(layout: TypesetLayout, axis: number, lettersOnly = false): number {
+  const { cos, sin } = turn(layout.angle - axis)
+  let { width, height } = layout
+  if (lettersOnly) {
+    if (layout.mode === "vertical") width -= layout.size * (COLUMN_WIDTH - 1)
+    else height -= layout.size * (LINE_HEIGHT - 1)
+  }
   return (width * Math.abs(cos) + height * Math.abs(sin)) / 2
 }
 
-/** Whether two texts are drawn over one another: along no side of either are they apart. */
-function collide(one: TypesetLayout, other: TypesetLayout): boolean {
-  return [one.angle, one.angle + 90, other.angle, other.angle + 90].every((axis) => {
+type SetBlock = { block: MangaBlock; layout: TypesetLayout }
+type Move = { x: number; y: number }
+
+/**
+ * How far `other` has to move for two texts to be apart, in the direction where that is the least;
+ * null when they are apart.
+ */
+function overlap(one: TypesetLayout, other: TypesetLayout, lettersOnly = false): Move | null {
+  let least = Number.POSITIVE_INFINITY
+  let move = { x: 0, y: 0 }
+  for (const axis of [one.angle, one.angle + 90, other.angle, other.angle + 90]) {
     const theta = (axis * Math.PI) / 180
-    const across = (other.centerX - one.centerX) * Math.cos(theta)
-    const down = (other.centerY - one.centerY) * Math.sin(theta)
-    return Math.abs(across + down) < reach(one, axis) + reach(other, axis)
-  })
+    const [cos, sin] = [Math.cos(theta), Math.sin(theta)]
+    const distance = (other.centerX - one.centerX) * cos + (other.centerY - one.centerY) * sin
+    const depth =
+      reach(one, axis, lettersOnly) + reach(other, axis, lettersOnly) - Math.abs(distance)
+    if (depth <= 0) return null
+    if (depth < least) {
+      least = depth
+      const by = distance < 0 ? -depth : depth
+      move = { x: by * cos, y: by * sin }
+    }
+  }
+  return move
 }
 
-/** A box without what the others in it take, each cut off on the side where that takes the least. */
-function boxBeside(box: MangaBox, others: MangaBox[]): MangaBox {
-  let [x0, y0, x1, y1] = box
-  for (const other of others) {
-    const left = other[2] - box[0]
-    const right = box[2] - other[0]
-    const top = other[3] - box[1]
-    const bottom = box[3] - other[1]
-    const least = Math.min(left, right, top, bottom)
-    // They are apart, and only their translations met.
-    if (least <= 0) continue
-    if (least === left) x0 = Math.max(x0, other[2])
-    else if (least === right) x1 = Math.min(x1, other[0])
-    else if (least === top) y0 = Math.max(y0, other[3])
-    else y1 = Math.min(y1, other[1])
+/** Which part of a move a text can make without leaving the room its box gives it. */
+function partInRoom({ block, layout }: SetBlock, { x, y }: Move): number {
+  const [x0, y0, x1, y1] = block.box
+  const movedX = Math.sign(x) * (layout.centerX - (x0 + x1) / 2)
+  const movedY = Math.sign(y) * (layout.centerY - (y0 + y1) / 2)
+  const roomX = Math.max(0, (x1 - x0) * 0.55 - reach(layout, 0) - movedX)
+  const roomY = Math.max(0, (y1 - y0) * 0.55 - reach(layout, 90) - movedY)
+  // To half a pixel: one without room across can still move straight down.
+  return Math.min(1, (roomX + 0.5) / Math.abs(x), (roomY + 0.5) / Math.abs(y))
+}
+
+/** Two texts with a move shared between them, or null where their boxes don't have room for it. */
+function movedApart(
+  [one, other]: [SetBlock, SetBlock],
+  { x, y }: Move,
+): [SetBlock, SetBlock] | null {
+  const back = partInRoom(one, { x: -x, y: -y })
+  const on = partInRoom(other, { x, y })
+  if (back + on < 1) return null
+  const moved = ({ block, layout }: SetBlock, part: number): SetBlock => {
+    const centerX = layout.centerX + x * part
+    const centerY = layout.centerY + y * part
+    return { block, layout: { ...layout, centerX, centerY } }
   }
-  return x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : box
+  return [moved(one, -back / (back + on)), moved(other, on / (back + on))]
 }
 
 /**
- * Lays a page's translations out, each where its original stood. Where two would be drawn over one
- * another, the one with the larger box keeps out of the other's: a box that reaches over another
- * text is one with room to spare, such as that of lines which stand apart.
+ * Two texts that meet, set apart. Their originals were, so as long as either is larger than its
+ * original, the larger of those gets smaller. Then they move, and go on getting smaller until their
+ * boxes have room for that. Where they would get too small to read, they stay at about the size of
+ * the originals, where they often only just touch.
+ */
+function setApart(
+  pair: [SetBlock, SetBlock],
+  readableSize: number,
+  layOut: (block: MangaBlock, limit: number) => TypesetLayout | null,
+): [SetBlock, SetBlock] {
+  let texts = pair
+  let atOriginalSize: [SetBlock, SetBlock] | null = null
+  for (;;) {
+    const move = overlap(texts[0].layout, texts[1].layout)
+    if (!move) return texts
+    let larger = texts.filter(
+      ({ block, layout }) => layout.size > originalSize(block) * SIZE_OF_ESTIMATE,
+    )
+    if (larger.length === 0) {
+      atOriginalSize ??= texts
+      const moved = movedApart(texts, move)
+      if (moved) return moved
+      larger = texts
+    }
+    const next = larger.reduce((one, other) => (other.layout.size > one.layout.size ? other : one))
+    const limit = next.layout.size - 1
+    // Never under the smallest size there is: the text would stay as it is, and this never end.
+    const smallest = Math.max(MIN_FONT_PX, Math.min(readableSize, originalSize(next.block) / 2))
+    if (limit < smallest) return atOriginalSize ?? texts
+    const smaller = { block: next.block, layout: layOut(next.block, limit)! }
+    texts = next === texts[0] ? [smaller, texts[1]] : [texts[0], smaller]
+  }
+}
+
+/**
+ * Lays a page's translations out, each where its original stood. Two that are drawn over one another
+ * are set apart where `setApart` can. It looks at each two once, so one of them may still end up over
+ * a third.
  */
 export function typesetBlocks(
   blocks: MangaBlock[],
-  options: Omit<Parameters<typeof typesetBlock>[1], "others">,
-): { block: MangaBlock; layout: TypesetLayout }[] {
-  const layOut = (block: MangaBlock, box: MangaBox) => {
+  options: Omit<Parameters<typeof typesetBlock>[1], "others" | "limit">,
+): SetBlock[] {
+  const layOut = (block: MangaBlock, limit?: number) => {
     const bubble = block.bubble?.join(",")
     const others = blocks
       .filter((other) => other !== block && bubble && other.bubble?.join(",") === bubble)
       .map((other) => other.box)
-    return typesetBlock({ ...block, box }, { ...options, others })
+    return typesetBlock(block, { ...options, others, limit })
   }
   const set = blocks.flatMap((block) => {
-    const layout = layOut(block, block.box)
+    const layout = layOut(block)
     return layout ? [{ block, layout }] : []
   })
-  const sizeOf = ({ box }: MangaBlock) => (box[2] - box[0]) * (box[3] - box[1])
-  return set.map(({ block, layout }) => {
-    const met = set.filter(
-      (other) => sizeOf(other.block) < sizeOf(block) && collide(layout, other.layout),
-    )
-    if (met.length === 0) return { block, layout }
-    const box = boxBeside(
-      block.box,
-      met.map((other) => other.block.box),
-    )
-    return { block, layout: layOut(block, box)! }
-  })
+  for (let index = 1; index < set.length; index++) {
+    for (let before = 0; before < index; before++) {
+      const pair: [SetBlock, SetBlock] = [set[before]!, set[index]!]
+      if (!overlap(pair[0].layout, pair[1].layout, true)) continue
+      ;[set[before], set[index]] = setApart(pair, options.readableSize, layOut)
+    }
+  }
+  return set
 }
 
 export function drawTypesetBlock(
