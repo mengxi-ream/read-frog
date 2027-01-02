@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/base-ui/button"
 import { useAccountAudience } from "@/components/user-account-menu/shared"
 import { i18n } from "@/utils/i18n"
 import { sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
+import { HAS_LIVE_CAPTIONS_MICROPHONE } from "@/utils/live-captions/microphone"
 import { getNoticeAction } from "@/utils/live-captions/notice-action"
 import { openInNewTab } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { isIgnoreTabAtom } from "../atoms/ignore"
 import { isCurrentSiteBlockedAtom } from "../atoms/site-control"
 import { popupHost } from "../host"
+import { LiveCaptionsMicrophoneSwitch } from "./live-captions-microphone-switch"
 
 const STATE_POLL_MS = 1_000
 
@@ -125,53 +127,59 @@ export function LiveCaptionsControl() {
   const otherAction = action?.kind === "restart" ? null : action
 
   return (
-    <section
-      aria-label={i18n.t("popup.liveCaptions.title")}
-      className="flex w-full items-center justify-between gap-3"
-    >
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className="text-[13px] font-medium">{i18n.t("popup.liveCaptions.title")}</h2>
-        {(status ?? notice) && (
-          <p
-            role="status"
-            className="flex items-center gap-1.5 text-xs text-pretty text-muted-foreground"
-          >
-            {status && (
-              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", status.dot)} />
+    <section aria-label={i18n.t("popup.liveCaptions.title")} className="flex w-full flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-[13px] font-medium">{i18n.t("popup.liveCaptions.title")}</h2>
+          {(status ?? notice) && (
+            <p
+              role="status"
+              className="flex items-center gap-1.5 text-xs text-pretty text-muted-foreground"
+            >
+              {status && (
+                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", status.dot)} />
+              )}
+              {status?.text ?? (notice && i18n.t(`liveCaptions.notice.${notice}`))}
+            </p>
+          )}
+        </div>
+        {captionsThisTab ? (
+          <Button variant="outline" onClick={() => void stop()}>
+            {session.phase !== "connecting" && <IconPlayerStopFilled className="size-3.5" />}
+            {i18n.t(
+              session.phase === "connecting"
+                ? "popup.liveCaptions.cancel"
+                : "popup.liveCaptions.stop",
             )}
-            {status?.text ?? (notice && i18n.t(`liveCaptions.notice.${notice}`))}
-          </p>
+          </Button>
+        ) : otherAction ? (
+          <Button
+            variant="outline"
+            onClick={() =>
+              void (otherAction.kind === "open"
+                ? openInNewTab(otherAction.url)
+                : popupHost().reloadTab(tabId))
+            }
+          >
+            {otherAction.label}
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            disabled={isSiteBlocked || isIgnoreTab}
+            onClick={() => void start()}
+          >
+            <IconBadgeCc />
+            {i18n.t(session ? "liveCaptions.action.moveHere" : "popup.liveCaptions.start")}
+          </Button>
         )}
       </div>
-      {captionsThisTab ? (
-        <Button variant="outline" onClick={() => void stop()}>
-          {session.phase !== "connecting" && <IconPlayerStopFilled className="size-3.5" />}
-          {i18n.t(
-            session.phase === "connecting"
-              ? "popup.liveCaptions.cancel"
-              : "popup.liveCaptions.stop",
-          )}
-        </Button>
-      ) : otherAction ? (
-        <Button
-          variant="outline"
-          onClick={() =>
-            void (otherAction.kind === "open"
-              ? openInNewTab(otherAction.url)
-              : popupHost().reloadTab(tabId))
-          }
-        >
-          {otherAction.label}
-        </Button>
-      ) : (
-        <Button
-          variant="outline"
-          disabled={isSiteBlocked || isIgnoreTab}
-          onClick={() => void start()}
-        >
-          <IconBadgeCc />
-          {i18n.t(session ? "liveCaptions.action.moveHere" : "popup.liveCaptions.start")}
-        </Button>
+      {HAS_LIVE_CAPTIONS_MICROPHONE && !accountNotice && (
+        <LiveCaptionsMicrophoneSwitch
+          isUnavailable={captionsThisTab && session.microphone === "unavailable"}
+          // What is running hears it from its start, or not at all.
+          onChange={() => (captionsThisTab ? start() : undefined)}
+        />
       )}
     </section>
   )

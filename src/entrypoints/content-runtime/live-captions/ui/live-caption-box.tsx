@@ -19,6 +19,7 @@ import {
   splitGraphemes,
   splitWords,
 } from "@/utils/live-captions/caption-display"
+import { READER_SPEAKER } from "@/utils/live-captions/caption-words"
 import { liveCaptionAtom } from "../atoms"
 import { LiveCaptionEndCard } from "./live-caption-end-card"
 import { LiveCaptionStatusPill } from "./live-caption-status-pill"
@@ -168,7 +169,7 @@ export function LiveCaptionBox() {
     original: ReturnType<typeof createRowRoller>
     translation: ReturnType<typeof createRowRoller>
   }>(undefined)
-  /** Once a second person has spoken, until the words are cleared. */
+  /** Once a second person or the reader has spoken, until the words are cleared. */
   const hasSpeakersRef = useRef(false)
   const reducedRef = useRef(false)
   const silenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -223,7 +224,8 @@ export function LiveCaptionBox() {
       // One voice needs no number, and the words keep the room it would take.
       hasSpeakersRef.current =
         all.length > 0 &&
-        (hasSpeakersRef.current || all.some(({ speaker }) => speaker !== first?.speaker))
+        (hasSpeakersRef.current ||
+          all.some(({ speaker }) => speaker !== first?.speaker || speaker === READER_SPEAKER))
       boxRef.current?.toggleAttribute("data-speakers", hasSpeakersRef.current)
       const original = displayMode === "bilingual" ? words.original : []
       rollers.current.original.sync(original)

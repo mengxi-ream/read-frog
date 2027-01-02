@@ -14,8 +14,13 @@ export interface AudioSource {
 }
 
 export interface AudioSourceSink {
-  /** One `LIVE_AUDIO` chunk. Silent ones too: the session decides what to send. */
-  onChunk: (chunk: ArrayBuffer) => void
+  /**
+   * One `LIVE_AUDIO` chunk. Silent ones too: the session decides what to send. With it, what the
+   * reader's microphone heard at the same time.
+   */
+  onChunk: (chunk: ArrayBuffer, microphone?: ArrayBuffer) => void
+  /** Whether a microphone that was asked for is being read; says so again when that changes. */
+  onMicrophone: (isHeard: boolean) => void
   /** The audio is gone for good, and not because of `stop`. */
   onEnded: (reason: "audio_ended" | AudioSourceFailure) => void
 }

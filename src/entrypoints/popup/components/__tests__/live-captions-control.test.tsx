@@ -11,6 +11,9 @@ import { LiveCaptionsControl } from "../live-captions-control"
 
 const mocks = vi.hoisted(() => ({
   send: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
+  granted: { current: false },
+  setWanted: vi.fn<(value: boolean) => Promise<void>>(async () => {}),
+  openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
   audience: { current: undefined } as { current: string | null | undefined },
 }))
 
@@ -24,6 +27,21 @@ vi.mock("@/utils/subtitles/ai/quota-action", () => ({
 vi.mock("@/utils/i18n", () => ({
   getUiLocale: () => "en",
   i18n: { t: (key: string, values?: unknown[]) => [key, ...(values ?? [])].join(" ") },
+}))
+
+vi.mock("@/utils/live-captions/microphone", () => ({
+  HAS_LIVE_CAPTIONS_MICROPHONE: true,
+  getMicrophonePageUrl: () => "chrome-extension://id/microphone.html",
+  isMicrophoneGranted: async () => mocks.granted.current,
+  isMicrophoneWanted: {
+    getValue: async () => false,
+    setValue: mocks.setWanted,
+    watch: () => () => {},
+  },
+}))
+vi.mock("@/utils/navigation", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  openInNewTab: mocks.openInNewTab,
 }))
 
 let session: LiveCaptionsState | null
@@ -141,5 +159,31 @@ describe("LiveCaptionsControl", () => {
     renderControl()
     expect(await screen.findByText("liveCaptions.notice.quota_exhausted")).toBeInTheDocument()
     expect(await screen.findByRole("button", { name: "more minutes" })).toBeInTheDocument()
+  })
+
+  it("turns the microphone on, and starts again what runs on this tab", async () => {
+    mocks.granted.current = true
+    session = running()
+    renderControl()
+    await screen.findByRole("button", { name: "popup.liveCaptions.stop" })
+    fireEvent.click(screen.getByRole("switch"))
+    await waitFor(() => expect(mocks.setWanted).toHaveBeenCalledWith(true))
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledWith("liveCaptionsStart", { tabId: 1 }))
+  })
+
+  it("has a page of ours ask for a microphone that is not allowed yet", async () => {
+    mocks.granted.current = false
+    renderControl()
+    fireEvent.click(await screen.findByRole("switch"))
+    await waitFor(() =>
+      expect(mocks.openInNewTab).toHaveBeenCalledWith("chrome-extension://id/microphone.html"),
+    )
+    expect(mocks.setWanted).not.toHaveBeenCalled()
+  })
+
+  it("says so when the captions that run don't hear the microphone", async () => {
+    session = running({ microphone: "unavailable" })
+    renderControl()
+    expect(await screen.findByText("liveCaptions.microphone.unavailable")).toBeInTheDocument()
   })
 })

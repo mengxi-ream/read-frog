@@ -42,7 +42,10 @@ const SAMPLES = (LIVE_AUDIO.sampleRate * LIVE_AUDIO.chunkMs) / 1000
 const sound = () => new Int16Array(SAMPLES).fill(8_000).buffer
 const silence = () => new Int16Array(SAMPLES).buffer
 
-function setup(startSource: (sink: AudioSourceSink) => Promise<void> = async () => {}) {
+function setup(
+  startSource: (sink: AudioSourceSink) => Promise<void> = async () => {},
+  microphone = false,
+) {
   const sockets: FakeSocket[] = []
   const events: LiveCaptionsEvent[] = []
   const stopSource = vi.fn<() => void>()
@@ -56,6 +59,7 @@ function setup(startSource: (sink: AudioSourceSink) => Promise<void> = async () 
   }
   const session = createLiveCaptionsSession({
     source,
+    microphone,
     connect: () => {
       const socket = new FakeSocket()
       sockets.push(socket)
@@ -68,7 +72,8 @@ function setup(startSource: (sink: AudioSourceSink) => Promise<void> = async () 
     sockets,
     events,
     stopSource,
-    hear: (chunk: ArrayBuffer) => sink.onChunk(chunk),
+    hear: (chunk: ArrayBuffer, said?: ArrayBuffer) => sink.onChunk(chunk, said),
+    hasMicrophone: (isHeard: boolean) => sink.onMicrophone(isHeard),
     endAudio: () => sink.onEnded("audio_ended"),
   }
 }
@@ -388,5 +393,73 @@ describe("createLiveCaptionsSession", () => {
 
     await setup().session.start()
     expect(marks().toSorted()).toEqual(["live-captions:audio-open", "live-captions:start"])
+  })
+
+  describe("with the reader's microphone", () => {
+    const withMicrophone = async () => {
+      const all = setup(undefined, true)
+      await all.session.start()
+      all.sockets[0]!.say({ type: "ready", remainingSec: 600, translates: true })
+      const holds = () => all.sockets[0]!.audio().map((frame) => new Uint8Array(frame)[0])
+      return { ...all, holds }
+    }
+    const states = (events: LiveCaptionsEvent[]) =>
+      events.flatMap((event) => (event.kind === "microphone" ? [event.state] : []))
+
+    it("says in each frame whose audio it has, and sends neither's silence", async () => {
+      const { holds, hear, sockets } = await withMicrophone()
+      hear(sound(), silence())
+      hear(sound(), sound())
+      for (let i = 0; i < 50; i++) hear(silence(), silence())
+      const sent = holds().length
+      hear(silence(), sound())
+      expect(holds().slice(0, 2)).toEqual([1, 3])
+      expect(holds().slice(sent)).toEqual([2])
+
+      const both = sockets[0]!.audio()[1]!
+      expect(both.byteLength).toBe(1 + 2 * sound().byteLength)
+      expect(both.slice(1, 1 + sound().byteLength)).toEqual(sound())
+    })
+
+    it("sends nothing the reader says while muted", async () => {
+      const { holds, hear, session, events } = await withMicrophone()
+      session.muteMicrophone(true)
+      hear(sound(), sound())
+      hear(silence(), sound())
+      session.muteMicrophone(false)
+      hear(sound(), sound())
+      expect(holds()).toEqual([1, 1, 3])
+      expect(states(events)).toEqual(["on", "muted", "on"])
+    })
+
+    it("goes on with the tab where there is no microphone, and says so", async () => {
+      const { holds, hear, session, events, hasMicrophone } = await withMicrophone()
+      hasMicrophone(false)
+      hear(sound())
+      expect(holds()).toEqual([1])
+      expect(states(events)).toEqual(["on", "unavailable"])
+      expect(session.state().microphone).toBe("unavailable")
+    })
+
+    it("does not listen to the reader where the server does not translate", async () => {
+      const { session, sockets, hear } = setup(undefined, true)
+      await session.start()
+      sockets[0]!.ready()
+      hear(silence(), sound())
+      expect(sockets[0]!.audio()).toEqual([])
+      expect(session.state().microphone).toBe("unavailable")
+    })
+
+    it("keeps what both were saying when the connection is lost", async () => {
+      const { sockets, events } = await withMicrophone()
+      const span = { offsetMs: 0, durationMs: 100 }
+      sockets[0]!.say({ type: "partial", text: "So we", ...span })
+      sockets[0]!.say({ type: "partial", text: "I think", source: "microphone", ...span })
+      sockets[0]!.drop()
+      expect(events.filter(({ kind }) => kind === "final")).toEqual([
+        { kind: "final", text: "So we" },
+        { kind: "final", text: "I think", source: "microphone" },
+      ])
+    })
   })
 })

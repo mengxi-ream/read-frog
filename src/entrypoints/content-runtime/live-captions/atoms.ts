@@ -1,7 +1,7 @@
 import type { CaptionDisplayLine } from "@/utils/live-captions/caption-display"
 import type { CaptionWord } from "@/utils/live-captions/caption-words"
 import type { LiveCaptionsNoticeAction } from "@/utils/live-captions/notice-action"
-import type { LiveCaptionsLanguage } from "@/utils/live-captions/protocol"
+import type { LiveCaptionsLanguage, LiveCaptionsMicrophone } from "@/utils/live-captions/protocol"
 import { atom } from "jotai"
 
 /** `listening` only until the first words come: after that the words say it. */
@@ -31,6 +31,8 @@ export interface LiveCaption {
   end?: LiveCaptionEnd
   /** The language last heard. */
   language?: LiveCaptionsLanguage
+  /** Left out where only the tab is captioned. */
+  microphone?: LiveCaptionsMicrophone
 }
 
 /** Null when captions are off. Lives in `subtitlesStore`, which the player's layer reads. */

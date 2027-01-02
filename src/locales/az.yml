@@ -17,6 +17,15 @@ dataTypes:
   number: Ədəd
 liveCaptionsCommand: "Canlı subtitrləri başlat və ya dayandır"
 liveCaptions:
+  microphone:
+    me: "Mən"
+    listen: "Mikrofonumu da dinlə"
+    mute: "Mikrofonu səssizə al"
+    unmute: "Mikrofonu aç"
+    unavailable: "Mikrofon əlçatan deyil"
+    allow: "Brauzer soruşanda mikrofona icazə verin. O, yalnız canlı subtitrlər işləyərkən dinlənir və səs heç vaxt saxlanmır."
+    refused: "Dinləmək üçün mikrofon yoxdur. Ünvanın solundakı ikonadan icazə verin, qoşulduğunu yoxlayın və yenidən cəhd edin."
+    tryAgain: "Yenidən cəhd et"
   action:
     restart: "Yenidən başlat"
     moveHere: "Bura keçir"

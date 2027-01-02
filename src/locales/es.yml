@@ -17,6 +17,15 @@ dataTypes:
   number: Número
 liveCaptionsCommand: "Iniciar o detener los subtítulos en vivo"
 liveCaptions:
+  microphone:
+    me: "Yo"
+    listen: "Escuchar también mi micrófono"
+    mute: "Silenciar micrófono"
+    unmute: "Activar micrófono"
+    unavailable: "Micrófono no disponible"
+    allow: "Permite el micrófono cuando el navegador lo pida. Solo se escucha mientras hay subtítulos en vivo y el sonido nunca se guarda."
+    refused: "No hay micrófono que escuchar. Permítelo con el icono a la izquierda de la dirección, comprueba que esté conectado e inténtalo de nuevo."
+    tryAgain: "Reintentar"
   action:
     restart: "Iniciar de nuevo"
     moveHere: "Traer aquí"

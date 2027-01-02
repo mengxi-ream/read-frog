@@ -13,6 +13,7 @@ interface LiveCaptionsProtocolMap {
   // live captions: the popup starts and stops a tab's capture
   liveCaptionsStart: (data: { tabId: number }) => LiveCaptionsStartResponse
   liveCaptionsStop: () => void
+  liveCaptionsMuteMicrophone: (data: { isMuted: boolean }) => void
   /** A start on this tab is likely: the popup shows the button for it. */
   liveCaptionsWarm: (data: { tabId: number }) => void
   /** From the page, for its own tab, after captions stopped there. */
@@ -36,6 +37,7 @@ interface LiveCaptionsProtocolMap {
   ) => LiveCaptionsStartResponse
   liveCaptionsOffscreenWarm: (data: LiveCaptionsStart) => void
   liveCaptionsOffscreenStop: (data: { reason: LiveCaptionsEndReason }) => void
+  liveCaptionsOffscreenMuteMicrophone: (data: { isMuted: boolean }) => void
   liveCaptionsOffscreenState: () => LiveCaptionsState | null
 }
 

@@ -3,7 +3,10 @@ import { z } from "zod"
 import { LIVE_CAPTIONS_LANGUAGES } from "./protocol"
 
 const remainingSec = z.number()
+// Nothing to fall back on: taken for the tab's, it would be shown as somebody else's words.
+const source = z.literal("microphone").optional()
 const transcript = {
+  source,
   text: z.string(),
   offsetMs: z.number(),
   durationMs: z.number(),
@@ -23,7 +26,12 @@ const serverMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("partial"), ...transcript }),
   z.object({ type: z.literal("final"), ...transcript }),
-  z.object({ type: z.literal("translation"), text: z.string(), speaker: z.string().optional() }),
+  z.object({
+    type: z.literal("translation"),
+    text: z.string(),
+    speaker: z.string().optional(),
+    source,
+  }),
   z.object({ type: z.literal("usage"), audioMs: z.number(), remainingSec }),
   z.object({
     type: z.literal("ended"),

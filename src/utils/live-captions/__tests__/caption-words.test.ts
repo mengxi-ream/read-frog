@@ -3,6 +3,7 @@ import {
   CORRECTABLE_MS,
   createSpokenWords,
   createWordQueue,
+  READER_SPEAKER,
   WORD_INTERVAL_MS,
 } from "../caption-words"
 
@@ -208,5 +209,31 @@ describe("createSpokenWords", () => {
       ["2", "no"],
       ["2", " way"],
     ])
+  })
+
+  it("corrects what the reader says without touching what others said meanwhile", () => {
+    const { queue } = setup()
+    const others = createSpokenWords(queue)
+    const reader = createSpokenWords(queue, true)
+    const says = (text: string) => reader.handleEvent({ kind: "partial", text })
+    others.handleEvent({ kind: "partial", text: "so we", turns: [{ speaker: "1", text: "so we" }] })
+    says("I thing")
+    others.handleEvent({
+      kind: "partial",
+      text: "so we go",
+      turns: [{ speaker: "1", text: "so we go" }],
+    })
+    says("I think so")
+    pass(1_000)
+    const bySpeaker = (isReader: boolean) =>
+      queue
+        .words()
+        .filter(({ speaker }) => (speaker === READER_SPEAKER) === isReader)
+        .map(({ text }) => text)
+        .join("")
+    expect(bySpeaker(false)).toBe("so we go")
+    expect(bySpeaker(true).trim()).toBe("I think so")
+    const ids = queue.words().map(({ id }) => id)
+    expect(ids).toEqual(ids.toSorted((a, b) => a - b))
   })
 })

@@ -9,6 +9,7 @@ import { browser, storage } from "#imports"
 import { readApiSessionCookies } from "@/utils/auth/api-session"
 import { getLocalConfig } from "@/utils/config/storage"
 import { onLiveCaptionsMessage, sendLiveCaptionsMessage } from "@/utils/live-captions/messages"
+import { HAS_LIVE_CAPTIONS_MICROPHONE, isMicrophoneWanted } from "@/utils/live-captions/microphone"
 import { HAS_LIVE_CAPTIONS } from "@/utils/live-captions/support"
 import { getServerTranslationTarget } from "@/utils/live-captions/translation-target"
 import { createLogger } from "@/utils/logging/logger"
@@ -74,11 +75,16 @@ function canShowCaptions(tabId: number) {
 }
 
 async function readStart(): Promise<LiveCaptionsStart> {
-  const [cookies, config] = await Promise.all([readApiSessionCookies(), getLocalConfig()])
+  const [cookies, config, isWanted] = await Promise.all([
+    readApiSessionCookies(),
+    getLocalConfig(),
+    isMicrophoneWanted.getValue(),
+  ])
   const translateTo = config ? getServerTranslationTarget(config.language.targetCode) : undefined
   return {
     sessionTokens: (cookies ?? []).map((cookie) => cookie.value),
     ...(translateTo && { translateTo }),
+    ...(translateTo && HAS_LIVE_CAPTIONS_MICROPHONE && isWanted && { microphone: true }),
   }
 }
 
@@ -184,6 +190,9 @@ export function setupLiveCaptions() {
   // In turn, so that it never connects beside a start that came first.
   onLiveCaptionsMessage("liveCaptionsWarm", ({ data }) => inTurn(() => warm(data.tabId)))
   onLiveCaptionsMessage("liveCaptionsStop", () => inTurn(() => backend.stop("stopped")))
+  onLiveCaptionsMessage("liveCaptionsMuteMicrophone", ({ data }) =>
+    backend.muteMicrophone(data.isMuted),
+  )
 
   onLiveCaptionsMessage("liveCaptionsRestart", ({ sender }) => {
     const tabId = sender.tab?.id

@@ -11,6 +11,9 @@ const MAX_WORDS = 120
 /** How long a word may still be corrected. The recognizer hardly ever changes its mind after a second. */
 export const CORRECTABLE_MS = 1_500
 
+/** The speaker of what the reader's own microphone hears. The server's are numbers. */
+export const READER_SPEAKER = "me"
+
 export interface CaptionWord {
   /** Higher than that of every word before it, and never used again. */
   id: number
@@ -26,8 +29,8 @@ export interface WordQueue {
   append: (text: string, speaker?: string) => void
   /** Begins what is appended next apart from what is there. */
   separate: () => void
-  /** Takes back that many of the last characters appended. */
-  retract: (length: number) => void
+  /** Takes back that many of the last characters appended for the reader, or for all others. */
+  retract: (length: number, isReader?: boolean) => void
   /** Does not say so through `onChange`. */
   clear: () => void
 }
@@ -93,20 +96,21 @@ export function createWordQueue(onChange: () => void): WordQueue {
     separate() {
       isApart = true
     },
-    retract(length) {
+    retract(length, isReader = false) {
+      const before = shown
       let left = length
-      while (left > 0) {
-        const last = words.pop()
-        if (!last) break
-        if (last.text.length > left) {
-          words.push({ ...last, id: nextId++, text: last.text.slice(0, -left) })
+      for (let index = words.length - 1; index >= 0 && left > 0; index--) {
+        const word = words[index]!
+        if ((word.speaker === READER_SPEAKER) !== isReader) continue
+        words.splice(index, 1)
+        if (index < shown) shown--
+        if (word.text.length > left) {
+          // To the end, where its new id belongs and what replaces the rest comes.
+          words.push({ ...word, id: nextId++, text: word.text.slice(0, -left) })
         }
-        left -= last.text.length
+        left -= word.text.length
       }
-      if (shown > words.length) {
-        shown = words.length
-        onChange()
-      }
+      if (shown !== before) onChange()
     },
     clear() {
       clearTimeout(timer)
@@ -154,7 +158,7 @@ function getCommonLength(a: Heard, b: Heard): number {
  * Turns what a recognizer hears, which it rewrites as it goes, into words on screen. They are shown
  * as soon as they are heard and corrected while they are new; older ones stay as they are.
  */
-export function createSpokenWords(queue: WordQueue) {
+export function createSpokenWords(queue: WordQueue, isReader = false) {
   /** The utterance as heard last, and when each character of it came to be what it is. */
   let heard: Heard = { text: "", speakers: [] }
   let heardAt: number[] = []
@@ -183,7 +187,7 @@ export function createSpokenWords(queue: WordQueue) {
     )
     if (common < given) {
       if (isCorrectable) {
-        queue.retract(given - common)
+        queue.retract(given - common, isReader)
         given = common
         // Taken back to its start, it is still apart from the utterance before.
         if (given === 0) queue.separate()
@@ -208,7 +212,7 @@ export function createSpokenWords(queue: WordQueue) {
       text: string
       turns?: SpeakerTurn[]
     }) {
-      hear(toHeard(turns ?? [{ text }]))
+      hear(toHeard(isReader ? [{ speaker: READER_SPEAKER, text }] : (turns ?? [{ text }])))
       if (kind === "partial") return
       heard = { text: "", speakers: [] }
       heardAt = []

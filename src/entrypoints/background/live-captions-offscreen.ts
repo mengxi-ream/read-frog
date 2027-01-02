@@ -36,6 +36,8 @@ export function createOffscreenBackend(): LiveCaptionsBackend {
     // No offscreen document, no session.
     stop: (reason) =>
       sendLiveCaptionsMessage("liveCaptionsOffscreenStop", { reason }).catch(() => {}),
+    muteMicrophone: (isMuted) =>
+      sendLiveCaptionsMessage("liveCaptionsOffscreenMuteMicrophone", { isMuted }).catch(() => {}),
     state: () => sendLiveCaptionsMessage("liveCaptionsOffscreenState").catch(() => null),
   }
 }

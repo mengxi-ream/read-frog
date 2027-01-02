@@ -17,6 +17,15 @@ dataTypes:
   number: 數字
 liveCaptionsCommand: "開啟或停止即時字幕"
 liveCaptions:
+  microphone:
+    me: "我"
+    listen: "同時聽我的麥克風"
+    mute: "將麥克風靜音"
+    unmute: "開啟麥克風"
+    unavailable: "麥克風無法使用"
+    allow: "請在瀏覽器彈出的提示中允許使用麥克風。只有即時字幕執行時才會聽，聲音不會儲存。"
+    refused: "沒有取得麥克風。請點網址列左側的圖示允許麥克風，並確認麥克風已接好，然後再試。"
+    tryAgain: "再試一次"
   action:
     restart: "重新開始"
     moveHere: "換到這頁"

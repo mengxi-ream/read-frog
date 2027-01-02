@@ -2,15 +2,16 @@ import type { AudioSource } from "./audio-source"
 import type {
   LiveCaptionsEndReason,
   LiveCaptionsEvent,
+  LiveCaptionsMicrophone,
   LiveCaptionsState,
   ServerMessage,
   TranscriptMessage,
 } from "./protocol"
 import { match } from "ts-pattern"
 import { createStartMarks, createStreamClock, summarizeLag } from "./metrics"
-import { LIVE_AUDIO, STOP_FRAME } from "./protocol"
+import { encodeAudioFrame, LIVE_AUDIO, STOP_FRAME } from "./protocol"
 import { parseServerMessage } from "./server-messages"
-import { createSilenceGate } from "./silence-gate"
+import { createSilenceGate, MICROPHONE_SILENCE_DBFS } from "./silence-gate"
 
 /** How long a stop waits for the server to finish the last sentence. */
 export const STOP_TIMEOUT_MS = 3_000
@@ -34,11 +35,29 @@ const BYTES_PER_SECOND = LIVE_AUDIO.sampleRate * LIVE_AUDIO.bytesPerSample
 export const MAX_UNSENT_BYTES = 6 * BYTES_PER_SECOND
 export const RESUME_UNSENT_BYTES = BYTES_PER_SECOND
 
+/** What goes out together. */
+interface Frame {
+  data: ArrayBuffer
+  hasTab: boolean
+}
+
+/** Both ran up to now, so they are paired from the end. */
+function toFrames(tab: ArrayBuffer[], microphone: ArrayBuffer[]): Frame[] {
+  const length = Math.max(tab.length, microphone.length)
+  return Array.from({ length }, (_, index) => {
+    const heard = tab[index - length + tab.length] ?? null
+    const said = microphone[index - length + microphone.length] ?? null
+    return { data: encodeAudioFrame(heard, said), hasTab: heard !== null }
+  })
+}
+
 export interface LiveCaptionsSession {
   /** Rejects when the audio can't be read, and then sends no `ended`. */
   start: () => Promise<void>
   /** "stopped" lets the last sentence finish; any other reason ends at once. */
   stop: (reason: LiveCaptionsEndReason) => void
+  /** Nothing the reader says is sent while it is muted. */
+  muteMicrophone: (isMuted: boolean) => void
   state: () => Omit<LiveCaptionsState, "tabId">
   stats: () => Record<string, unknown>
 }
@@ -47,15 +66,19 @@ export interface LiveCaptionsSession {
 export function createLiveCaptionsSession({
   source,
   connect,
+  microphone: hasMicrophone = false,
   onEvent,
 }: {
   source: AudioSource
   /** Called again for each new connection. */
   connect: () => WebSocket
+  /** The source reads one, and `connect` asks the server to tell it from the tab. */
+  microphone?: boolean
   /** `ended` comes once, last. */
   onEvent: (event: LiveCaptionsEvent) => void
 }): LiveCaptionsSession {
   const gate = createSilenceGate()
+  const microphoneGate = createSilenceGate(MICROPHONE_SILENCE_DBFS)
   const clock = createStreamClock()
   const mark = createStartMarks()
   const lags = { partial: [] as number[], final: [] as number[] }
@@ -64,13 +87,19 @@ export function createLiveCaptionsSession({
   let socket: WebSocket | null = null
   /** The server has said it is ready on this socket, so audio goes out as it comes. */
   let sending = false
-  let held: ArrayBuffer[] = []
+  let held: Frame[] = []
   let failures = 0
   /** When this connection became ready. */
   let readyAt: number | null = null
   let wasReady = false
   let hasHeard = false
-  let lastPartial: Pick<TranscriptMessage, "text" | "language" | "turns"> | null = null
+  const lastPartials = new Map<
+    TranscriptMessage["source"],
+    Omit<TranscriptMessage, "type" | "offsetMs" | "durationMs">
+  >()
+  let isMicrophoneHeard = true
+  let isMicrophoneMuted = false
+  let isTranslated = true
   let timer: ReturnType<typeof setTimeout> | undefined
   let skipped = false
   let ended = false
@@ -87,10 +116,21 @@ export function createLiveCaptionsSession({
     onEvent({ kind: "ended", reason })
   }
 
-  /** The server's word on this sentence is lost with the connection: keep what it had. */
-  const keepLastPartial = () => {
-    if (lastPartial) onEvent({ kind: "final", ...lastPartial })
-    lastPartial = null
+  const getMicrophone = (): LiveCaptionsMicrophone | undefined => {
+    if (!hasMicrophone) return undefined
+    if (!isMicrophoneHeard || !isTranslated) return "unavailable"
+    return isMicrophoneMuted ? "muted" : "on"
+  }
+  const tellMicrophone = () => {
+    const state = getMicrophone()
+    // Before that, a new run of captions would forget it.
+    if (state && wasReady && !ended) onEvent({ kind: "microphone", state })
+  }
+
+  /** The server's word on these sentences is lost with the connection: keep what it had. */
+  const keepLastPartials = () => {
+    for (const partial of lastPartials.values()) onEvent({ kind: "final", ...partial })
+    lastPartials.clear()
   }
 
   const reconnect = () => {
@@ -98,7 +138,7 @@ export function createLiveCaptionsSession({
     sending = false
     if (readyAt !== null && Date.now() - readyAt >= STABLE_CONNECTION_MS) failures = 0
     readyAt = null
-    keepLastPartial()
+    keepLastPartials()
     if (phase === "stopping") {
       finish("stopped")
       return
@@ -121,9 +161,9 @@ export function createLiveCaptionsSession({
     sending = true
     if (held.length > 0) {
       mark("first-sent")
-      clock.track(held.length, true)
+      clock.track(held.filter(({ hasTab }) => hasTab).length, true)
     }
-    for (const chunk of held) socket?.send(chunk)
+    for (const { data } of held) socket?.send(data)
     held = []
   }
 
@@ -141,11 +181,11 @@ export function createLiveCaptionsSession({
           ...(ready.translates && { translates: true }),
         })
         wasReady = true
+        isTranslated = ready.translates ?? false
+        tellMicrophone()
         sendHeld()
       })
-      .with({ type: "translation" }, ({ text, speaker }) =>
-        onEvent({ kind: "translation", text, speaker }),
-      )
+      .with({ type: "translation" }, ({ type: kind, ...said }) => onEvent({ kind, ...said }))
       .with({ type: "usage" }, (usage) => {
         remainingSec = usage.remainingSec
       })
@@ -159,12 +199,14 @@ export function createLiveCaptionsSession({
           finish(end.reason)
         }
       })
-      .with({ type: "partial" }, { type: "final" }, ({ type, text, language, turns, ...span }) => {
+      .with({ type: "partial" }, { type: "final" }, ({ type, offsetMs, durationMs, ...said }) => {
         failures = 0
         mark(`first-${type}`)
-        lastPartial = type === "partial" ? { text, language, turns } : null
-        lags[type].push(clock.lagMs(span))
-        onEvent({ kind: type, text, language, turns })
+        if (type === "partial") lastPartials.set(said.source, said)
+        else lastPartials.delete(said.source)
+        // The clock knows when the tab was heard.
+        if (!said.source) lags[type].push(clock.lagMs({ offsetMs, durationMs }))
+        onEvent({ kind: type, ...said })
       })
       .exhaustive()
   }
@@ -184,26 +226,31 @@ export function createLiveCaptionsSession({
     })
   }
 
-  const onChunk = (chunk: ArrayBuffer) => {
+  const onChunk = (chunk: ArrayBuffer, said?: ArrayBuffer) => {
     if (ended || phase === "stopping") return
     const afterGap = gate.isSilent() || skipped
     const chunks = gate.push(chunk)
-    if (chunks.length === 0) return
+    const saidChunks = said && getMicrophone() === "on" ? microphoneGate.push(said) : []
+    const frames = hasMicrophone
+      ? toFrames(chunks, saidChunks)
+      : chunks.map((data) => ({ data, hasTab: true }))
+    if (frames.length === 0) return
     hasHeard = true
     mark("first-sound")
     if (!socket || !sending) {
-      held = [...held, ...chunks].slice(-MAX_HELD_CHUNKS)
+      held = [...held, ...frames].slice(-MAX_HELD_CHUNKS)
       return
     }
     skipped = socket.bufferedAmount > (skipped ? RESUME_UNSENT_BYTES : MAX_UNSENT_BYTES)
     if (skipped) return
     mark("first-sent")
-    clock.track(chunks.length, afterGap || clock.sentMs() === 0)
-    for (const sent of chunks) socket.send(sent)
+    if (chunks.length > 0) clock.track(chunks.length, afterGap || clock.sentMs() === 0)
+    for (const { data } of frames) socket.send(data)
   }
 
   const isSilent = () =>
     gate.isSilent() &&
+    (microphoneGate.isSilent() || getMicrophone() !== "on") &&
     (hasHeard || (readyAt !== null && Date.now() - readyAt >= FIRST_SOUND_WAIT_MS))
 
   return {
@@ -212,7 +259,14 @@ export function createLiveCaptionsSession({
       // Together, not one after the other: what is heard before the server is ready is held.
       open()
       try {
-        await source.start({ onChunk, onEnded: finish })
+        await source.start({
+          onChunk,
+          onEnded: finish,
+          onMicrophone: (isHeard) => {
+            isMicrophoneHeard = isHeard
+            tellMicrophone()
+          },
+        })
         mark("audio-open")
         if (!ended && phase === "connecting") onEvent({ kind: "connecting" })
       } catch (error) {
@@ -248,7 +302,11 @@ export function createLiveCaptionsSession({
       socket.send(STOP_FRAME)
       timer = setTimeout(() => finish("stopped"), STOP_TIMEOUT_MS)
     },
-    state: () => ({ phase, silent: isSilent(), remainingSec }),
+    muteMicrophone(isMuted) {
+      isMicrophoneMuted = isMuted
+      tellMicrophone()
+    },
+    state: () => ({ phase, silent: isSilent(), remainingSec, microphone: getMicrophone() }),
     stats: () => ({
       phase,
       sentMs: clock.sentMs(),

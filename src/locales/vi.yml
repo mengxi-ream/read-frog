@@ -17,6 +17,15 @@ dataTypes:
   number: Số
 liveCaptionsCommand: "Bật hoặc dừng phụ đề trực tiếp"
 liveCaptions:
+  microphone:
+    me: "Tôi"
+    listen: "Nghe cả micrô của tôi"
+    mute: "Tắt tiếng micrô"
+    unmute: "Bật tiếng micrô"
+    unavailable: "Không dùng được micrô"
+    allow: "Hãy cho phép micrô khi trình duyệt hỏi. Micrô chỉ được nghe khi phụ đề trực tiếp đang chạy và âm thanh không bao giờ được lưu."
+    refused: "Không có micrô để nghe. Hãy cho phép bằng biểu tượng bên trái địa chỉ, kiểm tra kết nối rồi thử lại."
+    tryAgain: "Thử lại"
   action:
     restart: "Bắt đầu lại"
     moveHere: "Chuyển sang đây"

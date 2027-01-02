@@ -17,6 +17,15 @@ dataTypes:
   number: 숫자
 liveCaptionsCommand: "실시간 자막 시작 또는 중지"
 liveCaptions:
+  microphone:
+    me: "나"
+    listen: "내 마이크도 함께 듣기"
+    mute: "마이크 음소거"
+    unmute: "마이크 음소거 해제"
+    unavailable: "마이크를 사용할 수 없음"
+    allow: "브라우저가 물으면 마이크를 허용해 주세요. 실시간 자막이 실행되는 동안에만 들으며 소리는 저장하지 않습니다."
+    refused: "마이크를 사용할 수 없습니다. 주소 왼쪽 아이콘에서 마이크를 허용하고 연결을 확인한 뒤 다시 시도해 주세요."
+    tryAgain: "다시 시도"
   action:
     restart: "다시 시작"
     moveHere: "이 탭으로 옮기기"

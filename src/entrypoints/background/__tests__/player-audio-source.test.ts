@@ -34,7 +34,7 @@ const onEnded = vi.fn<(reason: string) => void>()
 
 async function startIn(frameId: number) {
   const source = createPlayerAudioSource(1, frameId)
-  const started = source.start({ onChunk, onEnded })
+  const started = source.start({ onChunk, onEnded, onMicrophone: vi.fn<() => void>() })
   latest().receive({ type: "started" })
   await started
   return source
@@ -90,7 +90,11 @@ describe("the player audio source", () => {
   })
 
   it("rejects a start on protected content", async () => {
-    const started = createPlayerAudioSource(1, 0).start({ onChunk, onEnded })
+    const started = createPlayerAudioSource(1, 0).start({
+      onChunk,
+      onEnded,
+      onMicrophone: vi.fn<() => void>(),
+    })
     latest().receive({ type: "failed", reason: "protected" })
     await expect(started).rejects.toMatchObject({ reason: "protected" })
     expect(onEnded).not.toHaveBeenCalled()
@@ -98,7 +102,7 @@ describe("the player audio source", () => {
 
   it("settles a start that is stopped halfway", async () => {
     const source = createPlayerAudioSource(1, 0)
-    const started = source.start({ onChunk, onEnded })
+    const started = source.start({ onChunk, onEnded, onMicrophone: vi.fn<() => void>() })
     source.stop()
     await expect(started).resolves.toBeUndefined()
   })
@@ -156,7 +160,11 @@ describe("the player audio source", () => {
   })
 
   it("rejects a start whose frame goes and is not replaced", async () => {
-    const started = createPlayerAudioSource(1, 3).start({ onChunk, onEnded })
+    const started = createPlayerAudioSource(1, 3).start({
+      onChunk,
+      onEnded,
+      onMicrophone: vi.fn<() => void>(),
+    })
     const outcome = started.catch((error: unknown) => error)
     frames = { 0: null }
     latest().drop()
@@ -168,7 +176,11 @@ describe("the player audio source", () => {
   it("gives up on a frame that fails each time, and does not hammer it", async () => {
     dropAtOnce = true
     frames = { 0: { readiness: "audible", area: 1 } }
-    const started = createPlayerAudioSource(1, 0).start({ onChunk, onEnded })
+    const started = createPlayerAudioSource(1, 0).start({
+      onChunk,
+      onEnded,
+      onMicrophone: vi.fn<() => void>(),
+    })
     const outcome = started.catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS * 2)
     expect(await outcome).toBeInstanceOf(Error)
@@ -176,7 +188,11 @@ describe("the player audio source", () => {
   })
 
   it("rejects a start whose frame never answers", async () => {
-    const started = createPlayerAudioSource(1, 0).start({ onChunk, onEnded })
+    const started = createPlayerAudioSource(1, 0).start({
+      onChunk,
+      onEnded,
+      onMicrophone: vi.fn<() => void>(),
+    })
     const outcome = started.catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(FRAME_TIMEOUT_MS)
     expect(await outcome).toBeInstanceOf(Error)

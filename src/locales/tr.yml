@@ -17,6 +17,15 @@ dataTypes:
   number: Sayı
 liveCaptionsCommand: "Canlı altyazıları başlat veya durdur"
 liveCaptions:
+  microphone:
+    me: "Ben"
+    listen: "Mikrofonumu da dinle"
+    mute: "Mikrofonu sessize al"
+    unmute: "Mikrofonun sesini aç"
+    unavailable: "Mikrofon kullanılamıyor"
+    allow: "Tarayıcınız sorduğunda mikrofona izin verin. Yalnızca canlı altyazılar çalışırken dinlenir ve ses asla saklanmaz."
+    refused: "Dinlenecek mikrofon yok. Adresin solundaki simgeden izin verin, bağlı olduğunu kontrol edip yeniden deneyin."
+    tryAgain: "Yeniden dene"
   action:
     restart: "Yeniden başlat"
     moveHere: "Buraya taşı"

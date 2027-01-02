@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from "react"
-import { IconPlayerStopFilled } from "@tabler/icons-react"
+import type { LiveCaptionsMicrophone } from "@/utils/live-captions/protocol"
+import { IconMicrophone, IconMicrophoneOff, IconPlayerStopFilled } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
@@ -50,7 +51,34 @@ function usePointerNearby(ref: RefObject<HTMLElement | null>, inPlayer: boolean)
   return nearby
 }
 
-/** Over the captions: the handle that moves them, and a way to stop without the popup. */
+const BUTTON_CLASS =
+  "flex h-7 cursor-pointer items-center gap-1.5 rounded-md bg-white/15 px-2.5 font-medium whitespace-nowrap outline-none hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white/15"
+
+/** A meeting's own mute button does not reach this microphone. */
+function MicrophoneButton({ state }: { state: LiveCaptionsMicrophone }) {
+  const label = { on: "mute", muted: "unmute", unavailable: "unavailable" } as const
+  return (
+    <button
+      type="button"
+      className={BUTTON_CLASS}
+      disabled={state === "unavailable"}
+      onClick={() =>
+        void sendLiveCaptionsMessage("liveCaptionsMuteMicrophone", {
+          isMuted: state === "on",
+        }).catch(() => {})
+      }
+    >
+      {state === "on" ? (
+        <IconMicrophone className="size-3.5" />
+      ) : (
+        <IconMicrophoneOff className="size-3.5" />
+      )}
+      {i18n.t(`liveCaptions.microphone.${label[state]}`)}
+    </button>
+  )
+}
+
+/** Over the captions: the handle that moves them, and a way to mute and stop without the popup. */
 export function LiveCaptionControls({ handle }: { handle: ReactNode }) {
   const caption = useAtomValue(liveCaptionAtom)
   const ref = useRef<HTMLDivElement>(null)
@@ -66,9 +94,10 @@ export function LiveCaptionControls({ handle }: { handle: ReactNode }) {
       )}
     >
       {handle}
+      {caption?.microphone && <MicrophoneButton state={caption.microphone} />}
       <button
         type="button"
-        className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md bg-white/15 px-2.5 font-medium whitespace-nowrap outline-none hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70"
+        className={BUTTON_CLASS}
         onClick={() => void sendLiveCaptionsMessage("liveCaptionsStop").catch(() => {})}
       >
         <IconPlayerStopFilled className="size-3" />
