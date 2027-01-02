@@ -179,4 +179,34 @@ describe("createSpokenWords", () => {
     pass(WORD_INTERVAL_MS)
     expect(text()).toBe("three")
   })
+
+  it("knows who says each word, and corrects it while it is new", () => {
+    const { queue } = setup()
+    const spoken = createSpokenWords(queue)
+    const hear = (...turns: [speaker: string, text: string][]) => {
+      spoken.handleEvent({
+        kind: "partial",
+        text: turns.map(([, text]) => text).join(""),
+        turns: turns.map(([speaker, text]) => ({ speaker, text })),
+      })
+      pass(1_000)
+    }
+    const said = () => queue.words().map(({ speaker, text }) => [speaker, text])
+
+    hear(["1", "Thanks. Um,"])
+    hear(["1", "Thanks."], ["2", " Um, no"])
+    expect(said()).toEqual([
+      ["1", "Thanks."],
+      ["2", " Um, "],
+      ["2", "no"],
+    ])
+
+    pass(CORRECTABLE_MS)
+    hear(["1", "Thanks. Um, no"], ["2", " way"])
+    expect(said().slice(1)).toEqual([
+      ["2", " Um, "],
+      ["2", "no"],
+      ["2", " way"],
+    ])
+  })
 })

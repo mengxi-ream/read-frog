@@ -8,6 +8,17 @@ describe("parseServerMessage", () => {
     { type: "ready", remainingSec: 600 },
     { type: "partial", text: "hello", offsetMs: 0, durationMs: 300 },
     { type: "final", text: "Hello.", offsetMs: 0, durationMs: 500 },
+    {
+      type: "final",
+      text: "Hi. Hello.",
+      offsetMs: 0,
+      durationMs: 500,
+      turns: [
+        { speaker: "1", text: "Hi." },
+        { speaker: "2", text: " Hello." },
+      ],
+    },
+    { type: "translation", text: "你好。", speaker: "2" },
     { type: "usage", audioMs: 60_000, remainingSec: 540 },
     { type: "ended", reason: "quota_exhausted", remainingSec: 0 },
     { type: "ended", reason: "signed_out", remainingSec: null },

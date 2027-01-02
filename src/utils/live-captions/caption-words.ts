@@ -1,3 +1,4 @@
+import type { SpeakerTurn } from "./protocol"
 import { splitIntoWords } from "@/utils/subtitles/segment-words"
 
 /** Words come out one at a time, this far apart. */
@@ -14,13 +15,15 @@ export interface CaptionWord {
   /** Higher than that of every word before it, and never used again. */
   id: number
   text: string
+  /** Left out where the server does not tell speakers apart. */
+  speaker?: string
 }
 
 export interface WordQueue {
   /** What is on screen, oldest first. A new array each time it changes. */
   words: () => CaptionWord[]
   /** Adds to the end. The text brings its own spaces. */
-  append: (text: string) => void
+  append: (text: string, speaker?: string) => void
   /** Begins what is appended next apart from what is there. */
   separate: () => void
   /** Takes back that many of the last characters appended. */
@@ -63,7 +66,7 @@ export function createWordQueue(onChange: () => void): WordQueue {
 
   return {
     words: () => words.slice(0, shown),
-    append(text) {
+    append(text, speaker) {
       const trimmed = text.trim()
       if (!trimmed) return
       const before = words.at(-1)?.text ?? ""
@@ -79,7 +82,7 @@ export function createWordQueue(onChange: () => void): WordQueue {
       if (shown === words.length) {
         releasedAt = Math.max(releasedAt, Date.now() - WORD_INTERVAL_MS)
       }
-      words.push(...pieces.map((piece) => ({ id: nextId++, text: piece })))
+      words.push(...pieces.map((piece) => ({ id: nextId++, text: piece, speaker })))
       release()
       const surplus = shown - MAX_WORDS
       if (surplus > 0) {
@@ -96,7 +99,7 @@ export function createWordQueue(onChange: () => void): WordQueue {
         const last = words.pop()
         if (!last) break
         if (last.text.length > left) {
-          words.push({ id: nextId++, text: last.text.slice(0, -left) })
+          words.push({ ...last, id: nextId++, text: last.text.slice(0, -left) })
         }
         left -= last.text.length
       }
@@ -116,9 +119,34 @@ export function createWordQueue(onChange: () => void): WordQueue {
 /** Part of a word that is written with spaces around it. */
 const IN_WORD_PATTERN = new RegExp(`(?![${WIDE}])[\\p{L}\\p{N}'’-]`, "u")
 
-function getCommonLength(a: string, b: string): number {
+interface Heard {
+  text: string
+  /** Who says each character of it. */
+  speakers: (string | undefined)[]
+}
+
+function toHeard(turns: readonly { speaker?: string; text: string }[]): Heard {
+  let text = ""
+  const speakers: Heard["speakers"] = []
+  for (const turn of turns) {
+    const said = turn.text.trim().replace(SPACE_BETWEEN_WIDE_PATTERN, "")
+    if (!said) continue
+    const isJoined = !text || (ENDS_WIDE_PATTERN.test(text) && STARTS_WIDE_PATTERN.test(said))
+    text += isJoined ? said : ` ${said}`
+    while (speakers.length < text.length) speakers.push(turn.speaker)
+  }
+  return { text, speakers }
+}
+
+/** The same words by somebody else are not the same: they belong on a line of their own. */
+function getCommonLength(a: Heard, b: Heard): number {
   let length = 0
-  while (length < a.length && a[length] === b[length]) length++
+  while (
+    length < a.text.length &&
+    a.text[length] === b.text[length] &&
+    a.speakers[length] === b.speakers[length]
+  )
+    length++
   return length
 }
 
@@ -128,21 +156,29 @@ function getCommonLength(a: string, b: string): number {
  */
 export function createSpokenWords(queue: WordQueue) {
   /** The utterance as heard last, and when each character of it came to be what it is. */
-  let heard = ""
+  let heard: Heard = { text: "", speakers: [] }
   let heardAt: number[] = []
   /** The start of it that is in the queue. */
   let given = 0
 
   const isInsideWord = (index: number) =>
-    IN_WORD_PATTERN.test(heard[index - 1] ?? "") && IN_WORD_PATTERN.test(heard[index] ?? "")
+    IN_WORD_PATTERN.test(heard.text[index - 1] ?? "") &&
+    IN_WORD_PATTERN.test(heard.text[index] ?? "")
 
-  const hear = (text: string) => {
-    const next = text.trim().replace(SPACE_BETWEEN_WIDE_PATTERN, "")
+  const appendFrom = (start: number) => {
+    const { text, speakers } = heard
+    for (let from = start, to = start; from < text.length; from = to) {
+      while (to < text.length && speakers[to] === speakers[from]) to++
+      queue.append(text.slice(from, to), speakers[from])
+    }
+  }
+
+  const hear = (next: Heard) => {
     const common = getCommonLength(heard, next)
     const now = Date.now()
     const isCorrectable = common >= given || now - heardAt[common]! < CORRECTABLE_MS
     heard = next
-    heardAt = Array.from({ length: next.length }, (_, index) =>
+    heardAt = Array.from({ length: next.text.length }, (_, index) =>
       index < common ? heardAt[index]! : now,
     )
     if (common < given) {
@@ -153,20 +189,28 @@ export function createSpokenWords(queue: WordQueue) {
         if (given === 0) queue.separate()
       } else {
         // What is there stays, and the rest goes on after it.
-        given = Math.min(given, heard.length)
+        given = Math.min(given, heard.text.length)
         while (isInsideWord(given)) given++
       }
     }
-    queue.append(heard.slice(given))
-    given = heard.length
+    appendFrom(given)
+    given = heard.text.length
   }
 
   return {
     /** @param event A transcript of the whole utterance so far; a final one ends the utterance. */
-    handleEvent({ kind, text }: { kind: "partial" | "final"; text: string }) {
-      hear(text)
+    handleEvent({
+      kind,
+      text,
+      turns,
+    }: {
+      kind: "partial" | "final"
+      text: string
+      turns?: SpeakerTurn[]
+    }) {
+      hear(toHeard(turns ?? [{ text }]))
       if (kind === "partial") return
-      heard = ""
+      heard = { text: "", speakers: [] }
       heardAt = []
       given = 0
       queue.separate()

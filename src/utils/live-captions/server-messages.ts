@@ -9,6 +9,10 @@ const transcript = {
   durationMs: z.number(),
   // Words in a language this version does not name are still shown.
   language: z.enum(LIVE_CAPTIONS_LANGUAGES).optional().catch(undefined),
+  turns: z
+    .array(z.object({ speaker: z.string(), text: z.string() }))
+    .optional()
+    .catch(undefined),
 }
 
 const serverMessageSchema = z.discriminatedUnion("type", [
@@ -19,7 +23,7 @@ const serverMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("partial"), ...transcript }),
   z.object({ type: z.literal("final"), ...transcript }),
-  z.object({ type: z.literal("translation"), text: z.string() }),
+  z.object({ type: z.literal("translation"), text: z.string(), speaker: z.string().optional() }),
   z.object({ type: z.literal("usage"), audioMs: z.number(), remainingSec }),
   z.object({
     type: z.literal("ended"),

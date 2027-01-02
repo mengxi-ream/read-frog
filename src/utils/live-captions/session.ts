@@ -2,9 +2,9 @@ import type { AudioSource } from "./audio-source"
 import type {
   LiveCaptionsEndReason,
   LiveCaptionsEvent,
-  LiveCaptionsLanguage,
   LiveCaptionsState,
   ServerMessage,
+  TranscriptMessage,
 } from "./protocol"
 import { match } from "ts-pattern"
 import { createStartMarks, createStreamClock, summarizeLag } from "./metrics"
@@ -70,7 +70,7 @@ export function createLiveCaptionsSession({
   let readyAt: number | null = null
   let wasReady = false
   let hasHeard = false
-  let lastPartial: { text: string; language?: LiveCaptionsLanguage } | null = null
+  let lastPartial: Pick<TranscriptMessage, "text" | "language" | "turns"> | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let skipped = false
   let ended = false
@@ -143,7 +143,9 @@ export function createLiveCaptionsSession({
         wasReady = true
         sendHeld()
       })
-      .with({ type: "translation" }, ({ text }) => onEvent({ kind: "translation", text }))
+      .with({ type: "translation" }, ({ text, speaker }) =>
+        onEvent({ kind: "translation", text, speaker }),
+      )
       .with({ type: "usage" }, (usage) => {
         remainingSec = usage.remainingSec
       })
@@ -157,12 +159,12 @@ export function createLiveCaptionsSession({
           finish(end.reason)
         }
       })
-      .with({ type: "partial" }, { type: "final" }, ({ type, text, language, ...span }) => {
+      .with({ type: "partial" }, { type: "final" }, ({ type, text, language, turns, ...span }) => {
         failures = 0
         mark(`first-${type}`)
-        lastPartial = type === "partial" ? { text, language } : null
+        lastPartial = type === "partial" ? { text, language, turns } : null
         lags[type].push(clock.lagMs(span))
-        onEvent({ kind: type, text, language })
+        onEvent({ kind: type, text, language, turns })
       })
       .exhaustive()
   }

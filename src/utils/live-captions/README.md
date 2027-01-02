@@ -46,13 +46,13 @@ what this version does not know.
 | binary frame      | 100 ms of 16 kHz mono PCM16, little-endian (`LIVE_AUDIO`), only after `ready` |
 | `{"type":"stop"}` | finish the last sentence, then end                                            |
 
-| Server sends                                                 |                                                                |
-| ------------------------------------------------------------ | -------------------------------------------------------------- |
-| `ready {remainingSec, translates?}`                          | audio is taken from now on; whether `translation` will follow  |
-| `translation {text}`                                         | what the translation goes on with; never taken back            |
-| `partial`, `final` `{text, offsetMs, durationMs, language?}` | see 3                                                          |
-| `usage {audioMs, remainingSec}`                              | minutes as they are used                                       |
-| `ended {reason, remainingSec}`                               | the last message; `remainingSec` is null where it is not known |
+| Server sends                                                         |                                                                                                  |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `ready {remainingSec, translates?}`                                  | audio is taken from now on; whether `translation` will follow                                    |
+| `translation {text, speaker?}`                                       | what the translation goes on with; never taken back                                              |
+| `partial`, `final` `{text, offsetMs, durationMs, language?, turns?}` | see 3; `turns` is `{speaker, text}[]`, the same text by who says it, where the server translates |
+| `usage {audioMs, remainingSec}`                                      | minutes as they are used                                                                         |
+| `ended {reason, remainingSec}`                                       | the last message; `remainingSec` is null where it is not known                                   |
 
 - Every connection begins with `{"type":"auth","tokens":[…]}`, the values of the site's session cookies. An
   extension's WebSocket carries no `SameSite=Lax` cookie, which its `fetch` does. There can be several, as
@@ -96,15 +96,15 @@ players are mixed, and a muted one is read when nothing is heard. Safari has nei
 
 `LiveCaptionsEvent`, sent to the top frame of the captioned tab only.
 
-| Event                              |                                                                                          |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| `connecting`                       | A new run of captions: forget the earlier ones. Left out where the server is ready first |
-| `listening {resumed, translates?}` | The server takes audio. A new run, unless `resumed` after `reconnecting`                 |
-| `translation {text}`               | More of the server's translation, to be added to the last                                |
-| `reconnecting`                     | The connection was lost and is tried again                                               |
-| `partial {text, language?}`        | The current utterance from its start; the next event replaces it                         |
-| `final {text, language?}`          | The utterance as it stays. The next event begins another                                 |
-| `ended {reason}`                   | Once, last                                                                               |
+| Event                               |                                                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `connecting`                        | A new run of captions: forget the earlier ones. Left out where the server is ready first |
+| `listening {resumed, translates?}`  | The server takes audio. A new run, unless `resumed` after `reconnecting`                 |
+| `translation {text, speaker?}`      | More of the server's translation, to be added to the last                                |
+| `reconnecting`                      | The connection was lost and is tried again                                               |
+| `partial {text, language?, turns?}` | The current utterance from its start; the next event replaces it                         |
+| `final {text, language?, turns?}`   | The utterance as it stays. The next event begins another                                 |
+| `ended {reason}`                    | Once, last                                                                               |
 
 A recognizer that tells settled words from unsettled ones can add that to `partial` as an optional field once the
 server sends it: older versions ignore fields they do not know.
@@ -154,6 +154,7 @@ while captions are off. A line is `{key, text, translation}`.
 - `words` takes the place of `lines` where the server translates: two lines of the original and two of the
   translation. Words come out one at a time, and a full row moves up by a line.
   A word of the original is shown as soon as it is heard, and may still be corrected for 1.5 s.
+  Another speaker starts another line. Once two have spoken, each has a disc with their number.
 - `key` is `f<n>` while sentence `n` is forming and `c<n>` once it is final, so the box keeps its place.
 - A `c` line's `text` never changes. `translation` is empty until there is one.
 - `status` is `connecting`, then `listening` until the first words, and `reconnecting` over the caption that was there.

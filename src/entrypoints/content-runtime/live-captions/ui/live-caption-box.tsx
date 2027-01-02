@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import type { SubtitleTextStyle } from "@/types/config/subtitles"
 import type { CaptionRow, LiveCaptionDisplay } from "@/utils/live-captions/caption-display"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -167,6 +168,8 @@ export function LiveCaptionBox() {
     original: ReturnType<typeof createRowRoller>
     translation: ReturnType<typeof createRowRoller>
   }>(undefined)
+  /** Once a second person has spoken, until the words are cleared. */
+  const hasSpeakersRef = useRef(false)
   const reducedRef = useRef(false)
   const silenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // What the last frame showed, so the translation row can advance without going back.
@@ -215,6 +218,13 @@ export function LiveCaptionBox() {
         original: createRowRoller(srcHostRef.current, srcRowRef.current, isReduced),
         translation: createRowRoller(zhHostRef.current, zhRowRef.current, isReduced),
       }
+      const all = [...words.original, ...words.translation]
+      const [first] = all
+      // One voice needs no number, and the words keep the room it would take.
+      hasSpeakersRef.current =
+        all.length > 0 &&
+        (hasSpeakersRef.current || all.some(({ speaker }) => speaker !== first?.speaker))
+      boxRef.current?.toggleAttribute("data-speakers", hasSpeakersRef.current)
       const original = displayMode === "bilingual" ? words.original : []
       rollers.current.original.sync(original)
       rollers.current.translation.sync(words.translation)
@@ -237,6 +247,13 @@ export function LiveCaptionBox() {
     // Translation only, a first sentence still being translated leaves nothing to show.
     showBox(Boolean(rows.original ?? translationRow))
   }, [lines, words, notice, displayMode])
+
+  const originalStyle = getOriginalStyle(style.main)
+  // As wide in both rows, whatever their text sizes, so that their words line up.
+  const getGutterVars = ({ fontScale }: SubtitleTextStyle) =>
+    ({
+      "--rf-lc-gutter": `${(1.75 * Math.max(originalStyle.fontScale, style.translation.fontScale)) / fontScale}em`,
+    }) as CSSProperties
 
   const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
 
@@ -263,7 +280,8 @@ export function LiveCaptionBox() {
             ref={srcRowRef}
             className="subtitles-main rf-live-caption-row"
             style={{
-              ...getTextStyleVars(getOriginalStyle(style.main)),
+              ...getTextStyleVars(originalStyle),
+              ...getGutterVars(originalStyle),
               order: translationAbove ? 2 : 1,
               display: showMain ? undefined : "none",
             }}
@@ -276,6 +294,7 @@ export function LiveCaptionBox() {
             className="subtitles-translation rf-live-caption-row"
             style={{
               ...getTextStyleVars(style.translation),
+              ...getGutterVars(style.translation),
               order: translationAbove ? 1 : 2,
             }}
             dir={dir}

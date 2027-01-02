@@ -18,6 +18,12 @@ export const PCM_WORKLET = {
 export const LIVE_CAPTIONS_LANGUAGES = ["en", "ja", "zh"] as const
 export type LiveCaptionsLanguage = (typeof LIVE_CAPTIONS_LANGUAGES)[number]
 
+/** A stretch of a transcript by who says it. Speakers are numbers from "1" up, not names. */
+export interface SpeakerTurn {
+  speaker: string
+  text: string
+}
+
 /** One recognizer result, whichever recognizer the server uses. */
 export interface TranscriptMessage {
   /** A partial is rewritten by what follows it; a final never changes. */
@@ -28,6 +34,8 @@ export interface TranscriptMessage {
   durationMs: number
   /** What this is spoken in. Left out until the server is sure. */
   language?: LiveCaptionsLanguage
+  /** `text` again, by speaker. Left out where the server does not tell them apart. */
+  turns?: SpeakerTurn[]
 }
 
 /** Why the server ended a session. */
@@ -48,7 +56,7 @@ export type ServerMessage =
   | { type: "ready"; remainingSec: number; translates?: true }
   | TranscriptMessage
   /** What the translation goes on with, with its spaces. Never taken back. */
-  | { type: "translation"; text: string }
+  | { type: "translation"; text: string; speaker?: string }
   | { type: "usage"; audioMs: number; remainingSec: number }
   | { type: "ended"; reason: ServerEndReason; remainingSec: number | null }
 
@@ -113,8 +121,13 @@ export type LiveCaptionsEvent =
    */
   | { kind: "listening"; resumed: boolean; translates?: true }
   | { kind: "reconnecting" }
-  | { kind: "partial" | "final"; text: string; language?: LiveCaptionsLanguage }
-  | { kind: "translation"; text: string }
+  | {
+      kind: "partial" | "final"
+      text: string
+      language?: LiveCaptionsLanguage
+      turns?: SpeakerTurn[]
+    }
+  | { kind: "translation"; text: string; speaker?: string }
   | { kind: "ended"; reason: LiveCaptionsEndReason }
 
 export interface LiveCaptionsState {
