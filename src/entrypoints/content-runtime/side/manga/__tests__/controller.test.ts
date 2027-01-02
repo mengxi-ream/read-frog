@@ -4713,6 +4713,26 @@ describe("what is told of the pages read", () => {
     expect(toldReads()).toContainEqual(["late", 3, "translated"])
   })
 
+  it("has one as ready that the reader went past before it was asked for, and reads later", async () => {
+    chapter(20)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+    scrollTo(9)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(sentPages()).not.toContain(9)
+    scrollTo(6)
+    await vi.advanceTimersByTimeAsync(2000)
+    answer({ type: "result", id: jobOf(9), result: PAGE_RESULT })
+    await vi.advanceTimersByTimeAsync(4000)
+    scrollTo(9)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toldReads().filter(([, , end]) => end === "translated")).toEqual([
+      ["ready", 0, "translated"],
+    ])
+  })
+
   it("has a page left that the reader closed, and none with manga translation off", async () => {
     const controller = await load()
     scrollTo(1)

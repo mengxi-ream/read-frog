@@ -263,6 +263,17 @@ describe("what counts as having a page before one", () => {
     expect(told()).toEqual([])
   })
 
+  it("holds nothing against a page that the reader only went past before they read it", () => {
+    readOn()
+    turnTo("past")
+    pass(250)
+    turnTo("first", SHOWN)
+    pass(5000)
+    turnTo("past", { ...SHOWN, askedAhead: true })
+    pass(1000)
+    expect(told()).toEqual([["ready", 0, "translated"]])
+  })
+
   it("starts with a quarter of a page, or with half a window of a long one", () => {
     readOn()
     pages = new Map()

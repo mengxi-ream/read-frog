@@ -12,7 +12,10 @@ import { drawsAnything } from "./render"
 const LOOK_MS = 250
 /** The reader goes past a page that was before them for less. */
 const READ_MS = 500
-/** Not before the reader for this long, a page without its translation is left. */
+/**
+ * Not before the reader for this long, a page without its translation is left, and one that they
+ * only went past is forgotten.
+ */
 const LEFT_AFTER_MS = 5000
 /**
  * The first page that the reader can read counts as there from the start, and so do those that come
@@ -44,8 +47,9 @@ export interface ReaderView {
 interface Reading {
   site: ReadSite
   isOpening: boolean
-  /** How long the reader had it before them, and how long of that without its translation. */
+  /** How long the reader had it before them. */
   readMs: number
+  /** How long without its translation, with the time that manga translation took to come on (`start`). */
   waitedMs: number
   seenAt: number
   askedAhead: boolean
@@ -93,8 +97,8 @@ export class ReaderWaits {
   constructor(private readonly view: () => ReaderView) {}
 
   /**
-   * Manga translation came on, as the reader, or the last page in the tab, had asked at `askedAt`,
-   * by `performance.now()`.
+   * Manga translation came on. `askedAt` is when it was asked to, by `performance.now()`: by the
+   * reader, or by itself (`isByItself` in ./controller.ts).
    */
   start(askedAt: number) {
     this.stop()
@@ -179,9 +183,14 @@ export class ReaderWaits {
 
   /** Reports what is over: the pages that the reader waited for to the end, and those they left. */
   private tell(isLeft: (reading: Reading) => boolean) {
-    for (const reading of this.readings.values()) {
+    for (const [name, reading] of this.readings) {
+      if (reading.readMs < READ_MS) {
+        // What the reader saw of it as they went past isn't to count when they read it later.
+        if (isLeft(reading)) this.readings.delete(name)
+        continue
+      }
       const end = reading.end ?? (isLeft(reading) ? "left" : null)
-      if (reading.isTold || reading.readMs < READ_MS || end === null) continue
+      if (reading.isTold || end === null) continue
       reading.isTold = true
       void sendMessage("reportMangaPageRead", {
         ...reading.site,
