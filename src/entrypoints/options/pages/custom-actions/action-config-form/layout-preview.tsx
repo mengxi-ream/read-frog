@@ -330,7 +330,7 @@ export function LayoutPreview({
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 touch:gap-y-2.5">
         <span className="mr-auto text-xs font-medium text-muted-foreground">{t("preview")}</span>
         <Segment
           label={t("width")}

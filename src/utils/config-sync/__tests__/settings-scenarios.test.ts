@@ -14,7 +14,7 @@ import { migrate as migrateFallbackVoice } from "@/utils/config/migration-script
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
 import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
 import { migrate as migratePictureTool } from "@/utils/config/migration-scripts/v162-to-v163"
-import { migrate as migrateSentenceCut } from "@/utils/config/migration-scripts/v166-to-v167"
+import { migrate as migrateSentenceCut } from "@/utils/config/migration-scripts/v167-to-v168"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -1037,12 +1037,12 @@ describe("the Toolkit's tool for pictures, which v163 keeps off the column", () 
   })
 })
 
-describe("AI segmentation, on for new installs from v167, and how sentences are cut, new with it", () => {
+describe("AI segmentation, on for new installs from v168, and how sentences are cut, new with it", () => {
   const AI = "videoSubtitles.aiSegmentation"
   const CUT = "videoSubtitles.sentenceCut"
 
-  // The build before v167, which has no such setting to cut sentences by.
-  const BEFORE_V167: SyncFormatContext = {
+  // The build before v168, which has no such setting to cut sentences by.
+  const BEFORE_V168: SyncFormatContext = {
     ...DEFAULT_FORMAT_CONTEXT,
     kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind): RecordKind =>
       kind.kind === "setting"
@@ -1061,7 +1061,7 @@ describe("AI segmentation, on for new installs from v167, and how sentences are 
   function before(name: string) {
     const config = defaultConfig()
     config.videoSubtitles.aiSegmentation = false
-    return new Device(name, cloud, { config, context: BEFORE_V167 })
+    return new Device(name, cloud, { config, context: BEFORE_V168 })
   }
 
   function update(device: Device) {

@@ -1,10 +1,7 @@
 import type { PromptConfigList } from "./utils/prompt-file"
-import { IconFileImport } from "@tabler/icons-react"
 import { useAtom } from "jotai"
-import { useId, useRef } from "react"
-import { Button } from "@/components/ui/base-ui/button"
-import { Input } from "@/components/ui/base-ui/input"
-import { Label } from "@/components/ui/base-ui/label"
+import { useRef } from "react"
+import { ImportFileButton } from "@/components/import-file-button"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
@@ -14,7 +11,6 @@ import { analysisJSONFile } from "./utils/prompt-file"
 export function ImportPrompts() {
   const promptAtoms = usePromptAtoms()
   const [config, setConfig] = useAtom(promptAtoms.config)
-  const inputId = useId()
   const importButtonRef = useRef<HTMLButtonElement>(null)
 
   const injectPrompts = (list: PromptConfigList) => {
@@ -32,11 +28,9 @@ export function ImportPrompts() {
     })
   }
 
-  const importPrompts = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const importPrompts = async (file: File) => {
     try {
-      const files = e.target.files
-      if (!files?.[0]) return
-      const promptConfig = await analysisJSONFile(files[0])
+      const promptConfig = await analysisJSONFile(file)
       injectPrompts(promptConfig)
       if (importButtonRef.current) {
         anchoredToastManager.add({
@@ -61,19 +55,17 @@ export function ImportPrompts() {
           title: error instanceof Error ? error.message : "Something went error when importing",
         })
       }
-    } finally {
-      e.target.value = ""
-      e.target.files = null
     }
   }
 
   return (
-    <Button ref={importButtonRef} variant="outline" className="p-0">
-      <Label htmlFor={inputId} className="w-full px-3">
-        <IconFileImport className="size-4" />
-        {i18n.t("options.translation.personalizedPrompts.import")}
-      </Label>
-      <Input type="file" id={inputId} className="hidden" accept=".json" onChange={importPrompts} />
-    </Button>
+    <ImportFileButton
+      ref={importButtonRef}
+      className="gap-2 px-3"
+      accept=".json"
+      onFile={(file) => void importPrompts(file)}
+    >
+      {i18n.t("options.translation.personalizedPrompts.import")}
+    </ImportFileButton>
   )
 }

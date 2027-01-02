@@ -1,6 +1,11 @@
 import { browser } from "#imports"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
-import { REACT_SHADOW_HOST_CLASS, WHOLE_SENTENCE_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { isInsideTranslatedContent } from "@/utils/annotate/text-offsets"
+import {
+  OVERLAY_HOST_ATTRIBUTE,
+  REACT_SHADOW_HOST_CLASS,
+  WHOLE_SENTENCE_ATTRIBUTE,
+} from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import {
   collectTextControlParagraphs,
@@ -16,6 +21,7 @@ export interface SelectionRangeSnapshot {
 }
 
 export interface TextControlSelectionSnapshot {
+  element: HTMLInputElement | HTMLTextAreaElement
   value: string
   /** Null for input types without a selection API (e.g. email). */
   selectionStart: number | null
@@ -90,10 +96,11 @@ const NON_CONTENT_ELEMENT_NAMES = new Set([
 const RUBY_ANNOTATION_ELEMENT_NAMES = new Set(["rp", "rt"])
 const RUBY_ANNOTATION_SELECTOR = "rp, rt"
 // Read Frog's own UI, by the marks Read Frog puts on its shadow hosts: the
-// selection toolbar and side panel, the annotation layer, and the React hosts
-// of page translation, subtitles and the diagnosis panel. Not by the
-// notranslate class, which pages put on their own text too.
-const READ_FROG_UI_HOST_SELECTOR = `[${PROTECTED_HOST_ATTRIBUTE}], [${ANNOTATION_HOST_ATTRIBUTE}], .${REACT_SHADOW_HOST_CLASS}`
+// selection toolbar and side panel, the annotation layer, manga and picture
+// translation, and the React hosts of page translation, subtitles and the
+// diagnosis panel. Not by the notranslate class, which pages put on their own
+// text too.
+const READ_FROG_UI_HOST_SELECTOR = `[${PROTECTED_HOST_ATTRIBUTE}], [${OVERLAY_HOST_ATTRIBUTE}], [${ANNOTATION_HOST_ATTRIBUTE}], .${REACT_SHADOW_HOST_CLASS}`
 const NON_NEWLINE_WHITESPACE_REGEX = /[^\S\n]+/g
 const LEADING_SPACES_REGEX = /^ +/
 const TRAILING_SPACES_REGEX = / +$/
@@ -331,7 +338,19 @@ function getDeepActiveElement() {
   return activeElement
 }
 
-function readTextControlSelection(): TextControlSelectionSnapshot | null {
+function isAround(
+  { startContainer, startOffset, endContainer, endOffset }: SelectionRangeSnapshot,
+  element: Element,
+) {
+  return (
+    startContainer.childNodes[startOffset] === element &&
+    endContainer.childNodes[endOffset - 1] === element
+  )
+}
+
+function readTextControlSelection(
+  ranges: SelectionRangeSnapshot[],
+): TextControlSelectionSnapshot | null {
   const control = getDeepActiveElement()
   const isTextControl =
     control instanceof HTMLTextAreaElement ||
@@ -345,8 +364,16 @@ function readTextControlSelection(): TextControlSelectionSnapshot | null {
   if (selectionStart !== null && selectionStart === selectionEnd) {
     return null
   }
+  // An email box doesn't tell what is selected in it. Text in it comes with a range around it, a
+  // collapsed one or none, by browser: any other range is of text of the page.
+  if (
+    selectionStart === null &&
+    ranges.some((range) => !isCollapsed(range) && !isAround(range, control))
+  ) {
+    return null
+  }
 
-  return { value, selectionStart, selectionEnd }
+  return { element: control, value, selectionStart, selectionEnd }
 }
 
 // Whether a range in one tree holds furigana, or sits inside it.
@@ -423,7 +450,7 @@ function readSelection(selection: Selection | null): SelectionSnapshot | null {
 
   const composedRanges = readComposedRangeSnapshots(selection)
   const ranges = composedRanges ?? readLegacyRangeSnapshots(selection)
-  const textControl = readTextControlSelection()
+  const textControl = readTextControlSelection(ranges)
   // A text control's text is in its value, out of the ranges' reach. Where our
   // own reading finds nothing, the browser's text is kept, so a selection whose
   // string has text always has a snapshot. Text in a pdf.js text layer is read
@@ -436,7 +463,8 @@ function readSelection(selection: Selection | null): SelectionSnapshot | null {
         ? readRangesText(ranges) || browserText
         : browserText)
 
-  if (text === "" || ranges.length === 0) {
+  // Firefox can have no range for text selected in a text box, as on a page just loaded.
+  if (text === "" || (ranges.length === 0 && !textControl)) {
     return null
   }
 
@@ -874,7 +902,10 @@ function leavesParagraph(previousBox: Element | null, box: Element | null) {
 
 // Close to what Selection.toString() gives: whitespace as rendered, and a <br>
 // or text in another block starts a new line.
-function readRangesText(ranges: SelectionRangeSnapshot[]) {
+function readRangesText(
+  ranges: SelectionRangeSnapshot[],
+  isRead: (node: Node) => boolean = () => true,
+) {
   let text = ""
   const startNewLine = (blankLine: boolean) => {
     text = text.replace(TRAILING_SPACES_REGEX, "")
@@ -892,6 +923,7 @@ function readRangesText(ranges: SelectionRangeSnapshot[]) {
   for (const range of ranges) {
     let previousBox: Element | null | undefined
     for (const piece of collectRangeTextPieces(range)) {
+      if (!isRead(piece.node)) continue
       if (!(piece.node instanceof Text)) {
         text = `${text.replace(TRAILING_SPACES_REGEX, "")}\n`
         continue
@@ -915,6 +947,13 @@ function readRangesText(ranges: SelectionRangeSnapshot[]) {
   }
 
   return normalizeSelectedText(text)
+}
+
+/** The page's own text in a range, as the page shows it: our translation between its lines is not. */
+export function readPageText(range: SelectionRangeSnapshot) {
+  return rememberingClosedShadowRoots(() =>
+    readRangesText([range], (node) => !isInsideTranslatedContent(node)),
+  )
 }
 
 // Client rects of what a range covers. A live Range measures a range inside one

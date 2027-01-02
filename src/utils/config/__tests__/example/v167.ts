@@ -5,7 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v166 would
  * silently change what v167 asserts.
  *
- * Delta from v166: `videoSubtitles.sentenceCut` is added, "short".
+ * Delta from v166: `pageTranslation.gestures`, what a phone or a tablet
+ * translates a paragraph and the page with.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -140,6 +141,10 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
+        },
+        gestures: {
+          paragraph: "twoFingerTap",
+          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -483,7 +488,6 @@ export const testSeries: TestSeriesObject = {
           customCSS: null,
         },
         aiSegmentation: false,
-        sentenceCut: "short",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -659,6 +663,10 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
+        },
+        gestures: {
+          paragraph: "twoFingerTap",
+          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -994,7 +1002,6 @@ export const testSeries: TestSeriesObject = {
           customCSS: null,
         },
         aiSegmentation: false,
-        sentenceCut: "short",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -1170,6 +1177,10 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
+        },
+        gestures: {
+          paragraph: "twoFingerTap",
+          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -1599,7 +1610,6 @@ export const testSeries: TestSeriesObject = {
           customCSS: null,
         },
         aiSegmentation: false,
-        sentenceCut: "short",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -1783,6 +1793,10 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
+        },
+        gestures: {
+          paragraph: "twoFingerTap",
+          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -2118,7 +2132,6 @@ export const testSeries: TestSeriesObject = {
           customCSS: null,
         },
         aiSegmentation: false,
-        sentenceCut: "short",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {
@@ -2294,6 +2307,10 @@ export const testSeries: TestSeriesObject = {
           hotkey: "alt",
           shortcut: "Alt+Q",
           forceRetranslation: false,
+        },
+        gestures: {
+          paragraph: "twoFingerTap",
+          page: "fourFingerTap",
         },
         page: {
           range: "all",
@@ -2684,7 +2701,6 @@ export const testSeries: TestSeriesObject = {
           customCSS: null,
         },
         aiSegmentation: false,
-        sentenceCut: "short",
         wordLookupActionId: "default-dictionary",
         pauseOnHover: false,
         requestQueueConfig: {

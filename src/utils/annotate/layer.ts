@@ -1,8 +1,12 @@
 import type { AnnotationRecord } from "./types"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
+import { findOverlayHost } from "@/utils/dom/overlay-host"
+import { isUnderFinger } from "@/utils/dom/under-finger"
+import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import {
   ANNOTATION_HOST_ATTRIBUTE,
+  FINGER_BUTTON_END_PX,
   GLOSS_GAP_PX,
   HIT_PROBE_PX,
   LAYER_CSS,
@@ -50,6 +54,11 @@ interface LayerEntry {
   textHover: boolean
 }
 
+interface Point {
+  x: number
+  y: number
+}
+
 interface Frame {
   entry: LayerEntry
   lines: LineRect[]
@@ -90,6 +99,22 @@ export function toneForColor(color: string): "light" | "dark" {
     0.2126 * channel(match[1]!) + 0.7152 * channel(match[2]!) + 0.0722 * channel(match[3]!)
   return luminance > 0.4 ? "dark" : "light"
 }
+function isPointIn(element: HTMLElement, { x, y }: Point): boolean {
+  const box = element.getBoundingClientRect()
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+}
+
+function isOnText({ hitLines }: LayerEntry, { x, y }: Point): boolean {
+  return hitLines.some(
+    (line) =>
+      x >= line.left && x <= line.right && y >= line.top && y <= line.bottom + UNDERLINE_OFFSET_PX,
+  )
+}
+
+function isRemoveOut({ group }: LayerEntry): boolean {
+  return group.classList.contains("hover")
+}
+
 const NEIGHBOUR_GAP_PX = 6
 const SAME_LINE_TOLERANCE_PX = 2
 
@@ -223,6 +248,10 @@ export class AnnotationLayer {
   private readonly entries = new Map<string, LayerEntry>()
   private frame: number | null = null
   private listeners: AbortController | null = null
+  /** Whose button the last finger came down on, if that was out then. Undefined after a mouse. */
+  private pressedOf: LayerEntry | null | undefined
+  /** What that finger was on as it lifted. */
+  private liftedFrom: LayerEntry[] = []
 
   constructor(private readonly options: AnnotationLayerOptions) {}
 
@@ -298,6 +327,8 @@ export class AnnotationLayer {
       }
       return drawnOver
     }
+    const pageRight = document.documentElement.getBoundingClientRect().right
+    const isForFinger = container.classList.contains("touch")
     const blockRects = new Map<Element, DOMRect>()
     const clipBoxes = new Map<Element, LineRect>()
     const isShownAt = (block: Element, x: number, y: number) => {
@@ -434,6 +465,11 @@ export class AnnotationLayer {
         removeX = toX(textLeft + textWidth) + 2
         removeY = glossY - 0.5
       }
+      // Laid out even while it is hidden, a finger's button would make the page wider.
+      if (isForFinger) {
+        const end = toX(Math.max(pageRight, anchor.right))
+        removeX = Math.min(removeX, end - FINGER_BUTTON_END_PX)
+      }
       entry.remove.style.display = ""
       entry.remove.style.transform = `translate(${removeX}px, ${removeY}px)`
     }
@@ -481,6 +517,8 @@ export class AnnotationLayer {
     remove.addEventListener("click", (event) => {
       event.preventDefault()
       event.stopPropagation()
+      // Not for the tap that brought it out, whose click can come to it too. A key's has no detail.
+      if (event.detail !== 0 && this.pressedOf !== undefined && this.pressedOf !== entry) return
       this.options.onRemove(record.id)
     })
     group.append(remove)
@@ -506,8 +544,13 @@ export class AnnotationLayer {
   // for a moment after it leaves: CSS :hover alone drops the instant the
   // pointer is in the gap between the gloss and the button.
   private bindHover(entry: LayerEntry, element: HTMLElement) {
-    element.addEventListener("pointerenter", () => this.showRemove(entry))
-    element.addEventListener("pointerleave", () => this.hideRemoveSoon(entry))
+    // A finger enters as it lands and leaves as it lifts: for one, the button follows taps, see `tap`.
+    element.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") this.showRemove(entry)
+    })
+    element.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") this.hideRemoveSoon(entry)
+    })
   }
 
   private showRemove(entry: LayerEntry) {
@@ -528,17 +571,12 @@ export class AnnotationLayer {
   // on a block too tight for a gloss, where the underline sits over the next
   // line — so hovering it is found from the pointer against its line rects.
   private hoverAt(event: PointerEvent) {
+    if (event.pointerType === "touch") return
     const path = event.composedPath()
     for (const entry of this.entries.values()) {
       // On the gloss or the button, their own listeners have it.
       if (path.includes(entry.group)) continue
-      const over = entry.hitLines.some(
-        (line) =>
-          event.clientX >= line.left &&
-          event.clientX <= line.right &&
-          event.clientY >= line.top &&
-          event.clientY <= line.bottom + UNDERLINE_OFFSET_PX,
-      )
+      const over = isOnText(entry, { x: event.clientX, y: event.clientY })
       if (over && !entry.textHover) {
         entry.textHover = true
         this.showRemove(entry)
@@ -546,6 +584,46 @@ export class AnnotationLayer {
         entry.textHover = false
         this.hideRemoveSoon(entry)
       }
+    }
+  }
+
+  private press({ changedTouches: [touch] }: TouchEvent) {
+    if (!touch) return
+    const point = { x: touch.clientX, y: touch.clientY }
+    this.pressedOf =
+      [...this.entries.values()].find(
+        (entry) => isRemoveOut(entry) && isPointIn(entry.remove, point),
+      ) ?? null
+  }
+
+  /**
+   * By the finger's place, not the event's target: Firefox gives a tap to the nearest thing it
+   * takes for a button.
+   */
+  private lift(event: TouchEvent) {
+    const [touch] = event.changedTouches
+    if (!touch) return
+    const point = { x: touch.clientX, y: touch.clientY }
+    const ours = findOverlayHost(event)
+    const isCovered = ours !== undefined && isUnderFinger(ours, point.x, point.y)
+    this.liftedFrom = [...this.entries.values()].filter(
+      (entry) =>
+        !isCovered &&
+        ((isRemoveOut(entry) && isPointIn(entry.remove, point)) ||
+          (entry.gloss !== null && isPointIn(entry.gloss, point)) ||
+          isOnText(entry, point)),
+    )
+  }
+
+  /**
+   * A finger rests on nothing, so a tap on an annotation brings its button out, and it stays until
+   * a tap somewhere else, as on our own toolbar or window over it.
+   */
+  private tap() {
+    if (this.pressedOf === undefined) return
+    for (const entry of this.entries.values()) {
+      if (this.liftedFrom.includes(entry)) this.showRemove(entry)
+      else if (isRemoveOut(entry)) this.hideRemoveSoon(entry)
     }
   }
 
@@ -639,6 +717,7 @@ export class AnnotationLayer {
       hitProbe.className = "hit"
       const container = document.createElement("div")
       container.className = this.options.underlineInLayer ? "layer fallback" : "layer"
+      container.classList.toggle("touch", isPhoneOrTabletBrowser())
       root.append(style, probe, hitProbe, container)
       this.host = host
       this.container = container
@@ -662,14 +741,23 @@ export class AnnotationLayer {
     if (this.listeners) return
     const controller = new AbortController()
     const { signal } = controller
+    const passive = { capture: true, passive: true, signal }
     const relayout = () => this.scheduleRelayout()
     window.addEventListener("resize", relayout, { signal })
-    document.addEventListener("scroll", relayout, { capture: true, passive: true, signal })
-    document.addEventListener("pointermove", (event) => this.hoverAt(event), {
-      capture: true,
-      passive: true,
-      signal,
-    })
+    document.addEventListener("scroll", relayout, passive)
+    document.addEventListener("pointermove", (event) => this.hoverAt(event), passive)
+    document.addEventListener(
+      "pointerdown",
+      ({ pointerType }) => {
+        if (pointerType !== "touch") this.pressedOf = undefined
+      },
+      passive,
+    )
+    // Not a finger's pointer events, which Edge for Android can leave out (see fingers-down.ts). A
+    // scroll and a hold have a touchend too: only after a tap does a mouseup come.
+    document.addEventListener("touchstart", (event) => this.press(event), passive)
+    document.addEventListener("touchend", (event) => this.lift(event), passive)
+    document.addEventListener("mouseup", () => this.tap(), passive)
     document.fonts?.ready.then(relayout, () => {})
     // Text moves when the page reflows above it without its own block
     // changing: page translation inserting translations, an image loading,

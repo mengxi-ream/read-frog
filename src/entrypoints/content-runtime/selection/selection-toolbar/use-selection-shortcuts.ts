@@ -57,9 +57,9 @@ function isTypingInOwnUi(wrapper: HTMLElement | null) {
   return isEditable(focused)
 }
 
-// The page's selection as it is when the key is pressed. The toolbar records one only on
-// mouseup, so a selection made or changed with the keyboard (Shift+Arrow, Ctrl+A) is read
-// here. A selection in the toolbar's own UI is not the page's: null.
+// The page's selection as it is when the key is pressed. The toolbar records only what a mouse
+// or a finger selects, so a selection made or changed with the keyboard (Shift+Arrow, Ctrl+A) is
+// read here. A selection in the toolbar's own UI is not the page's: null.
 function readLiveSelectionSession(wrapper: HTMLElement | null): SelectionSession | null {
   const selection = window.getSelection()
   if (isInOwnUi(selection?.anchorNode ?? null, wrapper)) {

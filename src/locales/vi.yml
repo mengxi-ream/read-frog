@@ -807,6 +807,11 @@ options:
   preference:
     title: Tùy chọn
     pageDescription: Đặt giao diện của Read Frog, nơi tiện ích hoạt động và cách cấu hình được đồng bộ, sao lưu.
+    thisPhone:
+      title: "Điện thoại này"
+      description: "Những gì bạn ẩn ở đây hoặc trên trang web chỉ bị ẩn trên điện thoại này. Máy tính của bạn không thay đổi."
+      floatingButtonSites: "Trang web không hiển thị nút nổi"
+      selectionToolbarSites: "Trang web không hiển thị thanh công cụ chọn"
     appearanceAndLanguage:
       title: Giao diện & ngôn ngữ
       theme:
@@ -1785,6 +1790,19 @@ options:
       translateTitle:
         title: Dịch tiêu đề tab
         description: Dịch cả tiêu đề trang hiển thị trên tab trình duyệt. Tắt để giữ nguyên tiêu đề gốc.
+    gestures:
+      title: "Cử chỉ"
+      paragraph:
+        title: "Dịch một đoạn"
+        description: "Thực hiện cử chỉ này trên một đoạn để chỉ dịch đoạn đó. Làm lại lần nữa để khôi phục bản gốc."
+      page:
+        title: "Dịch cả trang"
+        description: "Thực hiện cử chỉ này ở bất kỳ đâu trên trang. Làm lại lần nữa để khôi phục bản gốc."
+      choices:
+        none: "Tắt"
+        twoFingerTap: "Chạm bằng hai ngón"
+        doubleTap: "Chạm hai lần"
+        fourFingerTap: "Chạm bằng bốn ngón"
     hoverTranslation:
       title: Dịch khi di chuột
       enable:
@@ -2330,6 +2348,9 @@ options:
     versionTooNew: Phiên bản cấu hình đã nhập mới hơn, vui lòng nâng cấp Read Frog lên phiên bản mới nhất
     validationError: Xác thực cấu hình thất bại
 side:
+  guideHint:
+    title: "Chạm vào đây để dịch"
+    description: "Chạm lần nữa để khôi phục bản gốc"
   sourceLang: Ngôn ngữ nguồn
   targetLang: Ngôn ngữ đích
   fileExport: Xuất tệp
@@ -2460,6 +2481,7 @@ siteIntro:
     description: "Tra từ ngay trên trang, lưu kèm câu chứa nó và ôn lại trước khi quên."
     action: "Về Notebase"
 hideMenu:
+  back: "Quay lại"
   untilReload: Cho đến khi tải lại trang
   onSite: Trên $1
   onAllSites: Trên mọi trang web

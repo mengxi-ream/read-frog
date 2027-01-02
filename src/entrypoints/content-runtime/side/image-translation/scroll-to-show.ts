@@ -67,9 +67,10 @@ export function scrollToShow(element: Element, part: Element, bottom: number) {
   for (const pane of panes) {
     const [up, down] = roomIn(pane)
     const by = Math.max(up, Math.min(missing(pane.getBoundingClientRect()), down))
-    if (by !== 0) pane.scrollBy({ top: by, behavior: "smooth" })
+    // Not `scrollBy`, which has Firefox for Android draw the list off: see `keepAboveWindow`.
+    if (by !== 0) pane.scrollTo({ top: pane.scrollTop + by, behavior: "smooth" })
     top -= by
   }
   const by = inWindow ? missing({ top: 0, height: bottom }) : 0
-  if (by !== 0) window.scrollBy({ top: by, behavior: "smooth" })
+  if (by !== 0) window.scrollTo({ top: window.scrollY + by, behavior: "smooth" })
 }

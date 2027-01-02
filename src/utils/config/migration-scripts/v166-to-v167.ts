@@ -1,14 +1,16 @@
 /**
- * Migration script from v166 to v167
- * - Adds `videoSubtitles.sentenceCut`, whether a long sentence of the subtitles
- *   is broken into short lines ("short") or kept whole ("whole"). Short.
- * - Leaves `videoSubtitles.aiSegmentation` as it is: it is on by default from
- *   this version, but only for new installs.
+ * Migration script from v166 to v167.
  *
- * Idempotent: a config that already has the field is returned by identity.
+ * Adds `pageTranslation.gestures`: what a phone or a tablet translates a
+ * paragraph with, a two-finger tap, and the whole page with, a four-finger tap,
+ * which they had before there was a setting for it.
  *
- * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
- * snapshots - never import constants, helpers, or shared types.
+ * Each is added only where it is missing: a UI context that loaded ahead of
+ * this migration and saved a setting has stored it already, with the config
+ * still marked v166.
+ *
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -16,16 +18,22 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (
-    !isPlainObject(oldConfig) ||
-    !isPlainObject(oldConfig.videoSubtitles) ||
-    typeof oldConfig.videoSubtitles.sentenceCut === "string"
-  ) {
+  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.pageTranslation)) {
     return oldConfig
   }
 
+  const { pageTranslation } = oldConfig
+  const gestures = isPlainObject(pageTranslation.gestures) ? pageTranslation.gestures : {}
+
   return {
     ...oldConfig,
-    videoSubtitles: { ...oldConfig.videoSubtitles, sentenceCut: "short" },
+    pageTranslation: {
+      ...pageTranslation,
+      gestures: {
+        ...gestures,
+        paragraph: typeof gestures.paragraph === "string" ? gestures.paragraph : "twoFingerTap",
+        page: typeof gestures.page === "string" ? gestures.page : "fourFingerTap",
+      },
+    },
   }
 }

@@ -3,7 +3,7 @@ import type { MockInstance } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { SelectionPopover } from ".."
 
@@ -217,13 +217,23 @@ function buildTriggerRect({
   } as DOMRect
 }
 
-// What the window sees when a press inside an iframe takes focus: its own
-// blur, with the frame as the active element.
-function blurWindowIntoIframe() {
-  vi.spyOn(document, "activeElement", "get").mockReturnValue(document.createElement("iframe"))
-  act(() => {
+async function blurWindow() {
+  await act(async () => {
     window.dispatchEvent(new FocusEvent("blur"))
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
+}
+
+// What the window sees when a press inside an iframe takes focus: its own
+// blur, with the frame as the active element. In Firefox only just after it.
+async function blurWindowIntoIframe() {
+  const activeElement = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body)
+  window.addEventListener(
+    "blur",
+    () => queueMicrotask(() => activeElement.mockReturnValue(document.createElement("iframe"))),
+    { once: true },
+  )
+  await blurWindow()
 }
 
 function expectLatestPosition(position: { x: number; y: number }) {
@@ -493,6 +503,40 @@ describe("selectionPopover", () => {
       writable: true,
       value: originalInnerHeight,
     })
+  })
+
+  // Rnd writes its own prop over the `style` it is given.
+  it("leaves the text it is about in sight on a phone, by the height Rnd itself is given", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    renderPopover()
+    expect(latestRndProps?.maxHeight).toContain("0.65 * (100% - 0px)")
+  })
+
+  it("opens where a phone zoomed in shows the page, and stays there as that moves", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    const shown = { scale: 1.6, offsetLeft: 300, offsetTop: 200, width: 600, height: 450 }
+    const viewport = Object.assign(new EventTarget(), shown)
+    vi.stubGlobal("visualViewport", viewport)
+    onTestFinished(() => void vi.unstubAllGlobals())
+    updateMockRect({ left: 350, top: 430, width: 500, height: 220 })
+    const { element } = renderPopover()
+    flushRaf()
+    const overlay = element.parentElement!
+    expect(latestRndProps?.position).toEqual({ x: 350, y: 430 })
+    expect(overlay.style.bottom).toBe("250px")
+    expect(latestRndProps?.maxHeight).toContain("(100% - 200px)")
+
+    act(() => {
+      Object.assign(viewport, { offsetLeft: 0, offsetTop: 100 })
+      viewport.dispatchEvent(new Event("scroll"))
+      flushRaf()
+    })
+    expect(latestRndProps?.position).toEqual({ x: 100, y: 330 })
+    expect(overlay.style.bottom).toBe("350px")
   })
 
   it("configures react-rnd with drag handle and eight resize directions", () => {
@@ -771,40 +815,54 @@ describe("selectionPopover", () => {
     pageButton.remove()
   })
 
-  it("closes the popover when a press moves focus into an iframe", () => {
+  it("closes the popover when a press moves focus into an iframe", async () => {
     renderPopover()
 
-    blurWindowIntoIframe()
+    await blurWindowIntoIframe()
 
     expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
     expect(screen.queryByTestId("mock-rnd")).not.toBeInTheDocument()
   })
 
-  it("keeps the popover open when the window loses focus to another window", () => {
+  it("closes on a press in an iframe also as its parent renders again", async () => {
+    const renderRoot = (onOpenChange: (open: boolean) => void) => (
+      <SelectionPopover.Root defaultOpen onOpenChange={(open) => onOpenChange(open)}>
+        <SelectionPopover.Content>
+          <SelectionPopover.Body>An answer</SelectionPopover.Body>
+        </SelectionPopover.Content>
+      </SelectionPopover.Root>
+    )
+    const { rerender } = render(renderRoot(vi.fn()))
+    window.addEventListener("blur", () => rerender(renderRoot(onOpenChangeSpy)), { once: true })
+
+    await blurWindowIntoIframe()
+
+    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
+  })
+
+  it("keeps the popover open when the window loses focus to another window", async () => {
     renderPopover()
 
-    act(() => {
-      window.dispatchEvent(new FocusEvent("blur"))
-    })
+    await blurWindow()
 
     expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
   })
 
-  it("keeps a pinned popover open when a press moves focus into an iframe", () => {
+  it("keeps a pinned popover open when a press moves focus into an iframe", async () => {
     renderPopover()
     fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
 
-    blurWindowIntoIframe()
+    await blurWindowIntoIframe()
 
     expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
   })
 
-  it("keeps the popover open on a press in an iframe when pointer dismissal is disabled", () => {
+  it("keeps the popover open on a press in an iframe when pointer dismissal is disabled", async () => {
     renderPopover({ rootProps: { disablePointerDismissal: true } })
 
-    blurWindowIntoIframe()
+    await blurWindowIntoIframe()
 
     expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
@@ -869,6 +927,21 @@ describe("selectionPopover", () => {
       "aria-pressed",
       "false",
     )
+  })
+
+  // Firefox scrolls the page to a button that gets the focus under the keyboard.
+  it("takes the focus itself on a phone, not its first button", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+    )
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+    renderPopover()
+    await act(async () => {})
+    flushRaf()
+    const popup = screen.getByRole("dialog")
+    expect(popup).toHaveFocus()
+    expect(focus.mock.contexts).toEqual([popup])
+    expect(focus).toHaveBeenCalledWith(expect.objectContaining({ preventScroll: true }))
   })
 
   it("restores focus to the trigger by default when closing", async () => {

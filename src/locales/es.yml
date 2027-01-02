@@ -807,6 +807,11 @@ options:
   preference:
     title: Preferencias
     pageDescription: Define la apariencia de Read Frog, dónde se ejecuta y cómo se sincroniza y respalda tu configuración.
+    thisPhone:
+      title: "Este teléfono"
+      description: "Lo que ocultes aquí o desde una página web se oculta solo en este teléfono. En tu ordenador no cambia nada."
+      floatingButtonSites: "Sitios sin el botón flotante"
+      selectionToolbarSites: "Sitios sin la barra de selección"
     appearanceAndLanguage:
       title: Apariencia e idioma
       theme:
@@ -1785,6 +1790,19 @@ options:
       translateTitle:
         title: Traducir el título de la pestaña
         description: Traduce también el título de la página que se muestra en la pestaña del navegador. Desactívalo para conservar el título original.
+    gestures:
+      title: "Gestos"
+      paragraph:
+        title: "Traducir un párrafo"
+        description: "Haz este gesto sobre un párrafo para traducir solo ese. Repítelo para volver al original."
+      page:
+        title: "Traducir toda la página"
+        description: "Haz este gesto en cualquier parte de la página. Repítelo para volver al original."
+      choices:
+        none: "Desactivado"
+        twoFingerTap: "Toque con dos dedos"
+        doubleTap: "Doble toque"
+        fourFingerTap: "Toque con cuatro dedos"
     hoverTranslation:
       title: Traducción al pasar el cursor
       enable:
@@ -2330,6 +2348,9 @@ options:
     versionTooNew: La versión de configuración importada es más reciente; actualiza Read Frog a la última versión
     validationError: Error de validación de configuración
 side:
+  guideHint:
+    title: "Toca aquí para traducir"
+    description: "Toca otra vez para volver al original"
   sourceLang: Idioma de origen
   targetLang: Idioma de destino
   fileExport: Exportar archivo
@@ -2460,6 +2481,7 @@ siteIntro:
     description: "Búscalas en la misma página, guárdalas con su frase y repásalas antes de olvidarlas."
     action: "Sobre Notebase"
 hideMenu:
+  back: "Atrás"
   untilReload: Hasta que recargue la página
   onSite: En $1
   onAllSites: En todos los sitios

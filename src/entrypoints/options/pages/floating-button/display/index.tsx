@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { usePatternList } from "@/hooks/use-pattern-list"
 import { floatingButtonSideSchema } from "@/types/config/floating-button"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { controlVisibilityAtoms } from "@/utils/atoms/control-visibility"
 import { i18n } from "@/utils/i18n"
 import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
@@ -23,7 +24,7 @@ import { PatternsTable } from "../../../components/patterns-table"
  */
 export function DisplaySection() {
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
-  const { disabledFloatingButtonPatterns } = floatingButton
+  const [{ visible, hiddenSites }, setVisibility] = useAtom(controlVisibilityAtoms.floatingButton)
 
   // Resolved at render (not module scope) so labels follow a runtime UI-language switch.
   const sides = [
@@ -37,15 +38,9 @@ export function DisplaySection() {
     },
   ] satisfies Array<{ value: FloatingButtonSide; label: string }>
 
-  const { addPattern, removePattern } = usePatternList(
-    disabledFloatingButtonPatterns,
-    (nextPatterns) => {
-      void setFloatingButton({
-        ...floatingButton,
-        disabledFloatingButtonPatterns: nextPatterns,
-      })
-    },
-  )
+  const { addPattern, removePattern } = usePatternList(hiddenSites, (nextPatterns) => {
+    void setVisibility({ hiddenSites: nextPatterns })
+  })
 
   return (
     <ConfigSection
@@ -59,9 +54,9 @@ export function DisplaySection() {
       >
         <Switch
           aria-label={i18n.t("options.floatingButton.display.visible.title")}
-          checked={floatingButton.visible}
-          onCheckedChange={(visible) => {
-            void setFloatingButton({ ...floatingButton, visible })
+          checked={visible}
+          onCheckedChange={(checked) => {
+            void setVisibility({ visible: checked })
           }}
         />
       </ConfigItem>
@@ -100,7 +95,7 @@ export function DisplaySection() {
         description={i18n.t("options.floatingButton.display.disabledSites.description")}
       >
         <PatternsTable
-          patterns={disabledFloatingButtonPatterns}
+          patterns={hiddenSites}
           onAddPattern={addPattern}
           onRemovePattern={removePattern}
           placeholderText={i18n.t("options.floatingButton.display.disabledSites.enterUrlPattern")}

@@ -183,7 +183,7 @@ export function CardSpeakLanguageMenu({
           positionerClassName={overlay.positionerClassName}
           side="bottom"
           align="start"
-          className="w-56 gap-0 p-1"
+          className="w-56 touch-scale-125 gap-0 p-1"
           aria-label={i18n.t("speak.readAloudIn")}
           // Opened by hovering: focus stays where it is.
           initialFocus={false}

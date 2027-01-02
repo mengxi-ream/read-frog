@@ -42,6 +42,7 @@ import {
 import { SAVE_DESTINATIONS, type SaveDestination } from "@/types/config/connected-apps"
 import { translationModeSchema } from "@/types/config/translate"
 import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
+import { readAndroidBrowserBrand } from "@/utils/browser-brand"
 import {
   ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT,
   ANALYTICS_ENABLED_STORAGE_KEY,
@@ -184,6 +185,7 @@ type LocalStorageKey = `local:${string}`
 interface BackgroundAnalyticsRuntime {
   apiHost?: string
   apiKey?: string
+  browserBrand?: string
   createDistinctId: () => string
   defaultAnalyticsEnabled: boolean
   distinctIdOverride?: string
@@ -229,6 +231,7 @@ function createDefaultRuntime(): BackgroundAnalyticsRuntime {
     createDistinctId: () => getRandomUUID(),
     defaultAnalyticsEnabled: DEFAULT_ANALYTICS_ENABLED,
     distinctIdOverride: resolveDistinctIdOverride(env.WXT_POSTHOG_TEST_UUID, import.meta.env.DEV),
+    browserBrand: readAndroidBrowserBrand(),
     extensionVersion: EXTENSION_VERSION,
     featureUsageCache: env.WXT_ANALYTICS_DAILY_FEATURE_CACHE_ENABLED
       ? createStorageFeatureUsageCache({
@@ -887,6 +890,7 @@ export function createBackgroundAnalytics(
 
         runtime.posthog.register({
           extension_version: runtime.extensionVersion,
+          ...(runtime.browserBrand && { browser_brand: runtime.browserBrand }),
         })
 
         return runtime.posthog

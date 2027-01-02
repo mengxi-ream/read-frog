@@ -807,6 +807,11 @@ options:
   preference:
     title: Preferences
     pageDescription: Set how Read Frog looks, where it runs, and how your config is synced and backed up.
+    thisPhone:
+      title: "This phone"
+      description: "What you hide here or from a web page is hidden on this phone only. Your computer stays as it is."
+      floatingButtonSites: "Sites without the floating button"
+      selectionToolbarSites: "Sites without the selection toolbar"
     appearanceAndLanguage:
       title: Appearance & language
       theme:
@@ -1927,6 +1932,19 @@ options:
       translateTitle:
         title: Translate tab title
         description: Also translate the page title shown in the browser tab. Turn it off to keep the original title.
+    gestures:
+      title: "Gestures"
+      paragraph:
+        title: "Translate a paragraph"
+        description: "Do this on a paragraph to translate just that one. Do it again to restore the original."
+      page:
+        title: "Translate the whole page"
+        description: "Do this anywhere on the page. Do it again to restore the original."
+      choices:
+        none: "Off"
+        twoFingerTap: "Two-finger tap"
+        doubleTap: "Double tap"
+        fourFingerTap: "Four-finger tap"
     hoverTranslation:
       title: Hover translation
       enable:
@@ -2472,6 +2490,9 @@ options:
     versionTooNew: The imported config version is newer, please upgrade Read Frog to the latest version
     validationError: Config validation failed
 side:
+  guideHint:
+    title: "Tap here to translate"
+    description: "Tap again to restore the original"
   sourceLang: Source Language
   targetLang: Target Language
   fileExport: File Export
@@ -2602,6 +2623,7 @@ siteIntro:
     description: "Look words up right on the page, save them with their sentence, and review before you forget."
     action: "About Notebase"
 hideMenu:
+  back: "Back"
   untilReload: Until I reload this page
   onSite: On $1
   onAllSites: On all sites

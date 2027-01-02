@@ -5,6 +5,7 @@ import { env } from "@/env"
 import { storageAdapter } from "@/utils/atoms/storage-adapter"
 import { getFreeTranslateProviderId } from "@/utils/config/free-translate-provider"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
+import { startPhoneVisibility } from "@/utils/control-visibility"
 import { initI18n, setUiLanguage } from "@/utils/i18n"
 import { ensureInstalledAtRecorded } from "@/utils/install-time"
 import { createLogger } from "@/utils/logging/logger"
@@ -222,6 +223,11 @@ export default defineBackground({
     let sidePanelSync: Promise<void> = Promise.resolve()
     const backgroundReady = (async () => {
       const config = await ensureInitializedConfig()
+      if (config) {
+        await startPhoneVisibility(config).catch((error: unknown) => {
+          log.warn("Could not start off what this phone hides", { error })
+        })
+      }
       currentUiLanguage = config?.uiLanguage ?? "auto"
       currentSidePanelEnabled = config ? isSidePanelEnabled(config) : false
       await syncSidePanelEnabled({
