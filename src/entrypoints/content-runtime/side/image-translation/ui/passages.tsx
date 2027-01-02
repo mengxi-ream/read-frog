@@ -1,6 +1,6 @@
 import type { ImageText } from "@read-frog/api-contract"
 import type { PictureController, PicturePassages } from "../controller"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { dismissSelectionPopover } from "@/components/ui/selection-popover"
 import { i18n } from "@/utils/i18n"
@@ -27,6 +27,18 @@ function useLast<T>(value: T | null): T | null {
   return value ?? last
 }
 
+/** Where an element is, or was last: it may be gone before what is beside it has faded out. */
+function placeOf(element: Element) {
+  let last = new DOMRect()
+  return {
+    contextElement: element,
+    getBoundingClientRect: () => {
+      if (element.isConnected) last = element.getBoundingClientRect()
+      return last
+    },
+  }
+}
+
 /** Beside the passage the reader clicked: its original, and what it was translated to. */
 export function PassageCard({
   card,
@@ -38,6 +50,8 @@ export function PassageCard({
   const shown = useLast(card)
   const surface = useSurface()
   const text = shown?.picked
+  const mark = shown?.mark
+  const anchor = useMemo(() => mark && placeOf(mark), [mark])
   return (
     <Popover
       open={card !== null}
@@ -46,7 +60,7 @@ export function PassageCard({
       }}
     >
       <PopoverContent
-        anchor={shown?.mark}
+        anchor={anchor}
         container={surface}
         positionerClassName={POSITIONER_CLASS}
         align="start"
@@ -88,7 +102,10 @@ export function PassageList({
       }}
     >
       <PopoverContent
-        anchor={() => shown?.slot.querySelector(`[${LIST_BUTTON_ATTRIBUTE}]`) ?? null}
+        anchor={() => {
+          const button = shown?.slot.querySelector(`[${LIST_BUTTON_ATTRIBUTE}]`)
+          return button ? placeOf(button) : null
+        }}
         container={surface}
         positionerClassName={POSITIONER_CLASS}
         align="start"
