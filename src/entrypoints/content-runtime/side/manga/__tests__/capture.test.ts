@@ -8,7 +8,7 @@ import {
 } from "@/utils/manga/canvas-protocol"
 import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
-import { captureMangaPage, lookAtPage } from "../capture"
+import { captureMangaPage, hurryPictures, lookAtPage } from "../capture"
 
 const { sendMessageMock, whileLetReadMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
@@ -995,6 +995,114 @@ describe("a recorder that came late", () => {
     draw(canvas, work, 0, 0)
     await settle()
     expect(await captured(canvas)).toMatchObject({ method: "drawing", source: halvesOf(3) })
+  })
+})
+
+// Kakao Page: a strip is fetched and drawn 200 px from the window, and emptied three windows away.
+describe("a canvas its reader draws once the window is near it", () => {
+  const NEAR = { rootMargin: "200px 0px" }
+
+  /** The browser's, which never tells: no window comes near in here. */
+  class Observer {
+    readonly rootMargin: string
+    readonly scrollMargin: string | undefined
+    constructor(
+      _callback: IntersectionObserverCallback,
+      { rootMargin = "0px", scrollMargin }: IntersectionObserverInit = {},
+    ) {
+      this.rootMargin = rootMargin.includes(" ") ? `${rootMargin} ${rootMargin}` : rootMargin
+      this.scrollMargin = scrollMargin
+    }
+    observe(_target: Element) {}
+    unobserve(_target: Element) {}
+    disconnect() {}
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", class extends Observer {})
+    installRecorder()
+  })
+
+  /** A strip in a box of its own, and what its reader was told of it. */
+  function strip(margins: IntersectionObserverInit) {
+    const box = document.createElement("div")
+    const canvas = canvasOf()
+    box.append(canvas)
+    document.body.append(box)
+    const told: boolean[] = []
+    const observer = new IntersectionObserver(
+      (entries) => told.push(...entries.map((entry) => entry.isIntersecting)),
+      margins,
+    )
+    observer.observe(box)
+    return { box, canvas, observer, told }
+  }
+
+  it.each([NEAR, { scrollMargin: "200px" }])(
+    "is drawn when it is wanted, and no other one is: %o",
+    (margins) => {
+      const [wanted, other] = [strip(margins), strip(margins)]
+      hurryPictures(wanted.canvas)
+      expect(wanted.told).toEqual([true])
+      expect(other.told).toEqual([])
+    },
+  )
+
+  it("is asked for by itself, and not by a box that holds others too", () => {
+    const { box, canvas, observer, told } = strip(NEAR)
+    box.append(canvasOf())
+    hurryPictures(canvas)
+    expect(told).toEqual([])
+    observer.observe(canvas)
+    hurryPictures(canvas)
+    expect(told).toEqual([true])
+  })
+
+  it("is asked for once until it is drawn, and again after its reader emptied it", () => {
+    const { canvas, told } = strip(NEAR)
+    hurryPictures(canvas)
+    hurryPictures(canvas)
+    expect(told).toHaveLength(1)
+
+    // White, until its page is there.
+    contextOf(canvas).fillStyle = "#ffffff"
+    contextOf(canvas).fillRect(0, 0, 800, 1200)
+    hurryPictures(canvas)
+    expect(told).toHaveLength(1)
+
+    draw(canvas, picture("p1.jpg"), 0, 0)
+    hurryPictures(canvas)
+    expect(told).toHaveLength(1)
+
+    canvas.width = 0
+    hurryPictures(canvas)
+    expect(told).toHaveLength(2)
+  })
+
+  it.each(["0px", "-10% 0px"])(
+    "doesn't count as seen where a site looks for that: %s",
+    (rootMargin) => {
+      const { canvas, told } = strip({ rootMargin })
+      hurryPictures(canvas)
+      expect(told).toEqual([])
+    },
+  )
+
+  it("is asked for again if its reader only comes to watch it later", () => {
+    const { box, canvas, observer, told } = strip(NEAR)
+    observer.unobserve(box)
+    hurryPictures(canvas)
+    observer.observe(box)
+    hurryPictures(canvas)
+    expect(told).toEqual([true])
+  })
+
+  it("is left alone once its reader watches it no more", () => {
+    const [one, other] = [strip(NEAR), strip(NEAR)]
+    one.observer.unobserve(one.box)
+    other.observer.disconnect()
+    for (const { canvas } of [one, other]) hurryPictures(canvas)
+    expect([...one.told, ...other.told]).toEqual([])
   })
 })
 

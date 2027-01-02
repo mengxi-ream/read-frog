@@ -27,7 +27,6 @@ import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
 import { readInPagePanelLeft } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
-import { isPagePanelOpen, PANELS_IN_PLACE_OF_PICTURE_LIST } from "@/utils/page-panels"
 import { isPhoneOrTabletBrowser } from "@/utils/side-panel"
 import { store } from "../atoms"
 import { pageKey } from "../manga/capture"
@@ -35,7 +34,7 @@ import { elementsAt, isInTopLayer, ownSize, topLayerAround } from "../manga/page
 import { colorsBehind, isNear } from "./colors-behind"
 import { isClickOn, pickableAt } from "./find-picture"
 import { ImageOverlay } from "./overlay"
-import { isTooDense, passageAt, passageBox, preparePicture, releasePicture } from "./render"
+import { passageAt, passageBox, preparePicture, releasePicture } from "./render"
 import { translateImage } from "./run"
 import { scrollToShow } from "./scroll-to-show"
 import { createSurface } from "./surface"
@@ -181,6 +180,7 @@ interface Picture {
   run: Run | null
   note: PictureNote | null
   noteTimer: ReturnType<typeof setTimeout> | undefined
+  doneTimer: ReturnType<typeof setTimeout> | undefined
   lastKind: ImageTranslationKind
   near: boolean
   hovered: boolean
@@ -471,13 +471,14 @@ export class PictureController {
       id: `picture-${this.nextId++}`,
       image,
       key,
-      overlay: new ImageOverlay(image, () => this.onFit()),
+      overlay: new ImageOverlay(image),
       wayIn,
       offered: false,
       shown: null,
       run: null,
       note: null,
       noteTimer: undefined,
+      doneTimer: undefined,
       lastKind: "standard",
       near: true,
       hovered: true,
@@ -501,6 +502,7 @@ export class PictureController {
     picture.run?.abort.abort()
     picture.run = null
     clearTimeout(picture.noteTimer)
+    clearTimeout(picture.doneTimer)
     if (picture.shown) releasePicture(picture.shown.prepared)
     picture.shown = null
     picture.overlay.destroy()
@@ -719,15 +721,8 @@ export class PictureController {
     picture.flashes = true
     // In a tab the reader has left, the next frame comes as they are back.
     this.scheduleAlign(true)
-    // Nothing is written on it: the list is all there is to see. On a phone it would close or
-    // cover what the reader has opened meanwhile, so it waits for its button.
-    const isPlaceTaken =
-      isPhoneOrTabletBrowser() && PANELS_IN_PLACE_OF_PICTURE_LIST.some(isPagePanelOpen)
-    if (isTooDense(prepared) && !isPlaceTaken) {
-      this.follow(picture.image)
-      this.list = { picture, picked: null }
-    }
-    setTimeout(() => this.emit(), JUST_DONE_MS + 50)
+    clearTimeout(picture.doneTimer)
+    picture.doneTimer = setTimeout(() => this.emit(), JUST_DONE_MS + 50)
     this.emit()
     return true
   }
@@ -997,7 +992,7 @@ export class PictureController {
       const { shown, overlay, image, near } = picture
       if (shown?.kind !== "standard" || this.originalOf(picture) || !near) continue
       const place = overlay.toPicture(point)
-      const text = place && passageAt(shown.prepared, place)
+      const text = place && passageAt(shown.prepared, place, overlay.scale)
       if (text && isClickOn(image, point)) return { picture, text }
     }
     return null
@@ -1278,7 +1273,7 @@ export class PictureController {
     if (!picture.flashes || !shown || this.originalOf(picture) || !overlay.isInView) return
     picture.flashes = false
     const { prepared } = shown
-    if (prepared.kind === "advanced" || isTooDense(prepared)) return
+    if (prepared.kind === "advanced") return
     overlay.flashPassages(prepared.texts.map((text) => passageBox(prepared, text)))
   }
 
@@ -1298,11 +1293,6 @@ export class PictureController {
     } else {
       this.scheduleAlign()
     }
-  }
-
-  /** Passages were set anew: the frame around one may have to grow or shrink. */
-  private onFit() {
-    if (this.card || this.list || this.pointed) queueMicrotask(() => this.emit())
   }
 }
 

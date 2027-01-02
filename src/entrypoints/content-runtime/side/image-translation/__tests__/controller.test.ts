@@ -5,16 +5,12 @@ import type { Point } from "@/types/dom"
 import type { ImageTranslationFailure } from "@/utils/image-translation/protocol"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { markPagePanelOpen } from "@/utils/page-panels"
 import { PictureController } from "../controller"
 
 const LAYOUT = vi.hoisted(() => ({
   angle: 0,
   bounds: { left: -40, right: 40, top: -10, bottom: 10 },
 }))
-
-/** The id of a text that can't be written in its place. */
-const NO_ROOM = vi.hoisted(() => 99)
 
 const {
   translateMock,
@@ -91,6 +87,7 @@ vi.mock("../overlay", () => ({
     destroy = () => {}
     trail = () => false
     toPicture = placeMock
+    scale = 1
     holds = (point: Point) => holdsMock(this.image, point)
   },
 }))
@@ -101,10 +98,9 @@ vi.mock("../render", async (importOriginal) => ({
       ? { kind: "advanced", bitmap: { close: () => {} } }
       : {
           kind: "standard",
-          scale: 1,
           texts: result.texts,
           patches: [],
-          layouts: new Map(result.texts!.map(({ id }) => [id, id === NO_ROOM ? null : LAYOUT])),
+          layouts: new Map(result.texts!.map(({ id }) => [id, LAYOUT])),
         },
 }))
 
@@ -201,8 +197,8 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.gateChanged(null, false)
+  vi.useRealTimers()
   document.body.removeAttribute("style")
-  vi.restoreAllMocks()
   Reflect.deleteProperty(document, "elementsFromPoint")
   vi.unstubAllGlobals()
 })
@@ -769,6 +765,26 @@ it("gives the page back once a translation starts while the reader picks a pictu
   await settle()
 })
 
+it("leaves no timer running once it is turned off", async () => {
+  vi.useFakeTimers()
+  translateMock.mockResolvedValueOnce(answered(STANDARD))
+  controller.start(addPicture(), "standard", "context_menu")
+  await settle()
+  translateMock.mockResolvedValueOnce({ failure: { kind: "refused" } })
+  controller.start(addPicture("https://site.example/b.png"), "standard", "context_menu")
+  await vi.waitFor(() =>
+    expect(controller.getSnapshot().pictures.map((picture) => picture.bar.type)).toEqual([
+      "done",
+      "note",
+    ]),
+  )
+  controller.togglePicking("popup")
+  expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+  controller.gateChanged(null, false)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
 it("counts a picture the reader picked as that, though the buttons were on it already", async () => {
   const image = addPicture()
   controller.togglePicking("floating_button")
@@ -857,36 +873,6 @@ it("leaves no list or original behind as what is drawn goes somewhere else", asy
     card: null,
   })
   Reflect.deleteProperty(document, "fullscreenElement")
-})
-
-it.each([
-  { name: "opens the list by itself where nothing fits on the picture", isPhone: true, open: null },
-  {
-    name: "leaves closed what would cover a panel on a phone",
-    isPhone: true,
-    open: "selectionToolbar",
-  },
-  {
-    name: "opens it with the toolbar there on a computer",
-    isPhone: false,
-    open: "selectionToolbar",
-  },
-] as const)("$name", async ({ isPhone, open }) => {
-  if (isPhone) {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-      "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
-    )
-  }
-  const close = open && markPagePanelOpen(open)
-  translateMock.mockResolvedValueOnce(answered({ ...STANDARD, texts: [{ ...TEXT, id: NO_ROOM }] }))
-  controller.start(addPicture(), "standard", "context_menu")
-  await settle()
-  const isTaken = isPhone && open !== null
-  expect(controller.getSnapshot().list === null).toBe(isTaken)
-  close?.()
-
-  if (isTaken) controller.toggleList(controller.getSnapshot().pictures[0]!.id)
-  expect(controller.getSnapshot().list).not.toBeNull()
 })
 
 it.each([

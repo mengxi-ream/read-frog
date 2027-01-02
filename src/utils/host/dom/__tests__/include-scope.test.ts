@@ -656,6 +656,70 @@ describe("includeSelectors whitelist", () => {
     expect(labeledChrome).toEqual([])
   })
 
+  // The web app's cards have no data-testid either. App cards, ads and videos
+  // that play in the post are drawn much like link cards, and hold app names,
+  // rating counts and a play button.
+  it("labels headlines and descriptions on X web app link cards but not site names or other cards", () => {
+    setUrl("https://x.com/verge")
+    document.body.innerHTML = `
+      <main>
+        <article class="flex flex-col gap-1">
+          <div class="flex flex-col gap-1">
+            <a href="https://t.co/HBD0MBI57s" class="x-link border-normal bg-secondary relative block rounded-md" target="_blank">
+              <div class="relative w-full"><img alt=""></div>
+              <div class="absolute inset-s-3 inset-e-3 bottom-3"><div class="inline-flex h-5 bg-black/75 px-2"><div class="text-subtext2 line-clamp-1 text-white" dir="auto" id="large-headline">Plaud says a hacker may have accessed your recordings</div></div></div>
+            </a>
+            <a href="https://t.co/HBD0MBI57s" class="x-link text-secondary block w-fit" target="_blank"><div class="text-subtext2 text-secondary line-clamp-1" id="large-site">From theverge.com</div></a>
+          </div>
+        </article>
+        <article class="flex flex-col gap-1">
+          <a href="https://t.co/2xwCN57cCg" class="x-link border-normal bg-secondary flex rounded-md" target="_blank">
+            <div class="relative aspect-square"><svg></svg></div>
+            <div class="flex min-w-0 flex-1 flex-col p-3">
+              <div class="text-body text-secondary line-clamp-1" id="small-site">theverge.com</div>
+              <div class="text-body text-primary line-clamp-2 sm:line-clamp-1" id="small-headline">Google raises Pixel 11 prices by up to $350</div>
+              <div class="text-body text-secondary line-clamp-1 max-sm:hidden sm:line-clamp-2" id="small-description">Google starts 2027 with a price hike.</div>
+            </div>
+          </a>
+        </article>
+        <article class="flex flex-col gap-1">
+          <a href="https://t.co/app" class="x-link border-normal flex rounded-md" target="_blank">
+            <div class="flex min-w-0 flex-1 flex-col p-3">
+              <div class="text-body text-primary line-clamp-2 sm:line-clamp-1" id="app-name">Pocket Casts</div>
+              <div class="text-body text-secondary line-clamp-1" id="app-ratings">4.5/5.0 stars – 1,234 ratings</div>
+            </div>
+          </a>
+        </article>
+        <article class="flex flex-col gap-1">
+          <a href="https://t.co/ad" class="x-link bg-secondary relative block" target="_blank">
+            <div class="pointer-events-none absolute inset-s-3 inset-e-3 bottom-3"><div class="inline-flex h-5 bg-black/75 px-2"><div class="text-subtext2 line-clamp-1 text-white" id="ad-title">Save on your next order</div></div></div>
+          </a>
+        </article>
+        <article class="flex flex-col gap-1">
+          <button type="button" aria-label="Play Launch trailer" class="border-normal bg-secondary flex w-full rounded-md">
+            <div class="flex min-w-0 flex-1 flex-col p-3"><div class="text-body text-primary line-clamp-2 sm:line-clamp-1" id="player-title">Launch trailer</div></div>
+          </button>
+        </article>
+      </main>
+    `
+
+    walkAndLabelElement(document.body, "w1", structuredClone(DEFAULT_CONFIG))
+
+    const unlabeled = ["large-headline", "small-headline", "small-description"].filter(
+      (id) => !hasLabeledText(id),
+    )
+    expect(unlabeled).toEqual([])
+    const labeledChrome = [
+      "large-site",
+      "small-site",
+      "app-name",
+      "app-ratings",
+      "ad-title",
+      "player-title",
+    ].filter(hasLabeledText)
+    expect(labeledChrome).toEqual([])
+  })
+
   it("labels a logged-in X Article's title, body and author bio but not its byline", () => {
     setUrl("https://x.com/_philschmid/article/2125579472594223340")
     document.body.innerHTML = `

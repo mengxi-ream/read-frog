@@ -42,8 +42,14 @@ function addressIn(key: string | null) {
     const { hostname, pathname, searchParams } = new URL(address)
     const path = decodeURIComponent(pathname)
     const at = path.lastIndexOf("/") + 1
-    const folder = hostname.replace(/\d+/g, "#") + path.slice(0, at)
-    return { folder, file: path.slice(at).replace(PICTURE_FILE, ""), searchParams }
+    const server = hostname.replace(/\d+/g, "#")
+    return {
+      server,
+      folder: server + path.slice(0, at),
+      file: path.slice(at).replace(PICTURE_FILE, ""),
+      type: path.match(PICTURE_FILE)?.[0],
+      searchParams,
+    }
   } catch {
     return null
   }
@@ -96,6 +102,22 @@ export function pagesAfter(key: string | null, other: string | null): number | n
 export function areTogether(key: string | null, other: string | null): boolean {
   const folder = addressIn(key)?.folder
   return folder !== undefined && folder === addressIn(other)?.folder
+}
+
+/**
+ * Whether the addresses of two pictures are made alike, be they in one folder or not: of one server,
+ * as deep in it, and with the same type of file and the same parameters.
+ */
+export function areAlike(key: string | null, other: string | null): boolean {
+  const [one, two] = [key, other].map((name) => {
+    const address = addressIn(name)
+    if (!address) return null
+    const { server, folder, type, searchParams } = address
+    // Firefox gives a content script no iterator for `searchParams.keys()`.
+    const parameters = [...searchParams].map(([parameter]) => parameter)
+    return JSON.stringify([server, folder.split("/").length, type, parameters])
+  })
+  return one !== null && one === two
 }
 
 /** The pictures the site has loaded, in the document or out of it. */
