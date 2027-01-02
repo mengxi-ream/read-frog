@@ -179,7 +179,7 @@ function SelectionSpeakButton({
           positionerClassName={overlay.positionerClassName}
           side="bottom"
           align="start"
-          className="w-56 gap-0 p-1"
+          className="w-56 touch-scale-125 gap-0 p-1"
           aria-label={i18n.t("speak.readAloudIn")}
           onMouseDown={keepFocusOnPress}
         >

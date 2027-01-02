@@ -180,6 +180,7 @@ interface Picture {
   run: Run | null
   note: PictureNote | null
   noteTimer: ReturnType<typeof setTimeout> | undefined
+  doneTimer: ReturnType<typeof setTimeout> | undefined
   lastKind: ImageTranslationKind
   near: boolean
   hovered: boolean
@@ -477,6 +478,7 @@ export class PictureController {
       run: null,
       note: null,
       noteTimer: undefined,
+      doneTimer: undefined,
       lastKind: "standard",
       near: true,
       hovered: true,
@@ -500,6 +502,7 @@ export class PictureController {
     picture.run?.abort.abort()
     picture.run = null
     clearTimeout(picture.noteTimer)
+    clearTimeout(picture.doneTimer)
     if (picture.shown) releasePicture(picture.shown.prepared)
     picture.shown = null
     picture.overlay.destroy()
@@ -718,7 +721,8 @@ export class PictureController {
     picture.flashes = true
     // In a tab the reader has left, the next frame comes as they are back.
     this.scheduleAlign(true)
-    setTimeout(() => this.emit(), JUST_DONE_MS + 50)
+    clearTimeout(picture.doneTimer)
+    picture.doneTimer = setTimeout(() => this.emit(), JUST_DONE_MS + 50)
     this.emit()
     return true
   }

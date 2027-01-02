@@ -470,6 +470,85 @@ describe("built-in site rules", () => {
     }
   })
 
+  // The web app cuts a link card's texts to 1 or 2 lines. The large card also
+  // pins its headline over a picture of fixed height, in a 20px pill: the pill
+  // has to grow, and the card with it, or the top of a long translation is cut
+  // off on a phone. While the spinner shows, the card keeps X's layout.
+  it("shows the whole translation on X web app link cards", () => {
+    const x = resolveSiteRule("https://x.com/verge", BUILT_IN_SITE_RULES, [], [])
+    const wrapped = (content: string) =>
+      `Headline<span class="${CONTENT_WRAPPER_CLASS}">${content}</span>`
+    const loading = wrapped(`<span class="${SPINNER_CLASS}"></span>`)
+    const translated = wrapped(`<span class="${BLOCK_CONTENT_CLASS}">标题</span>`)
+    const failed = wrapped(`<span class="${TRANSLATION_ERROR_CONTAINER_CLASS}"></span>`)
+    const style = document.createElement("style")
+    style.textContent = `
+      .line-clamp-1 { -webkit-line-clamp: 1; }
+      .block { display: block; }
+      .absolute { position: absolute; }
+      .h-5 { height: 20px; }
+      ${x.injectedCss}
+    `
+    const main = document.createElement("main")
+    const largeCard = (id: string, content: string, attributes = 'dir="auto"') => `
+      <a class="bg-secondary relative block" id="${id}">
+        <div class="relative"><img></div>
+        <div class="absolute bottom-3"><div class="inline-flex h-5"><div class="line-clamp-1" ${attributes}>${content}</div></div></div>
+      </a>`
+    const smallCard = (id: string, headline: string, description: string) => `
+      <a class="bg-secondary flex" id="${id}">
+        <div class="p-3">
+          <div class="text-secondary line-clamp-1">theverge.com</div>
+          <div class="text-primary line-clamp-1">${headline}</div>
+          <div class="text-secondary line-clamp-1">${description}</div>
+        </div>
+      </a>`
+    main.innerHTML = `<article>${[
+      largeCard("original", "Headline"),
+      largeCard("loading", loading),
+      largeCard("bilingual", translated),
+      largeCard("failed", failed),
+      largeCard("swapped", "标题", `dir="ltr" ${TRANSLATION_ONLY_ATTRIBUTE}`),
+      smallCard("small", translated, loading),
+    ].join("")}</article>`
+    document.head.append(style)
+    document.body.append(main)
+    const computed = (element: Element) => window.getComputedStyle(element)
+    const clampOf = (element: Element) => computed(element).getPropertyValue("-webkit-line-clamp")
+
+    try {
+      const layouts = Object.fromEntries(
+        [...main.querySelectorAll("a.block")].map((card) => {
+          const pill = card.querySelector(".h-5")!
+          return [
+            card.id,
+            [
+              clampOf(pill.firstElementChild!),
+              computed(pill).height,
+              computed(card).display,
+              computed(card.querySelector(".absolute")!).position,
+            ],
+          ]
+        }),
+      )
+      const untouched = ["1", "20px", "block", "absolute"]
+      const grown = ["none", "auto", "grid", "relative"]
+      expect(layouts).toEqual({
+        original: untouched,
+        loading: untouched,
+        bilingual: grown,
+        failed: grown,
+        swapped: grown,
+      })
+
+      const small = [...main.querySelectorAll("#small [class*='line-clamp-']")].map(clampOf)
+      expect(small).toEqual(["1", "none", "1"])
+    } finally {
+      main.remove()
+      style.remove()
+    }
+  })
+
   // A quoted post that links an X Article keeps its own text in a column that
   // the full-width card squeezes to zero width. Unclamped, that text stacks one
   // word per line, and the row stretches the card to thousands of pixels with

@@ -6,6 +6,8 @@ import type {
 } from "./scanner"
 import type { DifficultWordAsk, DifficultWordsFailure } from "./types"
 import { PAGE_TOOLS_OWN_CLICKS_ATTRIBUTE } from "@read-frog/definitions"
+import { DOUBLE_TAP_DISTANCE_PX } from "@/utils/constants/gestures"
+import { isPagePanelOpen } from "@/utils/page-panels"
 import { DifficultWordsScanner } from "./scanner"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "./styles"
 import { framePlacement, toTopViewport } from "./viewport"
@@ -163,8 +165,11 @@ export class DocumentLayer implements DifficultWordsLayer {
   private showCheckTimer: ReturnType<typeof setTimeout> | null = null
   private hideCheckTimer: ReturnType<typeof setTimeout> | null = null
   private openTimer: ReturnType<typeof setTimeout> | null = null
+  /** Where the click was that `openTimer` opens a card for. */
+  private clicked = { x: 0, y: 0 }
   private placementTimer: ReturnType<typeof setInterval> | null = null
   private down: { x: number; y: number } | null = null
+  private isMouse = false
   private disposed = false
 
   constructor(
@@ -178,6 +183,7 @@ export class DocumentLayer implements DifficultWordsLayer {
     this.scanner.start()
     window.addEventListener("pointermove", this.onPointerMove, { capture: true, passive: true })
     window.addEventListener("pointerdown", this.onPointerDown, { capture: true, passive: true })
+    window.addEventListener("touchstart", this.onTouchStart, { capture: true, passive: true })
     window.addEventListener("click", this.onClick, true)
     window.addEventListener("scroll", this.onScroll, { capture: true, passive: true })
     document.addEventListener("pointerout", this.onPointerOut, { passive: true })
@@ -188,6 +194,7 @@ export class DocumentLayer implements DifficultWordsLayer {
     this.disposed = true
     window.removeEventListener("pointermove", this.onPointerMove, true)
     window.removeEventListener("pointerdown", this.onPointerDown, true)
+    window.removeEventListener("touchstart", this.onTouchStart, true)
     window.removeEventListener("click", this.onClick, true)
     window.removeEventListener("scroll", this.onScroll, true)
     document.removeEventListener("pointerout", this.onPointerOut)
@@ -420,7 +427,26 @@ export class DocumentLayer implements DifficultWordsLayer {
   }
 
   private onPointerDown = (event: PointerEvent) => {
-    this.down = event.button === 0 ? { x: event.clientX, y: event.clientY } : null
+    const { clientX: x, clientY: y, button, pointerType } = event
+    this.isMouse = pointerType === "mouse"
+    if (pointerType === "touch") this.pressWithFinger(event)
+    else this.down = button === 0 ? { x, y } : null
+  }
+
+  // Edge for Android can send a finger's touch events alone: see fingers-down.ts.
+  private onTouchStart = ({ changedTouches: [touch] }: TouchEvent) => {
+    if (!touch) return
+    this.isMouse = false
+    this.pressWithFinger(touch)
+  }
+
+  private pressWithFinger({ clientX: x, clientY: y }: Pick<Touch, "clientX" | "clientY">) {
+    // The second tap of a double tap. No click comes of it where it translates the paragraph. A
+    // finger further off, as to scroll on, leaves the word its card.
+    if (Math.hypot(x - this.clicked.x, y - this.clicked.y) < DOUBLE_TAP_DISTANCE_PX) {
+      this.clearTimer("openTimer")
+    }
+    this.down = { x, y }
   }
 
   // A click on a marked word opens its card, once it is clear it was one
@@ -428,13 +454,16 @@ export class DocumentLayer implements DifficultWordsLayer {
   // The press itself always reaches the page, so selecting still works.
   private onClick = (event: MouseEvent) => {
     if (event.button !== 0) return
-    if (event.detail >= 2) {
+    // A finger selects nothing in annotation mode: two quick taps are two words to annotate. A
+    // mouse does, and what its double click selects is annotated.
+    const isOnlyClick = isPagePanelOpen("annotationMode") && !this.isMouse
+    if (event.detail >= 2 && !isOnlyClick) {
       this.clearTimer("openTimer")
       return
     }
     const down = this.down
     this.down = null
-    if (event.detail !== 1 || !down) return
+    if (event.detail === 0 || !down) return
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP_PX) return
     if (window.getSelection()?.isCollapsed === false) return
@@ -452,15 +481,23 @@ export class DocumentLayer implements DifficultWordsLayer {
     event.preventDefault()
     event.stopImmediatePropagation()
     this.clearTimer("openTimer")
+    if (isOnlyClick) {
+      this.open(mark)
+      return
+    }
+    this.clicked = { x: event.clientX, y: event.clientY }
     this.openTimer = setTimeout(() => {
       this.openTimer = null
       // An answer may have painted the word again meanwhile.
       const current = this.disposed ? null : this.scanner.currentMark(mark)
-      if (!current) return
-      this.clearTimer("showCheckTimer")
-      if (this.checked) this.setChecked(null)
-      this.host.onOpen(this.opened(current))
+      if (current) this.open(current)
     }, OPEN_DELAY_MS)
+  }
+
+  private open(mark: DifficultWordMark) {
+    this.clearTimer("showCheckTimer")
+    if (this.checked) this.setChecked(null)
+    this.host.onOpen(this.opened(mark))
   }
 
   private clearTimer(name: "showCheckTimer" | "hideCheckTimer" | "openTimer") {

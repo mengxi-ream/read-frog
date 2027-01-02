@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import {
   ANNOTATION_LAYER_Z_INDEX,
@@ -13,10 +13,21 @@ import {
   mergeLineRects,
   toneForColor,
 } from "../layer"
-import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, UNDERLINE_OFFSET_PX } from "../styles"
+import {
+  ANNOTATION_HOST_ATTRIBUTE,
+  FINGER_BUTTON_END_PX,
+  GLOSS_GAP_PX,
+  UNDERLINE_OFFSET_PX,
+} from "../styles"
 
 function rect(left: number, top: number, width: number, height: number) {
   return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect
+}
+
+/** jsdom has no `Touch`. */
+function touch(type: string, clientX: number, clientY: number, target: EventTarget = document) {
+  const changedTouches = [{ identifier: 1, clientX, clientY }]
+  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches }))
 }
 
 describe("mergeLineRects", () => {
@@ -191,7 +202,7 @@ describe("AnnotationLayer", () => {
   })
 
   /** Annotates "hello" in a new paragraph and returns the layer's host. */
-  function mountLayer() {
+  function mountLayer(onRemove = (_id: string) => {}) {
     const block = document.createElement("p")
     block.textContent = "hello world"
     document.body.append(block)
@@ -201,7 +212,7 @@ describe("AnnotationLayer", () => {
     layer = new AnnotationLayer({
       underlineInLayer: false,
       removeLabel: "Remove",
-      onRemove: () => {},
+      onRemove,
     })
     layer.set(
       {
@@ -249,13 +260,17 @@ describe("AnnotationLayer", () => {
      * 100px a side, measures `100 * scale`. "hello" is 60 wide, its line
      * ends at 80; its meaning is 30 wide. What is at a point is `atPoint`.
      */
-    function layOut(scale: number, atPoint: (block: Element, host: Element) => Element[]) {
+    function layOut(
+      scale: number,
+      atPoint: (block: Element, host: Element) => Element[],
+      onRemove?: (id: string) => void,
+    ) {
       const word = rect(40, 50, 60, 30)
       Object.defineProperty(Range.prototype, "getClientRects", {
         configurable: true,
         value: () => [word],
       })
-      const host = mountLayer()!
+      const host = mountLayer(onRemove)!
       const block = document.querySelector("p")!
       Object.defineProperty(document, "elementsFromPoint", {
         configurable: true,
@@ -273,6 +288,109 @@ describe("AnnotationLayer", () => {
       layer!.relayout()
       return root
     }
+
+    it("keeps the button a finger brought out until a tap elsewhere, and removes only under it", () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const onRemove = vi.fn<(id: string) => void>()
+      const root = layOut(1, (block) => [block], onRemove)
+      const remove = root.querySelector<HTMLElement>(".x")!
+      vi.spyOn(remove, "getBoundingClientRect").mockReturnValue(rect(90, 80, 30, 30))
+      const isOut = () => root.querySelector(".a")!.classList.contains("hover")
+      /**
+       * With touch events alone, all that Edge for Android sends after a zoom. Its click goes to the
+       * button, as it does where that came out under the finger.
+       */
+      const tap = (x: number, y: number) => {
+        touch("touchstart", x, y)
+        touch("touchend", x, y)
+        document.dispatchEvent(new MouseEvent("mouseup", { clientX: x, clientY: y }))
+        remove.dispatchEvent(new MouseEvent("click", { detail: 1 }))
+        vi.advanceTimersByTime(1000)
+      }
+
+      // A scroll or a hold that ends on the word.
+      touch("touchstart", 60, 300)
+      touch("touchend", 60, 60)
+      expect(isOut()).toBe(false)
+
+      tap(60, 60)
+      expect(isOut()).toBe(true)
+      expect(onRemove).not.toHaveBeenCalled()
+
+      tap(400, 400)
+      expect(isOut()).toBe(false)
+
+      // Just under the word's end, where the button comes out.
+      tap(95, 81)
+      expect(isOut()).toBe(true)
+      expect(onRemove).not.toHaveBeenCalled()
+
+      tap(100, 90)
+      expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
+    })
+
+    it("keeps the button in at a tap on a window of ours over the word", () => {
+      const root = layOut(1, (block) => [block])
+      const ours = document.body.appendChild(document.createElement("div"))
+      ours.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+      const tapIt = (on: Element) => {
+        document.elementFromPoint = () => on
+        touch("touchstart", 60, 60, ours)
+        touch("touchend", 60, 60, ours)
+        ours.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+        return root.querySelector(".a")!.classList.contains("hover")
+      }
+      onTestFinished(() => {
+        Reflect.deleteProperty(document, "elementFromPoint")
+      })
+      expect(tapIt(ours)).toBe(false)
+      // Firefox tells of a finger beside it as on it.
+      expect(tapIt(document.body)).toBe(true)
+    })
+
+    it("removes for a key and a mouse too, after a finger was elsewhere on the page", () => {
+      const onRemove = vi.fn<(id: string) => void>()
+      const root = layOut(1, (block) => [block], onRemove)
+      touch("touchstart", 400, 400)
+      const click = (detail: number) =>
+        root.querySelector(".x")!.dispatchEvent(new MouseEvent("click", { detail }))
+      click(0)
+      expect(onRemove).toHaveBeenCalledExactlyOnceWith("a")
+
+      // And for a tablet's mouse, which has no touch of its own.
+      click(1)
+      expect(onRemove).toHaveBeenCalledOnce()
+      document.dispatchEvent(Object.assign(new MouseEvent("pointerdown"), { pointerType: "mouse" }))
+      click(1)
+      expect(onRemove).toHaveBeenCalledTimes(2)
+    })
+
+    it("keeps a finger's button within the page, which it would widen", () => {
+      vi.stubGlobal("navigator", {
+        userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+      })
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      // The word ends at 100, its meaning at 85.
+      const placeIn = (pageWidth: number) => {
+        vi.spyOn(document.documentElement, "getBoundingClientRect").mockReturnValue(
+          rect(0, 0, pageWidth, 800),
+        )
+        const button = layOut(1, (block) => [block]).querySelector<HTMLElement>(".x")!
+        const x = Number(/translate\(([\d.]+)px/.exec(button.style.transform)![1])
+        layer!.dispose()
+        document.body.innerHTML = ""
+        return 10 + x + FINGER_BUTTON_END_PX
+      }
+      expect(placeIn(392)).toBe(85 + 2 + FINGER_BUTTON_END_PX)
+      expect(placeIn(104)).toBe(104)
+      // Text off the page's edge has widened it already.
+      expect(placeIn(60)).toBe(100)
+    })
 
     // A `zoom: 1.5` or `transform: scale(1.5)` on <html> magnifies the layer
     // too: offsets measured on screen and written as they are would land

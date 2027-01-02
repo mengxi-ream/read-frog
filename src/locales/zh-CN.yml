@@ -807,6 +807,11 @@ options:
   preference:
     title: 偏好设置
     pageDescription: 设置陪读蛙的外观与生效范围，以及配置的同步与备份方式。
+    thisPhone:
+      title: "这台手机"
+      description: "在这里或在网页上隐藏，只影响这台手机，电脑上照旧。"
+      floatingButtonSites: "不显示悬浮按钮的网站"
+      selectionToolbarSites: "不显示划词工具栏的网站"
     appearanceAndLanguage:
       title: 外观与语言
       theme:
@@ -1790,6 +1795,19 @@ options:
       translateTitle:
         title: 翻译标签页标题
         description: 翻译网页时，同时翻译浏览器标签页上的标题。关闭后保留原标题。
+    gestures:
+      title: "手势"
+      paragraph:
+        title: "翻译一段"
+        description: "在一段文字上做这个手势，只翻译这一段。再做一次恢复原文。"
+      page:
+        title: "翻译整页"
+        description: "在网页任意位置做这个手势。再做一次恢复原文。"
+      choices:
+        none: "关"
+        twoFingerTap: "双指轻点"
+        doubleTap: "双击"
+        fourFingerTap: "四指轻点"
     hoverTranslation:
       title: 悬停翻译
       enable:
@@ -2330,6 +2348,9 @@ options:
     versionTooNew: 导入的配置版本较新，请升级 Read Frog 到最新版本
     validationError: 配置验证失败
 side:
+  guideHint:
+    title: "点这里翻译"
+    description: "再点一次，恢复原文"
   sourceLang: 来源语言
   targetLang: 目标语言
   fileExport: 文件导出
@@ -2460,6 +2481,7 @@ siteIntro:
     description: "在网页上选中就能查词并存进笔记库，FSRS 在你快忘的时候提醒复习。"
     action: "了解笔记库"
 hideMenu:
+  back: "返回"
   untilReload: 直到刷新页面
   onSite: 在 $1 上
   onAllSites: 在所有网站上

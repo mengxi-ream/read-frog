@@ -3,11 +3,12 @@ import type { SelectionRangeSnapshot } from "../utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
-import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
+import { CONTENT_WRAPPER_CLASS, REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import {
   buildContextSnapshot,
   createRangeSnapshot,
+  readPageText,
   readRangeClientRects,
   readSelectionSnapshot,
   toLiveRange,
@@ -574,6 +575,7 @@ describe("text control selections", () => {
     )
 
     expect(snapshot?.textControl).toEqual({
+      element: textarea,
       value: "I has wrote this sentence badly.",
       selectionStart: 0,
       selectionEnd: 32,
@@ -582,6 +584,24 @@ describe("text control selections", () => {
       text: "I has wrote this sentence badly.",
       paragraphs: ["I has wrote this sentence badly."],
     })
+  })
+
+  it("reads text selected in a text box that comes with no range, as on a phone's Firefox", () => {
+    document.body.innerHTML = `<textarea id="field">I have take this train</textarea>`
+    const textarea = document.querySelector("textarea")!
+    textarea.focus()
+    textarea.setSelectionRange(7, 11)
+    const selection = {
+      rangeCount: 0,
+      toString: () => "take",
+    } as unknown as Selection
+
+    const snapshot = readSelectionSnapshot(selection)
+
+    expect(snapshot).toMatchObject({ text: "take", ranges: [] })
+    expect(buildContextSnapshot(snapshot)?.text).toBe("I have take this train")
+    textarea.blur()
+    expect(readSelectionSnapshot(selection)).toBeNull()
   })
 
   it("keeps only the blank-line separated textarea paragraphs that overlap the selection", () => {
@@ -724,6 +744,59 @@ describe("text control selections", () => {
     const snapshot = readSelectionSnapshot(selection)
     expect(snapshot?.textControl).toBeUndefined()
     expect(buildContextSnapshot(snapshot)?.paragraphs).toEqual(["Alpha Beta gamma"])
+  })
+
+  it("keeps what was typed in a focused email box out of the context of the page's text", () => {
+    document.body.innerHTML = `
+      <p id="paragraph">Alpha Beta gamma</p>
+      <input id="field" type="email" value="reader@mail.example">
+    `
+    const input = document.querySelector("input")!
+    input.focus()
+    const range = document.createRange()
+    range.setStart(document.getElementById("paragraph")!.firstChild!, 6)
+    range.setEnd(document.getElementById("paragraph")!.firstChild!, 10)
+    const selection = {
+      toString: () => "Beta",
+      rangeCount: 1,
+      getRangeAt: () => range,
+    } as unknown as Selection
+
+    expect(document.activeElement).toBe(input)
+    const snapshot = readSelectionSnapshot(selection)
+    expect(snapshot?.textControl).toBeUndefined()
+    expect(buildContextSnapshot(snapshot)?.paragraphs).toEqual(["Alpha Beta gamma"])
+  })
+
+  // As measured in Chrome 158, Firefox 162 and WebKit 27.
+  it.each([
+    ["a range around it, as in Chrome and Safari", [0, 1]],
+    ["a collapsed range, as in Firefox when it was entered by key", [0, 0]],
+    ["no range, as in Firefox when it was clicked", null],
+  ] as const)("reads text selected in an email box that comes with %s", (_, offsets) => {
+    document.body.innerHTML = `<div><input type="email" value="reader@mail.example"></div>`
+    const input = document.querySelector("input")!
+    input.focus()
+    const range = document.createRange()
+    if (offsets) {
+      range.setStart(input.parentNode!, offsets[0])
+      range.setEnd(input.parentNode!, offsets[1])
+    }
+    const selection = {
+      toString: () => "reader",
+      rangeCount: offsets ? 1 : 0,
+      getRangeAt: () => {
+        if (offsets) return range
+        throw new DOMException("no range", "IndexSizeError")
+      },
+    } as unknown as Selection
+
+    const snapshot = readSelectionSnapshot(selection)
+    expect(snapshot).toMatchObject({
+      text: "reader",
+      textControl: { element: input, selectionStart: null },
+    })
+    expect(buildContextSnapshot(snapshot)?.text).toBe("reader@mail.example")
   })
 })
 
@@ -1459,6 +1532,17 @@ describe("readRangeClientRects", () => {
 
     expect(measured).toEqual(["One", "Two"])
     expect(rects).toHaveLength(2)
+  })
+})
+
+describe("readPageText", () => {
+  it("has the line breaks the page shows, not its source's, and no translation of ours", () => {
+    document.body.innerHTML = `<p>who rather keep
+      the old<span class="${CONTENT_WRAPPER_CLASS}"><br>译文</span><br>
+      than the new</p>`
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector("p")!)
+    expect(readPageText(createRangeSnapshot(range))).toBe("who rather keep the old\nthan the new")
   })
 })
 
