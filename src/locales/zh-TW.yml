@@ -1037,6 +1037,9 @@ options:
     subtitlesToggle:
       title: 字幕翻譯
       description: 開啟或關閉影片的翻譯字幕。
+    original:
+      title: "按住看原圖"
+      description: "按住時，翻譯好的漫畫和圖片都顯示原圖，放開就回來。"
     nodeTranslation:
       title: 滑鼠停留翻譯
       description: 滑鼠停留或長按段落，只翻譯這一段。
@@ -2979,7 +2982,10 @@ manga:
     queued: "排隊中 · 約 $1 秒"
     failed: "沒翻成"
     retry: "重試"
-    holdToPeek: "按住看原圖"
+    original: "看原圖"
+    translation: "回到譯文"
+    orHold: "或者按住 $1，放開就回來"
+    holdNextTime: "下次按住 $1，放開就回來"
     cancel: "不翻這一頁"
     close: "關閉"
     restore: "這一頁看原圖"

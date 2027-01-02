@@ -37,6 +37,7 @@ import { DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY } from "./difficult-words"
 import { DEFAULT_GLOSSARY_CONFIG } from "./glossary"
 import { DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY } from "./hotkeys"
 import { DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY } from "./input-translation"
+import { DEFAULT_ORIGINAL_SHORTCUT_KEY } from "./manga"
 import {
   DEFAULT_SUBTITLE_TRANSLATE_PROMPTS_CONFIG,
   DEFAULT_TRANSLATE_PROMPTS_CONFIG,
@@ -389,7 +390,11 @@ export const DEFAULT_CONFIG: Config = {
   },
   pdf: { viewerButton: true },
   fileTranslation: { enabled: true },
-  manga: { enabled: true, autoTranslatePatterns: [] },
+  manga: {
+    enabled: true,
+    autoTranslatePatterns: [],
+    originalShortcut: DEFAULT_ORIGINAL_SHORTCUT_KEY,
+  },
   imageTranslation: { enabled: true, buttonsVisible: true, buttonsHiddenPatterns: [] },
   siteIntros: { enabled: true },
   sidePanel: {
