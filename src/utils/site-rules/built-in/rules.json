@@ -5722,7 +5722,8 @@
     "manga": {
       "images": [".react-swipe-container canvas", "[role=\"presentation\"] canvas"],
       "canvas": true,
-      "ignoreSources": ["placeholder.png"]
+      "ignoreSources": ["placeholder.png"],
+      "rightToLeft": "main[role=\"presentation\"]"
     },
     "minExtensionVersion": "1.71.3"
   },
