@@ -162,7 +162,7 @@ describe("the functions example in the AI config helper prompt", () => {
     const mark = "<small>saved before: an aircraft</small>"
 
     expect(html.match(/saved before/g)).toHaveLength(1)
-    expect(html).toContain(`<b>plane</b><span></span>${mark}\n  <button`)
+    expect(html).toContain(`<b>plane</b><span dir="ltr"></span>${mark}\n  <button`)
     expect(html.replace(mark, "")).toBe(render(undefined).html)
     expect(EXAMPLE_FUNCTIONS_LAYOUT).toContain(
       ".row>b,.row>span,.row>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",

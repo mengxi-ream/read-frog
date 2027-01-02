@@ -1,3 +1,4 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import { compileLayout, renderLayoutHtml } from "@read-frog/layout-engine/core"
 import { lintLayout } from "@read-frog/layout-engine/editor"
 import { describe, expect, it } from "vitest"
@@ -13,7 +14,7 @@ const SCHEMA = [{ id: "words", name: "New words", type: "string" as const, descr
 const SELECTION = "The ephemeral plane took off."
 const SOURCE = buildWordListLayout("New words", "New <words>")
 
-function render(words: string) {
+function render(words: string, targetCode: LanguageTag = "en") {
   const compiled = compileLayout(SOURCE)
   if (!compiled.ok) throw compiled.error
   const asked: Array<{ name: string; args: Readonly<Record<string, unknown>> }> = []
@@ -23,7 +24,7 @@ function render(words: string) {
       outputSchema: SCHEMA,
       value: { "New words": words },
       selection: SELECTION,
-      targetCode: "en",
+      targetCode,
       status: "done",
     }),
     {
@@ -79,10 +80,18 @@ describe("buildWordListLayout", () => {
       // The checkbox is named after its word, for a screen reader. It names the
       // group as the button does: a reader who takes the buttons out of the
       // rows keeps "save all".
-      '<input data-call-pick="w1" data-call-group="rf-words" aria-label="ephemeral"><b>ephemeral</b><small>adj.</small><span>short-lived</span><button type="button" data-call="w1" data-call-group="rf-words"></button>',
+      '<input data-call-pick="w1" data-call-group="rf-words" aria-label="ephemeral"><b>ephemeral</b><small>adj.</small><span dir="ltr">short-lived</span><button type="button" data-call="w1" data-call-group="rf-words"></button>',
     )
     expect(html).toContain('data-call="w2" data-call-group="rf-words"')
     expect(html.match(/data-call-all="rf-words"/g)).toHaveLength(1)
+  })
+
+  // A row cuts what does not fit, and without the direction it would cut the
+  // first words of an Arabic meaning, not the last.
+  it("gives a meaning the direction of the target language", () => {
+    const { html } = render('[{"word":"plane","pos":"n.","meaning":"طائرة"}]', "ar")
+
+    expect(html).toContain('<span dir="rtl">طائرة</span>')
   })
 
   it("names fields the built-in Dictionary has, by the keys its items are asked for", () => {

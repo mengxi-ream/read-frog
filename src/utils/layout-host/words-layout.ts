@@ -37,7 +37,7 @@ export function buildWordListLayout(wordsFieldName: string, title: string): stri
     `<p class="rf-words-title">${escapeLayoutLiteral(title)} <small>· {{ rf_words | size }}</small></p>`,
     `{%- for item in rf_words %}`,
     `{%- assign save = "action.save" | action: action: "${BUILT_IN_DICTIONARY_ACTION_ID}", ${dictionary}term: item.word, ${dictionary}part-of-speech: item.pos, ${dictionary}definition: item.meaning, ${dictionary}context: ctx.selection %}`,
-    `<div class="rf-word" data-rf-key="rf-word-{{ forloop.index }}"><input data-call-pick="{{ save }}" data-call-group="rf-words" aria-label="{{ item.word }}"><b>{{ item.word }}</b><small>{{ item.pos }}</small><span>{{ item.meaning }}</span><button type="button" data-call="{{ save }}" data-call-group="rf-words"></button></div>`,
+    `<div class="rf-word" data-rf-key="rf-word-{{ forloop.index }}"><input data-call-pick="{{ save }}" data-call-group="rf-words" aria-label="{{ item.word }}"><b>{{ item.word }}</b><small>{{ item.pos }}</small><span dir="{{ ctx.targetDir }}">{{ item.meaning }}</span><button type="button" data-call="{{ save }}" data-call-group="rf-words"></button></div>`,
     `{%- endfor %}`,
     `<div class="rf-words-all"><button type="button" data-call-all="rf-words"></button></div>`,
     `</div>`,
